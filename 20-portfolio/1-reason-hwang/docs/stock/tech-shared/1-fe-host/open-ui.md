@@ -183,3 +183,5 @@ AI Chat 메뉴의 기술적 분석 인라인·Canvas, TA-Lib, SEC API Agent, SEC
 ## CHAT-GRAPH-MODE-002: 개발 그래프 이름과 메시지 입력
 
 LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 번역명·JSON 접미사를 붙이지 않는다. 전용 채팅 제목과 FastAPI 목록 표시명은 유지한다. price_agent와 technical_analysis_graph는 messages 기반 chat 모드를 사용한다. technical_analysis_graph는 OHLCV prices가 thread state에 필요함을 안내하며 데이터가 없으면 기존 검증 응답을 채팅으로 표시한다. main_graph/tenk_subgraph는 JSON 입력 모드를 유지한다.
+
+카탈로그는 선택한 종류 안에서 앞뒤 공백을 제외한 검색어를 찾는다. 결과가 비면 ‘검색어 지우기’가 목록을 복원하고 입력창으로 포커스를 돌린다. 일반 채팅과 SEC 채팅의 기록 목록은 선택한 항목에 ‘현재 대화’를 표시한다. 그래프 JSON 입력 오류는 해당 입력의 접근성 설명으로도 제공한다.

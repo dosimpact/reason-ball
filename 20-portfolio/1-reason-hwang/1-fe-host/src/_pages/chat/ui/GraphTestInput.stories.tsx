@@ -15,6 +15,8 @@ export const InvalidJson: Story = { play: async ({ canvasElement, args }) => {
   fireEvent.change(canvas.getByRole("textbox"), { target: { value: "[]" } });
   await userEvent.click(canvas.getByRole("button", { name: "그래프 실행" }));
   await expect(canvas.getByRole("alert")).toHaveTextContent("JSON 객체");
+  await expect(canvas.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
+  await expect(canvas.getByRole("textbox")).toHaveAccessibleDescription("JSON 객체를 입력하세요.");
   await expect(args.onRun).not.toHaveBeenCalled();
 } };
 export const Running: Story = { args: { busy: true }, play: async ({ canvasElement, args }) => {

@@ -112,3 +112,16 @@ export const GeneralFinancialTypes: Story = {
     }
   },
 };
+
+export const EmptySearchRecovery: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("searchbox", { name: "항목 검색" });
+    await userEvent.type(input, "no-such-example");
+    await expect(canvas.getByRole("status")).toHaveTextContent("일치하는 항목이 없습니다");
+    await userEvent.click(canvas.getByRole("button", { name: "검색어 지우기" }));
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue("");
+    await expect(canvas.getByRole("navigation", { name: "라이브러리 항목" }).querySelector("a")).toBeVisible();
+  },
+};

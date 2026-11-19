@@ -35,6 +35,10 @@ const navGroups = [
     ],
   },
   {
+    title: "Analysis",
+    items: [{ title: "Index DCF", href: "/index-dcf-visualizer", icon: Boxes }],
+  },
+  {
     title: "Operations",
     items: [{ title: "SEC 수집 관리", href: "/sec-collector", icon: Boxes }, { title: "SEC 모델링 관리", href: "/sec-modeling", icon: Boxes }, { title: "DART API Testing", href: "/dart-collector", icon: Boxes }],
   },
@@ -81,7 +85,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton
               size="lg"
               tooltip="Reason Hwang"
-              render={<Link href="/" />}
+              render={<Link href="/" onClick={() => { if (isMobile) setOpenMobile(false); }} />}
             >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                 <Boxes className="size-4" aria-hidden="true" />
@@ -111,7 +115,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     <SidebarMenuButton
                       isActive={isActive}
                       tooltip={item.title}
-                      render={<Link href={item.href} onClick={() => { if (isMobile) setOpenMobile(false); }} />}
+                      render={<Link href={item.href} aria-current={isActive ? "page" : undefined} onClick={() => { if (isMobile) setOpenMobile(false); }} />}
                     >
                       <Icon aria-hidden="true" />
                       <span>{item.title}</span>

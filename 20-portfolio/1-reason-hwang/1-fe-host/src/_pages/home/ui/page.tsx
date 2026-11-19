@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   Boxes,
-  CheckCircle2,
   ExternalLink,
   Layers3,
   Route,
@@ -27,13 +26,13 @@ const remotes = [
     name: "Template",
     href: "/remotes/template",
     description: "Reusable shell for validating the remote mount contract.",
-    status: "Ready",
+    status: "Not checked",
   },
   {
     name: "Todo",
     href: "/remotes/todo",
     description: "Feature remote for checking host-to-BFF delivery.",
-    status: "Ready",
+    status: "Not checked",
   },
 ];
 
@@ -100,10 +99,10 @@ export default function HomePage() {
 
         <Card className="justify-between">
           <CardHeader>
-            <CardTitle>Runtime Status</CardTitle>
+            <CardTitle>Runtime requirements</CardTitle>
             <CardDescription>
-              Host routes are available. Remote entries require the BFF and Vite
-              remotes to be running.
+              Remote availability is not checked here. Open an app to load it.
+              Remote entries require the BFF and Vite remotes to be running.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -136,7 +135,6 @@ export default function HomePage() {
               <CardDescription>{remote.description}</CardDescription>
               <CardAction>
                 <Badge variant="secondary">
-                  <CheckCircle2 data-icon="inline-start" />
                   {remote.status}
                 </Badge>
               </CardAction>
@@ -154,6 +152,7 @@ export default function HomePage() {
                     variant: "outline",
                   })}
                   href={remote.href}
+                  aria-label={`Open ${remote.name}`}
                 >
                   Open
                 </Link>

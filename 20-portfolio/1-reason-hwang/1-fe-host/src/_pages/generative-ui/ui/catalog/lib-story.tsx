@@ -1,7 +1,7 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
 import { runLibraryAction, webUrl, Col, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import libraryStories from "./stories.json";
 import { financialStories, financialBlockStories } from "./financial-stories";
 import { financialSeriesStories } from "./financial-series-stories";
@@ -75,6 +75,7 @@ function StoryExample({ example, name, isolated, onAction }: {
 export function LibStory({ theme }: { theme: "light" | "dark" }) {
   const [selectedId, setSelectedId] = useState(stories[0].id);
   const [query, setQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState("components");
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -86,7 +87,8 @@ export function LibStory({ theme }: { theme: "light" | "dark" }) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const selected = stories.find(story => story.id === selectedId) ?? stories[0];
-  const filtered = stories.filter(story => story.category === category && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(query.toLowerCase()));
+  const searchTerm = query.trim().toLowerCase();
+  const filtered = stories.filter(story => story.category === category && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm));
   const configuredGroups = navigationGroups[category] ?? [];
   const groupedNames = new Set(configuredGroups.flatMap(group => group.names));
   const groups = [...configuredGroups, { label: "기타", names: filtered.filter(story => !groupedNames.has(story.name)).map(story => story.name) }]
@@ -109,13 +111,16 @@ export function LibStory({ theme }: { theme: "light" | "dark" }) {
     <div className="story-layout"><aside className="story-sidebar">
       <p className="story-eyebrow">LIBRARY EXPLORER</p><h1>하나씩, 직접 실행하기</h1>
       <p className="story-summary">{stories.filter(item => item.category === "components").length}개 컴포넌트 · 금융 예제 {stories.filter(item => item.category === "financial").length}개 · {libraryStories.filter(item => item.category === "functions").length}개 함수 · {libraryStories.filter(item => item.category === "actions").length}개 액션<br />내장 기능 {builtinStories.length}개 · 모델 호출 없이 직접 실행</p>
-      <label className="story-search">항목 검색<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Col, Percent, Copy…" /></label>
+      <label className="story-search">항목 검색<input ref={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="선택한 종류에서 검색" /></label>
       <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => { setCategory(id); setQuery(""); }}>{id === "builtins" ? "builtins · 내장" : id === "financial" ? "financial · 금융" : id} <small>{stories.filter(story => story.category === id).length}</small></button>)}</div>
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label} <small>{group.items.length}</small></h2>
         <div className="story-nav-items">{group.items.map(story => <a key={story.id} href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>◇ <span>{story.name}</span><small>{story.examples.length}</small></a>)}</div>
       </section>)}</nav>
-      {filtered.length === 0 && <p>일치하는 항목이 없습니다.</p>}
+      {filtered.length === 0 && <div className="story-empty">
+        <p role="status">선택한 종류에 일치하는 항목이 없습니다.</p>
+        <button type="button" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>검색어 지우기</button>
+      </div>}
     </aside><main className="story-main" id={selected.id}>
       <div className="story-heading"><span className="story-eyebrow">{selected.category} / {selected.name}</span><h2>{selected.name}</h2><p>{selected.description || "등록된 UI 컴포넌트의 개별 사용 예시입니다."}</p><code>{selected.signature}</code><p className="story-note">{selected.note}</p></div>
       {(selected.category === "functions" || selected.category === "builtins") && <nav className="story-related" aria-label="관련 내장 기능">내장 기능 바로가기: <a href="#builtins-set">Set · 상태 변경</a> · <a href="#builtins-reset">Reset · 초기화</a> · <a href="#builtins-action">Action · 순서 실행</a> · <a href="#builtins-each">Each · 반복</a></nav>}

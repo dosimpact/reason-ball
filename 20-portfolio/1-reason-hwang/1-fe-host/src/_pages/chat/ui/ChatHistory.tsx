@@ -33,7 +33,7 @@ export function ChatHistory({ items, loading, error, disabled, selectedId, onRef
               void onSelect(item.threadId);
               if (details) details.open = false;
             }}>
-            <span className="block truncate">{item.title}{item.status === "busy" ? " · 실행 중" : ""}</span>
+            <span className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">{item.title}{item.status === "busy" ? " · 실행 중" : ""}</span>{selectedId === item.threadId && <span className="shrink-0 text-xs font-medium">현재 대화</span>}</span>
             <time dateTime={item.updatedAt} className="text-xs text-muted-foreground">{new Date(item.updatedAt).toLocaleString("ko-KR")}</time>
           </button>
         </li>)}

@@ -40,3 +40,5 @@ JSON은 DART 원형 `status/message`를 보존하므로 HTTP200만으로 업무 
 ## 실행 검증 상태
 
 Host typecheck와 lint는 통과했다. DART 업무 경로의 실제 외부 HTTP·ZIP 다운로드 및 사용자 브라우저 검증은 미완료다. [BFF 구현](../../../2-bff-apps/src/open-dart/) · [Host 구현](../../../1-fe-host/src/_pages/dart-collector/).
+
+DART 응답의 요청·응답 복사 버튼은 좁은 영역에서 줄바꿈한다. `DART/Collector/NarrowResult`는 300px 영역과 로컬 JSON 응답 fixture를 사용해 두 버튼이 패널 안에서 활성화되는지 확인한다. 실제 Open DART 호출과 ZIP 다운로드는 이 검증 범위 밖이다.

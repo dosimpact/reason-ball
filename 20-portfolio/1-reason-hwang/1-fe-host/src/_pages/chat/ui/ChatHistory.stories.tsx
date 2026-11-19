@@ -13,6 +13,7 @@ export const SavedConversation: Story = { play: async ({ canvasElement, args }) 
   await expect(args.onRefresh).toHaveBeenCalled();
   const saved = canvas.getByRole("button", { name: /이전 질문/ });
   await expect(saved).toHaveAttribute("aria-current", "true");
+  await expect(within(saved).getByText("현재 대화")).toBeVisible();
   await userEvent.click(saved);
   await expect(args.onSelect).toHaveBeenCalledWith("saved");
 } };

@@ -13,7 +13,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Groups: Story = { args: { collapsible: "none" }, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  for (const label of ["Overview", "Remote Apps", "AI Chat", "Debugging", "Generative UI"]) {
+  for (const label of ["Overview", "Remote Apps", "Analysis", "Operations", "AI Chat", "Debugging", "Generative UI"]) {
     await expect(canvas.getByText(label, { exact: true })).toBeVisible();
   }
   const debugging = within(canvas.getByText("Debugging", { exact: true }).closest<HTMLElement>('[data-slot="sidebar-group"]')!);
@@ -37,3 +37,15 @@ export const GalleryActive: Story = { args: { collapsible: "none" }, parameters:
   await expect(canvas.getByRole("link", { name: "OpenUI Gallery" })).toHaveAttribute("data-active");
   await expect(canvas.getByRole("link", { name: "UI Demos" })).not.toHaveAttribute("data-active");
 } };
+
+export const DcfActive: Story = {
+  args: { collapsible: "none" },
+  parameters: { nextjs: { appDirectory: true, navigation: { pathname: "/index-dcf-visualizer" } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dcf = canvas.getByRole("link", { name: "Index DCF" });
+    await expect(dcf).toHaveAttribute("href", "/index-dcf-visualizer");
+    await expect(dcf).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+  },
+};

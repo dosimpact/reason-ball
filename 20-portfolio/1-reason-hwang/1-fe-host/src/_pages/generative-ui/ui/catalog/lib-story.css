@@ -385,3 +385,10 @@
     padding-top: 10px;
   }
 }
+
+.story-empty button {
+  color: var(--story-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

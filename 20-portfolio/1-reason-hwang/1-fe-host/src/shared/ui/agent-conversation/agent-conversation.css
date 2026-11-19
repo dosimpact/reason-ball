@@ -132,3 +132,5 @@
 @media (max-width: 640px) { .agent-conversation__starter-buttons { grid-template-columns: 1fr; } }
 
 .agent-conversation .agent-conversation__grouped-welcome { justify-content: flex-start; min-height: 0; overflow-y: auto; padding-block: 24px; }
+
+.agent-conversation__graph-history-panel button[aria-current="true"] { background: var(--accent); color: var(--accent-foreground); box-shadow: inset 3px 0 0 var(--primary); }

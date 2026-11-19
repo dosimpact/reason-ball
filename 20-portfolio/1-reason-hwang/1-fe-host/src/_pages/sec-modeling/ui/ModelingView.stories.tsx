@@ -86,3 +86,21 @@ export const CompletedModelingFilters: Story = { args: { filters: { ...initialMo
   await expect(args.applyFilters).toHaveBeenLastCalledWith(initialModelingFilters);
   for (const stage of [1, 2, 3]) await expect(group.getByRole("checkbox", { name: `모델링 ${stage} 완료` })).not.toBeChecked();
 } };
+
+export const ResultsRefreshing: Story = {
+  args: { page: 2, detailLoading: true, result: { total: 60, items: Array.from({ length: 20 }, (_, index) => ({ id: `item-${index}`, itemCode: String(index + 1), title: "Previous result" })) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "이전 결과" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "다음 결과" })).toBeDisabled();
+  },
+};
+export const ResultsRefreshFailed: Story = {
+  args: { ...ResultsRefreshing.args, detailLoading: false, detailError: "결과 조회 실패" },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "이전 결과" })).toBeEnabled();
+    await userEvent.click(canvas.getByRole("button", { name: "다시 조회" }));
+    await expect(args.refresh).toHaveBeenCalled();
+  },
+};
