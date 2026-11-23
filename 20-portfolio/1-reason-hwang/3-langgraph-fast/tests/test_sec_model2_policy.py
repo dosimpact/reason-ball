@@ -11,6 +11,7 @@ from domains.sec_modeling.model2_policy import (
 )
 from domains.sec_modeling.model2_topics import (
     regroup_topics,
+    retry_topic_extraction,
     select_topics,
     validate_extraction,
     validate_topic_answers,
@@ -178,6 +179,45 @@ def test_reconstruction_restores_only_parser_colon_loss():
     value["topics"][0]["statements"][0]["value"] = "See https//example.com."
     fixed = reconstruct_statements(value, ["See https://example.com."])
     assert fixed["topics"][0]["statements"][0]["value"] == "See https://example.com."
+
+
+@pytest.mark.parametrize("omit_singleton", [False, True])
+def test_topic_repair_splits_invalid_batches_and_still_requires_full_coverage(
+    monkeypatch, omit_singleton
+):
+    from types import SimpleNamespace
+
+    from graphrag_toolkit.lexical_graph import GraphRAGConfig
+
+    first = "Issuer depends on memory components."
+    second = "One exposure remains: demand may decline."
+    calls = []
+
+    def predict(prompt, *, text):
+        calls.append(text)
+        topic = f"topic: {TOPICS[2]}\nentities:\n"
+        first_block = (
+            f"proposition: {first}\n"
+            "entity-entity relationships:\nIssuer|DEPENDS_ON|memory components\n"
+        )
+        if text == first or "\n" in text:
+            return topic + "Issuer|Company\nmemory components|Resource\n" + first_block
+        if omit_singleton:
+            # Without details or facts, Toolkit drops the proposition line.
+            return topic + f"proposition: {second}"
+        return topic + f"proposition: {second}\n{second}"
+
+    monkeypatch.setattr(GraphRAGConfig, "_extraction_llm", SimpleNamespace(predict=predict))
+    if omit_singleton:
+        with pytest.raises(ValueError, match="missing proposition content"):
+            retry_topic_extraction([first, second])
+    else:
+        result = retry_topic_extraction([first, second])
+        statements = validate_extraction(result, [first, second])
+        assert [statement["value"] for statement in statements] == [first, second]
+        assert statements[0]["facts"][0]["object"]["value"] == "memory components"
+        assert statements[1]["facts"] == []
+    assert calls == [f"{first}\n{second}", first, second]
 
 
 def test_legacy_application_marker_removed_only_when_fact_free_and_not_input():

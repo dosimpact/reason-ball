@@ -189,7 +189,7 @@ def validated_collection(collection, propositions):
 
 
 def retry_topic_extraction(propositions):
-    """One uncached repair extraction, then strict validation must succeed."""
+    """Repair uncached; split only when a response fails strict validation."""
     from graphrag_toolkit.lexical_graph import GraphRAGConfig
     from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
         parse_extracted_topics,
@@ -202,11 +202,25 @@ def retry_topic_extraction(propositions):
         "Strict repair: output each input proposition EXACTLY ONCE, preserving all its sentences together. Never split, paraphrase, or omit text.\n"
         + TOPICS_PROMPT
     )
-    raw = GraphRAGConfig.extraction_llm.predict(
-        PromptTemplate(prompt), text="\n".join(propositions)
-    )
-    parsed, _ = parse_extracted_topics(raw)
-    return validated_collection(parsed.model_dump(), propositions)
+    template = PromptTemplate(prompt)
+
+    def repair(batch):
+        raw = GraphRAGConfig.extraction_llm.predict(template, text="\n".join(batch))
+        parsed, _ = parse_extracted_topics(raw)
+        try:
+            return validated_collection(parsed.model_dump(), batch)
+        except ValueError:
+            if len(batch) <= 1:
+                raise
+
+        midpoint = len(batch) // 2
+        left = repair(batch[:midpoint])
+        right = repair(batch[midpoint:])
+        combined = {"topics": left["topics"] + right["topics"]}
+        validate_extraction(combined, batch)
+        return combined
+
+    return repair(propositions)
 
 
 def classify_propositions(propositions, context=None):

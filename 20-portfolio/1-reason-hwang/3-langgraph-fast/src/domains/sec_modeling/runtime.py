@@ -82,7 +82,7 @@ async def execute(stage, request, queue):
                         if stage == 2
                         else {}
                     ),
-                    "chunkerVersion": "sec-chunker/2",
+                    "chunkerVersion": "sec-chunker/3" if stage == 2 else "sec-chunker/2",
                     "model": request.extractionModel,
                     "embedding": "text-embedding-3-small/1536",
                 },

@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import json
 import os
@@ -10,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from domains.sec_modeling import runtime, search
 from domains.sec_modeling.contracts import FactsRequest, ModelingRequest, SearchRequest
 from domains.sec_modeling.store import GraphStore
+
+KEEPALIVE_INTERVAL_SECONDS = 15
 
 
 def authenticate(x_sec_modeling_key: str = Header(default="")):
@@ -43,7 +46,13 @@ async def create_run(stage: int, body: ModelingRequest):
 
     async def stream():
         while True:
-            event = await queue.get()
+            try:
+                event = await asyncio.wait_for(
+                    queue.get(), timeout=KEEPALIVE_INTERVAL_SECONDS
+                )
+            except TimeoutError:
+                yield "\n"
+                continue
             if event is None:
                 break
             yield json.dumps(event) + "\n"

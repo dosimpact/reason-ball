@@ -64,3 +64,30 @@ def test_inline_span_whitespace_and_trademark_are_preserved():
 
 def test_inline_line_break_preserves_word_boundary():
     assert chunk_html("<p>Product<br/>revenue</p>") == ["Product revenue"]
+
+
+def test_page_footer_does_not_produce_standalone_chunk():
+    table = "<div><table><tr><td>Annual revenue</td><td>82</td></tr></table></div>"
+    footer = (
+        '<div style="width:100%"><div style="width:100%">'
+        '<div style="margin-bottom:9pt;text-align:center"><span>82</span></div>'
+        "</div></div>"
+    )
+    assert chunk_html(f"{table}{footer}\n<hr/>") == ["Annual revenue\t82"]
+    assert chunk_html(f"<p>Financial summary.</p>{footer}<hr/>") == [
+        "Financial summary. 82"
+    ]
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("<div>82</div><hr/>", "82"),
+        ('<div style="text-align:center">82</div>', "82"),
+        ('<div style="text-align:center"><a href="#note">82</a></div><hr/>', "82"),
+        ('<div style="text-align:center"><ix:nonfraction>82</ix:nonfraction></div><hr/>', "82"),
+        ('<div style="text-align:center">8.2</div><hr/>', "8.2"),
+    ],
+)
+def test_page_footer_filter_preserves_other_numeric_blocks(body, expected):
+    assert chunk_html(body) == [expected]

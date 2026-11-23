@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -6,7 +7,31 @@ from fastapi.testclient import TestClient
 
 from domains.sec_modeling.contracts import ModelingRequest, SearchRequest
 from domains.sec_modeling.search import evidence, search
+from server.routers import sec_modeling
 from server.routers.sec_modeling import router
+
+
+@pytest.mark.asyncio
+async def test_run_stream_sends_blank_keepalive_before_delayed_event(monkeypatch):
+    queue = asyncio.Queue()
+    monkeypatch.setattr(sec_modeling.runtime, "launch", lambda stage, body: queue)
+    monkeypatch.setattr(sec_modeling, "KEEPALIVE_INTERVAL_SECONDS", 0.001)
+    request = ModelingRequest(
+        runId="r",
+        executionToken="t",
+        cik="0000320193",
+        accessionNo="0000320193-26-000026",
+    )
+    response = await sec_modeling.create_run(2, request)
+    assert response.media_type == "application/x-ndjson"
+    stream = response.body_iterator
+    assert await anext(stream) == "\n"
+    event = {"type": "completed"}
+    queue.put_nowait(event)
+    queue.put_nowait(None)
+    assert await anext(stream) == json.dumps(event) + "\n"
+    with pytest.raises(StopAsyncIteration):
+        await anext(stream)
 
 
 def test_service_key(monkeypatch):

@@ -24,6 +24,34 @@ BLOCKS = {
 }
 
 
+def _is_page_footer(block):
+    if block.name not in {"div", "p"} or not re.fullmatch(
+        r"[0-9]+", block.get_text().strip()
+    ):
+        return False
+    following = block.next_sibling
+    while isinstance(following, NavigableString) and not following.strip():
+        following = following.next_sibling
+    if not isinstance(following, Tag) or following.name != "hr":
+        return False
+    wrappers = [block, *block.find_all()]
+    if any(tag.name not in {"div", "p", "span"} for tag in wrappers):
+        return False
+    if any(
+        parent.name in {"table", "a"} or parent.name.startswith("ix:")
+        for parent in block.parents
+    ):
+        return False
+    return any(
+        re.search(
+            r"(?:^|;)\s*text-align\s*:\s*center\s*(?:;|$)",
+            tag.get("style", ""),
+            re.I,
+        )
+        for tag in wrappers
+    )
+
+
 def _blocks(node):
     pending = []
     for child in node.children:
@@ -40,6 +68,8 @@ def _blocks(node):
                 pending = []
                 if child.name == "table":
                     yield "table", child
+                elif _is_page_footer(child):
+                    yield "page-footer", child.get_text().strip()
                 else:
                     yield from _blocks(child)
             else:
@@ -124,19 +154,24 @@ def chunk_html(html, maximum=800):
         raise ValueError("Chunk limit must exceed maximum 80-token overlap")
     encoding = tiktoken.get_encoding("cl100k_base")
     chunks, prose, preceding = [], [], ""
+
+    def flush_prose():
+        if prose and not (len(prose) == 1 and prose[0][0] == "page-footer"):
+            chunks.extend(
+                _prose("\n".join(text for _, text in prose), maximum, encoding)
+            )
+        prose.clear()
+
     for kind, block in _blocks(BeautifulSoup(html, "html.parser")):
         if kind == "table":
-            if prose:
-                chunks.extend(_prose("\n".join(prose), maximum, encoding))
-                prose = []
+            flush_prose()
             chunks.extend(_table(block, preceding, maximum, encoding))
         else:
             assert isinstance(block, str)
-            if prose and len(encoding.encode("\n".join([*prose, block]))) > maximum:
-                chunks.extend(_prose("\n".join(prose), maximum, encoding))
-                prose = []
-            prose.append(block)
+            combined = "\n".join([*(text for _, text in prose), block])
+            if prose and len(encoding.encode(combined)) > maximum:
+                flush_prose()
+            prose.append((kind, block))
             preceding = block
-    if prose:
-        chunks.extend(_prose("\n".join(prose), maximum, encoding))
+    flush_prose()
     return chunks

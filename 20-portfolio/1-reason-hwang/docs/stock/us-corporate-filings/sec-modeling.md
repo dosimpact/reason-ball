@@ -51,6 +51,7 @@ Statement·Fact에서 Chunk와 Item까지 근거를 역추적할 수 있어야 �
 
 1. Item의 소제목·문단·표 구조에 따라 청킹한다. 기본 목표 800토큰, 문장 경계의 overlap은
    최대 80토큰이다. Item 경계를 넘지 않고 표 헤더·단위·설명이 분리되지 않도록 한다.
+   모델링 2의 `sec-chunker/3`은 페이지 구분선 직전의 가운데 정렬된 페이지 번호가 홀로 청크를 이룰 때만 그 청크를 제외한다. 표 셀, 링크, iXBRL 수치와 모델링 1 원문은 유지한다.
 2. OAuth proxy의 추출 모델로 Topic·Statement·Fact·Entity를 추출한다. 기본 sol,
    명시적 선택 luna이며 실패했다고 다른 모델로 자동 변경하지 않는다.
 3. 청크의 중요한 설명·위험 메커니즘·성과 동인을 독립적으로 이해 가능한 진술로 묶고 전체 Chunk 본문은 보존한다.
@@ -70,7 +71,10 @@ Topic/Fact 추출은 공급된 명제 각각을 정확히 한 번 보존하며 �
 Toolkit 파서의 내부 콜론 제거와 모델이 정확한 문장 조각으로 나눈 경우에는 원래 명제로 복구한다.
 각 조각이 유일한 원명제에 대응하고 겹치지 않는 구간들이 원문 전체를 덮는지 확인하며, 공백·문장 마침표
 외의 누락은 허용하지 않는다. 원래 명제 문자열을 복원하고 조각의 Fact/상세를 합친 뒤 다시 검증한다.
-복구할 수 없는 누락은 한 번의 추출 재시도 후에도 검증하지 못하면 실패로 끝낸다.
+복구할 수 없는 응답은 캐시를 거치지 않고 청크 명제 전체를 다시 추출한다.
+재추출 결과도 검증에 실패하면 해당 명제 묶음을 이분해 각 하위 묶음을 같은 규칙으로 처리한다.
+검증을 통과한 결과를 합친 뒤 전체 명제의 정확한 보존을 다시 확인하며, 단일 명제 응답도
+검증을 통과하지 못하면 실패로 끝낸다. 명제 N개당 재추출 호출은 최대 2N−1회다.
 
 Entity는 명명된 기업·사업부·제품·서비스·프로그램·기관·지역을 중심으로 제한한다. 중요한 명시적
 의존 관계에 꼭 필요한 구체적 자원·위험 메커니즘도 허용한다. 일반 고객·공급자·경쟁자 집단,
@@ -95,7 +99,7 @@ Decisions는 `SEC_DECISIONS_API_KEY` 또는 `OPENAI_API_KEY`를 사용하고 OAu
 Chunk/Statement 임베딩 계약은 유지한다. 같은 Source의 동일 Statement가 여러 Chunk에 나타나면
 노드 ID는 공유하면서 모든 출현 Chunk로 근거 연결을 검증·보완한다. 이 build 정책은 추출 캐시와
 별도로 버전 관리한다. 기존 게시 결과 유지보수는 실행 당시 config hash를 바꾸지 않고 별도 기록한다.
-모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-model2-http/).
+모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG·NVDA 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-model2-http/).
 
 임베딩 API는 OAuth proxy와 별도로 연결한다. 임베딩 모델·차원·입력 생성 규칙 버전을 기록하며
 서로 다른 모델의 벡터를 같은 인덱스에 혼합하지 않는다. Toolkit 패키지를 고정 버전으로 설치하고
@@ -192,7 +196,7 @@ Company/Filing/Item/SecVector는 보호하고, PostgreSQL 원본·실행 이력�
 PostgreSQL `sec_modeling` namespace에 jobs, runs, work_units, events를 관리한다.
 공시·단계별 활성 실행의 중복을 DB에서 막는다. 짧은 transaction으로 claim한 뒤 DB lock을
 유지하지 않고 Python을 호출한다. lease와 execution token으로 오래된 실행기의 갱신을 차단한다.
-재시도는 새 run으로 생성하고 이전 오류·이벤트를 보존한다. 청크별 성공 결과를 검증 후 재사용한다.
+긴 Item을 처리하는 동안 Python은 진행 이벤트가 없는 15초마다 NDJSON 빈 줄을 보내 HTTP 연결을 유지한다. BFF는 빈 줄을 건너뛴다. 재시도는 새 run으로 생성하고 이전 오류·이벤트를 보존한다. 청크별 성공 결과를 검증 후 재사용한다.
 
 Neo4j 결과는 generation별 staging으로 생성한 뒤 검증을 통과한 generation만 활성화한다.
 검색·결과 목록은 활성 generation만 사용한다. 이미 게시된 과거 generation의 evidence ID는
@@ -243,9 +247,11 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 
 ## 현재 검증 범위
 
-로컬 저장 10-K 기준으로 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 모델링 2는 AAPL(Chunk 163개, Statement 643개)과 CPNG(516개, 1,264개)에 활성 결과가 있으며 두 종류 모두 1,536차원 임베딩과 원문 근거 연결을 확인했다. NVDA는 모델링 2 실행 이력이 없다. 오프라인 파서로 SNDK를 포함한 10-K 4건에서 각 23개 Item을 추출했고, 10-Q 4건은 모델링 1 지원 범위에서 제외됐다.
+로컬 저장 10-K 기준 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 세 공시 모두 모델링 2 활성 결과가 있다. Chunk / Statement는 AAPL 163 / 643, CPNG 516 / 1,264, NVDA 193 / 921이다. NVDA 공시 `0001045810-26-000021`의 게시 run은 `dd2ddfb0-47c9-4151-9e52-7e73b5be29ae`다. 모델링 1 활성 버전과의 연결, Source 23개·Topic 49개·Fact 1,040개·Entity 478개 및 Chunk·Statement 임베딩 게시 검사를 통과했다. 네 기업 10-K를 이전 청커와 비교해 NVDA Item 15의 단독 푸터 청크 ‘82’ 하나만 제외됐고 나머지 청크 본문과 순서는 같았다. 모델링 1 파서는 네 10-K 모두 23개 Item을 추출했고, 10-Q 네 건은 지원 범위 밖이다.
 
-2026-11-23 로컬 API에서 `pnpm -C 3-langgraph-fast validate:sec-retrieval`로 [한·영 골드 질문 30개](../../../assets/sec-modeling/retrieval-gold.json)를 실행했다. 상위 10개에서 기대 원문을 찾은 질문은 18개(60%)로 합격 기준 90%에 미달했다. AAPL 9/10, CPNG 9/10, NVDA 0/10이며 NVDA 질의는 모두 빈 목록이었다. 게시된 두 공시에서는 한국어 질의 SEC-GOLD-004와 SEC-GOLD-014가 기대 근거와 일치하지 않았다. 반환 근거 200건의 상세 조회는 모두 성공했고 타 공시 근거는 0건이었다. 이번 검사는 기존 게시본을 사용했으며 신규 수집·모델링 2/3 재게시와 전 시장 품질은 검증하지 않았다.
+2026-11-23 로컬 API에서 `pnpm -C 3-langgraph-fast validate:sec-retrieval`로 [한·영 골드 질문 30개](../../../assets/sec-modeling/retrieval-gold.json)를 검증했다. NVDA 모델링 2 게시 후 상위 10개에서 기대 원문을 찾은 질문은 18/30에서 26/30(86.7%)으로 늘었다. 회사별로 AAPL 9/10, CPNG 9/10, NVDA 8/10이며 합격 기준 27/30에는 한 문항 부족하다. 반환 근거 300건의 상세 조회가 모두 성공했고 다른 공시의 근거와 요청 오류는 0건이다. 미일치 네 문항을 별도 topK=50으로 실행하면 SEC-GOLD-004·014·028의 첫 일치는 각각 16·36·22위였다. SEC-GOLD-025의 기대 구절은 NVDA 게시 Chunk와 Statement에 각각 한 건 있으나 상위 50개에는 나타나지 않았다.
+
+세 공시의 활성 generation, 공시 범위 검색과 근거 상세 연결에 대해 Bruno HTTP 테스트 18개가 통과했다. Playwright MCP로 관리 화면에서 NVDA 접수번호를 검색해 모델링 2 활성 결과 2,704건이 6개 유형 합계와 일치함을 확인했다. 검증용 브라우저·MCP·워커 및 별도 FastAPI 프로세스는 종료했고 32981 포트 해제를 확인했다. 전체 시장 검색 품질과 10-Q 모델링 2 게시는 이번 검증 범위 밖이다.
 
 ### 모델링 3 운영 명령
 
