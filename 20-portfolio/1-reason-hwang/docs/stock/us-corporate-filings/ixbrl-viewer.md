@@ -42,4 +42,4 @@ parent는 현재 iframe의 contentWindow와 event.source, opaque origin `null`, 
 
 ## 현재 상태
 
-실제 문서 추출, BFF/Host 연동과 iframe 메시지 검증은 미완료다. 위 확인 절차의 코드 계약을 실행 증거로 해석하지 않는다.
+로컬에 저장한 AAPL·CPNG·NVDA 10-K에서 BFF의 metadata·facts·document 세 API를 조회했다. 모두 ready였고 전체 fact는 각각 1,242·1,329·1,305개였다. 각 document의 응답 헤더가 metadata의 sourceHash와 일치했다. 오프라인 추출기는 SNDK 포함 4개 기업의 10-K·10-Q 8건을 처리했다. Host iframe의 양방향 클릭과 격리 동작은 별도 검증 대상이다.

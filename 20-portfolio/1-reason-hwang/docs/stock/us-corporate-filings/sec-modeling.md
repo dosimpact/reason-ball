@@ -243,7 +243,9 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 
 ## 현재 검증 범위
 
-모델링 1 문서 구조는 실제 10-K 세 개에서 검증했다. 모델링 2 게시 성공 근거는 AAPL·CPNG에 한정되며 NVDA 게시와 세 공시 전체 검색 골드 질문 30개는 미검증이다. 모델링 3은 AAPL·CPNG·NVDA 실제 10-K로 확인했다. 10-Q 실데이터 처리 및 전 시장 성능은 미검증이다.
+로컬 저장 10-K 기준으로 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 모델링 2는 AAPL(Chunk 163개, Statement 643개)과 CPNG(516개, 1,264개)에 활성 결과가 있으며 두 종류 모두 1,536차원 임베딩과 원문 근거 연결을 확인했다. NVDA는 모델링 2 실행 이력이 없다. 오프라인 파서로 SNDK를 포함한 10-K 4건에서 각 23개 Item을 추출했고, 10-Q 4건은 모델링 1 지원 범위에서 제외됐다.
+
+2026-11-23 로컬 API에서 `pnpm -C 3-langgraph-fast validate:sec-retrieval`로 [한·영 골드 질문 30개](../../../assets/sec-modeling/retrieval-gold.json)를 실행했다. 상위 10개에서 기대 원문을 찾은 질문은 18개(60%)로 합격 기준 90%에 미달했다. AAPL 9/10, CPNG 9/10, NVDA 0/10이며 NVDA 질의는 모두 빈 목록이었다. 게시된 두 공시에서는 한국어 질의 SEC-GOLD-004와 SEC-GOLD-014가 기대 근거와 일치하지 않았다. 반환 근거 200건의 상세 조회는 모두 성공했고 타 공시 근거는 0건이었다. 이번 검사는 기존 게시본을 사용했으며 신규 수집·모델링 2/3 재게시와 전 시장 품질은 검증하지 않았다.
 
 ### 모델링 3 운영 명령
 
@@ -290,7 +292,7 @@ HTTP 202는 접수 성공이며 작업 완료가 아니다. 조회 질문이나 
   OSS 실행 검증. BFF·FastAPI·DB·LLM 연결이 필요하며 생성한 스레드와 서버를 정리한다.
 - 질문 예: “저장된 AAPL 최신 10-K의 모델링 1·2·3 결과와 근거를 비교해줘. 재실행하지 마.”
 
-읽기 전용 OSS 실행과 BFF 상태 조회를 검증했다. 브라우저 상호작용은 미검증이다. [모델링 테스트 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-modeling-agent/).
+읽기 전용 OSS 실행과 BFF 상태 조회를 검증했다. Playwright MCP로 모델링 채팅의 ‘AAPL 모델 상태’를 실행해 10-K 접수번호·원문 링크·세 단계 게시 상태를 관리 화면과 대조했다. [모델링 테스트 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-modeling-agent/).
 
 ## SEC-MODELING-ADMIN-002: 공시 중심 관리와 API Testing
 
@@ -334,7 +336,7 @@ PostgreSQL 목록과 통계의 동일 필터에 적용한 뒤 페이지네이션
 
 ### 검증과 남은 범위
 
-관리 API 22개와 Host executor 실제 HTTP 2개 시나리오는 격리 PostgreSQL, Nest SQL, Python router 및 storage fixture에서 통과했다. 완료 필터 API 15개도 격리 HTTP에서 통과했다. 화면 조작·모바일·테마·접근성 및 전체 시장 성능은 미검증이다. [관리 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/08-modeling-admin/).
+관리 API 22개와 Host executor 실제 HTTP 2개 시나리오는 격리 PostgreSQL, Nest SQL, Python router 및 storage fixture에서 통과했다. 완료 필터 API 15개도 격리 HTTP에서 통과했다. Playwright MCP에서 AAPL 접수번호 검색, 행 펼치기, 실행 이력 조회, 모델링 1(23개)에서 3(8개)으로의 결과 전환을 확인했다. 검증용 Chrome을 종료하고 프로세스 정리를 확인했다. 전용 테스트 스레드 삭제 후 404를 확인했다. Research Chat의 ‘애플 공급망 위험’과 ‘애플 매출원’은 Host API를 통해 준비·응답·공시 식별자·Item 인용·OpenUI 유효성 검사를 각각 통과했다(약 116초·147초). 두 검증 스레드를 삭제하고 임시 서버를 종료했다. 모바일·테마·접근성 및 전체 시장 성능은 미검증이다. [관리 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/08-modeling-admin/).
 
 모델링 관리의 실행(1·2·3)·취소·실패 작업 재시도 버튼은 파란색 primary 배경과 primary-foreground 글자를 사용한다. 비활성 상태는 기존 조건과 투명도를 유지한다.
 
