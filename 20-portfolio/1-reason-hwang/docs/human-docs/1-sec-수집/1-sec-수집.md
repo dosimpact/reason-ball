@@ -299,3 +299,9 @@ SEC 데이터에서 최신 업데이트 된 기업의 delta만 받아올 수 있
 - 관련해서 DB모델링을 진행한다. 테이블 1 개면될듯하다.
 - trigger API도 1개만 만들어서 진행한다.(POST API )
 - 현상황을 리턴해주는 GET API도 1개 만들어서 진행한다.
+
+  • POST /api/sec/daily-index-sync — 누락·실패 날짜의 수집을 시작합니다. 이미 실행 중이면 202
+    와 accepted: false를 반환합니다.
+
+  • GET /api/sec/daily-index-sync — 실행 여부, 처리 중인 날짜, 알려진 다음 처리 날짜, 최근 30
+    개 실행 시도를 반환합니다.
