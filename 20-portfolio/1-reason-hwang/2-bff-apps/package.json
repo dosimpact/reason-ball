@@ -16,7 +16,8 @@
     "test:companies:e2e": "pnpm build && node scripts/verify-company-pagination.cjs",
     "test:filing-routes:e2e": "pnpm build && node scripts/verify-company-pagination.cjs --filing-routes",
     "test:modeling:e2e": "pnpm build && node scripts/verify-sec-modeling.cjs",
-    "test:modeling:live": "node scripts/verify-sec-modeling-live.cjs"
+    "test:modeling:live": "node scripts/verify-sec-modeling-live.cjs",
+    "test:daily-index:e2e": "pnpm build && node scripts/verify-sec-daily-index.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

@@ -1,0 +1,25 @@
+meta {
+  name: failed
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/daily-index-sync
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 failed", function() {
+    const payload = res.getBody();
+    expect(payload.running).to.equal(false);
+    expect(payload.nextIndexDate).to.equal('2025-01-07');
+    const statuses = Object.fromEntries(payload.recentRuns.map(run => [run.indexDate, run.status]));
+    expect(statuses).to.deep.equal({ '2025-01-03': 'SUCCEEDED', '2025-01-07': 'FAILED' });
+  });
+}

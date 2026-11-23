@@ -1,0 +1,23 @@
+meta {
+  name: earlier-filing
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/filings?cik=1&status=downloaded&includeContent=true
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 earlier-filing", function() {
+    const filings = res.getBody().items;
+    expect(filings.map(filing => filing.accessionNo)).to.deep.equal(['0000000001-25-000001']);
+    expect(filings[0].content).to.equal('<html>Fixture report</html>');
+  });
+}

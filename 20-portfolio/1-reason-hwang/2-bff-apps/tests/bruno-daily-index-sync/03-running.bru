@@ -1,0 +1,22 @@
+meta {
+  name: running
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/daily-index-sync
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 running", function() {
+    expect(res.getBody().running).to.equal(true);
+    expect(res.getBody().currentIndexDate).to.equal('2025-01-03');
+  });
+}

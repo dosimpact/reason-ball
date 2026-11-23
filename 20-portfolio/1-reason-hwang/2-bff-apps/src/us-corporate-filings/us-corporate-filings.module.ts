@@ -12,19 +12,23 @@ import { appConfig, AppConfigService } from '../shared/config.service';
 import { SecClientService } from '../lib/sec/sec.client';
 import { Company } from './entity/company.entity';
 import { Filing } from './entity/filing.entity';
+import { SecDailyIndexRun } from './entity/sec-daily-index-run.entity';
 import { CompanyService } from './service/company.service';
 import { FilingService } from './service/filing.service';
 import { FilingBackfillService } from './service/filing-backfill.service';
+import { SecDailyIndexService } from './service/sec-daily-index.service';
+import { SecDailyIndexStore } from './service/sec-daily-index.store';
 import { UsCorporateFilingsController } from './us-corporate-filings.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Company, Filing])],
+  imports: [TypeOrmModule.forFeature([Company, Filing, SecDailyIndexRun])],
   controllers: [UsCorporateFilingsController, SecModelingController, SecIxbrlController],
   providers: [
     { provide: AppConfigService, useValue: appConfig },
     SecClientService, CompanyService, FilingService, FilingBackfillService,
     SecModelingService, SecModelingStore, SecModelingExecutor, SecModelingClient,
     SecIxbrlService, SecIxbrlClient,
+    SecDailyIndexStore, SecDailyIndexService,
   ],
 })
 export class UsCorporateFilingsModule { }

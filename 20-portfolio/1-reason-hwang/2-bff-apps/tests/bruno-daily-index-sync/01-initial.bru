@@ -1,0 +1,24 @@
+meta {
+  name: initial
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/daily-index-sync
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 initial", function() {
+    const payload = res.getBody();
+    expect(payload.running).to.equal(false);
+    expect(payload.currentIndexDate).to.equal(null);
+    expect(payload.recentRuns).to.deep.equal([]);
+  });
+}

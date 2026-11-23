@@ -1,8 +1,9 @@
 import type { Response } from 'express';
 import { Body, Controller, Get, Headers, HttpCode, HttpException, Param, Res, Post, Query } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiNotFoundResponse, ApiParam, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiServiceUnavailableResponse, ApiBadRequestResponse, ApiConflictResponse, ApiNotFoundResponse, ApiParam, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CompanyService } from './service/company.service';
 import { FilingService } from './service/filing.service';
+import { SecDailyIndexService } from './service/sec-daily-index.service';
 import { FilingBackfillService } from './service/filing-backfill.service';
 import { CompaniesQueryPipe, CompaniesQueryInput, CompaniesListResponseDto, CompanySyncJobResponseDto } from './entity/company.dto';
 import { BackfillBodyDto, BackfillBodyPipe, BackfillInput, SelectedBackfillBodyDto, SelectedBackfillPipe, SelectedBackfillInput, FilingsQueryPipe, FilingsQueryInput, ReportProgress, FilingContentParamsPipe, FilingContentParams } from './entity/filing.dto';
@@ -14,7 +15,20 @@ export class UsCorporateFilingsController {
     private readonly companies: CompanyService,
     private readonly filings: FilingService,
     private readonly backfill: FilingBackfillService,
+    private readonly dailyIndex: SecDailyIndexService,
   ) { }
+
+  @Post('daily-index-sync')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'SEC 일별 인덱스 증분 수집 실행' })
+  @ApiAcceptedResponse({ schema: { type: 'object', required: ['accepted'], properties: { accepted: { type: 'boolean', description: '이미 실행 중이면 false' } } } })
+  @ApiServiceUnavailableResponse({ description: '수집 시작일 설정 필요' })
+  startDailyIndexSync() { return this.dailyIndex.trigger(); }
+
+  @Get('daily-index-sync')
+  @ApiOperation({ summary: 'SEC 일별 인덱스 수집 상태와 최근 30개 시도' })
+  @ApiOkResponse({ description: 'enabled, startDate, intervalMinutes, running, currentIndexDate, nextIndexDate, lastError, recentRuns' })
+  getDailyIndexStatus() { return this.dailyIndex.getStatus(); }
 
   @Post('company-sync-jobs')
   @ApiOperation({ summary: '회사 정보 동기화' })

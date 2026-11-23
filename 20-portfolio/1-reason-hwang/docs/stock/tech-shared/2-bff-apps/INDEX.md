@@ -13,7 +13,7 @@ SEC 업무는 `UsCorporateFilingsModule`이 소유한다. 한국 Open DART 5개 
 | [SEC 명세](../../../../2-bff-apps/src/lib/sec/.docs/api-spec.md) | 외부 HTTP·JSON·ZIP 계약 |
 | [패키지 안내](../../../../2-bff-apps/README.md) | 명령·스크립트와 파일 유지 기준 |
 
-백필은 POST SSE로 진행 상황을 보낸다. 별도 작업 Entity/상태 GET은 없다. 메타데이터를 먼저 적재하고 downloadDocuments=false면 원문 단계를 생략한다. 공시 조회는 원본·수정본을 독립 문서로 연결하며 자동 병합하지 않는다.
+기존 백필은 POST SSE로 진행 상황을 보낸다. 일별 증분 수집은 실행 시도를 PostgreSQL에 남기며 별도 POST와 GET을 제공한다. [일별 수집 계약](../../us-corporate-filings/collector-dashboard.md#sec-daily-index-001-일별-증분-수집) 메타데이터를 먼저 적재하고 downloadDocuments=false면 원문 단계를 생략한다. 공시 조회는 원본·수정본을 독립 문서로 연결하며 자동 병합하지 않는다.
 
 검증은 Node 회귀, 실제 Nest/PostgreSQL Bruno, Swagger MCP로 수행한다. 상세 절차는 [검증 정책](../../../validation/INDEX.md)을 따른다. 재현 명령과 기능별 검증 범위는 관련 설계 문서에서 확인한다.
 

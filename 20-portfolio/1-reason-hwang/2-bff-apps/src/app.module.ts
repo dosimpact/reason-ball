@@ -1,4 +1,5 @@
 import { SecModeling1794614400000 } from './us-corporate-filings/migrations/1794614400000-sec-modeling';
+import { SecDailyIndexRuns1795392000000 } from './us-corporate-filings/migrations/1795392000000-sec-daily-index-runs';
 import { Module } from '@nestjs/common';
 import { OpenDartModule } from './open-dart/open-dart.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -30,6 +31,7 @@ import { FilingDatabaseContent1790000000000 } from './us-corporate-filings/migra
           FilingSourceDefault1787589400000,
           FilingDatabaseContent1790000000000,
           SecModeling1794614400000,
+          SecDailyIndexRuns1795392000000,
         ],
         migrationsRun: true,
         synchronize: false,

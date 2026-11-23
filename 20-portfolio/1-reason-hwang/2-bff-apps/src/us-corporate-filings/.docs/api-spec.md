@@ -4,6 +4,8 @@ Prefix: `/api/sec`. Swagger: `/docs/sec`.
 
 | Method | Path | Response |
 | --- | --- | --- |
+| POST | /daily-index-sync | 202 JSON: accepted |
+| GET | /daily-index-sync | 200 JSON: status and recent attempts |
 | POST | /company-sync-jobs | 201 JSON: syncedCount, requestedAt, correlationId |
 | GET | /overview | 200 JSON: 전체 기업·공시 및 양식별 원문 보유 집계 |
 | GET | /companies | 200 JSON: pagination, items |
@@ -145,3 +147,8 @@ GET /filings accepts optional `until` (inclusive filing date) and `hasContent` (
 - 기존 create/cancel/retry/results/search/facts/evidence 경로는 유지한다. create body는 `{}` 또는 optional extractionModel만 허용하며 잘못된 JSON schema는400이다. retry는 저장 extractionModel을 재사용한다.
 
 배포 순서·오류·필터 상세는 [BFF 모델링 관리 조회](../../../../docs/stock/tech-shared/2-bff-apps/sec-modeling-dashboard.md)를 따른다. 신규 BFF는 Python batch API가 필요하므로 Python을 먼저 배포하는 순서를 권장한다.
+
+## Daily index sync
+
+- `POST /daily-index-sync` takes no input. Returns `202 {"accepted":true}` when a background scan starts and `202 {"accepted":false}` when one already holds the lock. Returns `503` until `SEC_DAILY_INDEX_START_DATE` is configured.
+- `GET /daily-index-sync` returns `enabled`, `startDate`, `intervalMinutes`, `running`, `currentIndexDate`, `nextIndexDate`, `lastError`, and the latest 30 `recentRuns`. Each attempt includes its date, status, start/end timestamps, success counts or failure error. `nextIndexDate` is a known incomplete date, or null until discovery or after confirmed completion. This endpoint reads local state and does not contact SEC.

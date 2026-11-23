@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as dotenv from 'dotenv';
 import * as path from 'node:path';
+import { hasDateFormat, hasDateValue } from '../lib/sec/sec.utils';
 
 
 dotenv.config();
@@ -25,6 +26,8 @@ export class AppConfigService {
   get postgresDb() { return this.settings.postgresDb; }
   get dartApiKey() { return this.settings.dartApiKey; }
   get secUserAgent() { return this.settings.secUserAgent; }
+  get secDailyIndexStartDate() { return this.settings.secDailyIndexStartDate; }
+  get secDailyIndexIntervalMinutes() { return this.settings.secDailyIndexIntervalMinutes; }
   get secRateLimitRps() { return this.settings.secRateLimitRps; }
   get secRetryCount() { return this.settings.secRetryCount; }
   get secDocumentMaxBytes() { return this.settings.secDocumentMaxBytes; }
@@ -68,6 +71,14 @@ export function readEnvironment(env: NodeJS.ProcessEnv, cwd = process.cwd()) {
   };
   const modelingWorker = env.SEC_MODELING_WORKER_ENABLED ?? 'true';
   if (!['true', 'false'].includes(modelingWorker)) throw new Error('SEC_MODELING_WORKER_ENABLED must be true or false.');
+  const secDailyIndexStartDate = (env.SEC_DAILY_INDEX_START_DATE ?? '').trim();
+  if (secDailyIndexStartDate && (!hasDateFormat(secDailyIndexStartDate) || !hasDateValue(secDailyIndexStartDate) || secDailyIndexStartDate < '1994-07-01')) {
+    throw new Error('SEC_DAILY_INDEX_START_DATE must be an ISO date on or after 1994-07-01.');
+  }
+  const secDailyIndexIntervalMinutes = integer('SEC_DAILY_INDEX_INTERVAL_MINUTES', 0, 0, 1440);
+  if (secDailyIndexIntervalMinutes && !secDailyIndexStartDate) {
+    throw new Error('SEC_DAILY_INDEX_INTERVAL_MINUTES requires SEC_DAILY_INDEX_START_DATE.');
+  }
   const swagger = env.SWAGGER_ENABLED ?? 'true';
   if (!['true', 'false'].includes(swagger)) throw new Error('SWAGGER_ENABLED must be true or false.');
   const staticCacheDir = path.resolve(cwd, env.STATIC_CACHE_DIR ?? './data');
@@ -80,7 +91,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv, cwd = process.cwd()) {
   const logLevel = env.LOG_LEVEL ?? (appEnv === 'local' ? 'debug' : 'info');
   if (!['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly'].includes(logLevel)) throw new Error('Invalid LOG_LEVEL.');
   return Object.freeze({
-    appEnv, logLevel,
+    appEnv, logLevel, secDailyIndexStartDate, secDailyIndexIntervalMinutes,
     secModelingUrl: url('SEC_MODELING_URL', 'http://127.0.0.1:2981', ['http:', 'https:']),
     secModelingKey: env.SEC_MODELING_KEY ?? '',
     secModelingWorkerEnabled: modelingWorker === 'true',
