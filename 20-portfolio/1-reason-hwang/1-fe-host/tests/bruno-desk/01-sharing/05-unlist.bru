@@ -1,0 +1,23 @@
+meta {
+  name: unlist
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/api/desk/shares/{{shareId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner}}
+}
+
+body:json {
+  {"listed": false}
+}
+
+assert {
+  res.status: eq 200
+}

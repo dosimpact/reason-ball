@@ -12,3 +12,7 @@ export { dateFunctions } from "./functions/dates";
 export { dataFunctions } from "./functions/data";
 
 export { CanvasItem, CanvasItemFrame } from "./components/canvas-item/canvas-item";
+
+export { withBase } from "./base-path";
+export { fetchTechnicalAnalysisChart, withQueryDeadline } from "./query-tools";
+export { DeskSymbolContext, type DeskSymbolConnection } from "./components/desk/symbol-search";

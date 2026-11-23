@@ -1,0 +1,526 @@
+"""Read-only Desk sources and normalized dated evidence."""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import time
+from datetime import date, timedelta
+from itertools import pairwise
+from threading import Lock
+
+import httpx
+
+from domains.sec_ixbrl.extractor import extract
+from domains.tenk.sec_client import SecClient, SecReadError
+
+
+class DeskDataError(Exception):
+    def __init__(self, message: str, status: int = 503):
+        super().__init__(message)
+        self.status = status
+
+
+SEC_FILE = "https://www.sec.gov/files/company_tickers.json"
+FRED_HOST = "https://fred.stlouisfed.org"
+FRED_UNITS = {
+    "FEDFUNDS": "Percent",
+    "DGS10": "Percent",
+    "UNRATE": "Percent",
+    "CPIAUCSL": "Index 1982–1984 = 100",
+    "GDP": "Billions of Dollars",
+    "GDPC1": "Billions of Chained 2017 Dollars",
+}
+SEC_METRICS = {
+    "revenue": (
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "Revenues",
+        "SalesRevenueNet",
+    ),
+    "operatingIncome": ("OperatingIncomeLoss",),
+    "netIncome": ("NetIncomeLoss", "ProfitLoss"),
+    "dilutedEps": ("EarningsPerShareDiluted",),
+}
+USD = {
+    "revenue": "USD",
+    "operatingIncome": "USD",
+    "netIncome": "USD",
+    "dilutedEps": "USD/shares",
+}
+
+
+def read_source(
+    url: str, *, params=None, sec=False, max_bytes: int = 24 * 1024 * 1024
+) -> str:
+    headers = {}
+    if sec:
+        user_agent = os.getenv("SEC_USER_AGENT", "").strip()
+        if not user_agent:
+            raise DeskDataError("SEC 조회에는 서버의 SEC_USER_AGENT 설정이 필요합니다.")
+        headers["User-Agent"] = user_agent
+    try:
+        with httpx.stream(
+            "GET", url, params=params, headers=headers, timeout=12
+        ) as response:
+            if response.status_code == 404:
+                raise DeskDataError("데이터를 찾을 수 없습니다.", 404)
+            response.raise_for_status()
+            data = bytearray()
+            for chunk in response.iter_bytes():
+                if len(data) + len(chunk) > max_bytes:
+                    raise DeskDataError("조회 결과가 크기 제한을 초과했습니다.")
+                data.extend(chunk)
+        return data.decode("utf-8")
+    except (httpx.HTTPError, UnicodeDecodeError) as error:
+        raise DeskDataError(
+            "데이터 제공처에 연결할 수 없거나 응답을 읽을 수 없습니다."
+        ) from error
+
+
+def read_sec_json(url: str) -> dict:
+    try:
+        result = json.loads(read_source(url, sec=True))
+        if isinstance(result, dict):
+            return result
+    except json.JSONDecodeError:
+        pass
+    raise DeskDataError("SEC 조회 응답 형식이 올바르지 않습니다.")
+
+
+_symbol_lock = Lock()
+_symbol_cache: tuple[float, list[dict]] = (0, [])
+
+
+def sec_symbols() -> list[dict]:
+    global _symbol_cache
+    with _symbol_lock:
+        expires, symbols = _symbol_cache
+        if time.monotonic() < expires:
+            return symbols
+        rows = read_sec_json(SEC_FILE).values()
+        symbols = [
+            {
+                "ticker": row["ticker"],
+                "name": row["title"],
+                "cik": f"{row['cik_str']:010d}",
+            }
+            for row in rows
+            if isinstance(row, dict)
+            and isinstance(row.get("ticker"), str)
+            and isinstance(row.get("title"), str)
+            and isinstance(row.get("cik_str"), int)
+            and 0 < row["cik_str"] < 10**10
+        ]
+        if not symbols:
+            raise DeskDataError("SEC 종목 목록이 비어 있습니다.")
+        _symbol_cache = (time.monotonic() + 3600, symbols)
+        return symbols
+
+
+def _public_symbols(query: str) -> dict:
+    term = query.strip().casefold()
+    if not term:
+        return {"symbols": []}
+    matches = [
+        (
+            0
+            if symbol["ticker"].casefold() == term
+            else 1
+            if symbol["ticker"].casefold().startswith(term)
+            else 2,
+            symbol,
+        )
+        for symbol in sec_symbols()
+        if term in symbol["ticker"].casefold() or term in symbol["name"].casefold()
+    ]
+    matches.sort(key=lambda match: (match[0], match[1]["ticker"]))
+    return {
+        "symbols": [
+            {key: symbol[key] for key in ("ticker", "name")}
+            for _, symbol in matches[:12]
+        ]
+    }
+
+
+async def search_symbols(query: str) -> dict:
+    try:
+        result = await SecClient().companies(query)
+        matches = [
+            {"ticker": row["ticker"], "name": row["name"]}
+            for row in result["items"]
+            if row.get("ticker") and row.get("name")
+        ]
+        if matches:
+            return {"symbols": matches}
+        if not os.getenv("SEC_USER_AGENT", "").strip():
+            return {"symbols": []}
+    except SecReadError:
+        pass
+    return await asyncio.to_thread(_public_symbols, query)
+
+
+def _filing_url(cik: str, accession: str | None) -> str | None:
+    if not isinstance(accession, str) or not re.fullmatch(
+        r"\d{10}-\d{2}-\d{6}", accession
+    ):
+        return None
+    return f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/{accession}-index.htm"
+
+
+async def read_sec(ticker: str) -> dict:
+    ticker = ticker.upper().replace(".", "-")
+    try:
+        local = await _local_sec(ticker, SecClient())
+        if local:
+            return local
+    except SecReadError:
+        if not os.getenv("SEC_USER_AGENT", "").strip():
+            raise DeskDataError("저장된 SEC 공시에 연결할 수 없습니다.") from None
+    if not os.getenv("SEC_USER_AGENT", "").strip():
+        raise DeskDataError(
+            "저장된 분기 공시에 유효한 US GAAP 실적 데이터가 없습니다.", 404
+        )
+    return await asyncio.to_thread(_public_sec, ticker)
+
+
+async def _local_sec(ticker: str, client: SecClient) -> dict | None:
+    result = await client.companies(ticker)
+    company = next(
+        (row for row in result["items"] if row.get("ticker") == ticker), None
+    )
+    if company is None or not re.fullmatch(r"\d{10}", company.get("cik") or ""):
+        return None
+    cik = company["cik"]
+    filings = (await client.filings(cik, status="downloaded"))["items"]
+    filings = sorted(
+        (
+            row
+            for row in filings
+            if row.get("formType") in {"10-K", "10-Q", "10-K/A", "10-Q/A"}
+        ),
+        key=lambda row: row.get("reportDate") or "",
+        reverse=True,
+    )
+    facts_by_tag: dict = {}
+    segments: list[dict] = []
+    for filing in filings[:5]:
+        accession = filing.get("accessionNo")
+        if not _filing_url(cik, accession):
+            continue
+        source = await client.content(cik, accession)
+        try:
+            snapshot = await asyncio.to_thread(
+                extract, source, hashlib.sha256(source.encode()).hexdigest()
+            )
+        except (ValueError, TypeError):
+            continue
+        _collect_local_facts(facts_by_tag, snapshot["facts"], filing)
+        segments.extend(_segment_revenue(snapshot["facts"], filing, cik))
+    rows = _quarterly_facts(facts_by_tag)
+    if not rows:
+        return None
+    result = _sec_payload(ticker, cik, "SEC EDGAR · 저장된 iXBRL 공시", rows)
+    latest_segments = [
+        item
+        for item in segments
+        if item["periodEnd"] == result["asOf"]
+        and item["filingUrl"] == result["sourceUrl"]
+    ]
+    result["segments"] = latest_segments[:40]
+    return result
+
+
+_SEGMENT_AXES = {
+    "StatementBusinessSegmentsAxis",
+    "ProductOrServiceAxis",
+    "GeographicalAxis",
+}
+
+
+def _qname_local(value: str | None) -> str:
+    return (value or "").rsplit("}", 1)[-1]
+
+
+def _segment_revenue(facts: list[dict], filing: dict, cik: str) -> list[dict]:
+    """Preserve explicit reporting axes; never treat different axes as additive."""
+    groups: dict[tuple, dict] = {}
+    conflicts = set()
+    for item in facts:
+        tag = item.get("localName")
+        dimensions = item.get("dimensions") or []
+        period = item.get("period") or {}
+        unit = item.get("unit") or {}
+        if (
+            tag not in SEC_METRICS["revenue"]
+            or len(dimensions) != 1
+            or item.get("normalizationStatus") != "ok"
+            or not str(item.get("conceptQName", "")).startswith(
+                "{http://fasb.org/us-gaap/"
+            )
+            or unit.get("numerator") != ["{http://www.xbrl.org/2003/iso4217}USD"]
+            or unit.get("denominator") != []
+            or period.get("endDate") != filing.get("reportDate")
+        ):
+            continue
+        dimension = dimensions[0]
+        axis = _qname_local(dimension.get("dimension"))
+        member = _qname_local(dimension.get("member"))
+        if (
+            axis not in _SEGMENT_AXES
+            or not member
+            or dimension.get("kind") != "explicit"
+        ):
+            continue
+        try:
+            start, end = (
+                date.fromisoformat(period[key]) for key in ("startDate", "endDate")
+            )
+            value = float(item["normalizedValue"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if not 70 <= (end - start).days <= 110 or not math.isfinite(value):
+            continue
+        key = (tag, axis, member, start, end)
+        if key in groups and groups[key]["value"] != value:
+            conflicts.add(key)
+        groups[key] = {
+            "tag": tag,
+            "axis": axis,
+            "member": member,
+            "label": re.sub(
+                r"(?<=[a-z0-9])(?=[A-Z])", " ", member.removesuffix("Member")
+            ),
+            "value": value,
+            "unit": "USD",
+            "periodStart": start.isoformat(),
+            "periodEnd": end.isoformat(),
+            "filed": filing.get("filingDate"),
+            "filingUrl": _filing_url(cik, filing.get("accessionNo")),
+        }
+    # One tag per axis prevents alternate tags for the same segment being added together.
+    valid_rows = [row for key, row in groups.items() if key not in conflicts]
+    selected_tags = {}
+    for tag in SEC_METRICS["revenue"]:
+        for row in valid_rows:
+            if row["tag"] == tag:
+                selected_tags.setdefault(row["axis"], tag)
+    return [row for row in valid_rows if selected_tags[row["axis"]] == row["tag"]]
+
+
+def _collect_local_facts(gathered: dict, facts: list[dict], filing: dict) -> None:
+    tags = {tag: metric for metric, concepts in SEC_METRICS.items() for tag in concepts}
+    document_period = filing.get("reportDate")
+    fiscal_period = next(
+        (
+            item.get("normalizedValue")
+            for item in facts
+            if item.get("localName") == "DocumentFiscalPeriodFocus"
+        ),
+        None,
+    )
+    if fiscal_period == "FY":
+        fiscal_period = "Q4"
+    for item in facts:
+        tag = item.get("localName")
+        if (
+            tag not in tags
+            or item.get("dimensions")
+            or item.get("normalizationStatus") != "ok"
+        ):
+            continue
+        if not str(item.get("conceptQName", "")).startswith(
+            "{http://fasb.org/us-gaap/"
+        ):
+            continue
+        unit = item.get("unit") or {}
+        numerator = unit.get("numerator")
+        denominator = unit.get("denominator")
+        if numerator != ["{http://www.xbrl.org/2003/iso4217}USD"]:
+            continue
+        expected_denominator = (
+            ["{http://www.xbrl.org/2003/instance}shares"]
+            if tags[tag] == "dilutedEps"
+            else []
+        )
+        if denominator != expected_denominator:
+            continue
+        period = item.get("period") or {}
+        if period.get("endDate") != document_period:
+            continue
+        try:
+            normalized = float(item["normalizedValue"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        definition = gathered.setdefault(tag, {"units": {}})
+        group = definition["units"].setdefault(USD[tags[tag]], [])
+        group.append(
+            {
+                "start": period.get("startDate"),
+                "end": period.get("endDate"),
+                "filed": filing.get("filingDate"),
+                "form": filing["formType"],
+                "accn": filing["accessionNo"],
+                "val": normalized,
+                "fiscalQuarter": fiscal_period,
+            }
+        )
+
+
+def _sec_payload(ticker: str, cik: str, source: str, rows: list[dict]) -> dict:
+    rows = [{**row, "filingUrl": _filing_url(cik, row["accession"])} for row in rows]
+    return {
+        "ticker": ticker,
+        "source": source,
+        "sourceUrl": rows[0]["filingUrl"],
+        "asOf": rows[0]["periodEnd"],
+        "status": "ready",
+        "rows": rows,
+    }
+
+
+def _public_sec(ticker: str) -> dict:
+    company = next(
+        (symbol for symbol in sec_symbols() if symbol["ticker"] == ticker), None
+    )
+    if company is None:
+        raise DeskDataError("SEC에 등록된 종목을 찾을 수 없습니다.", 404)
+    cik = company["cik"]
+    source_url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
+    gaap = read_sec_json(source_url).get("facts", {}).get("us-gaap", {})
+    rows = _quarterly_facts(gaap)
+    if not rows:
+        raise DeskDataError("비교할 분기 US GAAP 실적 데이터가 없습니다.", 404)
+    return _sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows)
+
+
+def _quarterly_facts(gaap: dict) -> list[dict]:
+    rows = []
+    for metric, tags in SEC_METRICS.items():
+        periods = {}
+        for tag in tags:
+            definition = gaap.get(tag, {})
+            for fact in definition.get("units", {}).get(USD[metric], []):
+                if fact.get("form") not in {"10-K", "10-K/A", "10-Q", "10-Q/A"}:
+                    continue
+                try:
+                    start, end = (
+                        date.fromisoformat(fact[key]) for key in ("start", "end")
+                    )
+                    filed = date.fromisoformat(fact["filed"])
+                    value = fact["val"]
+                    if not 70 <= (end - start).days <= 110 or not math.isfinite(value):
+                        continue
+                except (KeyError, TypeError, ValueError):
+                    continue
+                prior = periods.get(end)
+                if prior is not None and prior["filed"] >= filed.isoformat():
+                    continue
+                periods[end] = {
+                    "metric": metric,
+                    "label": definition.get("label") or tag,
+                    "value": value,
+                    "unit": USD[metric],
+                    "form": fact["form"],
+                    "periodStart": start.isoformat(),
+                    "periodEnd": end.isoformat(),
+                    "filed": filed.isoformat(),
+                    "accession": fact.get("accn"),
+                    "fiscalQuarter": fact.get("fiscalQuarter"),
+                }
+        rows.extend(periods[period] for period in sorted(periods, reverse=True)[:8])
+    return sorted(rows, key=lambda row: row["periodEnd"], reverse=True)
+
+
+def read_fred(series: str) -> dict:
+    series = series.upper()
+    raw = read_source(
+        f"{FRED_HOST}/graph/fredgraph.csv",
+        params={
+            "id": series,
+            "cosd": (date.today() - timedelta(days=365 * 5)).isoformat(),
+        },
+        max_bytes=512 * 1024,
+    )
+    records = csv.DictReader(io.StringIO(raw.lstrip("\ufeff")))
+    date_key = next(
+        (
+            key
+            for key in ("observation_date", "DATE")
+            if key in (records.fieldnames or [])
+        ),
+        None,
+    )
+    if not date_key or series not in (records.fieldnames or []):
+        raise DeskDataError(
+            "FRED 시계열을 찾을 수 없거나 응답 형식이 달라졌습니다.", 404
+        )
+    rows = []
+    for record in records:
+        try:
+            observed = date.fromisoformat(record[date_key]).isoformat()
+            value = float(record[series])
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            rows.append({"date": observed, "value": value})
+    if not rows:
+        raise DeskDataError("선택한 FRED 시계열에 유효한 관측값이 없습니다.", 404)
+    rows.sort(key=lambda row: row["date"])
+    return {
+        "series": series,
+        "unit": FRED_UNITS.get(series),
+        "source": "FRED",
+        "sourceUrl": f"{FRED_HOST}/series/{series}",
+        "asOf": rows[-1]["date"],
+        "status": "ready",
+        "rows": rows[-240:],
+    }
+
+
+def trailing_eps(price: dict, sec: dict) -> dict | None:
+    """Match one USD price to exactly four contiguous filed diluted-EPS quarters."""
+    if price.get("currency") != "USD" or price.get("symbol") != sec.get("ticker"):
+        return None
+    try:
+        price_date = date.fromisoformat(price["as_of"])
+        eps = [
+            row
+            for row in sec["rows"]
+            if row["metric"] == "dilutedEps"
+            and row["unit"] == "USD/shares"
+            and date.fromisoformat(row["filed"]) <= price_date
+        ][:4]
+        if len(eps) != 4 or eps[0]["periodEnd"] != sec["asOf"]:
+            return None
+        for recent, earlier in pairwise(eps):
+            if (
+                date.fromisoformat(recent["periodStart"])
+                - date.fromisoformat(earlier["periodEnd"])
+            ).days != 1:
+                return None
+        close = price["bars"][-1]["close"]
+        total = sum(row["value"] for row in eps)
+        if (
+            not math.isfinite(total)
+            or not math.isfinite(close)
+            or total <= 0
+            or close <= 0
+        ):
+            return None
+        return {
+            "ticker": sec["ticker"],
+            "priceDate": price["as_of"],
+            "price": close,
+            "eps": total,
+            "fromDate": eps[-1]["periodStart"],
+            "toDate": eps[0]["periodEnd"],
+            "ratio": close / total,
+        }
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None

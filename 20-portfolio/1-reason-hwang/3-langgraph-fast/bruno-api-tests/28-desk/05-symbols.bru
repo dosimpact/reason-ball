@@ -1,0 +1,18 @@
+meta {
+  name: DESK-API-001 symbols
+  type: http
+  seq: 5
+}
+get {
+  url: {{baseUrl}}/desk/data/symbols?q=NVIDIA
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("symbols", function() {
+    expect(res.getBody().symbols.some(({ticker}) => ticker === "NVDA")).to.equal(true);
+  });
+}

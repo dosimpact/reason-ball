@@ -36,7 +36,7 @@ const navGroups = [
   },
   {
     title: "Analysis",
-    items: [{ title: "Index DCF", href: "/index-dcf-visualizer", icon: Boxes }],
+    items: [{ title: "Desk", href: "/desk", icon: LayoutTemplate }, { title: "Index DCF", href: "/index-dcf-visualizer", icon: Boxes }],
   },
   {
     title: "Operations",

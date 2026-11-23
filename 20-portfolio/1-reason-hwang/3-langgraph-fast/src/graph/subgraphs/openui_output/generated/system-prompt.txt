@@ -93,6 +93,20 @@ YouTube(video: string, title?: string) — Embedded YouTube video by id or URL. 
 - Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.
 - Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.
 
+### Desk
+Disclosure(title: string, children: Node[]) — Initially collapsed section; use for evidence, excerpts and other optional detail.
+RadarChart(title: string, axes: string[], series: {name: string, values: number[]}[], maximum: number) — Compare 3–12 normalized axes against a common maximum; one value per axis in each series.
+WaterfallChart(title: string, base: number, changes: {label: string, value: number}[], unit?: string) — Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios.
+SankeyDiagram(title: string, links: {source: string, target: string, value: number}[], unit?: string) — Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow.
+Heatmap(title: string, columns: string[], rows: {label: string, values: number[]}[], unit?: string) — Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values.
+Treemap(title: string, items: {label: string, value: number}[], unit?: string) — Compare composition using the area of rectangles; areas are proportional to positive values.
+SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string) — Search a supplied list of company/ticker pairs and commit a selection. The Desk can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries.
+DeskData(kind: "sec" | "fred", result: any) — Render trusted SEC financial observations or FRED economic observations returned by Query. The kind is sec or fred.
+- Use DeskData("sec", result) or DeskData("fred", result) with verified connector observations. Preserve source, as-of date and units.
+- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.
+- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.
+- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Desk Host's live company search when available.
+
 ### Play
 Flashcard(front: string | Node[], back: string | Node[], hint?: string) — Card that flips between front and back when tapped. Put several in a Carousel or Grid.
 Celebration(when: boolean) — Bursts confetti when its condition turns true, e.g. Celebration($score == 5) at the end of a quiz.
@@ -371,6 +385,29 @@ $price_interval = "1d"
 $price_count = "120"
 price = Query("technical_analysis_chart",{ticker:$price_ticker,interval:$price_interval,count:$price_count,schema_version:2,instances:"[]"},{bars:[],status:"loading"})
 panel = QueryPanel([FinancialChart(price)],Action([@Run(price)]),[Input($price_ticker,"Yahoo 티커","text"),Select($price_interval,["1d","1wk"],"주기"),Select($price_count,["60","120","200"],"봉 수")])
+
+root = Col([CanvasItem("sample-disclosure", "접이식 섹션", [Disclosure("공시 근거 펼치기", [Text("예시 발췌: 매출은 서비스 및 제품 부문으로 분류됩니다.")])])], 3)
+
+root = Col([CanvasItem("sample-radar", "레이더 차트", [RadarChart("기업 비교 (100점 척도)", ["성장성","수익성","안정성","효율성","규모"], [{name:"기업 A",values:[81,67,80,42,68]},{name:"기업 B",values:[54,75,62,79,41]}], 100)])], 3)
+
+root = Col([CanvasItem("sample-waterfall", "슬라이더와 폭포 차트", [Caption("가상 시나리오 · 실제 기업이나 시세를 사용하지 않습니다."), Text(assumptions), Slider($roe, 0, 24, 1, "자기자본이익률 가정", "%"), Slider($years, 1, 10, 1, "ROE 유지 기간", "년"), WaterfallChart("잔여이익으로 계산한 주당가치", book, changes, "USD")])], 3)
+$roe = 12
+$years = 3
+book = 100
+cost = 10
+assumptions = "장부가치 " + book + " USD/주와 자기자본비용 " + cost + "%를 고정합니다. 순이익은 전액 배당해 장부가치가 유지된다고 가정합니다. 유지 기간이 지나면 ROE는 자기자본비용으로 돌아옵니다. 주당가치는 장부가치에 연도별 할인 잔여이익을 더한 값입니다."
+annual = book * ($roe - cost) / 100
+changes = @Each(@Range(1, $years + 1), "year", {label: year + "년 차", value: annual / @Pow(1 + cost / 100, year)})
+
+root = Col([CanvasItem("sample-sankey", "샌키 다이어그램", [SankeyDiagram("매출에서 순이익까지", [{source:"매출",target:"매출원가",value:48},{source:"매출",target:"매출총이익",value:52},{source:"매출총이익",target:"영업비용",value:24},{source:"매출총이익",target:"순이익",value:28}], "백만 USD")])], 3)
+
+root = Col([CanvasItem("sample-heatmap", "히트맵", [Heatmap("월간 수익률", ["1월","2월","3월"], [{label:"기업 A",values:[2.4,-1.1,3.8]},{label:"기업 B",values:[-3.2,null,0.2]}], "%")])], 3)
+
+root = Col([CanvasItem("sample-treemap", "트리맵", [Caption("가상 사업부 매출"), Treemap("부문별 매출", [{label:"클라우드",value:48},{label:"제품",value:32},{label:"서비스",value:20}], "백만 USD")])], 3)
+
+root = Col([CanvasItem("sample-symbol", "종목 검색 입력", [SymbolSearch($ticker, [{ticker:"AAPL",name:"Apple"},{ticker:"NVDA",name:"NVIDIA"}]), Chart("line", data[$ticker].points, "period", ["value"]), Table(["종목","샘플 값"], [[$ticker,data[$ticker].latest]])])], 3)
+$ticker = "AAPL"
+data = {AAPL:{points:[{period:"1월",value:70},{period:"2월",value:73}],latest:73},NVDA:{points:[{period:"1월",value:104},{period:"2월",value:115}],latest:115}}
 
 ## Important Rules
 - Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)

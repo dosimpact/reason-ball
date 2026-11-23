@@ -1,0 +1,18 @@
+meta {
+  name: DESK-API-001 delete-thread
+  type: http
+  seq: 10
+}
+delete {
+  url: {{baseUrl}}/threads/{{deskThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}
+tests {
+  test("delete-thread", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

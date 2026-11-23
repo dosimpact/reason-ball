@@ -1,0 +1,28 @@
+meta {
+  name: DESK-API-001 generate
+  type: http
+  seq: 7
+}
+post {
+  url: {{baseUrl}}/threads/{{deskThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"desk_agent","input":{"question":"NVDA 최근 3개월 일봉 가격과 RSI를 각각 별개 차트로 보여줘","ticker":"NVDA","blocks":null,"quote":null},"stream_mode":["custom","values"]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("generate", function() {
+    const output = res.getBody();
+    expect(output).to.include("event: custom");
+    expect(output).not.to.include("event: error");
+    const blocks = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6))).filter(event => event.type === "block").map(event => event.block);
+    expect(blocks).to.have.lengthOf(2);
+    expect(blocks.map(block => JSON.parse(block.query.instances).map(item => item.name))).to.deep.include(["RSI"]);
+    expect(blocks.every(block => block.query.ticker === "NVDA" && block.program.includes("CanvasItem"))).to.equal(true);
+    bru.setVar("deskBlocks", JSON.stringify(blocks));
+  });
+}

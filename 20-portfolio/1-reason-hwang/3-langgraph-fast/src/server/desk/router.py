@@ -1,0 +1,43 @@
+"""Model-free SEC, FRED and company search routes for Desk OpenUI queries."""
+
+import asyncio
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Response
+
+from domains.desk.data import DeskDataError, read_fred, read_sec, search_symbols
+
+router = APIRouter(prefix="/desk/data", tags=["desk"])
+
+
+async def _query(response: Response, read, value: str):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await read(value)
+    except DeskDataError as error:
+        raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/sec")
+async def sec(
+    response: Response, ticker: Annotated[str, Query(pattern=r"^[A-Za-z0-9.\-]{1,40}$")]
+):
+    return await _query(response, read_sec, ticker)
+
+
+async def _fred(series: str):
+    return await asyncio.to_thread(read_fred, series)
+
+
+@router.get("/fred")
+async def fred(
+    response: Response, series: Annotated[str, Query(pattern=r"^[A-Za-z0-9_]{1,80}$")]
+):
+    return await _query(response, _fred, series)
+
+
+@router.get("/symbols")
+async def symbols(
+    response: Response, q: Annotated[str, Query(min_length=1, max_length=120)]
+):
+    return await _query(response, search_symbols, q)

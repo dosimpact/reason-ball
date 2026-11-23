@@ -7,6 +7,11 @@ import { functions } from "./functions";
 import "./components/theme.css";
 import "./components/components.css";
 import "./components/map/map.css";
+import "./components/desk/desk.css";
+import { Disclosure, RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap } from "./components/desk/charts";
+import { DeskData } from "./components/desk-data";
+import { SymbolSearch } from "./components/desk/symbol-search";
+import { deskPromptExamples } from "./desk-examples";
 import { QueryPanel } from "./components/financial/query-panel";
 import { CanvasItem } from "./components/canvas-item/canvas-item";
 import { FinancialSeriesChart } from "./components/financial/series-chart/financial-series-chart";
@@ -49,6 +54,7 @@ export const library = createLibrary({
     Title, Text, Caption, Label, Badge, Link, List, ListItem, Markdown, Quote, Code, MathBlock,
     Button, IconButton, Pressable, Input, TextArea, Select, SegmentedControl, Slider, Checkbox, RadioGroup, DatePicker, Timer, Form,
     SearchImage, Image, Icon, Table, Chart, FinancialSeriesChart, FinancialChart, FinancialChartPlot, FinancialChartSummary, FinancialChartMetadata, IndicatorControls, QueryPanel, MapView, MapMarker, YouTube,
+    Disclosure, RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, SymbolSearch, DeskData,
     Flashcard, Celebration,
     ...svgComponents, HtmlView,
   ],
@@ -79,6 +85,12 @@ export const library = createLibrary({
       '- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.',
       '- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.',
     ] },
+    { name: "Desk", components: ["Disclosure", "RadarChart", "WaterfallChart", "SankeyDiagram", "Heatmap", "Treemap", "SymbolSearch", "DeskData"], notes: [
+      '- Use DeskData("sec", result) or DeskData("fred", result) with verified connector observations. Preserve source, as-of date and units.',
+      "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
+      "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
+      "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Desk Host's live company search when available.",
+    ] },
     { name: "Play", components: ["Flashcard", "Celebration"] },
     { name: "Drawing", components: ["Svg", "G", "Circle", "Ellipse", "Rect", "Line", "Path", "Polyline", "Polygon", "SvgText", "HtmlView"] },
   ],
@@ -90,7 +102,7 @@ export const library = createLibrary({
 export const promptOptions: PromptOptions = {
   toolCalls: true,
   bindings: true,
-  examples: [...financialSeriesPromptExamples, ...financialPromptExamples, ...canvasItemPromptExamples],
+  examples: [...financialSeriesPromptExamples, ...financialPromptExamples, ...canvasItemPromptExamples, ...deskPromptExamples],
   additionalRules: [
     "Basic controls and data surfaces use the Host shadcn UI primitives. Keep the existing OpenUI names and arguments: Button and IconButton support canonical shadcn variants default/secondary/destructive/outline/ghost/link; solid/soft and size md remain backward-compatible aliases. Badge accepts an optional fourth canonical variant argument, which takes precedence over semantic color. SegmentedControl uses a single-selection ToggleGroup and keeps a nonempty selected value. Card composes CardContent, Popover uses the shadcn trigger composition, and Code uses CodeBlock. Do not emit shadcn React imports, JSX, raw class names, or invent new OpenUI components. Continue using reactive fields, actions and Form bindings as declared in this catalog.",
     "QueryPanel(dataChildren, refreshAction, controls) shows data continuously and hides controls in a closed disclosure by default. Put Input, Select and IndicatorControls in its third argument; keep FinancialChart or FinancialChartPlot in its first. FinancialChart is a compact composite. Use FinancialChartPlot(snapshot), FinancialChartSummary(snapshot) and FinancialChartMetadata(snapshot) separately when a custom arrangement helps; give Plot and Summary the same unique visibilityKey second argument to link their local display toggles; do not repeat the composite and its blocks for the same data.",

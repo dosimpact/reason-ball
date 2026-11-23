@@ -201,6 +201,38 @@
       "signature": "YouTube(video: string, title?: string)",
       "description": "Embedded YouTube video by id or URL. Only a video you know exists."
     },
+    "Disclosure": {
+      "signature": "Disclosure(title: string, children: Node[])",
+      "description": "Initially collapsed section; use for evidence, excerpts and other optional detail."
+    },
+    "RadarChart": {
+      "signature": "RadarChart(title: string, axes: string[], series: {name: string, values: number[]}[], maximum: number)",
+      "description": "Compare 3–12 normalized axes against a common maximum; one value per axis in each series."
+    },
+    "WaterfallChart": {
+      "signature": "WaterfallChart(title: string, base: number, changes: {label: string, value: number}[], unit?: string)",
+      "description": "Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios."
+    },
+    "SankeyDiagram": {
+      "signature": "SankeyDiagram(title: string, links: {source: string, target: string, value: number}[], unit?: string)",
+      "description": "Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow."
+    },
+    "Heatmap": {
+      "signature": "Heatmap(title: string, columns: string[], rows: {label: string, values: number[]}[], unit?: string)",
+      "description": "Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values."
+    },
+    "Treemap": {
+      "signature": "Treemap(title: string, items: {label: string, value: number}[], unit?: string)",
+      "description": "Compare composition using the area of rectangles; areas are proportional to positive values."
+    },
+    "SymbolSearch": {
+      "signature": "SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string)",
+      "description": "Search a supplied list of company/ticker pairs and commit a selection. The Desk can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+    },
+    "DeskData": {
+      "signature": "DeskData(kind: \"sec\" | \"fred\", result: any)",
+      "description": "Render trusted SEC financial observations or FRED economic observations returned by Query. The kind is sec or fred."
+    },
     "Flashcard": {
       "signature": "Flashcard(front: string | Node[], back: string | Node[], hint?: string)",
       "description": "Card that flips between front and back when tapped. Put several in a Carousel or Grid."
@@ -338,6 +370,25 @@
         "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null), IndicatorControls($chart_instances, catalog), and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Use catalog metadata, never invented parameter names or numeric arrays.",
         "- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.",
         "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot."
+      ]
+    },
+    {
+      "name": "Desk",
+      "components": [
+        "Disclosure",
+        "RadarChart",
+        "WaterfallChart",
+        "SankeyDiagram",
+        "Heatmap",
+        "Treemap",
+        "SymbolSearch",
+        "DeskData"
+      ],
+      "notes": [
+        "- Use DeskData(\"sec\", result) or DeskData(\"fred\", result) with verified connector observations. Preserve source, as-of date and units.",
+        "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
+        "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
+        "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Desk Host's live company search when available."
       ]
     },
     {
@@ -766,6 +817,30 @@
       "YouTube": {
         "$ref": "#/$defs/YouTube"
       },
+      "Disclosure": {
+        "$ref": "#/$defs/Disclosure"
+      },
+      "RadarChart": {
+        "$ref": "#/$defs/RadarChart"
+      },
+      "WaterfallChart": {
+        "$ref": "#/$defs/WaterfallChart"
+      },
+      "SankeyDiagram": {
+        "$ref": "#/$defs/SankeyDiagram"
+      },
+      "Heatmap": {
+        "$ref": "#/$defs/Heatmap"
+      },
+      "Treemap": {
+        "$ref": "#/$defs/Treemap"
+      },
+      "SymbolSearch": {
+        "$ref": "#/$defs/SymbolSearch"
+      },
+      "DeskData": {
+        "$ref": "#/$defs/DeskData"
+      },
       "Flashcard": {
         "$ref": "#/$defs/Flashcard"
       },
@@ -857,6 +932,14 @@
       "Map",
       "MapMarker",
       "YouTube",
+      "Disclosure",
+      "RadarChart",
+      "WaterfallChart",
+      "SankeyDiagram",
+      "Heatmap",
+      "Treemap",
+      "SymbolSearch",
+      "DeskData",
       "Flashcard",
       "Celebration",
       "Svg",
@@ -4590,6 +4673,315 @@
         ],
         "additionalProperties": false,
         "description": "Embedded YouTube video by id or URL. Only a video you know exists."
+      },
+      "Disclosure": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Initially collapsed section; use for evidence, excerpts and other optional detail."
+      },
+      "RadarChart": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "axes": {
+            "minItems": 3,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "values": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "maximum": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "title",
+          "axes",
+          "series",
+          "maximum"
+        ],
+        "additionalProperties": false,
+        "description": "Compare 3–12 normalized axes against a common maximum; one value per axis in each series."
+      },
+      "WaterfallChart": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "base": {
+            "type": "number"
+          },
+          "changes": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "base",
+          "changes"
+        ],
+        "additionalProperties": false,
+        "description": "Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios."
+      },
+      "SankeyDiagram": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "links": {
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "source",
+                "target",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "links"
+        ],
+        "additionalProperties": false,
+        "description": "Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow."
+      },
+      "Heatmap": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "values": {
+                  "maxItems": 30,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "label",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values."
+      },
+      "Treemap": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "maxItems": 80,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Compare composition using the area of rectangles; areas are proportional to positive values."
+      },
+      "SymbolSearch": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "symbols": {
+            "maxItems": 150,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticker": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "ticker",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "symbols"
+        ],
+        "additionalProperties": false,
+        "description": "Search a supplied list of company/ticker pairs and commit a selection. The Desk can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+      },
+      "DeskData": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sec",
+              "fred"
+            ]
+          },
+          "result": {}
+        },
+        "required": [
+          "kind",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "Render trusted SEC financial observations or FRED economic observations returned by Query. The kind is sec or fred."
       },
       "Flashcard": {
         "type": "object",

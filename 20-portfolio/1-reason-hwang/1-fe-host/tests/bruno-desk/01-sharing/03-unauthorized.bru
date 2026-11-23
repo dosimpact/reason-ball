@@ -1,0 +1,15 @@
+meta {
+  name: unauthorized
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/api/desk/shares/{{shareId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 403
+}

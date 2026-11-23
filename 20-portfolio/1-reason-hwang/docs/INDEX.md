@@ -29,6 +29,7 @@
 | 기능 | 진입점 |
 | --- | --- |
 | SEC 수집·모델링·분석 | [US corporate filings INDEX](stock/us-corporate-filings/INDEX.md) |
+| Desk 에이전트와 공유 | [Desk 설계](stock/desk/INDEX.md) |
 | 기술적 분석·Canvas·TA-Lib | [Technical analysis INDEX](stock/technical-analysis/INDEX.md) |
 | DART 수동 API 검사 | [DART INDEX](stock/dart-api-testing/INDEX.md) |
 | Index DCF | [Index DCF INDEX](stock/index-dcf-visualizer/INDEX.md) |

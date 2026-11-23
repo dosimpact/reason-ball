@@ -9,9 +9,11 @@ import { extractCanvasItems, type CanvasItemSelection } from "./components/canva
 
 export type BusinessRequest = { name: string; context: Record<string, unknown> };
 
-export function OutputView({ program, busy = false, onMessage, onBusinessAction, onCanvasAdd, onError, active = false, provisional = false, initialState, onStateUpdate, onQuerySuccess, onQueryStatusChange, queryEndpoint }: {
+export function OutputView({ program, busy = false, onMessage, onBusinessAction, onCanvasAdd, onError, active = false, provisional = false, initialState, onStateUpdate, onQuerySuccess, onQueryStatusChange, queryEndpoint, tools, readOnly = false }: {
   program: string;
   queryEndpoint?: string;
+  tools?: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
+  readOnly?: boolean;
   active?: boolean;
   provisional?: boolean;
   initialState?: Record<string, unknown>;
@@ -51,7 +53,7 @@ export function OutputView({ program, busy = false, onMessage, onBusinessAction,
   }), [requestScope, queryEndpoint]);
   const response = supportsLive ? program.replace("$chart_refresh_seconds = 0", `$chart_refresh_seconds = ${active && live ? 30 : 0}`) : program;
   function handleAction(event: ActionEvent) {
-    if (busy || provisional) return;
+    if (busy || provisional || readOnly) return;
     if (event.type === BusinessAction.name) {
       const parsed = event.params as Partial<BusinessRequest>;
       if (typeof parsed.name === "string" && parsed.context && typeof parsed.context === "object" && !Array.isArray(parsed.context)) {
@@ -69,5 +71,5 @@ export function OutputView({ program, busy = false, onMessage, onBusinessAction,
     const item = canvasItems.get(id);
     if (item) onCanvasAdd({ ...item, initialState: currentState.current });
   } : null;
-  return <CanvasAddContext.Provider value={addCanvasItem}><div inert={provisional || undefined} style={provisional ? { pointerEvents: "none" } : undefined}>{supportsLive && active && !provisional && <label style={{ display: "block", marginBottom: 8 }}><input type="checkbox" checked={live} onChange={event => setLive(event.target.checked)} /> 30초마다 차트 갱신 (분석 본문 유지)</label>}<Renderer initialState={initialState} onStateUpdate={state => { currentState.current = state; onStateUpdate?.(state); }} toolProvider={provisional ? undefined : toolProvider} response={response} library={library} isStreaming={busy || provisional} onAction={handleAction} onError={errors => { if (errors.some(error => error.source !== "query" && error.severity !== "warning")) onError?.(); }}><Renderer.QueryLoading><p role="status">조회 중…</p></Renderer.QueryLoading><Renderer.QueryError><div role="alert"><p>데이터 또는 지표 카탈로그 조회에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도하세요.</p><Renderer.Retry className="iui-indicator-button">실패한 조회 다시 시도</Renderer.Retry></div></Renderer.QueryError><Renderer.Content /></Renderer></div></CanvasAddContext.Provider>;
+  return <CanvasAddContext.Provider value={addCanvasItem}><div inert={provisional || undefined} style={provisional ? { pointerEvents: "none" } : undefined}>{supportsLive && active && !provisional && <label style={{ display: "block", marginBottom: 8 }}><input type="checkbox" checked={live} onChange={event => setLive(event.target.checked)} /> 30초마다 차트 갱신 (분석 본문 유지)</label>}<Renderer initialState={initialState} onStateUpdate={state => { currentState.current = state; onStateUpdate?.(state); }} toolProvider={provisional ? undefined : tools ?? toolProvider} response={response} library={library} isStreaming={busy || provisional} onAction={handleAction} onError={errors => { if (errors.some(error => error.source !== "query" && error.severity !== "warning")) onError?.(); }}><Renderer.QueryLoading><p role="status">조회 중…</p></Renderer.QueryLoading><Renderer.QueryError><div role="alert"><p>데이터 또는 지표 카탈로그 조회에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도하세요.</p><Renderer.Retry className="iui-indicator-button">실패한 조회 다시 시도</Renderer.Retry></div></Renderer.QueryError><Renderer.Content /></Renderer></div></CanvasAddContext.Provider>;
 }

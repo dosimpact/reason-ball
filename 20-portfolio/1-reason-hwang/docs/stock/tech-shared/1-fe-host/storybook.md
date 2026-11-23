@@ -61,3 +61,7 @@ The `Installation/Registry smoke check` covers registry installation.
 ## OPENUI-FIN-SERIES-001: 일반 시리즈 차트
 
 [일반 금융 시리즈 차트](financial-series-chart.md)는 기존 snapshot 중심 UI와 함께 사용하는 구성형 컴포넌트다. `OpenUI/FinancialSeriesChart`에서 5개 기본 유형, 좌우 축, 마커·가격선, 가격 없는 지표, 오류·빈 상태·테마를 실행한다. 앱 Lib Story 금융 탭도 기본 차트 유형 / 축·마커·기준선 / 시리즈 조합으로 나누며 범용 컴포넌트 항목과 예제를 제공한다.
+
+## Desk 블록
+
+`OpenUI/Desk`의 16개 Story는 Gallery와 Library Explorer의 Desk 코드 예제를 공유한다. 데이터는 화면 확인용 가상 값이다. `pnpm -C 1-fe-host exec vitest run --project storybook Desk.stories`로 공개 블록의 렌더링과 근거 펼치기, 가정 변경, 종목 검색·선택을 실행한다. [Desk 블록 카탈로그](open-ui.md#desk-blocks-001--desk-블록-카탈로그)

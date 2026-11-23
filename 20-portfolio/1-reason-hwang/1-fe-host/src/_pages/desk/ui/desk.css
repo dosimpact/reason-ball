@@ -1,0 +1,58 @@
+.desk-shell { --desk-accent: color-mix(in srgb, var(--primary) 11%, var(--background)); min-height: 100svh; background: var(--background); color: var(--foreground); }
+.desk-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px clamp(18px, 4vw, 48px); border-bottom: 1px solid var(--border); }
+.desk-brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 700; }
+.desk-view-tabs, .desk-block-actions, .desk-composer-footer, .desk-starters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.desk-home { width: min(690px, calc(100% - 36px)); margin: clamp(42px, 12vh, 130px) auto 72px; }
+.desk-home-copy { margin-bottom: 28px; }
+.desk-kicker { color: var(--muted-foreground); font-size: .8rem; font-weight: 650; margin-bottom: 6px; }
+.desk-home h1, .desk-document-header h1 { font-weight: 680; letter-spacing: -.045em; line-height: 1.1; margin-bottom: 10px; overflow-wrap: anywhere; }
+.desk-home h1 { font-size: clamp(2.6rem, 6vw, 4.7rem); }
+.desk-home-copy > p:last-child { color: var(--muted-foreground); }
+.desk-workspace, .desk-library { margin: 0 auto; max-width: 1520px; padding: 22px clamp(18px, 4vw, 48px) 56px; }
+.desk-document-header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+.desk-document-header h1 { font-size: clamp(1.8rem, 4vw, 3rem); margin: 0; }
+.desk-saved { margin-bottom: 12px; }
+.desk-saved label { display: flex; gap: 10px; align-items: center; font-size: .8rem; color: var(--muted-foreground); }
+.desk-saved select { max-width: min(70%, 480px); }
+.desk-shell input:not([type=checkbox]), .desk-shell select, .desk-shell textarea { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
+.desk-composer { background: var(--desk-accent); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 8px; }
+.desk-composer label, .desk-publish label, .desk-filters label, .desk-symbol label { font-size: .85rem; font-weight: 560; }
+.desk-composer textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.desk-composer-footer { justify-content: flex-end; }
+.desk-composer-footer [role=status] { flex: 1; font-size: .8rem; color: var(--muted-foreground); }
+.desk-starters { margin-top: 18px; }
+.desk-starters button { white-space: normal; text-align: left; height: auto; min-height: 32px; }
+.desk-symbol { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: .8rem; }
+.desk-symbol label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.desk-feedback { margin: 12px clamp(18px, 4vw, 48px); padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.desk-error { color: var(--destructive); }
+.desk-grid { min-width: 0; margin-top: 16px; }
+.desk-block { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 12px; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.desk-block[data-selected=true] { border-color: var(--ring); outline: 2px solid var(--ring); outline-offset: 1px; }
+.desk-block-header { display: flex; align-items: center; gap: 8px; min-height: 38px; flex-wrap: wrap; padding: 5px 10px; border-bottom: 1px solid var(--border); background: var(--desk-accent); }
+.desk-block-header h3, .desk-select { flex: 1; text-align: left; min-width: 0; overflow-wrap: anywhere; font-weight: 650; font-size: .88rem; }
+.desk-drag { cursor: grab; opacity: .75; }
+.desk-drag:disabled { cursor: default; opacity: .3; }
+.desk-block-content { overflow: auto; flex: 1; min-height: 0; }
+.desk-panel-body { padding: 10px; }
+.desk-data-actions, .desk-quote, .desk-source { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 5px; font-size: .78rem; color: var(--muted-foreground); }
+.desk-quote, .desk-source { padding: 3px 10px; }
+.desk-conversation { margin-top: 20px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; white-space: pre-wrap; }
+.desk-conversation div { margin-top: 12px; }
+.desk-publish { display: grid; gap: 10px; max-width: 550px; border: 1px solid var(--border); border-radius: 8px; margin: 12px 0; padding: 14px; }
+.desk-publish label:not(.desk-check), .desk-filters label { display: grid; gap: 4px; }
+.desk-check { display: flex; align-items: center; gap: 8px; }
+.desk-share-link, .desk-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.desk-share-link input { flex: 1; min-width: 140px; }
+.desk-listing { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding: 14px 0; }
+.desk-listing h3 { font-weight: 650; }
+.desk-listing p { color: var(--muted-foreground); font-size: .8rem; }
+.desk-grid[data-narrow=true] .react-grid-layout { height: auto !important; display: grid; gap: 12px; }
+.desk-grid[data-narrow=true] .desk-block { position: relative !important; width: 100% !important; height: auto !important; min-height: 200px; transition: none !important; top: auto !important; left: auto !important; transform: none !important; }
+@media print {
+  [data-sidebar], [data-slot=sidebar-trigger], .desk-top, .desk-document-header .desk-block-actions, .desk-symbol, .desk-saved, .desk-composer, .desk-publish, .desk-share-link, .desk-block-actions, .desk-drag, .desk-data-actions, .desk-quote, .desk-conversation, .react-resizable-handle { display: none !important; }
+  .desk-workspace { padding: 0; }
+  .desk-grid .react-grid-layout { display: block; height: auto !important; }
+  .desk-grid .desk-block { break-inside: avoid; display: block; position: relative !important; top: auto !important; left: auto !important; transform: none !important; width: 100% !important; height: auto !important; margin-bottom: 12px; }
+  .desk-block-content { overflow: visible; }
+}

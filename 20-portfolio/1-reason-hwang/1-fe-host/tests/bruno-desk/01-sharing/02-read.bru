@@ -1,0 +1,20 @@
+meta {
+  name: read
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/desk/shares/{{shareId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body.snapshot.ticker).to.equal("NVDA");
+  expect(res.body).not.to.have.property("ownerToken");
+}

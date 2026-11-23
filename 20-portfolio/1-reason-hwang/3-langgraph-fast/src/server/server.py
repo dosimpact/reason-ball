@@ -27,6 +27,7 @@ from server.assistants.router import set_assistant_repository
 from server.crons import router as crons_router
 from server.crons import set_cron_repository
 from server.execution import execution_gate
+from server.desk.router import router as desk_router
 from server.generative_ui.router import router as generative_ui_router
 from server.mcp import router as mcp_router
 from server.openapi_contract import load_standard_openapi
@@ -173,6 +174,7 @@ app.include_router(generative_ui_router)
 app.include_router(sec_chat_router)
 app.include_router(sec_deep_agent_router)
 app.include_router(technical_analysis_router)
+app.include_router(desk_router)
 
 
 def standard_openapi() -> dict:

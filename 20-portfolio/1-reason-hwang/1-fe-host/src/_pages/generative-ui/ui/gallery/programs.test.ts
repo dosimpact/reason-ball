@@ -5,6 +5,7 @@ import { exampleDashboard, exampleShoppingList, exampleSteps, exampleTrip } from
 import { compositionPrograms } from "./composition-programs";
 import { programs } from "./programs";
 import { toolPrograms } from "./tool-programs";
+import { deskExamples } from "@/shared/ui/intelligent-ui-data";
 import { demoTools } from "./demo-data";
 
 const all = [...compositionPrograms, ...toolPrograms, ...programs,
@@ -17,9 +18,10 @@ const all = [...compositionPrograms, ...toolPrograms, ...programs,
 describe("migrated gallery", () => {
   it("preserves all original examples with unique anchors", () => {
     expect(all).toHaveLength(45);
-    expect(new Set(all.map(program => program.id)).size).toBe(all.length);
+    const includingDesk = [...all, ...deskExamples];
+    expect(new Set(includingDesk.map(program => program.id)).size).toBe(includingDesk.length);
   });
-  it.each(all)("parses $id against the host library", ({ code }) => {
+  it.each([...all, ...deskExamples])("parses $id against the host library", ({ code }) => {
     const result = createParser(spec.schema, spec.root).parse(code);
     expect(result.root).not.toBeNull();
     expect(result.meta.errors.map(error => error.message)).toEqual([]);

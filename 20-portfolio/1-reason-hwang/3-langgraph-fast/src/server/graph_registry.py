@@ -14,7 +14,7 @@ from server.assistants.models import AssistantCreate, GraphSchemaNoId
 
 class GraphRegistry:
     # Unknown/new graphs fail safe: interruption may require manual review.
-    read_only_graphs=frozenset({'main_graph','simple_llm','technical_analysis_graph','price_agent','starter_graph','technical_analysis_agent','technical_analysis_canvas_agent'})
+    read_only_graphs=frozenset({'main_graph','simple_llm','technical_analysis_graph','price_agent','starter_graph','technical_analysis_agent','technical_analysis_canvas_agent','desk_agent'})
     def __init__(self, checkpointer=None, graphs=None):
         self.checkpointer = checkpointer or InMemorySaver()
         self.graphs = {}
