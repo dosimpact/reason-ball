@@ -542,11 +542,24 @@ def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
 
 def read_fred(series: str) -> dict:
     series = series.upper()
+    rows = read_fred_observations(series, date.today() - timedelta(days=365 * 5))
+    return {
+        "series": series,
+        "unit": FRED_UNITS.get(series),
+        "source": "FRED",
+        "sourceUrl": f"{FRED_HOST}/series/{series}",
+        "asOf": rows[-1]["date"],
+        "status": "ready",
+        "rows": rows[-240:],
+    }
+
+
+def read_fred_observations(series: str, start: date) -> list[dict]:
     raw = read_source(
         f"{FRED_HOST}/graph/fredgraph.csv",
         params={
             "id": series,
-            "cosd": (date.today() - timedelta(days=365 * 5)).isoformat(),
+            "cosd": start.isoformat(),
         },
         max_bytes=512 * 1024,
     )
@@ -576,16 +589,7 @@ def read_fred(series: str) -> dict:
         raise ResearchCanvasDataError(
             "선택한 FRED 시계열에 유효한 관측값이 없습니다.", 404
         )
-    rows.sort(key=lambda row: row["date"])
-    return {
-        "series": series,
-        "unit": FRED_UNITS.get(series),
-        "source": "FRED",
-        "sourceUrl": f"{FRED_HOST}/series/{series}",
-        "asOf": rows[-1]["date"],
-        "status": "ready",
-        "rows": rows[-240:],
-    }
+    return sorted(rows, key=lambda row: row["date"])
 
 
 def trailing_eps(price: dict, sec: dict) -> dict | None:

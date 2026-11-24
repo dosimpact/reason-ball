@@ -1,7 +1,8 @@
 import { fetchIndicatorCatalog, fetchTechnicalAnalysisChart } from "@/shared/ui/intelligent-ui";
 import {
-  fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
+  fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
 } from "../api/research-canvas";
+import { volumeProfile } from "./volume-profile";
 import { isLegacyCanvasBlock, legacyToolPrefix } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Snapshot } from "./research-canvas";
 
@@ -44,8 +45,12 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
       if (result.error || !result.bars.length) throw new Error(result.error ?? "표시할 가격 데이터가 없습니다.");
       return result;
     }),
+    research_canvas_positions: args => run("research_canvas_positions", args, () => fetchMetalPositions(args.metal)),
+    research_canvas_volume_profile: args => run("research_canvas_volume_profile", args, async () =>
+      volumeProfile(await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint))),
     technical_analysis_catalog: args => run("technical_analysis_catalog", args, () => fetchIndicatorCatalog(researchCanvasCatalogEndpoint)),
     research_canvas_sec: args => connector("research_canvas_sec", "sec", args),
+    research_canvas_kospi_mdd: args => run("research_canvas_kospi_mdd", args, fetchKospiMdd),
     research_canvas_fred: args => connector("research_canvas_fred", "fred", args),
     desk_sec: args => connector("desk_sec", "sec", args),
     desk_fred: args => connector("desk_fred", "fred", args),

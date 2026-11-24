@@ -1,5 +1,6 @@
 import { createParser, evaluate, parseExpression, tokenize, type EvaluationContext } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
+import { queryEvidence } from "./canvas-evidence";
 import { canvasStatements, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Block, type Snapshot } from "./research-canvas";
 
@@ -62,7 +63,7 @@ export function blockQueryContext(
   for (const resolved of evaluateCanvasQueries(program, state, results, functions)) {
     if (!resolved) continue;
     const { tool, args, key } = resolved;
-    const type = tool === "technical_analysis_chart" ? "price"
+    const type = (tool === "technical_analysis_chart" || tool === "research_canvas_volume_profile") ? "price"
       : tool === "research_canvas_sec" || tool === "desk_sec" ? "sec"
       : tool === "research_canvas_fred" || tool === "desk_fred" ? "fred"
       : tool === legacyToolPrefix + block.id ? block.query?.type
@@ -76,4 +77,19 @@ export function blockQueryContext(
     });
     if (params.success) return { query: params.data, key };
   }
+}
+
+/** Read only trusted connector results currently referenced by this block's program. */
+export function blockEvidence(program: string, state: Record<string, unknown>, results: Record<string, unknown>, functions?: Functions) {
+  if (!program) return [];
+  const evidence = [];
+  const seen = new Set<string>();
+  for (const query of evaluateCanvasQueries(program, state, results, functions)) {
+    if (!query || seen.has(query.key) || !Object.hasOwn(results, query.key)) continue;
+    seen.add(query.key);
+    const item = queryEvidence(query.tool, results[query.key]);
+    if (item) evidence.push(item);
+    if (evidence.length === 3) break;
+  }
+  return evidence;
 }

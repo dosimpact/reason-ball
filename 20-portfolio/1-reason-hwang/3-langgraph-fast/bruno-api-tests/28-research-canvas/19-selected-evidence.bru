@@ -1,0 +1,41 @@
+meta {
+  name: Explain the selected MDD observation
+  type: http
+  seq: 19
+}
+post {
+  url: {{baseUrl}}/threads/{{evidenceThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "assistant_id":"research_canvas_agent",
+    "stream_mode":["custom"],
+    "input":{
+      "question":"선택한 표의 1997년 하락률과 원자료 도메인만 알려줘.",
+      "contextMode":"answer",
+      "program":"root = Col([annual,sibling])\nannual = Card([table,source])\ntable = Table([\"연도\",\"하락률\"],@Each(mdd.rows,\"r\",[r.year,r.drawdownPct]))\nmdd = Query(\"research_canvas_kospi_mdd\",{},{rows:[]})\nsource = Markdown(\"[코스피 시세](https://stock.naver.com/domestic/index/KOSPI/price)\")\nsibling = Text(\"unrelated-sibling-reference\")",
+      "canvas":[
+        {"id":"annual","title":"코스피 MDD","statement":"annual","evidence":[{"tool":"research_canvas_kospi_mdd","data":{"asOf":"2026-11-24","rows":[{"year":1997,"drawdownPct":-57.61}]}}]},
+        {"id":"sibling","title":"다른 블록","statement":"sibling"}
+      ],
+      "selectedIds":["annual"]
+    }
+  }
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Use the selected observation and reachable source without patching", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    const events = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+    const answer = events.find(event => event.type === "answer").message;
+    expect(answer).to.match(/57[.,]61/).and.to.include("stock.naver.com");
+    expect(answer).not.to.include("unrelated-sibling-reference");
+    expect(events.some(event => event.type === "patch")).to.equal(false);
+    expect(events.some(event => event.type === "done")).to.equal(true);
+  });
+}

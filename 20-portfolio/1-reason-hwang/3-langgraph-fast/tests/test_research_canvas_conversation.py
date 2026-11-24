@@ -321,3 +321,87 @@ async def test_visual_content_and_component_root_have_distinct_names():
         "panel_content": "panel_content = Col([panel_nested_content])",
         "panel_nested_content": 'panel_nested_content = Card([Text("설명")])',
     }
+
+
+@pytest.mark.asyncio
+async def test_selected_current_query_and_linked_literals_do_not_share_sibling_evidence():
+    model = ResearchCanvasModel({})
+    graph = build_research_canvas_agent(model=model, validator=valid)
+    program = (
+        "root = Col([annual, private],3)\n"
+        'annual = Card([Title("연간 MDD"),stats,notes])\n'
+        'stats = Table(["연도"],data.rows)\n'
+        'data = Query("research_canvas_kospi_mdd",{},{rows:[]})\n'
+        'notes = Markdown("[시세 근거](https://public.example/mdd)")\n'
+        'private = Card([Text("SIBLING_LITERAL"),Text($privateTicker)])\n'
+        '$privateTicker = "BASE_PRIVATE"'
+    )
+    evidence = {
+        "tool": "research_canvas_kospi_mdd",
+        "data": {"rows": [{"drawdownPct": -57.61}]},
+    }
+    canvas = [
+        {"id": "mdd", "title": "MDD", "statement": "annual", "evidence": [evidence]},
+        {
+            "id": "private",
+            "title": "다른 블록",
+            "statement": "private",
+            "evidence": [
+                {"tool": "research_canvas_fred", "data": {"rows": ["SIBLING_QUERY"]}}
+            ],
+        },
+    ]
+
+    await custom(
+        graph,
+        question="선택한 MDD의 근거는?",
+        canvas=canvas,
+        program=program,
+        selectedIds=["mdd"],
+        contextMode="answer",
+        state={"$privateTicker": "SIBLING_STATE"},
+    )
+
+    answer = model.answers[0]
+    target = answer["targets"][0]
+    assert target["displayedEvidence"] == [evidence]
+    assert "stats = Table" in target["program"]
+    assert target["sourceLinks"] == ["https://public.example/mdd"]
+    assert "SIBLING_" not in json.dumps(answer)
+
+
+@pytest.mark.asyncio
+async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connector():
+    model = ResearchCanvasModel({})
+    graph = build_research_canvas_agent(model=model, validator=valid)
+    await custom(
+        graph,
+        question="이 수치의 근거는?",
+        program=(
+            "root = Col([fund])\n"
+            'fund = Card([holdings,Markdown("[신고서](https://www.sec.gov/form13f)")])\n'
+            'holdings = Card([Title("13F 보유 종목"),data])\n'
+            'data = Table(["종목","보유가치"],[["AAPL",420]])'
+        ),
+        canvas=[
+            {"id": "fund", "title": "펀드", "statement": "fund"},
+            {
+                "id": "holdings",
+                "title": "13F 보유 종목",
+                "statement": "holdings",
+                "parentId": "fund",
+                "evidence": [
+                    {
+                        "tool": "research_canvas_kospi_mdd",
+                        "data": {"rows": [{"d": -57.61}]},
+                    }
+                ],
+            },
+        ],
+        quote={"id": "holdings", "text": "AAPL"},
+    )
+
+    target = model.answers[0]["targets"][0]
+    assert '["AAPL",420]' in target["program"]
+    assert target["sourceLinks"] == ["https://www.sec.gov/form13f"]
+    assert "displayedEvidence" not in target

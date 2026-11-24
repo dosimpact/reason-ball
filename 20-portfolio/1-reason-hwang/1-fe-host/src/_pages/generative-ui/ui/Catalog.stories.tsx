@@ -143,3 +143,24 @@ export const ResearchCanvas: Story = {
     await expect(canvas.getByText("120 USD")).toBeVisible();
   },
 };
+
+export const SignedStackedChart: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#components-chart");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chart = await canvas.findByRole("img", { name: "bar chart of Fed, TGA, RRP, 순변화 by day" });
+    const bars = [...chart.querySelectorAll("rect")];
+    await expect(bars).toHaveLength(6);
+    await expect(bars.every(bar => Number(bar.getAttribute("height")) > 0)).toBe(true);
+    const [fed, treasury, reverseRepo] = bars;
+    const bottom = (bar: Element) => Number(bar.getAttribute("y")) + Number(bar.getAttribute("height"));
+    await expect(Number(treasury.getAttribute("y"))).toBeCloseTo(bottom(fed));
+    await expect(Number(reverseRepo.getAttribute("y"))).toBeCloseTo(bottom(treasury));
+    await expect(chart.querySelectorAll("path")).toHaveLength(1);
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+  },
+};

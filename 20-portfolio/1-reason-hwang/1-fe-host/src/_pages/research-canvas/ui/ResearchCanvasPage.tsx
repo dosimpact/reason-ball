@@ -9,8 +9,8 @@ import { library, ResearchCanvasSymbolContext, withBase } from "@/shared/ui/inte
 import { createThread, researchCanvasClient, getShare, importShare, publishShare, runResearchCanvas, searchSymbols, type Owned, type Published } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners } from "../model/storage";
-import { canNestCanvasBlock, canvasInitialState, canvasStatements, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
-import { bindingValue, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
+import { canNestCanvasBlock, canvasInitialState, canvasStatements, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
+import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { indexInlineProgram, mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
@@ -22,6 +22,15 @@ const queryFunctions = Object.fromEntries(Object.entries(library.toJSONSchema().
   return typeof fn === "function" ? [[name, { ...signature, fn }]] : [];
 }));
 
+const workbooks = [
+  ["글로벌 유동성 대시보드", "연준 유동성 · 금융 여건 · 자산 비교"],
+  ["거래량 가중 자동 지지·저항", "삼성전자 · 가격대별 거래량"],
+  ["금·은·구리 CFTC 주간 포지션", "COMEX · 참여자별 순매수와 증감"],
+  ["석유 산업 학습 지도", "시추 · 배관 · 해운 · 소비자물가"],
+  ["Tiger Cub와 퀄리티 투자", "투자 원칙 · Fundsmith 13F 포트폴리오"],
+  ["경기순환 체크리스트", "미국 OECD CLI · 나의 경기 판단"],
+  ["코스피 연간 최대낙폭", "연도별 고점·저점 · 하락 구간"],
+];
 const starters = ["NVDA에 대해서 소개하는 캔버스 만들어주세요.", "NVDA 최근 3개월 주가와 RSI를 보여줘", "AAPL 분기 매출을 표로 보여줘", "FRED 미국 기준금리 추이를 보여줘", "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘"];
 type View = "canvas" | "library" | "published";
 
@@ -231,16 +240,27 @@ export function ResearchCanvasPage() {
     const editing = blockIds.length > 0 && !quote && !askSelected;
     const answering = !!quote || (blockIds.length > 0 && askSelected);
     const bindings = canvasInitialState(before, false);
+    const evidenceTargets = new Set(answering ? blockIds.slice(0, 4) : []);
+    let evidenceBudget = 32_000;
     const canvasContext = before.blocks.map(block => {
       const { id, title, query, analysisAt, declaration, parentId } = block;
       const ticker = queryTicker(block, before.ticker);
       const currentQuery = blockQueryContext(block, before, bindings, nativeData, queryFunctions);
       const data = currentQuery && nativeData[currentQuery.key];
       const meta = data && typeof data === "object" ? data as { source?: string; sourceUrl?: string; source_url?: string; asOf?: string; as_of?: string } : {};
+      const evidence = evidenceTargets.has(id)
+        ? blockEvidence(extractBlockProgram(before, id), bindings, nativeData, queryFunctions).filter(entry => {
+            const size = JSON.stringify(entry.data).length;
+            if (size > evidenceBudget) return false;
+            evidenceBudget -= size;
+            return true;
+          })
+        : undefined;
       return {
         id, title: title.slice(0, 160), analysisAt, statement: declaration, parentId,
         query: currentQuery?.query ?? (query ? linkedQuery(query, ticker) : undefined),
         queryIsCurrent: !!currentQuery,
+        evidence,
         source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? meta.source_url ?? block.sourceUrl,
         asOf: meta.asOf ?? meta.as_of ?? block.asOf,
       };
@@ -458,7 +478,7 @@ export function ResearchCanvasPage() {
           <option value="">선택</option>{canvases.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select></label>
       </div>}
-      {canvas && <form className="research-canvas-symbol" onSubmit={event => { event.preventDefault(); updateTicker(tickerInput); }}>
+      {canvas && (canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <form className="research-canvas-symbol" onSubmit={event => { event.preventDefault(); updateTicker(tickerInput); }}>
         <label>연결 종목<input list="research-canvas-symbols" value={tickerInput} placeholder={canvas.ticker || "종목명 또는 티커"} disabled={busy} onChange={event => setTickerInput(event.target.value)} /></label>
         <datalist id="research-canvas-symbols">{symbols.map(symbol => <option key={symbol.ticker} value={symbol.ticker}>{symbol.name}</option>)}</datalist>
         <Button type="submit" size="sm" variant="outline" disabled={busy || !tickerInput.trim()}>종목 적용</Button>
@@ -528,6 +548,11 @@ export function ResearchCanvasPage() {
         {composer}
       </aside> : <>
         {composer}
+        <section className="research-canvas-workbooks" aria-label="주제별 캔버스">
+          <h2>주제별 캔버스</h2>
+          <div>{workbooks.map(([title, description]) => <button key={title} type="button" disabled={!ready || busy} onClick={() => void handleRun(title)}>
+            <strong>{title}</strong><span>{description}</span></button>)}</div>
+        </section>
         <div className="research-canvas-starters" aria-label="분석 예시">{starters.map(item => <Button key={item} variant="outline" disabled={!ready} onClick={() => void handleRun(item)}>{item}</Button>)}</div>
       </>}
     </section>}

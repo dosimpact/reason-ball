@@ -1,7 +1,7 @@
 """Model-free SEC, FRED and company search routes for Research Canvas OpenUI queries."""
 
 import asyncio
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
@@ -11,6 +11,8 @@ from domains.research_canvas.data import (
     read_sec,
     search_symbols,
 )
+from domains.research_canvas.kospi import read_kospi_mdd
+from domains.research_canvas.positioning import read_positions
 
 router = APIRouter(tags=["research-canvas"])
 
@@ -46,3 +48,21 @@ async def symbols(
     response: Response, q: Annotated[str, Query(min_length=1, max_length=120)]
 ):
     return await _query(response, search_symbols, q)
+
+
+@router.get("/kospi-mdd")
+async def kospi_mdd(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await asyncio.to_thread(read_kospi_mdd)
+    except ResearchCanvasDataError as error:
+        raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/positions")
+async def positions(response: Response, metal: Literal["gold", "silver", "copper"]):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await asyncio.to_thread(read_positions, metal)
+    except ResearchCanvasDataError as error:
+        raise HTTPException(error.status, str(error)) from error

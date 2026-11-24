@@ -2,6 +2,7 @@ import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
 import { researchCanvasSnapshot, type Draft, type Query, type Snapshot } from "../model/research-canvas";
+import type { CanvasQueryEvidence } from "../model/canvas-evidence";
 import { researchCanvasPatchBlock, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
 const runtime = "/api/fastapi-langgraph";
@@ -30,7 +31,7 @@ const researchCanvasEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("done"), message: z.string().optional(), answer: z.string().optional() }),
 ]);
 
-type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean };
+type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
 type ChatEntry = { role: "user" | "assistant"; text: string };
 
 export async function runResearchCanvas({
@@ -80,6 +81,10 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     return response.status === 204 ? null : response.json();
   }, init?.signal ?? undefined);
 }
+export async function fetchMetalPositions(metal: unknown) {
+  const value = z.enum(["gold", "silver", "copper"]).parse(metal);
+  return request(`${runtime}/research-canvas/data/positions?metal=${value}`);
+}
 export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal) {
   if (query.type === "price") {
     const { type: _type, ...args } = query;
@@ -96,6 +101,10 @@ export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal
   if (parsed.error || (!parsed.rows.length && !(query.type === "sec" && parsed.annualFinancials?.length))) throw new Error(parsed.error ?? "표시할 데이터가 없습니다.");
   return parsed;
 }
+export function fetchKospiMdd() {
+  return request(`${runtime}/research-canvas/data/kospi-mdd`);
+}
+
 export async function searchSymbols(q: string, signal: AbortSignal) {
   const symbols = z.array(z.object({ ticker: z.string(), name: z.string() }));
   const body = z.union([symbols, z.object({ items: symbols }), z.object({ symbols })])

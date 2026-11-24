@@ -12,6 +12,8 @@ type Spec = {
   x: string;
   series: string[];
   stacked: boolean;
+  lineSeries: string[];
+  focusAxis: boolean;
   height: number;
   format: Format;
 };
@@ -72,17 +74,34 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
   const gradient = useId().replace(/:/g, "");
   const [hover, setHover] = useState<number | null>(null);
   const { rows, series, type, height, format, x } = spec;
+  const bars = type === "bar" ? series.filter((key) => !spec.lineSeries.includes(key)) : [];
+  const lines = type === "bar" ? series.filter((key) => spec.lineSeries.includes(key)) : series;
   const stacked = spec.stacked && type !== "line";
-  const tops = rows.map((row) => {
-    let total = 0;
-    return series.map((s) => (total += Math.max(0, num(row[s]))));
+  const barSegments = rows.map((row) => {
+    let positive = 0;
+    let negative = 0;
+    return bars.map((key) => {
+      const value = num(row[key]);
+      if (!stacked) return { from: 0, to: value };
+      const from = value >= 0 ? positive : negative;
+      const to = from + value;
+      if (value >= 0) positive = to;
+      else negative = to;
+      return { from, to };
+    });
   });
-  const values = stacked ? tops.map((t) => t[t.length - 1] ?? 0) : rows.flatMap((row) => series.map((s) => num(row[s])));
-  const step = niceStep((Math.max(0, ...values) - Math.min(0, ...values)) / 5);
-  const lo = Math.floor(Math.min(0, ...values) / step) * step;
-  const hi = Math.max(lo + step, Math.ceil(Math.max(0, ...values) / step) * step);
-  const ticks = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, k) => lo + k * step);
-  const left = Math.max(...ticks.map((t) => format(t, true).length)) * 6.4 + 12;
+  const areaTops = rows.map((row) => {
+    let total = 0;
+    return lines.map((key) => (total += Math.max(0, num(row[key]))));
+  });
+  const lineValues = type === "area" && stacked
+    ? areaTops.flat()
+    : rows.flatMap((row) => lines.map((key) => num(row[key])));
+  const values = [...barSegments.flatMap((segments) => segments.map(({ to }) => to)), ...lineValues];
+  const focusAxis = spec.focusAxis && type === "line";
+  const { lo, hi, ticks } = axis(values, !focusAxis || values.length === 0);
+  const tick = (value: number) => format(value, !focusAxis);
+  const left = Math.max(...ticks.map((t) => tick(t).length)) * 6.4 + 12;
   const pad = { top: 10, right: 4, bottom: 26, left };
   const w = Math.max(10, width - pad.left - pad.right);
   const h = Math.max(10, height - pad.top - pad.bottom);
@@ -114,7 +133,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
           <g key={t}>
             <line x1={pad.left} x2={pad.left + w} y1={y(t)} y2={y(t)} className="iui-chart-grid" strokeDasharray={t === 0 ? undefined : "3 4"} />
             <text x={pad.left - 10} y={y(t) + 4} textAnchor="end" className="iui-chart-tick">
-              {format(t, true)}
+              {tick(t)}
             </text>
           </g>
         ))}
@@ -127,24 +146,28 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
         )}
         {hover !== null && type === "bar" && <rect x={pad.left + band * hover} y={pad.top} width={band} height={h} className="iui-chart-hover" />}
         {type === "bar" &&
-          rows.map((row, i) => {
-            const inner = Math.min(band * 0.7, 72 * Math.max(1, stacked ? 1 : series.length));
-            if (stacked)
-              return series.map((s, si) => {
-                const top = y(tops[i][si]);
-                const base = y(tops[i][si - 1] ?? 0);
-                return <rect key={`${i}-${s}`} x={xAt(i) - inner / 2} y={top} width={inner} height={Math.max(0, base - top)} fill={seriesColor(si)} rx={si === series.length - 1 ? 4 : 0} />;
-              });
-            const each = inner / series.length;
-            return series.map((s, si) => {
-              const v = num(row[s]);
-              return <rect key={`${i}-${s}`} x={xAt(i) - inner / 2 + each * si + 1} y={Math.min(y(v), y(0))} width={Math.max(1, each - 2)} height={Math.abs(y(0) - y(v))} rx={4} fill={seriesColor(si)} />;
+          barSegments.map((segments, i) => {
+            const count = stacked ? 1 : Math.max(1, bars.length);
+            const inner = Math.min(band * 0.7, 72 * count);
+            const each = inner / count;
+            return segments.map(({ from, to }, index) => {
+              const key = bars[index];
+              return <rect
+                key={`${i}-${key}`}
+                x={xAt(i) - inner / 2 + (stacked ? 0 : each * index + 1)}
+                y={Math.min(y(from), y(to))}
+                width={stacked ? each : Math.max(1, each - 2)}
+                height={Math.abs(y(from) - y(to))}
+                fill={seriesColor(series.indexOf(key))}
+                rx={stacked ? 0 : 4}
+              />;
             });
           })}
-        {(type === "line" || type === "area") &&
-          series.map((s, si) => {
-            const top = (i: number) => (stacked ? tops[i][si] : num(rows[i][s]));
-            const base = (i: number) => (stacked ? (tops[i][si - 1] ?? 0) : 0);
+        {(type === "line" || type === "area" || type === "bar") &&
+          lines.map((s, li) => {
+            const si = series.indexOf(s);
+            const top = (i: number) => (type === "area" && stacked ? areaTops[i][li] : num(rows[i][s]));
+            const base = (i: number) => (type === "area" && stacked ? (areaTops[i][li - 1] ?? 0) : 0);
             const points = rows.map((_, i) => `${xAt(i).toFixed(1)},${y(top(i)).toFixed(1)}`);
             const under = rows.map((_, i) => `${xAt(i).toFixed(1)},${y(base(i)).toFixed(1)}`).reverse();
             return (
@@ -280,6 +303,8 @@ const chartProps = z.object({
   currency: z.string().optional(),
   stacked: z.boolean().optional(),
   height: z.number().optional(),
+  lineSeries: z.array(z.string()).optional(),
+  focusAxis: z.boolean().optional(),
 });
 
 function toSpec(props: z.infer<typeof chartProps>): Spec | null {
@@ -295,6 +320,8 @@ function toSpec(props: z.infer<typeof chartProps>): Spec | null {
     x,
     series,
     stacked: !!props.stacked,
+    lineSeries: props.lineSeries ?? [],
+    focusAxis: !!props.focusAxis,
     height: Math.min(480, Math.max(140, props.height ?? 240)),
     format: makeFormat(props.format, props.currency),
   };
@@ -303,7 +330,7 @@ function toSpec(props: z.infer<typeof chartProps>): Spec | null {
 export const Chart = defineComponent({
   name: "Chart",
   props: chartProps,
-  description: 'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like "EUR".',
+  description: 'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like "EUR". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values.',
   component: function ChartView({ props }) {
     const [ref, width] = useWidth();
     const spec = toSpec(props);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
-import { canvasStatements } from "./canvas-program";
+import { blockEvidence, blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
+import { canvasStatements, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
 import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock } from "./incremental-editing";
 
@@ -118,5 +118,33 @@ $threshold = 4`);
     const results = { [key("PRIVATE")]: "historical", [key("NVDA")]: "company", [key("AMD")]: "peer" };
     expect(currentCanvasQueryResults(source, current, results)).toEqual({ [key("NVDA")]: "company", [key("AMD")]: "peer" });
     expect(currentCanvasQueryResults(source, current, { [key("NVDA")]: "company", [key("PRIVATE")]: "historical" })).toBeUndefined();
+  });
+});
+
+describe("Research Canvas selected-block evidence", () => {
+  it("uses only recognized queries reachable from the selected block and their current keys", () => {
+    const canvas = indexInlineProgram([
+      "root = Col([positions, privatePanel])",
+      'positions = Card([Title("금속"),Chart("bar",cot.rows),Caption(other.text)])',
+      "privatePanel = Card([Caption(privateQuery.text)])",
+      'cot = Query("research_canvas_positions",{metal:$metal},{rows:[]})',
+      'other = Query("custom_tool",{},{})',
+      'privateQuery = Query("research_canvas_kospi_mdd",{},{})',
+      '$metal = "gold"',
+    ].join("\n"));
+    const id = canvas.blocks.find(block => block.declaration === "positions")!.id;
+    const result = {
+      [canvasQueryKey("research_canvas_positions", { metal: "silver" })]: {
+        asOf: "2026-11-17", rows: [{ "Managed Money": 39 }], hiddenPayload: "private",
+      },
+      [canvasQueryKey("research_canvas_positions", { metal: "gold" })]: { rows: [{ "Managed Money": 99 }] },
+      [canvasQueryKey("research_canvas_kospi_mdd", {})]: { asOf: "2026-11-24" },
+      [canvasQueryKey("custom_tool", {})]: { text: "unknown" },
+    };
+    const program = extractBlockProgram(canvas, id);
+    expect(blockEvidence(program, { $metal: { value: "silver" } }, result)).toEqual([{
+      tool: "research_canvas_positions", data: { asOf: "2026-11-17", rows: [{ "Managed Money": 39 }] },
+    }]);
+    expect(blockEvidence(program, { $metal: "copper" }, result)).toEqual([]);
   });
 });

@@ -117,3 +117,16 @@
   .research-canvas-pane { overflow: visible; padding: 0; background: transparent; }
   .research-canvas-chat-pane, .research-canvas-mobile-jump { display: none !important; }
 }
+.research-canvas-workbooks { margin-top: 22px; }
+.research-canvas-workbooks h2 { font-size: .95rem; font-weight: 650; margin-bottom: 9px; }
+.research-canvas-workbooks > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 8px; }
+.research-canvas-workbooks button { display: grid; align-content: start; gap: 4px; padding: 12px 14px; text-align: start; border-radius: 9px; border: 1px solid var(--border); background: var(--card); }
+.research-canvas-workbooks button:is(:hover,:focus-visible) { background: var(--research-canvas-accent); border-color: var(--ring); }
+.research-canvas-workbooks strong { font-size: .9rem; }
+.research-canvas-workbooks span { color: var(--muted-foreground); font-size: .76rem; }
+.research-canvas-block[data-parent-id] > .research-canvas-block-header { background: transparent; min-height: 27px; padding-block: 1px; color: var(--muted-foreground); }
+.research-canvas-block:not([data-selected="true"]):not(:hover):not(:focus-within) > .research-canvas-block-header .research-canvas-block-actions { opacity: 0; }
+.research-canvas-block .iui-table td, .research-canvas-block .iui-table th { font-variant-numeric: tabular-nums; }
+@media (hover: none) {
+  .research-canvas-block:not([data-selected="true"]):not(:hover):not(:focus-within) > .research-canvas-block-header .research-canvas-block-actions { opacity: 1; }
+}

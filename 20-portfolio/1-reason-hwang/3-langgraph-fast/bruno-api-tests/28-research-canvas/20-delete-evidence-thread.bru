@@ -1,0 +1,13 @@
+meta {
+  name: Delete isolated selected evidence thread
+  type: http
+  seq: 20
+}
+delete {
+  url: {{baseUrl}}/threads/{{evidenceThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}

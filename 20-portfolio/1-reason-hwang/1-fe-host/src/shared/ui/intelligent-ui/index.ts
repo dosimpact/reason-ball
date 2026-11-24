@@ -16,3 +16,5 @@ export { CanvasBoundaryContext, CanvasItem, CanvasItemFrame } from "./components
 export { withBase } from "./base-path";
 export { fetchIndicatorCatalog, fetchTechnicalAnalysisChart, withQueryDeadline } from "./query-tools";
 export { ResearchCanvasSymbolContext, type ResearchCanvasSymbolConnection } from "./components/research-canvas/symbol-search";
+
+export type { FinancialSnapshot } from "./components/financial/financial-schema";

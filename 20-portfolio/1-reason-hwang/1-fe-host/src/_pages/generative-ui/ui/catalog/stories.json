@@ -713,8 +713,8 @@
     "id": "components-chart",
     "name": "Chart",
     "category": "components",
-    "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number)",
-    "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\".",
+    "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number, lineSeries?: string[], focusAxis?: boolean)",
+    "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Bar charts can stack signed components and overlay selected series as lines. Line charts can scale to observed values.",
     "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다.",
     "examples": [
       {
@@ -724,6 +724,10 @@
       {
         "title": "기본 사용 2",
         "code": "root = Col([Chart(\"line\", [{\"label\":\"월\",\"value\":10},{\"label\":\"화\",\"value\":20},{\"label\":\"수\",\"value\":15}], \"label\", [\"value\"])])"
+      },
+      {
+        "title": "양수·음수 누적과 합계선",
+        "code": "root = Col([Chart(\"bar\",[{\"day\":\"월\",\"Fed\":5,\"TGA\":-3,\"RRP\":-4,\"순변화\":-2},{\"day\":\"화\",\"Fed\":-5,\"TGA\":9,\"RRP\":2,\"순변화\":6}],\"day\",[\"Fed\",\"TGA\",\"RRP\",\"순변화\"],\"number\",null,true,240,[\"순변화\"])])"
       }
     ]
   },

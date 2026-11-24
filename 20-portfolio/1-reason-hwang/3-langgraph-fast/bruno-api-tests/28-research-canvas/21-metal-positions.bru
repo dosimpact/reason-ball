@@ -1,0 +1,25 @@
+meta {
+  name: Research Canvas COMEX copper positioning
+  type: http
+  seq: 21
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/positions?metal=copper
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("four weekly reports reconcile net positions with the published change", function () {
+    const { rows, changes, asOf, table } = res.getBody();
+    expect(rows.length).to.equal(4);
+    expect(rows.map(row => row.date)).to.deep.equal(rows.map(row => row.date).sort());
+    expect(asOf).to.equal(rows[3].date);
+    expect(table.length).to.equal(5);
+    for (const row of changes) {
+      expect(row["변화"]).to.equal(rows[3][row.category] - rows[2][row.category]);
+    }
+  });
+}

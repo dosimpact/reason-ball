@@ -188,12 +188,12 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 ## RESEARCH-CANVAS-BLOCKS-001 · 리서치 캔버스 블록 카탈로그
 
-리서치 캔버스 섹션은 시각화와 상호작용을 15개 OpenUI 예제로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색, RSI 계산 기간을 이름 있는 선언으로 렌더링한다. 캔버스에서 편집 경계는 앱이 부여한다. 선·막대 조합은 `FinancialSeriesChart`의 별도 좌우 축을 사용한다. SEC·FRED 연결 렌더러까지 추가해 `/open-ui/gallery`, `/open-ui/catalog`의 리서치 캔버스 탭과 Storybook `OpenUI/Research Canvas`에서 같은 17개 가상 데이터 예제를 공유한다.
+리서치 캔버스 섹션은 시각화와 상호작용을 15개 OpenUI 예제로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색, RSI 계산 기간을 이름 있는 선언으로 렌더링한다. 캔버스에서 편집 경계는 앱이 부여한다. 선·막대 조합은 `FinancialSeriesChart`의 별도 좌우 축을 사용한다. `Chart`는 부호별 누적 막대, 지정 계열의 선 오버레이, 선형 차트 관측 범위에 맞춘 축을 지원한다. `FinancialChartPlot`은 캔들·종가선과 선형·로그 축을 선택할 수 있다. SEC·FRED 연결 렌더러까지 추가해 `/open-ui/gallery`, `/open-ui/catalog`의 리서치 캔버스 탭과 Storybook `OpenUI/Research Canvas`에서 같은 17개 가상 데이터 예제를 공유한다.
 
 `Disclosure`는 기본 접힌 상태를 제공한다. `RadarChart`는 공통 최대값으로 정규화된 여러 축을 받는다. `WaterfallChart`는 기준값과 부호가 있는 기여도를 누적하며 같은 프로그램의 `Slider`가 값을 바꾸면 다시 계산한다. 가상 잔여이익 예제는 초기 장부가치 100 USD/주와 자기자본비용 10%를 고정한다. 순이익 전액 배당을 가정하고, 사용자가 정한 ROE 유지 기간의 각 연도에 장부가치 × (ROE − 자기자본비용)을 할인해 기여도를 계산한다. 유지 기간 이후에는 ROE와 자기자본비용을 같게 두므로 추가 잔여이익은 0이다. `SankeyDiagram`은 비순환 흐름을 배치하고 값에 비례하는 굵기로 표시한다. 순환 데이터는 금액 표로 읽을 수 있다. `Heatmap`은 공통 대칭 색상 범위와 결측 칸을 표시한다. `Treemap`은 양수 값의 면적 비율을 유지한다. `SymbolSearch`는 기업명·티커를 검색해 OpenUI 반응형 값을 변경하며 리서치 캔버스 호스트에서 공유 종목·잠금·서버 검색을 전달할 수 있다.
 
 `ResearchCanvasData(kind, result)`는 `research_canvas_sec`, `research_canvas_fred` Query가 반환한 검증된 관측값과 기준일, 근거를 표시한다. 기존 저장 프로그램의 `DeskData`, `desk_sec`, `desk_fred` 호출은 호환 경로로 실행된다.
 
-- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`, `test:openui-sync` 5건과 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 94건을 통과했다. 모든 리서치 캔버스 예제를 실제 배포 schema로 파싱한다.
-- VAL-VIEW-001 `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`의 17개 브라우저 Story와 `Catalog.stories`의 6개가 통과했다. 별도 카탈로그 Story는 리서치 캔버스 탭의 SEC 예제 링크, 새 컴포넌트 명과 렌더링을 확인한다. 접기 전후, ROE 12→13%, 유지 기간 3→4년 조작 시 가상 주당가치 104.9737→107.4606→109.5096 USD, NVIDIA 검색·선택 시 연결 표 갱신, 캔버스 기반 선·막대 렌더링, SEC·FRED 기준일 표시를 확인했다. Vitest가 소유한 Headless Chromium 세션은 테스트 종료 시 닫혔다.
+- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`, `test:openui-sync` 5건과 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 97건을 통과했다. 모든 리서치 캔버스 예제를 실제 배포 schema로 파싱한다.
+- VAL-VIEW-001 `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`의 17개 브라우저 Story와 `Catalog.stories`의 7개가 통과했다. 별도 카탈로그 Story는 리서치 캔버스 탭의 SEC 예제 링크, 새 컴포넌트 명과 렌더링을 확인한다. 접기 전후, ROE 12→13%, 유지 기간 3→4년 조작 시 가상 주당가치 104.9737→107.4606→109.5096 USD, NVIDIA 검색·선택 시 연결 표 갱신, 캔버스 기반 선·막대 렌더링, SEC·FRED 기준일 표시를 확인했다. Vitest가 소유한 Headless Chromium 세션은 테스트 종료 시 닫혔다.
 - 애플리케이션 진입점과 연결 데이터의 브라우저 검증은 [리서치 캔버스 검증](../../research-canvas/INDEX.md#검증)에 기록한다.

@@ -158,8 +158,8 @@
       "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
     },
     "Chart": {
-      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number)",
-      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\"."
+      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number, lineSeries?: string[], focusAxis?: boolean)",
+      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values."
     },
     "FinancialSeriesChart": {
       "signature": "FinancialSeriesChart(config: {title?: string, height?: number, series: {id: string, title?: string, type: \"candlestick\" | \"line\" | \"area\" | \"baseline\" | \"histogram\", priceScaleId?: \"left\" | \"right\", color?: string, baseValue?: number, data: ({time: string, open: number, high: number, low: number, close: number} | {time: string, value: number} | {time: string})[], markers?: {time: string, position: \"aboveBar\" | \"belowBar\" | \"inBar\", shape: \"circle\" | \"square\" | \"arrowUp\" | \"arrowDown\", color: string, text?: string}[], priceLines?: {price: number, color: string, title?: string, lineStyle?: \"solid\" | \"dashed\" | \"dotted\"}[]}[]})",
@@ -170,7 +170,7 @@
       "description": "Verified financial plot with collapsed indicator summary and data provenance. Indicator controls preserve local visibility and up to four oscillator panes. Use FinancialChartPlot, FinancialChartSummary and FinancialChartMetadata for custom composition."
     },
     "FinancialChartPlot": {
-      "signature": "FinancialChartPlot(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: \"price\" | \"oscillator\", status: \"success\" | \"error\", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, visibilityKey?: string)",
+      "signature": "FinancialChartPlot(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: \"price\" | \"oscillator\", status: \"success\" | \"error\", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, visibilityKey?: string, style?: \"line\" | \"candle\", scale?: \"linear\" | \"log\")",
       "description": "Verified price and volume plot with server-computed indicator overlays and up to four oscillator panes. No metadata or indicator summary. Never invent series values."
     },
     "FinancialChartSummary": {
@@ -2258,6 +2258,15 @@
           },
           "height": {
             "type": "number"
+          },
+          "lineSeries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "focusAxis": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2265,7 +2274,7 @@
           "data"
         ],
         "additionalProperties": false,
-        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\"."
+        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values."
       },
       "FinancialSeriesChart": {
         "type": "object",
@@ -3433,6 +3442,20 @@
           },
           "visibilityKey": {
             "type": "string"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "line",
+              "candle"
+            ]
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "linear",
+              "log"
+            ]
           }
         },
         "required": [
