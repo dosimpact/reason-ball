@@ -1,0 +1,18 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 price
+  type: http
+  seq: 2
+}
+get {
+  url: {{baseUrl}}/technical-analysis/chart?ticker=NVDA&count=5&schema_version=2&instances=%5B%5D
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("price", function() {
+    const result = res.getBody(); expect(result.source).to.equal("Yahoo Finance"); expect(result.bars).to.have.lengthOf(5); expect(result.as_of).to.equal(result.bars.at(-1).time);
+  });
+}

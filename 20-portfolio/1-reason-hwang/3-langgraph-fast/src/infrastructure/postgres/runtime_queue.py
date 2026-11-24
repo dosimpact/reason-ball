@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from graph.identifiers import same_graph
 from infrastructure.postgres.fenced_saver import CheckpointOwnershipLost
 from infrastructure.postgres.runtime_events import RuntimeEvents
 
@@ -204,7 +205,7 @@ class RuntimeQueue:
                 )
                 thread = {"metadata": {"graph_id": graph_id}}
             bound = (thread["metadata"] or {}).get("graph_id")
-            if bound and bound != graph_id:
+            if bound and not same_graph(bound, graph_id):
                 raise HTTPException(409, "Thread belongs to another graph")
             await conn.execute(
                 "INSERT INTO runtime_threads(thread_id) VALUES(%s) ON CONFLICT DO NOTHING",

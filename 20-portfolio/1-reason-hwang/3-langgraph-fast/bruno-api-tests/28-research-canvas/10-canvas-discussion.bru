@@ -1,0 +1,38 @@
+meta {
+  name: Discuss the visible canvas without editing
+  type: http
+  seq: 10
+}
+post {
+  url: {{baseUrl}}/threads/{{researchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "assistant_id": "research_canvas_agent",
+    "stream_mode": ["custom"],
+    "input": {
+      "question": "왼쪽 메모에서 정한 검토 주기는 며칠인지 숫자로 답해줘.",
+      "blocks": null,
+      "quote": null,
+      "contextMode": "auto",
+      "canvas": [
+        {"id":"memo-left","title":"검토 주기","x":0,"y":0,"w":12,"h":10,"program":"root = Col([Text(\"다음 검토까지 17일\")])"},
+        {"id":"memo-right","title":"공시 일정","x":12,"y":0,"w":12,"h":10,"program":"root = Col([Text(\"공시 확인은 5일 뒤\")])"}
+      ]
+    }
+  }
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("answer refers to the left panel without changing either panel", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    const events = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+    expect(events.some(event => event.type === "answer" && event.message.includes("17"))).to.equal(true);
+    expect(events.some(event => event.type === "block")).to.equal(false);
+  });
+}

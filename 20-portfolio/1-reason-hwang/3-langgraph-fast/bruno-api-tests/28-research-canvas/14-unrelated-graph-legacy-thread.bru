@@ -1,0 +1,21 @@
+meta {
+  name: Keep unrelated graphs out of legacy canvas threads
+  type: http
+  seq: 14
+}
+post {
+  url: {{baseUrl}}/threads/{{legacyResearchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"simple_llm","input":{"messages":[{"role":"user","content":"Hello"}]},"stream_mode":["custom"]}
+}
+assert {
+  res.status: eq 409
+}
+tests {
+  test("graph binding still protects other graphs", function() {
+    expect(res.getStatus()).to.equal(409);
+  });
+}

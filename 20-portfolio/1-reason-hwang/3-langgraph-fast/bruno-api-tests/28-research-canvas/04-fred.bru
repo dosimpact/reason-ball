@@ -1,0 +1,18 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 fred
+  type: http
+  seq: 4
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/fred?series=FEDFUNDS
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("fred", function() {
+    const result = res.getBody(); expect(result.series).to.equal("FEDFUNDS"); expect(result.source).to.equal("FRED"); expect(result.asOf).to.equal(result.rows.at(-1).date); expect(result.rows[0].value).to.be.a("number");
+  });
+}

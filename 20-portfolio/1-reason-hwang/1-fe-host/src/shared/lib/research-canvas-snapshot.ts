@@ -1,0 +1,25 @@
+import { z } from "zod/v4";
+
+const ticker = z.string().trim().min(1).max(24);
+export const researchCanvasQuery = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("price"), ticker, count: z.number().int().min(2).max(200), interval: z.enum(["1d", "1wk"]), instances: z.string() }),
+  z.object({ type: z.literal("sec"), ticker }),
+  z.object({ type: z.literal("fred"), series: z.string() }),
+]);
+const dimensions = z.object({
+  x: z.number().int().min(0).max(23), y: z.number().int().min(0).max(10000),
+  w: z.number().int().min(4).max(24), h: z.number().int().min(4).max(40),
+}).refine(layout => layout.x + layout.w <= 24);
+export const researchCanvasBlockDraft = z.object({
+  id: z.string().min(1).max(100), title: z.string().min(1).max(200), program: z.string().min(1).max(60000),
+  query: researchCanvasQuery.optional(), source: z.string().optional(), asOf: z.string().optional(),
+  sourceUrl: z.url({ protocol: /^https?$/ }).optional(), analysisAt: z.string().optional(),
+});
+const researchCanvasBlock = researchCanvasBlockDraft.extend({
+  layout: dimensions, pinned: z.boolean(), linked: z.boolean().optional(), fetchedAt: z.string().optional(), data: z.unknown().optional(),
+  state: z.record(z.string(), z.unknown()).optional(),
+});
+export const researchCanvasSnapshot = z.object({
+  ticker: z.string().max(24), blocks: z.array(researchCanvasBlock).max(24)
+    .refine(blocks => new Set(blocks.map(block => block.id)).size === blocks.length),
+});

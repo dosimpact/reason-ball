@@ -1,0 +1,21 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 thread
+  type: http
+  seq: 6
+}
+post {
+  url: {{baseUrl}}/threads
+  body: json
+  auth: none
+}
+body:json {
+  {"metadata":{"graph_id":"research_canvas_agent","source":"research-canvas-api-validation"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("thread", function() {
+    bru.setVar("researchCanvasThread", res.getBody().thread_id);
+  });
+}

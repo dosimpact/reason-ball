@@ -125,3 +125,21 @@ export const EmptySearchRecovery: Story = {
     await expect(canvas.getByRole("navigation", { name: "라이브러리 항목" }).querySelector("a")).toBeVisible();
   },
 };
+
+export const ResearchCanvas: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#research-canvas-sec");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: /^리서치 캔버스 16$/ })).toHaveAttribute("aria-pressed", "true");
+    const connectors = canvas.getByRole("region", { name: "데이터 연결" });
+    await expect(within(connectors).getByRole("link", { name: /SEC 분기 재무/ })).toHaveAttribute("href", "#research-canvas-sec");
+    await expect(canvas.getByRole("heading", { name: /^SEC 분기 재무$/, level: 2 })).toBeVisible();
+    const editor = canvas.getByRole("textbox", { name: "SEC 분기 재무 SEC 분기 재무 코드" }) as HTMLTextAreaElement;
+    await expect(editor.value).toContain("ResearchCanvasData");
+    await expect(canvas.getByText("120 USD")).toBeVisible();
+  },
+};

@@ -1,0 +1,26 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 edit-selected
+  type: http
+  seq: 8
+}
+post {
+  url: {{baseUrl}}/threads/{{researchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"research_canvas_agent","input":{"question":"선택한 두 패널을 모두 AAPL 주봉으로 바꿔줘. 각 패널의 기존 지표를 유지해줘.","ticker":"NVDA","blocks":{{researchCanvasBlocks}},"quote":null},"stream_mode":["custom","values"]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("edit-selected", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    const blocks = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6))).filter(event => event.type === "block").map(event => event.block);
+    const original = JSON.parse(bru.getVar("researchCanvasBlocks"));
+    expect(blocks.map(block => block.id)).to.have.members(original.map(block => block.id));
+    expect(blocks.every(block => block.query.ticker === "AAPL" && block.query.interval === "1wk")).to.equal(true);
+  });
+}

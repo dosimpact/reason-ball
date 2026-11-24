@@ -14,7 +14,8 @@
     "technical_analysis_agent": "./src/graph/primary_graphs/technical_analysis_agent/workflow.py:technical_analysis_agent",
     "technical_analysis_canvas_agent": "./src/graph/primary_graphs/technical_analysis_canvas_agent/workflow.py:technical_analysis_canvas_agent",
     "sec_modeling_agent": "./src/graph/primary_graphs/sec_modeling_agent/workflow.py:sec_modeling_agent",
-    "desk_agent": "./src/graph/primary_graphs/desk_agent/workflow.py:desk_agent",
+    "research_canvas_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent",
+    "desk_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent",
     "talib_agent": "./src/graph/primary_graphs/talib_agent/workflow.py:talib_agent"
   },
   "env": "./.env",

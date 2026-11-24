@@ -1,7 +1,7 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
 import { runLibraryAction, webUrl, Col, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
-import { deskExamples } from "@/shared/ui/intelligent-ui-data";
+import { researchCanvasExamples } from "@/shared/ui/intelligent-ui-data";
 import { useCallback, useEffect, useRef, useState } from "react";
 import libraryStories from "./stories.json";
 import { financialStories, financialBlockStories } from "./financial-stories";
@@ -10,24 +10,24 @@ import builtinStories from "./builtins.json";
 import { createBuiltinDemoTools } from "./builtin-tools";
 import "./lib-story.css";
 
-const deskStories = deskExamples.map(example => ({
-  id: example.id, name: example.title, category: "desk", signature: example.signature,
+const researchCanvasStories = researchCanvasExamples.map(example => ({
+  id: example.id, name: example.title, category: "research-canvas", signature: example.signature,
   description: example.note, note: "화면 확인용 가상 데이터입니다.",
   examples: [{ title: example.title, code: example.code }],
 }));
-const stories = [...libraryStories.map(story => ["FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata", "QueryPanel"].includes(story.name) ? { ...story, category: "financial" } : story), ...builtinStories, ...financialStories, ...financialBlockStories, ...financialSeriesStories, ...deskStories];
+const stories = [...libraryStories.map(story => ["FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata", "QueryPanel"].includes(story.name) ? { ...story, category: "financial" } : story), ...builtinStories, ...financialStories, ...financialBlockStories, ...financialSeriesStories, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
-const categories = ["components", "financial", "desk", "functions", "actions", "builtins"];
+const categories = ["components", "financial", "research-canvas", "functions", "actions", "builtins"];
 const componentGroupLabels: Record<string, string> = {
   Layout: "레이아웃", Text: "텍스트·문서", Inputs: "입력·폼",
   "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형·HTML",
 };
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
-  desk: [
-    { label: "Desk 블록", names: deskStories.filter(story => !["desk-sec", "desk-fred"].includes(story.id)).map(story => story.name) },
-    { label: "데이터 연결", names: deskStories.filter(story => ["desk-sec", "desk-fred"].includes(story.id)).map(story => story.name) },
+  "research-canvas": [
+    { label: "리서치 캔버스 블록", names: researchCanvasStories.filter(story => !["research-canvas-sec", "research-canvas-fred"].includes(story.id)).map(story => story.name) },
+    { label: "데이터 연결", names: researchCanvasStories.filter(story => ["research-canvas-sec", "research-canvas-fred"].includes(story.id)).map(story => story.name) },
   ],
   financial: [
     { label: "기본 차트 유형", names: financialSeriesStories.filter(story => story.group === "types").map(story => story.name) },
@@ -122,7 +122,7 @@ export function LibStory({ theme }: { theme: "light" | "dark" }) {
       <p className="story-eyebrow">LIBRARY EXPLORER</p><h1>하나씩, 직접 실행하기</h1>
       <p className="story-summary">{stories.filter(item => item.category === "components").length}개 컴포넌트 · 금융 예제 {stories.filter(item => item.category === "financial").length}개 · {libraryStories.filter(item => item.category === "functions").length}개 함수 · {libraryStories.filter(item => item.category === "actions").length}개 액션<br />내장 기능 {builtinStories.length}개 · 모델 호출 없이 직접 실행</p>
       <label className="story-search">항목 검색<input ref={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="선택한 종류에서 검색" /></label>
-      <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => { setCategory(id); setQuery(""); if (id === "desk" && selected.category !== "desk") window.location.hash = deskStories[0].id; }}>{id === "builtins" ? "builtins · 내장" : id === "financial" ? "financial · 금융" : id === "desk" ? "Desk" : id} <small>{stories.filter(story => story.category === id).length}</small></button>)}</div>
+      <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => { setCategory(id); setQuery(""); if (id === "research-canvas" && selected.category !== "research-canvas") window.location.hash = researchCanvasStories[0].id; }}>{id === "builtins" ? "builtins · 내장" : id === "financial" ? "financial · 금융" : id === "research-canvas" ? "리서치 캔버스" : id} <small>{stories.filter(story => story.category === id).length}</small></button>)}</div>
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label} <small>{group.items.length}</small></h2>
         <div className="story-nav-items">{group.items.map(story => <a key={story.id} href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>◇ <span>{story.name}</span><small>{story.examples.length}</small></a>)}</div>

@@ -27,10 +27,10 @@ from server.assistants.router import set_assistant_repository
 from server.crons import router as crons_router
 from server.crons import set_cron_repository
 from server.execution import execution_gate
-from server.desk.router import router as desk_router
 from server.generative_ui.router import router as generative_ui_router
 from server.mcp import router as mcp_router
 from server.openapi_contract import load_standard_openapi
+from server.research_canvas.router import router as research_canvas_router
 from server.routers.sec_ixbrl import router as sec_ixbrl_router
 from server.routers.sec_modeling import router as sec_modeling_router
 from server.runs import router as runs_router
@@ -174,7 +174,9 @@ app.include_router(generative_ui_router)
 app.include_router(sec_chat_router)
 app.include_router(sec_deep_agent_router)
 app.include_router(technical_analysis_router)
-app.include_router(desk_router)
+app.include_router(research_canvas_router, prefix="/research-canvas/data")
+# Already-persisted clients may still request the old connector URLs.
+app.include_router(research_canvas_router, prefix="/desk/data", include_in_schema=False)
 
 
 def standard_openapi() -> dict:

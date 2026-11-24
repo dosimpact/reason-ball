@@ -23,7 +23,12 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   reactStrictMode: true,
-  async redirects() { return [{ source: "/chat", destination: "/langgraph-dev-chat", permanent: false }]; },
+  async redirects() {
+    return [
+      { source: "/chat", destination: "/langgraph-dev-chat", permanent: false },
+      { source: "/desk", destination: "/research-canvas", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

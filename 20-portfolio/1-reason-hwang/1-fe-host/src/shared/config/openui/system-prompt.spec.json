@@ -227,11 +227,15 @@
     },
     "SymbolSearch": {
       "signature": "SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string)",
-      "description": "Search a supplied list of company/ticker pairs and commit a selection. The Desk can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+      "description": "Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+    },
+    "ResearchCanvasData": {
+      "signature": "ResearchCanvasData(kind: \"sec\" | \"fred\", result: any)",
+      "description": "Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred."
     },
     "DeskData": {
       "signature": "DeskData(kind: \"sec\" | \"fred\", result: any)",
-      "description": "Render trusted SEC financial observations or FRED economic observations returned by Query. The kind is sec or fred."
+      "description": "Compatibility alias for saved programs. Use ResearchCanvasData in new programs."
     },
     "Flashcard": {
       "signature": "Flashcard(front: string | Node[], back: string | Node[], hint?: string)",
@@ -373,7 +377,7 @@
       ]
     },
     {
-      "name": "Desk",
+      "name": "Research Canvas",
       "components": [
         "Disclosure",
         "RadarChart",
@@ -382,13 +386,13 @@
         "Heatmap",
         "Treemap",
         "SymbolSearch",
-        "DeskData"
+        "ResearchCanvasData"
       ],
       "notes": [
-        "- Use DeskData(\"sec\", result) or DeskData(\"fred\", result) with verified connector observations. Preserve source, as-of date and units.",
+        "- Use ResearchCanvasData(\"sec\", result) or ResearchCanvasData(\"fred\", result) with verified connector observations from Query(\"research_canvas_sec\", ...) or Query(\"research_canvas_fred\", ...). Preserve source, as-of date and units.",
         "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
         "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
-        "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Desk Host's live company search when available."
+        "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available."
       ]
     },
     {
@@ -838,6 +842,9 @@
       "SymbolSearch": {
         "$ref": "#/$defs/SymbolSearch"
       },
+      "ResearchCanvasData": {
+        "$ref": "#/$defs/ResearchCanvasData"
+      },
       "DeskData": {
         "$ref": "#/$defs/DeskData"
       },
@@ -939,6 +946,7 @@
       "Heatmap",
       "Treemap",
       "SymbolSearch",
+      "ResearchCanvasData",
       "DeskData",
       "Flashcard",
       "Celebration",
@@ -4962,7 +4970,26 @@
           "symbols"
         ],
         "additionalProperties": false,
-        "description": "Search a supplied list of company/ticker pairs and commit a selection. The Desk can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+        "description": "Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+      },
+      "ResearchCanvasData": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sec",
+              "fred"
+            ]
+          },
+          "result": {}
+        },
+        "required": [
+          "kind",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred."
       },
       "DeskData": {
         "type": "object",
@@ -4981,7 +5008,7 @@
           "result"
         ],
         "additionalProperties": false,
-        "description": "Render trusted SEC financial observations or FRED economic observations returned by Query. The kind is sec or fred."
+        "description": "Compatibility alias for saved programs. Use ResearchCanvasData in new programs."
       },
       "Flashcard": {
         "type": "object",

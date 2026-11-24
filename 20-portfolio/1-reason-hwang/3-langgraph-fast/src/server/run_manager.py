@@ -10,6 +10,8 @@ from collections import deque
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
+from graph.identifiers import same_graph
+
 
 class RunManager:
     def __init__(self, runtime, registry):
@@ -112,7 +114,7 @@ class RunManager:
                     raise
                 await self.runtime.create_thread_persisted({"thread_id": thread_id, "metadata": {"graph_id": graph_id}})
         bound_graph = self.runtime.threads[thread_id].get("metadata", {}).get("graph_id")
-        if bound_graph and bound_graph != graph_id:
+        if bound_graph and not same_graph(bound_graph, graph_id):
             raise HTTPException(409, "Thread belongs to another graph")
         async with self.admission:
             live = [r for r in self.runtime.runs.values() if r["status"] in {"pending", "running"}]

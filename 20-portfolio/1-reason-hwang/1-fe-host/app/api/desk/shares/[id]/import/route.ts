@@ -1,3 +1,3 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export { copy as POST } from "@/_app/api/desk-shares/routes";
+export { copy as POST } from "@/_app/api/research-canvas-shares/routes";

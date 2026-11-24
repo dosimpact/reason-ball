@@ -1,0 +1,24 @@
+meta {
+  name: Use the canonical assistant on the legacy canvas thread
+  type: http
+  seq: 13
+}
+post {
+  url: {{baseUrl}}/threads/{{legacyResearchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"research_canvas_agent","input":{"question":"RSI의 정의만 한 문장으로 설명해줘."},"stream_mode":["custom"]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("the canonical assistant reaches the existing thread", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    expect(output).to.include('"type": "answer"');
+    expect(output).to.include('"type": "done"');
+  });
+}

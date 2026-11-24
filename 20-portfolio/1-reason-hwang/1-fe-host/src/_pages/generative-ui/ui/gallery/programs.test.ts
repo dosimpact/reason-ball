@@ -5,7 +5,7 @@ import { exampleDashboard, exampleShoppingList, exampleSteps, exampleTrip } from
 import { compositionPrograms } from "./composition-programs";
 import { programs } from "./programs";
 import { toolPrograms } from "./tool-programs";
-import { deskExamples } from "@/shared/ui/intelligent-ui-data";
+import { researchCanvasExamples } from "@/shared/ui/intelligent-ui-data";
 import { demoTools } from "./demo-data";
 
 const all = [...compositionPrograms, ...toolPrograms, ...programs,
@@ -18,15 +18,20 @@ const all = [...compositionPrograms, ...toolPrograms, ...programs,
 describe("migrated gallery", () => {
   it("preserves all original examples with unique anchors", () => {
     expect(all).toHaveLength(45);
-    const includingDesk = [...all, ...deskExamples];
-    expect(new Set(includingDesk.map(program => program.id)).size).toBe(includingDesk.length);
+    const includingResearchCanvas = [...all, ...researchCanvasExamples];
+    expect(new Set(includingResearchCanvas.map(program => program.id)).size).toBe(includingResearchCanvas.length);
   });
-  it.each([...all, ...deskExamples])("parses $id against the host library", ({ code }) => {
+  it.each([...all, ...researchCanvasExamples])("parses $id against the host library", ({ code }) => {
     const result = createParser(spec.schema, spec.root).parse(code);
     expect(result.root).not.toBeNull();
     expect(result.meta.errors.map(error => error.message)).toEqual([]);
     expect(result.meta.unresolved).toEqual([]);
     expect(result.meta.orphaned).toEqual([]);
+  });
+  it("still parses saved DeskData programs using the compatibility alias", () => {
+    const result = createParser(spec.schema, spec.root).parse('root = Col([DeskData("sec", {rows:[]})])');
+    expect(result.root).not.toBeNull();
+    expect(result.meta.errors).toEqual([]);
   });
   it("provides local data for all dashboard queries", async () => {
     for (const name of ["get_orders", "get_tickets", "get_traffic"]) {

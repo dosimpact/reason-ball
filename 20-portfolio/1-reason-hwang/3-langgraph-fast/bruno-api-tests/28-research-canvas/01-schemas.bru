@@ -1,0 +1,18 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 schemas
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("schemas", function() {
+    expect(res.getBody().input_schema.properties).to.include.keys("question", "ticker", "blocks", "quote");
+  });
+}

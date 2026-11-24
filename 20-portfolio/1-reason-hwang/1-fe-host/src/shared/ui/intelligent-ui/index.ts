@@ -15,4 +15,4 @@ export { CanvasItem, CanvasItemFrame } from "./components/canvas-item/canvas-ite
 
 export { withBase } from "./base-path";
 export { fetchTechnicalAnalysisChart, withQueryDeadline } from "./query-tools";
-export { DeskSymbolContext, type DeskSymbolConnection } from "./components/desk/symbol-search";
+export { ResearchCanvasSymbolContext, type ResearchCanvasSymbolConnection } from "./components/research-canvas/symbol-search";

@@ -93,19 +93,19 @@ YouTube(video: string, title?: string) — Embedded YouTube video by id or URL. 
 - Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.
 - Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.
 
-### Desk
+### Research Canvas
 Disclosure(title: string, children: Node[]) — Initially collapsed section; use for evidence, excerpts and other optional detail.
 RadarChart(title: string, axes: string[], series: {name: string, values: number[]}[], maximum: number) — Compare 3–12 normalized axes against a common maximum; one value per axis in each series.
 WaterfallChart(title: string, base: number, changes: {label: string, value: number}[], unit?: string) — Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios.
 SankeyDiagram(title: string, links: {source: string, target: string, value: number}[], unit?: string) — Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow.
 Heatmap(title: string, columns: string[], rows: {label: string, values: number[]}[], unit?: string) — Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values.
 Treemap(title: string, items: {label: string, value: number}[], unit?: string) — Compare composition using the area of rectangles; areas are proportional to positive values.
-SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string) — Search a supplied list of company/ticker pairs and commit a selection. The Desk can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries.
-DeskData(kind: "sec" | "fred", result: any) — Render trusted SEC financial observations or FRED economic observations returned by Query. The kind is sec or fred.
-- Use DeskData("sec", result) or DeskData("fred", result) with verified connector observations. Preserve source, as-of date and units.
+SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string) — Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries.
+ResearchCanvasData(kind: "sec" | "fred", result: any) — Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred.
+- Use ResearchCanvasData("sec", result) or ResearchCanvasData("fred", result) with verified connector observations from Query("research_canvas_sec", ...) or Query("research_canvas_fred", ...). Preserve source, as-of date and units.
 - Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.
 - Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.
-- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Desk Host's live company search when available.
+- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available.
 
 ### Play
 Flashcard(front: string | Node[], back: string | Node[], hint?: string) — Card that flips between front and back when tapped. Put several in a Carousel or Grid.
@@ -123,6 +123,9 @@ Polyline(points: string, stroke?: Color, strokeWidth?: number, fill?: Color, opa
 Polygon(points: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)
 SvgText(text: string, x: number, y: number, size?: number, fill?: Color, anchor?: "start" | "middle" | "end", weight?: "normal" | "medium" | "semibold")
 HtmlView(html: string, height?: number, title?: string) — Sandboxed HTML page with inline JS, for games and canvas. No network except script CDNs. Fits its content unless height is set.
+
+### Other
+DeskData(kind: "sec" | "fred", result: any) — Compatibility alias for saved programs. Use ResearchCanvasData in new programs.
 
 ## Built-in Functions
 

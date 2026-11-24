@@ -1,0 +1,19 @@
+.iui-research-canvas-figure { display: grid; gap: .6rem; min-width: 0; margin: 0; }
+.iui-research-canvas-figure figcaption, .iui-research-canvas-disclosure summary { font-weight: 650; }
+.iui-research-canvas-figure svg { display: block; width: 100%; max-height: 25rem; overflow: visible; }
+.iui-research-canvas-figure svg text { fill: var(--iui-ink); font-size: 11px; }
+.iui-research-canvas-figure svg .iui-research-canvas-secondary { fill: var(--iui-muted); }
+.iui-research-canvas-grid { fill: none; stroke: var(--iui-faint); stroke-width: 1; }
+.iui-research-canvas-tile { stroke: var(--iui-canvas); stroke-width: 2; }
+.iui-research-canvas-legend { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .75rem; margin: 0; }
+.iui-research-canvas-legend li { display: inline-flex; align-items: center; gap: .3rem; }
+.iui-research-canvas-legend i { width: .65rem; height: .65rem; border-radius: 50%; }
+.iui-research-canvas-table-wrap { overflow: auto; }
+.iui-research-canvas-table-wrap table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.iui-research-canvas-table-wrap :is(td, th) { padding: .35rem .65rem; text-align: start; white-space: nowrap; border-bottom: 1px solid var(--iui-faint); }
+.iui-research-canvas-disclosure { border: 1px solid var(--iui-faint); border-radius: .5rem; padding: .6rem .8rem; }
+.iui-research-canvas-disclosure summary { cursor: pointer; }
+.iui-research-canvas-disclosure[open] summary { margin-bottom: .5rem; }
+.iui-research-canvas-symbol { display: grid; gap: .35rem; }
+.iui-research-canvas-symbol ul { list-style: none; display: grid; gap: .25rem; padding: 0; margin: 0; }
+.iui-research-canvas-symbol li > button { width: 100%; justify-content: flex-start; white-space: normal; }

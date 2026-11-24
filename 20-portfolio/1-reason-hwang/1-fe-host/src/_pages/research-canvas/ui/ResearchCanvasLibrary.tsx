@@ -1,0 +1,99 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+
+import { Button } from "@/shared/ui/button";
+import { getShare, importShare, listShares, stopShare, updateShare, type Listing, type Owned, type Published } from "../api/research-canvas";
+
+type Props = {
+  owners: Owned[];
+  onOwners: (owners: Owned[]) => void;
+  onOpen: (published: Published) => void;
+  onImport: (published: Published) => Promise<void>;
+};
+
+export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Props) {
+  const [tab, setTab] = useState<"library" | "owned">("library");
+  const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState("");
+  const [kind, setKind] = useState("");
+  const [sort, setSort] = useState("updated");
+  const [items, setItems] = useState<Listing[]>([]);
+  const [edit, setEdit] = useState<Owned>();
+  const [loading, setLoading] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (tab !== "library") return;
+    const controller = new AbortController();
+    setLoading(true);
+    const timer = window.setTimeout(() => {
+      void listShares(query.trim(), topic.trim(), sort, controller.signal, kind).then(setItems)
+        .catch(error => { if (!controller.signal.aborted) setNotice(error.message); })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, 180);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [tab, query, topic, sort, kind]);
+
+  async function action(operation: () => Promise<void>) {
+    setWorking(true);
+    setNotice("");
+    try { await operation(); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "요청에 실패했습니다."); }
+    finally { setWorking(false); }
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (!edit) return;
+    void action(async () => {
+      await updateShare(edit, { title: edit.title, topic: edit.topic, listed: edit.listed });
+      onOwners(owners.map(owner => owner.id === edit.id ? edit : owner));
+      setEdit(undefined);
+    });
+  }
+
+  return <section className="research-canvas-library" aria-label="캔버스 라이브러리">
+    <div className="research-canvas-view-tabs">
+      <Button variant={tab === "library" ? "default" : "outline"} onClick={() => { setTab("library"); setNotice(""); }}>라이브러리</Button>
+      <Button variant={tab === "owned" ? "default" : "outline"} onClick={() => { setTab("owned"); setNotice(""); }}>공유중</Button>
+    </div>
+    {notice && <p role="alert">{notice}</p>}
+    {tab === "library" && <div className="research-canvas-filters">
+      <label>제목 검색<input value={query} onChange={event => setQuery(event.target.value)} placeholder="제목으로 찾기" /></label>
+      <label>주제<input value={topic} onChange={event => setTopic(event.target.value)} placeholder="예: 시장 분석" /></label>
+      <label>종류<select value={kind} onChange={event => setKind(event.target.value)}><option value="">전체</option><option value="price">가격</option><option value="sec">SEC</option><option value="fred">FRED</option><option value="static">정적 블록</option></select></label>
+      <label>정렬<select value={sort} onChange={event => setSort(event.target.value)}><option value="updated">최근 업데이트순</option><option value="popular">가져오기 많은 순</option></select></label>
+    </div>}
+    {tab === "library" && loading && <p role="status">캔버스를 찾고 있습니다…</p>}
+    {tab === "library" && !loading && !items.length && <p>검색 조건에 맞는 캔버스가 없습니다.</p>}
+    {tab === "owned" && !owners.length && <p>이 브라우저에서 발행한 캔버스가 없습니다.</p>}
+    {(tab === "library" ? items : owners).map(item => <article className="research-canvas-listing" key={item.id}>
+      <div><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
+      <div className="research-canvas-block-actions">
+        <Button size="sm" variant="outline" disabled={working} onClick={() => void action(async () => onOpen(await getShare(item.id)))}>미리 보기</Button>
+        {tab === "library" && <Button size="sm" disabled={working} onClick={() => void action(async () => onImport(await importShare(item.id)))}>내 캔버스로 가져오기</Button>}
+        {tab === "owned" && <Button size="sm" disabled={working} onClick={() => setEdit(owners.find(owner => owner.id === item.id))}>관리</Button>}
+      </div>
+    </article>)}
+    {edit && <form className="research-canvas-publish" onSubmit={save}>
+      <h3>공유 설정</h3>
+      <label>제목<input value={edit.title} required maxLength={120} onChange={event => setEdit({ ...edit, title: event.target.value })} /></label>
+      <label>주제<input value={edit.topic} maxLength={60} onChange={event => setEdit({ ...edit, topic: event.target.value })} /></label>
+      <label className="research-canvas-check"><input type="checkbox" checked={edit.listed} onChange={event => setEdit({ ...edit, listed: event.target.checked })} /> 라이브러리에 공개</label>
+      <div className="research-canvas-block-actions">
+        <Button type="submit" disabled={working}>저장</Button>
+        <Button type="button" variant="outline" onClick={() => setEdit(undefined)}>닫기</Button>
+        <Button type="button" variant="destructive" disabled={working} onClick={() => {
+          if (!window.confirm("이 공유 링크를 닫으시겠습니까? 기존에 가져간 캔버스는 계속 열립니다.")) return;
+          void action(async () => {
+            await stopShare(edit);
+            onOwners(owners.filter(owner => owner.id !== edit.id));
+            setEdit(undefined);
+          });
+        }}>공유 중지</Button>
+      </div>
+    </form>}
+  </section>;
+}

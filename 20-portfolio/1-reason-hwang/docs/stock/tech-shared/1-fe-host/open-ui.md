@@ -7,7 +7,7 @@
 - `shared/ui/intelligent-ui/OutputView.tsx`가 OpenUI Renderer, BusinessAction, ToAssistant, OpenURL과 라이브러리 action을 처리한다. SEC Chat의 AnswerView도 이 컴포넌트를 사용한다. SEC 관리자 채팅은 공통 AgentChatFrame에 같은 library를 전달한다.
 - `_app/api/generative-ui/[mode]/route.ts`가 same-origin 요청과 `dynamic`/`fixed` 모드를 검사하고 FastAPI로 스트리밍 중계한다. 브라우저 취소를 upstream에 전달한다. API 키와 모델 설정은 전달하지 않는다.
 - `_pages/generative-ui/ui/catalog`은 기준 PoC Lib Story를 이관한 컴포넌트·함수·action 탐색기다. 검색·코드 편집·초기화·반응형 상태를 지원한다. 업무 action 예제는 서버 상태를 변경하지 않는다.
-- `/open-ui/gallery`는 원본 PoC 갤러리의 구성·데모 도구·컴포넌트 예제를 한 화면에 표시한다. 공유 OpenUI 라이브러리와 렌더러를 사용하며 각 예제의 원본 코드를 펼쳐 볼 수 있다. 기존 45개 예제는 구성 4개·도구 18개·프롬프트 4개·컴포넌트 19개다. 별도 Desk 섹션은 블록 14개와 데이터 연결 2개를 제공한다. 데모 도구는 예제 데이터를 사용하고 assistant 전송은 로컬 알림으로 표시한다. 이미지 검색·지도 경로는 Host의 `/api/wiki`, `/api/image-search`, `/api/street-route`를 통해 고정된 Wikimedia·OSRM 서비스에 접근하며 YouTube 임베드에도 네트워크가 필요하다.
+- `/open-ui/gallery`는 원본 PoC 갤러리의 구성·데모 도구·컴포넌트 예제를 한 화면에 표시한다. 공유 OpenUI 라이브러리와 렌더러를 사용하며 각 예제의 원본 코드를 펼쳐 볼 수 있다. 기존 45개 예제는 구성 4개·도구 18개·프롬프트 4개·컴포넌트 19개다. 별도 리서치 캔버스 섹션은 블록 14개와 데이터 연결 2개를 제공한다. 데모 도구는 예제 데이터를 사용하고 assistant 전송은 로컬 알림으로 표시한다. 이미지 검색·지도 경로는 Host의 `/api/wiki`, `/api/image-search`, `/api/street-route`를 통해 고정된 Wikimedia·OSRM 서비스에 접근하며 YouTube 임베드에도 네트워크가 필요하다.
 - `sec-ui:generate`가 공유 library에서 프롬프트·명세·Python 자산을 동기화한다. 이전 UI 프로토콜의 registry/schema/manifest는 사용하지 않는다.
 
 OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`로 확인한다. DSL·갤러리·Query 회귀는 `pnpm -C 1-fe-host exec vitest run --project generative-ui`, 렌더링은 [Storybook](storybook.md)으로 확인한다. 대화·action 시나리오는 [Generative UI E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)에 있다. Playwright 설정은 소유한 Host URL을 `SEC_LIVE_BASE_URL`로 받는다. 기존 E2E의 native `selectOption` 단계는 현재 Base UI Select에 맞춰 갱신이 필요하다. 현재 Select 조작 범위는 [OpenUI 기본 요소 검증](openui-shadcn-primitives.md#프롬프트와-검증)을 따른다. 서버·브라우저 정리는 [검증 원칙](../../../validation/INDEX.md)을 따른다.
@@ -186,12 +186,14 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 카탈로그는 선택한 종류 안에서 앞뒤 공백을 제외한 검색어를 찾는다. 결과가 비면 ‘검색어 지우기’가 목록을 복원하고 입력창으로 포커스를 돌린다. 일반 채팅과 SEC 채팅의 기록 목록은 선택한 항목에 ‘현재 대화’를 표시한다. 그래프 JSON 입력 오류는 해당 입력의 접근성 설명으로도 제공한다.
 
-## DESK-BLOCKS-001 · Desk 블록 카탈로그
+## RESEARCH-CANVAS-BLOCKS-001 · 리서치 캔버스 블록 카탈로그
 
-Desk 섹션은 4.3절의 12개 범주를 14개 독립 OpenUI Lang 프로그램으로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색을 각각 `CanvasItem`으로 실행한다. 선·막대 조합은 `FinancialSeriesChart`의 별도 좌우 축을 사용한다. SEC·FRED 연결 렌더러까지 추가해 `/open-ui/gallery`, `/open-ui/catalog`의 Desk 탭과 Storybook `OpenUI/Desk`에서 같은 16개 가상 데이터 예제를 공유한다.
+리서치 캔버스 섹션은 4.3절의 12개 범주를 14개 독립 OpenUI Lang 프로그램으로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색을 각각 `CanvasItem`으로 실행한다. 선·막대 조합은 `FinancialSeriesChart`의 별도 좌우 축을 사용한다. SEC·FRED 연결 렌더러까지 추가해 `/open-ui/gallery`, `/open-ui/catalog`의 리서치 캔버스 탭과 Storybook `OpenUI/Research Canvas`에서 같은 16개 가상 데이터 예제를 공유한다.
 
-`Disclosure`는 기본 접힌 상태를 제공한다. `RadarChart`는 공통 최대값으로 정규화된 여러 축을 받는다. `WaterfallChart`는 기준값과 부호가 있는 기여도를 누적하며 같은 프로그램의 `Slider`가 값을 바꾸면 다시 계산한다. 가상 잔여이익 예제는 초기 장부가치 100 USD/주와 자기자본비용 10%를 고정한다. 순이익 전액 배당을 가정하고, 사용자가 정한 ROE 유지 기간의 각 연도에 장부가치 × (ROE − 자기자본비용)을 할인해 기여도를 계산한다. 유지 기간 이후에는 ROE와 자기자본비용을 같게 두므로 추가 잔여이익은 0이다. `SankeyDiagram`은 비순환 흐름을 배치하고 값에 비례하는 굵기로 표시한다. 순환 데이터는 금액 표로 읽을 수 있다. `Heatmap`은 공통 대칭 색상 범위와 결측 칸을 표시한다. `Treemap`은 양수 값의 면적 비율을 유지한다. `SymbolSearch`는 기업명·티커를 검색해 OpenUI 반응형 값을 변경하며 Desk Host에서 공유 종목·잠금·서버 검색을 전달할 수 있다.
+`Disclosure`는 기본 접힌 상태를 제공한다. `RadarChart`는 공통 최대값으로 정규화된 여러 축을 받는다. `WaterfallChart`는 기준값과 부호가 있는 기여도를 누적하며 같은 프로그램의 `Slider`가 값을 바꾸면 다시 계산한다. 가상 잔여이익 예제는 초기 장부가치 100 USD/주와 자기자본비용 10%를 고정한다. 순이익 전액 배당을 가정하고, 사용자가 정한 ROE 유지 기간의 각 연도에 장부가치 × (ROE − 자기자본비용)을 할인해 기여도를 계산한다. 유지 기간 이후에는 ROE와 자기자본비용을 같게 두므로 추가 잔여이익은 0이다. `SankeyDiagram`은 비순환 흐름을 배치하고 값에 비례하는 굵기로 표시한다. 순환 데이터는 금액 표로 읽을 수 있다. `Heatmap`은 공통 대칭 색상 범위와 결측 칸을 표시한다. `Treemap`은 양수 값의 면적 비율을 유지한다. `SymbolSearch`는 기업명·티커를 검색해 OpenUI 반응형 값을 변경하며 리서치 캔버스 호스트에서 공유 종목·잠금·서버 검색을 전달할 수 있다.
 
-- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`, `test:openui-sync` 5건과 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 82건을 통과했다. 모든 Desk 예제를 실제 배포 schema로 파싱한다.
-- VAL-VIEW-001 `pnpm -C 1-fe-host exec vitest run --project storybook Desk.stories`의 16개 브라우저 Story가 통과했다. 접기 전후, ROE 12→13%, 유지 기간 3→4년 조작 시 가상 주당가치 104.9737→107.4606→109.5096 USD, NVIDIA 검색·선택 시 연결 표 갱신, 캔버스 기반 선·막대 렌더링, SEC·FRED 기준일 표시를 확인했다. Vitest가 소유한 Headless Chromium 세션은 테스트 종료 시 닫혔다.
-- VAL-BROWSER-001 `/desk` 첫 화면과 가상 공시 블록 생성, 종목 변경, 새로고침 재조회(AAPL→NVDA→NVDA)를 Playwright MCP에서 확인하고 격리된 컨텍스트를 닫았다. 전용 Next 서버의 `SEC_LIVE_BASE_URL`로 `pnpm -C 1-fe-host test:e2e --project=chromium tests/e2e/desk.spec.ts --timeout=150000` 1건을 통과했다. 브라우저에서 질문으로 두 SEC 표 생성, 다중 선택·편집 잠금, 한 번의 되돌리기·다시 실행, NVIDIA 이름 검색과 두 데이터 재조회, 저장 Desk 다시 열기·새로고침을 확인했다. LangGraph·SEC 응답은 고정 fixture를 사용했으며 E2E Chromium은 실행 종료 시 닫혔다.
+`ResearchCanvasData(kind, result)`는 `research_canvas_sec`, `research_canvas_fred` Query가 반환한 검증된 관측값과 기준일, 근거를 표시한다. 기존 저장 프로그램의 `DeskData`, `desk_sec`, `desk_fred` 호출은 호환 경로로 실행된다.
+
+- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`, `test:openui-sync` 5건과 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 83건을 통과했다. 모든 리서치 캔버스 예제를 실제 배포 schema로 파싱한다.
+- VAL-VIEW-001 `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`의 16개 브라우저 Story와 `Catalog.stories`의 6개가 통과했다. 별도 카탈로그 Story는 리서치 캔버스 탭의 SEC 예제 링크, 새 컴포넌트 명과 렌더링을 확인한다. 접기 전후, ROE 12→13%, 유지 기간 3→4년 조작 시 가상 주당가치 104.9737→107.4606→109.5096 USD, NVIDIA 검색·선택 시 연결 표 갱신, 캔버스 기반 선·막대 렌더링, SEC·FRED 기준일 표시를 확인했다. Vitest가 소유한 Headless Chromium 세션은 테스트 종료 시 닫혔다.
+- 애플리케이션 진입점과 연결 데이터의 브라우저 검증은 [리서치 캔버스 검증](../../research-canvas/INDEX.md#검증)에 기록한다.

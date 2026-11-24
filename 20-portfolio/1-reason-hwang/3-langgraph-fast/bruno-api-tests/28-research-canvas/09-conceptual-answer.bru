@@ -1,0 +1,25 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 conceptual-answer
+  type: http
+  seq: 9
+}
+post {
+  url: {{baseUrl}}/threads/{{researchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"research_canvas_agent","input":{"question":"RSI가 뭐야? 설명만 해줘.","ticker":null,"blocks":null,"quote":null},"stream_mode":["custom","values"]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("conceptual-answer", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    const events = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6))).filter(event => event.type);
+    expect(events.some(event => event.type === "answer" && event.message.includes("RSI"))).to.equal(true);
+    expect(events.some(event => event.type === "block")).to.equal(false);
+  });
+}
