@@ -23,17 +23,24 @@ const deskEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("done"), message: z.string().optional(), answer: z.string().optional() }),
 ]);
 
+type CanvasContext = Draft & { x: number; y: number; w: number; h: number };
+type ChatEntry = { role: "user" | "assistant"; text: string };
+
 export async function runDesk({
-  client, threadId, question, ticker, blocks, quote, signal, onStatus, onRun, onBlock,
+  client, threadId, question, ticker, blocks, quote, canvas, selectedIds, history, contextMode, signal, onStatus, onRun, onBlock,
 }: {
   client: Client; threadId: string; question: string; ticker: string; blocks?: Draft[];
+  canvas?: CanvasContext[]; selectedIds?: string[]; history?: ChatEntry[]; contextMode?: "auto" | "answer";
   quote?: { id: string; text: string }; signal: AbortSignal; onStatus: (status: string) => void; onRun: (run: string) => void; onBlock: (block: Draft) => void;
 }) {
   const result: Draft[] = [];
   let answer: string | undefined;
   let done: Extract<z.infer<typeof deskEvent>, { type: "done" }> | undefined;
   for await (const event of client.runs.stream(threadId, "desk_agent", {
-    input: { question, ticker: ticker || null, blocks: blocks ?? null, quote: quote ?? null },
+    input: {
+      question, ticker: ticker || null, blocks: blocks ?? null, quote: quote ?? null,
+      canvas: canvas ?? null, selectedIds: selectedIds ?? null, history: history ?? null, contextMode: contextMode ?? null,
+    },
     streamMode: ["custom"], signal, onDisconnect: "cancel", onRunCreated: run => onRun(run.run_id),
   })) {
     if (event.event === "error") {

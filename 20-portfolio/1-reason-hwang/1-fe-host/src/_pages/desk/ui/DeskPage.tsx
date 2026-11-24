@@ -21,7 +21,7 @@ type Data = Record<string, { value: unknown; ready: boolean; program: string; ti
 function queryTicker(block: Block, ticker: string) {
   return block.linked !== false && block.query?.type !== "fred" ? ticker : "";
 }
-type Execution = { controller: AbortController; client: Client; thread?: string; run?: string; finishCreation?: () => void };
+type Execution = { turnId: string; controller: AbortController; client: Client; thread?: string; run?: string; finishCreation?: () => void };
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Desk 요청에 실패했습니다.";
@@ -38,6 +38,8 @@ export function DeskPage() {
   const [published, setPublished] = useState<Published>();
   const [prompt, setPrompt] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [askSelected, setAskSelected] = useState(false);
+  const chatLog = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,6 +80,10 @@ export function DeskPage() {
   }, []);
 
   useEffect(() => {
+    if (chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight;
+  }, [desk?.conversation, status, view]);
+
+  useEffect(() => {
     if (!tickerInput.trim() || busy) { setSymbols([]); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
@@ -102,6 +108,7 @@ export function DeskPage() {
     deskRef.current = next;
     setDesk(next);
     setSelected([]);
+    setAskSelected(false);
     setTickerInput("");
     setError("");
     setStatus("");
@@ -113,6 +120,7 @@ export function DeskPage() {
     future.current = [];
     const url = new URL(window.location.href);
     url.search = "";
+    url.hash = "";
     if (next) url.searchParams.set("id", next.id);
     history.replaceState(null, "", url);
   }
@@ -122,6 +130,7 @@ export function DeskPage() {
     setError("");
     const url = new URL(window.location.href);
     url.search = "";
+    url.hash = "";
     if (deskRef.current) url.searchParams.set("id", deskRef.current.id);
     history.replaceState(null, "", url);
   }
@@ -182,6 +191,12 @@ export function DeskPage() {
     }));
   }
 
+  function updateTurn(id: string, patch: Partial<Desk["conversation"][number]>) {
+    const current = deskRef.current;
+    if (!current) return;
+    persist({ ...current, conversation: current.conversation.map(turn => turn.id === id ? { ...turn, ...patch } : turn) });
+  }
+
   async function handleRun(question: string, quote?: { id: string; text: string }) {
     const text = question.trim();
     if (!text || execution.current) return;
@@ -192,22 +207,41 @@ export function DeskPage() {
       findDesk(current);
     }
     const blockIds = quote ? [quote.id] : selected.filter(id => current?.blocks.some(block => block.id === id));
-    if (blockIds.length > 8) { setError("한 번에 최대 8개 블록을 수정할 수 있습니다."); return; }
-    const activeDeskTicker = current.ticker;
-    const target = current.blocks.filter(block => blockIds.includes(block.id)).map(block => {
-      const { id, title, program, query, source, sourceUrl, asOf, analysisAt } = block;
-      return { id, title, program, query: query ? linkedQuery(query, queryTicker(block, activeDeskTicker)) : undefined, source, sourceUrl, asOf, analysisAt };
-    });
-    if (!target.length && current.blocks.length >= 24) { setError("Desk에는 블록을 최대 24개까지 추가할 수 있습니다."); return; }
+    if (blockIds.length > 8) { setError("한 번에 최대 8개 블록을 선택할 수 있습니다."); return; }
     const before = snapshotDesk(current);
-    const active: Execution = { controller: new AbortController(), client: deskClient(), thread: current.threadId };
+    const editing = blockIds.length > 0 && !quote && !askSelected;
+    const answering = !!quote || (blockIds.length > 0 && askSelected);
+    const evidence = before.blocks.map(block => {
+      const { id, title, program, query, analysisAt } = block;
+      const ticker = queryTicker(block, before.ticker);
+      const available = queryData[id];
+      const data = available?.ready && available.program === program && available.ticker === ticker ? available.value : undefined;
+      const meta = data && typeof data === "object" ? data as { source?: string; sourceUrl?: string; source_url?: string; asOf?: string; as_of?: string } : {};
+      return {
+        id, title: title.slice(0, 160), program, analysisAt,
+        query: query ? linkedQuery(query, ticker) : undefined,
+        source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? meta.source_url ?? block.sourceUrl,
+        asOf: meta.asOf ?? meta.as_of ?? block.asOf,
+      };
+    });
+    const canvas = evidence.map((block, index) => ({ ...block, ...before.blocks[index].layout }));
+    const target = editing ? evidence.filter(block => blockIds.includes(block.id)) : undefined;
+    const history = current.conversation.filter(turn => !turn.status || turn.status === "complete").slice(-4).flatMap(turn => [
+      { role: "user" as const, text: turn.question.slice(0, 4000) },
+      ...(turn.answer ? [{ role: "assistant" as const, text: turn.answer.slice(0, 4000) }] : []),
+    ]);
+    const turnId = crypto.randomUUID();
+    current = { ...current, conversation: [...current.conversation, { id: turnId, question: text, status: "pending" }] };
+    persist(current);
+    const active: Execution = { turnId, controller: new AbortController(), client: deskClient(), thread: current.threadId };
     execution.current = active;
     setBusy(true);
-    setStatus(target.length && !quote ? "선택한 블록을 편집하고 있습니다…" : "Desk 에이전트가 분석하고 있습니다…");
+    setStatus(editing ? "선택한 블록을 편집하고 있습니다…" : "Desk 에이전트가 분석하고 있습니다…");
     setError("");
     setPrompt("");
     const added = new Map<string, Draft>();
-    if (!target.length) active.finishCreation = () => {
+    let capacityReached = false;
+    if (!editing && !answering) active.finishCreation = () => {
       if (added.size) apply({ ...before, blocks: appendBlocks(before.blocks, [...added.values()]) }, before);
     };
     try {
@@ -216,27 +250,33 @@ export function DeskPage() {
       persist({ ...current, threadId: active.thread });
       const result = await runDesk({
         client: active.client, threadId: active.thread, question: text, ticker: before.ticker,
-        ...(target.length ? { blocks: target } : {}), quote, signal: active.controller.signal,
+        blocks: target, quote, canvas, history,
+        selectedIds: answering ? blockIds : undefined, contextMode: answering ? "answer" : "auto",
+        signal: active.controller.signal,
         onStatus: message => { if (execution.current === active) setStatus(message); }, onRun: run => { active.run = run; },
         onBlock: block => {
-          if (active.controller.signal.aborted || target.length || added.size >= 24 - before.blocks.length) return;
-          if (added.has(block.id)) return;
+          if (active.controller.signal.aborted || editing || answering || added.has(block.id)) return;
+          if (added.size >= 24 - before.blocks.length) { capacityReached = true; return; }
           const assigned = { ...block, id: crypto.randomUUID() };
           added.set(block.id, assigned);
           setProgress(appendBlocks(before.blocks, [...added.values()]));
         },
       });
       if (active.controller.signal.aborted || !deskRef.current) return;
-      if (target.length && !quote) {
+      if (editing) {
         apply({ ...before, blocks: replaceSelected(before.blocks, blockIds, result.blocks) }, before);
       }
       active.finishCreation?.();
-      persist({ ...deskRef.current, conversation: [...deskRef.current.conversation, { question: text, answer: result.answer }] });
-      setStatus(quote ? "답변이 준비되었습니다." : "Desk가 업데이트되었습니다.");
+      updateTurn(turnId, {
+        status: "complete",
+        answer: result.answer || (editing ? "선택한 블록을 수정했습니다." : added.size ? "Canvas에 분석 블록을 추가했습니다." : "답변이 비어 있습니다."),
+        ...(capacityReached ? { error: "Desk에는 블록을 24개까지 추가할 수 있습니다." } : {}),
+      });
+      setStatus("");
     } catch (failure) {
       if (!active.controller.signal.aborted) {
         active.finishCreation?.();
-        setError(errorMessage(failure));
+        updateTurn(turnId, { status: "failed", error: errorMessage(failure) });
         setPrompt(text);
       }
       if (!active.controller.signal.aborted) setStatus("");
@@ -258,7 +298,8 @@ export function DeskPage() {
     if (active.thread && active.run) void active.client.runs.cancel(active.thread, active.run).catch(() => {});
     setProgress(undefined);
     setBusy(false);
-    setStatus("실행을 취소했습니다.");
+    updateTurn(active.turnId, { status: "cancelled" });
+    setStatus("");
   }
 
   function openShare(item: Published) {
@@ -266,6 +307,7 @@ export function DeskPage() {
     setView("published");
     const url = new URL(window.location.href);
     url.search = new URLSearchParams({ share: item.id }).toString();
+    url.hash = "";
     history.replaceState(null, "", url);
   }
 
@@ -326,7 +368,20 @@ export function DeskPage() {
   }
 
   const visible = desk && { ticker: desk.ticker, blocks: progress ?? desk.blocks };
-  return <main className="desk-shell">
+  const selectedEditing = selected.length > 0 && !askSelected;
+  const composer = <form className="desk-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt); }}>
+        <label htmlFor="desk-question">{selected.length ? `선택한 블록 ${selected.length}개${askSelected ? "에 질문" : " 수정"}` : desk ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
+        <textarea id="desk-question" value={prompt} rows={desk ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selectedEditing ? "선택한 블록에 적용할 변경을 설명하세요." : desk ? "Canvas에 대해 질문해 보세요." : starters[0]} />
+        <div className="desk-composer-footer">
+          {selected.length > 0 && <>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setAskSelected(value => !value)}>{askSelected ? "선택 블록 편집" : "선택 블록에 질문"}</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSelected([]); setAskSelected(false); }}>선택 해제</Button>
+          </>}
+
+          {busy ? <Button type="button" variant="outline" onClick={cancel}>취소</Button> : <Button type="submit" disabled={!ready || !prompt.trim()}>{selectedEditing ? "선택 블록 수정" : desk ? "보내기" : "Desk 만들기"}</Button>}
+        </div>
+      </form>;
+  return <main className={`desk-shell${view === "desk" && desk ? " desk-shell-active" : ""}`}>
     <header className="desk-top">
       <button type="button" className="desk-brand" disabled={busy} onClick={backToDesk}><LayoutDashboard size={18} /> Desk</button>
       <nav className="desk-view-tabs" aria-label="Desk 메뉴">
@@ -350,10 +405,12 @@ export function DeskPage() {
       </header>
       <DeskGrid snapshot={published.snapshot} frozen />
     </section> : !error && <p role="status" className="desk-feedback">공유 Desk를 여는 중…</p>)}
-    {view === "desk" && <section className={desk ? "desk-workspace" : "desk-home"}>
+    {view === "desk" && <section className={desk ? "desk-workbench" : "desk-home"}>
+      <div className={desk ? "desk-canvas-pane" : undefined} id={desk ? "desk-canvas" : undefined} role={desk ? "region" : undefined} aria-label={desk ? "분석 Canvas" : undefined}>
       {desk ? <header className="desk-document-header">
         <div><p className="desk-kicker">분석 Desk</p><h1>{desk.title}</h1></div>
         <div className="desk-block-actions">
+          <a className="desk-mobile-jump" href="#desk-chat">대화로 이동</a>
           <Button variant="outline" size="sm" disabled={busy || !past.current.length} onClick={() => moveHistory(true)}><Undo2 size={15} /> 되돌리기</Button>
           <Button variant="outline" size="sm" disabled={busy || !future.current.length} onClick={() => moveHistory(false)}><Redo2 size={15} /> 다시 실행</Button>
           <Button variant="outline" size="sm" disabled={busy || !allReady} onClick={() => window.print()}><ArrowDownToLine size={15} /> PDF / 인쇄</Button>
@@ -374,16 +431,6 @@ export function DeskPage() {
         <Button type="submit" size="sm" variant="outline" disabled={busy || !tickerInput.trim()}>종목 적용</Button>
         {desk.ticker && <span>현재 {desk.ticker}</span>}
       </form>}
-      <form className="desk-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt); }}>
-        <label htmlFor="desk-question">{selected.length ? `선택한 블록 ${selected.length}개 수정` : desk ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
-        <textarea id="desk-question" value={prompt} rows={desk ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selected.length ? "선택한 블록에 적용할 변경을 설명하세요." : starters[0]} />
-        <div className="desk-composer-footer">
-          {selected.length > 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => setSelected([])}>선택 해제</Button>}
-          {status && <span role="status">{status}</span>}
-          {busy ? <Button type="button" variant="outline" onClick={cancel}>취소</Button> : <Button type="submit" disabled={!ready || !prompt.trim()}>{selected.length ? "선택 블록 수정" : desk ? "보내기" : "Desk 만들기"}</Button>}
-        </div>
-      </form>
-      {!desk && <div className="desk-starters" aria-label="분석 예시">{starters.map(item => <Button key={item} variant="outline" disabled={!ready} onClick={() => void handleRun(item)}>{item}</Button>)}</div>}
       {shareForm && <form className="desk-publish" onSubmit={event => void publish(event)}>
         <h2>Desk 공유</h2>
         <label>제목<input maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
@@ -399,15 +446,42 @@ export function DeskPage() {
       </div>}
       {visible && <DeskSymbolContext.Provider value={{ ticker: desk?.ticker ?? "", locked: busy, onTickerChange: updateTicker, search: searchSymbols }}>
         <DeskGrid key={desk?.id} snapshot={visible} busy={busy} selected={selected}
-          onSelect={(id, multiple) => { if (!execution.current) setSelected(previous => multiple ? previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id] : [id]); }}
+          onSelect={(id, multiple) => {
+            if (execution.current) return;
+            if (!selected.length) setAskSelected(false);
+            setSelected(previous => multiple ? previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id] : [id]);
+          }}
           onPatch={patch} onRemove={id => { edit(current => ({ ticker: current.ticker, blocks: current.blocks.filter(block => block.id !== id) })); setSelected(previous => previous.filter(item => item !== id)); }}
           onLayouts={saveLayouts} onData={(id, data, ready) => { const block = visible.blocks.find(item => item.id === id); if (block) recordData(block, data, ready); }}
           onQuote={quote => void handleRun(`선택한 문장을 이 블록의 근거와 연결해서 설명해 줘. “${quote.text}”`, quote)} />
       </DeskSymbolContext.Provider>}
-      {!!desk?.conversation.length && <details className="desk-conversation" open={desk.conversation.some(turn => turn.answer)}>
-        <summary>분석 대화</summary>
-        {desk.conversation.map((turn, index) => <div key={index}><p><strong>질문</strong> {turn.question}</p>{turn.answer && <p><strong>답변</strong> {turn.answer}</p>}</div>)}
-      </details>}
+      {desk && !visible?.blocks.length && <div className="desk-canvas-empty">
+        <LayoutDashboard size={28} aria-hidden="true" /><h2>Canvas</h2>
+        <p>대화에서 만든 차트와 표가 여기에 표시됩니다.</p>
+      </div>}
+      </div>
+      {desk ? <aside id="desk-chat" className="desk-chat-pane" aria-labelledby="desk-chat-heading">
+        <header className="desk-chat-heading">
+          <h2 id="desk-chat-heading">분석 대화</h2>
+          <span>{selected.length ? `선택 블록 ${selected.length}개` : "전체 Canvas"}</span>
+          <a className="desk-mobile-jump" href="#desk-canvas">Canvas로 이동</a>
+        </header>
+        <div className="desk-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}>
+          {desk.conversation.length ? desk.conversation.map((turn, index) => <div className="desk-chat-turn" key={turn.id ?? index}>
+            <p className="desk-chat-question"><span className="sr-only">질문 </span>{turn.question}</p>
+            {turn.answer && <p className="desk-chat-answer"><span className="sr-only">답변 </span>{turn.answer}</p>}
+            {turn.status === "pending" && <p role="status" className="desk-chat-status">{busy ? status || "분석 중…" : "실행 결과를 받지 못했습니다."}</p>}
+            {turn.error && <p role="alert" className="desk-chat-status desk-error">{turn.error}</p>}
+            {turn.status === "cancelled" && <p className="desk-chat-status">실행을 취소했습니다.</p>}
+          </div>) : <div className="desk-chat-empty">
+            <p>Canvas에 대해 질문하거나 새 분석을 요청하세요.</p>
+          </div>}
+        </div>
+        {composer}
+      </aside> : <>
+        {composer}
+        <div className="desk-starters" aria-label="분석 예시">{starters.map(item => <Button key={item} variant="outline" disabled={!ready} onClick={() => void handleRun(item)}>{item}</Button>)}</div>
+      </>}
     </section>}
   </main>;
 }

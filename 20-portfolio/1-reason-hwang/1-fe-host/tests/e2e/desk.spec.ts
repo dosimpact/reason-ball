@@ -2,6 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const question = "AAPL 분기 매출을 비교해 줘";
+const previousQuestion = "NVDA 최근 3개월 주가와 RSI를 보여줘";
+const previousAnswer = "NVDA의 최근 3개월 주가와 14일 RSI를 표시합니다.";
+const followUp = "이 Canvas의 두 블록은 어떤 데이터를 보여줘?";
+const followUpAnswer = "현재 Canvas에는 NVDA 가격과 RSI 블록이 있습니다.";
+const selectedQuestion = "선택한 RSI 블록은 무엇을 나타내나요?";
+const selectedAnswer = "선택한 블록은 NVDA의 상대강도지수를 나타냅니다.";
 const editQuestion = "선택한 표 두 개에 비교 기준을 표시해 줘";
 const titles = ["분기 매출", "공시 비교"];
 const secBlock = (id: string, title: string, edited = false) => ({
@@ -23,7 +29,17 @@ const searchBlock = {
 function installFixture(page: Page) {
   let threadCreations = 0;
   const tickerRequests: string[] = [];
-  const runs: { input: { question: string; blocks: { id: string; title: string }[] | null }; assistant_id: string }[] = [];
+  const runs: {
+    input: {
+      question: string;
+      blocks: { id: string; title: string }[] | null;
+      canvas?: { id: string; title: string }[];
+      contextMode?: string;
+      history?: { role: string; text: string }[];
+      selectedIds?: string[];
+    };
+    assistant_id: string;
+  }[] = [];
   let finishEdit!: () => void;
   const waitingForEdit = new Promise<void>(resolve => { finishEdit = resolve; });
 
@@ -38,14 +54,17 @@ function installFixture(page: Page) {
       runs.push(request);
       const editing = request.input.blocks !== null;
       if (editing) await waitingForEdit;
+      const answer = request.input.question === followUp ? followUpAnswer
+        : request.input.question === selectedQuestion ? selectedAnswer
+        : editing ? "두 표를 수정했습니다." : "공시 표 두 개를 준비했습니다.";
       const blocks = request.input.blocks
         ? request.input.blocks.map(block => secBlock(block.id, block.title, true))
-        : [...titles.map((title, index) => secBlock(`sec-${index}`, title)), searchBlock];
+        : request.input.question === question ? [...titles.map((title, index) => secBlock(`sec-${index}`, title)), searchBlock] : [];
       const events: [string, unknown][] = [
         ["metadata", { run_id: `desk-fixture-${runs.length}` }],
         ["custom", { type: "status", message: "공시를 확인했습니다." }],
         ...blocks.map((block): [string, unknown] => ["custom", { type: "block", block }]),
-        ["custom", { type: "done", answer: editing ? "두 표를 수정했습니다." : "공시 표 두 개를 준비했습니다." }],
+        ["custom", { type: "done", answer }],
       ];
       return route.fulfill({
         contentType: "text/event-stream",
@@ -143,4 +162,84 @@ test("Desk creates, edits two selected blocks atomically, switches ticker and re
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(page.getByText("NVDA 매출", { exact: true })).toHaveCount(2);
   await expect(edited).toHaveCount(2);
+});
+
+test("saved Desk keeps the Canvas on the left and its conversation and composer on the right", async ({ page }) => {
+  const fixture = installFixture(page);
+  await fixture.ready;
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.addInitScript(({ threadId, previousQuestion, previousAnswer }) => {
+    const key = "analysis-desk-v1";
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, JSON.stringify([{
+      id: "legacy-nvda-desk",
+      title: "NVDA 기술적 분석",
+      ticker: "NVDA",
+      threadId,
+      blocks: [
+        { id: "nvda-price", title: "NVDA 주가", program: 'root = Col([Text("NVDA 가격 패널")])', pinned: false, layout: { x: 0, y: 0, w: 12, h: 8 } },
+        { id: "nvda-rsi", title: "NVDA RSI", program: 'root = Col([Text("NVDA RSI 패널")])', pinned: false, layout: { x: 12, y: 0, w: 12, h: 8 } },
+      ],
+      conversation: [{ question: previousQuestion, answer: previousAnswer }],
+    }]));
+  }, { threadId, previousQuestion, previousAnswer });
+  await page.goto("/desk?id=legacy-nvda-desk");
+
+  const canvas = page.getByRole("region", { name: "분석 Canvas" });
+  const chat = page.getByRole("complementary", { name: "분석 대화" });
+  const log = chat.getByRole("log", { name: "질문 및 답변" });
+  const composer = chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+  await expect(canvas.getByRole("button", { name: "NVDA 주가", exact: true })).toBeVisible();
+  await expect(canvas.getByRole("button", { name: "NVDA RSI", exact: true })).toBeVisible();
+  await expect(log.getByText(previousQuestion)).toBeVisible();
+  await expect(log.getByText(previousAnswer)).toBeVisible();
+  await expect(page.getByText(previousAnswer)).toHaveCount(1);
+  await expect(canvas.getByText(previousAnswer)).toHaveCount(0);
+
+  const left = await canvas.boundingBox();
+  const right = await chat.boundingBox();
+  const input = await composer.boundingBox();
+  expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x + 1);
+  expect(Math.abs(left!.y - right!.y)).toBeLessThan(12);
+  expect(input!.x).toBeGreaterThanOrEqual(right!.x);
+  expect(input!.y).toBeGreaterThan(right!.y + right!.height / 2);
+
+  await composer.fill(followUp);
+  await chat.getByRole("button", { name: "보내기", exact: true }).click();
+  await expect(log.getByText(followUp)).toBeVisible();
+  await expect(log.getByText(followUpAnswer)).toBeVisible();
+  await expect(canvas.getByRole("article")).toHaveCount(2);
+  expect(fixture.threadCreations()).toBe(0);
+  expect(fixture.runs[0].input).toMatchObject({
+    question: followUp,
+    blocks: null,
+    contextMode: "auto",
+    canvas: [{ id: "nvda-price", title: "NVDA 주가" }, { id: "nvda-rsi", title: "NVDA RSI" }],
+    history: [{ role: "user", text: previousQuestion }, { role: "assistant", text: previousAnswer }],
+  });
+
+  await canvas.getByRole("button", { name: "NVDA RSI", exact: true }).click();
+  await chat.getByRole("button", { name: "선택 블록에 질문", exact: true }).click();
+  await chat.getByRole("textbox", { name: "선택한 블록 1개에 질문" }).fill(selectedQuestion);
+  await chat.getByRole("button", { name: "보내기", exact: true }).click();
+  await expect(log.getByText(selectedAnswer)).toBeVisible();
+  expect(fixture.runs[1].input).toMatchObject({
+    question: selectedQuestion,
+    blocks: null,
+    contextMode: "answer",
+    selectedIds: ["nvda-rsi"],
+  });
+  await expect(canvas.getByRole("article")).toHaveCount(2);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(log.getByText(followUpAnswer)).toBeVisible();
+  const narrowCanvas = await canvas.boundingBox();
+  const narrowChat = await chat.boundingBox();
+  expect(narrowChat!.y).toBeGreaterThan(narrowCanvas!.y);
+  expect(narrowChat!.x + narrowChat!.width).toBeLessThanOrEqual(391);
+  await page.getByRole("link", { name: "대화로 이동" }).click();
+  await expect(log.getByText(followUpAnswer)).toBeInViewport();
+  await page.getByRole("link", { name: "Canvas로 이동" }).click();
+  await expect(canvas.getByRole("heading", { name: "NVDA 기술적 분석" })).toBeInViewport();
 });

@@ -4,7 +4,11 @@ export { deskSnapshot, deskBlockDraft, deskQuery };
 
 export const deskDocument = deskSnapshot.extend({
   id: z.string(), title: z.string(), threadId: z.string().optional(),
-  conversation: z.array(z.object({ question: z.string(), answer: z.string().optional() })),
+  conversation: z.array(z.object({
+    id: z.string().optional(), question: z.string(), answer: z.string().optional(),
+    status: z.enum(["pending", "complete", "failed", "cancelled"]).optional(),
+    error: z.string().optional(),
+  })),
 });
 export type Desk = z.infer<typeof deskDocument>;
 export type Snapshot = z.infer<typeof deskSnapshot>;
