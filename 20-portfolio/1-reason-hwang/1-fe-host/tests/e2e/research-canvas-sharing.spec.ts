@@ -90,3 +90,55 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     await visitor.close();
   }
 });
+
+test("published data includes current Queries and leaves a prior private ticker out", async ({ page }) => {
+  const program = [
+    "root = Col([company, peer])",
+    'company = Card([ResearchCanvasData("sec", current)])',
+    'peer = Card([ResearchCanvasData("sec", comparison)])',
+    'current = Query("research_canvas_sec", {ticker:$ticker}, {rows:[]})',
+    'comparison = Query("research_canvas_sec", {ticker:"AMD"}, {rows:[]})',
+    '$ticker = "BASE"',
+  ].join("\n");
+  await page.addInitScript(program => {
+    const blocks = ["company", "peer"].map((declaration, index) => ({
+      id: declaration, title: declaration, declaration, pinned: false,
+      layout: { x: 0, y: index * 10, w: 24, h: 10 },
+    }));
+    localStorage.setItem("research-canvas-v1", JSON.stringify([{
+      id: "share-queries", title: "발행 조회", ticker: "BASE", program, blocks, conversation: [],
+    }]));
+  }, program);
+  const requests: string[] = [];
+  await page.route("**/api/fastapi-langgraph/research-canvas/data/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/symbols")) return route.fulfill({ json: [] });
+    const ticker = url.searchParams.get("ticker") ?? "";
+    requests.push(ticker);
+    return route.fulfill({ json: {
+      source: ticker, rows: [{ label: ticker, value: 12, unit: "USD", periodEnd: "2025-06-30" }],
+    } });
+  });
+  await page.goto("/research-canvas");
+  const publish = page.getByRole("button", { name: "공유", exact: true });
+  for (const symbol of ["PRIVATE1", "NVDA"]) {
+    await page.getByLabel("연결 종목").fill(symbol);
+    await page.getByRole("button", { name: "종목 적용", exact: true }).click();
+    await expect.poll(() => requests.includes(symbol)).toBe(true);
+    await expect(publish).toBeEnabled();
+  }
+  await publish.click();
+  await page.getByRole("button", { name: "발행", exact: true }).click();
+  const link = page.getByRole("textbox", { name: "공유 링크" });
+  await expect(link).toBeVisible();
+  const id = new URL(await link.inputValue()).searchParams.get("share");
+  const response = await page.request.get(`/api/research-canvas/shares/${id}`);
+  expect(response.ok()).toBe(true);
+  const { snapshot } = await response.json();
+  expect(Object.keys(snapshot.queryData).sort()).toEqual([
+    'research_canvas_sec:{"ticker":"AMD"}',
+    'research_canvas_sec:{"ticker":"NVDA"}',
+  ]);
+  expect(JSON.stringify(snapshot)).not.toContain("PRIVATE1");
+  expect(snapshot.blocks.every((block: { program?: string }) => block.program === undefined)).toBe(true);
+});

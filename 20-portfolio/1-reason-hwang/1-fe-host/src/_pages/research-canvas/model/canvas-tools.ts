@@ -1,0 +1,65 @@
+import { fetchIndicatorCatalog, fetchTechnicalAnalysisChart } from "@/shared/ui/intelligent-ui";
+import {
+  fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
+} from "../api/research-canvas";
+import { isLegacyCanvasBlock, legacyToolPrefix } from "./canvas-program";
+import { canvasQueryKey, researchCanvasQuery, type Snapshot } from "./research-canvas";
+
+type Report = (key: string, value: unknown, ready: boolean) => void;
+
+export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report, onLegacyData?: Report, frozen = false) {
+  const inFlight = new Map<string, Promise<unknown>>();
+  const latestLegacyKey = new Map<string, string>();
+  async function run(tool: string, args: Record<string, unknown>, fetchData: () => Promise<unknown>, legacyId?: string) {
+    const key = canvasQueryKey(tool, args);
+    const snapshot = readSnapshot();
+    if (frozen) {
+      const saved = snapshot.queryData?.[key];
+      if (saved !== undefined) return saved;
+      const legacy = snapshot.blocks.find(block => block.id === legacyId)?.data;
+      if (legacy !== undefined) return legacy;
+      throw new Error("발행 시 저장된 데이터가 없습니다.");
+    }
+    if (legacyId) latestLegacyKey.set(legacyId, key);
+    const pending = inFlight.get(key);
+    if (pending) return pending;
+    report?.(key, undefined, false);
+    if (legacyId) onLegacyData?.(legacyId, undefined, false);
+    const request = fetchData().then(value => {
+      report?.(key, value, true);
+      if (legacyId && latestLegacyKey.get(legacyId) === key) onLegacyData?.(legacyId, value, true);
+      return value;
+    }).finally(() => inFlight.delete(key));
+    inFlight.set(key, request);
+    return request;
+  }
+
+  function connector(tool: string, type: "sec" | "fred", args: Record<string, unknown>) {
+    return run(tool, args, () => fetchResearchCanvasData(researchCanvasQuery.parse({ ...args, type })));
+  }
+
+  const tools: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+    technical_analysis_chart: args => run("technical_analysis_chart", args, async () => {
+      const result = await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint);
+      if (result.error || !result.bars.length) throw new Error(result.error ?? "표시할 가격 데이터가 없습니다.");
+      return result;
+    }),
+    technical_analysis_catalog: args => run("technical_analysis_catalog", args, () => fetchIndicatorCatalog(researchCanvasCatalogEndpoint)),
+    research_canvas_sec: args => connector("research_canvas_sec", "sec", args),
+    research_canvas_fred: args => connector("research_canvas_fred", "fred", args),
+    desk_sec: args => connector("desk_sec", "sec", args),
+    desk_fred: args => connector("desk_fred", "fred", args),
+  };
+
+  for (const block of readSnapshot().blocks) {
+    if (!block.query || !isLegacyCanvasBlock(block)) continue;
+    const tool = legacyToolPrefix + block.id;
+    tools[tool] = args => run(tool, args, () => {
+      const query = readSnapshot().blocks.find(item => item.id === block.id)?.query;
+      if (!query) throw new Error("이 블록의 조회 설정이 유효하지 않습니다.");
+      const parsed = researchCanvasQuery.safeParse({ ...query, ...args, type: query.type });
+      return fetchResearchCanvasData(parsed.success ? parsed.data : query);
+    }, block.id);
+  }
+  return tools;
+}

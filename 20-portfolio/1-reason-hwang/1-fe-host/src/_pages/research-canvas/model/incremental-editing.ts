@@ -1,0 +1,162 @@
+import { createParser, mergeStatements, parseExpression, split, tokenize, walkAST } from "@openuidev/lang-core";
+import { OpenuiSystemPromptSpec } from "@/shared/config";
+import type { CanvasPatch } from "../api/research-canvas";
+import {
+  appendCanvasReferences, canvasStatements, extractBlockProgram, indexCanvasProgram,
+  materializeCanvas, rewriteCanvasReferences,
+} from "./canvas-program";
+import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
+
+const parser = createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root);
+const emptyProgram = "root = Col([])";
+
+export function validateCanvasProgram(program: string) {
+  const parsed = parser.parse(program);
+  if (!parsed.root || parsed.meta.incomplete || parsed.meta.unresolved.length || parsed.meta.errors.length
+      || parsed.mutationStatements.length || parsed.meta.statementCount !== canvasStatements(program).size) {
+    throw new Error("OpenUI 화면 형식 검증에 실패했습니다.");
+  }
+  return parsed;
+}
+
+function assertPreviousBlocks(before: Snapshot, after: Snapshot) {
+  const existing = new Set(before.blocks.map(block => block.id));
+  const positions = after.blocks.filter(block => existing.has(block.id));
+  if (before.blocks.length !== positions.length || before.blocks.some((block, index) => {
+    return block.id !== positions[index].id || block.parentId !== positions[index].parentId;
+  })) {
+    throw new Error("이 요청의 범위를 벗어난 블록 배치 변경이 감지되었습니다.");
+  }
+}
+
+function assertAppendedRoot(previous: string, next: string) {
+  const before = parseExpression(tokenize(previous));
+  const after = parseExpression(tokenize(next));
+  if (before.k !== "Comp" || after.k !== "Comp" || before.name !== after.name) {
+    throw new Error("새 블록은 기존 캔버스 루트에 추가해야 합니다.");
+  }
+  const [children, ...props] = before.args;
+  const [updatedChildren, ...updatedProps] = after.args;
+  if (children?.k !== "Arr" || updatedChildren?.k !== "Arr"
+      || JSON.stringify(children.els) !== JSON.stringify(updatedChildren.els.slice(0, children.els.length))
+      || JSON.stringify(props) !== JSON.stringify(updatedProps)) {
+    throw new Error("새 블록을 추가할 때 기존 캔버스 구성을 유지해야 합니다.");
+  }
+}
+
+export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, selectedIds: string[]): Snapshot {
+  const before = materializeCanvas(snapshot);
+  const existing = canvasStatements(before.program ?? emptyProgram);
+  const changes = canvasStatements(patch.program);
+  if (!changes.size || changes.size !== split(tokenize(patch.program)).length) {
+    throw new Error("패치에 중복되거나 잘못된 OpenUI 선언이 있습니다.");
+  }
+  const selection = new Set(selectedIds);
+  const allowed = new Map(before.blocks.filter(block => block.declaration && selection.has(block.id))
+    .map(block => [block.declaration!, block.id]));
+  if (patch.selectedIds && (new Set(patch.selectedIds).size !== patch.selectedIds.length
+      || patch.selectedIds.some(id => !selection.has(id)))) {
+    throw new Error("요청한 선택 범위와 수정 결과가 일치하지 않습니다.");
+  }
+  for (const name of changes.keys()) {
+    if (selection.size ? !allowed.has(name) : existing.has(name) && name !== "root") {
+      throw new Error("이 요청의 범위를 벗어난 OpenUI 수정이 감지되었습니다.");
+    }
+  }
+  const root = changes.get("root");
+  if (root && before.blocks.length) assertAppendedRoot(existing.get("root") ?? emptyProgram, root);
+
+  const program = mergeStatements(before.program ?? emptyProgram, patch.program);
+  const parsed = validateCanvasProgram(program);
+  const merged = canvasStatements(program);
+  for (const [name, expression] of changes) {
+    if (merged.get(name) !== expression) throw new Error("수정 결과에 연결되지 않은 OpenUI 선언이 있습니다.");
+  }
+  const metadata = new Map(patch.blocks?.filter(block => changes.has(block.statement)).map(({ statement, ...block }) => [statement, block]));
+  const next = indexCanvasProgram(before, program, metadata);
+  assertPreviousBlocks(before, next);
+  if (selection.size && next.blocks.length !== before.blocks.length) {
+    throw new Error("선택 블록 편집 중에 블록이 추가되었습니다.");
+  }
+
+  return researchCanvasSnapshot.parse({
+    ...next,
+    ticker: before.ticker || (typeof parsed.stateDeclarations.$ticker === "string" ? parsed.stateDeclarations.$ticker : ""),
+  });
+}
+
+export function inlineProgramIncludesAnswer(program: string, answer: string): boolean {
+  const text = answer.trim();
+  for (const statement of canvasStatements(program).values()) {
+    let found = false;
+    walkAST(parseExpression(tokenize(statement)), expression => {
+      if (expression.k !== "Comp" || !["Markdown", "Text"].includes(expression.name)) return;
+      const [content] = expression.args;
+      if (content?.k === "Str" && content.v.trim() === text) found = true;
+    });
+    if (found) return true;
+  }
+  return false;
+}
+
+export function indexInlineProgram(program: string): Snapshot {
+  validateCanvasProgram(program);
+  return indexCanvasProgram({ ticker: "", blocks: [] }, program);
+}
+
+export function pinInlineBlock(snapshot: Snapshot, inline: Snapshot, id: string, state: Snapshot["state"], parentId?: string): Snapshot {
+  const before = materializeCanvas(snapshot);
+  const selected = inline.blocks.find(block => block.id === id);
+  if (!selected?.declaration) throw new Error("추가할 블록을 찾을 수 없습니다.");
+  const base = before.program ?? emptyProgram;
+  const existing = canvasStatements(base);
+  const imported = extractBlockProgram(inline, id);
+  const dependencies = canvasStatements(imported);
+  dependencies.delete("root");
+
+  const defaults = validateCanvasProgram(base).stateDeclarations;
+  const inlineDefaults = validateCanvasProgram(imported).stateDeclarations;
+  const bindings = new Set(["$ticker", "$period"]);
+  const reused = new Set([...bindings].filter(name => Object.hasOwn(defaults, name)
+    && Object.hasOwn(inlineDefaults, name) && typeof defaults[name] === typeof inlineDefaults[name]));
+  const occupied = new Set([...existing.keys(), ...dependencies.keys()]);
+  const names = new Map<string, string>();
+  for (const name of dependencies.keys()) {
+    if (!existing.has(name) || reused.has(name)) continue;
+    let suffix = 2;
+    while (occupied.has(`${name}_${suffix}`)) suffix++;
+    const fresh = `${name}_${suffix}`;
+    occupied.add(fresh);
+    names.set(name, fresh);
+  }
+  for (const [name, expression] of dependencies) {
+    if (reused.has(name)) continue;
+    if (!/^Query\s*\(/.test(expression) || !names.has(name)) continue;
+    // A Query can be reused only when its fully rewritten arguments are identical.
+    const rewritten = parseExpression(tokenize(rewriteCanvasReferences(expression, names)));
+    const current = parseExpression(tokenize(existing.get(name)!));
+    if (JSON.stringify(rewritten) === JSON.stringify(current)) {
+      names.delete(name);
+      reused.add(name);
+    }
+  }
+  const importedSource = [...dependencies].filter(([name]) => !reused.has(name))
+    .map(([name, expression]) => `${names.get(name) ?? name} = ${rewriteCanvasReferences(expression, names)}`);
+  const source = [base, ...importedSource].join("\n");
+  const parent = before.blocks.find(block => block.id === parentId);
+  const program = appendCanvasReferences(source, parent?.declaration, [names.get(selected.declaration) ?? selected.declaration]);
+  validateCanvasProgram(program);
+
+  const combinedState = { ...before.state };
+  for (const [name, value] of Object.entries(state ?? {})) {
+    if (dependencies.has(name) && !reused.has(name)) combinedState[names.get(name) ?? name] = value;
+  }
+  const result = researchCanvasSnapshot.parse({
+    ...indexCanvasProgram(before, program),
+    state: combinedState,
+    ticker: before.ticker || (typeof inlineDefaults.$ticker === "string" ? inlineDefaults.$ticker : ""),
+  });
+  assertPreviousBlocks(before, result);
+  if (result.blocks.length <= before.blocks.length) throw new Error("블록을 추가할 수 없습니다.");
+  return result;
+}

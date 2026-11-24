@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import ReactGridLayout, { noCompactor, useContainerWidth, type Layout } from "react-grid-layout";
-import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
-
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
 import { Button } from "@/shared/ui/button";
-import { OutputView, withBase } from "@/shared/ui/intelligent-ui";
-import { researchCanvasQuery, linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
-import { researchCanvasCatalogEndpoint, fetchResearchCanvasData } from "../api/research-canvas";
+import { CanvasBoundaryContext, OutputView } from "@/shared/ui/intelligent-ui";
+import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
+import {
+  canNestCanvasBlock, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
+} from "../model/canvas-program";
+import { createCanvasTools } from "../model/canvas-tools";
 
 type Props = {
   snapshot: Snapshot;
@@ -18,167 +18,248 @@ type Props = {
   onSelect?: (id: string, multiple: boolean) => void;
   onPatch?: (id: string, patch: Partial<Block>, history?: boolean) => void;
   onRemove?: (id: string) => void;
-  onLayouts?: (layout: Layout) => void;
+  onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
+  onStateUpdate?: (state: Record<string, unknown>) => void;
   onData?: (id: string, data: unknown, ready: boolean) => void;
+  onQueryData?: (key: string, data: unknown, ready: boolean) => void;
+  onQueryReady?: (ready: boolean) => void;
   onQuote?: (quote: { id: string; text: string }) => void;
 };
 
-function Panel({ block, ticker, frozen, busy, onPatch, onData }: Pick<Props, "frozen" | "busy" | "onPatch" | "onData"> & { block: Block; ticker: string }) {
-  const [retry, setRetry] = useState(0);
-  const [error, setError] = useState("");
-  const [fetchedAt, setFetchedAt] = useState<string>();
-  const cache = useRef<string | null>(null);
-  const load = useRef<Promise<unknown> | null>(null);
-  const active = useRef(true);
-  const notify = useRef(onData);
-  notify.current = onData;
-  useEffect(() => {
-    active.current = true;
-    return () => { active.current = false; };
-  }, []);
-  const query = useMemo(() => block.query ? linkedQuery(block.query, ticker) : undefined, [block.query, ticker]);
-  const adapters = useMemo(() => {
-    async function getData(args: Record<string, unknown>, type: "price" | "sec" | "fred") {
-      if (frozen) return block.data ?? { bars: [], rows: [], error: "발행 시 저장된 데이터가 없습니다." };
-      if (!query || query.type !== type) return { bars: [], rows: [], error: "이 블록의 조회 설정이 유효하지 않습니다." };
-      const parsed = researchCanvasQuery.safeParse({ ...query, ...args, type, ...(type !== "fred" && ticker ? { ticker } : {}) });
-      const target = parsed.success ? parsed.data : query;
-      const key = JSON.stringify(target);
-      const update = notify.current;
-      update?.(block.id, undefined, false);
-      if (active.current) setError("");
-      if (cache.current !== key || !load.current) {
-        cache.current = key;
-        load.current = fetchResearchCanvasData(target);
-      }
-      const request = load.current;
-      try {
-        const value = await request;
-        if (active.current && load.current === request) {
-          setFetchedAt(new Date().toISOString());
-          notify.current?.(block.id, value, true);
-        }
-        return value;
-      } catch (failure) {
-        const message = failure instanceof Error ? failure.message : "데이터 조회에 실패했습니다.";
-        if (active.current && load.current === request) {
-          load.current = null;
-          setError(message);
-        }
-        return { bars: [], rows: [], error: message };
-      } finally {
-        if (load.current === request) load.current = null;
-      }
-    }
+type Drop = { id?: string; position: CanvasDropPosition };
 
-    const querySec = (args: Record<string, unknown>) => getData(args, "sec");
-    const queryFred = (args: Record<string, unknown>) => getData(args, "fred");
-    return {
-      technical_analysis_chart: (args: Record<string, unknown>) => getData(args, "price"),
-      research_canvas_sec: querySec,
-      research_canvas_fred: queryFred,
-      // Published and browser-stored OpenUI programs retain their original tool names.
-      desk_sec: querySec,
-      desk_fred: queryFred,
-      technical_analysis_catalog: async () => {
-        if (frozen) return null;
-        const response = await fetch(withBase(researchCanvasCatalogEndpoint));
-        if (!response.ok) throw new Error("지표 목록 조회에 실패했습니다.");
-        return response.json();
-      },
-    };
-  }, [block.data, block.id, frozen, query, ticker]);
-
-  const initial = useMemo(() => ({ ...block.state, ...(query && query.type !== "fred" ? { $ticker: query.ticker } : {}) }), [block.state, query]);
-  return <div className="research-canvas-panel-body">
-    {!frozen && query && <div className="research-canvas-data-actions">
-      <span>{query.type === "fred" ? query.series : query.ticker}{fetchedAt && ` · 조회 시각 ${new Date(fetchedAt).toLocaleString("ko-KR")}`}</span>
-      <Button size="xs" variant="outline" disabled={busy} onClick={() => {
-        load.current = null;
-        setRetry(value => value + 1);
-      }}>데이터 새로고침</Button>
-    </div>}
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <fieldset disabled={busy || frozen} inert={busy || undefined}>
-      <OutputView key={`${retry}:${block.program}:${ticker}`} program={block.program} tools={adapters} readOnly={frozen || busy}
-        initialState={initial} onStateUpdate={state => { if (!busy && !frozen) onPatch?.(block.id, { state }); }} />
-    </fieldset>
-  </div>;
+function CanvasQueryStatus({ report }: { report: (ready: boolean) => void }) {
+  const { isLoading, errors } = useRendererQuery();
+  const ready = !isLoading && errors.length === 0;
+  useEffect(() => report(ready), [ready, report]);
+  return null;
 }
 
-export function ResearchCanvasGrid({ snapshot, busy, frozen, selected = [], onSelect, onPatch, onRemove, onLayouts, onData, onQuote }: Props) {
-  const { width, mounted, containerRef } = useContainerWidth();
-  const narrow = width < 670;
+function BlockRefresh({ statements, disabled }: { statements: string[]; disabled?: boolean }) {
+  const trigger = useTriggerAction();
+  const { isLoading } = useRendererQuery();
+  return <Button size="xs" variant="outline" disabled={disabled || isLoading || !statements.length}
+    onClick={() => {
+      const steps = statements.map((statementId): ActionStep => ({ type: "run", statementId, refType: "query" }));
+      void trigger("", undefined, { steps });
+    }}>데이터 새로고침</Button>;
+}
+
+export function ResearchCanvasGrid({
+  snapshot, busy, frozen = false, selected = [], onSelect, onPatch, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+}: Props) {
+  const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
+  const program = useMemo(() => renderCanvasProgram(current), [current]);
+  const initialState = useMemo(() => canvasInitialState(current, frozen), [current, frozen]);
+  const latest = useRef({ current, onData, onQueryData });
+  latest.current = { current, onData, onQueryData };
+  const legacyIds = JSON.stringify(current.blocks.filter(block => block.query && isLegacyCanvasBlock(block)).map(block => block.id).sort());
+  const tools = useMemo(() => createCanvasTools(
+    () => latest.current.current,
+    (...args) => latest.current.onQueryData?.(...args),
+    (...args) => latest.current.onData?.(...args),
+    frozen,
+  ), [legacyIds, frozen]);
+
   const [quote, setQuote] = useState<{ id: string; text: string } | null>(null);
-  const [gesture, setGesture] = useState(0);
-  const dragging = useRef(false);
+  const [dragging, setDragging] = useState<string>();
+  const [drop, setDrop] = useState<Drop>();
+  const dragId = useRef<string | undefined>(undefined);
+  const disabled = !!busy || frozen;
+  const root = useRef<HTMLDivElement>(null);
+  const legacyLayout = current.blocks.filter(block => !block.parentId).every(isLegacyCanvasBlock);
+  const [resize, setResize] = useState<{ id: string; layout: Block["layout"] }>();
+  const resizing = useRef<{ id: string; x: number; y: number; widthStep: number; layout: Block["layout"] } | null>(null);
+  const report = useRef(onQueryReady);
+  report.current = onQueryReady;
+  const publishReadiness = useCallback((ready: boolean) => report.current?.(ready), []);
+
+  function finishDrag() {
+    dragId.current = undefined;
+    setDragging(undefined);
+    setDrop(undefined);
+  }
 
   useEffect(() => {
     function cancel(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !dragging.current) return;
-      dragging.current = false;
-      setGesture(value => value + 1);
+      if (event.key !== "Escape") return;
+      finishDrag();
+      resizing.current = null;
+      setResize(undefined);
     }
     document.addEventListener("keydown", cancel);
     return () => document.removeEventListener("keydown", cancel);
   }, []);
 
-  function saveLayout(next: Layout) {
-    if (dragging.current && !busy && !frozen && !narrow) onLayouts?.(next);
-    dragging.current = false;
+  function start(event: DragEvent<HTMLButtonElement>, id: string) {
+    if (disabled) return;
+    event.stopPropagation();
+    dragId.current = id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+    setDragging(id);
   }
 
-  const ordered = [...snapshot.blocks].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
-  return <div ref={containerRef} className="research-canvas-grid" data-narrow={narrow}>
-    {mounted && <ReactGridLayout key={gesture} width={width} layout={ordered.map(block => ({
-      i: block.id, ...block.layout, minW: 4, minH: 4, maxH: 40, static: frozen || block.pinned,
-    }))} gridConfig={{ cols: 24, rowHeight: 28, margin: [12, 12], containerPadding: [0, 0] }}
-      compactor={noCompactor} dragConfig={{ enabled: !busy && !frozen && !narrow, handle: ".research-canvas-drag" }}
-      resizeConfig={{ enabled: !busy && !frozen && !narrow, handles: ["se"] }}
-      onDragStart={() => { dragging.current = true; }} onResizeStart={() => { dragging.current = true; }}
-      onDragStop={saveLayout} onResizeStop={saveLayout}>
-      {ordered.map(block => <article key={block.id} className="research-canvas-block" data-selected={selected.includes(block.id)} onClick={event => {
-        if (!(event.target instanceof Element) || event.target.closest("input, select, button, a, summary, textarea")) return;
-        if (!window.getSelection()?.toString()) onSelect?.(block.id, event.shiftKey);
+  function position(event: DragEvent<HTMLElement>, id?: string): Drop {
+    if (!id) return { position: "inside" };
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const vertical = (event.clientY - bounds.top) / bounds.height;
+    const horizontal = (event.clientX - bounds.left) / bounds.width;
+    if (horizontal < 0.18 || horizontal > 0.82) return { id, position: horizontal < 0.5 ? "before" : "after" };
+    if (vertical > 0.25 && vertical < 0.75 && canNestCanvasBlock(current, id)) return { id, position: "inside" };
+    return { id, position: vertical < 0.5 ? "before" : "after" };
+  }
+
+  function hover(event: DragEvent<HTMLElement>, id?: string) {
+    if (disabled || !dragId.current) return;
+    event.stopPropagation();
+    if (id === dragId.current) { setDrop(undefined); return; }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDrop(position(event, id));
+  }
+
+  function commit(event: DragEvent<HTMLElement>, id?: string) {
+    if (disabled || !dragId.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = position(event, id);
+    onMove?.(dragId.current, target.id, target.position);
+    finishDrag();
+  }
+
+  function keyboardMove(event: ReactKeyboardEvent<HTMLButtonElement>, block: Block) {
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    const siblings = current.blocks.filter(item => item.parentId === block.parentId);
+    const index = siblings.findIndex(item => item.id === block.id);
+    const previous = siblings[index - 1];
+    const next = siblings[index + 1];
+    if (event.key === "ArrowUp" && previous) onMove?.(block.id, previous.id, "before");
+    if (event.key === "ArrowDown" && next) onMove?.(block.id, next.id, "after");
+    if (event.key === "ArrowLeft" && block.parentId) onMove?.(block.id, block.parentId, "after");
+    if (event.key === "ArrowRight" && previous && canNestCanvasBlock(current, previous.id)) onMove?.(block.id, previous.id, "inside");
+    requestAnimationFrame(() => {
+      for (const handle of root.current?.querySelectorAll<HTMLButtonElement>(".research-canvas-drag") ?? []) {
+        if (handle.closest("article")?.dataset.canvasBlock === block.id) handle.focus();
+      }
+    });
+  }
+
+  function startResize(event: PointerEvent<HTMLButtonElement>, block: Block) {
+    const width = root.current?.clientWidth;
+    if (!width) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizing.current = { id: block.id, x: event.clientX, y: event.clientY, widthStep: (width + 12) / 24, layout: block.layout };
+  }
+
+  function resizedLayout(event: PointerEvent<HTMLButtonElement>) {
+    const start = resizing.current;
+    if (!start) return;
+    return {
+      id: start.id,
+      layout: {
+        ...start.layout,
+        w: Math.max(4, Math.min(24 - start.layout.x, start.layout.w + Math.round((event.clientX - start.x) / start.widthStep))),
+        h: Math.max(4, Math.min(40, start.layout.h + Math.round((event.clientY - start.y) / 40))),
+      },
+    };
+  }
+
+  function finishResize(event?: PointerEvent<HTMLButtonElement>) {
+    const result = event ? resizedLayout(event) : undefined;
+    if (result) onPatch?.(result.id, { layout: result.layout }, true);
+    resizing.current = null;
+    setResize(undefined);
+  }
+
+  function boundary(id: string, title: string, children: ReactNode) {
+    const block = current.blocks.find(item => item.id === id);
+    if (!block) return <section aria-label={title}>{children}</section>;
+    const legacy = isLegacyCanvasBlock(block);
+    const linked = block.linked !== false;
+    const query = block.query ? linkedQuery(block.query, linked ? current.ticker : "") : undefined;
+    const queryStatements = legacy && query ? [...canvasStatements(extractBlockProgram(current, id))]
+      .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
+    const layout = resize?.id === id ? resize.layout : block.layout;
+    return <article className="research-canvas-block" data-canvas-block={id} data-parent-id={block.parentId}
+      style={{
+        "--canvas-block-x": layout.x + 1, "--canvas-block-y": layout.y + 1,
+        "--canvas-block-span": layout.w, "--canvas-block-height": layout.h,
+      } as CSSProperties}
+      data-selected={selected.includes(id)} data-drop={drop?.id === id ? drop.position : undefined}
+      onDragOver={event => hover(event, id)} onDrop={event => commit(event, id)}
+      onClick={event => {
+        event.stopPropagation();
+        if (disabled || !(event.target instanceof Element) || event.target.closest("input, select, button, a, summary, textarea")) return;
+        if (!window.getSelection()?.toString()) onSelect?.(id, event.shiftKey);
       }}>
-        <div className="research-canvas-block-header">
-          {!frozen && <button type="button" className="research-canvas-drag" aria-label={`${block.title} 이동`} disabled={busy || narrow || block.pinned}>⋮⋮</button>}
-          {frozen ? <h3>{block.title}</h3> : <button type="button" className="research-canvas-select" disabled={busy} aria-pressed={selected.includes(block.id)}
-            onClick={event => onSelect?.(block.id, event.shiftKey)}>{block.title}</button>}
-          {!frozen && <div className="research-canvas-block-actions">
-            <Button variant="ghost" size="xs" disabled={busy} onClick={() => onPatch?.(block.id, { pinned: !block.pinned }, true)}>{block.pinned ? "고정 해제" : "고정"}</Button>
-            <Button variant="ghost" size="xs" disabled={busy} aria-label={`${block.title} 삭제`} onClick={() => onRemove?.(block.id)}>×</Button>
-          </div>}
-        </div>
-        {!block.query && (block.source || block.asOf) && <p className="research-canvas-source">{[block.source, block.asOf && `기준일 ${block.asOf}`].filter(Boolean).join(" · ")}</p>}
-        {(block.analysisAt || block.fetchedAt || block.sourceUrl) && <p className="research-canvas-source">
-          {block.analysisAt && <span>분석 시각 {new Date(block.analysisAt).toLocaleString("ko-KR")}</span>}
-          {block.fetchedAt && <span>조회 시각 {new Date(block.fetchedAt).toLocaleString("ko-KR")}</span>}
-          {block.sourceUrl && <a className="underline" target="_blank" rel="noreferrer" href={block.sourceUrl}>{block.source ?? "데이터 출처"}</a>}
-        </p>}
-        {!frozen && quote?.id === block.id && <div className="research-canvas-quote">
-          <span>“{quote.text.slice(0, 100)}”</span>
-          <Button disabled={busy} variant="outline" size="xs" onClick={() => { onQuote?.(quote); setQuote(null); }}>인용하여 질문</Button>
+      {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
+      <div className="research-canvas-block-header">
+        {!frozen && <button type="button" className="research-canvas-drag" aria-label={`${title} 이동`}
+          draggable={!disabled && !block.pinned} disabled={disabled || block.pinned}
+          onDragStart={event => start(event, id)} onDragEnd={finishDrag} onKeyDown={event => keyboardMove(event, block)}>⋮⋮</button>}
+        {frozen ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
+          aria-pressed={selected.includes(id)} onClick={event => onSelect?.(id, event.shiftKey)}>{title}</button>}
+        {!frozen && <div className="research-canvas-block-actions">
+          <Button variant="ghost" size="xs" disabled={busy} onClick={() => onPatch?.(id, { pinned: !block.pinned }, true)}>{block.pinned ? "고정 해제" : "고정"}</Button>
+          <Button variant="ghost" size="xs" disabled={busy} aria-label={`${title} 삭제`} onClick={() => onRemove?.(id)}>×</Button>
         </div>}
-        <div className="research-canvas-block-content" onMouseUp={event => {
-          if (busy || frozen) return;
-          const selection = window.getSelection();
-          if (selection?.anchorNode && selection.focusNode && event.currentTarget.contains(selection.anchorNode) && event.currentTarget.contains(selection.focusNode)) {
-            const quoted = selection.toString().trim().slice(0, 2000);
-            setQuote(quoted ? { id: block.id, text: quoted } : null);
-          }
-        }}>
-          {!frozen && block.query && block.query.type !== "fred" && <label className="research-canvas-source">
-            <span>캔버스 종목과 연결</span><input type="checkbox" checked={block.linked !== false} disabled={busy}
-              onChange={event => {
-                const linked = event.target.checked;
-                onPatch?.(block.id, { linked, ...(!linked && block.query ? { query: linkedQuery(block.query, snapshot.ticker) } : {}) }, true);
-              }} />
+      </div>
+      {!query && (block.source || block.asOf) && <p className="research-canvas-source">{[block.source, block.asOf && `기준일 ${block.asOf}`].filter(Boolean).join(" · ")}</p>}
+      {(block.analysisAt || block.fetchedAt || block.sourceUrl) && <p className="research-canvas-source">
+        {block.analysisAt && <span>분석 시각 {new Date(block.analysisAt).toLocaleString("ko-KR")}</span>}
+        {block.fetchedAt && <span>조회 시각 {new Date(block.fetchedAt).toLocaleString("ko-KR")}</span>}
+        {block.sourceUrl && <a className="underline" target="_blank" rel="noreferrer" href={block.sourceUrl}>{block.source ?? "데이터 출처"}</a>}
+      </p>}
+      {!frozen && quote?.id === id && <div className="research-canvas-quote">
+        <span>“{quote.text.slice(0, 100)}”</span>
+        <Button disabled={busy} variant="outline" size="xs" onClick={() => { onQuote?.(quote); setQuote(null); }}>인용하여 질문</Button>
+      </div>}
+      <div className="research-canvas-block-content" onMouseUp={event => {
+        event.stopPropagation();
+        if (disabled) return;
+        const selection = window.getSelection();
+        if (selection?.anchorNode && selection.focusNode && event.currentTarget.contains(selection.anchorNode) && event.currentTarget.contains(selection.focusNode)) {
+          const text = selection.toString().trim().slice(0, 2000);
+          setQuote(text ? { id, text } : null);
+        }
+      }}>
+        {!frozen && legacy && query && <div className="research-canvas-data-actions">
+          {query.type !== "fred" && <label className="research-canvas-source">
+            <span>캔버스 종목과 연결</span><input type="checkbox" checked={linked} disabled={busy} onChange={event => {
+              const next = event.target.checked;
+              onPatch?.(id, { linked: next, ...(!next ? { query } : {}) }, true);
+            }} />
           </label>}
-          <Panel key={`${block.program}:${JSON.stringify(block.query)}:${block.linked !== false && block.query?.type !== "fred" ? snapshot.ticker : ""}`}
-            block={block} ticker={block.linked !== false && block.query?.type !== "fred" ? snapshot.ticker : ""} busy={busy} frozen={frozen} onPatch={onPatch} onData={onData} />
-        </div>
-      </article>)}
-    </ReactGridLayout>}
+          <span>{query.type === "fred" ? query.series : query.ticker}</span>
+          <BlockRefresh disabled={busy} statements={queryStatements} />
+        </div>}
+        {children}
+      </div>
+      {legacyLayout && !block.parentId && !frozen && !block.pinned && <button className="research-canvas-resize" type="button"
+        aria-label={`${title} 크기 조절`} disabled={busy} onPointerDown={event => startResize(event, block)}
+        onPointerMove={event => { const next = resizedLayout(event); if (next) setResize(next); }}
+        onPointerUp={finishResize} onPointerCancel={() => finishResize()}
+        onKeyDown={event => {
+          if (!event.key.startsWith("Arrow")) return;
+          event.preventDefault();
+          const w = Math.max(4, Math.min(24 - layout.x, layout.w + Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft")));
+          const h = Math.max(4, Math.min(40, layout.h + Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp")));
+          onPatch?.(id, { layout: { ...layout, w, h } }, true);
+        }}>◢</button>}
+    </article>;
+  }
+
+  return <div ref={root} className="research-canvas-grid" data-dragging={!!dragging} data-legacy-layout={legacyLayout}
+    onDragOver={event => hover(event)} onDrop={event => commit(event)}>
+    {current.blocks.length > 0 && <CanvasBoundaryContext.Provider value={boundary}>
+      <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}>
+        <OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}
+          onStateUpdate={state => { if (!disabled) onStateUpdate?.(state); }} />
+      </fieldset>
+    </CanvasBoundaryContext.Provider>}
+    {dragging && <div className="research-canvas-root-drop" data-drop={drop && !drop.id ? "inside" : undefined}>최상위에 놓기</div>}
   </div>;
 }

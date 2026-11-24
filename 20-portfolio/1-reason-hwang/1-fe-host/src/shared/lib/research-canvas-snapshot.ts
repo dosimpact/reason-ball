@@ -15,11 +15,22 @@ export const researchCanvasBlockDraft = z.object({
   query: researchCanvasQuery.optional(), source: z.string().optional(), asOf: z.string().optional(),
   sourceUrl: z.url({ protocol: /^https?$/ }).optional(), analysisAt: z.string().optional(),
 });
-const researchCanvasBlock = researchCanvasBlockDraft.extend({
+export const researchCanvasStatement = z.string().regex(/^[a-zA-Z_][\w]*$/).max(500);
+export const researchCanvasPatchBlock = researchCanvasBlockDraft.omit({ id: true, program: true }).extend({
+  statement: researchCanvasStatement,
+});
+export const researchCanvasProgram = z.string().min(1).max(60000);
+const researchCanvasBlock = researchCanvasBlockDraft.omit({ program: true }).extend({
+  program: researchCanvasProgram.optional(),
   layout: dimensions, pinned: z.boolean(), linked: z.boolean().optional(), fetchedAt: z.string().optional(), data: z.unknown().optional(),
   state: z.record(z.string(), z.unknown()).optional(),
+  declaration: researchCanvasStatement.optional(), parentId: z.string().min(1).max(100).optional(),
 });
 export const researchCanvasSnapshot = z.object({
   ticker: z.string().max(24), blocks: z.array(researchCanvasBlock).max(24)
     .refine(blocks => new Set(blocks.map(block => block.id)).size === blocks.length),
+  program: researchCanvasProgram.optional(), state: z.record(z.string(), z.unknown()).optional(),
+  queryData: z.record(z.string(), z.unknown()).optional(),
+}).refine(snapshot => snapshot.program !== undefined || snapshot.blocks.every(block => block.program !== undefined), {
+  message: "Legacy blocks must supply their OpenUI program",
 });

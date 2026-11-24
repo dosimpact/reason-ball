@@ -1,10 +1,18 @@
 type ResearchCanvasExample = { id: string; title: string; signature: string; note: string; code: string };
 
 function example(id: string, title: string, signature: string, note: string, content: string, statements = ""): ResearchCanvasExample {
-  return { id: `research-canvas-${id}`, title, signature, note, code: `root = Col([CanvasItem("sample-${id}", ${JSON.stringify(title)}, [${content}])], 3)${statements ? `\n${statements}` : ""}` };
+  return { id: `research-canvas-${id}`, title, signature, note, code: `root = Col([sample], 3)\nsample = Col([${content}], 3)${statements ? `\n${statements}` : ""}` };
 }
 
+const rsiSampleBars = [100, 104, 101, 103, 106, 104, 107, 102, 108, 110].map((close, index) => ({
+  time: `2025-04-${String(index + 1).padStart(2, "0")}`, open: close, high: close + 1, low: close - 1,
+  close, volume: 1000,
+}));
+
 export const researchCanvasExamples = [
+  example("rsi", "RSI 계산 기간", "ResearchCanvasRsi(snapshot, period)", "가격 관측값을 유지하면서 RSI 계산 기간을 바꿉니다.",
+    'Slider($rsiLength, 2, 6, 1, "RSI 계산 기간", "봉"), ResearchCanvasRsi(prices, $rsiLength)',
+    `$rsiLength = 3\nprices = ${JSON.stringify({ symbol: "샘플", bars: rsiSampleBars })}`),
   example("text-card", "텍스트와 카드", "Card(children), Text(text)", "핵심 판단을 카드 안에 요약합니다.",
     'Card([Title("실적 검토"), Text("매출 변화와 영업이익률을 함께 확인합니다.")])'),
   example("markdown", "마크다운", "Markdown(text)", "제목, 강조와 목록을 지원합니다.",
@@ -17,7 +25,7 @@ export const researchCanvasExamples = [
     'Table(["기업", "매출 (십억 USD)", "영업이익률"], [["기업 A", 42, "18%"], ["기업 B", 31, "22%"]])'),
   example("line-bar", "선·막대 혼합 차트", "FinancialSeriesChart(config)", "가상 매출과 영업이익률을 좌우 축에 배치합니다.",
     'Caption("가상 데이터 · 실제 기업 실적과 무관"), FinancialSeriesChart(config)',
-    'config = {title:"분기별 매출과 마진",series:[{id:"revenue",type:"histogram",title:"매출 (십억 USD)",priceScaleId:"left",data:[{time:"2025-03-31",value:24},{time:"2025-06-30",value:34},{time:"2025-09-30",value:38}]},{id:"margin",type:"line",title:"영업이익률 (%)",priceScaleId:"right",data:[{time:"2025-03-31",value:14},{time:"2025-06-30",value:17},{time:"2025-09-30",value:19}]}]}'),
+    'config = {title:"분기별 매출과 마진",series:[{id:"revenue",type:"histogram",color:"#168178",title:"매출 (십억 USD)",priceScaleId:"left",data:[{time:"2025-03-31",value:24},{time:"2025-06-30",value:34},{time:"2025-09-30",value:38}]},{id:"margin",type:"line",color:"#7340ad",title:"영업이익률 (%)",priceScaleId:"right",data:[{time:"2025-03-31",value:14},{time:"2025-06-30",value:17},{time:"2025-09-30",value:19}]}]}'),
   example("pie", "파이 차트", "Chart(\"pie\", data, x, series)", "가상 사업부별 비중을 비교합니다.",
     'Caption("가상 사업부 매출"), Chart("pie", [{"부문":"클라우드","값":48},{"부문":"제품","값":32},{"부문":"서비스","값":20}], "부문", ["값"])'),
   example("radar", "레이더 차트", "RadarChart(title, axes, series, maximum)", "동일한 척도로 정규화된 여러 지표를 비교합니다.",

@@ -8,7 +8,7 @@ import { researchCanvasExamples } from "@/shared/ui/intelligent-ui-data";
 function ResearchCanvasPreview({ id }: { id: string }) {
   const [errors, setErrors] = useState<OpenUIError[]>([]);
   const example = researchCanvasExamples.find(item => item.id === id)!;
-  return <section className="lib-story" data-theme="light" data-openui-theme="light">
+  return <section className="lib-story" aria-label={example.title} data-theme="light" data-openui-theme="light">
     <Renderer response={example.code} library={library} isStreaming={false} onError={setErrors} />
     {errors.length > 0 && <ul role="alert">{errors.map((error, index) => <li key={index}>{error.message}</li>)}</ul>}
   </section>;
@@ -98,5 +98,16 @@ export const Fred: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("4.32")).toBeVisible();
     await expect(canvas.getByText(/기준일 2025-03-01/)).toBeVisible();
+  },
+};
+
+export const Rsi: Story = {
+  args: { id: "research-canvas-rsi" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("heading", { name: "샘플 RSI (3봉)" })).toBeVisible();
+    canvas.getByRole("slider", { name: "RSI 계산 기간" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(canvas.getByRole("heading", { name: "샘플 RSI (4봉)" })).toBeVisible();
   },
 };

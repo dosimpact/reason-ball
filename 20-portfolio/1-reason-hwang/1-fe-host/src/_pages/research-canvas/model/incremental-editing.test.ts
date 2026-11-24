@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
+import { canvasStatements } from "./canvas-program";
+import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
+import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock } from "./incremental-editing";
+
+const baseProgram = [
+  "root = Col([parent, sibling])",
+  'parent = Card([Title("분석"), notice])',
+  'notice = Disclosure("안내", [Text("오래된 문장")])',
+  'sibling = Card([Text("유지할 설명")])',
+].join("\n");
+
+describe("Research Canvas incremental editing", () => {
+  it("changes the selected nested declaration and keeps its ID, parent, and sibling", () => {
+    const base = indexInlineProgram(baseProgram);
+    const [parent, notice, sibling] = base.blocks;
+    const next = mergeCanvasPatch(base, {
+      type: "patch",
+      selectedIds: [notice.id],
+      program: 'notice = Disclosure("안내", [Text("새 문장")])',
+    }, [notice.id]);
+
+    expect(next.blocks.map(block => block.id)).toEqual([parent.id, notice.id, sibling.id]);
+    expect(next.blocks[1].parentId).toBe(parent.id);
+    expect(next.blocks.every(block => !block.program)).toBe(true);
+    expect(researchCanvasSnapshot.safeParse(next).success).toBe(true);
+    expect(canvasStatements(next.program!).get("sibling")).toBe(canvasStatements(baseProgram).get("sibling"));
+    expect(base.program).toBe(baseProgram);
+  });
+
+  it("rejects changes to another declaration, removed children, and unrelated references", () => {
+    const base = indexInlineProgram(baseProgram);
+    const [parent, notice] = base.blocks;
+    for (const [id, program] of [
+      [notice.id, 'notice = Disclosure("안내", [Text("새 문장")])\nsibling = Card([Text("수정")])'],
+      [parent.id, 'parent = Card([Title("제목만")])'],
+      [notice.id, 'notice = Disclosure("안내", [missing])'],
+    ]) {
+      expect(() => mergeCanvasPatch(base, { type: "patch", program }, [id])).toThrow();
+    }
+    expect(base.program).toBe(baseProgram);
+  });
+
+  it("retains the earlier declarations across incremental creation patches", () => {
+    const base = indexInlineProgram(baseProgram);
+    const program = 'root = Col([parent, sibling, added])\nadded = Card([Text("새 블록")])';
+    const next = mergeCanvasPatch(base, { type: "patch", program }, []);
+    expect(next.blocks.slice(0, base.blocks.length).map(block => block.id)).toEqual(base.blocks.map(block => block.id));
+    expect(next.blocks.at(-1)?.declaration).toBe("added");
+    expect(() => mergeCanvasPatch(base, { type: "patch", program: program.replace("parent, sibling", "sibling, parent") }, [])).toThrow();
+  });
+
+  it("pins a dependency closure under the destination, shares ticker, and isolates same-name local state", () => {
+    const base = indexInlineProgram(`${baseProgram}
+$ticker = "NVDA"
+$period = "60"
+$threshold = 4`);
+    const inline = indexInlineProgram([
+      "root = Col([sibling, omitted])",
+      'sibling = Card([Text($ticker), Text($period), Slider($threshold, 2, 50, 1, "계산 기간")])',
+      'omitted = Card([Text("채팅에 유지")])',
+      '$ticker = "AAPL"',
+      '$period = "120"',
+      "$threshold = 12",
+    ].join("\n"));
+    const result = pinInlineBlock({
+      ...base, state: { $threshold: 7, $period: "60" }, ticker: "NVDA",
+    }, inline, inline.blocks[0].id, { $ticker: "AAPL", $period: "200", $threshold: 14 }, base.blocks[0].id);
+
+    const statements = canvasStatements(result.program!);
+    const pinned = result.blocks.find(block => block.declaration === "sibling_2");
+    expect(pinned?.parentId).toBe(base.blocks[0].id);
+    expect(statements.get("sibling_2")).toContain("Slider($threshold_2");
+    expect(statements.get("sibling_2")).toContain("Text($ticker)");
+    expect(statements.get("sibling_2")).toContain("Text($period)");
+    expect(statements.has("omitted")).toBe(false);
+    expect(result.state).toEqual({ $threshold: 7, $period: "60", $threshold_2: 14 });
+    expect(result.ticker).toBe("NVDA");
+  });
+
+  it("recognizes matching inline prose without suppressing unrelated response text", () => {
+    const answer = "조회 결과의 **기준일**을 확인하세요.";
+    const program = `root = Col([notice])\nnotice = Card([Markdown(${JSON.stringify(answer)})])`;
+    expect(inlineProgramIncludesAnswer(program, answer)).toBe(true);
+    expect(inlineProgramIncludesAnswer(program, "데이터를 가져왔습니다.")).toBe(false);
+  });
+
+  it("reads a selected child query using its own live ticker and period", () => {
+    const canvas = indexInlineProgram([
+      'root = Col([globalCard, localCard])',
+      'globalCard = Card([ResearchCanvasData("sec", globalData)])',
+      'localCard = Card([chart])',
+      'chart = FinancialChart(localData)',
+      'globalData = Query("research_canvas_sec", {ticker:$ticker}, {rows:[]})',
+      'localData = Query("technical_analysis_chart", {ticker:$localTicker, count:$localPeriod, interval:"1d"}, {bars:[]})',
+      '$ticker = "NVDA"',
+      '$localTicker = "AAPL"',
+      '$localPeriod = "60"',
+    ].join("\n"));
+    const chart = canvas.blocks.find(block => block.declaration === "chart")!;
+    const resolved = blockQueryContext(chart, canvas, { $ticker: "NVDA", $localTicker: "MSFT", $localPeriod: { value: "120" } });
+    expect(resolved?.query).toMatchObject({ type: "price", ticker: "MSFT", count: 120 });
+  });
+
+  it("freezes all current query keys and excludes historical private ticker data", () => {
+    const source = [
+      'root = Col([company, comparison])',
+      'company = ResearchCanvasData("sec", financials)',
+      'comparison = ResearchCanvasData("sec", peerFinancials)',
+      'financials = Query("research_canvas_sec", {ticker:$ticker}, {rows:[]})',
+      'peerFinancials = Query("research_canvas_sec", {ticker:$peer}, {rows:[]})',
+      '$ticker = "NVDA"',
+      '$peer = "AMD"',
+    ].join("\n");
+    const key = (ticker: string) => canvasQueryKey("research_canvas_sec", { ticker });
+    const current = { $ticker: "NVDA", $peer: "AMD" };
+    const results = { [key("PRIVATE")]: "historical", [key("NVDA")]: "company", [key("AMD")]: "peer" };
+    expect(currentCanvasQueryResults(source, current, results)).toEqual({ [key("NVDA")]: "company", [key("AMD")]: "peer" });
+    expect(currentCanvasQueryResults(source, current, { [key("NVDA")]: "company", [key("PRIVATE")]: "historical" })).toBeUndefined();
+  });
+});

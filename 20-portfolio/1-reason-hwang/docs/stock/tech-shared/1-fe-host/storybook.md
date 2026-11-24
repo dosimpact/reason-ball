@@ -64,4 +64,4 @@ The `Installation/Registry smoke check` covers registry installation.
 
 ## 리서치 캔버스 블록
 
-`OpenUI/Research Canvas`의 16개 Story는 Gallery와 Library Explorer의 리서치 캔버스 코드 예제를 공유한다. 데이터는 화면 확인용 가상 값이다. `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`로 공개 블록의 렌더링과 근거 펼치기, 가정 변경, 종목 검색·선택을 실행한다. [리서치 캔버스 블록 카탈로그](open-ui.md#research-canvas-blocks-001--리서치-캔버스-블록-카탈로그)
+`OpenUI/Research Canvas`의 17개 Story는 Gallery와 Library Explorer의 리서치 캔버스 코드 예제를 공유한다. 데이터는 화면 확인용 가상 값이다. `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`로 공개 블록의 렌더링과 근거 펼치기, 가정 변경, 종목 검색·선택을 실행한다. [리서치 캔버스 블록 카탈로그](open-ui.md#research-canvas-blocks-001--리서치-캔버스-블록-카탈로그)

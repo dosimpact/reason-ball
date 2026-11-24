@@ -1,17 +1,23 @@
 "use client";
 
-import { CandlestickSeries, ColorType, HistogramSeries, LineSeries, createChart } from "lightweight-charts";
+import { CandlestickSeries, ColorType, HistogramSeries, LineSeries, createChart, type MouseEventParams } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { colorFor, numberText } from "./financial-format";
 import type { FinancialSnapshot, IndicatorInstance } from "./financial-schema";
 
 export function FinancialChartCanvas({ snapshot, visible }: { snapshot: FinancialSnapshot; visible: IndicatorInstance[] }) {
   const [chartError, setChartError] = useState("");
+  const [hovered, setHovered] = useState<FinancialSnapshot["bars"][number] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current || !snapshot.bars.length || snapshot.error) return;
     const element = ref.current;
     const bars = snapshot.bars;
+    const barsByTime = new Map(bars.map(bar => [bar.time, bar]));
+    const onCrosshairMove = ({ time, point }: MouseEventParams) => {
+      setHovered(point && typeof time === "string" ? barsByTime.get(time) ?? null : null);
+    };
+    setHovered(null);
     const panes = ["price", "volume", ...visible.filter(item => item.panel === "oscillator").slice(0, 4).map(item => item.instanceId)];
     const chart = createChart(element, { autoSize: true, height: 340 + (panes.length - 1) * 120, layout: { attributionLogo: true }, rightPriceScale: { minimumWidth: 72 } });
     let observer: MutationObserver | undefined;
@@ -36,6 +42,7 @@ export function FinancialChartCanvas({ snapshot, visible }: { snapshot: Financia
       });
       chart.panes().forEach((pane, index) => pane.setHeight(index === 0 ? 340 : 120));
       chart.timeScale().fitContent();
+      chart.subscribeCrosshairMove(onCrosshairMove);
       const theme = () => {
         const dark = document.documentElement.classList.contains("dark") || document.documentElement.dataset.theme === "dark";
         chart.applyOptions({ layout: { background: { type: ColorType.Solid, color: dark ? "#15171b" : "#ffffff" }, textColor: dark ? "#d4d4d8" : "#333333" }, grid: { vertLines: { color: dark ? "#262930" : "#f0f0f0" }, horzLines: { color: dark ? "#262930" : "#f0f0f0" } } });
@@ -43,10 +50,22 @@ export function FinancialChartCanvas({ snapshot, visible }: { snapshot: Financia
       theme(); observer = new MutationObserver(theme);
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
     } catch (error) { setChartError(error instanceof Error ? error.message : "차트를 표시하지 못했습니다."); }
-    return () => { observer?.disconnect(); chart.remove(); };
+    return () => {
+      observer?.disconnect();
+      chart.unsubscribeCrosshairMove(onCrosshairMove);
+      chart.remove();
+    };
   }, [snapshot, visible]);
   return <>
-    {snapshot.error ? <p role="alert">{snapshot.error}</p> : !snapshot.bars.length ? <p role="status">{snapshot.status === "loading" ? "가격과 지표를 불러오는 중…" : "표시할 가격 데이터가 없습니다."}</p> : <div ref={ref} data-testid="financial-chart-canvas" style={{ width: "100%", minWidth: 0 }} />}
+    {snapshot.error ? <p role="alert">{snapshot.error}</p> : !snapshot.bars.length ? <p role="status">{snapshot.status === "loading" ? "가격과 지표를 불러오는 중…" : "표시할 가격 데이터가 없습니다."}</p> : <div className="relative min-w-0 w-full">
+      <div ref={ref} data-testid="financial-chart-canvas" className="min-w-0 w-full" />
+      {hovered && <div role="tooltip" className="pointer-events-none absolute start-2 top-2 z-10 rounded-md border bg-background px-2 py-1 text-xs shadow-sm">
+        <div className="font-medium">{hovered.time}</div>
+        <div>시가 {numberText(hovered.open)} · 고가 {numberText(hovered.high)}</div>
+        <div>저가 {numberText(hovered.low)} · 종가 {numberText(hovered.close)}</div>
+        <div>거래량 {numberText(hovered.volume)}</div>
+      </div>}
+    </div>}
     {chartError && <p role="alert">{chartError}</p>}
   </>;
 }

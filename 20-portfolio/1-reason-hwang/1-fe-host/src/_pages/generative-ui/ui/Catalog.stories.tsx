@@ -134,7 +134,7 @@ export const ResearchCanvas: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: /^리서치 캔버스 16$/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByRole("button", { name: /^리서치 캔버스 17$/ })).toHaveAttribute("aria-pressed", "true");
     const connectors = canvas.getByRole("region", { name: "데이터 연결" });
     await expect(within(connectors).getByRole("link", { name: /SEC 분기 재무/ })).toHaveAttribute("href", "#research-canvas-sec");
     await expect(canvas.getByRole("heading", { name: /^SEC 분기 재무$/, level: 2 })).toBeVisible();

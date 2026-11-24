@@ -20,6 +20,6 @@ tests {
     expect(output).not.to.include("event: error");
     const events = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6))).filter(event => event.type);
     expect(events.some(event => event.type === "answer" && event.message.includes("RSI"))).to.equal(true);
-    expect(events.some(event => event.type === "block")).to.equal(false);
+    expect(events.some(event => event.type === "patch")).to.equal(false);
   });
 }

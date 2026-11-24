@@ -3,23 +3,58 @@ import json
 import pytest
 from langchain_core.messages import AIMessage
 
+from domains.research_canvas.data import ResearchCanvasDataError
+from graph.primary_graphs.research_canvas_agent.program import (
+    append_children,
+    reachable_statements,
+    scoped_patch,
+    statements,
+)
 from graph.primary_graphs.research_canvas_agent.workflow import (
+    PanelPlan,
     Request,
+    _visual_program,
     build_research_canvas_agent,
 )
+from graph.subgraphs.openui_output.workflow import GeneratedUI
+
+PROGRAM = (
+    "root = Col([left,right],3)\n"
+    'left = Card([Title("금리"),Text("금리 추이")])\n'
+    'right = Card([Title("고용"),Text("고용 추이")])'
+)
+CANVAS = [
+    {
+        "id": "left",
+        "title": "금리",
+        "statement": "left",
+        "query": {"type": "fred", "series": "FEDFUNDS"},
+        "x": 0,
+    },
+    {
+        "id": "right",
+        "title": "고용",
+        "statement": "right",
+        "query": {"type": "fred", "series": "UNRATE"},
+        "x": 12,
+    },
+]
 
 
 class ResearchCanvasModel:
-    def __init__(self, plan):
+    def __init__(self, plan, proposals=()):
         self.plan = plan
+        self.proposals = iter(proposals)
         self.planning = []
         self.answers = []
 
-    def with_structured_output(self, *_args, **_kwargs):
+    def with_structured_output(self, schema, **_kwargs):
         model = self
 
         class Planner:
             async def ainvoke(self, messages):
+                if schema is GeneratedUI:
+                    return {"program": next(model.proposals)}
                 model.planning.append(json.loads(messages[-1].content))
                 return model.plan
 
@@ -30,33 +65,16 @@ class ResearchCanvasModel:
         return AIMessage(content="왼쪽은 금리 차트입니다.")
 
 
-def canvas():
-    return [
-        {
-            "id": "left",
-            "title": "금리",
-            "program": 'root = Col([Text("금리 추이")])',
-            "query": {"type": "fred", "series": "FEDFUNDS"},
-            "x": 0,
-            "y": 0,
-            "w": 12,
-            "h": 8,
-        },
-        {
-            "id": "right",
-            "title": "고용",
-            "program": 'root = Col([Text("고용 추이")])',
-            "query": {"type": "fred", "series": "UNRATE"},
-            "x": 12,
-            "y": 0,
-            "w": 12,
-            "h": 8,
-        },
-    ]
+async def valid(_program):
+    return []
+
+
+async def custom(graph, **payload):
+    return [event async for event in graph.astream(payload, stream_mode="custom")]
 
 
 @pytest.mark.asyncio
-async def test_auto_follow_up_reads_left_panel_and_never_changes_canvas():
+async def test_auto_follow_up_reads_only_left_panel():
     model = ResearchCanvasModel({"explain_canvas": True, "context_ids": ["left"]})
     reads = []
 
@@ -66,17 +84,13 @@ async def test_auto_follow_up_reads_left_panel_and_never_changes_canvas():
 
     graph = build_research_canvas_agent(model=model, reader=reader)
     history = [{"role": "user", "text": "금리와 고용 차트를 보여줘."}]
-    events = [
-        event
-        async for event in graph.astream(
-            {
-                "question": "왼쪽 차트를 설명해줘",
-                "canvas": canvas(),
-                "history": history,
-            },
-            stream_mode="custom",
-        )
-    ]
+    events = await custom(
+        graph,
+        question="왼쪽 차트를 설명해줘",
+        canvas=CANVAS,
+        program=PROGRAM,
+        history=history,
+    )
 
     assert [event["type"] for event in events] == ["status", "answer", "done"]
     assert model.planning[0]["canvas"][0]["x"] == 0
@@ -90,32 +104,34 @@ async def test_auto_follow_up_reads_left_panel_and_never_changes_canvas():
 
 
 @pytest.mark.asyncio
-async def test_selected_explanation_skips_planning_and_reports_provider_failure():
-    from domains.research_canvas.data import ResearchCanvasDataError
-
+async def test_selected_explanation_has_named_pinnable_answer_and_reports_failure():
     model = ResearchCanvasModel({})
 
     async def reader(_query):
         raise ResearchCanvasDataError("응답 실패")
 
-    result = await build_research_canvas_agent(model=model, reader=reader).ainvoke(
+    result = await build_research_canvas_agent(
+        model=model, reader=reader, validator=valid
+    ).ainvoke(
         {
             "question": "선택한 차트를 설명해줘.",
-            "canvas": canvas(),
+            "canvas": CANVAS,
+            "program": PROGRAM,
             "selectedIds": ["right"],
             "contextMode": "answer",
         }
     )
     assert not model.planning
-    assert result["result"]["blocks"] == []
-    assert result["canvas"] is None
+    assert result["result"]["patches"] == []
+    assert "explanation = Card(" in result["result"]["answerProgram"]
+    assert result["program"] is None
     assert result["selectedIds"] is None
     assert model.answers[0]["targets"][0]["id"] == "right"
     assert model.answers[0]["targets"][0]["observations"] == {"error": "응답 실패"}
 
 
 def test_context_scope_rejects_missing_or_duplicate_panel_ids():
-    payload = {"question": "선택한 블록", "canvas": canvas()}
+    payload = {"question": "선택한 블록", "canvas": CANVAS}
     with pytest.raises(ValueError, match="현재 리서치 캔버스"):
         Request.model_validate({**payload, "selectedIds": ["missing"]})
     with pytest.raises(ValueError, match="서로 다른 블록 ID"):
@@ -123,39 +139,185 @@ def test_context_scope_rejects_missing_or_duplicate_panel_ids():
 
 
 @pytest.mark.asyncio
-async def test_selected_edit_can_only_replace_explicit_panel():
+async def test_selected_edit_retries_out_of_scope_patch_and_preserves_other_declarations():
+    replacement = 'right = Card([Title("고용"),Text("요약")])'
     model = ResearchCanvasModel(
+        {"edit_selected": True},
+        [
+            "root = Col([right])\n" + replacement,
+            replacement,
+        ],
+    )
+
+    async def check(program):
+        assert statements(program) == {**statements(PROGRAM), "right": replacement}
+        return []
+
+    events = await custom(
+        build_research_canvas_agent(model=model, validator=check),
+        question="오른쪽 설명을 한 줄로 줄여줘.",
+        program=PROGRAM,
+        canvas=CANVAS,
+        selectedIds=["right"],
+    )
+    patch = next(event for event in events if event["type"] == "patch")
+    assert patch == {"type": "patch", "program": replacement, "selectedIds": ["right"]}
+    assert not model.answers
+
+
+def test_scoped_patch_preserves_reactive_dependencies_and_named_children():
+    code = """root = Col([parent],3)
+parent = Card([Title("제목"),first,second,QueryPanel([Text("Query()")],Action([@Run(price)]))])
+first = Card([])
+second = Card([])"""
+    parts = statements(code)
+    proper = parts["parent"].replace("제목", "요약")
+    assert scoped_patch(proper, parts, {"parent"}, {"first", "second"}) == {
+        "parent": proper
+    }
+    with pytest.raises(ValueError, match="배치"):
+        scoped_patch(
+            proper.replace("first,second", "second,first"),
+            parts,
+            {"parent"},
+            {"first", "second"},
+        )
+    with pytest.raises(ValueError, match="조회와 액션"):
+        scoped_patch(
+            proper.replace("@Run(price)", "@Run(sec)"),
+            parts,
+            {"parent"},
+            {"first", "second"},
+        )
+    with pytest.raises(ValueError, match="선택한 선언만"):
+        scoped_patch(
+            proper + "; second = Card([])", parts, {"parent"}, {"first", "second"}
+        )
+
+
+@pytest.mark.asyncio
+async def test_overview_updates_complete_root_and_links_verified_sec_evidence():
+    model = ResearchCanvasModel({"overview_ticker": "NVDA"})
+    reads = []
+
+    async def reader(query):
+        reads.append(query.type)
+        return {"rows": [], "source": "SEC", "sourceUrl": "https://www.sec.gov/example"}
+
+    checked = []
+
+    async def check(program):
+        checked.append(statements(program))
+        return []
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=check),
+        question="NVDA에 대해서 소개하는 캔버스 만들어주세요.",
+        program="root = Col([])",
+    )
+    patches = [event for event in events if event["type"] == "patch"]
+    assert len(patches) == len(checked) >= 3
+    assert set(reads) == {"sec", "price"}
+    merged = {}
+    for patch, candidate in zip(patches, checked, strict=True):
+        assert "CanvasItem" not in patch["program"]
+        changed = statements(patch["program"])
+        merged.update(changed)
+        assert merged == candidate
+        assert set(changed) <= set(reachable_statements(merged, "root"))
+    assert "summary" in merged["root"]
+    assert "FinancialSeriesChart(" in merged["trend"]
+    assert "sec.annualFinancials" in merged["annual"]
+    assert "sec.annualSegments" in merged["computing"]
+
+
+@pytest.mark.asyncio
+async def test_price_and_rsi_share_one_query_across_turns():
+    queries = []
+
+    async def reader(query):
+        queries.append(query)
+        return {"rows": [], "source": "Yahoo Finance"}
+
+    price = ResearchCanvasModel(
+        {"panels": [{"type": "price", "ticker": "NVDA", "title": "가격", "count": 60}]}
+    )
+    first = await custom(
+        build_research_canvas_agent(model=price, reader=reader, validator=valid),
+        question="NVDA 일봉 가격 차트를 만들어줘.",
+    )
+    base = next(event["program"] for event in first if event["type"] == "patch")
+    rsi = ResearchCanvasModel(
         {
             "panels": [
-                {"id": "right", "title": "물가", "type": "fred", "series": "CPIAUCSL"}
+                {
+                    "type": "price",
+                    "ticker": "NVDA",
+                    "title": "RSI",
+                    "count": 120,
+                    "indicators": [{"name": "RSI", "parameters": {"timeperiod": 14}}],
+                }
             ]
         }
     )
+    later = await custom(
+        build_research_canvas_agent(model=rsi, reader=reader, validator=valid),
+        question="동일 조건으로 RSI 차트를 추가해줘.",
+        program=base,
+        state={"ticker": "NVDA", "period": "120"},
+    )
+    added = next(event["program"] for event in later if event["type"] == "patch")
+    assert "FinancialChart(price)" in base
+    assert "ResearchCanvasRsi(price,$rsiPeriod)" in added
+    assert " = Query(" not in added
+    assert '"RSI 계산 기간","봉"' in added
+    assert len(queries) == 2 and all(query.instances == "[]" for query in queries)
+    assert append_children(statements(base), ["another"]).endswith(",another],3)")
 
-    async def reader(query):
-        assert query.series == "CPIAUCSL"
-        return {"rows": [], "source": "FRED"}
 
-    async def check(program):
-        assert 'CanvasItem("right"' in program
-        return []
-
-    blocks = canvas()
-    selected = {
-        key: value
-        for key, value in blocks[1].items()
-        if key not in {"x", "y", "w", "h"}
-    }
-    result = await build_research_canvas_agent(
-        model=model, reader=reader, validator=check
-    ).ainvoke(
+@pytest.mark.asyncio
+async def test_inline_request_generates_visualization_only_in_answer():
+    model = ResearchCanvasModel(
         {
-            "question": "오른쪽 차트를 물가로 바꿔줘.",
-            "canvas": blocks,
-            "blocks": [selected],
+            "explain_canvas": True,
+            "inline": True,
+            "panels": [{"type": "fred", "title": "연방기금금리", "series": "FEDFUNDS"}],
         }
     )
 
-    assert [block["id"] for block in result["result"]["blocks"]] == ["right"]
-    assert not model.answers
-    assert model.planning[0]["canvas"][0]["id"] == "left"
+    async def reader(_query):
+        return {"rows": [], "source": "FRED"}
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question="채팅에 선택한 데이터 표를 보여줘.",
+        program=PROGRAM,
+        canvas=CANVAS,
+        selectedIds=["left"],
+    )
+    assert all(event["type"] != "patch" for event in events)
+    answer = next(event for event in events if event["type"] == "answer")
+    assert 'Query("research_canvas_fred"' in answer["program"]
+    assert "CanvasItem" not in answer["program"]
+
+
+@pytest.mark.asyncio
+async def test_visual_content_and_component_root_have_distinct_names():
+    model = ResearchCanvasModel(
+        {}, ['root = Col([content])\ncontent = Card([Text("설명")])']
+    )
+    lines = await _visual_program(
+        "panel",
+        PanelPlan(title="설명", type="visual"),
+        "안내 상자",
+        None,
+        "",
+        [],
+        {},
+        model=model,
+        check=valid,
+    )
+    assert statements("\n".join(lines)) == {
+        "panel_content": "panel_content = Col([panel_nested_content])",
+        "panel_nested_content": 'panel_nested_content = Card([Text("설명")])',
+    }

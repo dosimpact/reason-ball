@@ -102,6 +102,7 @@ Heatmap(title: string, columns: string[], rows: {label: string, values: number[]
 Treemap(title: string, items: {label: string, value: number}[], unit?: string) — Compare composition using the area of rectangles; areas are proportional to positive values.
 SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string) — Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries.
 ResearchCanvasData(kind: "sec" | "fred", result: any) — Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred.
+ResearchCanvasRsi(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: "price" | "oscillator", status: "success" | "error", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: "line" | "histogram" | "markers", role?: "upper" | "middle" | "lower", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, period: number) — Wilder RSI line from the same price Query bars as FinancialChart; period may be a separate Slider binding. Requires more completed bars than period.
 - Use ResearchCanvasData("sec", result) or ResearchCanvasData("fred", result) with verified connector observations from Query("research_canvas_sec", ...) or Query("research_canvas_fred", ...). Preserve source, as-of date and units.
 - Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.
 - Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.
@@ -389,11 +390,14 @@ $price_count = "120"
 price = Query("technical_analysis_chart",{ticker:$price_ticker,interval:$price_interval,count:$price_count,schema_version:2,instances:"[]"},{bars:[],status:"loading"})
 panel = QueryPanel([FinancialChart(price)],Action([@Run(price)]),[Input($price_ticker,"Yahoo 티커","text"),Select($price_interval,["1d","1wk"],"주기"),Select($price_count,["60","120","200"],"봉 수")])
 
-root = Col([CanvasItem("sample-disclosure", "접이식 섹션", [Disclosure("공시 근거 펼치기", [Text("예시 발췌: 매출은 서비스 및 제품 부문으로 분류됩니다.")])])], 3)
+root = Col([sample], 3)
+sample = Col([Disclosure("공시 근거 펼치기", [Text("예시 발췌: 매출은 서비스 및 제품 부문으로 분류됩니다.")])], 3)
 
-root = Col([CanvasItem("sample-radar", "레이더 차트", [RadarChart("기업 비교 (100점 척도)", ["성장성","수익성","안정성","효율성","규모"], [{name:"기업 A",values:[81,67,80,42,68]},{name:"기업 B",values:[54,75,62,79,41]}], 100)])], 3)
+root = Col([sample], 3)
+sample = Col([RadarChart("기업 비교 (100점 척도)", ["성장성","수익성","안정성","효율성","규모"], [{name:"기업 A",values:[81,67,80,42,68]},{name:"기업 B",values:[54,75,62,79,41]}], 100)], 3)
 
-root = Col([CanvasItem("sample-waterfall", "슬라이더와 폭포 차트", [Caption("가상 시나리오 · 실제 기업이나 시세를 사용하지 않습니다."), Text(assumptions), Slider($roe, 0, 24, 1, "자기자본이익률 가정", "%"), Slider($years, 1, 10, 1, "ROE 유지 기간", "년"), WaterfallChart("잔여이익으로 계산한 주당가치", book, changes, "USD")])], 3)
+root = Col([sample], 3)
+sample = Col([Caption("가상 시나리오 · 실제 기업이나 시세를 사용하지 않습니다."), Text(assumptions), Slider($roe, 0, 24, 1, "자기자본이익률 가정", "%"), Slider($years, 1, 10, 1, "ROE 유지 기간", "년"), WaterfallChart("잔여이익으로 계산한 주당가치", book, changes, "USD")], 3)
 $roe = 12
 $years = 3
 book = 100
@@ -402,13 +406,17 @@ assumptions = "장부가치 " + book + " USD/주와 자기자본비용 " + cost 
 annual = book * ($roe - cost) / 100
 changes = @Each(@Range(1, $years + 1), "year", {label: year + "년 차", value: annual / @Pow(1 + cost / 100, year)})
 
-root = Col([CanvasItem("sample-sankey", "샌키 다이어그램", [SankeyDiagram("매출에서 순이익까지", [{source:"매출",target:"매출원가",value:48},{source:"매출",target:"매출총이익",value:52},{source:"매출총이익",target:"영업비용",value:24},{source:"매출총이익",target:"순이익",value:28}], "백만 USD")])], 3)
+root = Col([sample], 3)
+sample = Col([SankeyDiagram("매출에서 순이익까지", [{source:"매출",target:"매출원가",value:48},{source:"매출",target:"매출총이익",value:52},{source:"매출총이익",target:"영업비용",value:24},{source:"매출총이익",target:"순이익",value:28}], "백만 USD")], 3)
 
-root = Col([CanvasItem("sample-heatmap", "히트맵", [Heatmap("월간 수익률", ["1월","2월","3월"], [{label:"기업 A",values:[2.4,-1.1,3.8]},{label:"기업 B",values:[-3.2,null,0.2]}], "%")])], 3)
+root = Col([sample], 3)
+sample = Col([Heatmap("월간 수익률", ["1월","2월","3월"], [{label:"기업 A",values:[2.4,-1.1,3.8]},{label:"기업 B",values:[-3.2,null,0.2]}], "%")], 3)
 
-root = Col([CanvasItem("sample-treemap", "트리맵", [Caption("가상 사업부 매출"), Treemap("부문별 매출", [{label:"클라우드",value:48},{label:"제품",value:32},{label:"서비스",value:20}], "백만 USD")])], 3)
+root = Col([sample], 3)
+sample = Col([Caption("가상 사업부 매출"), Treemap("부문별 매출", [{label:"클라우드",value:48},{label:"제품",value:32},{label:"서비스",value:20}], "백만 USD")], 3)
 
-root = Col([CanvasItem("sample-symbol", "종목 검색 입력", [SymbolSearch($ticker, [{ticker:"AAPL",name:"Apple"},{ticker:"NVDA",name:"NVIDIA"}]), Chart("line", data[$ticker].points, "period", ["value"]), Table(["종목","샘플 값"], [[$ticker,data[$ticker].latest]])])], 3)
+root = Col([sample], 3)
+sample = Col([SymbolSearch($ticker, [{ticker:"AAPL",name:"Apple"},{ticker:"NVDA",name:"NVIDIA"}]), Chart("line", data[$ticker].points, "period", ["value"]), Table(["종목","샘플 값"], [[$ticker,data[$ticker].latest]])], 3)
 $ticker = "AAPL"
 data = {AAPL:{points:[{period:"1월",value:70},{period:"2월",value:73}],latest:73},NVDA:{points:[{period:"1월",value:104},{period:"2월",value:115}],latest:115}}
 

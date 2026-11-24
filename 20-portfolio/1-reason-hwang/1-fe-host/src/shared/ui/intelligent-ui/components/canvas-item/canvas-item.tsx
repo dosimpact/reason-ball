@@ -6,6 +6,7 @@ import { z } from "zod/v4";
 import { children } from "../style";
 
 export type CanvasAddHandler = (id: string) => void;
+export const CanvasBoundaryContext = createContext<((id: string, title: string, children: ReactNode) => ReactNode) | null>(null);
 export const CanvasAddContext = createContext<CanvasAddHandler | null>(null);
 
 export interface CanvasItemFrameProps {
@@ -34,6 +35,8 @@ export const CanvasItem = defineComponent({
   description: "A selectable inline result. Canvas users can pin this child UI by clicking Add to Canvas; id must be stable and unique within the response. Keep controls, chart, and explanatory content needed by this item together in children.",
   component: function CanvasItemView({ props, renderNode }) {
     const onAdd = useContext(CanvasAddContext);
+    const boundary = useContext(CanvasBoundaryContext);
+    if (boundary) return boundary(props.id, props.title, renderNode(props.children));
     return <CanvasItemFrame title={props.title} onAdd={onAdd ? () => onAdd(props.id) : undefined}>
       {renderNode(props.children)}
     </CanvasItemFrame>;

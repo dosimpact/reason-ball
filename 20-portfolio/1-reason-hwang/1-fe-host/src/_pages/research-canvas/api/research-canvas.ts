@@ -1,7 +1,8 @@
 import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
-import { researchCanvasBlockDraft, researchCanvasSnapshot, type Draft, type Query, type Snapshot } from "../model/research-canvas";
+import { researchCanvasSnapshot, type Draft, type Query, type Snapshot } from "../model/research-canvas";
+import { researchCanvasPatchBlock, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
 const runtime = "/api/fastapi-langgraph";
 const graphId = "research_canvas_agent";
@@ -16,30 +17,36 @@ export async function createThread(client: Client, signal?: AbortSignal) {
   return thread.thread_id;
 }
 
+const patchEvent = z.object({
+  type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(24).optional(),
+  selectedIds: z.array(z.string()).max(8).optional(),
+});
+export type CanvasPatch = z.infer<typeof patchEvent>;
 const researchCanvasEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("status"), message: z.string() }),
-  z.object({ type: z.literal("block"), block: researchCanvasBlockDraft }),
+  patchEvent,
   z.object({ type: z.literal("error"), message: z.string() }),
-  z.object({ type: z.literal("answer"), message: z.string() }),
+  z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
   z.object({ type: z.literal("done"), message: z.string().optional(), answer: z.string().optional() }),
 ]);
 
-type CanvasContext = Draft & { x: number; y: number; w: number; h: number };
+type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean };
 type ChatEntry = { role: "user" | "assistant"; text: string };
 
 export async function runResearchCanvas({
-  client, threadId, question, ticker, blocks, quote, canvas, selectedIds, history, contextMode, signal, onStatus, onRun, onBlock,
+  client, threadId, question, ticker, quote, canvas, program, state, selectedIds, history, contextMode, signal, onStatus, onRun, onPatch,
 }: {
-  client: Client; threadId: string; question: string; ticker: string; blocks?: Draft[];
+  client: Client; threadId: string; question: string; ticker: string; program?: string; state?: Record<string, string | number | boolean | null>;
   canvas?: CanvasContext[]; selectedIds?: string[]; history?: ChatEntry[]; contextMode?: "auto" | "answer";
-  quote?: { id: string; text: string }; signal: AbortSignal; onStatus: (status: string) => void; onRun: (run: string) => void; onBlock: (block: Draft) => void;
+  quote?: { id: string; text: string }; signal: AbortSignal; onStatus: (status: string) => void; onRun: (run: string) => void;
+  onPatch: (patch: CanvasPatch) => void;
 }) {
-  const result: Draft[] = [];
   let answer: string | undefined;
+  let answerProgram: string | undefined;
   let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
-      question, ticker: ticker || null, blocks: blocks ?? null, quote: quote ?? null,
+      question, ticker: ticker || null, program: program ?? null, state: state ?? null, quote: quote ?? null,
       canvas: canvas ?? null, selectedIds: selectedIds ?? null, history: history ?? null, contextMode: contextMode ?? null,
     },
     streamMode: ["custom"], signal, onDisconnect: "cancel", onRunCreated: run => onRun(run.run_id),
@@ -51,16 +58,16 @@ export async function runResearchCanvas({
     if (event.event !== "custom") continue;
     const message = researchCanvasEvent.parse(event.data);
     if (message.type === "status") onStatus(message.message);
-    if (message.type === "block") {
-      result.push(message.block);
-      onBlock(message.block);
+    if (message.type === "patch") onPatch(message);
+    if (message.type === "answer") {
+      answer = message.message;
+      answerProgram = message.program;
     }
-    if (message.type === "answer") answer = message.message;
     if (message.type === "done") done = message;
     if (message.type === "error") throw new Error(message.message);
   }
   if (!done) throw new Error("리서치 캔버스 실행이 완료되기 전에 연결이 종료되었습니다.");
-  return { blocks: result, answer: done.answer ?? answer ?? done.message };
+  return { answer: done.answer ?? answer ?? done.message, answerProgram };
 }
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
@@ -84,9 +91,9 @@ export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal
   const params = query.type === "sec" ? new URLSearchParams({ ticker: query.ticker }) : new URLSearchParams({ series: query.series });
   const parsed = z.object({
     source: z.string().optional(), asOf: z.string().optional(), status: z.string().optional(),
-    rows: z.array(z.unknown()), error: z.string().optional(),
+    rows: z.array(z.unknown()), annualFinancials: z.array(z.unknown()).optional(), error: z.string().optional(),
   }).passthrough().parse(await request(`${runtime}/research-canvas/data/${query.type}?${params}`, { signal }));
-  if (parsed.error || !parsed.rows.length) throw new Error(parsed.error ?? "표시할 데이터가 없습니다.");
+  if (parsed.error || (!parsed.rows.length && !(query.type === "sec" && parsed.annualFinancials?.length))) throw new Error(parsed.error ?? "표시할 데이터가 없습니다.");
   return parsed;
 }
 export async function searchSymbols(q: string, signal: AbortSignal) {

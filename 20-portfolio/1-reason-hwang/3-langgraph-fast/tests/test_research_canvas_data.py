@@ -76,3 +76,67 @@ def test_explicit_segment_axis_and_same_filing_period():
     full_year = deepcopy(fact)
     full_year["period"]["startDate"] = "2025-01-01"
     assert _segment_revenue([full_year], filing, "0001045810") == []
+
+
+def test_annual_segment_comparatives_use_business_axis_and_full_years():
+    filing = {
+        "reportDate": "2025-12-31",
+        "filingDate": "2026-02-01",
+        "accessionNo": "0001045810-26-000001",
+    }
+    item = {
+        "localName": "Revenues",
+        "conceptQName": "{http://fasb.org/us-gaap/2025}Revenues",
+        "dimensions": [
+            {
+                "dimension": "StatementBusinessSegmentsAxis",
+                "member": "GraphicsMember",
+                "kind": "explicit",
+            }
+        ],
+        "normalizationStatus": "ok",
+        "normalizedValue": "23",
+        "unit": {
+            "numerator": ["{http://www.xbrl.org/2003/iso4217}USD"],
+            "denominator": [],
+        },
+        "period": {"startDate": "2024-01-01", "endDate": "2024-12-31"},
+    }
+    item["dimensions"].append(
+        {
+            "dimension": "ConsolidationItemsAxis",
+            "member": "OperatingSegmentsMember",
+            "kind": "explicit",
+        }
+    )
+    other = deepcopy(item)
+    other["dimensions"][0]["dimension"] = "GeographicalAxis"
+    values = _segment_revenue([item, other], filing, "0001045810", annual=True)
+    assert [(v["label"], v["periodEnd"], v["value"]) for v in values] == [
+        ("Graphics", "2024-12-31", 23)
+    ]
+
+
+def test_annual_companyfacts_margin_and_null_if_missing():
+    from domains.research_canvas.data import _annual_financials
+
+    fact = {
+        "form": "10-K",
+        "filed": "2026-02-01",
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "accn": "0001045810-26-000001",
+        "val": 100,
+    }
+    previous = {**fact, "start": "2024-01-01", "end": "2024-12-31", "val": 0}
+    quarterly = {**fact, "start": "2025-10-01", "val": 27}
+    annual = _annual_financials(
+        {
+            "Revenues": {"units": {"USD": [fact, previous, quarterly]}},
+            "OperatingIncomeLoss": {"units": {"USD": [{**fact, "val": 25}]}},
+        },
+        "0001045810",
+    )
+    assert [r["operatingMarginPct"] for r in annual] == [None, 25]
+    assert annual[1]["revenue"] == 100
+    assert annual[1]["filingUrl"].endswith("0001045810-26-000001-index.htm")

@@ -215,7 +215,15 @@ async def _local_sec(ticker: str, client: SecClient) -> dict | None:
     )
     facts_by_tag: dict = {}
     segments: list[dict] = []
-    for filing in filings[:5]:
+    annual_segments: dict[tuple[str, str], dict] = {}
+    recent = filings[:5]
+    annual_filing = next((f for f in filings if f["formType"].startswith("10-K")), None)
+    if annual_filing is None:
+        annual_filings = await client.filings(cik, status="downloaded", form="10-K")
+        annual_filing = next(iter(annual_filings["items"]), None)
+    if annual_filing and annual_filing not in recent:
+        recent.append(annual_filing)
+    for filing in recent:
         accession = filing.get("accessionNo")
         if not _filing_url(cik, accession):
             continue
@@ -228,10 +236,25 @@ async def _local_sec(ticker: str, client: SecClient) -> dict | None:
             continue
         _collect_local_facts(facts_by_tag, snapshot["facts"], filing)
         segments.extend(_segment_revenue(snapshot["facts"], filing, cik))
-    rows = _quarterly_facts(facts_by_tag)
-    if not rows:
+        if filing["formType"].startswith("10-K"):
+            for segment in _segment_revenue(
+                snapshot["facts"], filing, cik, annual=True
+            ):
+                key = (segment["periodEnd"], segment["member"])
+                if (
+                    key not in annual_segments
+                    or segment["filed"] > annual_segments[key]["filed"]
+                ):
+                    annual_segments[key] = {**segment, "segment": segment["label"]}
+    rows = _period_facts(facts_by_tag)
+    annual = _annual_financials(facts_by_tag, cik)
+    if not rows and not annual:
         return None
-    result = _sec_payload(ticker, cik, "SEC EDGAR · 저장된 iXBRL 공시", rows)
+    result = _sec_payload(ticker, cik, "SEC EDGAR · 저장된 iXBRL 공시", rows, annual)
+    periods = sorted({end for end, _ in annual_segments})[-3:]
+    result["annualSegments"] = [
+        s for (end, _), s in sorted(annual_segments.items()) if end in periods
+    ]
     latest_segments = [
         item
         for item in segments
@@ -253,13 +276,26 @@ def _qname_local(value: str | None) -> str:
     return (value or "").rsplit("}", 1)[-1]
 
 
-def _segment_revenue(facts: list[dict], filing: dict, cik: str) -> list[dict]:
+def _segment_revenue(
+    facts: list[dict], filing: dict, cik: str, *, annual: bool = False
+) -> list[dict]:
     """Preserve explicit reporting axes; never treat different axes as additive."""
     groups: dict[tuple, dict] = {}
     conflicts = set()
     for item in facts:
         tag = item.get("localName")
         dimensions = item.get("dimensions") or []
+        if annual:
+            # Some annual reports qualify every operating segment with this same consolidation member.
+            dimensions = [
+                d
+                for d in dimensions
+                if not (
+                    d.get("kind") == "explicit"
+                    and _qname_local(d.get("dimension")) == "ConsolidationItemsAxis"
+                    and _qname_local(d.get("member")) == "OperatingSegmentsMember"
+                )
+            ]
         period = item.get("period") or {}
         unit = item.get("unit") or {}
         if (
@@ -271,7 +307,7 @@ def _segment_revenue(facts: list[dict], filing: dict, cik: str) -> list[dict]:
             )
             or unit.get("numerator") != ["{http://www.xbrl.org/2003/iso4217}USD"]
             or unit.get("denominator") != []
-            or period.get("endDate") != filing.get("reportDate")
+            or (not annual and period.get("endDate") != filing.get("reportDate"))
         ):
             continue
         dimension = dimensions[0]
@@ -279,6 +315,7 @@ def _segment_revenue(facts: list[dict], filing: dict, cik: str) -> list[dict]:
         member = _qname_local(dimension.get("member"))
         if (
             axis not in _SEGMENT_AXES
+            or (annual and axis != "StatementBusinessSegmentsAxis")
             or not member
             or dimension.get("kind") != "explicit"
         ):
@@ -290,7 +327,7 @@ def _segment_revenue(facts: list[dict], filing: dict, cik: str) -> list[dict]:
             value = float(item["normalizedValue"])
         except (KeyError, ValueError, TypeError):
             continue
-        if not 70 <= (end - start).days <= 110 or not math.isfinite(value):
+        if not _duration_matches(start, end, annual) or not math.isfinite(value):
             continue
         key = (tag, axis, member, start, end)
         if key in groups and groups[key]["value"] != value:
@@ -300,7 +337,9 @@ def _segment_revenue(facts: list[dict], filing: dict, cik: str) -> list[dict]:
             "axis": axis,
             "member": member,
             "label": re.sub(
-                r"(?<=[a-z0-9])(?=[A-Z])", " ", member.removesuffix("Member")
+                r"(?<=[a-z0-9])(?=[A-Z])",
+                " ",
+                member.removesuffix("Member").removesuffix("Segment"),
             ),
             "value": value,
             "unit": "USD",
@@ -358,7 +397,18 @@ def _collect_local_facts(gathered: dict, facts: list[dict], filing: dict) -> Non
             continue
         period = item.get("period") or {}
         if period.get("endDate") != document_period:
-            continue
+            try:
+                comparable_year = filing["formType"].startswith(
+                    "10-K"
+                ) and _duration_matches(
+                    date.fromisoformat(period["startDate"]),
+                    date.fromisoformat(period["endDate"]),
+                    True,
+                )
+            except (KeyError, TypeError, ValueError):
+                comparable_year = False
+            if not comparable_year:
+                continue
         try:
             normalized = float(item["normalizedValue"])
         except (KeyError, ValueError, TypeError):
@@ -378,13 +428,18 @@ def _collect_local_facts(gathered: dict, facts: list[dict], filing: dict) -> Non
         )
 
 
-def _sec_payload(ticker: str, cik: str, source: str, rows: list[dict]) -> dict:
+def _sec_payload(
+    ticker: str, cik: str, source: str, rows: list[dict], annual: list[dict]
+) -> dict:
     rows = [{**row, "filingUrl": _filing_url(cik, row["accession"])} for row in rows]
+    latest = max([*rows, *annual], key=lambda item: item["periodEnd"])
     return {
         "ticker": ticker,
         "source": source,
-        "sourceUrl": rows[0]["filingUrl"],
-        "asOf": rows[0]["periodEnd"],
+        "sourceUrl": latest["filingUrl"],
+        "asOf": latest["periodEnd"],
+        "annualFinancials": annual,
+        "annualSegments": [],
         "status": "ready",
         "rows": rows,
     }
@@ -399,22 +454,60 @@ def _public_sec(ticker: str) -> dict:
     cik = company["cik"]
     source_url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
     gaap = read_sec_json(source_url).get("facts", {}).get("us-gaap", {})
-    rows = _quarterly_facts(gaap)
-    if not rows:
-        raise ResearchCanvasDataError(
-            "비교할 분기 US GAAP 실적 데이터가 없습니다.", 404
+    rows = _period_facts(gaap)
+    annual = _annual_financials(gaap, cik)
+    if not rows and not annual:
+        raise ResearchCanvasDataError("비교할 US GAAP 실적 데이터가 없습니다.", 404)
+    return _sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows, annual)
+
+
+def _duration_matches(start: date, end: date, annual: bool) -> bool:
+    days = (end - start).days
+    return 350 <= days <= 380 if annual else 70 <= days <= 110
+
+
+def _annual_financials(gaap: dict, cik: str) -> list[dict]:
+    periods: dict = {}
+    for row in _period_facts(gaap, annual=True):
+        periods.setdefault(row["periodEnd"], {})[row["metric"]] = row
+    result = []
+    for end, metrics in sorted(periods.items()):
+        revenue = metrics.get("revenue")
+        if not revenue:
+            continue
+        income = metrics.get("operatingIncome")
+        income_value = (
+            income["value"]
+            if income
+            and income["periodStart"] == revenue["periodStart"]
+            and income["accession"] == revenue["accession"]
+            else None
         )
-    return _sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows)
+        result.append(
+            {
+                "periodEnd": end,
+                "revenue": revenue["value"],
+                "operatingIncome": income_value,
+                "operatingMarginPct": 100 * income_value / revenue["value"]
+                if revenue["value"] and income_value is not None
+                else None,
+                "filingUrl": _filing_url(cik, revenue["accession"]),
+            }
+        )
+    return result[-3:]
 
 
-def _quarterly_facts(gaap: dict) -> list[dict]:
+def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
     rows = []
+    forms = {"10-K", "10-K/A"} if annual else {"10-K", "10-K/A", "10-Q", "10-Q/A"}
     for metric, tags in SEC_METRICS.items():
+        if annual and metric not in {"revenue", "operatingIncome"}:
+            continue
         periods = {}
         for tag in tags:
             definition = gaap.get(tag, {})
             for fact in definition.get("units", {}).get(USD[metric], []):
-                if fact.get("form") not in {"10-K", "10-K/A", "10-Q", "10-Q/A"}:
+                if fact.get("form") not in forms:
                     continue
                 try:
                     start, end = (
@@ -422,7 +515,9 @@ def _quarterly_facts(gaap: dict) -> list[dict]:
                     )
                     filed = date.fromisoformat(fact["filed"])
                     value = fact["val"]
-                    if not 70 <= (end - start).days <= 110 or not math.isfinite(value):
+                    if not _duration_matches(start, end, annual) or not math.isfinite(
+                        value
+                    ):
                         continue
                 except (KeyError, TypeError, ValueError):
                     continue

@@ -11,8 +11,8 @@ export { colorFunctions } from "./functions/colors";
 export { dateFunctions } from "./functions/dates";
 export { dataFunctions } from "./functions/data";
 
-export { CanvasItem, CanvasItemFrame } from "./components/canvas-item/canvas-item";
+export { CanvasBoundaryContext, CanvasItem, CanvasItemFrame } from "./components/canvas-item/canvas-item";
 
 export { withBase } from "./base-path";
-export { fetchTechnicalAnalysisChart, withQueryDeadline } from "./query-tools";
+export { fetchIndicatorCatalog, fetchTechnicalAnalysisChart, withQueryDeadline } from "./query-tools";
 export { ResearchCanvasSymbolContext, type ResearchCanvasSymbolConnection } from "./components/research-canvas/symbol-search";

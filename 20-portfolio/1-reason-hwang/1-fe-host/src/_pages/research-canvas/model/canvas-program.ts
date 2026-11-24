@@ -1,0 +1,342 @@
+import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
+import type { Block, Snapshot } from "./research-canvas";
+
+export type CanvasDropPosition = "before" | "after" | "inside";
+const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
+const boundaryComponents = new Set([
+  "CanvasItem", "Card", "Col", "Row", "Box", "Grid", "Form", "QueryPanel", "Disclosure",
+  "Chart", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialSeriesChart",
+  "ResearchCanvasRsi", "Table", "ResearchCanvasData", "DeskData", "RadarChart", "WaterfallChart",
+  "SankeyDiagram", "Heatmap", "Treemap", "Map", "Carousel", "HtmlView",
+]);
+
+const componentTitles: Record<string, string> = {
+  Card: "분석 카드", Col: "분석 그룹", Row: "가로 그룹", Box: "분석 상자", Grid: "그리드",
+  FinancialChart: "가격 차트", FinancialChartPlot: "가격 차트", ResearchCanvasRsi: "RSI",
+  FinancialSeriesChart: "시계열 차트", Disclosure: "안내", Table: "표", ResearchCanvasData: "데이터",
+  Chart: "차트", QueryPanel: "조회 패널", RadarChart: "레이더 차트", WaterfallChart: "워터폴 차트",
+  SankeyDiagram: "흐름도", Heatmap: "히트맵", Treemap: "트리맵",
+};
+const primaryChildSlots: Record<string, number> = {
+  Col: 0, Row: 0, Grid: 0, Box: 0, Card: 0, CanvasItem: 2, Form: 0, Disclosure: 1, QueryPanel: 0,
+};
+
+function splitSource(source: string, separators: string): string[] {
+  const pieces: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let quote = "";
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
+    if (quote) {
+      if (char === "\\") index++;
+      else if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") quote = char;
+    else if ("([{".includes(char)) depth++;
+    else if (")]}".includes(char)) depth--;
+    else if (!depth && separators.includes(char)) {
+      pieces.push(source.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  pieces.push(source.slice(start).trim());
+  return pieces.filter(Boolean);
+}
+
+export function canvasStatements(program: string): Map<string, string> {
+  return new Map(splitSource(program.trim().replace(/^```[^\n]*\n|\n```$/g, ""), ";\n").flatMap(source => {
+    const match = /^(\$?[A-Za-z_]\w*)\s*=\s*([\s\S]+)$/.exec(source);
+    return match ? [[match[1], match[2]]] : [];
+  }));
+}
+
+export function declarationReferences(value: string): string[] {
+  const refs = new Set<string>();
+  walkAST(parseExpression(tokenize(value)), node => {
+    if (node.k === "Ref" || node.k === "RuntimeRef" || node.k === "StateRef") refs.add(node.n);
+    if (node.k === "Assign") refs.add(node.target);
+  });
+  return [...refs];
+}
+
+const sourceToken = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\$?[A-Za-z_]\w*/g;
+
+export function rewriteCanvasReferences(value: string, names: Map<string, string>): string {
+  return value.replace(sourceToken, (token, index: number) => {
+    if (!names.has(token) || token.startsWith('"') || token.startsWith("'")) return token;
+    const before = value.slice(0, index);
+    const after = value.slice(index + token.length);
+    if (!token.startsWith("$") && (/^\s*\(/.test(after) || /[.@]\s*$/.test(before)
+      || (/^[\t ]*:/.test(after) && /[,{]\s*$/.test(before)))) return token;
+    return names.get(token)!;
+  });
+}
+
+const serialize = (statements: Map<string, string>) => [...statements].map(([name, value]) => `${name} = ${value}`).join("\n");
+
+function componentCall(value: string) {
+  const match = /^([A-Z]\w*)\s*\(([\s\S]*)\)$/.exec(value);
+  return match ? { name: match[1], args: splitSource(match[2], ",") } : undefined;
+}
+
+function childSlots(value: string) {
+  const call = componentCall(value);
+  if (!call) return [];
+  const primary = primaryChildSlots[call.name];
+  const indices = call.name === "QueryPanel" ? [primary, 2] : [primary];
+  return indices.flatMap(index => {
+    const list = call.args[index];
+    return list?.startsWith("[") && list.endsWith("]")
+      ? [{ index, items: splitSource(list.slice(1, -1), ",") }]
+      : [];
+  });
+}
+
+function replaceSlot(value: string, index: number, items: string[]) {
+  const call = componentCall(value);
+  if (!call || !childSlots(value).some(slot => slot.index === index)) throw new Error("이 위치에는 블록을 추가할 수 없습니다.");
+  call.args[index] = `[${items.join(", ")}]`;
+  return `${call.name}(${call.args.join(", ")})`;
+}
+
+type Location = { declaration: string; parent?: string; owner: string; slot: number; component: string };
+
+function locations(statements: Map<string, string>) {
+  const seen = new Set<string>(["root"]);
+  const result: Location[] = [];
+  function walk(owner: string, parent?: string) {
+    for (const { index, items } of childSlots(statements.get(owner) ?? "")) {
+      for (const name of items) {
+        if (!identifier.test(name)) continue;
+        const component = componentCall(statements.get(name) ?? "")?.name;
+        if (!component) continue;
+        const boundary = boundaryComponents.has(component);
+        if (!boundary && !childSlots(statements.get(name) ?? "").length) continue;
+        if (seen.has(name)) throw new Error("편집할 선언은 캔버스에서 한 번만 참조할 수 있습니다.");
+        seen.add(name);
+        if (boundary) result.push({ declaration: name, parent, owner, slot: index, component });
+        walk(name, boundary ? name : parent);
+      }
+    }
+  }
+  walk("root");
+  return result;
+}
+
+function programForDeclaration(statements: Map<string, string>, declaration: string): string {
+  const used = new Set<string>();
+  function visit(name: string) {
+    const expression = statements.get(name);
+    if (!expression || used.has(name)) return;
+    used.add(name);
+    for (const dependency of declarationReferences(expression)) visit(dependency);
+  }
+  visit(declaration);
+  const selected = new Map([...statements].filter(([name]) => used.has(name)));
+  selected.set("root", `Col([${declaration}])`);
+  return serialize(selected);
+}
+
+function heading(expression: string, component: string): string | undefined {
+  const call = componentCall(expression);
+  if (component === "Disclosure" || component === "CanvasItem") {
+    const title = call?.args[component === "Disclosure" ? 0 : 1];
+    const ast = parseExpression(tokenize(title ?? ""));
+    if (ast.k === "Str") return ast.v;
+  }
+  const match = /\bTitle\s*\(\s*("(?:\\.|[^"\\])*")/.exec(expression);
+  if (match) {
+    const ast = parseExpression(tokenize(match[1]));
+    if (ast.k === "Str") return ast.v;
+  }
+}
+
+export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata?: Map<string, Partial<Block>>): Snapshot {
+  const statements = canvasStatements(program);
+  const before = canvasStatements(snapshot.program ?? "");
+  const prior = new Map(snapshot.blocks.map(block => [block.declaration, block]));
+  const ids = new Map<string, string>();
+  const blocks = locations(statements).map(({ declaration, parent, component }, index): Block => {
+    const previous = prior.get(declaration);
+    const extra = metadata?.get(declaration);
+    const id = previous?.id ?? extra?.id ?? crypto.randomUUID();
+    ids.set(declaration, id);
+    const displayedHeading = heading(statements.get(declaration)!, component);
+    const former = before.get(declaration);
+    const changedHeading = former && displayedHeading && displayedHeading !== heading(former, component);
+    const title = extra?.title ?? (changedHeading ? displayedHeading : previous?.title)
+      ?? displayedHeading ?? componentTitles[component] ?? component;
+    const block: Block = {
+      layout: { x: 0, y: index * 10, w: 24, h: 10 }, pinned: false, ...previous, ...extra,
+      id, title: title.slice(0, 200), declaration, parentId: parent ? ids.get(parent) : undefined,
+    };
+    delete block.program;
+    delete block.state;
+    return block;
+  });
+  if (blocks.length > 24) throw new Error("캔버스에는 블록을 24개까지 배치할 수 있습니다.");
+  return { ...snapshot, program: serialize(statements), blocks };
+}
+
+export const legacyToolPrefix = "canvas_legacy_";
+
+function legacyPrefix(id: string) {
+  return "saved_" + [...id].map(char => char.codePointAt(0)!.toString(16)).join("_") + "_";
+}
+
+export function isLegacyCanvasBlock(block: Block): boolean {
+  return !!block.declaration?.startsWith(legacyPrefix(block.id));
+}
+
+export function canvasInitialState(snapshot: Snapshot, frozen: boolean): Record<string, unknown> {
+  const state = { ...snapshot.state };
+  const declarations = canvasStatements(snapshot.program ?? "");
+  if (!frozen && snapshot.ticker && declarations.has("$ticker")) state.$ticker = snapshot.ticker;
+
+  for (const block of snapshot.blocks) {
+    if (!block.query || block.query.type === "fred") continue;
+    const name = `$${legacyPrefix(block.id)}ticker`;
+    if (!declarations.has(name)) continue;
+    const ticker = block.linked !== false && snapshot.ticker ? snapshot.ticker : block.query.ticker;
+    if (!frozen || state[name] === undefined) state[name] = ticker;
+  }
+  return state;
+}
+
+export function materializeCanvas(snapshot: Snapshot): Snapshot {
+  if (snapshot.program !== undefined) return snapshot;
+  const statements = new Map<string, string>();
+  const state = { ...snapshot.state };
+  const ordered = [...snapshot.blocks].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+  const blocks = ordered.map(({ program, state: localState, ...block }) => {
+    const original = canvasStatements(program ?? "");
+    const prefix = legacyPrefix(block.id);
+    const names = new Map([...original.keys()].map(name => [name, name.startsWith("$") ? `$${prefix}${name.slice(1)}` : `${prefix}${name}`]));
+    const declaration = names.get("root") ?? `${prefix}root`;
+    for (const [name, value] of original) {
+      let expression = rewriteCanvasReferences(value, names);
+      if (block.query && componentCall(expression)?.name === "Query") {
+        expression = expression.replace(/^(Query\s*\(\s*)["'](?:technical_analysis_chart|research_canvas_sec|research_canvas_fred|desk_sec|desk_fred)["']/, (_, start: string) => start + JSON.stringify(legacyToolPrefix + block.id));
+      }
+      statements.set(names.get(name)!, expression);
+    }
+    if (!names.has("root")) {
+      const fallback = [...original].find(([, value]) => boundaryComponents.has(componentCall(value)?.name ?? ""));
+      statements.set(declaration, fallback
+        ? `Col([${names.get(fallback[0])}])`
+        : 'Col([Text("저장된 블록을 표시할 수 없습니다.")])');
+    }
+    for (const [name, value] of Object.entries(localState ?? {})) {
+      const renamed = names.get(name);
+      if (renamed) state[renamed] = value;
+    }
+    const tickerBinding = names.get("$ticker");
+    if (tickerBinding && block.query && block.query.type !== "fred") {
+      state[tickerBinding] = block.linked !== false && snapshot.ticker ? snapshot.ticker : block.query.ticker;
+    }
+    return { ...block, declaration, parentId: undefined };
+  });
+  statements.set("root", `Col([${blocks.map(block => block.declaration).join(", ")}])`);
+  return { ...snapshot, program: serialize(statements), state, blocks };
+}
+
+export function extractBlockProgram(snapshot: Snapshot, id: string): string {
+  const current = materializeCanvas(snapshot);
+  const declaration = current.blocks.find(block => block.id === id)?.declaration;
+  return declaration ? programForDeclaration(canvasStatements(current.program ?? ""), declaration) : "";
+}
+
+export function renderCanvasProgram(snapshot: Snapshot): string {
+  const statements = canvasStatements(snapshot.program ?? "");
+  for (const block of snapshot.blocks) {
+    if (!block.declaration) continue;
+    const content = statements.get(block.declaration);
+    if (!content) continue;
+    let view = `_canvas_view_${block.declaration}`;
+    while (statements.has(view)) view += "_";
+    statements.set(view, content);
+    statements.set(block.declaration, `CanvasItem(${JSON.stringify(block.id)}, ${JSON.stringify(block.title)}, [${view}])`);
+  }
+  return serialize(statements);
+}
+
+export function appendCanvasReferences(program: string, parentDeclaration: string | undefined, names: string[]): string {
+  const statements = canvasStatements(program || "root = Col([])");
+  const parent = parentDeclaration ?? "root";
+  const value = statements.get(parent) ?? "";
+  const slot = childSlots(value)[0];
+  if (!slot) throw new Error("이 블록은 다른 블록을 포함할 수 없습니다.");
+  statements.set(parent, replaceSlot(value, slot.index, [...slot.items, ...names]));
+  return serialize(statements);
+}
+
+export function canNestCanvasBlock(snapshot: Snapshot, id: string): boolean {
+  const declaration = snapshot.blocks.find(block => block.id === id)?.declaration;
+  const value = declaration ? canvasStatements(snapshot.program ?? "").get(declaration) : undefined;
+  return !!value && childSlots(value).length > 0;
+}
+
+export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string | undefined, position: CanvasDropPosition): Snapshot {
+  const current = materializeCanvas(snapshot);
+  const source = current.blocks.find(block => block.id === id);
+  const target = current.blocks.find(block => block.id === targetId);
+  if (!source?.declaration || source.pinned || source.id === targetId || (targetId && !target)) return current;
+  // Reject cycles before touching either list. Moving a parent moves its declarations as a group.
+  for (let ancestor = target; ancestor; ancestor = current.blocks.find(block => block.id === ancestor?.parentId)) {
+    if (ancestor.id === id) return current;
+  }
+  const statements = canvasStatements(current.program ?? "");
+  const entries = locations(statements);
+  const from = entries.find(entry => entry.declaration === source.declaration);
+  const to = entries.find(entry => entry.declaration === target?.declaration);
+  if (!from || (target && !to)) return current;
+  const fromValue = statements.get(from.owner)!;
+  const fromSlot = childSlots(fromValue).find(slot => slot.index === from.slot)!;
+  statements.set(from.owner, replaceSlot(fromValue, from.slot, fromSlot.items.filter(name => name !== from.declaration)));
+
+  const nesting = position === "inside" || !to;
+  const destination = nesting ? target?.declaration ?? "root" : to.owner;
+  const value = statements.get(destination)!;
+  const slot = nesting ? childSlots(value)[0] : childSlots(value).find(item => item.index === to.slot);
+  if (!slot) return current;
+  const index = nesting ? slot.items.length : slot.items.indexOf(to.declaration) + Number(position === "after");
+  const items = [...slot.items];
+  items.splice(index, 0, from.declaration);
+  statements.set(destination, replaceSlot(value, slot.index, items));
+  const next = indexCanvasProgram(current, serialize(statements));
+  const root = next.blocks.filter(block => !block.parentId);
+  if (!root.every(isLegacyCanvasBlock)) return next;
+  let x = 0;
+  let y = 0;
+  const positions = new Map(root.filter(block => block.pinned).map(block => [block.id, block.layout]));
+  for (const block of root) {
+    if (block.pinned) continue;
+    const { w, h } = block.layout;
+    let collision: Block["layout"] | undefined;
+    do {
+      if (x + w > 24) {
+        y++;
+        x = 0;
+      }
+      collision = [...positions.values()].find(layout => (
+        layout.x < x + w && layout.x + layout.w > x && layout.y < y + h && layout.y + layout.h > y
+      ));
+      if (collision) x = collision.x + collision.w;
+    } while (collision);
+    positions.set(block.id, { x, y, w, h });
+    x += w;
+  }
+  return { ...next, blocks: next.blocks.map(block => ({ ...block, layout: positions.get(block.id) ?? block.layout })) };
+}
+
+export function removeCanvasBlock(snapshot: Snapshot, id: string): Snapshot {
+  const current = materializeCanvas(snapshot);
+  const statements = canvasStatements(current.program ?? "");
+  const declaration = current.blocks.find(block => block.id === id)?.declaration;
+  const location = locations(statements).find(entry => entry.declaration === declaration);
+  if (!location) return current;
+  const value = statements.get(location.owner)!;
+  const slot = childSlots(value).find(item => item.index === location.slot)!;
+  const expression = replaceSlot(value, slot.index, slot.items.filter(name => name !== declaration));
+  return indexCanvasProgram(current, mergeStatements(current.program ?? "", `${location.owner} = ${expression}`));
+}
