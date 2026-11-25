@@ -41,9 +41,9 @@ type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: s
 type ChatEntry = { role: "user" | "assistant"; text: string };
 
 export async function runResearchCanvas({
-  client, threadId, question, ticker, workbook, quote, canvas, program, state, selectedIds, history, contextMode, signal, onActivity, onRun, onPatch,
+  client, threadId, question, ticker, quote, canvas, program, state, selectedIds, history, contextMode, signal, onActivity, onRun, onPatch,
 }: {
-  client: Client; threadId: string; question: string; ticker: string; workbook?: string; program?: string; state?: Record<string, string | number | boolean | null>;
+  client: Client; threadId: string; question: string; ticker: string; program?: string; state?: Record<string, string | number | boolean | null>;
   canvas?: CanvasContext[]; selectedIds?: string[]; history?: ChatEntry[]; contextMode?: "auto" | "answer";
   quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
   onPatch: (patch: CanvasPatch) => void;
@@ -53,7 +53,7 @@ export async function runResearchCanvas({
   let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
-      supportsExtendedCharts, workbook: workbook ?? null,
+      supportsExtendedCharts,
       question, ticker: ticker || null, program: program ?? null, state: state ?? null, quote: quote ?? null,
       canvas: canvas ?? null, selectedIds: selectedIds ?? null, history: history ?? null, contextMode: contextMode ?? null,
     },

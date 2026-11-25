@@ -31,14 +31,42 @@ const queryFunctions = Object.fromEntries(Object.entries(library.toJSONSchema().
   return typeof fn === "function" ? [[name, { ...signature, fn }]] : [];
 }));
 
-const workbooks = [
-  ["글로벌 유동성 대시보드 예제", "고정 워크북 · 연준 유동성 · 금융 여건", "liquidity"],
-  ["거래량 가중 자동 지지·저항", "삼성전자 · 가격대별 거래량", "volume"],
-  ["금·은·구리 CFTC 주간 포지션", "COMEX · 참여자별 순매수와 증감", "positions"],
-  ["석유 산업 학습 지도", "시추 · 배관 · 해운 · 소비자물가", "oil"],
-  ["Tiger Cub와 퀄리티 투자", "투자 원칙 · Fundsmith 13F 포트폴리오", "tiger"],
-  ["경기순환 체크리스트", "미국 OECD CLI · 나의 경기 판단", "cycle"],
-  ["코스피 연간 최대낙폭", "연도별 고점·저점 · 하락 구간", "mdd"],
+const topicExamples = [
+  {
+    title: "글로벌 유동성 대시보드 예제",
+    description: "연준 순유동성 · 금융 여건 · 달러 신용",
+    question: "글로벌 유동성 대시보드를 만들어 줘. 최근 13주의 연준 순유동성 변화를 항목별로 비교하고, 금융 여건과 역외 달러 신용이 같은 방향으로 움직였는지 확인해 줘.",
+  },
+  {
+    title: "거래량 가중 자동 지지·저항",
+    description: "삼성전자 · 가격대별 거래량",
+    question: "삼성전자의 최근 1년 거래량이 집중된 가격대를 찾아 현재가 아래의 지지 후보와 위의 저항 후보를 비교해 줘. 기간과 종목을 바꿔 같은 분석을 할 수 있게 해 줘.",
+  },
+  {
+    title: "금·은·구리 CFTC 주간 포지션",
+    description: "COMEX · 참여자별 순포지션과 증감",
+    question: "최근 4주의 CFTC COMEX 금·은·구리 선물 보고서로 참여자별 순포지션과 전주 대비 변화를 비교해 줘. 금속을 바꾸면서 어떤 참여자군이 방향을 바꿨는지 확인하고 싶어.",
+  },
+  {
+    title: "석유 산업 학습 지도",
+    description: "시추 · 배관 · 해운 · 소비자가격",
+    question: "석유 산업의 공급망을 학습할 캔버스를 만들어 줘. 시추에서 정유와 판매까지 원유와 석유제품이 어떻게 이동하는지 배관과 선박의 역할을 구분하고, 원유 가격 변화가 소비자 연료 가격으로 전달되는 경로를 근거와 함께 설명해 줘.",
+  },
+  {
+    title: "Tiger Cub와 퀄리티 투자",
+    description: "투자 원칙 · Fundsmith 13F 포트폴리오",
+    question: "Tiger Cub와 퀄리티 투자의 기업 선택 기준을 비교해 줘. 확인 가능한 Fundsmith의 SEC 13F를 근거로 주요 보유 종목과 집중도를 살펴보고, 공시에서 확인할 수 있는 범위를 표시해 줘.",
+  },
+  {
+    title: "경기순환 체크리스트",
+    description: "미국 OECD CLI · 나의 경기 판단",
+    question: "미국 OECD 경기선행지수의 최근 월별 흐름을 보여줘. 주문·수요, 신용 여건, 고용에 대한 내 판단을 관측월별로 기록하고 지수 움직임과 비교할 수 있는 체크리스트를 만들어 줘.",
+  },
+  {
+    title: "코스피 연간 최대낙폭",
+    description: "연도별 고점·저점 · 하락 구간",
+    question: "코스피 일봉에서 같은 해 먼저 발생한 장중 고가와 이후 거래일의 저가로 연간 최대낙폭을 계산해 줘. 하락폭이 가장 컸던 10개 연도의 고점·저점 날짜와 값을 비교해 줘.",
+  },
 ] as const;
 type View = "canvas" | "library" | "published";
 
@@ -248,7 +276,7 @@ export function ResearchCanvasPage() {
     persist({ ...current, conversation: current.conversation.map(turn => turn.id === id ? { ...turn, ...patch } : turn) });
   }
 
-  async function handleRun(question: string, quote?: { id: string; text: string }, workbook?: string) {
+  async function handleRun(question: string, quote?: { id: string; text: string }) {
     const text = question.trim();
     if (!text || execution.current) return;
     let current = canvasRef.current;
@@ -317,7 +345,7 @@ export function ResearchCanvasPage() {
       if (active.controller.signal.aborted) return;
       persist({ ...current, threadId: active.thread });
       const result = await runResearchCanvas({
-        client: active.client, threadId: active.thread, question: text, ticker: before.ticker, workbook,
+        client: active.client, threadId: active.thread, question: text, ticker: before.ticker,
         quote, canvas: canvasContext, history, program: before.blocks.length ? before.program : undefined, state,
         selectedIds: blockIds.length ? blockIds : undefined, contextMode: "auto",
         signal: active.controller.signal,
@@ -641,7 +669,7 @@ export function ResearchCanvasPage() {
         <ResearchCanvasStarters disabled={busy || !ready} onRun={handleRun} />
         <section className="research-canvas-workbooks" aria-label="주제별 캔버스">
           <h2>주제별 캔버스</h2>
-          <div>{workbooks.map(([title, description, workbook]) => <button key={title} type="button" disabled={!ready || busy} onClick={() => void handleRun(title, undefined, workbook)}>
+          <div>{topicExamples.map(({ title, description, question }) => <button key={title} type="button" disabled={!ready || busy} onClick={() => void handleRun(question)}>
             <strong>{title}</strong><span>{description}</span></button>)}</div>
         </section>
       </>}

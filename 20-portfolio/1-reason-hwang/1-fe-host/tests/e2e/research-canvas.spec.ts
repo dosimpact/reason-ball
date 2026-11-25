@@ -105,6 +105,22 @@ function installFixture(page: Page) {
   return { ready, finishEdit, runs, tickerRequests, threadCreations: () => threadCreations };
 }
 
+test("a topic example submits a research question through the standard graph", async ({ page }) => {
+  const fixture = installFixture(page);
+  await fixture.ready;
+  await page.goto("/research-canvas");
+
+  const topics = page.getByRole("region", { name: "주제별 캔버스" });
+  await topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }).click();
+
+  await expect.poll(() => fixture.runs.length).toBe(1);
+  const request = fixture.runs[0];
+  expect(request.assistant_id).toBe("research_canvas_agent");
+  expect(request.input.question).toContain("최근 13주의 연준 순유동성 변화를 항목별로 비교");
+  expect(request.input).not.toHaveProperty("workbook");
+  await expect(page.getByRole("log")).toContainText(request.input.question);
+});
+
 test("Research Canvas answers about two selected blocks, edits them atomically, and refreshes on reopen", async ({ page }) => {
   const fixture = installFixture(page);
   await fixture.ready;

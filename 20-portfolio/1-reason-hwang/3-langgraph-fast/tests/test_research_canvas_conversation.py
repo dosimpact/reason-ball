@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -89,6 +90,13 @@ class ResearchCanvasModel:
     async def ainvoke(self, messages):
         self.answers.append(json.loads(messages[-1].content))
         return AIMessage(content="왼쪽은 금리 차트입니다.")
+
+
+@pytest.fixture(autouse=True)
+def isolate_research_loop(monkeypatch):
+    async def empty_brief(*args):
+        return SimpleNamespace(brief="", observations={})
+    monkeypatch.setattr("graph.primary_graphs.research_canvas_agent.workflow.research_brief", empty_brief)
 
 
 async def valid(_program):
@@ -612,22 +620,31 @@ async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connect
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("question", "method", "expected"),
-    [
-        ("엔비디아 거래량이 몰리는 지지선과 저항대를 알려줘", "volume", "research_canvas_volume_profile"),
-        ("코스피가 해마다 고점에서 얼마나 하락했어?", "mdd", "research_canvas_kospi_mdd"),
-    ],
-)
-async def test_free_text_uses_planned_analysis_without_workbook_id(question, method, expected):
-    model = ResearchCanvasModel({"research_method": method, "method_ticker": "NVDA"})
-    events = await custom(build_research_canvas_agent(model=model, validator=valid), question=question)
-    assert len(model.planning) == 1
-    program = "\n".join(event["program"] for event in events if event["type"] == "patch")
-    assert expected in program
-    if method == "volume":
-        assert '"NVDA"' in program
-    assert events[-1]["type"] == "done"
+@pytest.mark.parametrize("legacy_fields", [{}, {"workbook": "liquidity"}])
+async def test_new_canvas_research_precedes_planning_for_both_entry_points(legacy_fields):
+    model = ResearchCanvasModel({"synthesize_evidence": True, "panels": [
+        {"title": "금리", "type": "fred", "series": "FEDFUNDS"},
+    ]})
+    reads = []
+
+    async def reader(query):
+        reads.append(query.series)
+        return {"rows": [{"date": "2026-01-01", "value": 3}], "source": "FRED"}
+
+    async def investigate(model, question, ticker, read, status):
+        from graph.primary_graphs.research_canvas_agent.workflow import FredQuery
+        snapshot = await read(FredQuery(series="FEDFUNDS"))
+        return SimpleNamespace(brief=f"FEDFUNDS {snapshot['rows'][0]['value']}%", observations={})
+
+    events = await custom(
+        build_research_canvas_agent(model=model, researcher=investigate, reader=reader, validator=valid),
+        question="최근 금리 환경을 분석해줘", **legacy_fields,
+    )
+    assert reads == ["FEDFUNDS"]
+    assert model.planning[0]["researchBrief"] == "FEDFUNDS 3%"
+    assert "workbook" not in model.planning[0]
+    patches = [event["program"] for event in events if event["type"] == "patch"]
+    assert "FEDFUNDS 3%" in patches[0] and "research_canvas_fred" in patches[1]
 
 
 @pytest.mark.asyncio

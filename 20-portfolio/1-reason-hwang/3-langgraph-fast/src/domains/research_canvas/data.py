@@ -569,9 +569,13 @@ def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
 def read_fred(series: str) -> dict:
     series = series.upper()
     rows = read_fred_observations(series, date.today() - timedelta(days=365 * 5))
+    from .fred_series import resolve_series
+
+    verified = resolve_series(series) if series not in FRED_CATALOG else {}
     return {
         "series": series,
-        "unit": FRED_UNITS.get(series),
+        **verified,
+        "unit": FRED_UNITS.get(series) or verified.get("unit"),
         "source": "FRED",
         "sourceUrl": f"{FRED_HOST}/series/{series}",
         "asOf": rows[-1]["date"],
