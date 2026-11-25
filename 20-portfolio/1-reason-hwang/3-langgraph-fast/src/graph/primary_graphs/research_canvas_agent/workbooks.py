@@ -19,11 +19,13 @@ STARTERS: dict[str, Workbook] = {
 }
 
 
-async def workbook_stages(name: Workbook, question: str, ticker: str | None):
+async def workbook_stages(
+    name: Workbook, question: str, ticker: str | None, *, extended_charts: bool
+):
     if name == "liquidity":
         from .liquidity_program import global_liquidity
 
-        return await global_liquidity()
+        return await global_liquidity(extended_charts=extended_charts)
     if name == "volume":
         symbol = re.search(r"\b(?:\d{6}\.(?:KS|KQ)|[A-Z]{1,5})\b", question)
         return volume_levels(ticker or (symbol[0] if symbol else "005930.KS"))

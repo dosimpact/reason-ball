@@ -145,6 +145,7 @@ class Quote(BaseModel):
 
 
 class Request(BaseModel):
+    supportsExtendedCharts: bool | None = None
     question: str = Field(min_length=1, max_length=4000)
     ticker: Symbol | None = None
     program: str | None = Field(default=None, min_length=1, max_length=60000)
@@ -234,6 +235,7 @@ class Plan(BaseModel):
 
 
 class ResearchCanvasInput(TypedDict, total=False):
+    supportsExtendedCharts: bool | None
     question: str | None
     ticker: str | None
     program: str | None
@@ -351,6 +353,7 @@ def _turn_result(
             "answer": answer,
             "answerProgram": answer_program,
         },
+        "supportsExtendedCharts": None,
         "blocks": None,
         "program": None,
         "state": None,
@@ -629,7 +632,8 @@ def build_research_canvas_agent(
         canvas = {block.id: block for block in request.canvas or []}
         context = {**{block.id: block for block in request.blocks or []}, **canvas}
         normalized = request.model_dump(
-            exclude={"canvas", "blocks", "program"}, exclude_none=True
+            exclude={"canvas", "blocks", "program", "supportsExtendedCharts"},
+            exclude_none=True,
         )
         normalized["canvas"] = [_context_summary(block) for block in context.values()]
         normalized["hasProgram"] = bool(current)
@@ -861,7 +865,10 @@ def build_research_canvas_agent(
             plan = await _plan_turn(active_model, normalized)
         if new_canvas and plan.workbook:
             for children, lines in await workbook_stages(
-                plan.workbook, request.question, plan.workbook_ticker or request.ticker
+                plan.workbook,
+                request.question,
+                plan.workbook_ticker or request.ticker,
+                extended_charts=bool(request.supportsExtendedCharts),
             ):
                 emit_patch(await stage(current, children, lines))
             answer = "캔버스를 구성했습니다. 블록을 선택해 근거를 묻거나 표시 내용을 수정할 수 있습니다."

@@ -1,5 +1,6 @@
 import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
+import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
 import { researchCanvasSnapshot, type Draft, type Query, type Snapshot } from "../model/research-canvas";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
@@ -7,6 +8,9 @@ import { researchCanvasPatchBlock, researchCanvasProgram } from "@/shared/lib/re
 
 const runtime = "/api/fastapi-langgraph";
 const graphId = "research_canvas_agent";
+const supportsExtendedCharts = ["lineSeries", "focusAxis"].every(key =>
+  Object.hasOwn(OpenuiSystemPromptSpec.schema.$defs.Chart.properties, key)
+);
 const shares = "/api/research-canvas/shares";
 export const researchCanvasChartEndpoint = `${runtime}/technical-analysis/chart`;
 export const researchCanvasCatalogEndpoint = `${runtime}/technical-analysis/catalog`;
@@ -47,6 +51,7 @@ export async function runResearchCanvas({
   let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
+      supportsExtendedCharts,
       question, ticker: ticker || null, program: program ?? null, state: state ?? null, quote: quote ?? null,
       canvas: canvas ?? null, selectedIds: selectedIds ?? null, history: history ?? null, contextMode: contextMode ?? null,
     },

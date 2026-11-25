@@ -13,6 +13,6 @@ assert {
 }
 tests {
   test("schemas", function() {
-    expect(res.getBody().input_schema.properties).to.include.keys("question", "ticker", "blocks", "quote");
+    expect(res.getBody().input_schema.properties).to.include.keys("question", "ticker", "blocks", "quote", "supportsExtendedCharts");
   });
 }

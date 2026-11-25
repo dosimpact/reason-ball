@@ -131,6 +131,18 @@ test("global liquidity dashboard relates policy, funding, assets, breadth and BI
   await expect(region.getByRole("table").first()).toBeVisible();
 });
 
+test("global liquidity dashboard opens when the client omits extended chart support", async ({ page }) => {
+  await page.route("**/threads/*/runs/stream", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.input.supportsExtendedCharts).toBe(true);
+    delete body.input.supportsExtendedCharts;
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  const region = await openWorkbook(page, "글로벌 유동성");
+  await expect(region.getByText(/^막대 = Δ연준 총자산/).last()).toBeVisible();
+  await expect(region.getByText(/BIS 미국 외 비은행 차입자에 대한 USD 신용 잔액/).last()).toBeVisible();
+});
+
 test("oil learning map includes pipeline routes, tanker classes and evidence", async ({ page }) => {
   const region = await openWorkbook(page, "석유 산업 학습 지도");
   await expect(region.getByText("LR2", { exact: true })).toBeVisible();

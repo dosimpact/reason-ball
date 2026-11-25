@@ -91,3 +91,39 @@ def test_net_liquidity_uses_prior_day_rrp_on_unreported_wednesday():
     )
     assert levels[0]["rrpDate"] == "2026-11-10"
     assert levels[0]["순유동성"] == 5_846.581
+
+
+def test_legacy_chart_uses_signed_bars_and_a_separate_total_line():
+    first, second = date(2026, 10, 7), date(2026, 10, 14)
+    sources = {
+        "WALCL": {first: 6_700_000, second: 6_690_000},
+        "WDTGAL": {first: 800_000, second: 780_000},
+        "RRPONTSYD": {first: 1.1, second: 1.3},
+        "nfci": [
+            {
+                "date": "2026-10-09",
+                "NFCI": -0.48,
+                "Risk": -0.23,
+                "Credit": -0.15,
+                "Leverage": -0.1,
+            },
+        ],
+    }
+
+    def declarations(extended_charts):
+        stages = liquidity_stages(sources, second, extended_charts=extended_charts)
+        return statements("\n".join(line for _, lines in stages for line in lines))
+
+    legacy = declarations(False)
+    modern = declarations(True)
+
+    assert '["Fed", "TGA", "RRP"],"number",null,false,270)' in legacy["netContributions"]
+    assert '["순유동성 변화"],"number",null,false,170)' in legacy["netContributions"]
+    assert '"Fed": -10.0' in legacy["netContributions"]
+    assert '"RRP": -0.2' in legacy["netContributions"]
+    assert '["Risk", "Credit", "Leverage"],"number",null,false,315)' in legacy["nfciPanel"]
+    assert '["NFCI"],"number",null,false,170)' in legacy["nfciPanel"]
+    assert 'null,true,270,["순유동성 변화"],false)' in modern["netContributions"]
+    assert 'null,true,315,["NFCI"],false)' in modern["nfciPanel"]
+    assert "null,false,270)" in legacy["fedNet"]
+    assert "null,false,270,[],true)" in modern["fedNet"]
