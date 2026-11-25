@@ -4,8 +4,8 @@ import pytest
 
 from graph.primary_graphs.research_canvas_agent import macro_evidence
 from graph.primary_graphs.research_canvas_agent.checklist_panel import monthly_checklist
-from graph.primary_graphs.research_canvas_agent.plan_views import reconcile_views
-from graph.primary_graphs.research_canvas_agent.workflow import PanelPlan
+from graph.primary_graphs.research_canvas_agent.plan_views import monthly_index_views, reconcile_views
+from graph.primary_graphs.research_canvas_agent.workflow import PanelPlan, Plan
 
 
 def test_explicit_ranking_keeps_separate_full_history():
@@ -23,6 +23,39 @@ def test_share_uses_additive_observed_measure():
     panel = PanelPlan(title="집중도", type="observation", observation_id="obs")
     result, = reconcile_views("상위 5개 비중", [panel], {"obs": {"payload": payload}})
     assert (result.plot, result.value_fields, result.limit) == ("composition", ["value"], 5)
+
+
+def test_monthly_index_plan_keeps_one_control_per_verified_group():
+    observations = {
+        "headline": {
+            "tool": "calculate_monthly_index_changes",
+            "payload": {
+                "rows": [{"date": "2026-01", "CPIAUCSL": 2.6}],
+                "changes": [{"date": "2026-01", "CPIAUCSL": 0.2}],
+            },
+        },
+        "inputs": {
+            "tool": "calculate_monthly_index_changes",
+            "payload": {
+                "changes": [{"date": "2026-01", "PPIFIS": 0.3}],
+                "sources": [{"id": "PPIFIS"}],
+            },
+        },
+    }
+    plan = Plan(panels=[
+        PanelPlan(title="최근 발표", type="observation", observation_id="headline", dataset="changes"),
+        PanelPlan(title="전년 대비 추이", type="observation", observation_id="headline"),
+        PanelPlan(title="원유 현물", type="fred", series="DCOILWTICO"),
+    ])
+
+    converted = monthly_index_views(plan, observations, PanelPlan, new_canvas=True)
+    headline, oil, inputs = converted.panels
+    assert (headline.observation_id, headline.dataset, headline.category, headline.plot) == (
+        "headline", "changes", "date", "line",
+    )
+    assert oil == plan.panels[2]
+    assert (inputs.observation_id, inputs.dataset, inputs.title) == ("inputs", "changes", "PPIFIS")
+    assert monthly_index_views(plan, observations, PanelPlan, new_canvas=False) == plan
 
 
 @pytest.mark.asyncio

@@ -74,6 +74,12 @@
   background: var(--card);
   color: var(--muted-foreground);
 }
+/* A compact group has no header. Keep its editing buttons above a leading toggle. */
+.research-canvas-block[data-compact="true"]:has(> .research-canvas-block-content > .iui-col > [data-slot="toggle-group"]:first-child) > .research-canvas-block-toolbar {
+  position: relative;
+  top: auto;
+  align-self: flex-start;
+}
 .research-canvas-block-toolbar + .research-canvas-block-header { padding-left: 70px; }
 .research-canvas-block-toolbar .research-canvas-drag { cursor: grab; }
 .research-canvas-block-toolbar button[aria-pressed="true"] { color: var(--primary); }

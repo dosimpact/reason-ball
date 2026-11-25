@@ -23,7 +23,7 @@ def observation_catalog(observations: dict) -> dict:
             "contributionFields": payload.get("contributionFields", {}),
             "fieldUnits": payload.get("fieldUnits", {}),
             "fields": {
-                name: list(records[0])
+                name: list(dict.fromkeys(key for row in records for key in row if isinstance(row, dict)))
                 for name in ("rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes")
                 if (records := payload.get(name)) and isinstance(records[0], dict)
             },

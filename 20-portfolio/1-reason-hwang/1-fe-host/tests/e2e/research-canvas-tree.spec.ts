@@ -130,3 +130,29 @@ test("a published single-program canvas opens with its saved values and no live 
   await expect(page.getByRole("slider", { name: "RSI 기간" })).toBeDisabled();
   expect(requests).toBe(0);
 });
+
+test("a compact analysis group leaves both rate buttons available to the mouse", async ({ page }) => {
+  const program = [
+    'root = Col([panel])',
+    'panel = Card([Title("미국 물가"), rates])',
+    'rates = Col([SegmentedControl($mode, ["YoY", "MoM"]), Text($mode == "YoY" ? "3.84%" : "0.32%")])',
+    '$mode = "YoY"',
+  ].join("\n");
+  const canvas = {
+    ...indexCanvasProgram({ ticker: "", blocks: [] }, program),
+    id: "rate-selector", title: "물가 비교", conversation: [],
+  };
+  await page.addInitScript(initial => {
+    localStorage.setItem("research-canvas-v1", JSON.stringify([initial]));
+  }, canvas);
+  await page.goto("/research-canvas?id=rate-selector");
+  const group = page.locator('.research-canvas-block[data-compact="true"]').filter({
+    has: page.locator('[data-slot="toggle-group"]'),
+  }).last();
+  for (const [label, value] of [["MoM", "0.32%"], ["YoY", "3.84%"]]) {
+    const button = group.getByText(label, { exact: true });
+    await button.hover();
+    await button.click();
+    await expect(group.getByText(value, { exact: true })).toBeVisible();
+  }
+});

@@ -15,7 +15,7 @@ class ResearchModel(FakeMessagesListChatModel):
         names = {candidate.name for candidate in tools}
         required = {
             "list_fred_series", "read_fred_series", "fundsmith_filing", "calculate_volume_profile",
-            "read_qualitative_references", "write_todos",
+            "read_qualitative_references", "calculate_monthly_index_changes", "write_todos",
         }
         assert required <= names
         assert not {"task", "ls", "read_file", "execute"} & names
@@ -88,6 +88,30 @@ async def test_research_loop_rejects_unavailable_evidence_and_unregistered_tool(
 
     assert result.brief == "조회한 자료에서 날짜와 단위를 확인할 수 있는 관측값을 확보하지 못했습니다."
     assert not result.observations
+
+
+@pytest.mark.asyncio
+async def test_research_preserves_monthly_price_changes_without_yoy_baseline(monkeypatch):
+    from graph.primary_graphs.research_canvas_agent import monthly_comparison
+
+    monkeypatch.setattr(monthly_comparison, "read_fred_observations", lambda *_: [
+        {"date": "2026-01-01", "value": 100.0},
+        {"date": "2026-02-01", "value": 101.0},
+    ])
+    model = ResearchModel(responses=[
+        _call("calculate_monthly_index_changes", {"series_ids": ["CPIAUCSL"], "months": 2}, "changes"),
+        AIMessage(content="CPIAUCSL rose 1 percent month over month in February 2026."),
+    ])
+
+    async def read(query):
+        pytest.fail(f"Unexpected connector read: {query}")
+
+    result = await research_brief(model, "Show monthly US CPI", None, read, lambda _: None)
+    observed, = result.observations.values()
+    assert observed["tool"] == "calculate_monthly_index_changes"
+    assert not observed["payload"]["rows"]
+    assert observed["payload"]["changes"] == [{"date": "2026-02", "CPIAUCSL": 1.0}]
+    assert observed["payload"]["sources"][0]["url"].endswith("/series/CPIAUCSL")
 
 
 @pytest.mark.asyncio

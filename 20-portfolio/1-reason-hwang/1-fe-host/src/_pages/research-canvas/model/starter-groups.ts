@@ -37,6 +37,15 @@ export const researchCanvasStarterGroups: ResearchCanvasStarterGroup[] = [
     ],
   },
   {
+    id: "inflation",
+    label: "미국 물가와 가격 전가",
+    questions: [
+      "미국 물가 모니터를 만들어줘. CPI·근원 CPI·PCE·근원 PCE의 최근 발표와 3년 추이를 전년동월비와 전월비로 바꿔 보고 싶어.",
+      "미국에서 원가 상승이 소비자 가격과 임금까지 번졌어? 원유·생산자 가격, 기업의 가격 설문, 상품·서비스 물가와 임금을 비교해줘.",
+      "시장이 보는 기대인플레이션과 앞으로 PCE 상승률이 2.5%를 넘을 확률은 최근 어떻게 움직였어?",
+    ],
+  },
+  {
     id: "commodities",
     label: "원자재·석유 산업",
     questions: [

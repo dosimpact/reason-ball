@@ -1,8 +1,10 @@
 """Align published economic series by calendar month for reproducible comparisons."""
 
 import asyncio
+import re
 from collections import defaultdict
 from datetime import date
+from itertools import pairwise
 from statistics import fmean
 from typing import Annotated, Literal
 
@@ -12,11 +14,17 @@ from pydantic import Field
 from domains.research_canvas import liquidity
 from domains.research_canvas.data import (
     FRED_HOST,
+    FRED_MONTHLY_PRICE_INDEXES,
     FRED_UNITS,
     ResearchCanvasDataError,
     read_fred_observations,
 )
 from domains.research_canvas.fred_series import resolve_series
+
+RATE_LAGS = {"month_over_month": 1, "year_over_year": 12}
+PRICE_LEVEL_TITLE = re.compile(
+    r"\b(?:price (?:index|deflator)|index of consumer prices)\b", re.IGNORECASE
+)
 
 
 def _month(day: str) -> int:
@@ -61,13 +69,15 @@ def aligned_months(series, months, aggregation, transform, end):
         dates = {"date": row["date"]}
         for code, data in indexed.items():
             value, observed, count = data[month]
-            if transform in ("index_100", "year_over_year"):
-                baseline = data.get(base if transform == "index_100" else month - 12)
+            if transform == "index_100" or transform in RATE_LAGS:
+                baseline = data.get(
+                    base if transform == "index_100" else month - RATE_LAGS[transform]
+                )
                 if not baseline or baseline[0] <= 0:
                     break
-                value = 100 * (
-                    value / baseline[0] - (1 if transform == "year_over_year" else 0)
-                )
+                value = 100 * value / baseline[0]
+                if transform in RATE_LAGS:
+                    value -= 100
             row[code] = round(value, 5)
             dates[f"{code} 마지막 관측일"] = observed
             dates[f"{code} 관측 수"] = count
@@ -80,17 +90,132 @@ def aligned_months(series, months, aggregation, transform, end):
 SeriesId = Annotated[str, Field(pattern=r"^[A-Z0-9_-]{1,50}$")]
 
 
+def _index_rate(monthly, month, lag):
+    current = monthly.get(month)
+    baseline = monthly.get(month - lag)
+    if current and baseline and current[0] > 0 and baseline[0] > 0:
+        return round(100 * (current[0] / baseline[0] - 1), 5)
+    return None
+
+
+def _price_index_metadata(code):
+    if code in FRED_MONTHLY_PRICE_INDEXES:
+        return {
+            "title": FRED_MONTHLY_PRICE_INDEXES[code][0],
+            "seasonalAdjustment": "Seasonally Adjusted",
+        }
+    if code in FRED_UNITS and not FRED_UNITS[code].casefold().startswith("index"):
+        return {}
+    metadata = resolve_series(code)
+    if (
+        metadata.get("frequency", "").casefold() == "monthly"
+        and metadata.get("unit", "").casefold().startswith("index")
+        and PRICE_LEVEL_TITLE.search(metadata.get("title", ""))
+        and "diffusion" not in metadata["title"].casefold()
+    ):
+        return metadata
+    return {}
+
+
+@tool
+async def calculate_monthly_index_changes(
+    series_ids: Annotated[list[SeriesId], Field(min_length=1, max_length=8)],
+    months: Annotated[int, Field(ge=2, le=60)] = 24,
+) -> dict:
+    """Compute non-annualized YoY and MoM rates for monthly FRED price indexes.
+
+    Use the seasonally adjusted CPIAUCSL, CPILFESL, PCEPI, PCEPILFE and PPIFIS
+    for US headline CPI, core CPI, headline PCE, core PCE and final-demand PPI.
+    Use verified monthly price index IDs for other measures. Pass price levels
+    only. Probability, rates and breakeven spreads must be read separately.
+    The rows dataset is YoY and changes is MoM. Latest values preserve each
+    series's own observation date and provide rates for the prior calendar
+    month when available. Missing baselines produce null rates, with no
+    substitutions. Seasonal adjustment can differ across selected series.
+    """
+    codes = list(dict.fromkeys(series_ids))
+    end = date.today()
+    start = _month_start(_month(end.isoformat()) - months - 14)
+
+    def read(code):
+        metadata = _price_index_metadata(code)
+        if not metadata:
+            return {}, {}, "FRED의 월별 지수 메타데이터를 확인할 수 없습니다."
+        try:
+            observed = read_fred_observations(code, start)
+        except ResearchCanvasDataError as exc:
+            return metadata, {}, str(exc)
+        monthly = _monthly_values(
+            (row for row in observed if row["date"] <= end.isoformat()), "last"
+        )
+        return metadata, monthly, None if monthly else "조회 기간에 월별 관측값이 없습니다."
+
+    inputs = await asyncio.gather(*(asyncio.to_thread(read, code) for code in codes))
+    last = max((max(monthly) for _, monthly, _ in inputs if monthly), default=None)
+    year_rows: dict[int, dict] = {}
+    month_rows: dict[int, dict] = {}
+    latest, sources, errors = [], [], {}
+    for code, (metadata, monthly, error) in zip(codes, inputs, strict=True):
+        title = metadata.get("title", code)
+        sources.append({"id": code, "title": title, "url": f"{FRED_HOST}/series/{code}"})
+        if error:
+            errors[code] = error
+        if not monthly or last is None:
+            continue
+        for month in monthly:
+            if month < last - months + 1:
+                continue
+            for rows, lag in ((year_rows, 12), (month_rows, 1)):
+                if (rate := _index_rate(monthly, month, lag)) is not None:
+                    rows.setdefault(month, {"date": _month_start(month).isoformat()[:7]})[code] = rate
+        current = max(monthly)
+        previous = monthly.get(current - 1)
+        latest.append({
+            "seriesId": code,
+            "title": title,
+            "date": monthly[current][1],
+            "yearOverYear": _index_rate(monthly, current, 12),
+            "monthOverMonth": _index_rate(monthly, current, 1),
+            "previousDate": previous[1] if previous else None,
+            "previousYearOverYear": _index_rate(monthly, current - 1, 12),
+            "previousMonthOverMonth": _index_rate(monthly, current - 1, 1),
+            "seasonalAdjustment": metadata.get("seasonalAdjustment"),
+        })
+
+    scope = (
+        "FRED 월별 지수의 전년 동월·전월 대비 변화율입니다. 각 지표의 최신 관측월은 "
+        "발표 일정에 따라 다를 수 있습니다. 전월비는 비연율이며 기준월이 비어 있으면 "
+        "해당 변화율을 표시할 수 없습니다. FRED의 최신 개정값을 사용합니다."
+    )
+    if errors:
+        scope += " 조회 불가: " + ", ".join(errors) + "."
+    return {
+        "status": "ready" if latest else "source_unavailable" if errors else "no_data",
+        "title": "월별 물가 지수 변화율",
+        "unit": "%",
+        "fieldUnits": dict.fromkeys(codes, "%"),
+        "asOf": _month_start(last).isoformat()[:7] if last is not None else None,
+        "rows": [year_rows[month] for month in sorted(year_rows)],
+        "changes": [month_rows[month] for month in sorted(month_rows)],
+        "latest": latest,
+        "sources": sources,
+        "errors": errors,
+        "scopeNote": scope,
+    }
+
+
 @tool
 async def compare_monthly_series(
     series_ids: Annotated[list[SeriesId], Field(min_length=1, max_length=3)],
     months: Annotated[int, Field(ge=2, le=60)] = 24,
     aggregation: Literal["mean", "last"] = "mean",
-    transform: Literal["levels", "index_100", "year_over_year"] = "levels",
+    transform: Literal["levels", "index_100", "year_over_year", "month_over_month"] = "levels",
 ) -> dict:
     """Build chart-ready rows for a requested monthly trend or comparison of FRED IDs.
     Align common completed calendar months. Choose mean of available observations or
     last observation per month. Use index_100 for different-unit series starting at 100,
-    or year_over_year for rates computed against the same month a year earlier.
+    year_over_year for rates against the same month a year earlier, or
+    month_over_month for rates against the preceding calendar month.
     Use US_NET_LIQUIDITY for WALCL less TGA and ON RRP, observed weekly.
     The changes dataset records last source dates and counts in each month.
     """
@@ -99,7 +224,7 @@ async def compare_monthly_series(
     start = _month_start(
         _month(end.isoformat())
         - months
-        - (12 if transform == "year_over_year" else 0)
+        - RATE_LAGS.get(transform, 0)
         - 2
     )
     proxy = "US_NET_LIQUIDITY"
@@ -133,7 +258,7 @@ async def compare_monthly_series(
         {"id": code, "url": f"{FRED_HOST}/series/{code}"} for code in source_codes
     ]
     adjustments = {}
-    if len(codes) > 1 and transform == "year_over_year":
+    if len(codes) > 1 and transform in RATE_LAGS:
         metadata = await asyncio.gather(*(asyncio.to_thread(resolve_series, code) for code in codes if code != proxy))
         adjustments = {code: item["seasonalAdjustment"]
                        for code, item in zip((c for c in codes if c != proxy), metadata)
@@ -161,7 +286,7 @@ async def compare_monthly_series(
     )
     if transform != "levels":
         units = dict.fromkeys(
-            codes, "%" if transform == "year_over_year" else "기준월=100"
+            codes, "%" if transform in RATE_LAGS else "기준월=100"
         )
     method = (
         "월 마지막 관측값" if aggregation == "last" else "월내 유효 관측값의 산술평균"
@@ -170,12 +295,13 @@ async def compare_monthly_series(
         "levels": "원 단위",
         "index_100": "첫 공통 월을 100으로 환산",
         "year_over_year": "전년 같은 달 대비 증감률",
+        "month_over_month": "직전 달 대비 증감률",
     }
     unit = next(iter(units.values())) if len(set(units.values())) == 1 else None
     comparisons = {}
     if len(codes) == 2 and rows:
         left, right = codes
-        if units[left] == units[right] and transform in ("index_100", "year_over_year"):
+        if units[left] == units[right] and transform != "levels":
             widest = max(rows, key=lambda row: abs(row[left] - row[right]))
             comparisons["largestAbsoluteGap"] = {
                 **widest,
@@ -188,7 +314,7 @@ async def compare_monthly_series(
                 left: round(row[left] - previous[left], 5),
                 right: round(row[right] - previous[right], 5),
             }
-            for previous, row in zip(rows, rows[1:])
+            for previous, row in pairwise(rows)
             if _month(row["date"]) - _month(previous["date"]) == 1
             and (row[left] - previous[left]) * (row[right] - previous[right]) < 0
         ]

@@ -30,6 +30,7 @@ _SPECIALIST_ACTIVITY = {
     "compare_conditional_monthly_returns": "거시 조건별 월간 상대성과",
     "compare_liquidity_stocks": "유동성 잔액 공통 기간 비교",
     "compare_monthly_series": "월별 시계열 공통기간 비교",
+    "calculate_monthly_index_changes": "월별 물가지수 전년·전월 대비 변화",
     "analyze_monthly_threshold": "월별 기준선과 전월 방향 분석",
     "compare_market_strength": "종목 간 상대강도",
     "read_series_window": "시계열 관측 기간과 기준선 교차",
@@ -66,6 +67,30 @@ supported alternative matches its definition. Name any material gap instead of s
 substituting a related metric.
 
 When the question calls for these analyses, use this evidence guidance:
+- US inflation: for headline and core CPI and PCE, call calculate_monthly_index_changes
+  with the requested series, commonly CPIAUCSL, CPILFESL, PCEPI and PCEPILFE. One call gives
+  chart-ready YoY and MoM rates and each series' latest month. Do not assume CPI and PCE
+  have released the same observation month. Compare values from a common month where possible.
+  Use the requested lookback. For a broad monitor with no specified horizon, use 36 months.
+  For CPI or PCE subcomponents use verified price indexes, not expenditure weights or
+  chained-dollar measures. The change in a component does not measure its contribution.
+  Use the same tool for verified monthly price indexes upstream and downstream of a cost
+  shock, such as PPI, import prices and consumer goods prices. Plot daily or monthly
+  oil/gas prices and survey diffusion indexes separately in their original units. Use
+  compare_monthly_series for matched windows when the question asks for such a comparison.
+  Trace energy/input cost, producer or business pricing, consumer goods, and then wages
+  and services when the question asks about transmission. Look for sequences with dates
+  and any stages that diverge. Describe lead/lag as a descriptive observation, not a
+  causal estimate. Without an identification strategy, report timing, sign and the observed
+  magnitude of each series, and explicitly say the share of the shock passed through cannot
+  be estimated here. Avoid claiming a large or small share was transmitted. Keep weekly claims and quarterly wage indexes at their native frequency.
+  Use published percent rates as levels; never compute YoY or MoM a second time.
+  Separate breakevens and other expectations from realized inflation or an exceedance
+  probability. A probability needs its own verified horizon, cutoff and source.
+  Distinguish observation month, retrieval date, and official release date. Show a
+  consensus, surprise or next release date only if a separate verified source supports
+  it. Identify requested coverage that cannot be verified; never infer it from FRED's
+  observation timestamp or reuse an earlier calendar date as an upcoming release.
 - Global liquidity: separate Fed balance-sheet liquidity and signed components, global
   money or central-bank balances, funding and financial conditions, market comparisons,
   and offshore USD credit. For requested 4- and 13-week comparisons use matching weekly
@@ -110,8 +135,9 @@ definitions. For SEC figures always distinguish the calendar period end and the 
 Use a fiscal year only when the filing reports it in fiscalYear; never infer it from periodEnd
 or filing date. When the fiscal year is missing, cite the exact period end and filing type instead.
 A cached SEC snapshot establishes the latest filing available in this service; do not call it the latest public filing unless checked against the issuer filing index. Distinguish percentage-point changes from relative percent changes, and report
-material unavailable coverage. For FRED year-over-year comparisons, call
-calculate_series_changes with year_over_year=true. Verify that the latest and baseline
+material unavailable coverage. For the latest year-over-year change in a FRED series not
+covered by an aligned monthly tool, call calculate_series_changes with year_over_year=true.
+Verify that the latest and baseline
 observations match the same calendar period one year apart. A nearby date returned by a
 tolerance is only approximate. Do not label it year-over-year or reuse its difference
 for another baseline. Do not invent data, calculations, causal claims, investment advice,
@@ -298,7 +324,10 @@ class _ResearchTools(AgentMiddleware):
         if (
             not isinstance(evidence, dict)
             or evidence.get("status") != "ready"
-            or not evidence.get("rows")
+            or not (
+                evidence.get("rows")
+                or (name == "calculate_monthly_index_changes" and evidence.get("changes"))
+            )
         ):
             return result
         self.has_evidence = True
@@ -342,7 +371,7 @@ async def research_brief(
     """Return a grounded brief and the successful specialist observations for presentation."""
     from .conditional_returns import compare_conditional_monthly_returns
     from .liquidity_comparison import compare_liquidity_stocks
-    from .monthly_comparison import compare_monthly_series
+    from .monthly_comparison import calculate_monthly_index_changes, compare_monthly_series
     from .monthly_phase import analyze_monthly_threshold
     from .qualitative_sources import read_qualitative_references
     from .research_metrics import RESEARCH_METRIC_TOOLS, volume_profile_tool
@@ -431,6 +460,7 @@ async def research_brief(
         compare_conditional_monthly_returns,
         compare_liquidity_stocks,
         compare_monthly_series,
+        calculate_monthly_index_changes,
         analyze_monthly_threshold,
         *RESEARCH_METRIC_TOOLS,
         *source_tools,

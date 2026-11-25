@@ -74,8 +74,9 @@ from .program import (
 from .checklist_panel import monthly_checklist
 from .deep_research import research_brief
 from .research_response import ChatState, fresh_observations_requested, research_lead, source_refresh_summary
+from .index_change_panel import index_change_panel
 from .kospi_mdd import kospi_ranking_panel
-from .plan_views import reconcile_views, sec_metric_view
+from .plan_views import monthly_index_views, reconcile_views, sec_metric_view
 from .price_evidence import price_evidence_view
 from .sec_fiscal_views import fiscal_view, requested_fiscal_view
 from .relationship_panel import relationship_panel
@@ -403,6 +404,19 @@ comparison of drivers and risks, and their implications, when relevant to the to
 qualitative information from observations. Do not invent market sizes. Use numerical examples
 only when the user requests a clearly labeled hypothetical illustration.
 Use FRED catalog metadata to pick relevant series by meaning, geography, frequency and unit.
+For monthly price indexes researched with calculate_monthly_index_changes, use one observation
+panel per comparison, with dataset=rows (changes if the user wants MoM first), category=date
+and plot=line. It already shows each
+series' own latest month, source links, historical trend and a shared YoY/MoM selector. Omit
+separate raw panels or toggles for those same series. Use only verified observations.
+For a broad US inflation question, group observations by the comparison the user needs:
+headline/core results, selected CPI and PCE categories, and relevant expectations. If asked
+about cost transmission, order evidence from inputs to producer pricing to consumer prices
+and then wages/services. Keep differing units, frequencies and survey baselines clear.
+Do not present a calculated rate as a release surprise or a component's change as a
+contribution. Do not plan a consensus, future release calendar or numeric benchmark that
+requires evidence unavailable to the research agent. When interpreting Federal Reserve policy,
+the 2 percent longer-run target refers to PCE inflation; a line on CPI is only a reference.
 Prefer an existing aligned monthly observation for a multi-series comparison on a common period. Preserve its supplied transformation, dates and units. Use a typed fred panel per distinct series for independent raw values. Use fred_display chart for a requested trend chart,
 table for exact observations, or chart_and_table for a dashboard trend with source detail.
 For a SEC fiscal analysis, choose a sec panel per company and set fiscal_view to
@@ -522,6 +536,7 @@ async def _plan_turn(model, normalized: dict, observations=None) -> Plan:
         first = Plan.model_validate(await planner.ainvoke(messages))
         if observations:
             first.panels = reconcile_views(normalized["question"], first.panels, observations)
+            first = monthly_index_views(first, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
         issues = _view_errors(first, observations or {})
         if not issues:
             return first
@@ -539,6 +554,7 @@ async def _plan_turn(model, normalized: dict, observations=None) -> Plan:
         repaired = Plan.model_validate(await planner.ainvoke(messages))
         if observations:
             repaired.panels = reconcile_views(normalized["question"], repaired.panels, observations)
+            repaired = monthly_index_views(repaired, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
         if not _view_errors(repaired, observations or {}):
             return repaired
     except (OutputParserException, ValidationError):
@@ -559,8 +575,12 @@ async def _plan_turn(model, normalized: dict, observations=None) -> Plan:
                                 plot="table", category=category, value_fields=[k for k in fields if k != category]))
         if len(panels) >= 4:
             break
-    if panels:
-        return Plan(panels=panels, synthesize_evidence=True)
+    fallback = monthly_index_views(
+        Plan(panels=panels, synthesize_evidence=True), observations or {}, PanelPlan,
+        new_canvas=normalized.get("newCanvas"),
+    )
+    if fallback.panels:
+        return fallback
     return Plan(answer=normalized.get("researchBrief", "")[:1400] or "조회한 자료로 표시할 항목을 확인하지 못했습니다.")
 
 
@@ -1474,7 +1494,10 @@ def build_research_canvas_agent(
                     observed = observations.get(panel.observation_id, {})
                     payload = observed.get("payload", {})
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if ranking:
+                    if observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
+                        lines.extend(index_change_panel(name, payload, panel.dataset))
+                        content = f"{name}_index_changes"
+                    elif ranking:
                         lines.extend(ranking)
                         content = f"{name}_kospi_ranking"
                     else:

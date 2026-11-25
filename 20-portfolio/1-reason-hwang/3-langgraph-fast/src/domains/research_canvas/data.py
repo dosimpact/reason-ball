@@ -29,6 +29,19 @@ class ResearchCanvasDataError(Exception):
 
 SEC_FILE = "https://www.sec.gov/files/company_tickers.json"
 FRED_HOST = "https://fred.stlouisfed.org"
+FRED_MONTHLY_PRICE_INDEXES = {
+    "CPIAUCSL": ("US headline CPI", "Index 1982–1984 = 100"),
+    "CPILFESL": ("US core CPI excluding food and energy", "Index 1982–1984 = 100"),
+    "PCEPI": ("US headline PCE price index", "Index 2017 = 100"),
+    "PCEPILFE": ("US core PCE price index excluding food and energy", "Index 2017 = 100"),
+    "PPIFIS": ("US final-demand PPI", "Index November 2009 = 100"),
+    "CUSR0000SAH1": ("US CPI shelter", "Index 1982–1984 = 100"),
+    "CPIUFDSL": ("US CPI food", "Index 1982–1984 = 100"),
+    "CPITRNSL": ("US CPI transportation", "Index 1982–1984 = 100"),
+    "DDURRG3M086SBEA": ("US PCE durable goods price index", "Index 2017 = 100"),
+    "DNDGRG3M086SBEA": ("US PCE nondurable goods price index", "Index 2017 = 100"),
+    "DSERRG3M086SBEA": ("US PCE services price index", "Index 2017 = 100"),
+}
 FRED_CATALOG = {
     "WALCL": "US Federal Reserve total assets; weekly Wednesday; USD millions",
     "WDTGAL": "US Treasury General Account at the Fed; weekly Wednesday; USD millions",
@@ -39,7 +52,28 @@ FRED_CATALOG = {
     "FEDFUNDS": "US effective federal funds rate; monthly; percent",
     "DGS10": "US ten-year Treasury yield; daily; percent",
     "UNRATE": "US unemployment rate; monthly; percent",
-    "CPIAUCSL": "US consumer prices; monthly; index",
+    **{
+        code: f"{label}; monthly; index; seasonally adjusted"
+        for code, (label, _) in FRED_MONTHLY_PRICE_INDEXES.items()
+    },
+    "STLPPM": (
+        "St. Louis Fed Price Pressures Measure, probability PCE inflation exceeds "
+        "2.5% over the next 12 months; monthly; probability (0–1); not seasonally adjusted"
+    ),
+    "PPCDFSA066MSFRBPHI": (
+        "Philadelphia Fed manufacturing survey current prices paid; monthly; "
+        "zero-centered diffusion index (percent reporting increases minus decreases); seasonally adjusted"
+    ),
+    "PRCDFSA066MSFRBPHI": (
+        "Philadelphia Fed manufacturing survey current prices received; monthly; "
+        "zero-centered diffusion index (percent reporting increases minus decreases); seasonally adjusted"
+    ),
+    "STICKCPIM159SFRBATL": (
+        "Atlanta Fed sticky-price CPI inflation; monthly; percent change from year ago; seasonally adjusted"
+    ),
+    "PCETRIM12M159SFRBDAL": (
+        "Dallas Fed trimmed mean PCE inflation; monthly; percent change from year ago; seasonally adjusted"
+    ),
     "GDP": "US nominal GDP; quarterly; USD billions",
     "GDPC1": "US real GDP; quarterly; chained 2017 USD billions",
     "ECBASSETSW": "Eurosystem total assets; weekly; EUR millions",
@@ -59,7 +93,12 @@ FRED_UNITS = {
     "FEDFUNDS": "Percent",
     "DGS10": "Percent",
     "UNRATE": "Percent",
-    "CPIAUCSL": "Index 1982–1984 = 100",
+    **{code: unit for code, (_, unit) in FRED_MONTHLY_PRICE_INDEXES.items()},
+    "STLPPM": "Probability (0–1)",
+    "PPCDFSA066MSFRBPHI": "Diffusion index",
+    "PRCDFSA066MSFRBPHI": "Diffusion index",
+    "STICKCPIM159SFRBATL": "Percent change from year ago",
+    "PCETRIM12M159SFRBDAL": "Percent change from year ago",
     "GDP": "Billions of Dollars",
     "GDPC1": "Billions of Chained 2017 Dollars",
 }

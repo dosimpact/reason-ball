@@ -8,6 +8,52 @@ _TOP = re.compile(r"(?:상위|최대|top)\s*(\d{1,3})|(?:큰|컸던|컸던 순�
 _SHARE = re.compile(r"비중|구성비|점유율|share of|weight(?:s|ing)?\b|concentration", re.I)
 
 
+def monthly_index_views(plan, observations, make_panel, *, new_canvas):
+    """Bind each researched index-rate comparison to one panel with the shared control."""
+    if not (new_canvas or plan.add_to_canvas or plan.inline) or plan.edit_selected:
+        return plan
+
+    ready = {
+        key: item["payload"] for key, item in observations.items()
+        if item["tool"] == "calculate_monthly_index_changes"
+        and (item["payload"].get("rows") or item["payload"].get("changes"))
+    }
+    if not ready:
+        return plan
+
+    selected = set()
+    panels = []
+    for panel in plan.panels:
+        if panel.type != "observation" or panel.observation_id not in ready:
+            panels.append(panel)
+        elif panel.observation_id not in selected:
+            selected.add(panel.observation_id)
+            payload = ready[panel.observation_id]
+            dataset = panel.dataset
+            if dataset not in ("rows", "changes") or not payload.get(dataset):
+                dataset = "rows" if payload.get("rows") else "changes"
+            # A panel's title remains visible while the user switches the displayed rate.
+            sources = [source["id"] for source in payload.get("sources", []) if source.get("id")]
+            title = " · ".join(sources) or payload.get("title") or "월별 물가 변화율"
+            panels.append(panel.model_copy(update={
+                "title": title[:160], "dataset": dataset, "category": "date", "value_fields": [], "plot": "line",
+            }))
+
+    # Keep the planner's panel budget, with at least one verified index panel.
+    slots = max(0 if selected else 1, 12 - len(panels))
+    missing = [
+        make_panel(
+            type="observation",
+            title=(" · ".join(source["id"] for source in payload.get("sources", []) if source.get("id"))
+                   or payload.get("title") or "월별 물가 변화율")[:160],
+            observation_id=key, dataset="rows" if payload.get("rows") else "changes",
+            plot="line", category="date",
+        )
+        for key, payload in ready.items() if key not in selected
+    ][:slots]
+    return plan.model_copy(update={"panels": [*panels[:12 - len(missing)], *missing]})
+
+
 def _shared_comparison(question, panels, observations):
     switch_requested = re.search(r"전환|바꿔|바꾸|switch|selector|드롭다운", question, re.I)
     if not switch_requested and not any(p.type == "comparison" for p in panels):
