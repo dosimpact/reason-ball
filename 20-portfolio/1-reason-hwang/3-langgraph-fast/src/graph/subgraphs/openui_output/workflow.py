@@ -28,10 +28,11 @@ def _host_quote_errors(program: str) -> list[str]:
     return ["Do not generate Quote components: the host renders verified original quotations. Use ordinary prose."] if re.search(r"\bQuote\s*\(", tokens) else []
 
 
-async def validate_program(program: str) -> list[str]:
+async def validate_program(program: str, *, research_canvas: bool = False) -> list[str]:
     url = os.getenv("SEC_CHAT_UI_VALIDATOR_URL", "http://127.0.0.1:2800/api/sec-ui/validate")
     async with httpx.AsyncClient(timeout=30) as client:
-        response = await client.post(url, json={"program": program})
+        payload = {"program": program, "researchCanvas": True} if research_canvas else {"program": program}
+        response = await client.post(url, json=payload)
         response.raise_for_status()
         result = response.json()
     return [] if result["valid"] else result["errors"]

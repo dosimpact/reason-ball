@@ -1,4 +1,5 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
+import { MAX_RESEARCH_CANVAS_BLOCKS, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import type { Block, Snapshot } from "./research-canvas";
 
 export type CanvasDropPosition = "before" | "after" | "inside";
@@ -114,13 +115,20 @@ function locations(statements: Map<string, string>) {
         if (!boundary && !childSlots(statements.get(name) ?? "").length) continue;
         if (seen.has(name)) throw new Error("편집할 선언은 캔버스에서 한 번만 참조할 수 있습니다.");
         seen.add(name);
-        if (boundary) result.push({ declaration: name, parent, owner, slot: index, component });
+        if (boundary) {
+          if (result.length === MAX_RESEARCH_CANVAS_BLOCKS) throw new Error(RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE);
+          result.push({ declaration: name, parent, owner, slot: index, component });
+        }
         walk(name, boundary ? name : parent);
       }
     }
   }
   walk("root");
   return result;
+}
+
+export function validateCanvasBlockStructure(program: string): void {
+  locations(canvasStatements(program));
 }
 
 function programForDeclaration(statements: Map<string, string>, declaration: string): string {
@@ -174,7 +182,6 @@ export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata
     delete block.state;
     return block;
   });
-  if (blocks.length > 24) throw new Error("캔버스에는 블록을 24개까지 배치할 수 있습니다.");
   return { ...snapshot, program: serialize(statements), blocks };
 }
 

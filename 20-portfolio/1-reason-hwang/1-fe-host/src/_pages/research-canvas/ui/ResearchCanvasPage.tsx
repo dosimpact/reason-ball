@@ -12,6 +12,8 @@ import { readCanvases, readOwners, writeCanvases, writeOwners } from "../model/s
 import { canNestCanvasBlock, canvasInitialState, canvasStatements, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { indexInlineProgram, mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
+import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
+import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
@@ -38,7 +40,7 @@ type View = "canvas" | "library" | "published";
 function queryTicker(block: Block, ticker: string) {
   return block.linked !== false && block.query?.type !== "fred" ? ticker : "";
 }
-type Execution = { turnId: string; controller: AbortController; client: Client; thread?: string; run?: string; preview?: { baseline: Snapshot; snapshot: Snapshot } };
+type Execution = { turnId: string; activities: CanvasActivity[]; controller: AbortController; client: Client; thread?: string; run?: string; preview?: { baseline: Snapshot; snapshot: Snapshot } };
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "리서치 캔버스 요청에 실패했습니다.";
@@ -57,7 +59,7 @@ export function ResearchCanvasPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [askSelected, setAskSelected] = useState(false);
   const chatLog = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState("");
+  const [activity, setActivity] = useState<{ turnId: string; initialStatus: string; items: CanvasActivity[]; latest?: CanvasActivity }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const execution = useRef<Execution | null>(null);
@@ -99,7 +101,7 @@ export function ResearchCanvasPage() {
 
   useEffect(() => {
     if (chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight;
-  }, [canvas?.conversation, status, view]);
+  }, [canvas?.conversation, activity, view]);
 
   useEffect(() => {
     if (!tickerInput.trim() || busy) { setSymbols([]); return; }
@@ -129,7 +131,7 @@ export function ResearchCanvasPage() {
     setAskSelected(false);
     setTickerInput("");
     setError("");
-    setStatus("");
+    setActivity(undefined);
     setShareForm(false);
     setShareLink("");
     setNativeData({});
@@ -281,10 +283,11 @@ export function ResearchCanvasPage() {
       id: turnId, question: text, status: "pending", selectedBlocks,
     }] };
     persist(current);
-    const active: Execution = { turnId, controller: new AbortController(), client: researchCanvasClient(), thread: current.threadId };
+    const active: Execution = { turnId, activities: [], controller: new AbortController(), client: researchCanvasClient(), thread: current.threadId };
     execution.current = active;
     setBusy(true);
-    setStatus(editing ? "선택한 블록을 편집하고 있습니다…" : "리서치 캔버스 에이전트가 분석하고 있습니다…");
+    const initialStatus = editing ? "선택한 블록을 편집하고 있습니다…" : "실행을 준비하고 있습니다…";
+    setActivity({ turnId, initialStatus, items: active.activities });
     setError("");
     setPrompt("");
     let staged: Snapshot | undefined;
@@ -298,7 +301,12 @@ export function ResearchCanvasPage() {
         quote, canvas: canvasContext, history, program: before.blocks.length ? before.program : undefined, state,
         selectedIds: blockIds.length ? blockIds : undefined, contextMode: answering ? "answer" : "auto",
         signal: active.controller.signal,
-        onStatus: message => { if (execution.current === active) setStatus(message); }, onRun: run => { active.run = run; },
+        onActivity: event => {
+          if (execution.current !== active) return;
+          active.activities = recordCanvasActivity(active.activities, event);
+          setActivity({ turnId, initialStatus, items: active.activities, latest: event });
+        },
+        onRun: run => { active.run = run; },
         onPatch: patchEvent => {
           if (active.controller.signal.aborted || answering) return;
           const declarations = canvasStatements(patchEvent.program);
@@ -321,19 +329,18 @@ export function ResearchCanvasPage() {
       }
 
       updateTurn(turnId, {
-        status: "complete", answerProgram,
+        status: "complete", answerProgram, activities: active.activities,
         answer: result.answer || (editing ? "선택한 블록을 수정했습니다." : staged ? "캔버스에 분석 블록을 추가했습니다." : "답변이 비어 있습니다."),
       });
-      setStatus("");
     } catch (failure) {
       if (!active.controller.signal.aborted) {
-        updateTurn(turnId, { status: "failed", error: errorMessage(failure) });
+        updateTurn(turnId, { status: "failed", error: errorMessage(failure), activities: active.activities });
         setPrompt(text);
       }
-      if (!active.controller.signal.aborted) setStatus("");
     } finally {
       if (execution.current === active) {
         execution.current = null;
+        setActivity(undefined);
         setProgress(undefined);
         setBusy(false);
       }
@@ -349,8 +356,8 @@ export function ResearchCanvasPage() {
     if (active.thread && active.run) void active.client.runs.cancel(active.thread, active.run).catch(() => {});
     setProgress(undefined);
     setBusy(false);
-    updateTurn(active.turnId, { status: "cancelled" });
-    setStatus("");
+    updateTurn(active.turnId, { status: "cancelled", activities: active.activities });
+    setActivity(undefined);
   }
 
   function openShare(item: Published) {
@@ -534,12 +541,15 @@ export function ResearchCanvasPage() {
               </ul>}
               <p><span className="sr-only">질문 </span>{turn.question}</p>
             </div>
+            {activity && activity.turnId === turn.id && turn.status === "pending"
+              ? <ResearchCanvasActivity activities={activity.items} initialStatus={activity.initialStatus} latest={activity.latest} />
+              : turn.activities?.length ? <ResearchCanvasActivity activities={turn.activities} /> : null}
             {turn.answer && !turn.answerProgram && <p className="research-canvas-chat-answer"><span className="sr-only">답변 </span>{turn.answer}</p>}
             {turn.answerProgram && <ResearchCanvasInlineAnswer program={turn.answerProgram} answer={turn.answer} state={turn.answerState} busy={busy}
               destination={parent?.title} onMessage={message => void handleRun(message)}
               onState={state => { if (turn.id && !execution.current) updateTurn(turn.id, { answerState: state }); }}
               onPin={(inline, id, state) => edit(current => pinInlineBlock(snapshotResearchCanvas(current), inline, id, state, parent?.id))} />}
-            {turn.status === "pending" && <p role="status" className="research-canvas-chat-status">{busy ? status || "분석 중…" : "실행 결과를 받지 못했습니다."}</p>}
+            {turn.status === "pending" && (!activity || activity.turnId !== turn.id) && <p role="status" className="research-canvas-chat-status">실행 결과를 받지 못했습니다.</p>}
             {turn.error && <p role="alert" className="research-canvas-chat-status research-canvas-error">{turn.error}</p>}
             {turn.status === "cancelled" && <p className="research-canvas-chat-status">실행을 취소했습니다.</p>}
           </div>) : <div className="research-canvas-chat-empty">

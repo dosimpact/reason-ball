@@ -1,5 +1,36 @@
 import { expect, test } from "@playwright/test";
 
+test("reopens a full Research Canvas and excludes an oversized saved snapshot", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("research-canvas-v1")) return;
+    const canvases = [25, 100, 101].map(count => {
+      const names = Array.from({ length: count }, (_, index) => `panel_${index}`);
+      const program = [
+        `root = Col([${names.join(", ")}])`,
+        ...names.map(name => `${name} = Card([Text("${name} ${"sample ".repeat(100)}")])`),
+      ].join("\n");
+      return {
+        id: `cap-${count}`, title: `Panels ${count}`, ticker: "", program, conversation: [],
+        blocks: names.map((declaration, index) => ({
+          id: declaration, title: declaration, declaration, pinned: false,
+          layout: { x: 0, y: index * 10, w: 24, h: 10 },
+        })),
+      };
+    });
+    localStorage.setItem("research-canvas-v1", JSON.stringify(canvases));
+  });
+
+  await page.goto("/research-canvas?id=cap-25");
+  const blocks = page.locator("[data-canvas-block]");
+  await expect(blocks).toHaveCount(25);
+  const saved = page.getByLabel("저장된 캔버스");
+  await expect(saved.getByRole("option", { name: "Panels 101", exact: true })).toHaveCount(0);
+  await saved.selectOption("cap-100");
+  await expect(blocks).toHaveCount(100);
+  await page.reload();
+  await expect(blocks).toHaveCount(100);
+});
+
 test("anonymous Research Canvas publishing, independent import and revocation", async ({
   page,
   browser,

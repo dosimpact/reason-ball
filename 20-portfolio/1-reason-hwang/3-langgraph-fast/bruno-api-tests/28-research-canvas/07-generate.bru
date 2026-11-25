@@ -15,6 +15,27 @@ assert {
   res.status: eq 200
 }
 tests {
+  test("RESEARCH-CANVAS-ACTIVITY-001 streams public stages and paired data calls", function() {
+    const events = res.getBody().split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+    const status = events.filter(event => event.type === "status" && event.message && !event.activity);
+    expect(status.length).to.be.at.least(2);
+    const activity = events.filter(event => event.type === "status" && event.activity).map(event => event.activity);
+    const started = activity.filter(item => item.status === "running");
+    expect(started.map(item => item.name)).to.have.members([
+      "SEC 공시 조회 (NVDA)",
+      "Yahoo Finance 가격 조회 (NVDA)",
+    ]);
+    expect(new Set(started.map(item => item.id)).size).to.equal(2);
+    expect(activity.length).to.equal(4);
+    started.forEach(item => {
+      const phases = activity.filter(event => event.id === item.id);
+      expect(phases.map(event => event.status)).to.deep.equal(["running", "success"]);
+      phases.forEach(event => {
+        expect(event).to.have.all.keys("id", "name", "status");
+        expect(event.name).to.equal(item.name);
+      });
+    });
+  });
   test("the overview streams named business and sourced chart declarations into one root", function() {
     const output = res.getBody();
     expect(output).not.to.include("event: error");

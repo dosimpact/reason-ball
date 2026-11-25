@@ -4,7 +4,9 @@ import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
 import { researchCanvasSnapshot, type Draft, type Query, type Snapshot } from "../model/research-canvas";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
-import { researchCanvasPatchBlock, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
+import { MAX_RESEARCH_CANVAS_BLOCKS, researchCanvasPatchBlock, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
+
+import { canvasStatusEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
 
 const runtime = "/api/fastapi-langgraph";
 const graphId = "research_canvas_agent";
@@ -23,12 +25,12 @@ export async function createThread(client: Client, signal?: AbortSignal) {
 }
 
 const patchEvent = z.object({
-  type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(24).optional(),
+  type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(MAX_RESEARCH_CANVAS_BLOCKS).optional(),
   selectedIds: z.array(z.string()).max(8).optional(),
 });
 export type CanvasPatch = z.infer<typeof patchEvent>;
 const researchCanvasEvent = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("status"), message: z.string() }),
+  canvasStatusEvent.extend({ activity: canvasToolEvent.omit({ type: true }).optional() }),
   patchEvent,
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
@@ -39,11 +41,11 @@ type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: s
 type ChatEntry = { role: "user" | "assistant"; text: string };
 
 export async function runResearchCanvas({
-  client, threadId, question, ticker, quote, canvas, program, state, selectedIds, history, contextMode, signal, onStatus, onRun, onPatch,
+  client, threadId, question, ticker, quote, canvas, program, state, selectedIds, history, contextMode, signal, onActivity, onRun, onPatch,
 }: {
   client: Client; threadId: string; question: string; ticker: string; program?: string; state?: Record<string, string | number | boolean | null>;
   canvas?: CanvasContext[]; selectedIds?: string[]; history?: ChatEntry[]; contextMode?: "auto" | "answer";
-  quote?: { id: string; text: string }; signal: AbortSignal; onStatus: (status: string) => void; onRun: (run: string) => void;
+  quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
   onPatch: (patch: CanvasPatch) => void;
 }) {
   let answer: string | undefined;
@@ -63,7 +65,9 @@ export async function runResearchCanvas({
     }
     if (event.event !== "custom") continue;
     const message = researchCanvasEvent.parse(event.data);
-    if (message.type === "status") onStatus(message.message);
+    if (message.type === "status") {
+      onActivity(message.activity ? { type: "tool", ...message.activity } : { type: "status", message: message.message });
+    }
     if (message.type === "patch") onPatch(message);
     if (message.type === "answer") {
       answer = message.message;

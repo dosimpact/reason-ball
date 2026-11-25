@@ -60,6 +60,11 @@ function installFixture(page: Page) {
       const events: [string, unknown][] = [
         ["metadata", { run_id: `research-canvas-fixture-${runs.length}` }],
         ["custom", { type: "status", message: "공시를 확인했습니다." }],
+        ...(request.input.question === question ? [
+          ["custom", { type: "status", message: "공시 조회 중", activity: { id: "sec", name: "SEC 공시 조회", status: "running" } }],
+          ["custom", { type: "status", message: "공시 조회 완료", activity: { id: "sec", name: "SEC 공시 조회", status: "success" } }],
+          ["custom", { type: "status", message: "가격 조회 실패", activity: { id: "price", name: "가격 조회", status: "error" } }],
+        ] as [string, unknown][] : []),
         ...((editing || request.input.question === question) ? [["custom", patch] as [string, unknown]] : []),
         ...(request.input.question === selectedQuestion ? [["custom", {
           type: "answer", message: answer, program: [
@@ -122,7 +127,9 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   await page.getByRole("textbox", { name: "선택한 블록 2개 수정" }).fill(editQuestion);
   await page.getByRole("button", { name: "선택 블록 수정" }).click();
   try {
-    await expect(page.getByText("선택한 블록을 편집하고 있습니다…")).toBeVisible();
+    const pending = page.getByText("선택한 블록을 편집하고 있습니다…");
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveClass(/toggle-label--shimmer/);
     await expect(first).toBeDisabled();
     await expect(page.getByRole("button", { name: "되돌리기", exact: true })).toBeDisabled();
     await expect(page.getByLabel("연결 종목")).toBeDisabled();
@@ -166,6 +173,14 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(page.getByText("NVDA 매출", { exact: true })).toHaveCount(2);
   await expect(edited).toHaveCount(2);
+  const firstTurn = page.getByRole("log").locator(".research-canvas-chat-turn").filter({ hasText: question });
+  const activity = firstTurn.getByRole("button", { name: "실행 활동", exact: true });
+  await expect(activity).toHaveAttribute("aria-expanded", "false");
+  await activity.click();
+  const steps = firstTurn.getByRole("list", { name: "실행 단계" });
+  await expect(steps.getByRole("listitem")).toHaveCount(3);
+  await expect(steps.getByRole("listitem").filter({ hasText: "SEC 공시 조회" })).toHaveText("SEC 공시 조회 완료");
+  await expect(steps.getByRole("listitem").filter({ hasText: "가격 조회" })).toHaveText("가격 조회 실패");
 });
 
 test("saved Research Canvas keeps the Canvas on the left and its conversation and composer on the right", async ({ page }) => {

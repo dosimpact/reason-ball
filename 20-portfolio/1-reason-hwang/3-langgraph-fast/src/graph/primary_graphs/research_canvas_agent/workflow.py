@@ -73,10 +73,17 @@ from .program import (
 from .workbooks import STARTERS, Workbook, workbook_stages
 
 logger = logging.getLogger(__name__)
+MAX_CANVAS_BLOCKS = 100
+MAX_CANVAS_PROGRAM_LENGTH = 256_000
+BLOCK_LIMIT_MESSAGE = f"캔버스에는 블록을 {MAX_CANVAS_BLOCKS}개까지 배치할 수 있습니다."
 
 Symbol = Annotated[str, Field(pattern=r"^[A-Za-z0-9.^=_\-]{1,40}$")]
 Series = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{1,80}$")]
 BlockId = Annotated[str, Field(pattern=r"^[A-Za-z0-9:_\-]{1,120}$")]
+
+
+class CanvasBlockLimitError(ValueError):
+    pass
 
 
 class PriceQuery(BaseModel):
@@ -148,13 +155,15 @@ class Request(BaseModel):
     supportsExtendedCharts: bool | None = None
     question: str = Field(min_length=1, max_length=4000)
     ticker: Symbol | None = None
-    program: str | None = Field(default=None, min_length=1, max_length=60000)
+    program: str | None = Field(
+        default=None, min_length=1, max_length=MAX_CANVAS_PROGRAM_LENGTH
+    )
     state: dict[str, str | int | float | bool | None] | None = Field(
         default=None, max_length=100
     )
     blocks: list[Block] | None = Field(default=None, min_length=1, max_length=8)
     quote: Quote | None = None
-    canvas: list[CanvasBlock] | None = Field(default=None, max_length=24)
+    canvas: list[CanvasBlock] | None = Field(default=None, max_length=MAX_CANVAS_BLOCKS)
     selectedIds: list[BlockId] | None = Field(default=None, max_length=24)
     contextMode: Literal["auto", "answer"] | None = None
     history: list[HistoryMessage] | None = Field(default=None, max_length=8)
@@ -169,6 +178,8 @@ class Request(BaseModel):
         ):
             raise ValueError("리서치 캔버스 질문과 서로 다른 블록 ID가 필요합니다.")
         known = set(canvas_ids) | set(ids)
+        if len(known) > MAX_CANVAS_BLOCKS:
+            raise ValueError(BLOCK_LIMIT_MESSAGE)
         if any(block_id not in known for block_id in selected):
             raise ValueError("선택한 블록이 현재 리서치 캔버스에 속하지 않습니다.")
         if self.quote is not None and self.quote.id not in known:
@@ -618,16 +629,42 @@ def build_research_canvas_agent(
     validator=None,
     reader: Callable[[ResearchCanvasQuery], Awaitable[dict]] = _data_reader,
 ):
-    check = validator or validate_program
+    async def check(program: str) -> list[str]:
+        if validator:
+            return await validator(program)
+        return await validate_program(program, research_canvas=True)
 
     async def execute(request: Request, writer):
         active_model = model or ModelSettings.from_env().build()
-        writer(
-            {
-                "type": "status",
-                "message": "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
-            }
-        )
+
+        def status(message: str) -> None:
+            writer({"type": "status", "message": message})
+
+        async def read_tool(name: str, operation: Callable[[], Awaitable[dict]]) -> dict:
+            call_id = uuid4().hex
+
+            def emit(phase: Literal["running", "success", "error"], message: str):
+                writer(
+                    {
+                        "type": "status",
+                        "message": f"{name} {message}",
+                        "activity": {"id": call_id, "name": name, "status": phase},
+                    }
+                )
+
+            emit("running", "중")
+            try:
+                result = await operation()
+            except Exception:
+                emit("error", "실패")
+                raise
+            if not result or "error" in result:
+                emit("error", "실패")
+            else:
+                emit("success", "완료")
+            return result
+
+        status("리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.")
         current = statements(request.program) if request.program else {}
         canvas = {block.id: block for block in request.canvas or []}
         context = {**{block.id: block for block in request.blocks or []}, **canvas}
@@ -643,8 +680,14 @@ def build_research_canvas_agent(
         async def read(query: ResearchCanvasQuery) -> dict:
             key = query.model_dump_json()
             if key not in read_cache:
+                if isinstance(query, PriceQuery):
+                    name = f"Yahoo Finance 가격 조회 ({query.ticker})"
+                elif isinstance(query, SecQuery):
+                    name = f"SEC 공시 조회 ({query.ticker})"
+                else:
+                    name = f"FRED 지표 조회 ({query.series})"
                 try:
-                    read_cache[key] = await reader(query)
+                    read_cache[key] = await read_tool(name, lambda: reader(query))
                 except (ResearchCanvasDataError, PriceProviderError) as error:
                     read_cache[key] = {"error": str(error)}
             return read_cache[key]
@@ -733,6 +776,7 @@ def build_research_canvas_agent(
                             "error": "조회 조건을 확인할 수 없습니다."
                         }
                 targets.append(target)
+            status("캔버스의 근거를 바탕으로 답변을 작성하고 있습니다.")
             response = await active_model.ainvoke(
                 [
                     SystemMessage(content=ANSWER_PROMPT),
@@ -768,6 +812,8 @@ def build_research_canvas_agent(
 
         async def validate(parts: dict[str, str]):
             errors = await check(render(parts))
+            if BLOCK_LIMIT_MESSAGE in errors:
+                raise CanvasBlockLimitError(BLOCK_LIMIT_MESSAGE)
             if errors:
                 logger.warning(
                     "Research Canvas OpenUI validation failed (%s errors)", len(errors)
@@ -796,6 +842,7 @@ def build_research_canvas_agent(
             patches.append(patch)
 
         async def edit_selected(selected_ids: list[str]) -> None:
+            status("선택한 블록의 수정안을 작성하고 있습니다.")
             names = {
                 canvas[block_id].statement
                 for block_id in selected_ids
@@ -862,13 +909,16 @@ def build_research_canvas_agent(
         elif request.contextMode == "answer" and (selected_ids or len(context) == 1):
             plan = Plan(explain_canvas=True)
         else:
+            status("질문을 해석하고 리서치 범위를 정하고 있습니다.")
             plan = await _plan_turn(active_model, normalized)
         if new_canvas and plan.workbook:
+            status("워크북의 패널을 구성하고 있습니다.")
             for children, lines in await workbook_stages(
                 plan.workbook,
                 request.question,
                 plan.workbook_ticker or request.ticker,
                 extended_charts=bool(request.supportsExtendedCharts),
+                read_tool=read_tool,
             ):
                 emit_patch(await stage(current, children, lines))
             answer = "캔버스를 구성했습니다. 블록을 선택해 근거를 묻거나 표시 내용을 수정할 수 있습니다."
@@ -884,6 +934,7 @@ def build_research_canvas_agent(
                 live_ticker if isinstance(live_ticker, str) else None
             )
             for panel in plan.panels:
+                status(f"{panel.title} 준비 중")
                 name = f"panel_{uuid4().hex[:10]}"
                 query = panel.query(default_ticker)
                 rsi_period = _explicit_rsi(query) if panel.type == "price" else None
@@ -898,13 +949,9 @@ def build_research_canvas_agent(
                     "title": panel.title,
                     **_source_metadata(snapshot),
                 }
-                writer({"type": "status", "message": f"{panel.title} 준비 중"})
                 if "error" in snapshot:
-                    writer(
-                        {
-                            "type": "status",
-                            "message": f"{panel.title}의 데이터는 조회 패널에서 다시 시도할 수 있습니다.",
-                        }
+                    status(
+                        f"{panel.title}의 데이터는 조회 패널에서 다시 시도할 수 있습니다."
                     )
                 lines = []
                 display = f"{name}_display"
@@ -1072,6 +1119,7 @@ def build_research_canvas_agent(
             await edit_selected(selected_ids)
             answer = answer or "선택한 블록을 수정했습니다."
         elif plan.overview_ticker and not (set(current) - {"root"}):
+            status("기업 소개와 재무·시장 데이터 패널을 준비하고 있습니다.")
             ticker = plan.overview_ticker.upper()
             sec_query = SecQuery(ticker=ticker)
             price_query = PriceQuery(ticker=ticker)
@@ -1137,6 +1185,8 @@ def build_research_canvas_agent(
             ) from None
         try:
             return await execute(request, get_stream_writer())
+        except CanvasBlockLimitError:
+            raise
         except Exception as error:  # noqa: BLE001
             logger.warning(
                 "Research Canvas generation failed: %s", type(error).__name__

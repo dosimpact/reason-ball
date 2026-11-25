@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasProgram, researchCanvasQuery } from "@/shared/lib/research-canvas-snapshot";
+import { canvasActivityEvent } from "./run-activity";
 export { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasQuery };
 
 export const researchCanvasDocument = researchCanvasSnapshot.safeExtend({
@@ -9,7 +10,7 @@ export const researchCanvasDocument = researchCanvasSnapshot.safeExtend({
     answerProgram: researchCanvasProgram.optional(), answerState: z.record(z.string(), z.unknown()).optional(),
     selectedBlocks: z.array(z.object({ id: z.string(), title: z.string() })).max(8).optional(),
     status: z.enum(["pending", "complete", "failed", "cancelled"]).optional(),
-    error: z.string().optional(),
+    error: z.string().optional(), activities: z.array(canvasActivityEvent).optional(),
   })),
 });
 export type ResearchCanvas = z.infer<typeof researchCanvasDocument>;

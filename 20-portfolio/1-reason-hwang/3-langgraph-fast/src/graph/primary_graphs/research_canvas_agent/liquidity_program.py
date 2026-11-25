@@ -12,7 +12,6 @@ from domains.research_canvas.liquidity import (
     Rows,
     align,
     change,
-    load_liquidity_sources,
     net_liquidity,
     observation_date,
     observation_value,
@@ -421,9 +420,3 @@ def liquidity_stages(
         _asset_layers(sources, through, extended_charts),
         _market(sources, through, extended_charts),
     ]
-
-
-async def global_liquidity(*, extended_charts: bool = True) -> list[Stage]:
-    today = date.today()
-    sources = await load_liquidity_sources(today)
-    return liquidity_stages(sources, today, extended_charts=extended_charts)

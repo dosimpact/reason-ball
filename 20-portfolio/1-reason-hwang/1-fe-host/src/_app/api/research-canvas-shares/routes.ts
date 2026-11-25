@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { validateCanvasBlockStructure } from "@/_pages/research-canvas";
 import { researchCanvasSnapshot } from "@/shared/lib/research-canvas-snapshot";
 import { browse, manage, publish, view } from "./store";
 
@@ -51,6 +52,13 @@ export async function create(request: Request) {
   const result = publication.safeParse(await body(request));
   if (!result.success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
   const { title, topic, listed, snapshot } = result.data;
+  if (snapshot.program !== undefined) {
+    try {
+      validateCanvasBlockStructure(snapshot.program);
+    } catch {
+      return response({ error: "Invalid Research Canvas snapshot" }, 400);
+    }
+  }
   return response(publish(title, topic, listed, snapshot), 201);
 }
 async function read(context: Context, imported: boolean) {

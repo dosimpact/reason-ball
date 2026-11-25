@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { blockEvidence, blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
 import { canvasStatements, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
@@ -12,6 +13,25 @@ const baseProgram = [
 ].join("\n");
 
 describe("Research Canvas incremental editing", () => {
+  it("merges up to 100 blocks and preserves the current snapshot when a patch would exceed the limit", () => {
+    const names = Array.from({ length: 101 }, (_, index) => `panel_${index}`);
+    const root = (count: number) => `root = Col([${names.slice(0, count).join(", ")}])`;
+    const panel = (name: string) => `${name} = Card([Text("${"sample ".repeat(100)}")])`;
+    const initial = indexInlineProgram([root(25), ...names.slice(0, 25).map(panel)].join("\n"));
+    expect(initial.blocks).toHaveLength(25);
+    const full = mergeCanvasPatch(initial, {
+      type: "patch",
+      program: [root(100), ...names.slice(25, 100).map(panel)].join("\n"),
+    }, []);
+    expect(full.blocks).toHaveLength(100);
+    expect(full.program!.length).toBeGreaterThan(60_000);
+    expect(full.blocks.slice(0, 25)).toEqual(initial.blocks);
+    expect(researchCanvasSnapshot.safeParse(full).success).toBe(true);
+    expect(() => mergeCanvasPatch(full, { type: "patch", program: `${root(101)}\n${panel(names[100])}` }, []))
+      .toThrow(RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE);
+    expect(full.blocks).toHaveLength(100);
+  });
+
   it("changes the selected nested declaration and keeps its ID, parent, and sibling", () => {
     const base = indexInlineProgram(baseProgram);
     const [parent, notice, sibling] = base.blocks;

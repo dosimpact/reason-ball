@@ -2,6 +2,7 @@ import json
 
 import pytest
 from langchain_core.messages import AIMessage
+from pydantic import ValidationError
 
 from domains.research_canvas.data import ResearchCanvasDataError
 from graph.primary_graphs.research_canvas_agent.program import (
@@ -39,6 +40,29 @@ CANVAS = [
         "x": 12,
     },
 ]
+
+
+@pytest.mark.parametrize("count", [25, 100, 101])
+def test_request_canvas_block_limit(count):
+    blocks = [
+        {"id": f"panel_{index}", "title": f"Panel {index}", "statement": f"panel_{index}"}
+        for index in range(count)
+    ]
+    root = "root = Col([" + ", ".join(block["statement"] for block in blocks) + "])"
+    content = "\n".join(
+        f'{block["statement"]} = Card([Text("{"sample " * 100}")])' for block in blocks
+    )
+    payload = {
+        "question": "Add a panel",
+        "program": f"{root}\n{content}",
+        "canvas": blocks,
+        "selectedIds": [blocks[-1]["id"]],
+    }
+    if count == 101:
+        with pytest.raises(ValidationError, match="canvas"):
+            Request.model_validate(payload)
+    else:
+        assert len(Request.model_validate(payload).canvas) == count
 
 
 class ResearchCanvasModel:
@@ -92,7 +116,16 @@ async def test_auto_follow_up_reads_only_left_panel():
         history=history,
     )
 
-    assert [event["type"] for event in events] == ["status", "answer", "done"]
+    assert [event["type"] for event in events] == ["status"] * 5 + ["answer", "done"]
+    activity = [event["activity"] for event in events if "activity" in event]
+    assert len(activity) == 2
+    assert activity[0] == {
+        "id": activity[1]["id"],
+        "name": "FRED 지표 조회 (FEDFUNDS)",
+        "status": "running",
+    }
+    assert activity[1] == {**activity[0], "status": "success"}
+    assert "observations" not in json.dumps(activity)
     assert model.planning[0]["canvas"][0]["x"] == 0
     assert "program" not in model.planning[0]["canvas"][0]
     assert reads == ["FEDFUNDS"]
@@ -128,6 +161,29 @@ async def test_selected_explanation_has_named_pinnable_answer_and_reports_failur
     assert result["selectedIds"] is None
     assert model.answers[0]["targets"][0]["id"] == "right"
     assert model.answers[0]["targets"][0]["observations"] == {"error": "응답 실패"}
+
+
+@pytest.mark.asyncio
+async def test_activity_reports_failed_read_without_revealing_provider_error():
+    async def reader(_query):
+        raise ResearchCanvasDataError("private provider error")
+
+    events = await custom(
+        build_research_canvas_agent(
+            model=ResearchCanvasModel({}), reader=reader, validator=valid
+        ),
+        question="선택한 차트를 설명해줘.",
+        canvas=CANVAS,
+        program=PROGRAM,
+        selectedIds=["right"],
+        contextMode="answer",
+    )
+
+    running, failed = [event["activity"] for event in events if "activity" in event]
+    assert running["status"] == "running"
+    assert failed == {**running, "status": "error"}
+    assert events[-1] == {"type": "done"}
+    assert "private provider error" not in json.dumps(events)
 
 
 def test_context_scope_rejects_missing_or_duplicate_panel_ids():
@@ -296,6 +352,9 @@ async def test_inline_request_generates_visualization_only_in_answer():
         selectedIds=["left"],
     )
     assert all(event["type"] != "patch" for event in events)
+    activity = [event["activity"] for event in events if "activity" in event]
+    assert [item["status"] for item in activity] == ["running", "success"]
+    assert activity[0]["id"] == activity[1]["id"]
     answer = next(event for event in events if event["type"] == "answer")
     assert 'Query("research_canvas_fred"' in answer["program"]
     assert "CanvasItem" not in answer["program"]
@@ -352,7 +411,7 @@ async def test_selected_current_query_and_linked_literals_do_not_share_sibling_e
         },
     ]
 
-    await custom(
+    events = await custom(
         graph,
         question="선택한 MDD의 근거는?",
         canvas=canvas,
@@ -362,6 +421,7 @@ async def test_selected_current_query_and_linked_literals_do_not_share_sibling_e
         state={"$privateTicker": "SIBLING_STATE"},
     )
 
+    assert all("activity" not in event for event in events)
     answer = model.answers[0]
     target = answer["targets"][0]
     assert target["displayedEvidence"] == [evidence]
