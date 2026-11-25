@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
+import { GripVertical, Pin, PinOff, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { CanvasBoundaryContext, OutputView } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
@@ -183,6 +184,7 @@ export function ResearchCanvasGrid({
     const queryStatements = legacy && query ? [...canvasStatements(extractBlockProgram(current, id))]
       .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
     const layout = resize?.id === id ? resize.layout : block.layout;
+    const pinLabel = block.pinned ? "고정 해제" : "고정";
     return <article className="research-canvas-block" data-canvas-block={id} data-parent-id={block.parentId}
       style={{
         "--canvas-block-x": layout.x + 1, "--canvas-block-y": layout.y + 1,
@@ -196,16 +198,24 @@ export function ResearchCanvasGrid({
         if (!window.getSelection()?.toString()) onSelect?.(id, event.shiftKey);
       }}>
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
+      {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${title} 블록 도구`}>
+        <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
+          aria-label={`${title} 이동`} title="이동" draggable={!disabled && !block.pinned} disabled={disabled || block.pinned}
+          onDragStart={event => start(event, id)} onDragEnd={finishDrag} onKeyDown={event => keyboardMove(event, block)}>
+          <GripVertical aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={pinLabel} title={pinLabel}
+          aria-pressed={!!block.pinned} onClick={() => onPatch?.(id, { pinned: !block.pinned }, true)}>
+          {block.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={`${title} 삭제`} title="삭제"
+          onClick={() => onRemove?.(id)}>
+          <Trash2 aria-hidden="true" />
+        </Button>
+      </div>}
       <div className="research-canvas-block-header">
-        {!frozen && <button type="button" className="research-canvas-drag" aria-label={`${title} 이동`}
-          draggable={!disabled && !block.pinned} disabled={disabled || block.pinned}
-          onDragStart={event => start(event, id)} onDragEnd={finishDrag} onKeyDown={event => keyboardMove(event, block)}>⋮⋮</button>}
         {frozen ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
           aria-pressed={selected.includes(id)} onClick={event => onSelect?.(id, event.shiftKey)}>{title}</button>}
-        {!frozen && <div className="research-canvas-block-actions">
-          <Button variant="ghost" size="xs" disabled={busy} onClick={() => onPatch?.(id, { pinned: !block.pinned }, true)}>{block.pinned ? "고정 해제" : "고정"}</Button>
-          <Button variant="ghost" size="xs" disabled={busy} aria-label={`${title} 삭제`} onClick={() => onRemove?.(id)}>×</Button>
-        </div>}
       </div>
       {!query && (block.source || block.asOf) && <p className="research-canvas-source">{[block.source, block.asOf && `기준일 ${block.asOf}`].filter(Boolean).join(" · ")}</p>}
       {(block.analysisAt || block.fetchedAt || block.sourceUrl) && <p className="research-canvas-source">

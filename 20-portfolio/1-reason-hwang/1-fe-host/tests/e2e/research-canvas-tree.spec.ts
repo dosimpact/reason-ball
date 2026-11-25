@@ -90,6 +90,7 @@ test("nested handles move the intended subtree and price and RSI share one react
     nodes => nodes.map(node => (node as HTMLElement).dataset.canvasBlock),
   );
   const target = (await article(settings.id).boundingBox())!;
+  await region.getByRole("button", { name: parent.title, exact: true }).hover();
   await parentHandle.dragTo(article(settings.id), { targetPosition: { x: target.width / 2, y: 5 } });
   await expect.poll(rootOrder).toEqual([parent.id, settings.id, destination.id]);
   await parentHandle.press("ArrowDown");

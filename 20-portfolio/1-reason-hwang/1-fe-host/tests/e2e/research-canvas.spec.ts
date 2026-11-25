@@ -112,6 +112,7 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   const first = page.getByRole("button", { name: titles[0], exact: true });
   const second = page.getByRole("button", { name: titles[1], exact: true });
   const pin = page.getByRole("article").filter({ has: first }).getByRole("button", { name: "고정", exact: true });
+  await first.hover();
   await pin.click();
   await first.click();
   await second.click({ modifiers: ["Shift"] });
