@@ -1,0 +1,2628 @@
+[
+  {
+    "id": "starter-1-1",
+    "label": "기업과 SEC 공시",
+    "title": "NVDA에 대해서 소개하는 캔버스 만들어주세요.",
+    "g": 0,
+    "i": 0,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/sec?ticker=NVDA&overview=true",
+        "status": 200,
+        "rows": 8
+      },
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=NVDA&count=120&interval=1d&schema_version=2",
+        "status": 200,
+        "bars": 120
+      }
+    ],
+    "question": "NVDA에 대해서 소개하는 캔버스 만들어주세요.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "SEC 공시 조회 (NVDA) 중",
+      "Yahoo Finance 가격 조회 (NVDA) 중",
+      "Yahoo Finance 가격 조회 (NVDA) 완료",
+      "SEC 공시 조회 (NVDA) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "기업 소개와 재무·시장 데이터 패널을 준비하고 있습니다.",
+      "SEC 공시 조회 (NVDA) 중",
+      "Yahoo Finance 가격 조회 (NVDA) 중",
+      "Yahoo Finance 가격 조회 (NVDA) 완료",
+      "SEC 공시 조회 (NVDA) 완료"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Query",
+      "Take",
+      "Sort",
+      "Each",
+      "Filter",
+      "FinancialSeriesChart",
+      "Disclosure",
+      "Table",
+      "Count",
+      "Text",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "Caption",
+      "Chart",
+      "FinancialChart",
+      "SymbolSearch",
+      "Select"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 8,
+    "alerts": [],
+    "tableRows": 8,
+    "chartCanvases": 29,
+    "visibleText": "NVIDIA 기업 소개 · NVDA\n\nNVIDIA는 데이터센터용 GPU·네트워크·시스템과 CUDA 개발 플랫폼을 제공합니다. 컴퓨팅·네트워킹 부문은 AI 인프라와 자동차 플랫폼을 포함하고, 그래픽 부문은 게임과 워크스테이션용 GPU를 판매합니다.\n\n사업 설명 원문\n최근 실적\n\nSEC EDGAR · 저장된 iXBRL 공시\n\n데이터 조회\n최근 실적\n\nSEC EDGAR · 저장된 iXBRL 공시 · 연결 실적 · 최근 최대 3개 회계연도\n\n기간 종료일\t보고서\t항목\t십억 USD\t출처\n2026-07-26\t10-Q\t매출\t96.22\t\n\n공시\n\n\n2026-07-26\t10-Q\t영업이익\t63.73\t\n\n공시\n\n연간 매출과 영업이익률\n\t\n\t\n\n\n\t\n\t\n연간 실적 근거 공시\n최근 실적\n\nSEC EDGAR · 저장된 iXBRL 공시 · 연결 실적 · 최근 최대 3개 회계연도\n\n기간 종료일\t보고서\t항목\t십억 USD\t출처\n2026-07-26\t10-Q\t매출\t96.22\t\n\n공시\n\n\n2026-07-26\t10-Q\t영업이익\t63.73\t\n\n공시\n\n연간 매출과 영업이익률\n\t\n\t\n\n\n\t\n\t\n연간 실적 근거 공시\n사업부별 연간 매출\n\n십억 USD\n\n0\n50\n100\n150\n200\n2024-01-28\n2025-01-26\n2026-01-25\nCompute And Networking\nGraphics\n회계연도 말\t공시 사업부\t십억 USD\t출처\n2024-01-28\tCompute And Networking\t47.41\t\n\n공시\n\n\n2024-01-28\tGraphics\t13.52\t\n\n공시\n\n\n2025-01-26\tCompute And Networking\t116.19\t\n\n공시\n\n\n2025-01-26\tGraphics\t14.3\t\n\n공시\n\n\n2026-01-25\tCompute And Networking\t193.48\t\n\n공시\n\n\n2026-01-25\tGraphics\t22.46\t\n\n공시\n\nSEC EDGAR · 저장된 iXBRL 공시\n가격·거래량\n데이터 조회\n조회 조건\nNVDA · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 3개\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nNVDA · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 3개\n데이터 출처와 분석 기준\nNVDA · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 3개\n데이터 출처와 분석 기준\n출처와 범위\n\n기업·실적의 기준 종목은 NVDA이며, 가격 패널에서만 조회 종목을 바꿀 수 있습니다.\n\nYahoo Finance 일봉 · 최근 실적 공시",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 화면 또는 데이터 요청에서 조회 오류가 발생했습니다."
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-1-2",
+    "label": "기업과 SEC 공시",
+    "title": "AAPL 분기 매출을 표로 보여줘",
+    "g": 0,
+    "i": 1,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/sec?ticker=AAPL",
+        "status": 200,
+        "rows": 8
+      }
+    ],
+    "question": "AAPL 분기 매출을 표로 보여줘",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "SEC 공시 조회 (AAPL) 중",
+      "SEC 공시 조회 (AAPL) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "AAPL 분기 매출 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "QueryPanel",
+      "Text",
+      "ResearchCanvasData",
+      "Filter",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 2,
+    "chartCanvases": 0,
+    "secRows": [
+      {
+        "cells": [
+          "Q3\n2026-03-29 ~ 2026-06-27",
+          "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "109,417,000,000",
+          "10-Q · 2026-07-31"
+        ],
+        "links": [
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/0000320193-26-000020-index.htm"
+        ]
+      },
+      {
+        "cells": [
+          "Q2\n2025-12-28 ~ 2026-03-28",
+          "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "111,184,000,000",
+          "10-Q · 2026-05-01"
+        ],
+        "links": [
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019326000013/0000320193-26-000013-index.htm"
+        ]
+      }
+    ],
+    "visibleText": "AAPL 분기 매출\n데이터 조회\n회계 기간 종료\t항목\t공시 값 (USD)\t근거\nQ3\n2026-03-29 ~ 2026-06-27\tRevenueFromContractWithCustomerExcludingAssessedTax\t109,417,000,000\t10-Q · 2026-07-31\nQ2\n2025-12-28 ~ 2026-03-28\tRevenueFromContractWithCustomerExcludingAssessedTax\t111,184,000,000\t10-Q · 2026-05-01\n\nSEC EDGAR · 저장된 iXBRL 공시\n데이터 조회\n회계 기간 종료\t항목\t공시 값 (USD)\t근거\nQ3\n2026-03-29 ~ 2026-06-27\tRevenueFromContractWithCustomerExcludingAssessedTax\t109,417,000,000\t10-Q · 2026-07-31\nQ2\n2025-12-28 ~ 2026-03-28\tRevenueFromContractWithCustomerExcludingAssessedTax\t111,184,000,000\t10-Q · 2026-05-01",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 화면 또는 데이터 요청에서 조회 오류가 발생했습니다."
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-1-3",
+    "label": "기업과 SEC 공시",
+    "title": "MSFT의 주요 사업과 최근 3개 회계연도 매출·영업이익률을 담은 기업 소개 캔버스를 만들어 줘.",
+    "g": 0,
+    "i": 2,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/sec?ticker=MSFT&overview=true",
+        "status": 200,
+        "rows": 4
+      },
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=MSFT&count=120&interval=1d&schema_version=2",
+        "status": 200,
+        "bars": 120
+      }
+    ],
+    "question": "MSFT의 주요 사업과 최근 3개 회계연도 매출·영업이익률을 담은 기업 소개 캔버스를 만들어 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "SEC 공시 조회 (MSFT) 중",
+      "SEC 공시 조회 (MSFT) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "기업 소개와 재무·시장 데이터 패널을 준비하고 있습니다.",
+      "SEC 공시 조회 (MSFT) 중",
+      "Yahoo Finance 가격 조회 (MSFT) 중",
+      "Yahoo Finance 가격 조회 (MSFT) 완료",
+      "SEC 공시 조회 (MSFT) 완료"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Query",
+      "Take",
+      "Sort",
+      "Each",
+      "Filter",
+      "FinancialSeriesChart",
+      "Disclosure",
+      "Table",
+      "Count",
+      "Text",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "Caption",
+      "Chart",
+      "FinancialChart",
+      "SymbolSearch",
+      "Select"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 8,
+    "alerts": [],
+    "tableRows": 11,
+    "chartCanvases": 29,
+    "visibleText": "MICROSOFT CORP 기업 소개 · MSFT\n\n확인된 사업부 매출과 연결 실적을 아래에 표시합니다. 주요 제품과 서비스의 상세 설명은 기업 공시에서 확인할 수 있습니다.\n최근 실적\n\nSEC EDGAR · 저장된 iXBRL 공시\n\n데이터 조회\n최근 실적\n\nSEC EDGAR · 저장된 iXBRL 공시 · 연결 실적 · 최근 최대 3개 회계연도\n\n기간 종료일\t보고서\t항목\t십억 USD\t출처\n2026-09-30\t10-Q\t매출\t92.28\t\n\n공시\n\n\n2026-09-30\t10-Q\t영업이익\t45.92\t\n\n공시\n\n연간 매출과 영업이익률\n\t\n\t\n\n\n\t\n\t\n연간 실적 근거 공시\n최근 실적\n\nSEC EDGAR · 저장된 iXBRL 공시 · 연결 실적 · 최근 최대 3개 회계연도\n\n기간 종료일\t보고서\t항목\t십억 USD\t출처\n2026-09-30\t10-Q\t매출\t92.28\t\n\n공시\n\n\n2026-09-30\t10-Q\t영업이익\t45.92\t\n\n공시\n\n연간 매출과 영업이익률\n\t\n\t\n\n\n\t\n\t\n연간 실적 근거 공시\n사업부별 연간 매출\n\n십억 USD\n\n0\n50\n100\n150\n2024-06-30\n2025-06-30\n2026-06-30\nIntelligent Cloud\nMore Personal Computing\nProductivity And Business Processes\n회계연도 말\t공시 사업부\t십억 USD\t출처\n2024-06-30\tIntelligent Cloud\t87.46\t\n\n공시\n\n\n2024-06-30\tMore Personal Computing\t50.84\t\n\n공시\n\n\n2024-06-30\tProductivity And Business Processes\t106.82\t\n\n공시\n\n\n2025-06-30\tIntelligent Cloud\t106.27\t\n\n공시\n\n\n2025-06-30\tMore Personal Computing\t54.65\t\n\n공시\n\n\n2025-06-30\tProductivity And Business Processes\t120.81\t\n\n공시\n\n\n2026-06-30\tIntelligent Cloud\t137.79\t\n\n공시\n\n\n2026-06-30\tMore Personal Computing\t54.05\t\n\n공시\n\n\n2026-06-30\tProductivity And Business Processes\t140\t\n\n공시\n\nSEC EDGAR · 저장된 iXBRL 공시\n가격·거래량\n데이터 조회\n조회 조건\nMSFT · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 3개\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nMSFT · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 3개\n데이터 출처와 분석 기준\nMSFT · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 3개\n데이터 출처와 분석 기준\n출처와 범위\n\n기업·실적의 기준 종목은 MSFT이며, 가격 패널에서만 조회 종목을 바꿀 수 있습니다.\n\nYahoo Finance 일봉 · 최근 실적 공시",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 화면 또는 데이터 요청에서 조회 오류가 발생했습니다."
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-1-4",
+    "label": "기업과 SEC 공시",
+    "title": "AAPL의 최근 4개 공시 분기 순이익을 SEC 자료로 표에 정리하고 분기 말과 공시 링크를 보여줘.",
+    "g": 0,
+    "i": 3,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/sec?ticker=AAPL",
+        "status": 200,
+        "rows": 8
+      }
+    ],
+    "question": "AAPL의 최근 4개 공시 분기 순이익을 SEC 자료로 표에 정리하고 분기 말과 공시 링크를 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "SEC 공시 조회 (AAPL) 중",
+      "SEC 공시 조회 (AAPL) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "AAPL 최근 4개 공시 분기 순이익 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "QueryPanel",
+      "Text",
+      "ResearchCanvasData",
+      "Take",
+      "Filter",
+      "Caption",
+      "Count",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 2,
+    "chartCanvases": 0,
+    "secRows": [
+      {
+        "cells": [
+          "Q3\n2026-03-29 ~ 2026-06-27",
+          "NetIncomeLoss",
+          "29,789,000,000",
+          "10-Q · 2026-07-31"
+        ],
+        "links": [
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/0000320193-26-000020-index.htm"
+        ]
+      },
+      {
+        "cells": [
+          "Q2\n2025-12-28 ~ 2026-03-28",
+          "NetIncomeLoss",
+          "29,578,000,000",
+          "10-Q · 2026-05-01"
+        ],
+        "links": [
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019326000013/0000320193-26-000013-index.htm"
+        ]
+      }
+    ],
+    "visibleText": "AAPL 최근 4개 공시 분기 순이익\n데이터 조회\n회계 기간 종료\t항목\t공시 값 (USD)\t근거\nQ3\n2026-03-29 ~ 2026-06-27\tNetIncomeLoss\t29,789,000,000\t10-Q · 2026-07-31\nQ2\n2025-12-28 ~ 2026-03-28\tNetIncomeLoss\t29,578,000,000\t10-Q · 2026-05-01\n\n요청한 4개 분기 중 확인된 자료: 2개 분기\n\nSEC EDGAR · 저장된 iXBRL 공시\n데이터 조회\n회계 기간 종료\t항목\t공시 값 (USD)\t근거\nQ3\n2026-03-29 ~ 2026-06-27\tNetIncomeLoss\t29,789,000,000\t10-Q · 2026-07-31\nQ2\n2025-12-28 ~ 2026-03-28\tNetIncomeLoss\t29,578,000,000\t10-Q · 2026-05-01\n\n요청한 4개 분기 중 확인된 자료: 2개 분기",
+    "failure": "Error: SEC 원문 링크가 있는 순이익 공시 분기 4개를 확인하지 못했습니다.",
+    "verification": "자료 범위 부분 충족",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: SEC 원문 링크가 있는 순이익 공시 분기 4개를 확인하지 못했습니다."
+      }
+    ]
+  },
+  {
+    "id": "starter-2-1",
+    "label": "주가·기술지표·거래량",
+    "title": "NVDA 최근 3개월 주가와 RSI를 보여줘",
+    "g": 1,
+    "i": 0,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=NVDA&count=63&interval=1d&schema_version=2&instances=%5B%5D",
+        "status": 200
+      }
+    ],
+    "question": "NVDA 최근 3개월 주가와 RSI를 보여줘",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (NVDA) 중",
+      "Yahoo Finance 가격 조회 (NVDA) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "NVDA 최근 3개월 주가 준비 중",
+      "NVDA 14일 RSI 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialChart",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "SymbolSearch",
+      "Select",
+      "Card",
+      "Title",
+      "ResearchCanvasRsi",
+      "Slider"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 7,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 18,
+    "visibleText": "NVDA 최근 3개월 주가\n데이터 조회\n조회 조건\nNVDA · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nNVDA · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\nNVDA · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\nNVDA 14일 RSI\n데이터 조회\nRSI 계산 기간\n14봉\nNVDA RSI (14봉)\n\t\n\t\n\n\t\n\t\n\nYahoo Finance\n데이터 조회\nRSI 계산 기간\n14봉\nNVDA RSI (14봉)\n\t\n\t\n\n\t\n\t\nRSI 계산 기간\n14봉\nNVDA RSI (14봉)\n\t\n\t\n\n\t\n\t\nNVDA RSI (14봉)\n\t\n\t\n\n\t\n\t",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-2-2",
+    "label": "주가·기술지표·거래량",
+    "title": "SPY 최근 52개 완료 주봉의 주가를 캔들 차트로 보여줘.",
+    "g": 1,
+    "i": 1,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=SPY&count=52&interval=1wk&schema_version=2&instances=%5B%5D",
+        "status": 200
+      }
+    ],
+    "question": "SPY 최근 52개 완료 주봉의 주가를 캔들 차트로 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (SPY) 중",
+      "Yahoo Finance 가격 조회 (SPY) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "SPY 최근 52개 완료 주봉 종가 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialChart",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "SymbolSearch",
+      "Select",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 11,
+    "visibleText": "SPY 최근 52개 완료 주봉 종가\n데이터 조회\n조회 조건\nSPY · 1wk · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nSPY · 1wk · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\nSPY · 1wk · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-2-3",
+    "label": "주가·기술지표·거래량",
+    "title": "삼성전자에서 거래량이 몰린 지지·저항 가격대를 찾고 주봉으로도 확인할 수 있게 해 줘.",
+    "g": 1,
+    "i": 2,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=005930.KS&interval=1d&count=126&schema_version=2&instances=%5B%5D",
+        "status": 200,
+        "bars": 126
+      },
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=005930.KS&interval=1wk&count=156&schema_version=2&instances=%5B%5D",
+        "status": 200,
+        "bars": 156
+      }
+    ],
+    "question": "삼성전자에서 거래량이 몰린 지지·저항 가격대를 찾고 주봉으로도 확인할 수 있게 해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "가격대별 거래량 자료를 확인하고 있습니다.",
+      "가격대별 거래량 자료를 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (005930.KS) 중",
+      "Yahoo Finance 가격 조회 (005930.KS) 중",
+      "Yahoo Finance 가격 조회 (005930.KS) 완료",
+      "Yahoo Finance 가격 조회 (005930.KS) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "삼성전자 일봉 거래량 프로파일 준비 중",
+      "삼성전자 주봉 거래량 프로파일 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Query",
+      "FinancialChartPlot",
+      "Table",
+      "SymbolSearch",
+      "SegmentedControl",
+      "Select",
+      "QueryPanel",
+      "Text",
+      "Action",
+      "Run",
+      "Caption"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 5,
+    "alerts": [],
+    "tableRows": 16,
+    "chartCanvases": 22,
+    "visibleText": "근거 및 해석\n\n최근 종가 기준:\n\n일봉: 189,400원 (2026-11-24)\n주봉: 183,100원 (2026-11-16 마감 주)\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:15:22\n삼성전자 일봉 거래량 프로파일\n종목 선택\n\n선택 종목 005930.KS\n\n6개월\n1년\n3년\n가격 표시\n캔들\n가격 축\n선형\n가격대 표시\n표시\n데이터 조회\n005930.KS · 1d · KRW\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n구간\t가격\t거래량\n지지\t176,200\t19,587,800\n지지\t184,600\t17,713,847\n저항\t249,398.01\t302,442,243\n저항\t264,783.98\t269,827,972\n\n완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.\n종목 선택\n\n선택 종목 005930.KS\n\n6개월\n1년\n3년\n가격 표시\n캔들\n가격 축\n선형\n가격대 표시\n표시\n데이터 조회\n005930.KS · 1d · KRW\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n구간\t가격\t거래량\n지지\t176,200\t19,587,800\n지지\t184,600\t17,713,847\n저항\t249,398.01\t302,442,243\n저항\t264,783.98\t269,827,972\n\n완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.\n삼성전자 주봉 거래량 프로파일\n종목 선택\n\n선택 종목 005930.KS\n\n6개월\n1년\n3년\n가격 표시\n캔들\n가격 축\n선형\n가격대 표시\n표시\n데이터 조회\n005930.KS · 1wk · KRW\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n구간\t가격\t거래량\n지지\t54,503.25\t3,929,123,038\n지지\t69,042.37\t3,383,262,513\n저항\t254,300.75\t858,992,188\n저항\t203,112.74\t612,458,383\n\n완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.\n종목 선택\n\n선택 종목 005930.KS\n\n6개월\n1년\n3년\n가격 표시\n캔들\n가격 축\n선형\n가격대 표시\n표시\n데이터 조회\n005930.KS · 1wk · KRW\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n구간\t가격\t거래량\n지지\t54,503.25\t3,929,123,038\n지지\t69,042.37\t3,383,262,513\n저항\t254,300.75\t858,992,188\n저항\t203,112.74\t612,458,383\n\n완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 가격 차트가 렌더링되지 않았습니다."
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-2-4",
+    "label": "주가·기술지표·거래량",
+    "title": "AAPL 최근 60거래일 주가와 거래량을 같은 기간의 차트로 보여줘.",
+    "g": 1,
+    "i": 3,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=AAPL&count=60&interval=1d&schema_version=2&instances=%5B%5D",
+        "status": 200,
+        "bars": 60
+      }
+    ],
+    "question": "AAPL 최근 60거래일 주가와 거래량을 같은 기간의 차트로 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (AAPL) 중",
+      "Yahoo Finance 가격 조회 (AAPL) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "AAPL 최근 60거래일 주가·거래량 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialChart",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "SymbolSearch",
+      "Select",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 11,
+    "visibleText": "AAPL 최근 60거래일 주가·거래량\n데이터 조회\n조회 조건\nAAPL · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nAAPL · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\nAAPL · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 가격 차트가 렌더링되지 않았습니다."
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-3-1",
+    "label": "금리·유동성·경기순환",
+    "title": "FRED 미국 기준금리 추이를 보여줘",
+    "g": 2,
+    "i": 0,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=FEDFUNDS",
+        "status": 200,
+        "rows": 60
+      }
+    ],
+    "question": "FRED 미국 기준금리 추이를 보여줘",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "FRED 지표 조회 (FEDFUNDS) 중",
+      "FRED 지표 조회 (FEDFUNDS) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "미국 유효 연방기금금리 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialSeriesChart",
+      "Each",
+      "Range",
+      "Count",
+      "Caption",
+      "Disclosure",
+      "ResearchCanvasData",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 60,
+    "chartCanvases": 7,
+    "visibleText": "US effective federal funds rate (FEDFUNDS)\n데이터 조회\n\n단위 Percent\n\n관측 빈도 monthly\n\n\t\n\t\n\n\t\n\t\n관측값 표\n\nFRED\n데이터 조회\n\n단위 Percent\n\n관측 빈도 monthly\n\n\t\n\t\n\n\t\n\t\n관측값 표",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": false,
+        "failure": "TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\""
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-3-2",
+    "label": "금리·유동성·경기순환",
+    "title": "글로벌 유동성 대시보드 만들어줘",
+    "g": 2,
+    "i": 1,
+    "done": true,
+    "queries": [],
+    "question": "글로벌 유동성 대시보드 만들어줘",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "연준 순유동성 자료를 확인하고 있습니다.",
+      "금융 여건·금리 비교 자료 자료를 확인하고 있습니다.",
+      "금융 여건·금리 비교 자료 자료를 확인하고 있습니다.",
+      "금융 여건·금리 비교 자료 자료를 확인하고 있습니다.",
+      "BIS 역외 달러 신용 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "종목 간 상대강도 자료를 확인하고 있습니다.",
+      "FRED 지표 조회 (ECBASSETSW) 중",
+      "FRED 지표 조회 (JPNASSETS) 중",
+      "FRED 지표 조회 (M2SL) 중",
+      "FRED 지표 조회 (SOFR) 중",
+      "FRED 지표 조회 (DGS10) 중",
+      "FRED 지표 조회 (ECBASSETSW) 완료",
+      "FRED 지표 조회 (DGS10) 완료",
+      "FRED 지표 조회 (JPNASSETS) 완료",
+      "FRED 지표 조회 (SOFR) 완료",
+      "FRED 지표 조회 (M2SL) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "FRED 시계열 변화 자료를 확인하고 있습니다.",
+      "FRED 시계열 변화 자료를 확인하고 있습니다.",
+      "FRED 시계열 변화 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다.",
+      "미국 순유동성 추이 준비 중",
+      "미국 순유동성 변화 기여도 준비 중",
+      "역외 달러 신용 준비 중",
+      "주요 중앙은행 대차대조표: 미국 M2 준비 중",
+      "유로시스템 자산 준비 중",
+      "일본은행 자산 준비 중",
+      "글로벌 금융여건 준비 중",
+      "글로벌 위험선호 상대강도 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Caption",
+      "Chart",
+      "Disclosure",
+      "Table"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 9,
+    "alerts": [],
+    "tableRows": 157,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\n조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다.\n\n분석 시각 2026. 11. 25. 오전 11:14:29\n미국 순유동성 추이\n\n생성 시점 관측값 · WALCL, WDTGAL, RRPONTSYD · 2026-11-18 · Billions of USD\n\n0\n2K\n4K\n6K\n8K\n2026-08-05\n2026-08-19\n2026-09-02\n2026-09-16\n2026-09-30\n2026-10-14\n2026-10-28\n2026-11-11\n순유동성\nFed\nTGA\nRRP\n관측값 표\n\nWALCL · WDTGAL · RRPONTSYD\n\n분석 시각 2026. 11. 25. 오전 11:14:29\n미국 순유동성 변화 기여도\n\n생성 시점 관측값 · WALCL, WDTGAL, RRPONTSYD · 2026-11-18 · Billions of USD\n\n-200\n-100\n0\n100\n200\n2026-08-12\n2026-08-26\n2026-09-09\n2026-09-23\n2026-10-07\n2026-10-21\n2026-11-04\n2026-11-18\nFed\nTGA\nRRP\n순유동성 변화\n기여도 관측값\n\nWALCL · WDTGAL · RRPONTSYD\n\n분석 시각 2026. 11. 25. 오전 11:14:30\n역외 달러 신용\n\n생성 시점 관측값 · BIS-GLI-E2.1 · 2026-Q2 · Billions of USD\n\n0\n5K\n10K\n15K\n20K\n2024-Q3\n2024-Q4\n2025-Q1\n2025-Q2\n2025-Q3\n2025-Q4\n2026-Q1\n2026-Q2\n관측값 표\n\nBIS-GLI-E2.1\n\n분석 시각 2026. 11. 25. 오전 11:14:30\n주요 중앙은행 대차대조표: 미국 M2\n\n생성 시점 관측값 · M2SL · 2026-10-01 · Billions of USD\n\n0\n5K\n10K\n15K\n20K\n25K\n2024-09-01\n2024-12-01\n2025-03-01\n2025-06-01\n2025-09-01\n2025-12-01\n2026-03-01\n2026-06-01\n2026-09-01\n관측값 표\n\nM2SL\n\n분석 시각 2026. 11. 25. 오전 11:14:30\n유로시스템 자산\n\n생성 시점 관측값 · ECBASSETSW · 2026-11-20 · Millions of EUR\n\n0\n2M\n4M\n6M\n8M\n2026-02-20\n2026-03-27\n2026-05-01\n2026-06-05\n2026-07-10\n2026-08-14\n2026-09-18\n2026-10-23\n관측값 표\n\nECBASSETSW\n\n분석 시각 2026. 11. 25. 오전 11:14:30\n일본은행 자산\n\n생성 시점 관측값 · JPNASSETS · 2026-10-01 · Hundreds of millions of JPY\n\n0\n2M\n4M\n6M\n8M\n2024-09-01\n2024-12-01\n2025-03-01\n2025-06-01\n2025-09-01\n2025-12-01\n2026-03-01\n2026-06-01\n2026-09-01\n관측값 표\n\nJPNASSETS\n\n분석 시각 2026. 11. 25. 오전 11:14:31\n글로벌 금융여건\n\n생성 시점 관측값 · Chicago Fed NFCI decomposition · 2026-11-13 · index points\n\n-0.6\n-0.4\n-0.2\n0\n2026-08-21\n2026-09-04\n2026-09-18\n2026-10-02\n2026-10-16\n2026-10-30\n2026-11-13\nNFCI\nRisk\nCredit\nLeverage\n관측값 표\n\nChicago Fed NFCI decomposition\n\n분석 시각 2026. 11. 25. 오전 11:14:31\n글로벌 위험선호 상대강도\n\n생성 시점 관측값 · ACWI, SPY · 2026-11-23 · price ratio\n\n0\n0.05\n0.1\n0.15\n0.2\n0.25\n2026-09-04\n2026-09-18\n2026-10-02\n2026-10-16\n2026-10-30\n2026-11-13\n2026-11-23\n관측값 표\n\nACWI · SPY\n\n분석 시각 2026. 11. 25. 오전 11:14:31",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": false,
+        "failure": "TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\""
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-3-3",
+    "label": "금리·유동성·경기순환",
+    "title": "최근 13주 연준 순유동성 변화를 보여주고, 어떤 항목이 변화에 가장 크게 기여했는지 비교해 줘.",
+    "g": 2,
+    "i": 2,
+    "done": true,
+    "queries": [],
+    "question": "최근 13주 연준 순유동성 변화를 보여주고, 어떤 항목이 변화에 가장 크게 기여했는지 비교해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "연준 순유동성 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "최근 13주 연준 순유동성 추이 준비 중",
+      "순유동성 변화의 항목별 기여 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Caption",
+      "Chart",
+      "Table"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 32,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\n순유동성 = 연준 총자산 − 재무부 일반계정(TGA) − 역레포(RRP) 기준입니다. 관측 가능 최신 주는 2026년 11월 18일이며, 요청 시점인 11월 25일까지의 자료는 아직 반영되지 않았습니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:13:48\n최근 13주 연준 순유동성 추이\n\n생성 시점 관측값 · WALCL, WDTGAL, RRPONTSYD · 2026-11-18 · Billions of USD\n\n0\n2K\n4K\n6K\n2026-08-26\n2026-09-09\n2026-09-23\n2026-10-07\n2026-10-21\n2026-11-04\n2026-11-18\n관측값 표\n\nWALCL · WDTGAL · RRPONTSYD\n\n분석 시각 2026. 11. 25. 오전 11:13:48\n순유동성 변화의 항목별 기여\n\n생성 시점 관측값 · WALCL, WDTGAL, RRPONTSYD · 2026-11-18 · Billions of USD\n\n-200\n-100\n0\n100\n200\n2026-09-02\n2026-09-16\n2026-09-30\n2026-10-14\n2026-10-28\n2026-11-11\nFed\nTGA\nRRP\n순유동성 변화\n기여도 관측값\n\nWALCL · WDTGAL · RRPONTSYD\n\n분석 시각 2026. 11. 25. 오전 11:13:49",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": false,
+        "failure": "TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\""
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-3-4",
+    "label": "금리·유동성·경기순환",
+    "title": "미국 OECD 경기선행지수와 내가 매달 기록하는 경기 판단을 비교할 체크리스트를 만들어 줘.",
+    "g": 2,
+    "i": 3,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=USALOLITOAASTSAM",
+        "status": 200,
+        "rows": 60
+      }
+    ],
+    "question": "미국 OECD 경기선행지수와 내가 매달 기록하는 경기 판단을 비교할 체크리스트를 만들어 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "FRED 지표 조회 (USALOLITOAASTSAM) 중",
+      "FRED 지표 조회 (USALOLITOAASTSAM) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "미국 OECD 경기선행지수와 월간 경기 판단 체크리스트 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "Take",
+      "Last",
+      "Find",
+      "Each",
+      "Sort",
+      "First",
+      "Select",
+      "Concat",
+      "Button",
+      "Action",
+      "Set",
+      "Append",
+      "Filter",
+      "Caption",
+      "Count",
+      "Round",
+      "FinancialSeriesChart",
+      "Table",
+      "QueryPanel",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 7,
+    "visibleText": "미국 OECD 경기선행지수와 월간 경기 판단 체크리스트\n데이터 조회\n관측월\n최신월\n내 경기 판단\n미입력\n고용·실업 체감\n미입력\n소비·소매판매\n미입력\n제조업·신규주문\n미입력\n주택·건설\n미입력\n금융여건·신용\n미입력\n기업 전망·이익 기대\n미입력\n최종 비교\n미입력\n평가 저장\n\n최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장\n\n\t\n\t\n\n\t\n\t\n관측월\t내 경기 판단\t고용·실업 체감\t소비·소매판매\t제조업·신규주문\t주택·건설\t금융여건·신용\t기업 전망·이익 기대\t최종 비교\t개선 항목 수\t저장 당시 관측값\n\nFRED\n데이터 조회\n관측월\n최신월\n내 경기 판단\n미입력\n고용·실업 체감\n미입력\n소비·소매판매\n미입력\n제조업·신규주문\n미입력\n주택·건설\n미입력\n금융여건·신용\n미입력\n기업 전망·이익 기대\n미입력\n최종 비교\n미입력\n평가 저장\n\n최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장\n\n\t\n\t\n\n\t\n\t\n관측월\t내 경기 판단\t고용·실업 체감\t소비·소매판매\t제조업·신규주문\t주택·건설\t금융여건·신용\t기업 전망·이익 기대\t최종 비교\t개선 항목 수\t저장 당시 관측값\n관측월\n최신월\n내 경기 판단\n미입력\n고용·실업 체감\n미입력\n소비·소매판매\n미입력\n제조업·신규주문\n미입력\n주택·건설\n미입력\n금융여건·신용\n미입력\n기업 전망·이익 기대\n미입력\n최종 비교\n미입력\n평가 저장\n\n최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장\n\n\t\n\t\n\n\t\n\t\n관측월\t내 경기 판단\t고용·실업 체감\t소비·소매판매\t제조업·신규주문\t주택·건설\t금융여건·신용\t기업 전망·이익 기대\t최종 비교\t개선 항목 수\t저장 당시 관측값",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": false,
+        "failure": "Error: 일반 조사 경로의 캔버스 생성 미완료"
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 화면 또는 데이터 요청에서 조회 오류가 발생했습니다."
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-3-5",
+    "label": "금리·유동성·경기순환",
+    "title": "FRED의 미국 10년 만기 국채 수익률(DGS10)을 선 그래프로 보여주고 마지막 관측일을 표시해 줘.",
+    "g": 2,
+    "i": 4,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=DGS10",
+        "status": 200,
+        "rows": 240
+      }
+    ],
+    "question": "FRED의 미국 10년 만기 국채 수익률(DGS10)을 선 그래프로 보여주고 마지막 관측일을 표시해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "FRED 지표 조회 (DGS10) 중",
+      "FRED 지표 조회 (DGS10) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "미국 10년 만기 국채 수익률 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialSeriesChart",
+      "Each",
+      "Range",
+      "Count",
+      "Caption",
+      "Disclosure",
+      "ResearchCanvasData",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 240,
+    "chartCanvases": 7,
+    "visibleText": "US ten-year Treasury yield (DGS10)\n데이터 조회\n\n단위 Percent\n\n관측 빈도 daily\n\n\t\n\t\n\n\t\n\t\n관측값 표\n\nFRED\n데이터 조회\n\n단위 Percent\n\n관측 빈도 daily\n\n\t\n\t\n\n\t\n\t\n관측값 표",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-4-1",
+    "label": "원자재·석유 산업",
+    "title": "CFTC 보고서에서 금·은·구리 선물의 최근 4주 순포지션과 참여자별 전주 대비 변화를 보여줘.",
+    "g": 3,
+    "i": 0,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/positions?metal=copper",
+        "status": 200,
+        "rows": 4
+      }
+    ],
+    "question": "CFTC 보고서에서 금·은·구리 선물의 최근 4주 순포지션과 참여자별 전주 대비 변화를 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "금·은·구리 최근 4주 순포지션 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Query",
+      "Select",
+      "QueryPanel",
+      "Text",
+      "Caption",
+      "Table",
+      "Each",
+      "Chart",
+      "Action",
+      "Run"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 24,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n기준: 2026년 11월 17일 보고서\n최근 4주: 10월 27일~11월 17일\n단위: 계약 수\n전주 대비 변화: 11월 17일 − 11월 10일\n자료: CFTC Disaggregated Futures Only\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:08:46\n금·은·구리 최근 4주 순포지션\n비교 대상\ncopper\n데이터 조회\n\nCFTC · Disaggregated Futures Only · 2026-11-17 · contracts\n\ndate\tManaged Money\tOther Reportables\tNonreportables\tProducer/Merchant\tSwap Dealers\n2026-10-27\t40,575\t7,742\t4,937\t-65,243\t11,989\n2026-11-03\t34,890\t2,820\t4,213\t-55,218\t13,295\n2026-11-10\t35,064\t-6,160\t4,643\t-48,209\t14,662\n2026-11-17\t28,692\t-10,915\t614\t-33,014\t14,623\n\n전주 대비 변화\n\n-10K\n-5K\n0\n5K\n10K\n15K\n20K\nManaged Money\nOther Reportables\nNonreportables\nProducer/Merchant\nSwap Dealers\ncategory\t변화\nManaged Money\t-6,372\nOther Reportables\t-4,755\nNonreportables\t-4,029\nProducer/Merchant\t15,195\nSwap Dealers\t-39\n\n자료 원문\n\n분석 시각 2026. 11. 25. 오전 11:08:46\n비교 대상\ncopper\n데이터 조회\n\nCFTC · Disaggregated Futures Only · 2026-11-17 · contracts\n\ndate\tManaged Money\tOther Reportables\tNonreportables\tProducer/Merchant\tSwap Dealers\n2026-10-27\t40,575\t7,742\t4,937\t-65,243\t11,989\n2026-11-03\t34,890\t2,820\t4,213\t-55,218\t13,295\n2026-11-10\t35,064\t-6,160\t4,643\t-48,209\t14,662\n2026-11-17\t28,692\t-10,915\t614\t-33,014\t14,623\n\n전주 대비 변화\n\n-10K\n-5K\n0\n5K\n10K\n15K\n20K\nManaged Money\nOther Reportables\nNonreportables\nProducer/Merchant\nSwap Dealers\ncategory\t변화\nManaged Money\t-6,372\nOther Reportables\t-4,755\nNonreportables\t-4,029\nProducer/Merchant\t15,195\nSwap Dealers\t-39\n\n자료 원문",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-4-2",
+    "label": "원자재·석유 산업",
+    "title": "원유가 시추 현장에서 정유소와 소비자까지 어떻게 이동하는지 배관과 유조선별로 정리해 줘.",
+    "g": 3,
+    "i": 1,
+    "done": true,
+    "queries": [],
+    "question": "원유가 시추 현장에서 정유소와 소비자까지 어떻게 이동하는지 배관과 유조선별로 정리해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "원유·석유제품의 전체 이동 경로 준비 중",
+      "배관 노선과 시설 연결 준비 중",
+      "유조선 등급별 역할과 화물 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Text",
+      "List",
+      "ListItem",
+      "Box",
+      "Badge",
+      "Caption",
+      "Row",
+      "Table"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 9,
+    "alerts": [],
+    "tableRows": 8,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\n집하 배관은 여러 유정의 생산물을 하나로 모으는 구간이며, 일반적으로 장거리 운송용 원유 간선보다 짧고 지점이 많습니다. 출처: PHMSA Pipeline FAQs\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:09:13\n원유·석유제품의 전체 이동 경로\n원유·석유제품의 전체 이동 경로\n\n이 패널은 원유가 시추 현장에서 집하·저장·정유를 거쳐 석유제품으로 바뀐 뒤, 터미널과 최종 소비자에게 전달되는 순서를 보여 줍니다. 화살표 방향으로 읽으면 각 단계에서 화물의 형태와 운송 수단이 어떻게 바뀌는지 이해할 수 있습니다.\n\n1\n1. 시추 현장 → 집하시설\n집하관이 여러 유정에서 나온 원유를 모아 분리·저장·품질관리 시설로 보냅니다. 해상 유정은 해저 배관이나 해상 하역 설비를 통해 육상 터미널과 연결될 수 있습니다.\n2\n2. 생산지·저장기지 → 정유소\n육상으로 연결된 경우 원유 간선 배관이 대량의 원유를 연속 운송합니다. 해외나 배관망이 없는 지역에서는 수출터미널에서 원유를 선적해 유조선으로 수입터미널까지 운반합니다.\n3\n3. 정유소 → 제품 터미널\n정유소에서 원유가 휘발유·경유·항공유·등유·중유 등으로 정제되면 제품 배관 또는 제품선으로 공항·내륙 저장기지·해안 터미널에 공급됩니다.\n4\n4. 터미널 → 최종 소비자\n주유소에는 탱크로리가, 공항에는 제품 배관이나 전용 탱크로리가, 산업체와 발전소에는 배관·철도·바지선·탱크로리가 사용됩니다.\n배관과 유조선의 역할\n배관\n\n집하관은 생산물을 모으고, 원유 간선은 생산지·저장기지·항구와 정유소를 연결합니다. 정유 후에는 제품 배관이 대량의 연료를 터미널·공항·내륙 저장기지로 이동시킵니다.\n\n강점: 연속 운송과 대량 수송에 적합 · 한계: 고정된 경로와 연결 인프라가 필요\n\n유조선\n\nAframax는 중형 원유선으로 접근 가능한 항구와 지역 간 운송에 활용됩니다. VLCC·ULCC는 장거리 대량 원유 수송에 적합하지만 깊은 수심과 대형 전용 터미널이 필요합니다. 정유제품은 GP·MR급 또는 LR급 제품선이 해안·섬·해외 시장으로 운반합니다.\n\n강점: 배관이 없는 해외·해상 구간 연결 · 한계: 항만·터미널·선박 규모와 수심의 제약\n\n이 흐름은 특정 노선의 물동량이나 운항 빈도를 나타내는 수치도는 아닙니다. 실제 선박 크기와 운송 경로는 화물 종류, 생산량, 항만 수심, 터미널 설계에 따라 달라집니다.\n\n분석 시각 2026. 11. 25. 오전 11:09:34\n원유·석유제품의 전체 이동 경로\n\n이 패널은 원유가 시추 현장에서 집하·저장·정유를 거쳐 석유제품으로 바뀐 뒤, 터미널과 최종 소비자에게 전달되는 순서를 보여 줍니다. 화살표 방향으로 읽으면 각 단계에서 화물의 형태와 운송 수단이 어떻게 바뀌는지 이해할 수 있습니다.\n\n1\n1. 시추 현장 → 집하시설\n집하관이 여러 유정에서 나온 원유를 모아 분리·저장·품질관리 시설로 보냅니다. 해상 유정은 해저 배관이나 해상 하역 설비를 통해 육상 터미널과 연결될 수 있습니다.\n2\n2. 생산지·저장기지 → 정유소\n육상으로 연결된 경우 원유 간선 배관이 대량의 원유를 연속 운송합니다. 해외나 배관망이 없는 지역에서는 수출터미널에서 원유를 선적해 유조선으로 수입터미널까지 운반합니다.\n3\n3. 정유소 → 제품 터미널\n정유소에서 원유가 휘발유·경유·항공유·등유·중유 등으로 정제되면 제품 배관 또는 제품선으로 공항·내륙 저장기지·해안 터미널에 공급됩니다.\n4\n4. 터미널 → 최종 소비자\n주유소에는 탱크로리가, 공항에는 제품 배관이나 전용 탱크로리가, 산업체와 발전소에는 배관·철도·바지선·탱크로리가 사용됩니다.\n배관과 유조선의 역할\n배관\n\n집하관은 생산물을 모으고, 원유 간선은 생산지·저장기지·항구와 정유소를 연결합니다. 정유 후에는 제품 배관이 대량의 연료를 터미널·공항·내륙 저장기지로 이동시킵니다.\n\n강점: 연속 운송과 대량 수송에 적합 · 한계: 고정된 경로와 연결 인프라가 필요\n\n유조선\n\nAframax는 중형 원유선으로 접근 가능한 항구와 지역 간 운송에 활용됩니다. VLCC·ULCC는 장거리 대량 원유 수송에 적합하지만 깊은 수심과 대형 전용 터미널이 필요합니다. 정유제품은 GP·MR급 또는 LR급 제품선이 해안·섬·해외 시장으로 운반합니다.\n\n강점: 배관이 없는 해외·해상 구간 연결 · 한계: 항만·터미널·선박 규모와 수심의 제약\n\n이 흐름은 특정 노선의 물동량이나 운항 빈도를 나타내는 수치도는 아닙니다. 실제 선박 크기와 운송 경로는 화물 종류, 생산량, 항만 수심, 터미널 설계에 따라 달라집니다.\n원유·석유제품의 전체 이동 경로\n\n이 패널은 원유가 시추 현장에서 집하·저장·정유를 거쳐 석유제품으로 바뀐 뒤, 터미널과 최종 소비자에게 전달되는 순서를 보여 줍니다. 화살표 방향으로 읽으면 각 단계에서 화물의 형태와 운송 수단이 어떻게 바뀌는지 이해할 수 있습니다.\n\n1\n1. 시추 현장 → 집하시설\n집하관이 여러 유정에서 나온 원유를 모아 분리·저장·품질관리 시설로 보냅니다. 해상 유정은 해저 배관이나 해상 하역 설비를 통해 육상 터미널과 연결될 수 있습니다.\n2\n2. 생산지·저장기지 → 정유소\n육상으로 연결된 경우 원유 간선 배관이 대량의 원유를 연속 운송합니다. 해외나 배관망이 없는 지역에서는 수출터미널에서 원유를 선적해 유조선으로 수입터미널까지 운반합니다.\n3\n3. 정유소 → 제품 터미널\n정유소에서 원유가 휘발유·경유·항공유·등유·중유 등으로 정제되면 제품 배관 또는 제품선으로 공항·내륙 저장기지·해안 터미널에 공급됩니다.\n4\n4. 터미널 → 최종 소비자\n주유소에는 탱크로리가, 공항에는 제품 배관이나 전용 탱크로리가, 산업체와 발전소에는 배관·철도·바지선·탱크로리가 사용됩니다.\n배관과 유조선의 역할\n배관\n\n집하관은 생산물을 모으고, 원유 간선은 생산지·저장기지·항구와 정유소를 연결합니다. 정유 후에는 제품 배관이 대량의 연료를 터미널·공항·내륙 저장기지로 이동시킵니다.\n\n강점: 연속 운송과 대량 수송에 적합 · 한계: 고정된 경로와 연결 인프라가 필요\n\n유조선\n\nAframax는 중형 원유선으로 접근 가능한 항구와 지역 간 운송에 활용됩니다. VLCC·ULCC는 장거리 대량 원유 수송에 적합하지만 깊은 수심과 대형 전용 터미널이 필요합니다. 정유제품은 GP·MR급 또는 LR급 제품선이 해안·섬·해외 시장으로 운반합니다.\n\n강점: 배관이 없는 해외·해상 구간 연결 · 한계: 항만·터미널·선박 규모와 수심의 제약\n\n이 흐름은 특정 노선의 물동량이나 운항 빈도를 나타내는 수치도는 아닙니다. 실제 선박 크기와 운송 경로는 화물 종류, 생산량, 항만 수심, 터미널 설계에 따라 달라집니다.\n배관과 유조선의 역할\n배관\n\n집하관은 생산물을 모으고, 원유 간선은 생산지·저장기지·항구와 정유소를 연결합니다. 정유 후에는 제품 배관이 대량의 연료를 터미널·공항·내륙 저장기지로 이동시킵니다.\n\n강점: 연속 운송과 대량 수송에 적합 · 한계: 고정된 경로와 연결 인프라가 필요\n\n유조선\n\nAframax는 중형 원유선으로 접근 가능한 항구와 지역 간 운송에 활용됩니다. VLCC·ULCC는 장거리 대량 원유 수송에 적합하지만 깊은 수심과 대형 전용 터미널이 필요합니다. 정유제품은 GP·MR급 또는 LR급 제품선이 해안·섬·해외 시장으로 운반합니다.\n\n강점: 배관이 없는 해외·해상 구간 연결 · 한계: 항만·터미널·선박 규모와 수심의 제약\n배관\n\n집하관은 생산물을 모으고, 원유 간선은 생산지·저장기지·항구와 정유소를 연결합니다. 정유 후에는 제품 배관이 대량의 연료를 터미널·공항·내륙 저장기지로 이동시킵니다.\n\n강점: 연속 운송과 대량 수송에 적합 · 한계: 고정된 경로와 연결 인프라가 필요\n유조선\n\nAframax는 중형 원유선으로 접근 가능한 항구와 지역 간 운송에 활용됩니다. VLCC·ULCC는 장거리 대량 원유 수송에 적합하지만 깊은 수심과 대형 전용 터미널이 필요합니다. 정유제품은 GP·MR급 또는 LR급 제품선이 해안·섬·해외 시장으로 운반합니다.\n\n강점: 배관이 없는 해외·해상 구간 연결 · 한계: 항만·터미널·선박 규모와 수심의 제약\n배관 노선과 시설 연결\n유정\n\n→\n\n집하관\n\n집하\n\n집하관은 여러 유정의 생산물을 모아 다음 시설로 보냅니다.\n\nPHMSA\n\n원유 생산지\n\n→\n\n정유소\n\n원유\n\n원유 간선은 원유를 먼 정유소까지 옮깁니다.\n\nPHMSA\n\n정유소\n\n→\n\n공항·제품 터미널\n\n정유 제품\n\n제품관은 연료를 공항 또는 트럭 배송을 위한 터미널에 공급합니다.\n\nPHMSA\n\n가스 간선\n\n→\n\n발전소·산업 수요처·지역 공급망\n\n천연가스\n\n가스 간선은 발전소, 대규모 산업 수요처, 지역 가스망에 공급합니다.\n\nPHMSA\n\n가스 처리시설\n\n→\n\n분별 시설\n\n천연가스액(NGL)\n\n가스 처리시설에서 분리한 액체 혼합물을 배관으로 분별 시설에 보낼 수 있습니다.\n\nEIA gas liquids\n\n미국 배관의 기능과 연결 시설을 설명하는 자료입니다. 개별 노선과 용량은 자료 범위 밖입니다.\n\n분석 시각 2026. 11. 25. 오전 11:09:35\n유조선 등급별 역할과 화물\n\n선별한 공개 참고자료 · EIA AFRA\n\n미국 EIA의 선종 분류 예시입니다. 분류 방식과 화물에 따라 수송 능력은 달라집니다.\n\nsubject\tfact\treference\nGP·MR\t비교적 작은 GP·MR선은 주로 정유 제품을 운반하며 더 많은 항만에 접근할 수 있습니다.\tEIA AFRA\nLR1·LR2\t장거리 운항용인 LR급은 정유 제품과 원유를 운송할 수 있습니다.\tEIA AFRA\nAframax\tEIA가 제시한 재화중량톤수 범위는 80,000~120,000 DWT입니다. AFRA의 공식 등급 체계에서는 별도 범주로 두지 않습니다.\tEIA AFRA\nVLCC·ULCC\t대형 선종으로 원유를 운반합니다.\tEIA AFRA\nULCC 접안 조건\t초대형 선박을 수용할 수 있는 터미널에서만 적재·하역할 수 있습니다.\tEIA AFRA\n\nEIA AFRA\n\n분석 시각 2026. 11. 25. 오전 11:09:35",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-4-3",
+    "label": "원자재·석유 산업",
+    "title": "FRED의 WTI 현물 가격(DCOILWTICO)을 선 그래프로 보여주고 관측일과 배럴당 달러 단위를 표시해 줘.",
+    "g": 3,
+    "i": 2,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=DCOILWTICO",
+        "status": 200,
+        "rows": 240
+      }
+    ],
+    "question": "FRED의 WTI 현물 가격(DCOILWTICO)을 선 그래프로 보여주고 관측일과 배럴당 달러 단위를 표시해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "FRED 지표 조회 (DCOILWTICO) 중",
+      "FRED 지표 조회 (DCOILWTICO) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "WTI 현물 가격 — Cushing, Oklahoma 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialSeriesChart",
+      "Each",
+      "Range",
+      "Count",
+      "Caption",
+      "Disclosure",
+      "ResearchCanvasData",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 240,
+    "chartCanvases": 7,
+    "visibleText": "WTI 현물 가격 — Cushing, Oklahoma\n데이터 조회\n\n단위 Dollars per Barrel\n\n관측 빈도 Daily\n\n\t\n\t\n\n\t\n\t\n관측값 표\n\nFRED\n데이터 조회\n\n단위 Dollars per Barrel\n\n관측 빈도 Daily\n\n\t\n\t\n\n\t\n\t\n관측값 표",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-4-4",
+    "label": "원자재·석유 산업",
+    "title": "FRED의 구리 가격(PCOPPUSDM)을 월별 선 그래프로 보여주고 톤당 달러 단위를 표시해 줘.",
+    "g": 3,
+    "i": 3,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=PCOPPUSDM",
+        "status": 200,
+        "rows": 59
+      }
+    ],
+    "question": "FRED의 구리 가격(PCOPPUSDM)을 월별 선 그래프로 보여주고 톤당 달러 단위를 표시해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "FRED 지표 조회 (PCOPPUSDM) 중",
+      "FRED 지표 조회 (PCOPPUSDM) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "구리 가격 (달러/미터톤) 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialSeriesChart",
+      "Each",
+      "Range",
+      "Count",
+      "Caption",
+      "QueryPanel",
+      "ResearchCanvasData",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 7,
+    "visibleText": "구리 가격 (달러/미터톤)\n데이터 조회\n\n단위 U.S. Dollars per Metric Ton\n\n관측 빈도 Monthly\n\n\t\n\t\n\n\t\n\t\n\nFRED\n데이터 조회\n\n단위 U.S. Dollars per Metric Ton\n\n관측 빈도 Monthly\n\n\t\n\t\n\n\t\n\t",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-5-1",
+    "label": "밸류에이션·퀄리티 투자",
+    "title": "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘",
+    "g": 4,
+    "i": 0,
+    "done": true,
+    "queries": [],
+    "question": "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "밸류에이션 가정 변경 폭포 차트 구성 중",
+      "밸류에이션 가정 변경 폭포 차트 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Title",
+      "Text",
+      "List",
+      "ListItem",
+      "Caption",
+      "Card"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 0,
+    "visibleText": "밸류에이션 가정 변경 폭포 차트\n밸류에이션 가정 변경 폭포 차트\n\n실제 수치가 제공되면 현재 기업가치 또는 주당가치를 시작점으로 두고, 각 가정의 변경이 최종 가치에 미치는 영향을 순차적으로 보여주는 폭포 차트입니다.\n\n1\n시작점\n기준 가정으로 계산한 현재 기업가치 또는 주당가치입니다.\n2\n매출성장률\n기준보다 높아지면 일반적으로 미래 매출과 현금흐름이 증가해 가치에 양의 영향을 주고, 낮아지면 음의 영향을 줍니다.\n3\n영업이익률\n매출 중 이익으로 남는 비중의 변화입니다. 개선은 현금흐름과 가치의 증가, 하락은 가치의 감소로 표시됩니다.\n4\n할인율(WACC)\n높아지면 미래 현금흐름의 현재가치가 낮아져 가치에 음의 영향을 주고, 낮아지면 양의 영향을 줍니다.\n5\n영구성장률\n높아지면 말기 가치가 커져 전체 가치가 증가하고, 낮아지면 감소합니다. 할인율과의 차이가 작을수록 결과가 민감해집니다.\n6\n순부채\n기업가치에서 주주가치를 계산할 때 차감되는 항목입니다. 순부채가 증가하면 주당가치에는 음의 영향을 줍니다.\n7\n종료점\n모든 변경된 가정을 반영한 최종 기업가치 또는 주당가치입니다.\n\n해석할 때는 각 단계의 막대 방향과 크기를 비교해 어떤 가정이 가치 변화를 가장 크게 설명하는지 확인합니다. 양의 변화는 가치 증가, 음의 변화는 가치 감소를 뜻하며, 모든 항목은 동일한 가치 단위와 동일한 기준·변경 시점을 사용해야 합니다.\n\n현재 수치와 기준/변경 가정이 제공되지 않아 이 패널에서는 차트 값을 산출하지 않았습니다.\n\n분석 시각 2026. 11. 25. 오전 11:14:49\n밸류에이션 가정 변경 폭포 차트\n\n실제 수치가 제공되면 현재 기업가치 또는 주당가치를 시작점으로 두고, 각 가정의 변경이 최종 가치에 미치는 영향을 순차적으로 보여주는 폭포 차트입니다.\n\n1\n시작점\n기준 가정으로 계산한 현재 기업가치 또는 주당가치입니다.\n2\n매출성장률\n기준보다 높아지면 일반적으로 미래 매출과 현금흐름이 증가해 가치에 양의 영향을 주고, 낮아지면 음의 영향을 줍니다.\n3\n영업이익률\n매출 중 이익으로 남는 비중의 변화입니다. 개선은 현금흐름과 가치의 증가, 하락은 가치의 감소로 표시됩니다.\n4\n할인율(WACC)\n높아지면 미래 현금흐름의 현재가치가 낮아져 가치에 음의 영향을 주고, 낮아지면 양의 영향을 줍니다.\n5\n영구성장률\n높아지면 말기 가치가 커져 전체 가치가 증가하고, 낮아지면 감소합니다. 할인율과의 차이가 작을수록 결과가 민감해집니다.\n6\n순부채\n기업가치에서 주주가치를 계산할 때 차감되는 항목입니다. 순부채가 증가하면 주당가치에는 음의 영향을 줍니다.\n7\n종료점\n모든 변경된 가정을 반영한 최종 기업가치 또는 주당가치입니다.\n\n해석할 때는 각 단계의 막대 방향과 크기를 비교해 어떤 가정이 가치 변화를 가장 크게 설명하는지 확인합니다. 양의 변화는 가치 증가, 음의 변화는 가치 감소를 뜻하며, 모든 항목은 동일한 가치 단위와 동일한 기준·변경 시점을 사용해야 합니다.\n\n현재 수치와 기준/변경 가정이 제공되지 않아 이 패널에서는 차트 값을 산출하지 않았습니다.\n밸류에이션 가정 변경 폭포 차트\n\n실제 수치가 제공되면 현재 기업가치 또는 주당가치를 시작점으로 두고, 각 가정의 변경이 최종 가치에 미치는 영향을 순차적으로 보여주는 폭포 차트입니다.\n\n1\n시작점\n기준 가정으로 계산한 현재 기업가치 또는 주당가치입니다.\n2\n매출성장률\n기준보다 높아지면 일반적으로 미래 매출과 현금흐름이 증가해 가치에 양의 영향을 주고, 낮아지면 음의 영향을 줍니다.\n3\n영업이익률\n매출 중 이익으로 남는 비중의 변화입니다. 개선은 현금흐름과 가치의 증가, 하락은 가치의 감소로 표시됩니다.\n4\n할인율(WACC)\n높아지면 미래 현금흐름의 현재가치가 낮아져 가치에 음의 영향을 주고, 낮아지면 양의 영향을 줍니다.\n5\n영구성장률\n높아지면 말기 가치가 커져 전체 가치가 증가하고, 낮아지면 감소합니다. 할인율과의 차이가 작을수록 결과가 민감해집니다.\n6\n순부채\n기업가치에서 주주가치를 계산할 때 차감되는 항목입니다. 순부채가 증가하면 주당가치에는 음의 영향을 줍니다.\n7\n종료점\n모든 변경된 가정을 반영한 최종 기업가치 또는 주당가치입니다.\n\n해석할 때는 각 단계의 막대 방향과 크기를 비교해 어떤 가정이 가치 변화를 가장 크게 설명하는지 확인합니다. 양의 변화는 가치 증가, 음의 변화는 가치 감소를 뜻하며, 모든 항목은 동일한 가치 단위와 동일한 기준·변경 시점을 사용해야 합니다.\n\n현재 수치와 기준/변경 가정이 제공되지 않아 이 패널에서는 차트 값을 산출하지 않았습니다.",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": "Error: 일반 조사 경로의 캔버스 생성 미완료 또는 스트림 오류"
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-5-2",
+    "label": "밸류에이션·퀄리티 투자",
+    "title": "AAPL의 최근 완료 종가와 SEC에 보고된 최근 4개 연속 분기 희석 EPS를 사용해 TTM PER을 보여줘.",
+    "g": 4,
+    "i": 1,
+    "done": true,
+    "queries": [],
+    "question": "AAPL의 최근 완료 종가와 SEC에 보고된 최근 4개 연속 분기 희석 EPS를 사용해 TTM PER을 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (AAPL) 중",
+      "SEC 공시 조회 (AAPL) 중",
+      "Yahoo Finance 가격 조회 (AAPL) 완료",
+      "SEC 공시 조회 (AAPL) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "AAPL TTM PER 준비 중",
+      "Yahoo Finance 가격 조회 (AAPL) 중",
+      "Yahoo Finance 가격 조회 (AAPL) 완료"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 1,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 0,
+    "visibleText": "AAPL TTM PER\n\n같은 종목의 USD 종가와 해당 시점까지 공시된 연속 4개 분기의 희석 EPS를 확인할 수 없습니다.\n\ntrue\n분석 시각 2026. 11. 25. 오전 11:10:24",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-5-3",
+    "label": "밸류에이션·퀄리티 투자",
+    "title": "Tiger Cub의 투자 방식과 퀄리티 투자 원칙을 비교하고 Fundsmith의 공시 보유 종목도 보여줘.",
+    "g": 4,
+    "i": 2,
+    "done": true,
+    "queries": [],
+    "question": "Tiger Cub의 투자 방식과 퀄리티 투자 원칙을 비교하고 Fundsmith의 공시 보유 종목도 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "Fundsmith 13F 공시 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "Tiger Cub 계보와 운용자 관계 준비 중",
+      "Fundsmith의 퀄리티 투자 원칙 준비 중",
+      "Fundsmith 13F 공시 보유 종목 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Waters",
+      "Visa",
+      "Mastercard",
+      "Veeva",
+      "Stryker",
+      "Uber",
+      "Dwight",
+      "Fortinet",
+      "Row",
+      "Badge",
+      "Text",
+      "Caption",
+      "Table",
+      "Chart"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 4,
+    "alerts": [],
+    "tableRows": 50,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\nTiger Cub은 단일한 투자 전략명이 아니라, Julian Robertson의 Tiger Management에서 독립한 운용자·운용사 계보를 뜻합니다. 반면 퀄리티 투자는 기업의 사업성과 가격, 장기 보유를 중심으로 한 투자 원칙입니다. 따라서 둘은 대립 개념이라기보다, Tiger 계보의 운용자가 퀄리티·성장·롱숏 등 서로 다른 방법론을 채택할 수 있는 관계입니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:10:49\nTiger Cub 계보와 운용자 관계\nTiger Management\n\n→\n\nTiger Global\n\nChase Coleman\n\nTiger Management에서 애널리스트와 파트너를 거쳐 Tiger Global을 설립했습니다.\n\nTiger Global\n\nTiger Management\n\n→\n\nCoatue\n\nPhilippe Laffont\n\nTiger Management에서 통신 분야를 분석한 뒤 Coatue를 설립했습니다.\n\nCoatue\n\nTiger Management\n\n→\n\nViking Global\n\nAndreas Halvorsen\n\nTiger Management에서 근무한 뒤 Viking Global을 공동 설립했습니다.\n\nViking Global\n\nTiger Management\n\n→\n\nLone Pine Capital\n\nSteve Mandel\n\nTiger Management에서 소비재를 분석하고 포트폴리오를 운용한 뒤 Lone Pine Capital을 설립했습니다.\n\nLone Pine Capital\n\n각 운용사의 공식 약력을 요약했습니다. 포트폴리오 구성과 성과는 별도 자료가 필요합니다.\n\n분석 시각 2026. 11. 25. 오전 11:10:49\nFundsmith의 퀄리티 투자 원칙\n\n선별한 공개 참고자료 · Fundsmith 2023 letter\n\nFundsmith Equity Fund의 2023년 주주 서한을 요약했습니다.\n\nsubject\tfact\treference\n기업의 품질\t투하자본수익률 등을 살펴 보유 기업의 사업성을 평가합니다.\tFundsmith 2023 letter\n매수 가격\t기업 가치에 비춰 지불할 가격이 적정한지 판단합니다.\tFundsmith 2023 letter\n보유 원칙\t불필요한 매매를 줄이고 장기적인 투자 근거가 실현되는지 지켜봅니다.\tFundsmith 2023 letter\n\nFundsmith 2023 letter\n\n분석 시각 2026. 11. 25. 오전 11:10:50\nFundsmith 13F 공시 보유 종목\n\n생성 시점 관측값 · SEC EDGAR 신고서, SEC EDGAR 보유종목 정보표 · 2026-09-30 · USD\n\n공시 접수일 2026-11-16\n\n분기 말 Form 13F 신고 대상 증권의 보유가치입니다. 펀드 전체 자산이나 수익률은 이 공시 범위에 포함되지 않습니다.\n\n42개 관측값 중 42개 표시\n\n$0\n$200M\n$400M\n$600M\n$800M\n$1B\nWATERS CORP\nMARRIOTT INTL INC NEW\nMSCI INC\nROLLINS INC\ncompany\tvalueUSD\tticker\nWATERS CORP\t995,873,920\tWAT\nVISA INC\t809,191,397\tV\nMASTERCARD INCORPORATED\t805,835,538\tMA\nVEEVA SYS INC\t772,240,730\tVEEV\nSTRYKER CORPORATION\t735,976,470\tSYK\nUBER TECHNOLOGIES INC\t611,891,721\tUBER\nCHURCH & DWIGHT CO INC\t607,398,369\tCHD\nFORTINET INC\t604,335,183\tFTNT\nYUM BRANDS INC\t567,458,805\tYUM\nPHILIP MORRIS INTL INC\t526,531,725\tPM\nTAIWAN SEMICONDUCTOR MANUFAC\t523,436,968\tTSM\nTEXAS INSTRS INC\t503,167,681\tTXN\nMARRIOTT INTL INC NEW\t482,966,427\tMAR\nAUTOMATIC DATA PROCESSING IN\t479,074,713\tADP\nNETFLIX INC.\t475,828,536\tNFLX\nMETA PLATFORMS INC\t438,401,042\tMETA\nTJX COS INC NEW\t432,469,260\tTJX\nMICROSOFT CORP\t404,985,840\tMSFT\nPROCTER & GAMBLE CO\t377,443,396\tPG\nIDEXX LABS INC\t373,304,754\tIDXX\nALPHABET INC\t332,974,818\tGOOGL\nNEXTPOWER INC\t326,508,776\tNXT\nAPPLOVIN CORP\t241,495,740\tAPP\nGE VERNOVA INC\t169,425,793\tGEV\nMSCI INC\t27,697,359\tMSCI\nNUTANIX INC\t26,440,293\tNTNX\nRAMBUS INC DEL\t23,529,050\tRMBS\nMANHATTAN ASSOCIATES INC\t22,717,172\tMANH\nPAYCOM SOFTWARE INC\t21,931,067\tPAYC\nNAPCO SEC TECHNOLOGIES INC\t21,620,414\tNSSC\nBADGER METER INC\t21,573,420\tBMI\nVERISIGN INC\t19,990,279\tVRSN\nINTERDIGITAL INC\t19,669,847\tIDCC\nSABRE CORP\t19,109,220\tSABR\nADMA BIOLOGICS INC\t16,544,415\tADMA\nMEDPACE HLDGS INC\t16,191,229\tMEDP\nROLLINS INC\t14,966,688\tROL\nOREILLY AUTOMOTIVE INC\t13,684,561\tORLY\nDOXIMITY INC\t12,370,438\tDOCS\nFAIR ISAAC CORP\t10,636,614\tFICO\nVERTIV HOLDINGS CO\t8,143,489\tVRT\nCREDO TECHNOLOGY GROUP HOLDI\t7,427,732\tCRDO\n\nSEC EDGAR 신고서 · SEC EDGAR 보유종목 정보표\n\n분석 시각 2026. 11. 25. 오전 11:10:50",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-5-4",
+    "label": "밸류에이션·퀄리티 투자",
+    "title": "가상의 EPS를 5달러, 목표 PER을 20배로 두고 두 값을 바꿨을 때 적정 주가가 어떻게 변하는지 보여주는 캔버스를 만들어 줘.",
+    "g": 4,
+    "i": 3,
+    "done": true,
+    "queries": [],
+    "question": "가상의 EPS를 5달러, 목표 PER을 20배로 두고 두 값을 바꿨을 때 적정 주가가 어떻게 변하는지 보여주는 캔버스를 만들어 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "가상 EPS·목표 PER에 따른 적정 주가 구성 중",
+      "가상 EPS·목표 PER에 따른 적정 주가 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Round",
+      "Each",
+      "Row",
+      "Slider",
+      "Card",
+      "Title",
+      "Text",
+      "Badge",
+      "Heatmap",
+      "Markdown"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 6,
+    "alerts": [],
+    "tableRows": 5,
+    "chartCanvases": 0,
+    "visibleText": "가상 EPS·목표 PER에 따른 적정 주가\n가상 EPS·목표 PER에 따른 적정 주가\n\n가상의 EPS와 목표 PER을 바꾸면서 적정 주가 변화를 확인하는 패널입니다. 적정 주가는 EPS에 목표 PER을 곱해 계산합니다.\n\n가상 EPS\n$5\n목표 PER\n20배\n현재 적정 주가\n\n적정 주가 = EPS × 목표 PER = \n$100\n 입니다.\n\n가상 계산\n기준 EPS: $5\n기준 PER: 20배\n가상 적정 주가 민감도\n구분\t10배\t15배\t20배\t25배\t30배\n3달러 EPS\t30 달러\t45 달러\t60 달러\t75 달러\t90 달러\n4달러 EPS\t40 달러\t60 달러\t80 달러\t100 달러\t120 달러\n5달러 EPS\t50 달러\t75 달러\t100 달러\t125 달러\t150 달러\n6달러 EPS\t60 달러\t90 달러\t120 달러\t150 달러\t180 달러\n7달러 EPS\t70 달러\t105 달러\t140 달러\t175 달러\t210 달러\n\n읽는 법\n\n가운데 셀은 현재 선택한 EPS와 목표 PER의 조합입니다. 오른쪽으로 갈수록 목표 PER이 높아지고, 아래로 갈수록 EPS가 높아져 적정 주가가 상승합니다. 모든 수치는 실제 시장 전망이 아닌 가상 계산값이며, EPS와 목표 PER을 조정하면 현재 계산 결과와 주변 민감도 범위가 함께 바뀝니다.\n\n분석 시각 2026. 11. 25. 오전 11:11:04\n가상 EPS·목표 PER에 따른 적정 주가\n\n가상의 EPS와 목표 PER을 바꾸면서 적정 주가 변화를 확인하는 패널입니다. 적정 주가는 EPS에 목표 PER을 곱해 계산합니다.\n\n가상 EPS\n$5\n목표 PER\n20배\n현재 적정 주가\n\n적정 주가 = EPS × 목표 PER = \n$100\n 입니다.\n\n가상 계산\n기준 EPS: $5\n기준 PER: 20배\n가상 적정 주가 민감도\n구분\t10배\t15배\t20배\t25배\t30배\n3달러 EPS\t30 달러\t45 달러\t60 달러\t75 달러\t90 달러\n4달러 EPS\t40 달러\t60 달러\t80 달러\t100 달러\t120 달러\n5달러 EPS\t50 달러\t75 달러\t100 달러\t125 달러\t150 달러\n6달러 EPS\t60 달러\t90 달러\t120 달러\t150 달러\t180 달러\n7달러 EPS\t70 달러\t105 달러\t140 달러\t175 달러\t210 달러\n\n읽는 법\n\n가운데 셀은 현재 선택한 EPS와 목표 PER의 조합입니다. 오른쪽으로 갈수록 목표 PER이 높아지고, 아래로 갈수록 EPS가 높아져 적정 주가가 상승합니다. 모든 수치는 실제 시장 전망이 아닌 가상 계산값이며, EPS와 목표 PER을 조정하면 현재 계산 결과와 주변 민감도 범위가 함께 바뀝니다.\n가상 EPS·목표 PER에 따른 적정 주가\n\n가상의 EPS와 목표 PER을 바꾸면서 적정 주가 변화를 확인하는 패널입니다. 적정 주가는 EPS에 목표 PER을 곱해 계산합니다.\n\n가상 EPS\n$5\n목표 PER\n20배\n현재 적정 주가\n\n적정 주가 = EPS × 목표 PER = \n$100\n 입니다.\n\n가상 계산\n기준 EPS: $5\n기준 PER: 20배\n가상 적정 주가 민감도\n구분\t10배\t15배\t20배\t25배\t30배\n3달러 EPS\t30 달러\t45 달러\t60 달러\t75 달러\t90 달러\n4달러 EPS\t40 달러\t60 달러\t80 달러\t100 달러\t120 달러\n5달러 EPS\t50 달러\t75 달러\t100 달러\t125 달러\t150 달러\n6달러 EPS\t60 달러\t90 달러\t120 달러\t150 달러\t180 달러\n7달러 EPS\t70 달러\t105 달러\t140 달러\t175 달러\t210 달러\n\n읽는 법\n\n가운데 셀은 현재 선택한 EPS와 목표 PER의 조합입니다. 오른쪽으로 갈수록 목표 PER이 높아지고, 아래로 갈수록 EPS가 높아져 적정 주가가 상승합니다. 모든 수치는 실제 시장 전망이 아닌 가상 계산값이며, EPS와 목표 PER을 조정하면 현재 계산 결과와 주변 민감도 범위가 함께 바뀝니다.\n가상 EPS\n$5\n목표 PER\n20배\n현재 적정 주가\n\n적정 주가 = EPS × 목표 PER = \n$100\n 입니다.\n\n가상 계산\n기준 EPS: $5\n기준 PER: 20배\n가상 적정 주가 민감도\n구분\t10배\t15배\t20배\t25배\t30배\n3달러 EPS\t30 달러\t45 달러\t60 달러\t75 달러\t90 달러\n4달러 EPS\t40 달러\t60 달러\t80 달러\t100 달러\t120 달러\n5달러 EPS\t50 달러\t75 달러\t100 달러\t125 달러\t150 달러\n6달러 EPS\t60 달러\t90 달러\t120 달러\t150 달러\t180 달러\n7달러 EPS\t70 달러\t105 달러\t140 달러\t175 달러\t210 달러",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-6-1",
+    "label": "시장 하락과 변동성",
+    "title": "코스피의 연도별 최대낙폭과 하락폭이 가장 컸던 10개 연도의 고점·저점을 표로 보여줘.",
+    "g": 5,
+    "i": 0,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/kospi-mdd",
+        "failure": "net::ERR_ABORTED"
+      }
+    ],
+    "question": "코스피의 연도별 최대낙폭과 하락폭이 가장 컸던 10개 연도의 고점·저점을 표로 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "코스피 연간 최대낙폭 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "코스피 연도별 최대낙폭 하락폭 상위 10개 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "Take",
+      "QueryPanel",
+      "Caption",
+      "Count",
+      "Join",
+      "Chart",
+      "Each",
+      "Table",
+      "Markdown",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 0,
+    "visibleText": "코스피 연도별 최대낙폭 하락폭 상위 10개\n데이터 조회\n\n일봉 범위 ~ · 서버 조회\n\n0개 연도 중 0개 표시 · 진행 중인 연도는 YTD\n\n연도\t하락률 (%)\t장중 고가 (pt)\t장중 저가 (pt)\t하락폭 (pt)\t고점일\t저점일\n\n매년 먼저 나온 장중 고가와 이후 거래일의 저가를 비교합니다. 하락률은 (저가 ÷ 고가 − 1) × 100입니다. 한국 시간 기준 오늘 일봉은 제외합니다.\n\n[Npay 증권 코스피 시세]()\n\n분석 시각 2026. 11. 25. 오전 11:10:56\n데이터 조회\n\n일봉 범위 ~ · 서버 조회\n\n0개 연도 중 0개 표시 · 진행 중인 연도는 YTD\n\n연도\t하락률 (%)\t장중 고가 (pt)\t장중 저가 (pt)\t하락폭 (pt)\t고점일\t저점일\n\n매년 먼저 나온 장중 고가와 이후 거래일의 저가를 비교합니다. 하락률은 (저가 ÷ 고가 − 1) × 100입니다. 한국 시간 기준 오늘 일봉은 제외합니다.\n\n[Npay 증권 코스피 시세]()",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-6-2",
+    "label": "시장 하락과 변동성",
+    "title": "FRED의 VIX 지수(VIXCLS)를 관측일별 선 그래프로 보여줘.",
+    "g": 5,
+    "i": 1,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=VIXCLS",
+        "status": 200,
+        "rows": 240
+      }
+    ],
+    "question": "FRED의 VIX 지수(VIXCLS)를 관측일별 선 그래프로 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "FRED 지표 조회 (VIXCLS) 중",
+      "FRED 지표 조회 (VIXCLS) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "VIX 지수 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialSeriesChart",
+      "Each",
+      "Range",
+      "Count",
+      "Caption",
+      "QueryPanel",
+      "ResearchCanvasData",
+      "Action",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 2,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 7,
+    "visibleText": "VIX 지수\n데이터 조회\n\n단위 Index\n\n관측 빈도 Daily, Close\n\n\t\n\t\n\n\t\n\t\n\nFRED\n데이터 조회\n\n단위 Index\n\n관측 빈도 Daily, Close\n\n\t\n\t\n\n\t\n\t",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": false,
+        "failure": "TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\""
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-6-3",
+    "label": "시장 하락과 변동성",
+    "title": "QQQ의 최근 60거래일 일봉과 20일 볼린저 밴드(표준편차 2배)를 보여줘.",
+    "g": 5,
+    "i": 2,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=QQQ&count=60&interval=1d&schema_version=2&instances=%5B%7B%22name%22%3A%22BBANDS%22%2C%22instanceId%22%3A%22bb20%22%2C%22parameters%22%3A%7B%22timeperiod%22%3A20%2C%22nbdevup%22%3A2%2C%22nbdevdn%22%3A2%2C%22matype%22%3A0%7D%2C%22showSignal%22%3Afalse%2C%22fastperiod%22%3A12%2C%22slowperiod%22%3A26%2C%22signalperiod%22%3A9%7D%5D",
+        "status": 200
+      }
+    ],
+    "question": "QQQ의 최근 60거래일 일봉과 20일 볼린저 밴드(표준편차 2배)를 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (QQQ) 중",
+      "Yahoo Finance 가격 조회 (QQQ) 완료",
+      "Yahoo Finance 가격 조회 (QQQ) 중",
+      "Yahoo Finance 가격 조회 (QQQ) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "QQQ 최근 60거래일 일봉 · 20일 볼린저 밴드 준비 중",
+      "Yahoo Finance 가격 조회 (QQQ) 중",
+      "Yahoo Finance 가격 조회 (QQQ) 완료"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialChart",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "SymbolSearch",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 11,
+    "visibleText": "QQQ 최근 60거래일 일봉 · 20일 볼린저 밴드\n데이터 조회\n조회 조건\nQQQ · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 1개\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nQQQ · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 1개\n데이터 출처와 분석 기준\nQQQ · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n지표 요약 · 1개\n데이터 출처와 분석 기준",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "starter-6-4",
+    "label": "시장 하락과 변동성",
+    "title": "SPY의 최근 60거래일 일봉과 14일 ATR을 별도 차트로 보여줘.",
+    "g": 5,
+    "i": 3,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=SPY&count=60&interval=1d&schema_version=2&instances=%5B%5D",
+        "status": 200
+      },
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=SPY&count=60&interval=1d&schema_version=2&instances=%5B%7B%22name%22%3A%22ATR%22%2C%22parameters%22%3A%7B%7D%2C%22showSignal%22%3Afalse%2C%22timeperiod%22%3A14%2C%22fastperiod%22%3A12%2C%22slowperiod%22%3A26%2C%22signalperiod%22%3A9%7D%5D",
+        "status": 200
+      }
+    ],
+    "question": "SPY의 최근 60거래일 일봉과 14일 ATR을 별도 차트로 보여줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (SPY) 중",
+      "Yahoo Finance 가격 조회 (SPY) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "SPY 최근 60거래일 일봉 준비 중",
+      "SPY 14일 ATR 준비 중",
+      "Yahoo Finance 가격 조회 (SPY) 중",
+      "Yahoo Finance 가격 조회 (SPY) 완료"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "FinancialChart",
+      "QueryPanel",
+      "Action",
+      "Run",
+      "SymbolSearch",
+      "Select",
+      "Card",
+      "Title",
+      "FinancialSeriesChart",
+      "Each",
+      "Range",
+      "Count",
+      "Caption",
+      "Text",
+      "FinancialChartMetadata"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 6,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 18,
+    "visibleText": "SPY 최근 60거래일 일봉\n데이터 조회\n조회 조건\nSPY · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\n\nYahoo Finance\n데이터 조회\n조회 조건\nSPY · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\nSPY · 1d · USD\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n데이터 출처와 분석 기준\nSPY 14일 ATR\n데이터 조회\n조회 조건\n\n단위 USD\n\n\t\n\t\n\n\t\n\t\n데이터 출처와 분석 기준\n\nATR은 가격 변동폭을 측정하며 상승·하락 방향은 나타내지 않습니다.\n\nYahoo Finance\n데이터 조회\n조회 조건\n\n단위 USD\n\n\t\n\t\n\n\t\n\t\n데이터 출처와 분석 기준\n\nATR은 가격 변동폭을 측정하며 상승·하락 방향은 나타내지 않습니다.\n단위 USD\n\n\t\n\t\n\n\t\n\t\n데이터 출처와 분석 기준\n\nATR은 가격 변동폭을 측정하며 상승·하락 방향은 나타내지 않습니다.",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-1",
+    "label": "주제별 캔버스",
+    "title": "글로벌 유동성 대시보드 예제",
+    "i": 0,
+    "done": true,
+    "queries": [],
+    "question": "글로벌 유동성 대시보드를 만들어 줘. 최근 13주의 연준 순유동성 변화를 항목별로 비교하고, 금융 여건과 역외 달러 신용이 같은 방향으로 움직였는지 확인해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "연준 순유동성 자료를 확인하고 있습니다.",
+      "금융 여건·금리 비교 자료 자료를 확인하고 있습니다.",
+      "BIS 역외 달러 신용 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "최근 13주 연준 순유동성 변화 기여도 준비 중",
+      "연준 순유동성 구성요소 추이 준비 중",
+      "금융 여건 구성요소 추이 준비 중",
+      "역외 달러 신용 잔액 및 변화 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Caption",
+      "Chart",
+      "Table"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 5,
+    "alerts": [],
+    "tableRows": 48,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\n핵심 결론: 최근 13주 동안 연준 순유동성은 증가했지만, 금융 여건은 오히려 긴축 방향으로 움직였습니다. 역외 달러 신용은 증가했으나 분기 자료라 동일한 13주 동시 비교에는 한계가 있습니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:14:11\n최근 13주 연준 순유동성 변화 기여도\n\n생성 시점 관측값 · WALCL, WDTGAL, RRPONTSYD · 2026-11-18 · Billions of USD\n\n-200\n-100\n0\n100\n200\n2026-09-02\n2026-09-16\n2026-09-30\n2026-10-14\n2026-10-28\n2026-11-11\nFed\nTGA\nRRP\n순유동성 변화\n기여도 관측값\n\nWALCL · WDTGAL · RRPONTSYD\n\n분석 시각 2026. 11. 25. 오전 11:14:12\n연준 순유동성 구성요소 추이\n\n생성 시점 관측값 · WALCL, WDTGAL, RRPONTSYD · 2026-11-18 · Billions of USD\n\n0\n2K\n4K\n6K\n8K\n2026-08-26\n2026-09-09\n2026-09-23\n2026-10-07\n2026-10-21\n2026-11-04\n2026-11-18\nFed\nTGA\nRRP\n순유동성\n관측값 표\n\nWALCL · WDTGAL · RRPONTSYD\n\n분석 시각 2026. 11. 25. 오전 11:14:12\n금융 여건 구성요소 추이\n\n생성 시점 관측값 · Chicago Fed NFCI decomposition · 2026-11-13 · index points\n\n-0.6\n-0.4\n-0.2\n0\n2026-08-21\n2026-09-04\n2026-09-18\n2026-10-02\n2026-10-16\n2026-10-30\n2026-11-13\nNFCI\nRisk\nCredit\nLeverage\n관측값 표\n\nChicago Fed NFCI decomposition\n\n분석 시각 2026. 11. 25. 오전 11:14:12\n역외 달러 신용 잔액 및 변화\n\n생성 시점 관측값 · BIS-GLI-E2.1 · 2026-Q2 · Billions of USD\n\ndate\tabsoluteChange\tpercentChange\n2026-Q2\t361.77\t2.45\n2026-Q2\t1,130.21\t8.07\n\nBIS-GLI-E2.1\n\n분석 시각 2026. 11. 25. 오전 11:14:12",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-2",
+    "label": "주제별 캔버스",
+    "title": "거래량 가중 자동 지지·저항",
+    "i": 1,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/technical-analysis/chart?ticker=005930.KS&interval=1wk&count=52&schema_version=2&instances=%5B%5D",
+        "status": 200
+      }
+    ],
+    "question": "삼성전자의 최근 1년 거래량이 집중된 가격대를 찾아 현재가 아래의 지지 후보와 위의 저항 후보를 비교해 줘. 기간과 종목을 바꿔 같은 분석을 할 수 있게 해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "가격대별 거래량 자료를 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (005930.KS) 중",
+      "Yahoo Finance 가격 조회 (005930.KS) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "가격대별 거래량 자료를 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (005930.KS) 중",
+      "Yahoo Finance 가격 조회 (005930.KS) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "삼성전자 최근 1년 거래량 프로파일: 지지·저항 후보 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Query",
+      "FinancialChartPlot",
+      "Table",
+      "SymbolSearch",
+      "SegmentedControl",
+      "Select",
+      "QueryPanel",
+      "Text",
+      "Action",
+      "Run",
+      "Caption"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 8,
+    "chartCanvases": 11,
+    "visibleText": "근거 및 해석\n\n대상 종목은 삼성전자 보통주 005930.KS로 해석했습니다. 최근 1년은 52개 주봉 기준으로 분석했습니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:13:41\n삼성전자 최근 1년 거래량 프로파일: 지지·저항 후보\n종목 선택\n\n선택 종목 005930.KS\n\n6개월\n1년\n3년\n가격 표시\n캔들\n가격 축\n선형\n가격대 표시\n표시\n데이터 조회\n005930.KS · 1wk · KRW\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n구간\t가격\t거래량\n지지\t179,288.7\t484,242,655\n지지\t155,935.56\t337,100,813\n저항\t203,112.74\t612,458,383\n저항\t271,439.92\t482,149,694\n\n완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.\n종목 선택\n\n선택 종목 005930.KS\n\n6개월\n1년\n3년\n가격 표시\n캔들\n가격 축\n선형\n가격대 표시\n표시\n데이터 조회\n005930.KS · 1wk · KRW\n\t\n\t\n\n\n\n\t\n\t\n\n\t\n\t\nTradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. TradingView\n구간\t가격\t거래량\n지지\t179,288.7\t484,242,655\n지지\t155,935.56\t337,100,813\n저항\t203,112.74\t612,458,383\n저항\t271,439.92\t482,149,694\n\n완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-3",
+    "label": "주제별 캔버스",
+    "title": "금·은·구리 CFTC 주간 포지션",
+    "i": 2,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/positions?metal=silver",
+        "status": 200,
+        "rows": 4
+      }
+    ],
+    "question": "최근 4주의 CFTC COMEX 금·은·구리 선물 보고서로 참여자별 순포지션과 전주 대비 변화를 비교해 줘. 금속을 바꾸면서 어떤 참여자군이 방향을 바꿨는지 확인하고 싶어.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "대상별 관측값 비교 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Query",
+      "Select",
+      "QueryPanel",
+      "Text",
+      "Caption",
+      "Chart",
+      "Table",
+      "Each",
+      "Action",
+      "Run"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 20,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\n결론: 11월 17일 기준 전주 대비 방향 전환이 가장 뚜렷한 참여자군은 Other Reportables, Nonreportables, Producer/Merchant, Swap Dealers입니다. Managed Money는 세 금속 모두 순포지션이 감소해 공통적으로 약세 방향이었습니다. 단위는 모두 계약 수, 순매수는 +, 순매도는 -입니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:13:55\n대상별 관측값 비교\n비교 대상\nsilver\n데이터 조회\n\nCFTC · Disaggregated Futures Only · 2026-11-17 · contracts\n\n-30K\n-20K\n-10K\n0\n10K\n20K\n2026-10-27\n2026-11-03\n2026-11-10\n2026-11-17\nManaged Money\nOther Reportables\nNonreportables\nProducer/Merchant\nSwap Dealers\n\n전주 대비 변화\n\n-4K\n-2K\n0\n2K\n4K\nManaged Money\nOther Reportables\nNonreportables\nProducer/Merchant\nSwap Dealers\ncategory\t변화\nManaged Money\t-2,335\nOther Reportables\t1,262\nNonreportables\t-1,344\nProducer/Merchant\t-816\nSwap Dealers\t3,233\n\n자료 원문\n\n분석 시각 2026. 11. 25. 오전 11:13:56\n비교 대상\nsilver\n데이터 조회\n\nCFTC · Disaggregated Futures Only · 2026-11-17 · contracts\n\n-30K\n-20K\n-10K\n0\n10K\n20K\n2026-10-27\n2026-11-03\n2026-11-10\n2026-11-17\nManaged Money\nOther Reportables\nNonreportables\nProducer/Merchant\nSwap Dealers\n\n전주 대비 변화\n\n-4K\n-2K\n0\n2K\n4K\nManaged Money\nOther Reportables\nNonreportables\nProducer/Merchant\nSwap Dealers\ncategory\t변화\nManaged Money\t-2,335\nOther Reportables\t1,262\nNonreportables\t-1,344\nProducer/Merchant\t-816\nSwap Dealers\t3,233\n\n자료 원문",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-4",
+    "label": "주제별 캔버스",
+    "title": "석유 산업 학습 지도",
+    "i": 3,
+    "done": true,
+    "queries": [],
+    "question": "석유 산업의 공급망을 학습할 캔버스를 만들어 줘. 시추에서 정유와 판매까지 원유와 석유제품이 어떻게 이동하는지 배관과 선박의 역할을 구분하고, 원유 가격 변화가 소비자 연료 가격으로 전달되는 경로를 근거와 함께 설명해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "시추부터 최종 소비자까지: 원유·제품 흐름 구성 중",
+      "시추부터 최종 소비자까지: 원유·제품 흐름 준비 중",
+      "배관·터미널·선박의 역할과 노선 준비 중",
+      "유조선 등급별 운송 역할과 화물 준비 중",
+      "원유 가격에서 소비자 연료 가격까지의 전달 경로 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Text",
+      "List",
+      "ListItem",
+      "Grid",
+      "Box",
+      "Badge",
+      "Row",
+      "Icon",
+      "Caption",
+      "Table"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 16,
+    "alerts": [],
+    "tableRows": 13,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n탐사·시추\n  ↓\n유정 생산물 집하\n  ↓\n분리·저장·수출 터미널\n  ↓\n원유 배관 또는 유조선\n  ↓\n정유소\n  ↓\n휘발유·경유·항공유·선박유 등 생산\n  ↓\n제품 배관·제품선·탱크로리\n  ↓\n저장 터미널·주유소·공항·산업 고객\n  ↓\n최종 소비자\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:14:26\n시추부터 최종 소비자까지: 원유·제품 흐름\n\n시추부터 최종 소비자까지의 흐름을 왼쪽에서 오른쪽, 또는 위에서 아래 순서로 읽습니다. 원유가 이동하는 구간과 정유 후 석유제품이 이동하는 구간을 나누어 보면 배관·선박·탱크로리의 역할이 구분됩니다.\n\n1. 공급망 단계별 흐름\n1\n탐사·시추\n유정에서 원유·가스·물이 함께 생산될 수 있습니다.\n2\n유정 생산물 집하\n집하관이 여러 유정의 생산물을 모아 처리시설이나 저장시설로 보냅니다.\n3\n분리·저장·수출 터미널\n생산물을 분리하고, 원유를 탱크에 저장한 뒤 물량과 품질을 조정합니다.\n4\n원유 운송\n원유 배관 또는 원유 유조선을 통해 정유소로 이동합니다.\n5\n정유소\n증류·분해·처리 과정을 거쳐 휘발유·경유·항공유·선박유 등을 생산합니다.\n6\n석유제품 운송·저장\n제품 배관·제품선·탱크로리를 거쳐 저장 터미널과 수요처로 이동합니다.\n7\n최종 수요처\n주유소·공항·산업 고객을 거쳐 소비자에게 전달됩니다.\n2. 배관과 선박의 역할 구분\n배관\n\n정해진 생산지·터미널·정유소·내륙 수요처를 연결합니다.\n\n고정된 경로에서 대량의 원유 또는 제품을 연속적으로 운송하는 데 적합합니다.\n\n선박\n\n바다로 분리된 생산국과 소비국, 또는 항만 사이를 연결합니다.\n\n원유 유조선은 원유를, 제품선은 정유제품을 운반하며 항만 조건과 선박 크기가 운송 가능 범위를 좌우합니다.\n\n탱크로리\n\n제품 터미널에서 주유소·공항·공장까지의 마지막 육상 구간을 담당합니다.\n\n배관이나 선박보다 세분화된 최종 분배에 적합합니다.\n\n3. 원유 가격에서 소비자 연료 가격까지\n원유 가격\n정유소 원가·제품 도매가\n터미널·운송\n소매 마진·세금\n소비자 연료 가격\n\n원유는 정유제품의 중요한 원가이므로 가격 상승은 대체로 휘발유·경유 가격에 상승 압력을 줍니다. 다만 전달은 즉시 또는 1 대 1로 이루어지지 않습니다.\n\n1\n정유소 원가\n원유 구매가격과 정유소의 가동률·정비·재고 상황이 영향을 줍니다.\n2\n제품 도매가격\n지역별 휘발유·경유 수급과 크랙 스프레드, 즉 제품 도매가와 원유 가격의 차이가 반영됩니다.\n3\n물류·터미널 비용\n운임·저장비·지역별 공급 여건이 추가됩니다.\n4\n소매가격\n주유소 경쟁과 소매 마진, 환율, 세금·규제가 최종 가격에 함께 반영됩니다.\n읽는 법과 핵심 한계\n\n공급망 지도에서는 원유와 석유제품이 같은 물질처럼 이동하지 않는다는 점에 주목합니다. 원유는 정유소 투입물이고, 정유소 이후에는 여러 규격의 제품으로 나뉘어 서로 다른 배관·선박·탱크로리 경로를 택합니다.\n\n가격 경로에서는 원유 가격만으로 소비자 가격을 설명하지 않습니다. 정유소의 제품 수율과 가동 상태, 지역 수급, 재고, 운임·저장비, 환율, 세금, 소매 경쟁이 함께 작용하므로 지역과 시점에 따라 전가 속도와 폭이 달라질 수 있습니다.\n\n근거를 적용하는 방법\n\n분석 시각 2026. 11. 25. 오전 11:15:02\n시추부터 최종 소비자까지의 흐름을 왼쪽에서 오른쪽, 또는 위에서 아래 순서로 읽습니다. 원유가 이동하는 구간과 정유 후 석유제품이 이동하는 구간을 나누어 보면 배관·선박·탱크로리의 역할이 구분됩니다.\n\n1. 공급망 단계별 흐름\n1\n탐사·시추\n유정에서 원유·가스·물이 함께 생산될 수 있습니다.\n2\n유정 생산물 집하\n집하관이 여러 유정의 생산물을 모아 처리시설이나 저장시설로 보냅니다.\n3\n분리·저장·수출 터미널\n생산물을 분리하고, 원유를 탱크에 저장한 뒤 물량과 품질을 조정합니다.\n4\n원유 운송\n원유 배관 또는 원유 유조선을 통해 정유소로 이동합니다.\n5\n정유소\n증류·분해·처리 과정을 거쳐 휘발유·경유·항공유·선박유 등을 생산합니다.\n6\n석유제품 운송·저장\n제품 배관·제품선·탱크로리를 거쳐 저장 터미널과 수요처로 이동합니다.\n7\n최종 수요처\n주유소·공항·산업 고객을 거쳐 소비자에게 전달됩니다.\n2. 배관과 선박의 역할 구분\n배관\n\n정해진 생산지·터미널·정유소·내륙 수요처를 연결합니다.\n\n고정된 경로에서 대량의 원유 또는 제품을 연속적으로 운송하는 데 적합합니다.\n\n선박\n\n바다로 분리된 생산국과 소비국, 또는 항만 사이를 연결합니다.\n\n원유 유조선은 원유를, 제품선은 정유제품을 운반하며 항만 조건과 선박 크기가 운송 가능 범위를 좌우합니다.\n\n탱크로리\n\n제품 터미널에서 주유소·공항·공장까지의 마지막 육상 구간을 담당합니다.\n\n배관이나 선박보다 세분화된 최종 분배에 적합합니다.\n\n3. 원유 가격에서 소비자 연료 가격까지\n원유 가격\n정유소 원가·제품 도매가\n터미널·운송\n소매 마진·세금\n소비자 연료 가격\n\n원유는 정유제품의 중요한 원가이므로 가격 상승은 대체로 휘발유·경유 가격에 상승 압력을 줍니다. 다만 전달은 즉시 또는 1 대 1로 이루어지지 않습니다.\n\n1\n정유소 원가\n원유 구매가격과 정유소의 가동률·정비·재고 상황이 영향을 줍니다.\n2\n제품 도매가격\n지역별 휘발유·경유 수급과 크랙 스프레드, 즉 제품 도매가와 원유 가격의 차이가 반영됩니다.\n3\n물류·터미널 비용\n운임·저장비·지역별 공급 여건이 추가됩니다.\n4\n소매가격\n주유소 경쟁과 소매 마진, 환율, 세금·규제가 최종 가격에 함께 반영됩니다.\n읽는 법과 핵심 한계\n\n공급망 지도에서는 원유와 석유제품이 같은 물질처럼 이동하지 않는다는 점에 주목합니다. 원유는 정유소 투입물이고, 정유소 이후에는 여러 규격의 제품으로 나뉘어 서로 다른 배관·선박·탱크로리 경로를 택합니다.\n\n가격 경로에서는 원유 가격만으로 소비자 가격을 설명하지 않습니다. 정유소의 제품 수율과 가동 상태, 지역 수급, 재고, 운임·저장비, 환율, 세금, 소매 경쟁이 함께 작용하므로 지역과 시점에 따라 전가 속도와 폭이 달라질 수 있습니다.\n\n근거를 적용하는 방법\n시추부터 최종 소비자까지의 흐름을 왼쪽에서 오른쪽, 또는 위에서 아래 순서로 읽습니다. 원유가 이동하는 구간과 정유 후 석유제품이 이동하는 구간을 나누어 보면 배관·선박·탱크로리의 역할이 구분됩니다.\n\n1. 공급망 단계별 흐름\n1\n탐사·시추\n유정에서 원유·가스·물이 함께 생산될 수 있습니다.\n2\n유정 생산물 집하\n집하관이 여러 유정의 생산물을 모아 처리시설이나 저장시설로 보냅니다.\n3\n분리·저장·수출 터미널\n생산물을 분리하고, 원유를 탱크에 저장한 뒤 물량과 품질을 조정합니다.\n4\n원유 운송\n원유 배관 또는 원유 유조선을 통해 정유소로 이동합니다.\n5\n정유소\n증류·분해·처리 과정을 거쳐 휘발유·경유·항공유·선박유 등을 생산합니다.\n6\n석유제품 운송·저장\n제품 배관·제품선·탱크로리를 거쳐 저장 터미널과 수요처로 이동합니다.\n7\n최종 수요처\n주유소·공항·산업 고객을 거쳐 소비자에게 전달됩니다.\n2. 배관과 선박의 역할 구분\n배관\n\n정해진 생산지·터미널·정유소·내륙 수요처를 연결합니다.\n\n고정된 경로에서 대량의 원유 또는 제품을 연속적으로 운송하는 데 적합합니다.\n\n선박\n\n바다로 분리된 생산국과 소비국, 또는 항만 사이를 연결합니다.\n\n원유 유조선은 원유를, 제품선은 정유제품을 운반하며 항만 조건과 선박 크기가 운송 가능 범위를 좌우합니다.\n\n탱크로리\n\n제품 터미널에서 주유소·공항·공장까지의 마지막 육상 구간을 담당합니다.\n\n배관이나 선박보다 세분화된 최종 분배에 적합합니다.\n\n3. 원유 가격에서 소비자 연료 가격까지\n원유 가격\n정유소 원가·제품 도매가\n터미널·운송\n소매 마진·세금\n소비자 연료 가격\n\n원유는 정유제품의 중요한 원가이므로 가격 상승은 대체로 휘발유·경유 가격에 상승 압력을 줍니다. 다만 전달은 즉시 또는 1 대 1로 이루어지지 않습니다.\n\n1\n정유소 원가\n원유 구매가격과 정유소의 가동률·정비·재고 상황이 영향을 줍니다.\n2\n제품 도매가격\n지역별 휘발유·경유 수급과 크랙 스프레드, 즉 제품 도매가와 원유 가격의 차이가 반영됩니다.\n3\n물류·터미널 비용\n운임·저장비·지역별 공급 여건이 추가됩니다.\n4\n소매가격\n주유소 경쟁과 소매 마진, 환율, 세금·규제가 최종 가격에 함께 반영됩니다.\n읽는 법과 핵심 한계\n\n공급망 지도에서는 원유와 석유제품이 같은 물질처럼 이동하지 않는다는 점에 주목합니다. 원유는 정유소 투입물이고, 정유소 이후에는 여러 규격의 제품으로 나뉘어 서로 다른 배관·선박·탱크로리 경로를 택합니다.\n\n가격 경로에서는 원유 가격만으로 소비자 가격을 설명하지 않습니다. 정유소의 제품 수율과 가동 상태, 지역 수급, 재고, 운임·저장비, 환율, 세금, 소매 경쟁이 함께 작용하므로 지역과 시점에 따라 전가 속도와 폭이 달라질 수 있습니다.\n\n근거를 적용하는 방법\n1. 공급망 단계별 흐름\n1\n탐사·시추\n유정에서 원유·가스·물이 함께 생산될 수 있습니다.\n2\n유정 생산물 집하\n집하관이 여러 유정의 생산물을 모아 처리시설이나 저장시설로 보냅니다.\n3\n분리·저장·수출 터미널\n생산물을 분리하고, 원유를 탱크에 저장한 뒤 물량과 품질을 조정합니다.\n4\n원유 운송\n원유 배관 또는 원유 유조선을 통해 정유소로 이동합니다.\n5\n정유소\n증류·분해·처리 과정을 거쳐 휘발유·경유·항공유·선박유 등을 생산합니다.\n6\n석유제품 운송·저장\n제품 배관·제품선·탱크로리를 거쳐 저장 터미널과 수요처로 이동합니다.\n7\n최종 수요처\n주유소·공항·산업 고객을 거쳐 소비자에게 전달됩니다.\n2. 배관과 선박의 역할 구분\n배관\n\n정해진 생산지·터미널·정유소·내륙 수요처를 연결합니다.\n\n고정된 경로에서 대량의 원유 또는 제품을 연속적으로 운송하는 데 적합합니다.\n\n선박\n\n바다로 분리된 생산국과 소비국, 또는 항만 사이를 연결합니다.\n\n원유 유조선은 원유를, 제품선은 정유제품을 운반하며 항만 조건과 선박 크기가 운송 가능 범위를 좌우합니다.\n\n탱크로리\n\n제품 터미널에서 주유소·공항·공장까지의 마지막 육상 구간을 담당합니다.\n\n배관이나 선박보다 세분화된 최종 분배에 적합합니다.\n배관\n\n정해진 생산지·터미널·정유소·내륙 수요처를 연결합니다.\n\n고정된 경로에서 대량의 원유 또는 제품을 연속적으로 운송하는 데 적합합니다.\n\n선박\n\n바다로 분리된 생산국과 소비국, 또는 항만 사이를 연결합니다.\n\n원유 유조선은 원유를, 제품선은 정유제품을 운반하며 항만 조건과 선박 크기가 운송 가능 범위를 좌우합니다.\n\n탱크로리\n\n제품 터미널에서 주유소·공항·공장까지의 마지막 육상 구간을 담당합니다.\n\n배관이나 선박보다 세분화된 최종 분배에 적합합니다.\n배관\n\n정해진 생산지·터미널·정유소·내륙 수요처를 연결합니다.\n\n고정된 경로에서 대량의 원유 또는 제품을 연속적으로 운송하는 데 적합합니다.\n선박\n\n바다로 분리된 생산국과 소비국, 또는 항만 사이를 연결합니다.\n\n원유 유조선은 원유를, 제품선은 정유제품을 운반하며 항만 조건과 선박 크기가 운송 가능 범위를 좌우합니다.\n탱크로리\n\n제품 터미널에서 주유소·공항·공장까지의 마지막 육상 구간을 담당합니다.\n\n배관이나 선박보다 세분화된 최종 분배에 적합합니다.\n3. 원유 가격에서 소비자 연료 가격까지\n원유 가격\n정유소 원가·제품 도매가\n터미널·운송\n소매 마진·세금\n소비자 연료 가격\n\n원유는 정유제품의 중요한 원가이므로 가격 상승은 대체로 휘발유·경유 가격에 상승 압력을 줍니다. 다만 전달은 즉시 또는 1 대 1로 이루어지지 않습니다.\n\n1\n정유소 원가\n원유 구매가격과 정유소의 가동률·정비·재고 상황이 영향을 줍니다.\n2\n제품 도매가격\n지역별 휘발유·경유 수급과 크랙 스프레드, 즉 제품 도매가와 원유 가격의 차이가 반영됩니다.\n3\n물류·터미널 비용\n운임·저장비·지역별 공급 여건이 추가됩니다.\n4\n소매가격\n주유소 경쟁과 소매 마진, 환율, 세금·규제가 최종 가격에 함께 반영됩니다.\n원유 가격\n정유소 원가·제품 도매가\n터미널·운송\n소매 마진·세금\n소비자 연료 가격\n읽는 법과 핵심 한계\n\n공급망 지도에서는 원유와 석유제품이 같은 물질처럼 이동하지 않는다는 점에 주목합니다. 원유는 정유소 투입물이고, 정유소 이후에는 여러 규격의 제품으로 나뉘어 서로 다른 배관·선박·탱크로리 경로를 택합니다.\n\n가격 경로에서는 원유 가격만으로 소비자 가격을 설명하지 않습니다. 정유소의 제품 수율과 가동 상태, 지역 수급, 재고, 운임·저장비, 환율, 세금, 소매 경쟁이 함께 작용하므로 지역과 시점에 따라 전가 속도와 폭이 달라질 수 있습니다.\n\n근거를 적용하는 방법\n배관·터미널·선박의 역할과 노선\n\n선별한 공개 참고자료 · PHMSA, EIA gas liquids\n\n미국 배관의 기능과 연결 시설을 설명하는 자료입니다. 개별 노선과 용량은 자료 범위 밖입니다.\n\norigin\tsubject\tfact\treference\tdestination\n유정\t집하\t집하관은 여러 유정의 생산물을 모아 다음 시설로 보냅니다.\tPHMSA\t집하관\n원유 생산지\t원유\t원유 간선은 원유를 먼 정유소까지 옮깁니다.\tPHMSA\t정유소\n정유소\t정유 제품\t제품관은 연료를 공항 또는 트럭 배송을 위한 터미널에 공급합니다.\tPHMSA\t공항·제품 터미널\n가스 간선\t천연가스\t가스 간선은 발전소, 대규모 산업 수요처, 지역 가스망에 공급합니다.\tPHMSA\t발전소·산업 수요처·지역 공급망\n가스 처리시설\t천연가스액(NGL)\t가스 처리시설에서 분리한 액체 혼합물을 배관으로 분별 시설에 보낼 수 있습니다.\tEIA gas liquids\t분별 시설\n\nPHMSA · EIA gas liquids\n\n분석 시각 2026. 11. 25. 오전 11:15:03\n유조선 등급별 운송 역할과 화물\n\n선별한 공개 참고자료 · EIA AFRA\n\n미국 EIA의 선종 분류 예시입니다. 분류 방식과 화물에 따라 수송 능력은 달라집니다.\n\nsubject\tfact\treference\nGP·MR\t비교적 작은 GP·MR선은 주로 정유 제품을 운반하며 더 많은 항만에 접근할 수 있습니다.\tEIA AFRA\nLR1·LR2\t장거리 운항용인 LR급은 정유 제품과 원유를 운송할 수 있습니다.\tEIA AFRA\nAframax\tEIA가 제시한 재화중량톤수 범위는 80,000~120,000 DWT입니다. AFRA의 공식 등급 체계에서는 별도 범주로 두지 않습니다.\tEIA AFRA\nVLCC·ULCC\t대형 선종으로 원유를 운반합니다.\tEIA AFRA\nULCC 접안 조건\t초대형 선박을 수용할 수 있는 터미널에서만 적재·하역할 수 있습니다.\tEIA AFRA\n\nEIA AFRA\n\n분석 시각 2026. 11. 25. 오전 11:15:03\n원유 가격에서 소비자 연료 가격까지의 전달 경로\n\n선별한 공개 참고자료 · EIA products, BLS motor fuel\n\n미국 석유제품 가격과 CPI 산정 개념을 다룹니다. 가격 전가율 추정치는 제공하지 않습니다.\n\nsubject\tfact\treference\n크랙 스프레드\t정유 제품 도매가와 원유 가격의 차이는 정유 마진을 가늠하는 지표입니다.\tEIA products\n정유 제품 가격\t지역별 수요와 공급 여건에 따라 휘발유·경유 스프레드가 달라질 수 있습니다.\tEIA products\n자동차 연료 CPI\tBLS는 연료 소매 가격을 사용해 CPI 자동차 연료 항목의 가격 변화를 산출합니다.\tBLS motor fuel\n\nEIA products · BLS motor fuel\n\n분석 시각 2026. 11. 25. 오전 11:15:03",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-5",
+    "label": "주제별 캔버스",
+    "title": "Tiger Cub와 퀄리티 투자",
+    "i": 4,
+    "done": true,
+    "queries": [],
+    "question": "Tiger Cub와 퀄리티 투자의 기업 선택 기준을 비교해 줘. 확인 가능한 Fundsmith의 SEC 13F를 근거로 주요 보유 종목과 집중도를 살펴보고, 공시에서 확인할 수 있는 범위를 표시해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "Fundsmith 13F 공시 자료를 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "Tiger Cub와 Fundsmith식 퀄리티 투자: 기업 선택 기준 비교 준비 중",
+      "Fundsmith SEC 13F 주요 보유 종목 준비 중",
+      "Fundsmith 13F 신고로 확인 가능한 범위와 한계 구성 중",
+      "Fundsmith 13F 신고로 확인 가능한 범위와 한계 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Coleman",
+      "Laffont",
+      "Halvorsen",
+      "Mandel",
+      "Caption",
+      "Text",
+      "Table",
+      "Grid",
+      "Box",
+      "Badge",
+      "List",
+      "ListItem",
+      "Divider"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 14,
+    "alerts": [],
+    "tableRows": 53,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\nTiger Cub은 하나의 공통된 종목 선정 공식이라기보다, Julian Robertson의 Tiger Management에서 파생된 운용자들의 상대가치·성장성·산업별 전문성·촉매 중심 접근을 포괄하는 계보입니다. 반면 Fundsmith식 퀄리티 투자는 높은 사업의 질, 자본수익성, 가격의 적정성, 장기 보유를 보다 명시적으로 강조합니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:16:23\nTiger Cub와 Fundsmith식 퀄리티 투자: 기업 선택 기준 비교\nTiger Cub와 Fundsmith식 퀄리티 투자: 기업 선택 기준 비교\n\n이 패널은 두 투자 접근법을 기업 선택 기준 중심으로 비교합니다. 아래 기준은 정량 관측값이 아니라 각 접근법의 일반적인 질적 특징을 정리한 것입니다.\n\n비교 기준\tTiger Cub 계열\tFundsmith식 퀄리티 투자\t해석 포인트\n핵심 질문\t시장이 무엇을 잘못 평가하고 있는가?\t장기간 우수한 사업을 합리적인 가격에 살 수 있는가?\t전자는 오인된 가치와 변화의 가능성, 후자는 사업의 내재적 질과 지속성을 우선합니다.\n기업 선정 기준\t성장 전망, 산업 구조, 경쟁 우위, 상대가치 괴리, 촉매\t높은 자본수익성, 지속 가능한 경쟁력, 예측 가능한 현금흐름, 가격의 적정성\tTiger Cub는 기회와 재평가 가능성을, Fundsmith식 접근은 사업 품질과 복리 성장을 중시합니다.\n밸류에이션과 촉매\t상대가치와 재평가 촉매의 역할이 큼\t과도한 가격을 피하되 단기 촉매보다 장기 사업 성과를 중시\t동일한 기업이라도 평가 기준과 보유 이유가 달라질 수 있습니다.\n보유 기간\t아이디어와 촉매의 실현 여부에 따라 유연\t투자 논리가 유지되는 한 장기 보유, 불필요한 매매 최소화\t보유 기간은 기업의 변화 속도와 투자 논리의 유지 여부에 좌우됩니다.\n포트폴리오 성격\t운용자별 편차가 크며 고확신 아이디어에 집중할 수 있음\t우수 기업 중심의 집중 포트폴리오\t집중도만으로 투자 방식의 동일성이나 우월성을 판단할 수는 없습니다.\n주요 위험\t성장률·촉매·상대가치 판단 오류와 변동성\t높은 가격 지불, 품질 훼손, 성장 둔화\t각 방식은 서로 다른 형태의 판단 오류에 노출됩니다.\n\n읽는 방법: 왼쪽 열은 시장의 오인과 변화의 촉매를 찾는 질문에 가깝고, 오른쪽 열은 우수한 사업을 오래 보유할 수 있는지를 검토하는 질문에 가깝습니다. Fundsmith의 SEC 13F를 활용한 보유 종목·집중도 분석은 이 비교표의 질적 기준을 검증하는 자료가 아니라, 신고 대상 주식 포트폴리오의 분기 말 스냅샷과 공개 범위를 별도로 보여주는 정량 자료로 해석해야 합니다. 13F만으로는 펀드 전체 자산, 현금, 공매도·일부 파생상품, 실제 매입가격, 매매 이유 또는 신고 이후의 변화를 확인할 수 없습니다.\n\n분석 시각 2026. 11. 25. 오전 11:16:41\nTiger Cub와 Fundsmith식 퀄리티 투자: 기업 선택 기준 비교\n\n이 패널은 두 투자 접근법을 기업 선택 기준 중심으로 비교합니다. 아래 기준은 정량 관측값이 아니라 각 접근법의 일반적인 질적 특징을 정리한 것입니다.\n\n비교 기준\tTiger Cub 계열\tFundsmith식 퀄리티 투자\t해석 포인트\n핵심 질문\t시장이 무엇을 잘못 평가하고 있는가?\t장기간 우수한 사업을 합리적인 가격에 살 수 있는가?\t전자는 오인된 가치와 변화의 가능성, 후자는 사업의 내재적 질과 지속성을 우선합니다.\n기업 선정 기준\t성장 전망, 산업 구조, 경쟁 우위, 상대가치 괴리, 촉매\t높은 자본수익성, 지속 가능한 경쟁력, 예측 가능한 현금흐름, 가격의 적정성\tTiger Cub는 기회와 재평가 가능성을, Fundsmith식 접근은 사업 품질과 복리 성장을 중시합니다.\n밸류에이션과 촉매\t상대가치와 재평가 촉매의 역할이 큼\t과도한 가격을 피하되 단기 촉매보다 장기 사업 성과를 중시\t동일한 기업이라도 평가 기준과 보유 이유가 달라질 수 있습니다.\n보유 기간\t아이디어와 촉매의 실현 여부에 따라 유연\t투자 논리가 유지되는 한 장기 보유, 불필요한 매매 최소화\t보유 기간은 기업의 변화 속도와 투자 논리의 유지 여부에 좌우됩니다.\n포트폴리오 성격\t운용자별 편차가 크며 고확신 아이디어에 집중할 수 있음\t우수 기업 중심의 집중 포트폴리오\t집중도만으로 투자 방식의 동일성이나 우월성을 판단할 수는 없습니다.\n주요 위험\t성장률·촉매·상대가치 판단 오류와 변동성\t높은 가격 지불, 품질 훼손, 성장 둔화\t각 방식은 서로 다른 형태의 판단 오류에 노출됩니다.\n\n읽는 방법: 왼쪽 열은 시장의 오인과 변화의 촉매를 찾는 질문에 가깝고, 오른쪽 열은 우수한 사업을 오래 보유할 수 있는지를 검토하는 질문에 가깝습니다. Fundsmith의 SEC 13F를 활용한 보유 종목·집중도 분석은 이 비교표의 질적 기준을 검증하는 자료가 아니라, 신고 대상 주식 포트폴리오의 분기 말 스냅샷과 공개 범위를 별도로 보여주는 정량 자료로 해석해야 합니다. 13F만으로는 펀드 전체 자산, 현금, 공매도·일부 파생상품, 실제 매입가격, 매매 이유 또는 신고 이후의 변화를 확인할 수 없습니다.\nTiger Cub와 Fundsmith식 퀄리티 투자: 기업 선택 기준 비교\n\n이 패널은 두 투자 접근법을 기업 선택 기준 중심으로 비교합니다. 아래 기준은 정량 관측값이 아니라 각 접근법의 일반적인 질적 특징을 정리한 것입니다.\n\n비교 기준\tTiger Cub 계열\tFundsmith식 퀄리티 투자\t해석 포인트\n핵심 질문\t시장이 무엇을 잘못 평가하고 있는가?\t장기간 우수한 사업을 합리적인 가격에 살 수 있는가?\t전자는 오인된 가치와 변화의 가능성, 후자는 사업의 내재적 질과 지속성을 우선합니다.\n기업 선정 기준\t성장 전망, 산업 구조, 경쟁 우위, 상대가치 괴리, 촉매\t높은 자본수익성, 지속 가능한 경쟁력, 예측 가능한 현금흐름, 가격의 적정성\tTiger Cub는 기회와 재평가 가능성을, Fundsmith식 접근은 사업 품질과 복리 성장을 중시합니다.\n밸류에이션과 촉매\t상대가치와 재평가 촉매의 역할이 큼\t과도한 가격을 피하되 단기 촉매보다 장기 사업 성과를 중시\t동일한 기업이라도 평가 기준과 보유 이유가 달라질 수 있습니다.\n보유 기간\t아이디어와 촉매의 실현 여부에 따라 유연\t투자 논리가 유지되는 한 장기 보유, 불필요한 매매 최소화\t보유 기간은 기업의 변화 속도와 투자 논리의 유지 여부에 좌우됩니다.\n포트폴리오 성격\t운용자별 편차가 크며 고확신 아이디어에 집중할 수 있음\t우수 기업 중심의 집중 포트폴리오\t집중도만으로 투자 방식의 동일성이나 우월성을 판단할 수는 없습니다.\n주요 위험\t성장률·촉매·상대가치 판단 오류와 변동성\t높은 가격 지불, 품질 훼손, 성장 둔화\t각 방식은 서로 다른 형태의 판단 오류에 노출됩니다.\n\n읽는 방법: 왼쪽 열은 시장의 오인과 변화의 촉매를 찾는 질문에 가깝고, 오른쪽 열은 우수한 사업을 오래 보유할 수 있는지를 검토하는 질문에 가깝습니다. Fundsmith의 SEC 13F를 활용한 보유 종목·집중도 분석은 이 비교표의 질적 기준을 검증하는 자료가 아니라, 신고 대상 주식 포트폴리오의 분기 말 스냅샷과 공개 범위를 별도로 보여주는 정량 자료로 해석해야 합니다. 13F만으로는 펀드 전체 자산, 현금, 공매도·일부 파생상품, 실제 매입가격, 매매 이유 또는 신고 이후의 변화를 확인할 수 없습니다.\nFundsmith SEC 13F 주요 보유 종목\n\n생성 시점 관측값 · SEC EDGAR 신고서, SEC EDGAR 보유종목 정보표 · 2026-09-30 · USD\n\n공시 접수일 2026-11-16\n\n분기 말 Form 13F 신고 대상 증권의 보유가치입니다. 펀드 전체 자산이나 수익률은 이 공시 범위에 포함되지 않습니다.\n\n비교할 항목과 수치를 지정해야 합니다.\n\ncompany\tticker\tvalueUSD\nFAIR ISAAC CORP\tFICO\t10,636,614\nRAMBUS INC DEL\tRMBS\t23,529,050\nADMA BIOLOGICS INC\tADMA\t16,544,415\nALPHABET INC\tGOOGL\t332,974,818\nAPPLOVIN CORP\tAPP\t241,495,740\nAUTOMATIC DATA PROCESSING IN\tADP\t479,074,713\nBADGER METER INC\tBMI\t21,573,420\nCHURCH & DWIGHT CO INC\tCHD\t607,398,369\nCREDO TECHNOLOGY GROUP HOLDI\tCRDO\t7,427,732\nDOXIMITY INC\tDOCS\t12,370,438\nFORTINET INC\tFTNT\t604,335,183\nGE VERNOVA INC\tGEV\t169,425,793\nIDEXX LABS INC\tIDXX\t373,304,754\nINTERDIGITAL INC\tIDCC\t19,669,847\nMANHATTAN ASSOCIATES INC\tMANH\t22,717,172\nMARRIOTT INTL INC NEW\tMAR\t482,966,427\nMASTERCARD INCORPORATED\tMA\t805,835,538\nMEDPACE HLDGS INC\tMEDP\t16,191,229\nMETA PLATFORMS INC\tMETA\t438,401,042\nMICROSOFT CORP\tMSFT\t404,985,840\nMSCI INC\tMSCI\t27,697,359\nNAPCO SEC TECHNOLOGIES INC\tNSSC\t21,620,414\nNETFLIX INC.\tNFLX\t475,828,536\nNEXTPOWER INC\tNXT\t326,508,776\nNUTANIX INC\tNTNX\t26,440,293\nOREILLY AUTOMOTIVE INC\tORLY\t13,684,561\nPAYCOM SOFTWARE INC\tPAYC\t21,931,067\nPHILIP MORRIS INTL INC\tPM\t526,531,725\nPROCTER & GAMBLE CO\tPG\t377,443,396\nROLLINS INC\tROL\t14,966,688\nSABRE CORP\tSABR\t19,109,220\nSTRYKER CORPORATION\tSYK\t735,976,470\nTAIWAN SEMICONDUCTOR MANUFAC\tTSM\t523,436,968\nTEXAS INSTRS INC\tTXN\t503,167,681\nTJX COS INC NEW\tTJX\t432,469,260\nUBER TECHNOLOGIES INC\tUBER\t611,891,721\nVEEVA SYS INC\tVEEV\t772,240,730\nVERISIGN INC\tVRSN\t19,990,279\nVERTIV HOLDINGS CO\tVRT\t8,143,489\nVISA INC\tV\t809,191,397\nWATERS CORP\tWAT\t995,873,920\nYUM BRANDS INC\tYUM\t567,458,805\n\nSEC EDGAR 신고서 · SEC EDGAR 보유종목 정보표\n\n분석 시각 2026. 11. 25. 오전 11:16:41\nFundsmith 13F 신고로 확인 가능한 범위와 한계\nFundsmith 13F로 읽는 투자 기준과 공시의 범위\n\n이 패널은 Tiger Cub 계열의 촉매·상대가치 중심 접근과 Fundsmith식 퀄리티 투자의 장기 사업성 중심 접근을 비교하고, Fundsmith의 SEC 13F가 실제로 보여주는 정보와 보여주지 않는 정보를 구분해 설명합니다.\n\nTiger Cub\n시장 오판과 촉매\n핵심 질문\n무엇이 잘못 평가되었고, 어떤 촉매가 재평가를 이끌 수 있는가?\n주요 기준\n성장 전망, 산업 구조, 경쟁 우위, 밸류에이션 괴리, 촉매\n보유 방식\n아이디어와 촉매의 실현 여부에 따라 유연하게 조정\n해석상 주의\nTiger Management 출신 운용자들의 전략은 서로 동일하지 않음\nFundsmith식 퀄리티\n좋은 사업의 장기 보유\n핵심 질문\n장기간 우수한 사업을 합리적 가격에 살 수 있는가?\n주요 기준\n높은 자본수익성, 지속 가능한 경쟁력, 가격의 적정성\n보유 방식\n투자 논리가 유지되면 장기 보유하고 불필요한 매매를 최소화\n해석상 주의\n높은 가격 지불, 품질 훼손, 성장 둔화 위험이 남음\n13F 스냅샷에서 확인 가능한 범위\n확인 가능\n분기 말 신고 대상 증권\n공시 기준일의 보유 종목을 확인\n신고가치\n각 종목의 신고 기준 시장가치(USD)\n상대 비중과 집중도\n공시된 종목군 안에서 상위 보유 비중과 합산 집중도를 비교\n포트폴리오 구성\n13F 신고 대상 증권에 한정된 공개 주식 스냅샷\n확인 제한\n전체 펀드 규모\n전체 순자산과 현금 비중은 13F만으로 알 수 없음\n비공개·비대상 포지션\n공매도, 일부 파생상품과 13F 비대상 자산은 제한될 수 있음\n거래의 실체\n실제 매입가격, 매매 시점, 신고 이후 변동은 확인할 수 없음\n투자 판단과 성과\n매수·매도 이유, 전체 수익률, 이후 성과는 공시에서 직접 확인되지 않음\n\n읽는 법: 13F의 상위 보유 비중과 집중도는 공개된 신고 대상 주식 포트폴리오의 구조를 보여주는 지표입니다. 그러나 이를 Fundsmith 전체 자산 배분이나 투자 이유의 완전한 설명으로 해석해서는 안 됩니다. 기준일과 제출일 사이, 그리고 제출일 이후에는 실제 보유가 달라질 수 있습니다.\n\n분석 시각 2026. 11. 25. 오전 11:17:04\nFundsmith 13F로 읽는 투자 기준과 공시의 범위\n\n이 패널은 Tiger Cub 계열의 촉매·상대가치 중심 접근과 Fundsmith식 퀄리티 투자의 장기 사업성 중심 접근을 비교하고, Fundsmith의 SEC 13F가 실제로 보여주는 정보와 보여주지 않는 정보를 구분해 설명합니다.\n\nTiger Cub\n시장 오판과 촉매\n핵심 질문\n무엇이 잘못 평가되었고, 어떤 촉매가 재평가를 이끌 수 있는가?\n주요 기준\n성장 전망, 산업 구조, 경쟁 우위, 밸류에이션 괴리, 촉매\n보유 방식\n아이디어와 촉매의 실현 여부에 따라 유연하게 조정\n해석상 주의\nTiger Management 출신 운용자들의 전략은 서로 동일하지 않음\nFundsmith식 퀄리티\n좋은 사업의 장기 보유\n핵심 질문\n장기간 우수한 사업을 합리적 가격에 살 수 있는가?\n주요 기준\n높은 자본수익성, 지속 가능한 경쟁력, 가격의 적정성\n보유 방식\n투자 논리가 유지되면 장기 보유하고 불필요한 매매를 최소화\n해석상 주의\n높은 가격 지불, 품질 훼손, 성장 둔화 위험이 남음\n13F 스냅샷에서 확인 가능한 범위\n확인 가능\n분기 말 신고 대상 증권\n공시 기준일의 보유 종목을 확인\n신고가치\n각 종목의 신고 기준 시장가치(USD)\n상대 비중과 집중도\n공시된 종목군 안에서 상위 보유 비중과 합산 집중도를 비교\n포트폴리오 구성\n13F 신고 대상 증권에 한정된 공개 주식 스냅샷\n확인 제한\n전체 펀드 규모\n전체 순자산과 현금 비중은 13F만으로 알 수 없음\n비공개·비대상 포지션\n공매도, 일부 파생상품과 13F 비대상 자산은 제한될 수 있음\n거래의 실체\n실제 매입가격, 매매 시점, 신고 이후 변동은 확인할 수 없음\n투자 판단과 성과\n매수·매도 이유, 전체 수익률, 이후 성과는 공시에서 직접 확인되지 않음\n\n읽는 법: 13F의 상위 보유 비중과 집중도는 공개된 신고 대상 주식 포트폴리오의 구조를 보여주는 지표입니다. 그러나 이를 Fundsmith 전체 자산 배분이나 투자 이유의 완전한 설명으로 해석해서는 안 됩니다. 기준일과 제출일 사이, 그리고 제출일 이후에는 실제 보유가 달라질 수 있습니다.\nFundsmith 13F로 읽는 투자 기준과 공시의 범위\n\n이 패널은 Tiger Cub 계열의 촉매·상대가치 중심 접근과 Fundsmith식 퀄리티 투자의 장기 사업성 중심 접근을 비교하고, Fundsmith의 SEC 13F가 실제로 보여주는 정보와 보여주지 않는 정보를 구분해 설명합니다.\n\nTiger Cub\n시장 오판과 촉매\n핵심 질문\n무엇이 잘못 평가되었고, 어떤 촉매가 재평가를 이끌 수 있는가?\n주요 기준\n성장 전망, 산업 구조, 경쟁 우위, 밸류에이션 괴리, 촉매\n보유 방식\n아이디어와 촉매의 실현 여부에 따라 유연하게 조정\n해석상 주의\nTiger Management 출신 운용자들의 전략은 서로 동일하지 않음\nFundsmith식 퀄리티\n좋은 사업의 장기 보유\n핵심 질문\n장기간 우수한 사업을 합리적 가격에 살 수 있는가?\n주요 기준\n높은 자본수익성, 지속 가능한 경쟁력, 가격의 적정성\n보유 방식\n투자 논리가 유지되면 장기 보유하고 불필요한 매매를 최소화\n해석상 주의\n높은 가격 지불, 품질 훼손, 성장 둔화 위험이 남음\n13F 스냅샷에서 확인 가능한 범위\n확인 가능\n분기 말 신고",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": false,
+        "failure": "Error: 일반 조사 경로의 캔버스 생성 미완료 또는 스트림 오류"
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-6",
+    "label": "주제별 캔버스",
+    "title": "경기순환 체크리스트",
+    "i": 5,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/fred?series=USALOLITOAASTSAM",
+        "status": 200,
+        "rows": 60
+      }
+    ],
+    "question": "미국 OECD 경기선행지수의 최근 월별 흐름을 보여줘. 주문·수요, 신용 여건, 고용에 대한 내 판단을 관측월별로 기록하고 지수 움직임과 비교할 수 있는 체크리스트를 만들어 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "FRED 지표 조회 (USALOLITOAASTSAM) 중",
+      "FRED 지표 조회 (USALOLITOAASTSAM) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "미국 OECD 경기선행지수와 월별 판단 체크리스트 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Query",
+      "Take",
+      "Last",
+      "Find",
+      "Each",
+      "Sort",
+      "First",
+      "Select",
+      "Concat",
+      "Button",
+      "Action",
+      "Set",
+      "Append",
+      "Filter",
+      "Caption",
+      "Count",
+      "Round",
+      "FinancialSeriesChart",
+      "Table",
+      "QueryPanel",
+      "Run",
+      "Card",
+      "Title"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 0,
+    "chartCanvases": 7,
+    "visibleText": "미국 OECD 경기선행지수와 월별 판단 체크리스트\n데이터 조회\n관측월\n최신월\n주문·수요\n미입력\n신용 여건\n미입력\n고용\n미입력\n평가 저장\n\n최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장\n\n\t\n\t\n\n\t\n\t\n관측월\t주문·수요\t신용 여건\t고용\t개선 항목 수\t저장 당시 관측값\n\nFRED\n데이터 조회\n관측월\n최신월\n주문·수요\n미입력\n신용 여건\n미입력\n고용\n미입력\n평가 저장\n\n최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장\n\n\t\n\t\n\n\t\n\t\n관측월\t주문·수요\t신용 여건\t고용\t개선 항목 수\t저장 당시 관측값\n관측월\n최신월\n주문·수요\n미입력\n신용 여건\n미입력\n고용\n미입력\n평가 저장\n\n최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장\n\n\t\n\t\n\n\t\n\t\n관측월\t주문·수요\t신용 여건\t고용\t개선 항목 수\t저장 당시 관측값",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "topic-7",
+    "label": "주제별 캔버스",
+    "title": "코스피 연간 최대낙폭",
+    "i": 6,
+    "done": true,
+    "queries": [
+      {
+        "path": "/api/fastapi-langgraph/research-canvas/data/kospi-mdd",
+        "status": 200,
+        "rows": 37
+      }
+    ],
+    "question": "코스피 일봉에서 같은 해 먼저 발생한 장중 고가와 이후 거래일의 저가로 연간 최대낙폭을 계산해 줘. 하락폭이 가장 컸던 10개 연도의 고점·저점 날짜와 값을 비교해 줘.",
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "코스피 연간 최대낙폭 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "코스피 연도별 최대낙폭 상위 10개 준비 중"
+    ],
+    "components": [
+      "Col",
+      "Card",
+      "Title",
+      "Markdown",
+      "Disclosure",
+      "Query",
+      "Take",
+      "QueryPanel",
+      "Caption",
+      "Count",
+      "Join",
+      "Chart",
+      "Each",
+      "Table",
+      "Action",
+      "Run"
+    ],
+    "errors": [],
+    "pendingData": false,
+    "blocks": 3,
+    "alerts": [],
+    "tableRows": 20,
+    "chartCanvases": 0,
+    "visibleText": "근거 및 해석\n\n계산 기준: 같은 기간 내 먼저 발생한 장중 고가를 기준으로, 그 이후 거래일에 기록한 장중 저가까지 계산했습니다.\n\n조사 근거와 범위\n\n분석 시각 2026. 11. 25. 오전 11:15:37\n코스피 연도별 최대낙폭 상위 10개\n데이터 조회\n\n일봉 범위 1990-01-04 ~ 2026-11-24 · 서버 조회 2026-11-25T11:15:38+09:00\n\n37개 연도 중 10개 표시 · 진행 중인 연도는 YTD\n\n관측값이 없는 연도 1988, 1989\n\n장중 고가·저가가 누락된 원자료 행 1개 제외\n\n-60%\n-40%\n-20%\n0%\n1997\n2000\n1998\n2008\n2026 YTD\n1990\n2002\n2020\n1992\n1996\n연도\t하락률 (%)\t장중 고가 (pt)\t장중 저가 (pt)\t하락폭 (pt)\t경과 거래일\t고점일\t저점일\n1997\t-57.61\t799.54\t338.94\t460.6\t147\t1997-06-18\t1997-12-13\n2000\t-54.64\t1,066.18\t483.58\t582.6\t202\t2000-01-04\t2000-10-31\n1998\t-53.12\t591.7\t277.37\t314.33\t86\t1998-03-03\t1998-06-16\n2008\t-53.07\t1,901.13\t892.16\t1,008.97\t111\t2008-05-19\t2008-10-27\n2026 YTD\t-51.13\t9,385.59\t4,586.8\t4,798.79\t105\t2026-06-19\t2026-11-23\n1990\t-40\t933.24\t559.98\t373.26\t210\t1990-01-04\t1990-09-18\n2002\t-38.9\t943.54\t576.49\t367.05\t116\t2002-04-22\t2002-10-11\n2020\t-36.79\t2,277.23\t1,439.43\t837.8\t41\t2020-01-20\t2020-03-19\n1992\t-35.23\t704.94\t456.59\t248.35\t163\t1992-02-06\t1992-08-21\n1996\t-35.13\t992.07\t643.57\t348.5\t190\t1996-05-08\t1996-12-27\n\n매년 먼저 나온 장중 고가와 이후 거래일의 저가를 비교합니다. 하락률은 (저가 ÷ 고가 − 1) × 100입니다. 한국 시간 기준 오늘 일봉은 제외합니다.\n\nNpay 증권 코스피 시세\n\n분석 시각 2026. 11. 25. 오전 11:15:37\n데이터 조회\n\n일봉 범위 1990-01-04 ~ 2026-11-24 · 서버 조회 2026-11-25T11:15:38+09:00\n\n37개 연도 중 10개 표시 · 진행 중인 연도는 YTD\n\n관측값이 없는 연도 1988, 1989\n\n장중 고가·저가가 누락된 원자료 행 1개 제외\n\n-60%\n-40%\n-20%\n0%\n1997\n2000\n1998\n2008\n2026 YTD\n1990\n2002\n2020\n1992\n1996\n연도\t하락률 (%)\t장중 고가 (pt)\t장중 저가 (pt)\t하락폭 (pt)\t경과 거래일\t고점일\t저점일\n1997\t-57.61\t799.54\t338.94\t460.6\t147\t1997-06-18\t1997-12-13\n2000\t-54.64\t1,066.18\t483.58\t582.6\t202\t2000-01-04\t2000-10-31\n1998\t-53.12\t591.7\t277.37\t314.33\t86\t1998-03-03\t1998-06-16\n2008\t-53.07\t1,901.13\t892.16\t1,008.97\t111\t2008-05-19\t2008-10-27\n2026 YTD\t-51.13\t9,385.59\t4,586.8\t4,798.79\t105\t2026-06-19\t2026-11-23\n1990\t-40\t933.24\t559.98\t373.26\t210\t1990-01-04\t1990-09-18\n2002\t-38.9\t943.54\t576.49\t367.05\t116\t2002-04-22\t2002-10-11\n2020\t-36.79\t2,277.23\t1,439.43\t837.8\t41\t2020-01-20\t2020-03-19\n1992\t-35.23\t704.94\t456.59\t248.35\t163\t1992-02-06\t1992-08-21\n1996\t-35.13\t992.07\t643.57\t348.5\t190\t1996-05-08\t1996-12-27\n\n매년 먼저 나온 장중 고가와 이후 거래일의 저가를 비교합니다. 하락률은 (저가 ÷ 고가 − 1) × 100입니다. 한국 시간 기준 오늘 일봉은 제외합니다.\n\nNpay 증권 코스피 시세",
+    "verification": "조회 응답과 화면 확인",
+    "attempts": [
+      {
+        "scope": "첫 화면",
+        "done": true,
+        "failure": null
+      },
+      {
+        "scope": "데이터 조회 포함",
+        "done": true,
+        "failure": null
+      }
+    ]
+  },
+  {
+    "id": "free-liquidity",
+    "title": "글로벌 유동성 대시보드를 구성해줘. 4·13주 순유동성 변화와 주간 구성요소 기여도 막대 및 합계선, NFCI 세부 항목, 역외 달러 신용을 보고 싶어.",
+    "label": "자유 입력",
+    "question": "글로벌 유동성 대시보드를 구성해줘. 4·13주 순유동성 변화와 주간 구성요소 기여도 막대 및 합계선, NFCI 세부 항목, 역외 달러 신용을 보고 싶어.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "연준 순유동성 자료를 확인하고 있습니다.",
+      "금융 여건·금리 비교 자료 자료를 확인하고 있습니다.",
+      "BIS 역외 달러 신용 자료를 확인하고 있습니다.",
+      "FRED 지표 조회 (ECBASSETSW) 중",
+      "FRED 지표 조회 (JPNASSETS) 중",
+      "FRED 지표 조회 (M2SL) 중",
+      "FRED 지표 조회 (JPNASSETS) 완료",
+      "FRED 지표 조회 (ECBASSETSW) 완료",
+      "FRED 지표 조회 (M2SL) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "미국 순유동성 수준과 주간 구성요소 기여도 준비 중",
+      "미국 순유동성 주간 변화 기여도 및 합계 준비 중",
+      "미국 순유동성 4주·13주 변화 준비 중",
+      "NFCI 및 세부 구성요소 준비 중",
+      "역외 비은행 달러 신용 준비 중"
+    ],
+    "interaction": {},
+    "components": [
+      "Caption",
+      "Card",
+      "Chart",
+      "Col",
+      "Disclosure",
+      "Markdown",
+      "Table",
+      "Title"
+    ],
+    "panels": 6
+  },
+  {
+    "id": "free-support",
+    "title": "삼성전자 최근 1년 거래 집중 가격대를 찾고 종목과 기간을 바꿔서 지지와 저항을 살피고 싶어. TTM/NTM EPS를 직접 입력해 가격대별 PER도 확인할 수 있게 해줘.",
+    "label": "자유 입력",
+    "question": "삼성전자 최근 1년 거래 집중 가격대를 찾고 종목과 기간을 바꿔서 지지와 저항을 살피고 싶어. TTM/NTM EPS를 직접 입력해 가격대별 PER도 확인할 수 있게 해줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "가격대별 거래량 자료를 확인하고 있습니다.",
+      "Yahoo Finance 가격 조회 (005930.KS) 중",
+      "Yahoo Finance 가격 조회 (005930.KS) 완료",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "삼성전자 거래 집중 가격대·지지/저항·가격대별 PER 준비 중"
+    ],
+    "interaction": {
+      "eps": 1,
+      "inputs": 5,
+      "per": 1
+    },
+    "components": [
+      "Action",
+      "Append",
+      "Button",
+      "Caption",
+      "Card",
+      "Col",
+      "Disclosure",
+      "Each",
+      "Filter",
+      "FinancialChartPlot",
+      "Find",
+      "Input",
+      "Query",
+      "QueryPanel",
+      "Round",
+      "Run",
+      "SegmentedControl",
+      "Select",
+      "Set",
+      "SymbolSearch",
+      "Table",
+      "Text",
+      "Title"
+    ],
+    "panels": 1
+  },
+  {
+    "id": "free-positions",
+    "title": "COMEX 금·은·구리 선물의 최근 4주 참여자 순포지션과 주간 변화를 금속을 전환하며 비교해줘.",
+    "label": "자유 입력",
+    "question": "COMEX 금·은·구리 선물의 최근 4주 참여자 순포지션과 주간 변화를 금속을 전환하며 비교해줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "CFTC 선물 포지션 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "대상별 관측값 비교 준비 중"
+    ],
+    "interaction": {
+      "options": [
+        "copper",
+        "silver",
+        "gold"
+      ],
+      "previous": "copper",
+      "requested": "silver",
+      "status": 200
+    },
+    "components": [
+      "Action",
+      "Caption",
+      "Card",
+      "Chart",
+      "Col",
+      "Disclosure",
+      "Each",
+      "Markdown",
+      "Query",
+      "QueryPanel",
+      "Run",
+      "Select",
+      "Table",
+      "Text",
+      "Title"
+    ],
+    "panels": 2
+  },
+  {
+    "id": "free-oil",
+    "title": "원유와 정유 제품이 생산지에서 소비자까지 어떻게 이동하는지 경로를 그려줘. 선박 종류와 가격 전이도 출처와 함께 보여줘.",
+    "label": "자유 입력",
+    "question": "원유와 정유 제품이 생산지에서 소비자까지 어떻게 이동하는지 경로를 그려줘. 선박 종류와 가격 전이도 출처와 함께 보여줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "생산지에서 소비자까지의 원유·정유 제품 경로 준비 중",
+      "선박 종류별 화물과 운송 역할 준비 중",
+      "원유 가격에서 소비자 연료 가격까지의 전이 준비 중"
+    ],
+    "interaction": {},
+    "components": [
+      "Badge",
+      "Caption",
+      "Card",
+      "Col",
+      "Markdown",
+      "Row",
+      "Table",
+      "Text",
+      "Title"
+    ],
+    "panels": 4
+  },
+  {
+    "id": "free-tiger",
+    "title": "Tiger Cub의 계보와 퀄리티 투자 원칙, Fundsmith 13F 상위 10개 종목이 전체 공시에서 차지하는 비중을 보여줘.",
+    "label": "자유 입력",
+    "question": "Tiger Cub의 계보와 퀄리티 투자 원칙, Fundsmith 13F 상위 10개 종목이 전체 공시에서 차지하는 비중을 보여줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "공개 참고자료 자료를 확인하고 있습니다.",
+      "Fundsmith 13F 공시 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "Tiger Cub 계보: Tiger Management에서 독립 운용사로 준비 중",
+      "Fundsmith식 퀄리티 투자 원칙 준비 중",
+      "Fundsmith 13F 상위 10개 종목 준비 중",
+      "13F 공시가치 구성과 상위 보유종목 집중도 준비 중"
+    ],
+    "interaction": {},
+    "components": [
+      "Badge",
+      "Caption",
+      "Card",
+      "Col",
+      "Disclosure",
+      "Management",
+      "Markdown",
+      "Row",
+      "Table",
+      "Text",
+      "Title",
+      "Treemap"
+    ],
+    "panels": 5
+  },
+  {
+    "id": "free-cycle",
+    "title": "미국 OECD 경기선행지수의 최근 12개월을 장기 추세 100과 비교하고, 월별 주문·신용·고용 판단을 저장할 체크리스트를 만들어줘.",
+    "label": "자유 입력",
+    "question": "미국 OECD 경기선행지수의 최근 12개월을 장기 추세 100과 비교하고, 월별 주문·신용·고용 판단을 저장할 체크리스트를 만들어줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "FRED 지표 조회 (USALOLITOAASTSAM) 중",
+      "FRED 지표 조회 (USALOLITOAASTSAM) 완료",
+      "조사 항목과 확인 범위를 정리하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "미국 OECD 경기선행지수와 장기 추세 100 — 월별 판단 체크리스트 준비 중"
+    ],
+    "interaction": {
+      "cli": [
+        {
+          "date": "2025-11-01",
+          "value": 99.8090441571
+        },
+        {
+          "date": "2025-12-01",
+          "value": 99.9644563402
+        },
+        {
+          "date": "2026-01-01",
+          "value": 100.1339511645
+        },
+        {
+          "date": "2026-02-01",
+          "value": 100.2840628986
+        },
+        {
+          "date": "2026-03-01",
+          "value": 100.4050439424
+        },
+        {
+          "date": "2026-04-01",
+          "value": 100.5124797543
+        },
+        {
+          "date": "2026-05-01",
+          "value": 100.6120364715
+        },
+        {
+          "date": "2026-06-01",
+          "value": 100.7185722992
+        },
+        {
+          "date": "2026-07-01",
+          "value": 100.817903729
+        },
+        {
+          "date": "2026-08-01",
+          "value": 100.8874374322
+        },
+        {
+          "date": "2026-09-01",
+          "value": 100.9310064484
+        },
+        {
+          "date": "2026-10-01",
+          "value": 100.9565473777
+        }
+      ],
+      "months": [
+        "최신월",
+        "2025-11-01",
+        "2025-12-01",
+        "2026-01-01",
+        "2026-02-01",
+        "2026-03-01",
+        "2026-04-01",
+        "2026-05-01",
+        "2026-06-01",
+        "2026-07-01",
+        "2026-08-01",
+        "2026-09-01",
+        "2026-10-01"
+      ],
+      "criteria": [
+        "주문",
+        "신용",
+        "고용"
+      ],
+      "latestCaption": "최신 관측월 2026-10-01 · 지수 100.957 · 전월 대비 0.026점 · 국면 확장",
+      "first": [
+        "2026-10-01",
+        "개선",
+        "개선",
+        "유지",
+        "2",
+        "100.96"
+      ],
+      "amended": [
+        "2026-10-01",
+        "악화",
+        "개선",
+        "유지",
+        "1",
+        "100.96"
+      ],
+      "savedRows": [
+        "관측월주문신용고용개선 항목 수저장 당시 관측값",
+        "2026-09-01악화개선유지1100.93",
+        "2026-10-01악화개선유지1100.96"
+      ],
+      "cliEvents": [
+        {
+          "status": 200,
+          "url": "http://localhost:2983/api/fastapi-langgraph/research-canvas/data/fred?series=USALOLITOAASTSAM"
+        }
+      ]
+    },
+    "components": [
+      "Action",
+      "Append",
+      "Button",
+      "Caption",
+      "Card",
+      "Col",
+      "Concat",
+      "Count",
+      "Disclosure",
+      "Each",
+      "Filter",
+      "FinancialSeriesChart",
+      "Find",
+      "First",
+      "Last",
+      "Markdown",
+      "Query",
+      "QueryPanel",
+      "Round",
+      "Run",
+      "Select",
+      "Set",
+      "Sort",
+      "Table",
+      "Take",
+      "Title"
+    ],
+    "panels": 2
+  },
+  {
+    "id": "free-mdd",
+    "title": "코스피 연간 최대낙폭이 컸던 10개 연도를 순서대로 보여줘. 고점과 저점 날짜도 함께 써줘.",
+    "label": "자유 입력",
+    "question": "코스피 연간 최대낙폭이 컸던 10개 연도를 순서대로 보여줘. 고점과 저점 날짜도 함께 써줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "코스피 연간 최대낙폭 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "코스피 연간 최대 낙폭 상위 10개 연도 준비 중"
+    ],
+    "interaction": {
+      "refreshQuery": true,
+      "initialStatus": 200,
+      "initialQueryRecovered": false,
+      "refreshClicked": true,
+      "refreshStatus": 200,
+      "fetchedAtBefore": "2026-11-25T11:17:55+09:00",
+      "fetchedAtAfter": "2026-11-25T11:17:56+09:00",
+      "asOf": "2026-11-24",
+      "firstDate": "1990-01-04",
+      "annualRows": 37,
+      "displayedRows": 10,
+      "verifiedRankedRows": [
+        {
+          "period": "1997",
+          "peakDate": "1997-06-18",
+          "troughDate": "1997-12-13",
+          "drawdownPct": -57.61
+        },
+        {
+          "period": "2000",
+          "peakDate": "2000-01-04",
+          "troughDate": "2000-10-31",
+          "drawdownPct": -54.64
+        },
+        {
+          "period": "1998",
+          "peakDate": "1998-03-03",
+          "troughDate": "1998-06-16",
+          "drawdownPct": -53.12
+        },
+        {
+          "period": "2008",
+          "peakDate": "2008-05-19",
+          "troughDate": "2008-10-27",
+          "drawdownPct": -53.07
+        },
+        {
+          "period": "2026 YTD",
+          "peakDate": "2026-06-19",
+          "troughDate": "2026-11-23",
+          "drawdownPct": -51.13
+        },
+        {
+          "period": "1990",
+          "peakDate": "1990-01-04",
+          "troughDate": "1990-09-18",
+          "drawdownPct": -40
+        },
+        {
+          "period": "2002",
+          "peakDate": "2002-04-22",
+          "troughDate": "2002-10-11",
+          "drawdownPct": -38.9
+        },
+        {
+          "period": "2020",
+          "peakDate": "2020-01-20",
+          "troughDate": "2020-03-19",
+          "drawdownPct": -36.79
+        },
+        {
+          "period": "1992",
+          "peakDate": "1992-02-06",
+          "troughDate": "1992-08-21",
+          "drawdownPct": -35.23
+        },
+        {
+          "period": "1996",
+          "peakDate": "1996-05-08",
+          "troughDate": "1996-12-27",
+          "drawdownPct": -35.13
+        }
+      ]
+    },
+    "components": [
+      "Action",
+      "Caption",
+      "Card",
+      "Chart",
+      "Col",
+      "Count",
+      "Disclosure",
+      "Each",
+      "Join",
+      "Markdown",
+      "Query",
+      "QueryPanel",
+      "Run",
+      "Table",
+      "Take",
+      "Title"
+    ],
+    "panels": 2
+  },
+  {
+    "id": "free-unseen",
+    "title": "반도체와 나스닥의 상대 강도가 궁금해. 최근 8주 동안 SOXX를 QQQ로 나눈 비율만 한 차트로 보여줘.",
+    "label": "자유 입력",
+    "question": "반도체와 나스닥의 상대 강도가 궁금해. 최근 8주 동안 SOXX를 QQQ로 나눈 비율만 한 차트로 보여줘.",
+    "done": true,
+    "workbook": null,
+    "activity": [
+      "리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.",
+      "질문을 해석하고 리서치 범위를 정하고 있습니다.",
+      "조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.",
+      "종목 간 상대강도 자료를 확인하고 있습니다.",
+      "확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.",
+      "SOXX / QQQ 상대 강도 (최근 8주) 준비 중"
+    ],
+    "interaction": {},
+    "components": [
+      "Caption",
+      "Card",
+      "Chart",
+      "Col",
+      "Disclosure",
+      "Markdown",
+      "Table",
+      "Title"
+    ],
+    "panels": 1
+  }
+]

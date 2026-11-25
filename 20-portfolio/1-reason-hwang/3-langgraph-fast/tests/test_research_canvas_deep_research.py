@@ -5,6 +5,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, ToolMessage
 
 from graph.primary_graphs.research_canvas_agent.deep_research import research_brief
+from graph.primary_graphs.research_canvas_agent.qualitative_sources import read_qualitative_references
 
 
 class ResearchModel(FakeMessagesListChatModel):
@@ -13,10 +14,11 @@ class ResearchModel(FakeMessagesListChatModel):
     def bind_tools(self, tools, **kwargs):
         names = {candidate.name for candidate in tools}
         required = {
-            "list_fred_series", "read_fred_series", "fundsmith_filing", "calculate_volume_profile"
+            "list_fred_series", "read_fred_series", "fundsmith_filing", "calculate_volume_profile",
+            "read_qualitative_references", "write_todos",
         }
         assert required <= names
-        assert not {"task", "ls", "read_file", "execute", "write_todos"} & names
+        assert not {"task", "ls", "read_file", "execute"} & names
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
@@ -46,6 +48,7 @@ async def test_research_loop_reads_evidence_and_reuses_specialist_observation_id
         }
 
     model = ResearchModel(responses=[
+        _call("write_todos", {"todos": [{"content": "Compare two reported series", "status": "in_progress"}]}, "plan"),
         _call("list_fred_series", {}, "discover"),
         _call("read_fred_series", {"series": "DGS10"}, "read"),
         _call("fundsmith_filing", {}, "first_filing"),
@@ -58,7 +61,7 @@ async def test_research_loop_reads_evidence_and_reuses_specialist_observation_id
 
     assert [query.series for query in queries] == ["DGS10"]
     assert result.brief == "DGS10 was 4.2 percent on 2025-01-02."
-    assert len(statuses) == 4
+    assert len(statuses) == 5
     assert any("Fundsmith 13F" in event for event in statuses)
     assert list(result.observations) == ["observation_1"]
     observation = result.observations["observation_1"]
@@ -85,6 +88,69 @@ async def test_research_loop_rejects_unavailable_evidence_and_unregistered_tool(
 
     assert result.brief == "조회한 자료에서 날짜와 단위를 확인할 수 있는 관측값을 확보하지 못했습니다."
     assert not result.observations
+
+
+@pytest.mark.asyncio
+async def test_research_brief_retains_curated_sources_without_market_observations():
+    async def read(query):
+        pytest.fail(f"A qualitative pipeline question should not require a market query: {query}")
+
+    model = ResearchModel(responses=[
+        _call("read_qualitative_references", {"topic": "oil_routes"}, "routes"),
+        AIMessage(content="PHMSA describes how transmission pipelines link crude to refineries."),
+    ])
+    result = await research_brief(
+        model, "Explain where pipelines deliver crude oil", None, read, lambda _: None
+    )
+
+    assert "PHMSA" in result.brief
+    payload = result.observations["observation_1"]["payload"]
+    assert payload["evidenceKind"] == "curated_reference"
+    assert payload["scopeNote"]
+    assert "asOf" not in payload
+    sources = {source["id"]: source["url"] for source in payload["sources"]}
+    assert all(sources[row["reference"]].startswith("https://") for row in payload["rows"])
+    assert all(row["origin"] and row["destination"] for row in payload["rows"])
+    rows = {row["subject"]: row for row in payload["rows"]}
+    assert rows["원유"]["destination"] == "정유소"
+    assert rows["천연가스액(NGL)"]["destination"] == "분별 시설"
+    assert sources[rows["천연가스액(NGL)"]["reference"]] == (
+        "https://www.eia.gov/todayinEnergy/detail.php?id=51458"
+    )
+
+
+@pytest.mark.parametrize(
+    ("topic", "subject", "fact_fragment", "scope_fragment", "source_url"),
+    [
+        (
+            "tanker_classes", "Aframax", "80,000~120,000 DWT", "분류",
+            "https://www.eia.gov/todayinenergy/detail.php?id=17991",
+        ),
+        (
+            "oil_price_transmission", "자동차 연료 CPI", "연료 소매 가격", "가격 전가율",
+            "https://www.bls.gov/cpi/factsheets/motor-fuel.htm",
+        ),
+        (
+            "quality_investing", "기업의 품질", "투하자본수익률", "2023년 주주 서한",
+            "https://www.fundsmith.co.uk/media/31plodnq/2023-fef-annual-letter-to-shareholders.pdf",
+        ),
+        (
+            "tiger_lineage", "Philippe Laffont", "통신 분야", "공식 약력",
+            "https://www.coatue.com/ctek/why-ctek",
+        ),
+    ],
+)
+def test_qualitative_topics_keep_localized_scope_and_official_source_paths(
+    topic, subject, fact_fragment, scope_fragment, source_url
+):
+    payload = read_qualitative_references.invoke({"topic": topic})
+    row = next(row for row in payload["rows"] if row["subject"] == subject)
+    urls = {source["id"]: source["url"] for source in payload["sources"]}
+
+    assert payload["evidenceKind"] == "curated_reference"
+    assert scope_fragment in payload["scopeNote"]
+    assert fact_fragment in row["fact"]
+    assert urls[row["reference"]] == source_url
 
 
 @pytest.mark.asyncio

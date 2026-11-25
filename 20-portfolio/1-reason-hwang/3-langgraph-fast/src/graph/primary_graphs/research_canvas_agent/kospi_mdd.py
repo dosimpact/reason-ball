@@ -4,6 +4,78 @@ from domains.research_canvas.kospi import EVENTS
 
 from .program import literal
 
+_KOSPI_COLUMNS = {
+    "period": "연도",
+    "year": "연도",
+    "peakDate": "고점일",
+    "peakHigh": "장중 고가 (pt)",
+    "troughDate": "저점일",
+    "troughLow": "장중 저가 (pt)",
+    "days": "경과일",
+    "sessions": "경과 거래일",
+    "points": "하락폭 (pt)",
+    "drawdownPct": "하락률 (%)",
+    "event": "구간 내 확인 사건",
+}
+
+
+def kospi_ranking_panel(name, observation, panel):
+    """Build an editable ranking over the same provider result used for analysis."""
+    if (
+        panel.plot != "ranking"
+        or observation.get("tool") != "kospi_drawdowns"
+        or panel.dataset != "rows"
+        or panel.category not in ("period", "year")
+        or panel.value_fields[:1] != ["drawdownPct"]
+    ):
+        return None
+    category = panel.category
+    other_year_field = "year" if category == "period" else "period"
+    fields = list(dict.fromkeys(
+        key for key in [category, *panel.value_fields]
+        if key in _KOSPI_COLUMNS and key != other_year_field
+    ))
+    data = f"{name}_kospi_data"
+    rank = f"{name}_kospi_rank"
+    if panel.sort_direction == "asc" and panel.limit is not None and panel.limit <= 10:
+        order = f"{data}.top"
+    else:
+        order = f'@Sort({data}.rows,"drawdownPct",{literal(panel.sort_direction)})'
+    selected = order if panel.limit is None else f"@Take({order},{panel.limit})"
+    columns = literal([_KOSPI_COLUMNS[key] for key in fields])
+    cells = ",".join(f"row.{key}" for key in fields)
+    chart = f'Chart("bar",@Each({rank},"row",{{{category}:row.{category},drawdownPct:row.drawdownPct}}),{literal(category)},["drawdownPct"],"percent")'
+    coverage = f'Caption("일봉 범위 " + {data}.firstDate + " ~ " + {data}.asOf + " · 서버 조회 " + {data}.fetchedAt)'
+    unavailable = f'@Count({data}.unavailableYears) > 0 ? Caption("관측값이 없는 연도 " + @Join({data}.unavailableYears,", ")) : Caption("")'
+    missing = f'@Count({data}.missingDates) > 0 ? Caption("장중 고가·저가가 누락된 원자료 행 " + @Count({data}.missingDates) + "개 제외") : Caption("")'
+    source = f'Markdown("[Npay 증권 코스피 시세](" + {data}.sourceUrl + ")")'
+    detail = [
+        coverage,
+        f'Caption(@Count({data}.rows) + "개 연도 중 " + @Count({rank}) + "개 표시 · 진행 중인 연도는 YTD")',
+        unavailable,
+        missing,
+        chart,
+        f'Table({columns},@Each({rank},"row",[{cells}]))',
+        'Caption("매년 먼저 나온 장중 고가와 이후 거래일의 저가를 비교합니다. 하락률은 (저가 ÷ 고가 − 1) × 100입니다. 한국 시간 기준 오늘 일봉은 제외합니다.")',
+        source,
+    ]
+    if "event" in fields:
+        links = "\n".join(f"- [{stamp} {label}]({url})" for stamp, label, url in EVENTS)
+        detail.extend([
+            'Caption("사건은 낙폭 구간에 포함된 공개 기록입니다. 하락과의 인과관계는 별도 검토가 필요합니다.")',
+            f'Disclosure("사건 원문",[Markdown({literal(links)})])',
+        ])
+    defaults = {
+        "status": "loading", "rows": [], "top": [], "firstDate": "—", "asOf": "—",
+        "fetchedAt": "—", "unavailableYears": [], "missingDates": [],
+        "sourceUrl": "https://stock.naver.com/domestic/index/KOSPI/price",
+    }
+    return [
+        f'{data} = Query("research_canvas_kospi_mdd",{{}},{literal(defaults)})',
+        f"{rank} = {selected}",
+        f"{name}_kospi_ranking = QueryPanel([{','.join(detail)}],Action([@Run({data})]))",
+    ]
+
 
 def kospi_overview() -> list[tuple[list[str], list[str]]]:
     event_sources = "\n".join(

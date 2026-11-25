@@ -39,18 +39,23 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
     return run(tool, args, () => fetchResearchCanvasData(researchCanvasQuery.parse({ ...args, type })));
   }
 
+  function comparisonError(error: unknown) {
+    const message = error instanceof Error ? error.message : "자료를 조회할 수 없습니다.";
+    return { status: "error", error: message.slice(0, 300), rows: [], changes: [], table: [], columns: [], top: [], levels: [] };
+  }
+
   const tools: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
     technical_analysis_chart: args => run("technical_analysis_chart", args, async () => {
       const result = await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint);
       if (result.error || !result.bars.length) throw new Error(result.error ?? "표시할 가격 데이터가 없습니다.");
       return result;
     }),
-    research_canvas_positions: args => run("research_canvas_positions", args, () => fetchMetalPositions(args.metal)),
+    research_canvas_positions: args => run("research_canvas_positions", args, () => fetchMetalPositions(args.metal)).catch(comparisonError),
     research_canvas_volume_profile: args => run("research_canvas_volume_profile", args, async () =>
-      volumeProfile(await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint))),
+      volumeProfile(await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint))).catch(comparisonError),
     technical_analysis_catalog: args => run("technical_analysis_catalog", args, () => fetchIndicatorCatalog(researchCanvasCatalogEndpoint)),
     research_canvas_sec: args => connector("research_canvas_sec", "sec", args),
-    research_canvas_kospi_mdd: args => run("research_canvas_kospi_mdd", args, fetchKospiMdd),
+    research_canvas_kospi_mdd: args => run("research_canvas_kospi_mdd", args, fetchKospiMdd).catch(comparisonError),
     research_canvas_fred: args => connector("research_canvas_fred", "fred", args),
     desk_sec: args => connector("desk_sec", "sec", args),
     desk_fred: args => connector("desk_fred", "fred", args),

@@ -12,7 +12,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from deepagents import create_deep_agent
-from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import AgentMiddleware, TodoListMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.errors import GraphRecursionError
@@ -23,9 +23,11 @@ from domains.research_canvas.data import FRED_CATALOG, ResearchCanvasDataError
 if TYPE_CHECKING:
     from .workflow import ResearchCanvasQuery
 
-_MAX_READS = 10
+_MAX_READS = 16
 _MAX_TOOL_RESULT = 24_000
 _SPECIALIST_ACTIVITY = {
+    "read_macro_measure": "금융 여건·금리 비교 자료",
+    "compare_market_strength": "종목 간 상대강도",
     "calculate_series_changes": "FRED 시계열 변화",
     "calculate_usd_net_liquidity": "연준 순유동성",
     "read_offshore_usd_credit": "BIS 역외 달러 신용",
@@ -33,6 +35,7 @@ _SPECIALIST_ACTIVITY = {
     "kospi_drawdowns": "코스피 연간 최대낙폭",
     "fundsmith_filing": "Fundsmith 13F 공시",
     "calculate_volume_profile": "가격대별 거래량",
+    "read_qualitative_references": "공개 참고자료",
 }
 
 _PROMPT = """You investigate a financial question before the application renders a Research
@@ -45,6 +48,44 @@ against the request. An identifier supplied by the user can also be queried. Use
 calculations for changes, US Fed net liquidity, price-volume concentration, and BIS
 offshore USD credit where relevant. Do not conflate Fed net liquidity, offshore dollar
 credit, financial conditions or asset returns.
+
+Prioritize the user's named target, period, comparisons, and requested outputs. For a focused
+question, investigate only the necessary evidence, including the inputs required to reproduce
+the requested calculation. For a broad dashboard, cover complementary dimensions and spend
+the limited tool calls on distinct evidence. Recover a missing coverage requirement when a
+supported alternative matches its definition. Name any material gap instead of silently
+substituting a related metric.
+
+When the question calls for these analyses, use this evidence guidance:
+- Global liquidity: separate Fed balance-sheet liquidity and signed components, global
+  money or central-bank balances, funding and financial conditions, market comparisons,
+  and offshore USD credit. For requested 4- and 13-week comparisons use matching weekly
+  observations. For broad market cross-checks consider decomposition of financial conditions, short funding and yield curve, implied equity premium, cross-border policy difference, relative strength or market breadth and dollar conditions. Use the comparisons that answer the question and identify material omissions. For a question about one contributor, stay with that contributor,
+  the total, and the other components needed to reconcile it.
+- Volume-based levels: use calculate_volume_profile for the requested ticker, bar interval
+  and history. Explain that levels summarize historical volume. A valuation at a level
+  requires explicitly supplied EPS with the matching currency and TTM or NTM basis.
+- CFTC metal positioning: request each metal named in a comparison. Separate the four
+  weekly net positions by participant from the latest week-over-week change. Use contracts
+  and preserve the reported dates and sign.
+- OECD CLI and a checklist: for the US OECD CLI interpreted against the 100 trend level,
+  verify and read USALOLITOAASTSAM, the monthly amplitude-adjusted composite leading
+  indicator, through read_fred_series. For a US OECD CLI checklist without a specified
+  variant, use that series to support the 100 trend interpretation. Respect any explicitly
+  requested alternative series, transformation, or country. Report the verified ID, latest
+  value and preceding observation. Keep the user's named assessment items distinct from
+  observed CLI data.
+- Tiger Cub and quality investing: distinguish the Tiger lineage and investment principles
+  from the requested Fundsmith filing. Use its actual reporting period and disclosed
+  holding-value denominator. A 13F does not yield subsequent returns or the whole portfolio.
+- KOSPI drawdowns: use kospi_drawdowns for the annual intraday-high to later intraday-low
+  measure. Preserve dates, source coverage and excluded years. Distinguish documented
+  events in the period from causes of a decline.
+- Use read_qualitative_references for supported industry and manager research. Cite the
+  original sources and describe the rows as curated summaries, without observation dates.
+- Oil-industry learning maps: identify distinct physical routes, facilities and tanker
+  roles as requested. A qualitative transport or refining question needs no market-price
+  lookup. Obtain observations only for any separately asked quantitative claim.
 
 Write a concise Markdown brief in the user's language, up to 2400 characters. Use plain Markdown, without HTML tags.
 Lead with the best-supported finding. Cite identifiers or provider links, actual observation
@@ -195,6 +236,9 @@ class _ResearchTools(AgentMiddleware):
     async def awrap_tool_call(self, request, handler):
         name = request.tool_call["name"]
         call_id = request.tool_call["id"]
+        if name == "write_todos" and name in self.names:
+            self.status("조사 항목과 확인 범위를 정리하고 있습니다.")
+            return await handler(request)
         if name not in self.names or self.reads >= _MAX_READS:
             return ToolMessage(
                 content="Tool unavailable or research call limit reached. Finalize from available evidence.",
@@ -263,6 +307,7 @@ async def research_brief(
     status: Callable[[str], None],
 ) -> ResearchResult:
     """Return a grounded brief and the successful specialist observations for presentation."""
+    from .qualitative_sources import read_qualitative_references
     from .research_metrics import RESEARCH_METRIC_TOOLS, volume_profile_tool
     from .research_sources import source_tools
     from .workflow import FredQuery, PriceQuery, SecQuery
@@ -336,7 +381,12 @@ async def research_brief(
         evidence = await observe(PriceQuery(ticker=ticker, interval=interval, count=count))
         return {"ticker": ticker, "interval": interval, "requestedCount": count, **evidence}
 
-    specialist_tools = [*RESEARCH_METRIC_TOOLS, *source_tools, volume_profile_tool(read)]
+    specialist_tools = [
+        *RESEARCH_METRIC_TOOLS,
+        *source_tools,
+        volume_profile_tool(read),
+        read_qualitative_references,
+    ]
     research_tools = [
         read_fred_series,
         read_company_filings,
@@ -346,14 +396,17 @@ async def research_brief(
     evidence_names = {item.name for item in research_tools}
     specialist_names = {item.name for item in specialist_tools}
     guard = _ResearchTools(
-        {list_fred_series.name, *evidence_names}, evidence_names, specialist_names, status
+        {"write_todos", list_fred_series.name, *evidence_names}, evidence_names, specialist_names, status
     )
     status("조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.")
     agent = create_deep_agent(
         model=model,
         tools=[list_fred_series, *research_tools],
         system_prompt=_PROMPT,
-        middleware=[guard],
+        middleware=[TodoListMiddleware(system_prompt=(
+            "For a multi-part research request, track the user's distinct evidence needs with write_todos. "
+            "Revise the plan after tool results. For a single lookup, go directly to the source."
+        )), guard],
         name="research_canvas_brief",
     )
     try:

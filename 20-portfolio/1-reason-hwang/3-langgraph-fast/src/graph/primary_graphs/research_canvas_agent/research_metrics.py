@@ -19,8 +19,12 @@ from domains.research_canvas.data import (
     read_fred_observations,
 )
 
+from .macro_evidence import compare_market_strength, read_macro_measure
+
 if TYPE_CHECKING:
     from .workflow import ResearchCanvasQuery
+
+
 
 SeriesId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,50}$")]
 ComparisonDays = Annotated[int, Field(ge=1, le=730)]
@@ -201,7 +205,17 @@ async def calculate_usd_net_liquidity(
     if failure_messages:
         return _evidence(**metadata, error="; ".join(failure_messages))
     levels, changes = liquidity.net_liquidity(*data)
-    return _evidence(**metadata, rows=levels, changes=changes)
+    result = _evidence(**metadata, rows=levels, changes=changes)
+    result["contributionFields"] = {"changes": {"components": ["Fed", "TGA", "RRP"], "total": "순유동성 변화"}}
+    result["horizons"] = []
+    if levels:
+        latest = date.fromisoformat(levels[-1]["date"])
+        for weeks in (4, 13):
+            delta = liquidity.change(levels, "순유동성", weeks, max_lag=0)
+            if delta is not None:
+                result["horizons"].append({"기간": f"{weeks}주", "시작일": (latest - timedelta(weeks=weeks)).isoformat(),
+                                           "종료일": latest.isoformat(), "순유동성 변화": round(delta, 4)})
+    return result
 
 
 def _quarter_end(period: str) -> date:
@@ -363,6 +377,8 @@ def volume_profile_tool(read: Callable[["ResearchCanvasQuery"], Awaitable[dict]]
 
 
 RESEARCH_METRIC_TOOLS = (
+    compare_market_strength,
+    read_macro_measure,
     calculate_series_changes,
     calculate_usd_net_liquidity,
     read_offshore_usd_credit,
