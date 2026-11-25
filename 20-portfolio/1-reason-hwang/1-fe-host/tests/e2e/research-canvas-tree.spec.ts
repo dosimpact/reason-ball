@@ -66,9 +66,15 @@ test("nested handles move the intended subtree and price and RSI share one react
 
   await region.getByRole("slider", { name: "조회 기간" }).press("ArrowRight");
   await expect.poll(() => requests.filter(request => request === "NVDA:25")).toHaveLength(1);
-  const ticker = region.getByLabel("연결 종목");
+  const tickerButton = region.getByRole("button", { name: /^연결 종목(?: |$)/ });
+  await expect(tickerButton).toHaveAccessibleName("연결 종목 NVDA");
+  await tickerButton.press("Enter");
+  const ticker = page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true });
+  await expect(ticker).toBeFocused();
   await ticker.fill("AAPL");
-  await region.getByRole("button", { name: "종목 적용" }).click();
+  await page.getByRole("button", { name: "종목 적용", exact: true }).click();
+  await expect(ticker).toBeHidden();
+  await expect(tickerButton).toHaveAccessibleName("연결 종목 AAPL");
   await expect(priceFigure("AAPL")).toBeVisible();
   await expect(rsiFigure("AAPL", 15)).toBeVisible();
   expect(requests.filter(request => request === "AAPL:25")).toHaveLength(1);

@@ -1,7 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test("reopens a full Research Canvas and excludes an oversized saved snapshot", async ({ page }) => {
+test.afterEach(async ({ page }) => {
+  if (page.url() === "about:blank") return;
+  const owned = await page.evaluate(() => JSON.parse(localStorage.getItem("research-canvas-owners-v1") ?? "[]")) as {
+    id: string;
+    ownerToken: string;
+  }[];
+  for (const { id, ownerToken } of owned) {
+    const removal = await page.request.delete(`/api/research-canvas/shares/${id}`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    expect([200, 404]).toContain(removal.status());
+  }
+});
+
+test("prints and reopens valid saved canvases through the document header", async ({ page }) => {
   await page.addInitScript(() => {
+    window.print = () => { document.documentElement.dataset.printRequested = "true"; };
     if (localStorage.getItem("research-canvas-v1")) return;
     const canvases = [25, 100, 101].map(count => {
       const names = Array.from({ length: count }, (_, index) => `panel_${index}`);
@@ -23,12 +38,36 @@ test("reopens a full Research Canvas and excludes an oversized saved snapshot", 
   await page.goto("/research-canvas?id=cap-25");
   const blocks = page.locator("[data-canvas-block]");
   await expect(blocks).toHaveCount(25);
-  const saved = page.getByLabel("저장된 캔버스");
-  await expect(saved.getByRole("option", { name: "Panels 101", exact: true })).toHaveCount(0);
-  await saved.selectOption("cap-100");
+  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
+  await actions.click();
+  await expect(page.getByRole("menuitem", { name: "되돌리기", exact: true })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "다시 실행", exact: true })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "PDF / 인쇄", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-print-requested", "true");
+  await expect(actions).toBeFocused();
+  await page.emulateMedia({ media: "print" });
+  await expect(actions).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Panels 25", exact: true })).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+
+  const saved = page.getByRole("button", { name: "저장된 캔버스", exact: true });
+  await saved.press("Enter");
+  const menu = page.getByRole("menu", { name: "저장된 캔버스" });
+  await expect(menu.getByRole("menuitemradio", { name: "Panels 25", exact: true })).toBeChecked();
+  await expect(menu.getByRole("menuitemradio", { name: "Panels 101", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(saved).toBeFocused();
+  await saved.click();
+  await menu.getByRole("menuitemradio", { name: "Panels 100", exact: true }).click();
+  await expect(page).toHaveURL(/id=cap-100$/);
   await expect(blocks).toHaveCount(100);
   await page.reload();
   await expect(blocks).toHaveCount(100);
+  await saved.click();
+  await menu.getByRole("menuitem", { name: "캔버스 홈으로", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "저장된 캔버스" })).toBeFocused();
 });
 
 test("anonymous Research Canvas publishing, independent import and revocation", async ({
@@ -62,7 +101,15 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     { title, block },
   );
   await page.goto("/research-canvas");
-  await page.getByRole("button", { name: "공유", exact: true }).click();
+  await page.getByRole("button", { name: "캔버스 작업", exact: true }).click();
+  await page.getByRole("menuitem", { name: "공유", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "캔버스 공유", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "제목", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "취소", exact: true }).click();
+  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
+  await expect(actions).toBeFocused();
+  await actions.press("Enter");
+  await page.getByRole("menuitem", { name: "공유", exact: true }).press("Enter");
   await page.getByRole("button", { name: "발행", exact: true }).click();
   const link = page.getByRole("textbox", { name: "공유 링크" });
   await expect(link).toBeVisible();
@@ -81,9 +128,8 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
       copy.getByText("발행 시점 실적", { exact: true }),
     ).toBeVisible();
     await copy.getByRole("button", { name: "내 캔버스로 가져오기" }).click();
-    await expect(
-      copy.getByRole("button", { name: "공유", exact: true }),
-    ).toBeVisible();
+    await copy.getByRole("button", { name: "캔버스 작업", exact: true }).click();
+    await expect(copy.getByRole("menuitem", { name: "공유", exact: true })).toBeEnabled();
 
     await page
       .getByRole("navigation", { name: "리서치 캔버스 메뉴" })
@@ -141,24 +187,43 @@ test("published data includes current Queries and leaves a prior private ticker 
     }]));
   }, program);
   const requests: string[] = [];
+  let finishQuery!: () => void;
+  const waitingForQuery = new Promise<void>(resolve => { finishQuery = resolve; });
   await page.route("**/api/fastapi-langgraph/research-canvas/data/**", async route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/symbols")) return route.fulfill({ json: [] });
     const ticker = url.searchParams.get("ticker") ?? "";
     requests.push(ticker);
+    if (ticker === "BASE") await waitingForQuery;
     return route.fulfill({ json: {
       source: ticker, rows: [{ label: ticker, value: 12, unit: "USD", periodEnd: "2025-06-30" }],
     } });
   });
   await page.goto("/research-canvas");
-  const publish = page.getByRole("button", { name: "공유", exact: true });
+  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
+  const share = page.getByRole("menuitem", { name: "공유", exact: true });
+  try {
+    await actions.click();
+    await expect(share).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: "PDF / 인쇄", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+  } finally {
+    finishQuery();
+  }
+  const company = page.getByRole("article", { name: "company", exact: true });
+  await expect(company.getByText("BASE", { exact: true })).toBeVisible();
+  await actions.click();
+  await expect(share).toBeEnabled();
+  await page.keyboard.press("Escape");
+
   for (const symbol of ["PRIVATE1", "NVDA"]) {
-    await page.getByLabel("연결 종목").fill(symbol);
+    await page.getByRole("button", { name: /^연결 종목(?: |$)/ }).click();
+    await page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true }).fill(symbol);
     await page.getByRole("button", { name: "종목 적용", exact: true }).click();
     await expect.poll(() => requests.includes(symbol)).toBe(true);
-    await expect(publish).toBeEnabled();
   }
-  await publish.click();
+  await actions.click();
+  await share.click();
   await page.getByRole("button", { name: "발행", exact: true }).click();
   const link = page.getByRole("textbox", { name: "공유 링크" });
   await expect(link).toBeVisible();

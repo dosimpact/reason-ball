@@ -114,6 +114,9 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
   await expect(page.getByText("SEC EDGAR · 기준일 2026-02-21", { exact: true })).toHaveCount(2);
 
+  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
+  const saved = page.getByRole("button", { name: "저장된 캔버스", exact: true });
+  const ticker = page.getByRole("button", { name: /^연결 종목(?: |$)/ });
   const first = page.getByRole("button", { name: titles[0], exact: true });
   const second = page.getByRole("button", { name: titles[1], exact: true });
   const pin = page.getByRole("article").filter({ has: first }).getByRole("button", { name: "고정", exact: true });
@@ -131,8 +134,9 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
     await expect(pending).toBeVisible();
     await expect(pending).toHaveClass(/toggle-label--shimmer/);
     await expect(first).toBeDisabled();
-    await expect(page.getByRole("button", { name: "되돌리기", exact: true })).toBeDisabled();
-    await expect(page.getByLabel("연결 종목")).toBeDisabled();
+    await expect(actions).toBeDisabled();
+    await expect(saved).toBeDisabled();
+    await expect(ticker).toBeDisabled();
     await expect.poll(() => fixture.runs.length).toBe(2);
     const submitted = fixture.runs[1].input;
     expect(submitted.question).toBe(editQuestion);
@@ -145,15 +149,17 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   const edited = page.getByText("수정된 비교 기준", { exact: true });
   await expect(edited).toHaveCount(2);
   await expect(page.getByRole("button", { name: "고정 해제", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "되돌리기", exact: true }).click();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "되돌리기", exact: true }).click();
   await expect(edited).toHaveCount(0);
   await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
-  await page.getByRole("button", { name: "다시 실행", exact: true }).click();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "다시 실행", exact: true }).click();
   await expect(edited).toHaveCount(2);
 
   await page.getByRole("textbox", { name: "종목 검색", exact: true }).fill("Nvidia");
   await page.getByRole("button", { name: "NVDA · NVIDIA" }).click();
-  await expect(page.getByText("현재 NVDA", { exact: true })).toBeVisible();
+  await expect(ticker).toHaveAccessibleName("연결 종목 NVDA");
   await expect(page.getByText("NVDA 매출", { exact: true })).toHaveCount(2);
   const fetched = fixture.tickerRequests.filter(ticker => ticker === "NVDA").length;
   expect(fetched).toBeGreaterThanOrEqual(1);
@@ -164,7 +170,7 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   await page.getByRole("combobox", { name: "저장된 캔버스" }).selectOption({ label: question });
   await expect(page).toHaveURL(researchCanvasUrl);
   await expect(edited).toHaveCount(2);
-  await expect(page.getByText("현재 NVDA", { exact: true })).toBeVisible();
+  await expect(ticker).toHaveAccessibleName("연결 종목 NVDA");
   await expect(page.getByText("NVDA 매출", { exact: true })).toHaveCount(2);
   await expect.poll(() => fixture.tickerRequests.filter(ticker => ticker === "NVDA").length).toBeGreaterThanOrEqual(fetched + 1);
   expect(fixture.threadCreations()).toBe(1);
@@ -257,6 +263,11 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   const narrowChat = await chat.boundingBox();
   expect(narrowChat!.y).toBeGreaterThan(narrowCanvas!.y);
   expect(narrowChat!.x + narrowChat!.width).toBeLessThanOrEqual(391);
+  const actions = canvas.getByRole("button", { name: "캔버스 작업", exact: true });
+  await actions.click();
+  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
   await page.getByRole("link", { name: "대화로 이동" }).click();
   await expect(chat.getByRole("heading", { name: "분석 대화" })).toBeInViewport();
   await page.getByRole("link", { name: "캔버스로 이동" }).click();

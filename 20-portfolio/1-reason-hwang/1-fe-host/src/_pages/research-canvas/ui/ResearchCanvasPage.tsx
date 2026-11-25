@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, LayoutDashboard, Library, Plus, Redo2, Share2, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Undo2 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { Input } from "@/shared/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Textarea } from "@/shared/ui/textarea";
 import { library, ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import { createThread, researchCanvasClient, getShare, importShare, publishShare, runResearchCanvas, searchSymbols, type Owned, type Published } from "../api/research-canvas";
@@ -77,6 +79,12 @@ export function ResearchCanvasPage() {
   const [shareTopic, setShareTopic] = useState("");
   const [listed, setListed] = useState(true);
   const [shareLink, setShareLink] = useState("");
+  const homePicker = useRef<HTMLSelectElement>(null);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
+  const focusShareTitle = useRef(false);
+  const shareTitleInput = useRef<HTMLInputElement>(null);
+  const tickerField = useRef<HTMLInputElement>(null);
+  const [tickerOpen, setTickerOpen] = useState(false);
   const [tickerInput, setTickerInput] = useState("");
   const [symbols, setSymbols] = useState<{ ticker: string; name: string }[]>([]);
 
@@ -132,6 +140,7 @@ export function ResearchCanvasPage() {
     setCanvas(next);
     setSelected([]);
     setAskSelected(false);
+    setTickerOpen(false);
     setTickerInput("");
     setError("");
     setActivity(undefined);
@@ -189,17 +198,28 @@ export function ResearchCanvasPage() {
     persist({ ...current, ...next });
   }
 
+  function openShareForm(title: string) {
+    focusShareTitle.current = true;
+    setShareTitle(title);
+    setShareTopic("");
+    setListed(true);
+    setShareForm(true);
+  }
+
   function updateTicker(value: string) {
+    if (execution.current || !canvasRef.current) return false;
     const input = value.trim();
     const match = symbols.find(symbol => symbol.name.toLowerCase() === input.toLowerCase()) ?? (symbols.length === 1 ? symbols[0] : undefined);
     const ticker = (match?.ticker ?? input).toUpperCase();
-    if (!/^[A-Z0-9.^=-]{1,24}$/.test(ticker)) { setError("검색 결과에서 종목을 선택하거나 티커를 입력하세요."); return; }
-    if (ticker === canvasRef.current?.ticker) return;
+    if (!/^[A-Z0-9.^=-]{1,24}$/.test(ticker)) { setError("검색 결과에서 종목을 선택하거나 티커를 입력하세요."); return false; }
+    setError("");
     setTickerInput("");
+    if (ticker === canvasRef.current.ticker) return true;
     edit(current => ({
       ...snapshotResearchCanvas(current), ticker,
       ...(current.program ? { state: { ...current.state, $ticker: ticker } } : {}),
     }));
+    return true;
   }
 
   function patch(id: string, change: Partial<Block>, history = false) {
@@ -458,8 +478,13 @@ export function ResearchCanvasPage() {
     {view === "library" && <ResearchCanvasLibrary owners={owners} onOwners={saveOwners} onOpen={openShare} onImport={importPublished} />}
     {view === "published" && (published ? <section className="research-canvas-workspace">
       <header className="research-canvas-document-header">
-        <div><p className="research-canvas-kicker">공유 캔버스 · 읽기 전용</p><h1>{published.title}</h1>{published.topic && <p>{published.topic}</p>}</div>
-        <div className="research-canvas-block-actions">
+        <div className="research-canvas-document-identity">
+          <p className="research-canvas-kicker">공유 캔버스 · 읽기 전용</p>
+          <h1>{published.title}</h1>
+          {published.topic && <p>{published.topic}</p>}
+          {published.snapshot.ticker && <p className="research-canvas-document-ticker"><span className="sr-only">연결 종목 </span>{published.snapshot.ticker}</p>}
+        </div>
+        <div className="research-canvas-document-controls research-canvas-block-actions">
           <Button variant="outline" onClick={() => window.print()}><ArrowDownToLine size={16} /> PDF / 인쇄</Button>
           <Button disabled={sharing} onClick={() => {
             setSharing(true);
@@ -472,38 +497,79 @@ export function ResearchCanvasPage() {
     {view === "canvas" && <section className={canvas ? "research-canvas-workbench" : "research-canvas-home"}>
       <div className={canvas ? "research-canvas-pane" : undefined} id={canvas ? "research-canvas-workspace-pane" : undefined} role={canvas ? "region" : undefined} aria-label={canvas ? "분석 캔버스" : undefined}>
       {canvas ? <header className="research-canvas-document-header">
-        <div><p className="research-canvas-kicker">리서치 캔버스</p><h1>{canvas.title}</h1></div>
-        <div className="research-canvas-block-actions">
+        <div className="research-canvas-document-identity">
+          <h1>{canvas.title}</h1>
+          {canvas.ticker && <p className="research-canvas-document-ticker-print"><span className="sr-only">연결 종목 </span>{canvas.ticker}</p>}
+        </div>
+        <div className="research-canvas-document-controls">
+          {(canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <Popover open={tickerOpen} onOpenChange={setTickerOpen}>
+            <PopoverTrigger disabled={busy} title="연결 종목"
+              render={<Button variant="secondary" size="lg" className="research-canvas-document-button research-canvas-document-ticker" />}>
+              {canvas.ticker ? <><span className="sr-only">연결 종목 </span>{canvas.ticker}</> : "연결 종목"}
+              <ChevronDown aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="end" initialFocus={tickerField} aria-label="연결 종목 설정" className="research-canvas-ticker-popover">
+              <form className="research-canvas-symbol" onSubmit={event => {
+                event.preventDefault();
+                if (updateTicker(tickerInput)) setTickerOpen(false);
+              }}>
+                <label htmlFor="research-canvas-ticker">연결 종목</label>
+                <Input ref={tickerField} id="research-canvas-ticker" list="research-canvas-symbols" value={tickerInput} placeholder={canvas.ticker || "종목명 또는 티커"} disabled={busy} onChange={event => setTickerInput(event.target.value)} />
+                <datalist id="research-canvas-symbols">{symbols.map(symbol => <option key={symbol.ticker} value={symbol.ticker}>{symbol.name}</option>)}</datalist>
+                <Button type="submit" size="sm" variant="outline" disabled={busy || !tickerInput.trim()}>종목 적용</Button>
+              </form>
+            </PopoverContent>
+          </Popover>}
+          <DropdownMenu>
+            <DropdownMenuTrigger disabled={busy} aria-label="저장된 캔버스" title="저장된 캔버스" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
+              <FolderOpen aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="research-canvas-saved-menu">
+              <DropdownMenuRadioGroup value={canvas.id} onValueChange={id => openCanvas(canvases.find(item => item.id === id))}>
+                {canvases.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.title}</DropdownMenuRadioItem>)}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => {
+                openCanvas();
+                requestAnimationFrame(() => homePicker.current?.focus());
+              }}>캔버스 홈으로</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger ref={actionsTrigger} disabled={busy} aria-label="캔버스 작업" title="캔버스 작업" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
+              <Ellipsis aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="research-canvas-actions-menu" finalFocus={() => {
+              if (!focusShareTitle.current) return true;
+              focusShareTitle.current = false;
+              return shareTitleInput.current ?? true;
+            }}>
+              <DropdownMenuItem disabled={busy || !past.current.length} onClick={() => moveHistory(true)}><Undo2 aria-hidden="true" /> 되돌리기</DropdownMenuItem>
+              <DropdownMenuItem disabled={busy || !future.current.length} onClick={() => moveHistory(false)}><Redo2 aria-hidden="true" /> 다시 실행</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={busy || !allReady} onClick={() => window.print()}><ArrowDownToLine aria-hidden="true" /> PDF / 인쇄</DropdownMenuItem>
+              <DropdownMenuItem disabled={busy || !allReady} onClick={() => openShareForm(canvas.title)}><Share2 aria-hidden="true" /> 공유</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <a className="research-canvas-mobile-jump" href="#research-canvas-chat">대화로 이동</a>
-          <Button variant="outline" size="sm" disabled={busy || !past.current.length} onClick={() => moveHistory(true)}><Undo2 size={15} /> 되돌리기</Button>
-          <Button variant="outline" size="sm" disabled={busy || !future.current.length} onClick={() => moveHistory(false)}><Redo2 size={15} /> 다시 실행</Button>
-          <Button variant="outline" size="sm" disabled={busy || !allReady} onClick={() => window.print()}><ArrowDownToLine size={15} /> PDF / 인쇄</Button>
-          <Button size="sm" disabled={busy || !allReady} onClick={() => { setShareTitle(canvas.title); setShareTopic(""); setListed(true); setShareForm(true); }}><Share2 size={15} /> 공유</Button>
         </div>
       </header> : <div className="research-canvas-home-copy">
         <p className="research-canvas-kicker">시장 리서치</p><h1>분석을 한 캔버스에서.</h1>
         <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
       </div>}
-      {canvases.length > 0 && <div className="research-canvas-saved">
+      {!canvas && canvases.length > 0 && <div className="research-canvas-saved">
         <label htmlFor="research-canvas-saved">저장된 캔버스</label>
-        <NativeSelect id="research-canvas-saved" className="min-w-0 max-w-full" value={canvas?.id ?? ""} disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
+        <NativeSelect ref={homePicker} id="research-canvas-saved" className="min-w-0 max-w-full" value="" disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
           <NativeSelectOption value="">선택</NativeSelectOption>{canvases.map(item => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
         </NativeSelect>
       </div>}
-      {canvas && (canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <form className="research-canvas-symbol" onSubmit={event => { event.preventDefault(); updateTicker(tickerInput); }}>
-        <label htmlFor="research-canvas-ticker">연결 종목</label>
-        <Input id="research-canvas-ticker" list="research-canvas-symbols" value={tickerInput} placeholder={canvas.ticker || "종목명 또는 티커"} disabled={busy} onChange={event => setTickerInput(event.target.value)} />
-        <datalist id="research-canvas-symbols">{symbols.map(symbol => <option key={symbol.ticker} value={symbol.ticker}>{symbol.name}</option>)}</datalist>
-        <Button type="submit" size="sm" variant="outline" disabled={busy || !tickerInput.trim()}>종목 적용</Button>
-        {canvas.ticker && <span>현재 {canvas.ticker}</span>}
-      </form>}
       {shareForm && <form className="research-canvas-publish" onSubmit={event => void publish(event)}>
         <h2>캔버스 공유</h2>
-        <label>제목<Input maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
+        <label>제목<Input ref={shareTitleInput} maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
         <label>주제<Input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
         <label className="research-canvas-check"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} /> 라이브러리에 공개</label>
         <p>현재 배치와 조회 결과가 읽기 전용으로 발행됩니다.</p>
-        <div className="research-canvas-block-actions"><Button type="submit" disabled={sharing || !allReady}>발행</Button><Button type="button" variant="outline" onClick={() => setShareForm(false)}>취소</Button></div>
+        <div className="research-canvas-block-actions"><Button type="submit" disabled={sharing || !allReady}>발행</Button><Button type="button" variant="outline" onClick={() => { setShareForm(false); actionsTrigger.current?.focus(); }}>취소</Button></div>
       </form>}
       {shareLink && <div role="status" className="research-canvas-share-link">
         <a href={shareLink} target="_blank" rel="noreferrer">공유 캔버스 열기</a>
