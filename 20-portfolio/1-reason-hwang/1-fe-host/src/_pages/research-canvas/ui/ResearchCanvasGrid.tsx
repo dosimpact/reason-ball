@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
-import { GripVertical, Pin, PinOff, Trash2 } from "lucide-react";
+import { GripVertical, MousePointer2, Pin, PinOff, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { CanvasBoundaryContext, OutputView } from "@/shared/ui/intelligent-ui";
+import { CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
-  canNestCanvasBlock, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
+  canNestCanvasBlock, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
 
@@ -46,11 +46,31 @@ function BlockRefresh({ statements, disabled }: { statements: string[]; disabled
     }}>데이터 새로고침</Button>;
 }
 
+function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] }) {
+  const source = block.sourceUrl && !ancestors.some(parent =>
+    parent.sourceUrl === block.sourceUrl && parent.source === block.source);
+  const sourceText = !block.sourceUrl && !block.query && block.source && !ancestors.some(parent =>
+    parent.source === block.source && (!parent.query || parent.sourceUrl));
+  const asOf = !block.query && block.asOf && !ancestors.some(parent =>
+    !parent.query && parent.source === block.source && parent.asOf === block.asOf);
+  const analysisAt = ancestors.some(parent => parent.analysisAt === block.analysisAt) ? undefined : block.analysisAt;
+  const fetchedAt = ancestors.some(parent => parent.fetchedAt === block.fetchedAt
+    && parent.source === block.source && parent.sourceUrl === block.sourceUrl) ? undefined : block.fetchedAt;
+  if (!source && !sourceText && !asOf && !analysisAt && !fetchedAt) return null;
+  return <p className="research-canvas-source">
+    {source && <a className="underline" target="_blank" rel="noreferrer" href={block.sourceUrl}>{block.source ?? "데이터 출처"}</a>}
+    {[sourceText, asOf && `기준일 ${block.asOf}`].filter(Boolean).join(" · ")}
+    {analysisAt && <span>분석 시각 {new Date(analysisAt).toLocaleString("ko-KR")}</span>}
+    {fetchedAt && <span>조회 시각 {new Date(fetchedAt).toLocaleString("ko-KR")}</span>}
+  </p>;
+}
+
 export function ResearchCanvasGrid({
   snapshot, busy, frozen = false, selected = [], onSelect, onPatch, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
   const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
   const program = useMemo(() => renderCanvasProgram(current), [current]);
+  const presentation = useMemo(() => canvasBlockPresentation(current), [current]);
   const initialState = useMemo(() => canvasInitialState(current, frozen), [current, frozen]);
   const latest = useRef({ current, onData, onQueryData });
   latest.current = { current, onData, onQueryData };
@@ -177,7 +197,10 @@ export function ResearchCanvasGrid({
 
   function boundary(id: string, title: string, children: ReactNode) {
     const block = current.blocks.find(item => item.id === id);
-    if (!block) return <section aria-label={title}>{children}</section>;
+    const display = presentation.get(id);
+    if (!block || !display) return <section aria-label={title}>{children}</section>;
+    const { ancestors, compact, card, label } = display;
+    const sourceUrls = [block, ...ancestors].flatMap(item => item.sourceUrl ? [item.sourceUrl] : []);
     const legacy = isLegacyCanvasBlock(block);
     const linked = block.linked !== false;
     const query = block.query ? linkedQuery(block.query, linked ? current.ticker : "") : undefined;
@@ -185,7 +208,7 @@ export function ResearchCanvasGrid({
       .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
     const layout = resize?.id === id ? resize.layout : block.layout;
     const pinLabel = block.pinned ? "고정 해제" : "고정";
-    return <article className="research-canvas-block" data-canvas-block={id} data-parent-id={block.parentId}
+    return <article className="research-canvas-block" aria-label={label} data-compact={compact} data-canvas-block={id} data-parent-id={block.parentId}
       style={{
         "--canvas-block-x": layout.x + 1, "--canvas-block-y": layout.y + 1,
         "--canvas-block-span": layout.w, "--canvas-block-height": layout.h,
@@ -198,9 +221,9 @@ export function ResearchCanvasGrid({
         if (!window.getSelection()?.toString()) onSelect?.(id, event.shiftKey);
       }}>
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
-      {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${title} 블록 도구`}>
+      {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
         <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
-          aria-label={`${title} 이동`} title="이동" draggable={!disabled && !block.pinned} disabled={disabled || block.pinned}
+          aria-label={`${label} 이동`} title="이동" draggable={!disabled && !block.pinned} disabled={disabled || block.pinned}
           onDragStart={event => start(event, id)} onDragEnd={finishDrag} onKeyDown={event => keyboardMove(event, block)}>
           <GripVertical aria-hidden="true" />
         </Button>
@@ -208,21 +231,21 @@ export function ResearchCanvasGrid({
           aria-pressed={!!block.pinned} onClick={() => onPatch?.(id, { pinned: !block.pinned }, true)}>
           {block.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
         </Button>
-        <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={`${title} 삭제`} title="삭제"
+        <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={`${label} 삭제`} title="삭제"
           onClick={() => onRemove?.(id)}>
           <Trash2 aria-hidden="true" />
         </Button>
+        {compact && <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
+          aria-label={label} title={`${label} 선택`} aria-pressed={selected.includes(id)}
+          onClick={event => onSelect?.(id, event.shiftKey)}>
+          <MousePointer2 aria-hidden="true" />
+        </Button>}
       </div>}
-      <div className="research-canvas-block-header">
+      {!compact && <div className="research-canvas-block-header">
         {frozen ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
           aria-pressed={selected.includes(id)} onClick={event => onSelect?.(id, event.shiftKey)}>{title}</button>}
-      </div>
-      {!query && (block.source || block.asOf) && <p className="research-canvas-source">{[block.source, block.asOf && `기준일 ${block.asOf}`].filter(Boolean).join(" · ")}</p>}
-      {(block.analysisAt || block.fetchedAt || block.sourceUrl) && <p className="research-canvas-source">
-        {block.analysisAt && <span>분석 시각 {new Date(block.analysisAt).toLocaleString("ko-KR")}</span>}
-        {block.fetchedAt && <span>조회 시각 {new Date(block.fetchedAt).toLocaleString("ko-KR")}</span>}
-        {block.sourceUrl && <a className="underline" target="_blank" rel="noreferrer" href={block.sourceUrl}>{block.source ?? "데이터 출처"}</a>}
-      </p>}
+      </div>}
+      {!compact && <BlockSource block={block} ancestors={ancestors} />}
       {!frozen && quote?.id === id && <div className="research-canvas-quote">
         <span>“{quote.text.slice(0, 100)}”</span>
         <Button disabled={busy} variant="outline" size="xs" onClick={() => { onQuote?.(quote); setQuote(null); }}>인용하여 질문</Button>
@@ -246,7 +269,10 @@ export function ResearchCanvasGrid({
           <span>{query.type === "fred" ? query.series : query.ticker}</span>
           <BlockRefresh disabled={busy} statements={queryStatements} />
         </div>}
-        {children}
+        <ResearchCanvasSourceContext.Provider value={sourceUrls}>
+          {card ? <QueryPanelPresentationContext.Provider value="embedded">{children}</QueryPanelPresentationContext.Provider> : children}
+        </ResearchCanvasSourceContext.Provider>
+        {compact && <BlockSource block={block} ancestors={ancestors} />}
       </div>
       {legacyLayout && !block.parentId && !frozen && !block.pinned && <button className="research-canvas-resize" type="button"
         aria-label={`${title} 크기 조절`} disabled={busy} onPointerDown={event => startResize(event, block)}

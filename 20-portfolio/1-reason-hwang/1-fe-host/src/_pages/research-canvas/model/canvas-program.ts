@@ -159,6 +159,32 @@ function heading(expression: string, component: string): string | undefined {
   }
 }
 
+export function canvasBlockPresentation(snapshot: Snapshot) {
+  const statements = canvasStatements(snapshot.program ?? "");
+  const byId = new Map(snapshot.blocks.map(block => [block.id, block]));
+
+  return new Map(snapshot.blocks.map(block => {
+    const ancestors: Block[] = [];
+    const visited = new Set([block.id]);
+    let parent = block.parentId ? byId.get(block.parentId) : undefined;
+    while (parent && !visited.has(parent.id)) {
+      ancestors.push(parent);
+      visited.add(parent.id);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+
+    const expression = statements.get(block.declaration ?? "") ?? "";
+    const component = componentCall(expression)?.name ?? "";
+    const ownTitle = component === "Disclosure" || childSlots(expression).some(slot => slot.items.some(item =>
+      componentCall(statements.get(item) ?? item)?.name === "Title"));
+    const repeatedTitle = ancestors.some(ancestor => ancestor.title === block.title);
+    const defaultTitle = componentTitles[component] ?? component;
+    const compact = ownTitle || repeatedTitle || (ancestors.length > 0 && block.title === defaultTitle);
+    const label = repeatedTitle ? `${block.title} · ${defaultTitle || block.declaration}` : block.title;
+    return [block.id, { ancestors, compact, label, card: component === "Card" }] as const;
+  }));
+}
+
 export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata?: Map<string, Partial<Block>>): Snapshot {
   const statements = canvasStatements(program);
   const before = canvasStatements(snapshot.program ?? "");

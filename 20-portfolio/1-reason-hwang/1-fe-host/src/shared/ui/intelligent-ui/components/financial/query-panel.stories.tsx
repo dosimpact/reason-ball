@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { library } from "../../library";
+import { QueryPanelPresentationContext } from "./query-panel";
 
 function QueryExample({ failFirst = false, explicitControls = false }: { failFirst?: boolean; explicitControls?: boolean }) {
   const toolProvider = useMemo(() => {
@@ -62,3 +63,28 @@ export const ErrorRecovery: Story = { args: { failFirst: true }, play: async ({ 
 } };
 
 export const ExplicitControls: Story = { args: { explicitControls: true }, play: RefreshAndArguments.play };
+
+export const Embedded: Story = {
+  args: { explicitControls: true },
+  decorators: [(Story) => <QueryPanelPresentationContext.Provider value="embedded"><Story /></QueryPanelPresentationContext.Provider>],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const panel = canvas.getByRole("region", { name: "데이터 조회" });
+    const refresh = canvas.getByRole("button", { name: "데이터 새로고침" });
+    await expect(panel).toHaveStyle({ borderTopWidth: "0px", paddingTop: "0px" });
+    await expect(refresh).toHaveAttribute("data-slot", "button");
+    await waitFor(() => expect(canvas.getByText(/AAPL 1d 60 조회 \d+/)).toBeVisible());
+    const initial = canvas.getByText(/AAPL 1d 60 조회 \d+/).textContent;
+    refresh.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(canvas.getByText(/AAPL 1d 60 조회 \d+/).textContent).not.toBe(initial));
+    const disclosure = canvas.getByText("조회 조건");
+    disclosure.focus();
+    await expect(disclosure).toHaveFocus();
+    await userEvent.click(disclosure);
+    await expect(canvas.getByLabelText("티커")).toBeVisible();
+    await userEvent.click(disclosure);
+    await expect(canvas.getByLabelText("티커")).not.toBeVisible();
+    await expect(canvasElement.querySelector(".iui-chart")).toBeVisible();
+  },
+};

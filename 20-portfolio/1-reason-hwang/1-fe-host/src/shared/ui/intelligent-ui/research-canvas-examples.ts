@@ -53,7 +53,7 @@ changes = @Each(@Range(1, $years + 1), "year", {label: year + "년 차", value: 
   example("sec", "SEC 분기 재무", 'ResearchCanvasData("sec", result)', "SEC 분기 재무 레코드의 단위, 접수일과 근거 링크를 표시합니다.",
     'ResearchCanvasData("sec", {source:"SEC EDGAR · 예제",asOf:"2025-04-25",rows:[{metric:"revenue",label:"매출",value:120,unit:"USD",form:"10-Q",periodEnd:"2025-03-31",filed:"2025-04-25",accession:"example"}]})'),
   example("fred", "FRED 경제지표", 'ResearchCanvasData("fred", result)', "기준일과 관측값을 출처와 함께 표시합니다.",
-    'ResearchCanvasData("fred", {source:"FRED · 예제",asOf:"2025-03-01",rows:[{date:"2025-02-01",value:4.32},{date:"2025-03-01",value:4.3}]})'),
+    'ResearchCanvasData("fred", {source:"FRED · 예제",sourceUrl:"https://fred.stlouisfed.org/series/DGS10",unit:"%",asOf:"2025-03-01",rows:[{date:"2025-02-01",value:4.32},{date:"2025-03-01",value:4.3}]})'),
 ];
 
 export const researchCanvasPromptExamples = researchCanvasExamples

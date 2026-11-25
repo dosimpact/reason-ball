@@ -5,6 +5,9 @@ import type { Client } from "@langchain/langgraph-sdk";
 import { ArrowDownToLine, LayoutDashboard, Library, Plus, Redo2, Share2, Undo2 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
+import { Textarea } from "@/shared/ui/textarea";
 import { library, ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import { createThread, researchCanvasClient, getShare, importShare, publishShare, runResearchCanvas, searchSymbols, type Owned, type Published } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
@@ -432,7 +435,7 @@ export function ResearchCanvasPage() {
         {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="선택한 블록">
           {selectedBlocks.map(block => <li key={block.id}>{block.title}</li>)}
         </ul>}
-        <textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selectedEditing ? "선택한 블록에 적용할 변경을 설명하세요." : canvas ? "캔버스에 대해 질문해 보세요." : researchCanvasStarterGroups[0]?.questions[0]} />
+        <Textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selectedEditing ? "선택한 블록에 적용할 변경을 설명하세요." : canvas ? "캔버스에 대해 질문해 보세요." : researchCanvasStarterGroups[0]?.questions[0]} />
         <div className="research-canvas-composer-footer">
           {selected.length > 0 && <>
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setAskSelected(value => !value)}>{askSelected ? "선택 블록 편집" : "선택 블록에 질문"}</Button>
@@ -482,27 +485,29 @@ export function ResearchCanvasPage() {
         <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
       </div>}
       {canvases.length > 0 && <div className="research-canvas-saved">
-        <label>저장된 캔버스 <select value={canvas?.id ?? ""} disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
-          <option value="">선택</option>{canvases.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-        </select></label>
+        <label htmlFor="research-canvas-saved">저장된 캔버스</label>
+        <NativeSelect id="research-canvas-saved" className="min-w-0 max-w-full" value={canvas?.id ?? ""} disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
+          <NativeSelectOption value="">선택</NativeSelectOption>{canvases.map(item => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
+        </NativeSelect>
       </div>}
       {canvas && (canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <form className="research-canvas-symbol" onSubmit={event => { event.preventDefault(); updateTicker(tickerInput); }}>
-        <label>연결 종목<input list="research-canvas-symbols" value={tickerInput} placeholder={canvas.ticker || "종목명 또는 티커"} disabled={busy} onChange={event => setTickerInput(event.target.value)} /></label>
+        <label htmlFor="research-canvas-ticker">연결 종목</label>
+        <Input id="research-canvas-ticker" list="research-canvas-symbols" value={tickerInput} placeholder={canvas.ticker || "종목명 또는 티커"} disabled={busy} onChange={event => setTickerInput(event.target.value)} />
         <datalist id="research-canvas-symbols">{symbols.map(symbol => <option key={symbol.ticker} value={symbol.ticker}>{symbol.name}</option>)}</datalist>
         <Button type="submit" size="sm" variant="outline" disabled={busy || !tickerInput.trim()}>종목 적용</Button>
         {canvas.ticker && <span>현재 {canvas.ticker}</span>}
       </form>}
       {shareForm && <form className="research-canvas-publish" onSubmit={event => void publish(event)}>
         <h2>캔버스 공유</h2>
-        <label>제목<input maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
-        <label>주제<input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
+        <label>제목<Input maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
+        <label>주제<Input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
         <label className="research-canvas-check"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} /> 라이브러리에 공개</label>
         <p>현재 배치와 조회 결과가 읽기 전용으로 발행됩니다.</p>
         <div className="research-canvas-block-actions"><Button type="submit" disabled={sharing || !allReady}>발행</Button><Button type="button" variant="outline" onClick={() => setShareForm(false)}>취소</Button></div>
       </form>}
       {shareLink && <div role="status" className="research-canvas-share-link">
         <a href={shareLink} target="_blank" rel="noreferrer">공유 캔버스 열기</a>
-        <input readOnly value={shareLink} aria-label="공유 링크" onFocus={event => event.target.select()} />
+        <Input readOnly value={shareLink} aria-label="공유 링크" onFocus={event => event.target.select()} />
         <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(shareLink).catch(() => {})}>링크 복사</Button>
       </div>}
       {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked: busy, onTickerChange: updateTicker, search: searchSymbols }}>

@@ -386,6 +386,7 @@
 
 /* Query controls stay attached to the view they update. */
 .iui-query-panel { min-width: 0; padding: 16px; border: 1px solid var(--iui-border); border-radius: 12px; }
+.iui-query-panel[data-presentation="embedded"] { padding: 0; border: 0; }
 .iui-query-panel-header, .iui-query-panel-refresh { display: flex; align-items: center; gap: 8px; }
 .iui-query-panel-header { justify-content: space-between; margin-bottom: 12px; }
 .iui-query-panel-refresh { color: var(--iui-muted); font-size: 12px; }

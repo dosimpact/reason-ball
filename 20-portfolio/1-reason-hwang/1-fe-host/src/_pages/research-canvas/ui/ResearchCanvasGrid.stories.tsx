@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { indexCanvasProgram } from "../model/canvas-program";
+import type { Block } from "../model/research-canvas";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import "./research-canvas.css";
 
@@ -63,5 +64,35 @@ export const ReadOnly: Story = {
     await expect(canvas.getAllByRole("article")).toHaveLength(2);
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
+  },
+};
+
+const inheritedSource = { source: "Yahoo Finance", sourceUrl: "https://finance.yahoo.com/quote/AAPL/", analysisAt: "2026-11-25T00:00:00Z" };
+const nested = indexCanvasProgram({ ticker: "", blocks: [] }, [
+  "root = Col([panel])",
+  'panel = Card([Title("AAPL RSI"), settings, method])',
+  'settings = Col([Text("RSI 계산 기간"), plot])',
+  'plot = Card([Text("14봉 기준 상대강도지수")])',
+  'method = Disclosure("계산 기준", [Text("완료 봉을 기준으로 계산합니다.")])',
+].join("\n"), new Map<string, Partial<Block>>([
+  ["panel", inheritedSource],
+  ["settings", { ...inheritedSource, title: "AAPL RSI" }],
+  ["plot", { ...inheritedSource, title: "AAPL RSI", sourceUrl: "https://finance.yahoo.com/quote/AAPL/history/" }],
+]));
+
+export const NestedPanel: Story = {
+  args: { snapshot: nested, onSelect: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText("AAPL RSI", { exact: true })).toHaveLength(1);
+    await expect(canvas.getByRole("heading", { name: "AAPL RSI" })).toBeVisible();
+    await expect(canvas.getAllByRole("link", { name: "Yahoo Finance" })).toHaveLength(2);
+    await expect(canvas.getByText(`분석 시각 ${new Date(inheritedSource.analysisAt).toLocaleString("ko-KR")}`)).toBeVisible();
+    await expect(canvas.getByText("계산 기준", { exact: true })).toBeVisible();
+
+    const settings = canvas.getByRole("button", { name: /^AAPL RSI · 분석 그룹$/ });
+    settings.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onSelect).toHaveBeenCalledWith(nested.blocks[1].id, false);
   },
 };

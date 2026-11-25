@@ -2,7 +2,7 @@ import { Renderer, type OpenUIError } from "@openuidev/react-lang";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { useState } from "react";
-import { library } from "@/shared/ui/intelligent-ui";
+import { library, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { researchCanvasExamples } from "@/shared/ui/intelligent-ui-data";
 
 function ResearchCanvasPreview({ id }: { id: string }) {
@@ -88,7 +88,9 @@ export const Sec: Story = {
   args: { id: "research-canvas-sec" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("120 USD")).toBeVisible();
+    await expect(canvas.getByRole("table")).toHaveAttribute("data-slot", "table");
+    await expect(canvas.getByRole("columnheader", { name: "공시 값 (USD)" })).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: "120" })).toBeVisible();
     await expect(canvas.getByText(/기준일 2025-04-25/)).toBeVisible();
   },
 };
@@ -96,8 +98,41 @@ export const Fred: Story = {
   args: { id: "research-canvas-fred" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("4.32")).toBeVisible();
-    await expect(canvas.getByText(/기준일 2025-03-01/)).toBeVisible();
+    await expect(canvas.getByRole("columnheader", { name: "값 (%)" })).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: "4.32" })).toBeVisible();
+    await expect(canvas.getByText("2025-03-01")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "FRED · 예제" })).toHaveAttribute("href", "https://fred.stlouisfed.org/series/DGS10");
+  },
+};
+
+export const ScrollableFred: Story = {
+  args: { id: "research-canvas-fred" },
+  render: () => {
+    const sourceUrl = "https://fred.stlouisfed.org/series/DGS10";
+    const rows = Array.from({ length: 28 }, (_, index) => ({
+      date: `2025-02-${String(index + 1).padStart(2, "0")}`,
+      value: 4.32,
+    }));
+    const result = JSON.stringify({ source: "FRED", sourceUrl, unit: "%", asOf: "2025-02-28", rows });
+    return <ResearchCanvasSourceContext.Provider value={[sourceUrl]}>
+      <a href={sourceUrl}>FRED</a>
+      <Renderer library={library} response={`root = ResearchCanvasData("fred", ${result})`} />
+    </ResearchCanvasSourceContext.Provider>;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const scrollRegion = canvas.getByRole("region", { name: "FRED 관측값 표" });
+    const table = within(scrollRegion);
+    const heading = table.getByRole("columnheader", { name: "관측일" });
+    await expect(canvas.getAllByRole("link", { name: "FRED" })).toHaveLength(1);
+    await expect(canvas.getByText("기준일 2025-02-28")).toBeVisible();
+    await expect(table.getAllByRole("row")).toHaveLength(29);
+    await expect(scrollRegion).toHaveAttribute("tabindex", "0");
+    await expect(scrollRegion.scrollHeight).toBeGreaterThan(scrollRegion.clientHeight);
+    const headingTop = heading.getBoundingClientRect().top;
+    scrollRegion.scrollTop = scrollRegion.scrollHeight;
+    await expect(heading.getBoundingClientRect().top).toBeCloseTo(headingTop, 0);
+    await expect(table.getByRole("cell", { name: "2025-02-28" })).toBeVisible();
   },
 };
 

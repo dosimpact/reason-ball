@@ -1,7 +1,11 @@
 "use client";
 
 import { defineComponent } from "@openuidev/react-lang";
+import { createContext, useContext } from "react";
 import { z } from "zod/v4";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+
+export const ResearchCanvasSourceContext = createContext<readonly string[]>([]);
 
 const observation = z.object({ date: z.string(), value: z.number().nullable() });
 const filing = z.object({
@@ -10,35 +14,78 @@ const filing = z.object({
   url: z.string().optional(), sourceUrl: z.string().optional(), filingUrl: z.string().optional(),
   fiscalQuarter: z.string().nullish(), periodStart: z.string().optional(),
 });
-const result = z.object({ source: z.string().optional(), asOf: z.string().optional(), rows: z.array(z.unknown()), error: z.string().optional() });
+const result = z.object({
+  source: z.string().optional(), sourceUrl: z.string().nullish(), unit: z.string().nullish(),
+  asOf: z.string().optional(), rows: z.array(z.unknown()), error: z.string().optional(),
+});
 
 const propsSchema = z.object({ kind: z.enum(["sec", "fred"]), result: z.unknown() });
+const format = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 4 });
+const SEC_SOURCE = /^https:\/\/(?:www\.)?sec\.gov\//i;
+const FRED_SOURCE = /^https:\/\/fred\.stlouisfed\.org\//i;
 
 function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> }) {
+  const visibleSourceUrls = useContext(ResearchCanvasSourceContext);
   const parsed = result.safeParse(props.result);
   if (!parsed.success) return null;
-  const { source, asOf, rows, error } = parsed.data;
+  const { source, sourceUrl, unit, asOf, rows, error } = parsed.data;
   if (error) return <p role="alert">{error}</p>;
-  const filings = z.array(filing).safeParse(rows);
-  const observations = z.array(observation).safeParse(rows);
-  const format = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 4 });
-  return <div className="overflow-x-auto">
-    {props.kind === "sec" && filings.success && <table className="w-full text-left text-sm">
-      <thead><tr><th>회계 기간 종료</th><th>항목</th><th>공시 값</th><th>근거</th></tr></thead>
-      <tbody>{filings.data.map((row, index) => {
+  const isSec = props.kind === "sec";
+  const filings = isSec ? z.array(filing).safeParse(rows).data : undefined;
+  const observations = isSec ? undefined : z.array(observation).safeParse(rows).data;
+  const scrollable = rows.length > 10;
+  const scrollRegion = scrollable ? {
+    className: "max-h-80 print:max-h-none print:overflow-visible outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    role: "region",
+    "aria-label": isSec ? "SEC 공시 표" : "FRED 관측값 표",
+    tabIndex: 0,
+  } : undefined;
+  const stickyHeader = scrollable ? "sticky top-0 print:static z-10 bg-background shadow-[0_1px_0_var(--border)]" : undefined;
+  const units = new Set(filings?.map(row => row.unit));
+  const sharedUnit = isSec ? (units.size === 1 ? filings?.[0]?.unit : undefined) : unit;
+  const visibleDate = filings?.some(row => row.periodEnd === asOf) || observations?.some(row => row.date === asOf);
+  const validSourceUrl = sourceUrl && (isSec ? SEC_SOURCE : FRED_SOURCE).test(sourceUrl) ? sourceUrl : undefined;
+  const sourceAlreadyVisible = validSourceUrl && (
+    visibleSourceUrls.includes(validSourceUrl)
+    || filings?.some(row => (row.filingUrl ?? row.url ?? row.sourceUrl) === validSourceUrl)
+  );
+  const sourceLabel = sourceAlreadyVisible ? null : source || (validSourceUrl && (isSec ? "SEC EDGAR" : "FRED"));
+  const asOfLabel = asOf && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
+
+  return <div className="min-w-0">
+    {Boolean(filings?.length) && <div className="rounded-lg border"><Table containerProps={scrollRegion}>
+      <TableHeader className={stickyHeader}><TableRow>
+        <TableHead scope="col">회계 기간 종료</TableHead>
+        <TableHead scope="col">항목</TableHead>
+        <TableHead scope="col" className="text-right">공시 값{sharedUnit && ` (${sharedUnit})`}</TableHead>
+        <TableHead scope="col">근거</TableHead>
+      </TableRow></TableHeader>
+      <TableBody>{filings?.map((row, index) => {
         const url = row.filingUrl ?? row.url ?? row.sourceUrl;
-        return <tr className="border-b" key={`${row.accession}/${row.metric}/${index}`}>
-          <td>{row.fiscalQuarter && <><strong>{row.fiscalQuarter}</strong><br /></>}{row.periodStart ? `${row.periodStart} ~ ` : ""}{row.periodEnd}</td><td>{row.label}</td><td>{format.format(row.value)} {row.unit}</td>
-          <td>{url && /^https:\/\/(?:www\.)?sec\.gov\//i.test(url) ? <a className="underline" href={url} target="_blank" rel="noreferrer">{row.form} · {row.filed}</a> : <span title={row.accession}>{row.form} · {row.filed}</span>}</td>
-        </tr>;
-      })}</tbody>
-    </table>}
-    {props.kind === "fred" && observations.success && <table className="w-full text-left text-sm">
-      <thead><tr><th>관측일</th><th>값</th></tr></thead>
-      <tbody>{observations.data.map(row => <tr className="border-b" key={row.date}><td>{row.date}</td><td>{row.value === null ? "—" : format.format(row.value)}</td></tr>)}</tbody>
-    </table>}
+        return <TableRow key={`${row.accession}/${row.metric}/${index}`}>
+          <TableCell>{row.fiscalQuarter && <><strong>{row.fiscalQuarter}</strong><br /></>}{row.periodStart ? `${row.periodStart} ~ ` : ""}{row.periodEnd}</TableCell>
+          <TableCell className="whitespace-normal">{row.label}</TableCell>
+          <TableCell className="text-right tabular-nums">{format.format(row.value)}{!sharedUnit && row.unit && ` ${row.unit}`}</TableCell>
+          <TableCell>{url && SEC_SOURCE.test(url) ? <a className="underline" href={url} target="_blank" rel="noreferrer">{row.form} · {row.filed}</a> : <span title={row.accession}>{row.form} · {row.filed}</span>}</TableCell>
+        </TableRow>;
+      })}</TableBody>
+    </Table></div>}
+    {Boolean(observations?.length) && <div className="rounded-lg border"><Table containerProps={scrollRegion}>
+      <TableHeader className={stickyHeader}><TableRow>
+        <TableHead scope="col">관측일</TableHead>
+        <TableHead scope="col" className="text-right">값{sharedUnit && ` (${sharedUnit})`}</TableHead>
+      </TableRow></TableHeader>
+      <TableBody>{observations?.map(row => <TableRow key={row.date}>
+        <TableCell>{row.date}</TableCell>
+        <TableCell className="text-right tabular-nums">{row.value === null ? "—" : format.format(row.value)}</TableCell>
+      </TableRow>)}</TableBody>
+    </Table></div>}
     {!rows.length && <p>표시할 데이터가 없습니다.</p>}
-    <p className="my-2 text-xs text-muted-foreground">{[source, asOf && `기준일 ${asOf}`].filter(Boolean).join(" · ")}</p>
+    {(sourceLabel || asOfLabel) && <p className="mt-2 text-xs text-muted-foreground">
+      {sourceLabel && (validSourceUrl ? <a className="underline" href={validSourceUrl} target="_blank" rel="noreferrer">{sourceLabel}</a> : sourceLabel)}
+      {sourceLabel && asOfLabel && " · "}
+      {asOfLabel}
+    </p>}
   </div>;
 }
 

@@ -2,9 +2,12 @@
 
 import { action, defineComponent, useIsQueryLoading, useIsStreaming, useTriggerAction, type ElementNode } from "@openuidev/react-lang";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { z } from "zod/v4";
+import { Button } from "@/shared/ui/button";
 import { children } from "../style";
+
+export const QueryPanelPresentationContext = createContext<"default" | "embedded">("default");
 
 type RefreshAction = Parameters<ReturnType<typeof useTriggerAction>>[2];
 const CONTROL_TYPES = new Set(["Input", "TextArea", "Select", "Slider", "Checkbox", "RadioGroup", "DatePicker", "IndicatorControls", "Button", "IconButton"]);
@@ -35,14 +38,15 @@ export function partitionQueryChildren(nodes: unknown[]): { controls: unknown[];
 export function QueryPanelFrame({ children, controls, loading = false, disabled = false, onRefresh }: {
   children: ReactNode; controls?: ReactNode; loading?: boolean; disabled?: boolean; onRefresh: () => void;
 }) {
-  return <section className="iui-query-panel" aria-label="데이터 조회" aria-busy={loading}>
+  const presentation = useContext(QueryPanelPresentationContext);
+  return <section className="iui-query-panel" data-presentation={presentation} aria-label="데이터 조회" aria-busy={loading}>
     <header className="iui-query-panel-header">
       <strong>데이터 조회</strong>
       <div className="iui-query-panel-refresh">
         {loading && <span role="status">조회 중…</span>}
-        <button type="button" className="iui-icon-button iui-icon-button-outline" aria-label="데이터 새로고침" title="현재 조건으로 새로고침" disabled={loading || disabled} onClick={onRefresh}>
+        <Button type="button" variant="outline" size="icon-lg" aria-label="데이터 새로고침" title="현재 조건으로 새로고침" disabled={loading || disabled} onClick={onRefresh}>
           <RefreshCw size={16} aria-hidden="true" className={loading ? "iui-query-panel-spinner" : undefined} />
-        </button>
+        </Button>
       </div>
     </header>
     {controls && <details className="iui-query-panel-settings">

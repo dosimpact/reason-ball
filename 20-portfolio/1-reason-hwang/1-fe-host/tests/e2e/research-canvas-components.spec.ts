@@ -15,7 +15,7 @@ function specimen(panel: Locator, id: string, marker: string) {
   if (["text-card", "markdown", "disclosure", "stat", "table"].includes(id)) {
     return panel.getByText(marker, { exact: id !== "disclosure" }).first();
   }
-  return panel.locator(marker).first();
+  return panel.locator(".research-canvas-block-content").locator(marker).first();
 }
 
 test("renders every reference component on the research canvas", async ({ page }, testInfo) => {
