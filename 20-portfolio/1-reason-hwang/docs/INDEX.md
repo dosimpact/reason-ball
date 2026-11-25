@@ -47,5 +47,5 @@
 
 ## 참고 자료
 
-- [Canvas A–Z 온보딩 HTML](human-docs/3.dynamic-canvas-openui/canvas-system-onboarding-runbook.html): 사용자 실습·코드 지도·운영 설명. 계약 원본은 기술적 분석 stock이다.
+- [Dynamic Canvas A–Z 통합 런북](human-docs/3.dynamic-canvas-openui/runbook/index.html): 리서치 캔버스와 기술적 분석 Canvas의 사용자 실습·코드 지도·운영 설명. 현재 계약은 각 도메인 stock에서 확인한다.
 - [프로젝트 README](../README.md): 설치 및 도구 연결.

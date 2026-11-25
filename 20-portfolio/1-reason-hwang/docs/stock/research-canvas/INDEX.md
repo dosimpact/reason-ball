@@ -2,6 +2,8 @@
 
 Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`의 결과를 공용 OpenUI Lang으로 표시한다. 작업본은 브라우저에 저장하고 발행본은 서버에 저장한다. 리서치 캔버스 블록은 갤러리, Library Explorer, Storybook의 리서치 캔버스 분류에서 확인한다.
 
+[Dynamic Canvas 통합 런북](../../human-docs/3.dynamic-canvas-openui/runbook/index.html#research-current)에서 사용 실습, 데이터 흐름과 코드 지도를 확인할 수 있다.
+
 ## 캔버스와 분석 대화
 
 화면 폭이 1024px 이상이면 왼쪽에 분석 캔버스, 오른쪽에 채팅을 표시한다. 더 좁은 화면에서는 두 영역을 세로로 배치하고 바로가기 링크를 제공한다. 기존에 저장한 리서치 캔버스를 다시 열면 ‘분석 대화’에 있던 질문과 답변이 시간순으로 채팅에 나타난다. 새 질문도 같은 대화에 이어지며, 선택한 패널이나 인용한 문장을 두고 질문할 수 있다. 캔버스 설명을 요청하면 채팅에 답하고, 블록을 추가하거나 수정하는 요청은 왼쪽 캔버스에 반영한다.

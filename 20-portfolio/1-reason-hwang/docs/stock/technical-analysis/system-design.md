@@ -206,4 +206,4 @@ TA20은 원시 가격/지표 배열 대신 요청 인자와 요약을 전달하�
 
 ## CANVAS-ONBOARD-001: 온보딩 런북
 
-[Canvas A–Z HTML 런북](../../human-docs/3.dynamic-canvas-openui/canvas-system-onboarding-runbook.html)은 사용자 흐름, 서버·브라우저 상태, 식별자, Query·LLM 경계, 그리드와 장애 대응을 설명한다. 내장 실습은 외부 CDN과 API 없이 동작한다.
+[Canvas A–Z HTML 런북](../../human-docs/3.dynamic-canvas-openui/runbook/index.html#technical-walkthrough)은 사용자 흐름, 서버·브라우저 상태, 식별자, Query·LLM 경계, 그리드와 장애 대응을 설명한다. 내장 실습은 외부 CDN과 API 없이 동작한다.
