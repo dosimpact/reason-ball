@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Square, Undo2 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -62,7 +62,6 @@ export function ResearchCanvasPage() {
   const [published, setPublished] = useState<Published>();
   const [prompt, setPrompt] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [askSelected, setAskSelected] = useState(false);
   const chatLog = useRef<HTMLDivElement>(null);
   const [activity, setActivity] = useState<{ turnId: string; initialStatus: string; items: CanvasActivity[]; latest?: CanvasActivity }>();
   const [error, setError] = useState("");
@@ -139,7 +138,6 @@ export function ResearchCanvasPage() {
     canvasRef.current = next;
     setCanvas(next);
     setSelected([]);
-    setAskSelected(false);
     setTickerOpen(false);
     setTickerInput("");
     setError("");
@@ -263,10 +261,8 @@ export function ResearchCanvasPage() {
     if (blockIds.length > 8) { setError("한 번에 최대 8개 블록을 선택할 수 있습니다."); return; }
     const baseline = snapshotResearchCanvas(current);
     const before = materializeCanvas(baseline);
-    const editing = blockIds.length > 0 && !quote && !askSelected;
-    const answering = !!quote || (blockIds.length > 0 && askSelected);
     const bindings = canvasInitialState(before, false);
-    const evidenceTargets = new Set(answering ? blockIds.slice(0, 4) : []);
+    const evidenceTargets = new Set(blockIds.slice(0, 4));
     let evidenceBudget = 32_000;
     const canvasContext = before.blocks.map(block => {
       const { id, title, query, analysisAt, declaration, parentId } = block;
@@ -309,11 +305,12 @@ export function ResearchCanvasPage() {
     const active: Execution = { turnId, activities: [], controller: new AbortController(), client: researchCanvasClient(), thread: current.threadId };
     execution.current = active;
     setBusy(true);
-    const initialStatus = editing ? "선택한 블록을 편집하고 있습니다…" : "실행을 준비하고 있습니다…";
+    const initialStatus = "실행을 준비하고 있습니다…";
     setActivity({ turnId, initialStatus, items: active.activities });
     setError("");
     setPrompt("");
     let staged: Snapshot | undefined;
+    let editTargets: string[] | undefined;
     const changed = new Set<string>();
     try {
       active.thread ??= await createThread(active.client, active.controller.signal);
@@ -322,7 +319,7 @@ export function ResearchCanvasPage() {
       const result = await runResearchCanvas({
         client: active.client, threadId: active.thread, question: text, ticker: before.ticker, workbook,
         quote, canvas: canvasContext, history, program: before.blocks.length ? before.program : undefined, state,
-        selectedIds: blockIds.length ? blockIds : undefined, contextMode: answering ? "answer" : "auto",
+        selectedIds: blockIds.length ? blockIds : undefined, contextMode: "auto",
         signal: active.controller.signal,
         onActivity: event => {
           if (execution.current !== active) return;
@@ -331,11 +328,17 @@ export function ResearchCanvasPage() {
         },
         onRun: run => { active.run = run; },
         onPatch: patchEvent => {
-          if (active.controller.signal.aborted || answering) return;
-          const declarations = canvasStatements(patchEvent.program);
-          staged = mergeCanvasPatch(staged ?? before, patchEvent, editing ? blockIds : []);
-          before.blocks.forEach(block => { if (block.declaration && declarations.has(block.declaration)) changed.add(block.id); });
-          if (!editing) {
+          if (active.controller.signal.aborted) return;
+          const targets = patchEvent.selectedIds ?? [];
+          if (targets.some(id => !blockIds.includes(id)) || (staged && (
+            targets.length !== (editTargets?.length ?? 0) || targets.some(id => !editTargets?.includes(id))
+          ))) throw new Error("요청한 선택 범위와 수정 결과가 일치하지 않습니다.");
+          staged = mergeCanvasPatch(staged ?? before, patchEvent, targets);
+          if (targets.length) {
+            editTargets = targets;
+            const declarations = canvasStatements(patchEvent.program);
+            before.blocks.forEach(block => { if (block.declaration && declarations.has(block.declaration)) changed.add(block.id); });
+          } else {
             active.preview = { baseline, snapshot: staged };
             setProgress(staged);
           }
@@ -345,15 +348,13 @@ export function ResearchCanvasPage() {
       const answerProgram = result.answerProgram;
       if (answerProgram) indexInlineProgram(answerProgram);
       if (staged) {
-        if (editing && blockIds.some(id => !changed.has(id))) throw new Error("선택한 블록 전체의 수정 결과를 받지 못했습니다.");
+        if (editTargets?.some(id => !changed.has(id))) throw new Error("편집 대상 블록 전체의 수정 결과를 받지 못했습니다.");
         apply(staged, baseline);
-      } else if (editing && !result.answer) {
-        throw new Error("선택한 블록 전체의 수정 결과를 받지 못했습니다.");
       }
 
       updateTurn(turnId, {
         status: "complete", answerProgram, activities: active.activities,
-        answer: result.answer || (editing ? "선택한 블록을 수정했습니다." : staged ? "캔버스에 분석 블록을 추가했습니다." : "답변이 비어 있습니다."),
+        answer: result.answer || (editTargets ? "선택한 블록을 수정했습니다." : staged ? "캔버스에 분석 블록을 추가했습니다." : "답변이 비어 있습니다."),
       });
     } catch (failure) {
       if (!active.controller.signal.aborted) {
@@ -448,21 +449,20 @@ export function ResearchCanvasPage() {
   const parent = materialized && selected.length === 1 && canNestCanvasBlock(materialized, selected[0])
     ? materialized.blocks.find(block => block.id === selected[0])
     : undefined;
-  const selectedEditing = selected.length > 0 && !askSelected;
   const selectedBlocks = materialized?.blocks.filter(block => selected.includes(block.id)) ?? [];
   const composer = <form className="research-canvas-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt); }}>
-        <label htmlFor="research-canvas-question">{selected.length ? `선택한 블록 ${selected.length}개${askSelected ? "에 질문" : " 수정"}` : canvas ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
-        {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="선택한 블록">
+        <label className={canvas ? "sr-only" : undefined} htmlFor="research-canvas-question">{canvas ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
+        {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="참조 블록">
           {selectedBlocks.map(block => <li key={block.id}>{block.title}</li>)}
         </ul>}
-        <Textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selectedEditing ? "선택한 블록에 적용할 변경을 설명하세요." : canvas ? "캔버스에 대해 질문해 보세요." : researchCanvasStarterGroups[0]?.questions[0]} />
+        <Textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
         <div className="research-canvas-composer-footer">
-          {selected.length > 0 && <>
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setAskSelected(value => !value)}>{askSelected ? "선택 블록 편집" : "선택 블록에 질문"}</Button>
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSelected([]); setAskSelected(false); }}>선택 해제</Button>
-          </>}
-
-          {busy ? <Button type="button" variant="outline" onClick={cancel}>취소</Button> : <Button type="submit" disabled={!ready || !prompt.trim()}>{selectedEditing ? "선택 블록 수정" : canvas ? "보내기" : "캔버스 만들기"}</Button>}
+          {busy
+            ? <Button type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>
+            : <Button type="submit" size={canvas ? "icon" : "default"} aria-label={canvas ? "보내기" : undefined}
+                title={canvas ? "보내기" : undefined} disabled={!ready || !prompt.trim()}>
+                {canvas ? <ArrowUp aria-hidden="true" /> : "캔버스 만들기"}
+              </Button>}
         </div>
       </form>;
   return <main className={`research-canvas-shell${view === "canvas" && canvas ? " research-canvas-shell-active" : ""}`}>
@@ -580,8 +580,10 @@ export function ResearchCanvasPage() {
         <ResearchCanvasGrid key={canvas?.id} snapshot={visible} busy={busy} selected={selected}
           onSelect={(id, multiple) => {
             if (execution.current) return;
-            if (!selected.length) setAskSelected(false);
-            setSelected(previous => multiple ? previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id] : [id]);
+            setSelected(previous => {
+              if (previous.includes(id) && (multiple || previous.length === 1)) return previous.filter(item => item !== id);
+              return multiple ? [...previous, id] : [id];
+            });
           }}
           onPatch={patch} onRemove={id => {
             edit(current => removeCanvasBlock(snapshotResearchCanvas(current), id));
@@ -589,7 +591,13 @@ export function ResearchCanvasPage() {
           }}
           onMove={(id, targetId, position) => edit(current => moveCanvasBlock(snapshotResearchCanvas(current), id, targetId, position))}
           onStateUpdate={recordCanvasState} onQueryReady={setQueriesReady} onQueryData={(key, value, ready) => {
-            if (ready) setNativeData(previous => previous[key] === value ? previous : { ...previous, [key]: value });
+            setNativeData(previous => {
+              if (ready) return previous[key] === value ? previous : { ...previous, [key]: value };
+              if (!Object.hasOwn(previous, key)) return previous;
+              const next = { ...previous };
+              delete next[key];
+              return next;
+            });
           }}
           onQuote={quote => void handleRun(`선택한 문장을 이 블록의 근거와 연결해서 설명해 줘. “${quote.text}”`, quote)} />
       </ResearchCanvasSymbolContext.Provider>}
@@ -607,7 +615,7 @@ export function ResearchCanvasPage() {
         <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}>
           {canvas.conversation.length ? canvas.conversation.map((turn, index) => <div className="research-canvas-chat-turn" key={turn.id ?? index}>
             <div className="research-canvas-chat-question">
-              {turn.selectedBlocks && turn.selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="질문 대상 블록">
+              {turn.selectedBlocks && turn.selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="참조 블록">
                 {turn.selectedBlocks.map(block => <li key={block.id}>{block.title}</li>)}
               </ul>}
               <p><span className="sr-only">질문 </span>{turn.question}</p>

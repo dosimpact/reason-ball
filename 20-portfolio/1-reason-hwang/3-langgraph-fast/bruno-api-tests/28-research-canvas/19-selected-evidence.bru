@@ -14,7 +14,7 @@ body:json {
     "stream_mode":["custom"],
     "input":{
       "question":"선택한 표의 1997년 하락률과 원자료 도메인만 알려줘.",
-      "contextMode":"answer",
+      "contextMode":"auto",
       "program":"root = Col([annual,sibling])\nannual = Card([table,source])\ntable = Table([\"연도\",\"하락률\"],@Each(mdd.rows,\"r\",[r.year,r.drawdownPct]))\nmdd = Query(\"research_canvas_kospi_mdd\",{},{rows:[]})\nsource = Markdown(\"[코스피 시세](https://stock.naver.com/domestic/index/KOSPI/price)\")\nsibling = Text(\"unrelated-sibling-reference\")",
       "canvas":[
         {"id":"annual","title":"코스피 MDD","statement":"annual","evidence":[{"tool":"research_canvas_kospi_mdd","data":{"asOf":"2026-11-24","rows":[{"year":1997,"drawdownPct":-57.61}]}}]},

@@ -70,6 +70,7 @@ class ResearchCanvasModel:
         self.plan = plan
         self.proposals = iter(proposals)
         self.planning = []
+        self.edits = []
         self.answers = []
 
     def with_structured_output(self, schema, **_kwargs):
@@ -78,6 +79,7 @@ class ResearchCanvasModel:
         class Planner:
             async def ainvoke(self, messages):
                 if schema is GeneratedUI:
+                    model.edits.append(json.loads(messages[-1].content))
                     return {"program": next(model.proposals)}
                 model.planning.append(json.loads(messages[-1].content))
                 return model.plan
@@ -218,6 +220,110 @@ async def test_selected_edit_retries_out_of_scope_patch_and_preserves_other_decl
     )
     patch = next(event for event in events if event["type"] == "patch")
     assert patch == {"type": "patch", "program": replacement, "selectedIds": ["right"]}
+    assert not model.answers
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "plan"),
+    [
+        ("두 차트 차이가 뭐야?", {"explain_canvas": True}),
+        ("이 값의 의미는?", {}),
+        ("좀 더 보기 쉽게", {"edit_selected": True}),
+        ("선택한 차트 설명해줘", {"edit_selected": True, "edit_ids": ["other"]}),
+        (
+            "표로도 볼 수 있어?",
+            {"panels": [{"title": "금리", "type": "fred", "series": "FEDFUNDS"}]},
+        ),
+    ],
+)
+async def test_auto_references_answer_without_an_explicit_valid_mutation(question, plan):
+    model = ResearchCanvasModel(plan)
+
+    async def reader(_query):
+        return {"rows": [], "source": "FRED"}
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question=question,
+        program=PROGRAM,
+        canvas=CANVAS,
+        selectedIds=["left", "right"],
+        contextMode="auto",
+    )
+
+    assert all(event["type"] != "patch" for event in events)
+    assert [target["id"] for target in model.answers[0]["targets"]] == ["left", "right"]
+    assert not model.edits
+
+
+@pytest.mark.asyncio
+async def test_auto_edit_emits_only_the_requested_subset_of_references():
+    replacement = 'right = Card([Title("고용"),Text("요약")])'
+    model = ResearchCanvasModel(
+        {"edit_selected": True, "edit_ids": ["right"]}, [replacement]
+    )
+
+    events = await custom(
+        build_research_canvas_agent(model=model, validator=valid),
+        question="오른쪽 고용 블록의 설명만 한 줄로 줄여줘.",
+        program=PROGRAM,
+        canvas=CANVAS,
+        selectedIds=["left", "right"],
+        contextMode="auto",
+    )
+
+    patch = next(event for event in events if event["type"] == "patch")
+    assert patch == {"type": "patch", "program": replacement, "selectedIds": ["right"]}
+    assert model.edits[0]["selected"] == ["right"]
+
+
+@pytest.mark.asyncio
+async def test_auto_can_add_to_canvas_when_request_explicitly_asks_to_append():
+    model = ResearchCanvasModel(
+        {
+            "add_to_canvas": True,
+            "panels": [{"title": "금리", "type": "fred", "series": "FEDFUNDS"}],
+        }
+    )
+
+    async def reader(_query):
+        return {"rows": [], "source": "FRED"}
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question="이 블록 옆에 금리 표를 추가해줘.",
+        program=PROGRAM,
+        canvas=CANVAS,
+        selectedIds=["left"],
+        contextMode="auto",
+    )
+
+    patch = next(event for event in events if event["type"] == "patch")
+    assert "root = Col([left,right," in patch["program"]
+    assert "selectedIds" not in patch
+
+
+@pytest.mark.asyncio
+async def test_auto_quote_can_authorize_an_edit_under_the_quoted_reference():
+    quote = {"id": "right", "text": "고용 추이"}
+    replacement = 'right = Card([Title("고용"),Text("요약")])'
+    model = ResearchCanvasModel(
+        {"edit_selected": True, "edit_ids": ["right"]}, [replacement]
+    )
+
+    events = await custom(
+        build_research_canvas_agent(model=model, validator=valid),
+        question="인용한 문장을 캔버스에서 수정해줘.",
+        program=PROGRAM,
+        canvas=CANVAS,
+        quote=quote,
+        contextMode="auto",
+    )
+
+    patch = next(event for event in events if event["type"] == "patch")
+    assert patch == {"type": "patch", "program": replacement, "selectedIds": ["right"]}
+    assert model.planning[0]["quote"] == model.edits[0]["quote"] == quote
     assert not model.answers
 
 
@@ -431,10 +537,13 @@ async def test_selected_current_query_and_linked_literals_do_not_share_sibling_e
 
 
 @pytest.mark.asyncio
-async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connector():
+@pytest.mark.parametrize("context_mode", [None, "answer", "auto"])
+async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connector(
+    context_mode,
+):
     model = ResearchCanvasModel({})
     graph = build_research_canvas_agent(model=model, validator=valid)
-    await custom(
+    events = await custom(
         graph,
         question="이 수치의 근거는?",
         program=(
@@ -459,8 +568,11 @@ async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connect
             },
         ],
         quote={"id": "holdings", "text": "AAPL"},
+        contextMode=context_mode,
     )
 
+    assert all(event["type"] != "patch" for event in events)
+    assert bool(model.planning) == (context_mode == "auto")
     target = model.answers[0]["targets"][0]
     assert '["AAPL",420]' in target["program"]
     assert target["sourceLinks"] == ["https://www.sec.gov/form13f"]

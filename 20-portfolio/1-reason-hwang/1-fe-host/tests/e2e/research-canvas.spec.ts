@@ -8,6 +8,8 @@ const followUp = "이 Canvas의 두 블록은 어떤 데이터를 보여줘?";
 const followUpAnswer = "현재 Canvas에는 NVDA 가격과 RSI 블록이 있습니다.";
 const selectedQuestion = "선택한 RSI 블록은 무엇을 나타내나요?";
 const selectedAnswer = "선택한 블록은 NVDA의 상대강도지수를 나타냅니다.";
+const comparisonQuestion = "선택한 표 두 개의 차이점은 무엇인가요?";
+const comparisonAnswer = "두 표는 같은 종목의 공시를 서로 다른 관점에서 비교합니다.";
 const editQuestion = "선택한 표 두 개에 비교 기준을 표시해 줘";
 const titles = ["분기 매출", "공시 비교"];
 const reports = ["firstReport", "secondReport"];
@@ -50,6 +52,7 @@ function installFixture(page: Page) {
       if (editing) await waitingForEdit;
       const answer = request.input.question === followUp ? followUpAnswer
         : request.input.question === selectedQuestion ? selectedAnswer
+        : request.input.question === comparisonQuestion ? comparisonAnswer
         : editing ? "두 표를 수정했습니다." : "공시 표 두 개를 준비했습니다.";
       const patch = editing
         ? { type: "patch", selectedIds: request.input.selectedIds, program: reports.map(name => `${name} = ${section(true)}`).join("\n") }
@@ -102,14 +105,14 @@ function installFixture(page: Page) {
   return { ready, finishEdit, runs, tickerRequests, threadCreations: () => threadCreations };
 }
 
-test("Research Canvas creates, edits two selected blocks atomically, switches ticker and refreshes on reopen", async ({ page }) => {
+test("Research Canvas answers about two selected blocks, edits them atomically, and refreshes on reopen", async ({ page }) => {
   const fixture = installFixture(page);
   await fixture.ready;
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/research-canvas");
   await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
   await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).fill(question);
-  await page.getByRole("button", { name: "캔버스 만들기" }).click();
+  await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
   await expect(page.getByText("SEC EDGAR · 기준일 2026-02-21", { exact: true })).toHaveCount(2);
@@ -119,6 +122,11 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   const ticker = page.getByRole("button", { name: /^연결 종목(?: |$)/ });
   const first = page.getByRole("button", { name: titles[0], exact: true });
   const second = page.getByRole("button", { name: titles[1], exact: true });
+  const chat = page.getByRole("complementary", { name: "분석 대화" });
+  const log = chat.getByRole("log", { name: "질문 및 답변" });
+  const composer = chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+  const send = chat.getByRole("button", { name: "보내기", exact: true });
+  const edited = page.getByText("수정된 비교 기준", { exact: true });
   const pin = page.getByRole("article").filter({ has: first }).getByRole("button", { name: "고정", exact: true });
   await first.hover();
   await pin.click();
@@ -127,27 +135,50 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(second).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByRole("textbox", { name: "선택한 블록 2개 수정" }).fill(editQuestion);
-  await page.getByRole("button", { name: "선택 블록 수정" }).click();
+  await expect(chat.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveCount(2);
+  await expect(send).toHaveCount(1);
+  await expect(send).toHaveText("");
+  await expect(chat.getByRole("button", { name: /^선택 블록/ })).toHaveCount(0);
+  await composer.fill(comparisonQuestion);
+  await send.click();
+  await expect(log.getByText(comparisonAnswer)).toBeVisible();
+  const asked = fixture.runs[1].input;
+  expect(asked.question).toBe(comparisonQuestion);
+  expect(asked.contextMode).toBe("auto");
+  expect(asked.selectedIds).toHaveLength(2);
+  expect(new Set(asked.selectedIds).size).toBe(2);
+  expect(asked.canvas?.filter(block => asked.selectedIds?.includes(block.id)).map(block => block.title)).toEqual(titles);
+  await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText(titles);
+  await expect(page.getByRole("region", { name: "분석 캔버스" }).getByRole("article")).toHaveCount(3);
+  await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
+  await expect(edited).toHaveCount(0);
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+
+  await composer.fill(editQuestion);
+  await send.click();
   try {
-    const pending = page.getByText("선택한 블록을 편집하고 있습니다…");
+    const pending = page.getByText("실행을 준비하고 있습니다…");
     await expect(pending).toBeVisible();
     await expect(pending).toHaveClass(/toggle-label--shimmer/);
+    await expect(chat.getByRole("button", { name: "취소", exact: true })).toBeEnabled();
     await expect(first).toBeDisabled();
     await expect(actions).toBeDisabled();
     await expect(saved).toBeDisabled();
     await expect(ticker).toBeDisabled();
-    await expect.poll(() => fixture.runs.length).toBe(2);
-    const submitted = fixture.runs[1].input;
+    await expect(edited).toHaveCount(0);
+    await expect.poll(() => fixture.runs.length).toBe(3);
+    const submitted = fixture.runs[2].input;
     expect(submitted.question).toBe(editQuestion);
-    expect(submitted.canvas?.filter(block => submitted.selectedIds?.includes(block.id)).map(block => block.title)).toEqual(titles);
-    expect(new Set(submitted.selectedIds).size).toBe(2);
+    expect(submitted.contextMode).toBe("auto");
+    expect(submitted.selectedIds).toEqual(asked.selectedIds);
+    expect(submitted.canvas).toEqual(asked.canvas);
   } finally {
     fixture.finishEdit();
   }
 
-  const edited = page.getByText("수정된 비교 기준", { exact: true });
   await expect(edited).toHaveCount(2);
+  await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText([...titles, ...titles]);
   await expect(page.getByRole("button", { name: "고정 해제", exact: true })).toBeVisible();
   await actions.click();
   await page.getByRole("menuitem", { name: "되돌리기", exact: true }).click();
@@ -179,6 +210,7 @@ test("Research Canvas creates, edits two selected blocks atomically, switches ti
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(page.getByText("NVDA 매출", { exact: true })).toHaveCount(2);
   await expect(edited).toHaveCount(2);
+  await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText([...titles, ...titles]);
   const firstTurn = page.getByRole("log").locator(".research-canvas-chat-turn").filter({ hasText: question });
   const activity = firstTurn.getByRole("button", { name: "실행 활동", exact: true });
   await expect(activity).toHaveAttribute("aria-expanded", "false");
@@ -245,13 +277,12 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   });
 
   await canvas.getByRole("button", { name: "NVDA RSI", exact: true }).click();
-  await chat.getByRole("button", { name: "선택 블록에 질문", exact: true }).click();
-  await chat.getByRole("textbox", { name: "선택한 블록 1개에 질문" }).fill(selectedQuestion);
+  await composer.fill(selectedQuestion);
   await chat.getByRole("button", { name: "보내기", exact: true }).click();
   await expect(log.getByText(selectedAnswer)).toBeVisible();
   expect(fixture.runs[1].input).toMatchObject({
     question: selectedQuestion,
-    contextMode: "answer",
+    contextMode: "auto",
     selectedIds: ["nvda-rsi"],
   });
   await expect(canvas.getByRole("article")).toHaveCount(2);
