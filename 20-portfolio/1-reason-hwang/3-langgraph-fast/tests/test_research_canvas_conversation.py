@@ -711,3 +711,40 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
     assert evidence[0]["observationSample"]["unit"] == "Percent"
     assert evidence[1]["observationSample"] == {"error": "실업률 조회 실패"}
     assert all(event["type"] != "answer" for event in events)
+
+
+@pytest.mark.asyncio
+async def test_refresh_returns_verified_coverage_without_replanning_existing_canvas():
+    model = ResearchCanvasModel({"explain_canvas": True})
+
+    async def refreshed(*_args):
+        return SimpleNamespace(
+            brief="공급자 일봉을 다시 확인했습니다.",
+            observations={
+                "kospi": {
+                    "tool": "kospi_drawdowns",
+                    "args": {},
+                    "payload": {
+                        "status": "ready",
+                        "source": "Npay 증권",
+                        "sourceUrl": "https://stock.naver.com/domestic/index/KOSPI/price",
+                        "firstDate": "1990-01-04",
+                        "asOf": "2026-11-24",
+                        "fetchedAt": "2026-11-25T12:00:00+09:00",
+                        "observations": 9515,
+                        "unavailableYears": [1988, 1989],
+                        "missingDates": ["2007-03-02"],
+                        "rows": [{"year": 1997, "drawdownPct": -57.61}],
+                    },
+                }
+            },
+        )
+
+    graph = build_research_canvas_agent(model=model, researcher=refreshed, validator=valid)
+    events = await custom(graph, question="낙폭 표를 다시 조회해줘.", program=PROGRAM)
+    answer = next(event["message"] for event in events if event["type"] == "answer")
+
+    assert len(model.planning) == 1
+    assert "1990-01-04" in answer and "2026-11-24" in answer
+    assert "1988, 1989" in answer and "2007-03-02" in answer
+    assert not any(event["type"] == "patch" for event in events)

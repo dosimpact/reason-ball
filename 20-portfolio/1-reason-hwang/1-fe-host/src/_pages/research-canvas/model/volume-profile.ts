@@ -26,7 +26,12 @@ export function volumeProfile(snapshot: FinancialSnapshot) {
     parameters: {}, panel: "price" as const, status: "success" as const, warnings: [],
     series: [{ key: level.kind === "지지" ? "support" : "resistance", label: level.kind, unit: snapshot.currency ?? "", display: "line" as const, values: bars.map(() => level.price) }],
   }));
-  return { chart: { ...snapshot, indicators }, plain: snapshot, levels, rows: levels.map(level => [
+  const detailedRows = levels.map(level => [
+    level.kind, level.price.toLocaleString("ko-KR", { maximumFractionDigits: 2 }),
+    level.volume.toLocaleString("ko-KR"),
+    close > 0 ? ((level.price / close - 1) * 100).toLocaleString("ko-KR", { maximumFractionDigits: 2, signDisplay: "exceptZero" }) + "%" : "—",
+  ]);
+  return { detailedRows, close, chart: { ...snapshot, indicators }, plain: snapshot, levels, rows: levels.map(level => [
     level.kind, level.price.toLocaleString("ko-KR", { maximumFractionDigits: 2 }), level.volume.toLocaleString("ko-KR"),
   ]), asOf: snapshot.as_of, source: snapshot.source, currency: snapshot.currency };
 }

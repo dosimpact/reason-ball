@@ -21,7 +21,9 @@ def _metadata(series: str, _day: date) -> dict:
     name = heading.get_text(" ", strip=True)
     if not name.endswith(f"({series})"):
         return {}
+    adjustment = page.find(string=lambda t: t and t.strip() in {"Seasonally Adjusted", "Not Seasonally Adjusted"})
     return {
+        **({"seasonalAdjustment": adjustment.strip()} if adjustment else {}),
         "title": name, "sourceUrl": url,
         "unit": unit.get_text(" ", strip=True),
         "frequency": frequency.get_text(" ", strip=True).rstrip(","),

@@ -18,9 +18,19 @@ _SEOUL = ZoneInfo("Asia/Seoul")
 
 EVENTS = (
     (
-        "1997-11-21",
-        "한국 정부의 IMF 지원 요청 발표",
-        "https://www.elibrary.imf.org/view/journals/023/0026/001/article-A023-en.xml",
+        "1997-12-04",
+        "IMF 이사회 한국 대기성 차관 승인",
+        "https://www.imf.org/en/news/articles/2015/09/28/04/53/pn99115",
+    ),
+    (
+        "1998-03-31",
+        "한국 은행 외채 구조조정 합의 서명",
+        "https://www.elibrary.imf.org/display/book/9781557757838/ch04.xml",
+    ),
+    (
+        "2000-07-12",
+        "한국 정부의 대우 등 기업 구조조정 계획 제출",
+        "https://www.imf.org/external/np/loi/2000/kor/01/index.htm",
     ),
     (
         "2008-09-15",
@@ -40,6 +50,7 @@ class DailyRange:
     day: date
     high: Decimal
     low: Decimal
+    close: Decimal | None = None
 
 
 def parse_daily_ranges(payload: str, today: date) -> tuple[list[DailyRange], list[str]]:
@@ -50,7 +61,7 @@ def parse_daily_ranges(payload: str, today: date) -> tuple[list[DailyRange], lis
         ranges: dict[date, DailyRange] = {}
         missing: set[date] = set()
         for record in rows[1:]:
-            stamp, _, high, low, *_ = record
+            stamp, _, high, low, close, *_ = record
             session = datetime.strptime(stamp, "%Y%m%d").date()
             # Use only prior Seoul calendar dates; a same-day provider row may still change.
             if not _START <= session < today:
@@ -63,7 +74,10 @@ def parse_daily_ranges(payload: str, today: date) -> tuple[list[DailyRange], lis
                 continue
             if not upper.is_finite() or not lower.is_finite() or not upper >= lower > 0:
                 raise ValueError("invalid OHLC range")
-            bar = DailyRange(session, upper, lower)
+            closing = Decimal(str(close)).quantize(Decimal("0.01")) if close is not None else None
+            if closing is not None and (not closing.is_finite() or closing <= 0):
+                closing = None
+            bar = DailyRange(session, upper, lower, closing)
             if session in ranges and ranges[session] != bar:
                 raise ValueError("conflicting OHLC rows")
             ranges[session] = bar
@@ -97,26 +111,49 @@ def _annual_drawdown(bars: list[DailyRange], current_year: int) -> dict | None:
             best = (peak_index, index)
         if trough.high > peak.high:
             peak_index = index
-    if best is None:
+    if len(bars) < 2:
         return None
-    first, last = best
-    peak, trough = bars[first], bars[last]
-    start, end = peak.day.isoformat(), trough.day.isoformat()
-    event = next((label for stamp, label, _ in EVENTS if start <= stamp <= end), None)
+    year = bars[0].day.year
+    peak = trough = None
+    start = end = None
+    days = sessions = 0
+    event = None
+    if best:
+        first, last = best
+        peak, trough = bars[first], bars[last]
+        start, end = peak.day.isoformat(), trough.day.isoformat()
+        days = (trough.day - peak.day).days
+        sessions = last - first
+        event = next(
+            ((stamp, label, url) for stamp, label, url in EVENTS if start <= stamp <= end),
+            None,
+        )
+    first_close, last_close = bars[0].close, bars[-1].close
+    annual_return = (
+        float(round(100 * (last_close / first_close - 1), 2))
+        if first_close is not None and last_close is not None
+        else None
+    )
     return {
-        "year": peak.day.year,
-        "period": f"{peak.day.year} YTD"
-        if peak.day.year == current_year
-        else str(peak.day.year),
+        "year": year,
+        "period": f"{year} YTD" if year == current_year else str(year),
         "peakDate": start,
-        "peakHigh": float(peak.high),
+        "peakHigh": float(peak.high) if peak else None,
         "troughDate": end,
-        "troughLow": float(trough.low),
-        "days": (trough.day - peak.day).days,
-        "sessions": last - first,
-        "points": float(peak.high - trough.low),
+        "troughLow": float(trough.low) if trough else None,
+        "days": days,
+        "sessions": sessions,
+        "points": float(peak.high - trough.low) if peak and trough else 0.0,
         "drawdownPct": float(round(-100 * largest, 2)),
-        "event": event or "해설 미검토",
+        "firstDate": bars[0].day.isoformat(),
+        "lastDate": bars[-1].day.isoformat(),
+        "firstClose": float(first_close) if first_close is not None else None,
+        "lastClose": float(last_close) if last_close is not None else None,
+        "annualReturnPct": annual_return,
+        "observations": len(bars),
+        "event": event[1] if event else "확인된 사건 없음",
+        "eventDate": event[0] if event else None,
+        "eventUrl": event[2] if event else None,
     }
 
 
@@ -144,6 +181,20 @@ def read_kospi_mdd() -> dict:
     ]
     if not rows:
         raise ResearchCanvasDataError("최대낙폭을 계산할 일봉이 부족합니다.", 502)
+    top = sorted(
+        rows,
+        key=lambda row: (row["troughLow"] / row["peakHigh"] if row["peakHigh"] else 1, row["year"]),
+    )[:10]
+    gaps = [year for year in range(_START.year, now.year + 1) if year not in years]
+    insufficient = sorted(years.keys() - {row["year"] for row in rows})
+    by_year = {row["year"]: row["drawdownPct"] for row in rows}
+    heatmap = [
+        {
+            "label": f"{decade}년대",
+            "values": [by_year.get(year) for year in range(decade, decade + 10)],
+        }
+        for decade in range(_START.year // 10 * 10, now.year // 10 * 10 + 1, 10)
+    ]
     return {
         "status": "ready",
         "source": "Npay 증권 코스피 일봉",
@@ -153,11 +204,13 @@ def read_kospi_mdd() -> dict:
         "fetchedAt": now.isoformat(timespec="seconds"),
         "observations": len(bars),
         "missingDates": missing,
-        "unavailableYears": [
-            year for year in range(_START.year, now.year + 1) if year not in years
-        ],
+        "unavailableYears": gaps,
+        "insufficientYears": insufficient,
+        "firstRequestedDate": _START.isoformat(),
+        "heatmap": heatmap,
         "rows": rows,
-        "top": sorted(
-            rows, key=lambda row: (row["troughLow"] / row["peakHigh"], row["year"])
-        )[:10],
+        "top": top,
+        "deepest": top[0],
+        "longest": max(rows, key=lambda row: row["sessions"]),
+        "longestCalendar": max(rows, key=lambda row: row["days"]),
     }

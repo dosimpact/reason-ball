@@ -29,20 +29,16 @@ export const SymbolSearch = defineComponent({
     const field = useStateField(statementId || label, props.value);
     const [draft, setDraft] = useState("");
     const [lookup, setLookup] = useState<{ query: string; results: SymbolResult[]; failed: boolean } | null>(null);
-    const symbol = connection?.ticker || field.value;
+    const symbol = field.value;
     const search = connection?.search;
     const locked = connection?.locked ?? false;
-    const tickerAtMount = connection?.ticker;
     const query = draft.trim().toLocaleLowerCase();
     const localMatches = props.symbols.filter(item => `${item.ticker} ${item.name}`.toLocaleLowerCase().includes(query));
     const remoteMatches = lookup?.query === query ? lookup.results : [];
     const candidates = [...new Map([...localMatches, ...remoteMatches].map(item => [item.ticker, item])).values()].slice(0, 8);
 
-    // Push Research Canvas selection into this Renderer's binding as well.
+    // The bound field may belong to an independent comparison series.
     const setValue = field.setValue;
-    useEffect(() => {
-      if (tickerAtMount && tickerAtMount !== field.value) setValue(tickerAtMount);
-    }, [field.value, setValue, tickerAtMount]);
 
     useEffect(() => {
       if (!query || !search || locked) return;
@@ -59,7 +55,6 @@ export const SymbolSearch = defineComponent({
     function select(ticker: string) {
       if (locked) return;
       setValue(ticker);
-      connection?.onTickerChange(ticker);
       setDraft("");
       setLookup(null);
     }

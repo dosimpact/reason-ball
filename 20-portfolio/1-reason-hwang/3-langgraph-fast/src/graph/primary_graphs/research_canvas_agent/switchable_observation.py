@@ -2,7 +2,7 @@
 
 from math import isfinite
 
-from domains.research_canvas.positioning import MARKETS
+from domains.research_canvas.positioning import CATEGORIES, MARKETS
 
 from .program import literal
 
@@ -176,6 +176,11 @@ def _live_positions(name, panel, metals, options, links):
         if panel.change_plot != "table":
             children.append(_chart(panel.change_plot, f"{query}.changes", panel.change_category, fields[1:]))
         children.append(_query_table(f"{query}.changes", fields))
+    children.append(
+        f'Disclosure("주별 증감과 롱·숏 원계약",[Table(["보고일",{",".join(literal(k) for k in CATEGORIES)}],'
+        f'@Each({query}.weeklyChanges,"r",[r.date,{",".join("r[" + literal(k) + "]" for k in CATEGORIES)}])),'
+        f'Table(["보고일","참여자","롱","숏","순포지션"],@Each({query}.gross,"r",[r.date,r.category,r.long,r.short,r.net]))])'
+    )
     if links:
         # The connector returns current observations. Provider links remain tied to their instrument.
         children.append(f'Markdown({literal(links)}[{selection}])')

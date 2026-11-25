@@ -16,64 +16,118 @@ _KOSPI_COLUMNS = {
     "points": "하락폭 (pt)",
     "drawdownPct": "하락률 (%)",
     "event": "구간 내 확인 사건",
+    "eventDate": "사건일",
+    "annualReturnPct": "연간 가격수익률 (%)",
+    "firstClose": "첫 종가 (pt)",
+    "lastClose": "마지막 종가 (pt)",
+    "firstDate": "첫 거래일",
+    "lastDate": "마지막 거래일",
+    "observations": "유효 일봉 수",
 }
 
 
 def kospi_ranking_panel(name, observation, panel):
-    """Build an editable ranking over the same provider result used for analysis."""
+    """Build a KOSPI table or ranking with its live source and calculation coverage."""
     if (
-        panel.plot != "ranking"
-        or observation.get("tool") != "kospi_drawdowns"
+        observation.get("tool") != "kospi_drawdowns"
         or panel.dataset != "rows"
-        or panel.category not in ("period", "year")
-        or panel.value_fields[:1] != ["drawdownPct"]
+        or panel.plot not in ("table", "ranking", "bar", "selection", "heatmap")
     ):
         return None
-    category = panel.category
+    rank_plot = panel.plot in ("ranking", "bar") and panel.value_fields[:1] == ["drawdownPct"]
+    category = panel.category if panel.category in ("period", "year") else "period"
     other_year_field = "year" if category == "period" else "period"
+    default_fields = ["peakDate", "peakHigh", "troughDate", "troughLow", "drawdownPct"]
     fields = list(dict.fromkeys(
-        key for key in [category, *panel.value_fields]
+        key for key in [category, *(panel.value_fields or default_fields)]
         if key in _KOSPI_COLUMNS and key != other_year_field
     ))
+    if "event" in fields or "eventDate" in fields:
+        fields = list(dict.fromkeys([*fields, "peakDate", "troughDate", "eventDate", "event"]))
     data = f"{name}_kospi_data"
     rank = f"{name}_kospi_rank"
-    if panel.sort_direction == "asc" and panel.limit is not None and panel.limit <= 10:
+    sort_field = panel.value_fields[0] if panel.value_fields else None
+    if rank_plot and panel.sort_direction == "asc" and panel.limit and panel.limit <= 10:
         order = f"{data}.top"
+    elif panel.plot == "ranking" and sort_field in _KOSPI_COLUMNS:
+        order = f'@Sort({data}.rows,{literal(sort_field)},{literal(panel.sort_direction)})'
     else:
-        order = f'@Sort({data}.rows,"drawdownPct",{literal(panel.sort_direction)})'
-    selected = order if panel.limit is None else f"@Take({order},{panel.limit})"
+        order = f"{data}.rows"
+    years = list(dict.fromkeys(
+        int(value) for value in getattr(panel, "criteria", [])
+        if panel.plot in ("table", "bar") and len(value) == 4 and value.isascii() and value.isdecimal()
+    ))
+    observed_years = {row["year"] for row in observation.get("payload", {}).get("rows", [])}
+    visible_years = [year for year in years if year in observed_years]
+    if years and panel.plot in ("table", "bar"):
+        selected = f'@Each({literal(visible_years)},"year",@Find({data}.rows,"year",year))'
+    elif panel.limit is None:
+        selected = order
+    elif not rank_plot and panel.plot != "ranking":
+        selected = f"@Take({order},-{panel.limit})"
+    else:
+        selected = f"@Take({order},{panel.limit})"
     columns = literal([_KOSPI_COLUMNS[key] for key in fields])
     cells = ",".join(f"row.{key}" for key in fields)
-    chart = f'Chart("bar",@Each({rank},"row",{{{category}:row.{category},drawdownPct:row.drawdownPct}}),{literal(category)},["drawdownPct"],"percent")'
-    coverage = f'Caption("일봉 범위 " + {data}.firstDate + " ~ " + {data}.asOf + " · 서버 조회 " + {data}.fetchedAt)'
-    unavailable = f'@Count({data}.unavailableYears) > 0 ? Caption("관측값이 없는 연도 " + @Join({data}.unavailableYears,", ")) : Caption("")'
-    missing = f'@Count({data}.missingDates) > 0 ? Caption("장중 고가·저가가 누락된 원자료 행 " + @Count({data}.missingDates) + "개 제외") : Caption("")'
-    source = f'Markdown("[Npay 증권 코스피 시세](" + {data}.sourceUrl + ")")'
+    table = f'Table({columns},@Each({rank},"row",[{cells}]))'
     detail = [
-        coverage,
+        f'Caption("일봉 범위 " + {data}.firstDate + " ~ " + {data}.asOf + " · 서버 조회 " + {data}.fetchedAt)',
         f'Caption(@Count({data}.rows) + "개 연도 중 " + @Count({rank}) + "개 표시 · 진행 중인 연도는 YTD")',
-        unavailable,
-        missing,
-        chart,
-        f'Table({columns},@Each({rank},"row",[{cells}]))',
-        'Caption("매년 먼저 나온 장중 고가와 이후 거래일의 저가를 비교합니다. 하락률은 (저가 ÷ 고가 − 1) × 100입니다. 한국 시간 기준 오늘 일봉은 제외합니다.")',
-        source,
+        f'@Count({data}.unavailableYears) > 0 ? Caption("관측값이 없는 연도 " + @Join({data}.unavailableYears,", ")) : Caption("")',
+        f'@Count({data}.insufficientYears) > 0 ? Caption("낙폭을 계산할 유효 관측이 부족한 연도 " + @Join({data}.insufficientYears,", ")) : Caption("")',
+        f'Text("고가·저가 누락 " + @Count({data}.missingDates) + "일 · 유효 일봉 " + {data}.observations + "개")',
+        f'@Count({data}.missingDates) > 0 ? Caption("제외된 일봉 날짜 " + @Join(@Take({data}.missingDates,10),", ")) : Caption("")',
+        f'@Count({data}.missingDates) > 10 ? Disclosure("제외 일봉 전체 날짜",[Text(@Join({data}.missingDates,", "))]) : Caption("")',
     ]
-    if "event" in fields:
-        links = "\n".join(f"- [{stamp} {label}]({url})" for stamp, label, url in EVENTS)
+    missing_requested_years = [year for year in years if year not in observed_years]
+    if missing_requested_years:
+        detail.append(f'Caption({literal("요청했으나 유효 관측이 없는 연도 " + ", ".join(map(str, missing_requested_years)))})')
+    lines = []
+    selector = None
+    if panel.plot == "selection":
+        selected_year = f"${name}_kospi_year"
+        selection = f"{name}_kospi_selection"
+        lines.extend([
+            f'{selected_year} = ""',
+            f'{selection} = {selected_year} == "" ? @Last({data}.rows).period : {selected_year}',
+        ])
+        selector = f'Select({selected_year},@Each({data}.rows,"row",row.period),"연도 선택")'
+        table = (
+            f'Table({literal(["연도", "고점일", "장중 고가 (pt)", "저점일", "장중 저가 (pt)", "하락폭 (pt)", "하락률 (%)"])},'
+            f'@Each(@Filter({data}.rows,"period","==",{selection}),"row",'
+            '[row.period,row.peakDate,row.peakHigh,row.troughDate,row.troughLow,row.points,row.drawdownPct]))'
+        )
+    elif panel.plot == "heatmap":
+        columns = literal([str(digit) for digit in range(10)])
+        table = f'Heatmap("연도별 최대낙폭",{columns},{data}.heatmap,"%")'
+        detail.append('Caption("행은 10년대, 열은 연도의 마지막 숫자입니다. 대시(—)는 관측 자료가 없는 해입니다.")')
+    if rank_plot:
+        detail.append(f'Chart("bar",@Each({rank},"row",{{{category}:row.{category},drawdownPct:row.drawdownPct}}),{literal(category)},["drawdownPct"],"percent")')
+    detail.extend([
+        table,
+        'Caption("먼저 나온 장중 고가와 이후 거래일 저가를 비교합니다. 낙폭은 (저가 ÷ 고가 − 1) × 100입니다. 경과 거래일은 공급자 유효 일봉 행을 셉니다.")',
+        f'Markdown("[Npay 증권 코스피 시세](" + {data}.sourceUrl + ")")',
+    ])
+    if "annualReturnPct" in fields:
+        detail.append('Caption("연간 가격수익률은 (마지막 종가 ÷ 첫 종가 − 1) × 100입니다.")')
+    if "event" in fields or "eventDate" in fields:
         detail.extend([
             'Caption("사건은 낙폭 구간에 포함된 공개 기록입니다. 하락과의 인과관계는 별도 검토가 필요합니다.")',
-            f'Disclosure("사건 원문",[Markdown({literal(links)})])',
+            f'Disclosure("표에 표시한 사건 원문",@Each({rank},"row",row.eventUrl ? Markdown("- [" + row.eventDate + " " + row.event + "](" + row.eventUrl + ")") : Caption("")))',
         ])
     defaults = {
         "status": "loading", "rows": [], "top": [], "firstDate": "—", "asOf": "—",
-        "fetchedAt": "—", "unavailableYears": [], "missingDates": [],
+        "fetchedAt": "—", "unavailableYears": [], "insufficientYears": [], "missingDates": [],
+        "observations": 0, "heatmap": [],
         "sourceUrl": "https://stock.naver.com/domestic/index/KOSPI/price",
     }
+    refresh = f"QueryPanel([{','.join(detail)}],Action([@Run({data})]))"
+    view = f"Col([{selector},{refresh}])" if selector else refresh
     return [
         f'{data} = Query("research_canvas_kospi_mdd",{{}},{literal(defaults)})',
         f"{rank} = {selected}",
-        f"{name}_kospi_ranking = QueryPanel([{','.join(detail)}],Action([@Run({data})]))",
+        *lines,
+        f"{name}_kospi_ranking = {view}",
     ]
 
 

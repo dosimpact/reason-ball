@@ -24,7 +24,7 @@ def observation_catalog(observations: dict) -> dict:
             "fieldUnits": payload.get("fieldUnits", {}),
             "fields": {
                 name: list(records[0])
-                for name in ("rows", "changes", "horizons")
+                for name in ("rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes")
                 if (records := payload.get(name)) and isinstance(records[0], dict)
             },
         }
@@ -66,7 +66,7 @@ def _ranking(rows, category, value, columns, panel, unit):
     ]
     if not eligible:
         return ['Text("순위를 계산할 수치가 없습니다.")', _table(columns, rows)]
-    ranked = sorted(eligible, key=lambda row: row[value], reverse=panel.sort_direction == "desc")
+    ranked = sorted(eligible, key=lambda row: abs(row[value]) if panel.rank_by_absolute else row[value], reverse=panel.sort_direction == "desc")
     selected = ranked[:panel.limit]
     note = f"{len(ranked)}개 관측값 중 {len(selected)}개 표시"
     if len(ranked) < len(rows):
@@ -105,10 +105,18 @@ def _composition(rows, category, value, columns, panel, additive_fields):
         others = sum(row[value] for row in remainder)
         tiles.append({"label": f"나머지 {len(remainder)}개 합계", "value": others / total * 100})
         note += f" · 상위 {limit}개 합계 비중 {subtotal / total:.2%}"
+    details = []
+    if panel.show_item_details:
+        for row, share in zip(selected[:20], shares[:20]):
+            table = _table(columns, [row], [f"{share:.2f}%"])
+            details.append(f'Disclosure({literal(str(row[category]))},[{table}])')
+        if remainder:
+            details.append(f'Disclosure("나머지 종목",[{_table(columns, remainder, [f"{row[value] / total:.2%}" for row in remainder])}])')
     return [
         f"Caption({literal(note)})",
         f"Treemap({literal(panel.title)},{literal(tiles)},\"%\")",
         _table(columns, selected, [f"{share:.2f}%" for share in shares]),
+        *details,
     ]
 
 
@@ -130,6 +138,10 @@ def observation_panel(observations, panel, *, extended_charts=False):
     source = ", ".join(item["id"] for item in sources if item.get("id")) or payload.get("source")
     observed_at = payload.get("asOf") or payload.get("periodEnd")
     value = panel.value_fields[0] if panel.value_fields else None
+    if panel.plot in ("ranking", "composition") and value in fields and not any(_number(row.get(value)) for row in rows):
+        measure = (payload.get("rankingBasis") or {}).get("measure")
+        numeric_choices = [key for key in values if any(_number(row.get(key)) for row in rows)]
+        value = measure if measure in numeric_choices else next(iter(numeric_choices), value)
     unit = payload.get("fieldUnits", {}).get(value) or payload.get("unit")
     kind = "선별한 공개 참고자료" if payload.get("evidenceKind") == "curated_reference" else "생성 시점 관측값"
     caption = " · ".join(filter(None, (kind, source, observed_at, unit)))
@@ -162,7 +174,14 @@ def observation_panel(observations, panel, *, extended_charts=False):
     else:
         table = _table(columns, rows)
         numeric = [key for key in values if all(_number(row.get(key)) for row in rows)]
-        if numeric and panel.plot in ("line", "bar") and all(_category(row.get(x)) for row in rows):
+        units = {payload.get("fieldUnits", {}).get(field, payload.get("unit")) for field in numeric}
+        if len(units) > 1 and panel.plot in ("line", "bar"):
+            for field in numeric:
+                field_unit = payload.get("fieldUnits", {}).get(field) or payload.get("unit")
+                children.append(f"Caption({literal(field + (' · ' + field_unit if field_unit else ''))})")
+                children.append(_chart(panel.plot, rows, x, [field], field_unit))
+            children.append(f'Disclosure("관측값 표",[{table}])')
+        elif numeric and panel.plot in ("line", "bar") and all(_category(row.get(x)) for row in rows):
             children.append(_chart(panel.plot, rows, x, numeric))
             children.append(f'Disclosure("관측값 표",[{table}])')
         else:

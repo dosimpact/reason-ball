@@ -59,9 +59,21 @@ def reconcile_views(question, panels, observations):
     match = _TOP.search(question)
     requested_limit = int(match[1] or match[2]) if match else None
     wants_share = bool(_SHARE.search(question))
+    drilldown = bool(re.search(r"누르|누르면|클릭|click|select.*holding", question, re.I))
     if not (requested_limit or wants_share):
         return panels
     for index, panel in enumerate(panels):
+        if wants_share and panel.type == "visual" and re.search(r"treemap|트리맵|구성비|비중", panel.title + " " + panel.visualization, re.I):
+            candidates = [(key, obs["payload"]) for key, obs in observations.items()
+                          if (obs["payload"].get("rankingBasis") or {}).get("measure") in
+                          obs["payload"].get("additiveFields", {}).get("rows", [])]
+            if len(candidates) == 1:
+                key, payload = candidates[0]
+                profile = payload["rankingBasis"]
+                panel = panel.model_copy(update={"type": "observation", "observation_id": key,
+                                                 "dataset": "rows", "plot": "composition",
+                                                 "category": profile["category"], "value_fields": [profile["measure"]]})
+                panels[index] = panel
         if panel.type != "observation" or panel.dataset != "rows":
             continue
         payload = observations.get(panel.observation_id, {}).get("payload", {})
@@ -85,6 +97,7 @@ def reconcile_views(question, panels, observations):
         values = list(dict.fromkeys([measure, *panel.value_fields, *profile.get("detail", [])]))
         panels[index] = panel.model_copy(update={
             "category": profile["category"], "value_fields": values,
+            "show_item_details": panel.show_item_details or drilldown,
             "sort_direction": profile["order"],
             "plot": "composition" if share_view else "ranking",
             "limit": min(requested_limit, 100) if requested_limit else panel.limit,
@@ -99,11 +112,13 @@ def sec_metric_view(question, data):
     metrics = [key for key, pattern in labels.items() if re.search(pattern, question, re.I)]
     if len(metrics) != 1 or not re.search(r"분기|quarter", question, re.I):
         return None
-    count = re.search(r"(\d{1,2})\s*(?:개\s*)?(?:공시\s*)?(?:분기|quarters?)", question, re.I)
+    count = re.search(r"(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟)\s*(?:개\s*)?(?:공시\s*)?(?:분기|quarters?)", question, re.I)
     rows = f'@Filter({data}.rows,"metric","==","{metrics[0]}")'
     note = ""
-    if count and int(count[1]) > 0:
-        limit = int(count[1])
+    if count:
+        numbers = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8}
+        limit = int(count[1]) if count[1].isdecimal() else numbers[count[1]]
+        limit = max(1, limit)
         rows = f"@Take({rows},{limit})"
         note = (f',Caption("요청한 {limit}개 분기 중 확인된 자료: " + @Count({rows}) + "개 분기")')
     result = f'{{source:{data}.source,sourceUrl:{data}.sourceUrl,rows:{rows}}}'

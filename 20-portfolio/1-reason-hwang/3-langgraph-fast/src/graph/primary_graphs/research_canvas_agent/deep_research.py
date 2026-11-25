@@ -27,7 +27,12 @@ _MAX_READS = 16
 _MAX_TOOL_RESULT = 24_000
 _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
+    "compare_conditional_monthly_returns": "거시 조건별 월간 상대성과",
+    "compare_liquidity_stocks": "유동성 잔액 공통 기간 비교",
+    "compare_monthly_series": "월별 시계열 공통기간 비교",
+    "analyze_monthly_threshold": "월별 기준선과 전월 방향 분석",
     "compare_market_strength": "종목 간 상대강도",
+    "read_series_window": "시계열 관측 기간과 기준선 교차",
     "calculate_series_changes": "FRED 시계열 변화",
     "calculate_usd_net_liquidity": "연준 순유동성",
     "read_offshore_usd_credit": "BIS 역외 달러 신용",
@@ -49,6 +54,10 @@ calculations for changes, US Fed net liquidity, price-volume concentration, and 
 offshore USD credit where relevant. Do not conflate Fed net liquidity, offshore dollar
 credit, financial conditions or asset returns.
 
+For ETF price comparisons requiring a common base date, return both index_100 lines with compare_market_strength. Its raw closes exclude distributions; read_market_closes can be adjusted and its supplied autoAdjust flag governs that separate dataset. Never mix these price conventions without explanation.
+Use compare_conditional_monthly_returns for two ETFs compared over months in which a FRED macro index rose or fell. Use compare_liquidity_stocks for matched weekly reserves or quarter-end offshore credit comparisons, with common changes and coverage.
+For a full dated span, extremes or periods below a threshold, read_series_window returns all original observations and threshold ranges. A small latest-read preview cannot establish a maximum over a year. For monthly FRED comparisons, use compare_monthly_series to align the requested period and return both series in one view. Use its year_over_year or index_100 transformation when requested. For CPI year-on-year comparisons choose consistent seasonal adjustment series; verify matching adjusted or unadjusted series after incompatible_series. For a monthly comparison involving the US net liquidity proxy, pass US_NET_LIQUIDITY alongside the requested FRED ID. When comparing balance declines with signed contributions use balanceExtremes, which contains the full same-week component changes. Verify each source measures the precise concept, population and unit requested.
+
 Prioritize the user's named target, period, comparisons, and requested outputs. For a focused
 question, investigate only the necessary evidence, including the inputs required to reproduce
 the requested calculation. For a broad dashboard, cover complementary dimensions and spend
@@ -65,11 +74,13 @@ When the question calls for these analyses, use this evidence guidance:
 - Volume-based levels: use calculate_volume_profile for the requested ticker, bar interval
   and history. Explain that levels summarize historical volume. A valuation at a level
   requires explicitly supplied EPS with the matching currency and TTM or NTM basis.
-- CFTC metal positioning: request each metal named in a comparison. Separate the four
+- CFTC metal positioning: request each metal named in a comparison, with the requested participant(s) and lookback. When comparing direction use signed week-by-week changes, and report any same-direction exceptions. Separate the four
   weekly net positions by participant from the latest week-over-week change. Use contracts
   and preserve the reported dates and sign.
 - OECD CLI and a checklist: for the US OECD CLI interpreted against the 100 trend level,
-  verify and read USALOLITOAASTSAM, the monthly amplitude-adjusted composite leading
+  use analyze_monthly_threshold with USALOLITOAASTSAM and benchmark=100 for trend,
+  current phase or historical examples. For a checklist verify and read USALOLITOAASTSAM,
+  the monthly amplitude-adjusted composite leading
   indicator, through read_fred_series. For a US OECD CLI checklist without a specified
   variant, use that series to support the 100 trend interpretation. Respect any explicitly
   requested alternative series, transformation, or country. Report the verified ID, latest
@@ -87,10 +98,18 @@ When the question calls for these analyses, use this evidence guidance:
   roles as requested. A qualitative transport or refining question needs no market-price
   lookup. Obtain observations only for any separately asked quantitative claim.
 
-Write a concise Markdown brief in the user's language, up to 2400 characters. Use plain Markdown, without HTML tags.
-Lead with the best-supported finding. Cite identifiers or provider links, actual observation
+Write a concise Markdown brief in the user's language, up to 2400 characters. Use plain Markdown without code fences, Mermaid, pseudocode or mock interfaces. Visualizations are rendered by the application. State quantities in their reported units, including 십억 USD when the source unit is billions of USD. Avoid rewriting them in 조/억. Never copy a negative contribution as a positive one. Use the provider scopeNote for the signed contributions and sum.
+Open with a short complete paragraph answering the exact question, with the decisive value, unit,
+baseline and observation date where available. Identify the winner, event dates or largest absolute
+move when asked. For multi-period requests explicitly compare endpoints; preserve the sign and unit.
+For liquidity balance declines rank actual balance changes; signed TGA and RRP contributions are their
+negatives. Do not rank contributions when the question asks about the balance. For BIS quarterly changes
+use each row's previous-quarter change. Lead with the best-supported finding. Cite identifiers or provider links, actual observation
 dates or fiscal periods, and units for numeric claims. Match comparison periods and
-definitions, distinguish percentage-point changes from relative percent changes, and report
+definitions. For SEC figures always distinguish the calendar period end and the fiscal year/quarter.
+Use a fiscal year only when the filing reports it in fiscalYear; never infer it from periodEnd
+or filing date. When the fiscal year is missing, cite the exact period end and filing type instead.
+A cached SEC snapshot establishes the latest filing available in this service; do not call it the latest public filing unless checked against the issuer filing index. Distinguish percentage-point changes from relative percent changes, and report
 material unavailable coverage. For FRED year-over-year comparisons, call
 calculate_series_changes with year_over_year=true. Verify that the latest and baseline
 observations match the same calendar period one year apart. A nearby date returned by a
@@ -179,6 +198,8 @@ def _sec_rows(snapshot: dict) -> dict:
                 "periodEnd": row["periodEnd"],
                 "filed": row.get("filed") if _iso_day(row.get("filed")) else None,
                 "form": _label(row.get("form"), 12),
+                "fiscalQuarter": _label(row.get("fiscalQuarter"), 8),
+                "fiscalYear": row.get("fiscalYear") if isinstance(row.get("fiscalYear"), int) else None,
                 "filingUrl": _url(row.get("filingUrl")),
             })
     currency = _label(snapshot.get("currency"), 8)
@@ -204,7 +225,13 @@ def _sec_rows(snapshot: dict) -> dict:
     if not rows:
         return {"status": "no_data", "reason": "No dated reported figures with confirmed units."}
     rows.sort(key=lambda row: row["periodEnd"], reverse=True)
-    return {"status": "ready", "asOf": rows[0]["periodEnd"], "rows": rows[:24]}
+    segments = [row for row in _rows(snapshot, "annualSegments")
+                if _iso_day(row.get("periodEnd")) and _number(row.get("value")) and _url(row.get("filingUrl"))]
+    latest_periods = sorted({row["periodEnd"] for row in segments}, reverse=True)[:2]
+    return {"status": "ready", "asOf": rows[0]["periodEnd"], "rows": rows[:24],
+            "annualSegments": [{key: row.get(key) for key in ("periodEnd", "member", "segment", "value", "unit", "filingUrl")}
+                               for row in segments if row["periodEnd"] in latest_periods][:32],
+            "coverage": "Latest period in the service snapshot. A filing feed check is required before claiming it is the issuer's latest public filing."}
 
 
 class _ResearchTools(AgentMiddleware):
@@ -262,11 +289,6 @@ class _ResearchTools(AgentMiddleware):
             )
         if not isinstance(result, ToolMessage) or not isinstance(result.content, str):
             return result
-        if len(result.content) > _MAX_TOOL_RESULT:
-            return result.model_copy(update={
-                "content": "Research result exceeded the size limit.",
-                "status": "error",
-            })
         if name not in self.evidence_names or result.status != "success":
             return result
         try:
@@ -296,6 +318,17 @@ class _ResearchTools(AgentMiddleware):
             }
         observation_id = self._observation_ids[identity]
         content = {**self.observations[observation_id]["payload"], "observationId": observation_id}
+        if len(result.content) > _MAX_TOOL_RESULT:
+            # The renderer receives all verified rows. Keep the model's evidence within its input budget.
+            content["sampledDatasets"] = {}
+            for key in ("rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges"):
+                records = content.get(key)
+                if isinstance(records, list) and len(records) > 12:
+                    content["sampledDatasets"][key] = {"totalRows": len(records), "shown": "first 3 and last 9"}
+                    content[key] = records[:3] + records[-9:]
+            if len(json.dumps(content, ensure_ascii=False)) > _MAX_TOOL_RESULT:
+                return result.model_copy(update={"content": "Data exceeded the research preview limit; "
+                    f"use {observation_id} for verified rows and avoid unsupported numeric claims."})
         return result.model_copy(update={"content": json.dumps(content, ensure_ascii=False)})
 
 
@@ -307,6 +340,10 @@ async def research_brief(
     status: Callable[[str], None],
 ) -> ResearchResult:
     """Return a grounded brief and the successful specialist observations for presentation."""
+    from .conditional_returns import compare_conditional_monthly_returns
+    from .liquidity_comparison import compare_liquidity_stocks
+    from .monthly_comparison import compare_monthly_series
+    from .monthly_phase import analyze_monthly_threshold
     from .qualitative_sources import read_qualitative_references
     from .research_metrics import RESEARCH_METRIC_TOOLS, volume_profile_tool
     from .research_sources import source_tools
@@ -331,6 +368,15 @@ async def research_brief(
             }
         if isinstance(query, PriceQuery):
             evidence = _time_series(snapshot, "bars", "time", "close")
+            bars = [bar for bar in _rows(snapshot, "bars") if _number(bar.get("volume"))]
+            if bars:
+                peak = max(range(len(bars)), key=lambda i: bars[i]["volume"])
+                evidence["highestVolumeBar"] = {key: bars[peak].get(key) for key in ("time", "close", "volume")}
+                if peak and bars[peak - 1].get("close"):
+                    evidence["highestVolumeBar"]["previousClose"] = bars[peak - 1]["close"]
+                    evidence["highestVolumeBar"]["previousSession"] = bars[peak - 1].get("time")
+            evidence["currency"] = snapshot.get("currency")
+            evidence["autoAdjust"] = snapshot.get("auto_adjust")
         elif isinstance(query, FredQuery):
             evidence = _time_series(snapshot, "rows", "date", "value")
         else:
@@ -376,12 +422,16 @@ async def research_brief(
         interval: Literal["1d", "1wk"] = "1d",
         count: Annotated[int, Field(ge=2, le=200)] = 63,
     ) -> dict:
-        """Read completed market closes for a ticker, with dates, currency and sampling interval."""
+        """Read completed closes and the highest-volume session (date, volume, close and prior close) over the requested window. Use this to find the largest trading day."""
         ticker = ticker.upper()
         evidence = await observe(PriceQuery(ticker=ticker, interval=interval, count=count))
         return {"ticker": ticker, "interval": interval, "requestedCount": count, **evidence}
 
     specialist_tools = [
+        compare_conditional_monthly_returns,
+        compare_liquidity_stocks,
+        compare_monthly_series,
+        analyze_monthly_threshold,
         *RESEARCH_METRIC_TOOLS,
         *source_tools,
         volume_profile_tool(read),
@@ -421,7 +471,9 @@ async def research_brief(
     except (TimeoutError, GraphRecursionError):
         message = "조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다."
         status(message)
-        return ResearchResult(message, guard.observations)
+        notes = list(dict.fromkeys(note for item in guard.observations.values()
+                                   if (note := item["payload"].get("scopeNote"))))
+        return ResearchResult("\n\n".join([*notes[:3], message])[:2400], guard.observations)
     final = result["messages"][-1]
     if guard.has_evidence and isinstance(final, AIMessage) and not final.tool_calls:
         brief = final.text.strip()[:2400]

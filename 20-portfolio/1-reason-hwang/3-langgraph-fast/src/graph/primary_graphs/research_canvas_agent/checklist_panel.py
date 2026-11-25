@@ -10,12 +10,16 @@ def monthly_checklist(name: str, criteria: list[str], data: str | None, *, norma
     choices = [f"${name}_choice{i}" for i in range(len(criteria))]
     lines = [f"{history} = []"]
     if data:
+        current_month = date.today().replace(day=1).isoformat()
         lines.extend([
             f'{month} = "최신월"',
             f'{name}_months = @Take({data}.rows,-{12 if normalized_cli else 24})',
             f'{name}_selected = {month} == "최신월" ? @Last({name}_months).date : {month}',
         ])
-        options = f'@Concat(["최신월"],@Each({name}_months,"m",m.date))'
+        lines.append(f'{name}_observedDates = @Each({name}_months,"m",m.date)')
+        options = (f'@Last({name}_months).date == {literal(current_month)} ? '
+                   f'@Concat(["최신월"],{name}_observedDates) : '
+                   f'@Concat(["최신월",{literal(current_month)}],{name}_observedDates)')
     else:
         today = date.today()
         end = today.year * 12 + today.month - 1
@@ -34,7 +38,8 @@ def monthly_checklist(name: str, criteria: list[str], data: str | None, *, norma
     observed = ""
     if data:
         lines.append(f'{name}_value = @Find({name}_months,"date",{name}_selected)')
-        observed = f",observation:{name}_value.value"
+        observed = f",observation:({name}_value ? {name}_value.value : null)"
+        children.append(f'Caption("평가 대상월 " + {name}_selected + " · " + ({name}_value ? "발표 관측값 " + {name}_value.value : "관측값 미발표"))')
     record = f"{{month:{name}_selected,{fields},score:{name}_score{observed}}}"
     update = f'@Append(@Filter({history},"month","!=",{name}_selected),{record})'
     lines.append(f"{name}_ready = {ready} ? true : false")
@@ -42,8 +47,8 @@ def monthly_checklist(name: str, criteria: list[str], data: str | None, *, norma
     headers = ["관측월", *criteria, "개선 항목 수"]
     fields = ["m.month", *(f"m.v{i}" for i in range(len(criteria))), "m.score"]
     if data:
-        headers.append("저장 당시 관측값")
-        fields.append("m.observation")
+        headers.extend(["저장 당시 관측값", "같은 달의 현재 관측값"])
+        fields.extend(["m.observation", f'@Find({data}.rows,"date",m.month).value'])
         lines.extend([
             f'{name}_trend = {{id:"observed",type:"line",title:"관측 지표",data:@Each({name}_months,"m",{{time:m.date,value:m.value}})}}',
             f'{name}_votes = {{id:"assessment",type:"histogram",priceScaleId:"left",title:"사용자 평가 · 개선 항목 수",data:@Each(@Sort({history},"month"),"m",{{time:m.month,value:m.score}})}}',

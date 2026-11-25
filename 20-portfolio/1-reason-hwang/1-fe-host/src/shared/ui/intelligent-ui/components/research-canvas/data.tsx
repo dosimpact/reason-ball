@@ -12,7 +12,7 @@ const filing = z.object({
   metric: z.string(), label: z.string(), value: z.number(), unit: z.string(), form: z.string(),
   periodEnd: z.string(), filed: z.string(), accession: z.string(),
   url: z.string().optional(), sourceUrl: z.string().optional(), filingUrl: z.string().optional(),
-  fiscalQuarter: z.string().nullish(), periodStart: z.string().optional(),
+  fiscalQuarter: z.string().nullish(), fiscalYear: z.number().int().nullish(), periodStart: z.string().optional(),
 });
 const result = z.object({
   source: z.string().optional(), sourceUrl: z.string().nullish(), unit: z.string().nullish(),
@@ -63,7 +63,10 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
       <TableBody>{filings?.map((row, index) => {
         const url = row.filingUrl ?? row.url ?? row.sourceUrl;
         return <TableRow key={`${row.accession}/${row.metric}/${index}`}>
-          <TableCell>{row.fiscalQuarter && <><strong>{row.fiscalQuarter}</strong><br /></>}{row.periodStart ? `${row.periodStart} ~ ` : ""}{row.periodEnd}</TableCell>
+          <TableCell>
+            {row.fiscalQuarter && <><strong>{row.fiscalYear ? `FY${row.fiscalYear} ` : ""}{row.fiscalQuarter}</strong><br /></>}
+            {row.periodStart ? `${row.periodStart} ~ ` : ""}{row.periodEnd}
+          </TableCell>
           <TableCell className="whitespace-normal">{row.label}</TableCell>
           <TableCell className="text-right tabular-nums">{format.format(row.value)}{!sharedUnit && row.unit && ` ${row.unit}`}</TableCell>
           <TableCell>{url && SEC_SOURCE.test(url) ? <a className="underline" href={url} target="_blank" rel="noreferrer">{row.form} · {row.filed}</a> : <span title={row.accession}>{row.form} · {row.filed}</span>}</TableCell>

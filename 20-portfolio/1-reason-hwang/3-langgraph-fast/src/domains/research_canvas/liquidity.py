@@ -291,14 +291,14 @@ def _erp(through: date) -> Rows:
     return sorted(rows, key=lambda row: row["date"])
 
 
-def _etf(ticker: str, through: date) -> Series:
+def _etf(ticker: str, through: date, count: int = 110) -> Series:
     from graph.subgraph.price_agent.tools.yahoo_finance import (
         PriceProviderError,
         fetch_historical_prices,
     )
 
     try:
-        prices = fetch_historical_prices(ticker, "1d", 110, False).prices
+        prices = fetch_historical_prices(ticker, "1d", count, False).prices
     except PriceProviderError as error:
         raise ResearchCanvasDataError(error.safe_message) from error
     return {

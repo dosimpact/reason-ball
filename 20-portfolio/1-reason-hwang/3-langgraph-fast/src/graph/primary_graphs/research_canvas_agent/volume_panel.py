@@ -27,20 +27,20 @@ def volume_panel(name, observation, ticker_ref, include_eps=False):
             f'{draft} = ""', f'{basis} = "TTM"', f'{saved} = []',
             f'{key} = {ticker_ref} + ":" + {basis}',
             f'{assumption} = @Find({saved},"key",{key})',
-            f'{name}_valuation = Disclosure("가격대별 이익배수",[Caption("종목 통화 기준으로 주당순이익을 입력하세요."),'
+            f'{name}_valuation = Disclosure("가격대별 이익배수",[Caption("주당순이익 입력 통화: " + {data}.currency),'
             f'SegmentedControl({basis},["TTM","NTM"]),Input({draft},"주당순이익","number"),'
             f'Button("EPS 적용",Action([@Set({saved},@Append(@Filter({saved},"key","!=",{key}),{{key:{key},eps:{draft}}})),@Set({draft},"")]),'
             f'"outline","primary","sm",null,{draft} > 0 ? false : true),'
-            f'{assumption}.eps > 0 ? Table(["구간","사용자 EPS","PER (배)"],@Each({data}.levels,"l",[l.kind,{assumption}.eps,@Round(l.price / {assumption}.eps,2)])) : Caption("양수 EPS 입력 후 계산합니다.")])',
+            f'{assumption}.eps > 0 ? Table(["구간",{basis} + " EPS (" + {data}.currency + ")","PER (배)"],@Each({data}.levels,"l",[l.kind,{assumption}.eps,@Round(l.price / {assumption}.eps,2)])) : Caption("양수 EPS 입력 후 계산합니다.")])',
         ]
         valuation = f"{name}_valuation,"
     return [
         *eps_controls,
         f'{overlay} = "표시"',
         f"{period} = {literal(label)}", f'{style} = "candle"', f'{scale} = "linear"',
-        f'{data} = Query("research_canvas_volume_profile",{{ticker:{ticker_ref},interval:{interval},count:{count},schema_version:2,instances:"[]"}},{{chart:{{bars:[]}},plain:{{bars:[]}},levels:[],rows:[]}})',
+        f'{data} = Query("research_canvas_volume_profile",{{ticker:{ticker_ref},interval:{interval},count:{count},schema_version:2,instances:"[]"}},{{chart:{{bars:[]}},plain:{{bars:[]}},levels:[],rows:[],detailedRows:[],currency:""}})',
         f'{name}_chart = FinancialChartPlot({overlay} == "표시" ? {data}.chart : {data}.plain,{literal(name)},{style},{scale})',
-        f'{name}_rows = Table(["구간","가격","거래량"],{data}.rows)',
+        f'{name}_rows = Table(["구간","가격 (" + {data}.currency + ")","거래량","종가 대비 거리"],{data}.detailedRows)',
         f'{name}_content = Col([SymbolSearch({ticker_ref},[],"종목 선택"),SegmentedControl({period},{literal(list(horizons))}),'
         f'Select({style},[{{value:"candle",label:"캔들"}},{{value:"line",label:"종가선"}}],"가격 표시"),'
         f'Select({scale},[{{value:"linear",label:"선형"}},{{value:"log",label:"로그"}}],"가격 축"),'

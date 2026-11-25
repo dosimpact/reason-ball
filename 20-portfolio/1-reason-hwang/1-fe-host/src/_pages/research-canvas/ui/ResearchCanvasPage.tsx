@@ -10,11 +10,13 @@ import { Input } from "@/shared/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Textarea } from "@/shared/ui/textarea";
+import { ConversationText } from "@/shared/ui/agent-conversation";
 import { library, ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import { createThread, researchCanvasClient, getShare, importShare, publishShare, runResearchCanvas, searchSymbols, type Owned, type Published } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners } from "../model/storage";
 import { canNestCanvasBlock, canvasInitialState, canvasStatements, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
+import { canvasChatState } from "../model/chat-state";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { indexInlineProgram, mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
@@ -315,11 +317,7 @@ export function ResearchCanvasPage() {
         asOf: meta.asOf ?? meta.as_of ?? block.asOf,
       };
     });
-    const state = Object.fromEntries(Object.entries(bindings).flatMap(([key, entry]) => {
-      const value = bindingValue(entry);
-      return key.startsWith("$") && (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean")
-        ? [[key, value] as const] : [];
-    }).slice(0, 100));
+    const state = canvasChatState(bindings);
     const history = current.conversation.filter(turn => !turn.status || turn.status === "complete").slice(-4).flatMap(turn => [
       { role: "user" as const, text: turn.question.slice(0, 4000) },
       ...(turn.answer ? [{ role: "assistant" as const, text: turn.answer.slice(0, 4000) }] : []),
@@ -651,7 +649,7 @@ export function ResearchCanvasPage() {
             {activity && activity.turnId === turn.id && turn.status === "pending"
               ? <ResearchCanvasActivity activities={activity.items} initialStatus={activity.initialStatus} latest={activity.latest} />
               : turn.activities?.length ? <ResearchCanvasActivity activities={turn.activities} /> : null}
-            {turn.answer && !turn.answerProgram && <p className="research-canvas-chat-answer"><span className="sr-only">답변 </span>{turn.answer}</p>}
+            {turn.answer && !turn.answerProgram && <div className="research-canvas-chat-answer"><span className="sr-only">답변 </span><ConversationText text={turn.answer} /></div>}
             {turn.answerProgram && <ResearchCanvasInlineAnswer program={turn.answerProgram} answer={turn.answer} state={turn.answerState} busy={busy}
               destination={parent?.title} onMessage={message => void handleRun(message)}
               onState={state => { if (turn.id && !execution.current) updateTurn(turn.id, { answerState: state }); }}

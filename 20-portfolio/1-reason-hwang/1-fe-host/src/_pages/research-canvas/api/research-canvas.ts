@@ -1,3 +1,4 @@
+import type { CanvasChatState } from "../model/chat-state";
 import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
@@ -43,7 +44,7 @@ type ChatEntry = { role: "user" | "assistant"; text: string };
 export async function runResearchCanvas({
   client, threadId, question, ticker, quote, canvas, program, state, selectedIds, history, contextMode, signal, onActivity, onRun, onPatch,
 }: {
-  client: Client; threadId: string; question: string; ticker: string; program?: string; state?: Record<string, string | number | boolean | null>;
+  client: Client; threadId: string; question: string; ticker: string; program?: string; state?: CanvasChatState;
   canvas?: CanvasContext[]; selectedIds?: string[]; history?: ChatEntry[]; contextMode?: "auto" | "answer";
   quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
   onPatch: (patch: CanvasPatch) => void;

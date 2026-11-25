@@ -50,7 +50,8 @@ async def test_net_liquidity_returns_signed_weekly_contributions(monkeypatch):
     assert evidence["rows"][0]["rrpDate"] == "2025-04-01"
     assert evidence["unit"] == "Billions of USD"
     assert evidence["changes"] == [
-        {"date": "2025-04-09", "Fed": 1, "TGA": -0.5, "RRP": 1, "순유동성 변화": 1.5}
+        {"date": "2025-04-09", "Fed": 1, "TGA": -0.5, "RRP": 1, "순유동성 변화": 1.5,
+         "Fed 자산 증감": 1, "TGA 잔액 증감": .5, "RRP 잔액 증감": -1}
     ]
 
 

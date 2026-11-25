@@ -145,5 +145,5 @@ def test_live_kospi_ranking_refresh_keeps_requested_order_and_fields(direction, 
     assert "row.period,row.drawdownPct,row.peakDate,row.troughDate,row.event" in view
     assert "block1_kospi_data.firstDate" in view and "block1_kospi_data.fetchedAt" in view
     assert "YTD" in view
-    assert "https://www.elibrary.imf.org" in view
+    assert "row.eventDate" in view and "row.eventUrl" in view
     assert "Action([@Run(block1_kospi_data)])" in view

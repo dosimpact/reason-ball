@@ -395,6 +395,12 @@ def _collect_local_facts(gathered: dict, facts: list[dict], filing: dict) -> Non
         ),
         None,
     )
+    fiscal_year = next(
+        (str(item.get("normalizedValue")).strip() for item in facts
+         if item.get("localName") == "DocumentFiscalYearFocus"),
+        "",
+    )
+    fiscal_year = int(fiscal_year) if re.fullmatch(r"[1-2][0-9]{3}", fiscal_year) else None
     if fiscal_period == "FY":
         fiscal_period = "Q4"
     for item in facts:
@@ -449,7 +455,8 @@ def _collect_local_facts(gathered: dict, facts: list[dict], filing: dict) -> Non
                 "form": filing["formType"],
                 "accn": filing["accessionNo"],
                 "val": normalized,
-                "fiscalQuarter": fiscal_period,
+                "fiscalQuarter": fiscal_period if period.get("endDate") == document_period else None,
+                "fiscalYear": fiscal_year if period.get("endDate") == document_period else None,
             }
         )
 
@@ -561,6 +568,7 @@ def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
                     "filed": filed.isoformat(),
                     "accession": fact.get("accn"),
                     "fiscalQuarter": fact.get("fiscalQuarter"),
+                    "fiscalYear": fact.get("fiscalYear"),
                 }
         rows.extend(periods[period] for period in sorted(periods, reverse=True)[:8])
     return sorted(rows, key=lambda row: row["periodEnd"], reverse=True)

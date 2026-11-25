@@ -128,7 +128,10 @@ export const Heatmap = defineComponent({
           const value = row.values[column];
           const strength = Math.round(48 * Math.abs(value ?? 0) / max);
           const token = (value ?? 0) < 0 ? "var(--iui-danger)" : "var(--iui-success)";
-          return <td key={column} style={{ background: `color-mix(in srgb, ${token} ${strength}%, var(--iui-surface))` }}>
+          const background = value == null
+            ? "color-mix(in srgb, var(--iui-ink) 12%, var(--iui-surface))"
+            : `color-mix(in srgb, ${token} ${strength}%, var(--iui-surface))`;
+          return <td key={column} style={{ background }}>
             {value == null ? <span aria-label="데이터 없음">—</span> : format(value, unit)}
           </td>;
         })}
