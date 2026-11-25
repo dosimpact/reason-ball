@@ -32,7 +32,7 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 주제별 캔버스
 
-자유 질문에서 조사 도구와 화면 구성을 정하는 기준은 [참조 사례 설계](reference-design.md)에 정리했다. [자유 입력 실행 보고서와 화면](validation-4/deep-agents/index.html)에서 일곱 사례와 별도 비교 질문의 결과를 확인할 수 있다.
+자유 질문에서 조사 도구와 화면 구성을 정하는 기준은 [참조 사례 설계](reference-design.md)에 정리했다. [자유 입력 실행 보고서와 화면](../../human-docs/3.dynamic-canvas-openui/validation-4/deep-agents/index.html)에서 일곱 사례와 별도 비교 질문의 결과를 확인할 수 있다.
 
 자유 입력과 시작 질문은 공통 플래너에서 요청의 주제·시장·기간·비교 대상을 해석한다. 플래너는 FRED 시계열 메타데이터(뜻·지역·빈도·단위)와 가격·기술지표·SEC 조회 기능을 이용해 필요한 패널을 조합한다. 개념 설명에는 내부 지식을 사용할 수 있으며 수치에는 실제 조회 결과와 출처를 사용한다. FRED 기본 카탈로그 밖에서도 제안한 ID의 제목·단위·빈도를 FRED 공식 페이지에서 확인한 뒤 조회할 수 있다. FRED 전체 검색 API 연결은 없다.
 
@@ -68,7 +68,7 @@ CPNG 예시 캔버스를 데스크톱(1440px)과 모바일(390px)에서 열어 �
 
 블록 표시와 데이터 표는 Grid·QueryPanel·ResearchCanvas·Table Storybook과 실제 Host의 리서치 캔버스 Chromium E2E에서 검증했다. Playwright MCP에서 반복된 메타데이터가 있는 저장 프로그램을 활성 FRED·가격 API로 열어 FRED 제목과 링크 각 1개, 카드 내부 조회 테두리 0px, 긴 표의 내부 스크롤, RSI 14→15봉, 다크 테마, 390px 화면의 가로 넘침 없음과 브라우저 종료를 확인했다.
 
-이전 워크북 기반 생성의 화면과 데이터는 [검증 4의 이전 비교 자료](validation-4/index.html)에 보존했다. 새 조사 경로의 검증은 [Deep Agents 검증](deep-agent-validation/INDEX.md)에 기록한다.
+이전 워크북 기반 생성의 화면과 데이터는 [검증 4의 이전 비교 자료](../../human-docs/3.dynamic-canvas-openui/validation-4/index.html)에 보존했다. 새 조사 경로의 검증은 [Deep Agents 검증](deep-agent-validation/INDEX.md)에 기록한다.
 
 시작 질문의 Storybook 검사는 모든 그룹과 질문 표시, 접고 펼치기, 선택 문장의 전달, 비활성 상태를 확인한다. Playwright MCP로 홈에서 NVDA 기업 소개와 코스피 연간 최대낙폭 질문을 각각 눌러 실적 차트와 연도별 순위표가 생성되는 것을 확인했다. 검증 브라우저를 종료했다.
 

@@ -1,6 +1,6 @@
 # 리서치 캔버스 참조 사례 설계
 
-일곱 사례는 자유 입력으로 검증한다. 아래 동작은 [최초 검증 보고서](../../human-docs/3.dynamic-canvas-openui/validation-1/research-canvas-use-cases.zip)의 참고 화면 20장과 당시 워크북 구현에서 복원했다. 보고서는 압축을 풀어 `index.html`에서 볼 수 있다. [Deep Agents 검증](deep-agent-validation/INDEX.md)은 새 조사 경로의 실제 결과를 기록한다. 기존 브라우저 회귀가 모든 주제에서 확인한 공통 항목은 스트림 완료와 첫 블록 표시다. 아래 표는 설계 당시의 기준과 출발점이다. 이후 구현 및 실제 버튼·자유 입력의 결과는 [검증 4 실행 보고서](validation-4/deep-agents/INDEX.md)에 기록했다.
+일곱 사례는 자유 입력으로 검증한다. 아래 동작은 [최초 검증 보고서](../../human-docs/3.dynamic-canvas-openui/validation-1/research-canvas-use-cases.zip)의 참고 화면 20장과 당시 워크북 구현에서 복원했다. 보고서는 압축을 풀어 `index.html`에서 볼 수 있다. [Deep Agents 검증](deep-agent-validation/INDEX.md)은 새 조사 경로의 실제 결과를 기록한다. 기존 브라우저 회귀가 모든 주제에서 확인한 공통 항목은 스트림 완료와 첫 블록 표시다. 아래 표는 설계 당시의 기준과 출발점이다. 이후 구현 및 실제 버튼·자유 입력의 결과는 [검증 4 실행 보고서](../../human-docs/3.dynamic-canvas-openui/validation-4/deep-agents/INDEX.md)에 기록했다.
 
 | ID / 질문 범위 | 참조 동작과 통과 조건 | Deep Agents에서 확인한 범위와 남은 검증 |
 | --- | --- | --- |

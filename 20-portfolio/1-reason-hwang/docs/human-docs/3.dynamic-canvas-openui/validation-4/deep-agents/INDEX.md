@@ -1,6 +1,6 @@
 # 리서치 캔버스 검증 4 · Deep Agents
 
-[질문별 PNG와 실행 기록 열기](index.html) · [요청과 도구 활동 JSON](runs.json) · [참조 화면에서 복원한 설계 기준](../../reference-design.md)
+[질문별 PNG와 실행 기록 열기](index.html) · [요청과 도구 활동 JSON](runs.json) · [참조 화면에서 복원한 설계 기준](../../../../stock/research-canvas/reference-design.md)
 
 **시작 질문 25개, 주제 버튼 7개, 자유 입력 8개를 실행했다.** 32개 버튼 모두 자연어 질문으로 캔버스를 생성했다. 버튼 31개는 구현된 브라우저 검사를 통과했고 AAPL 순이익 1개는 요청한 자료의 일부만 제공했다. 자유 입력 8개는 일곱 참고 주제의 변형과 별도 종목 조합이다. [40개 화면 보기](index.html)
 
