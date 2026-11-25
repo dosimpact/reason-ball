@@ -10,15 +10,6 @@ from .kospi_mdd import kospi_overview
 from .market_programs import business_cycle, metal_positions, volume_levels
 
 Workbook = Literal["liquidity", "volume", "positions", "oil", "tiger", "cycle", "mdd"]
-STARTERS: dict[str, Workbook] = {
-    "글로벌 유동성 대시보드": "liquidity",
-    "거래량 가중 자동 지지·저항": "volume",
-    "금·은·구리 CFTC 주간 포지션": "positions",
-    "석유 산업 학습 지도": "oil",
-    "Tiger Cub와 퀄리티 투자": "tiger",
-    "경기순환 체크리스트": "cycle",
-    "코스피 연간 최대낙폭": "mdd",
-}
 
 
 async def workbook_stages(

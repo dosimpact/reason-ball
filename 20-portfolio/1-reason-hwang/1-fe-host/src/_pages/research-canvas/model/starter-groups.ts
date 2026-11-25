@@ -30,6 +30,7 @@ export const researchCanvasStarterGroups: ResearchCanvasStarterGroup[] = [
     label: "금리·유동성·경기순환",
     questions: [
       "FRED 미국 기준금리 추이를 보여줘",
+      "글로벌 유동성 대시보드 만들어줘",
       "최근 13주 연준 순유동성 변화를 보여주고, 어떤 항목이 변화에 가장 크게 기여했는지 비교해 줘.",
       "미국 OECD 경기선행지수와 내가 매달 기록하는 경기 판단을 비교할 체크리스트를 만들어 줘.",
       "FRED의 미국 10년 만기 국채 수익률(DGS10)을 선 그래프로 보여주고 마지막 관측일을 표시해 줘.",

@@ -29,7 +29,33 @@ class ResearchCanvasDataError(Exception):
 
 SEC_FILE = "https://www.sec.gov/files/company_tickers.json"
 FRED_HOST = "https://fred.stlouisfed.org"
+FRED_CATALOG = {
+    "WALCL": "US Federal Reserve total assets; weekly Wednesday; USD millions",
+    "WDTGAL": "US Treasury General Account at the Fed; weekly Wednesday; USD millions",
+    "RRPONTSYD": "US overnight reverse repo operations; daily; USD billions",
+    "SOFR": "US secured overnight financing rate; daily; percent",
+    "IORB": "US interest on reserve balances; daily; percent",
+    "NFCI": "Chicago Fed US financial conditions index; weekly; index",
+    "FEDFUNDS": "US effective federal funds rate; monthly; percent",
+    "DGS10": "US ten-year Treasury yield; daily; percent",
+    "UNRATE": "US unemployment rate; monthly; percent",
+    "CPIAUCSL": "US consumer prices; monthly; index",
+    "GDP": "US nominal GDP; quarterly; USD billions",
+    "GDPC1": "US real GDP; quarterly; chained 2017 USD billions",
+    "ECBASSETSW": "Eurosystem total assets; weekly; EUR millions",
+    "JPNASSETS": "Bank of Japan total assets; monthly; JPY hundreds of millions",
+    "M2SL": "US M2 money supply; monthly; USD billions",
+}
 FRED_UNITS = {
+    "WALCL": "Millions of USD",
+    "WDTGAL": "Millions of USD",
+    "RRPONTSYD": "Billions of USD",
+    "ECBASSETSW": "Millions of EUR",
+    "JPNASSETS": "Hundreds of millions of JPY",
+    "M2SL": "Billions of USD",
+    "NFCI": "Index",
+    "SOFR": "Percent",
+    "IORB": "Percent",
     "FEDFUNDS": "Percent",
     "DGS10": "Percent",
     "UNRATE": "Percent",

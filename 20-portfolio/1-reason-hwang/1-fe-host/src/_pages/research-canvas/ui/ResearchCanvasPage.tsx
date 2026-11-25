@@ -27,14 +27,14 @@ const queryFunctions = Object.fromEntries(Object.entries(library.toJSONSchema().
 }));
 
 const workbooks = [
-  ["글로벌 유동성 대시보드", "연준 유동성 · 금융 여건 · 자산 비교"],
-  ["거래량 가중 자동 지지·저항", "삼성전자 · 가격대별 거래량"],
-  ["금·은·구리 CFTC 주간 포지션", "COMEX · 참여자별 순매수와 증감"],
-  ["석유 산업 학습 지도", "시추 · 배관 · 해운 · 소비자물가"],
-  ["Tiger Cub와 퀄리티 투자", "투자 원칙 · Fundsmith 13F 포트폴리오"],
-  ["경기순환 체크리스트", "미국 OECD CLI · 나의 경기 판단"],
-  ["코스피 연간 최대낙폭", "연도별 고점·저점 · 하락 구간"],
-];
+  ["글로벌 유동성 대시보드 예제", "고정 워크북 · 연준 유동성 · 금융 여건", "liquidity"],
+  ["거래량 가중 자동 지지·저항", "삼성전자 · 가격대별 거래량", "volume"],
+  ["금·은·구리 CFTC 주간 포지션", "COMEX · 참여자별 순매수와 증감", "positions"],
+  ["석유 산업 학습 지도", "시추 · 배관 · 해운 · 소비자물가", "oil"],
+  ["Tiger Cub와 퀄리티 투자", "투자 원칙 · Fundsmith 13F 포트폴리오", "tiger"],
+  ["경기순환 체크리스트", "미국 OECD CLI · 나의 경기 판단", "cycle"],
+  ["코스피 연간 최대낙폭", "연도별 고점·저점 · 하락 구간", "mdd"],
+] as const;
 type View = "canvas" | "library" | "published";
 
 function queryTicker(block: Block, ticker: string) {
@@ -227,7 +227,7 @@ export function ResearchCanvasPage() {
     persist({ ...current, conversation: current.conversation.map(turn => turn.id === id ? { ...turn, ...patch } : turn) });
   }
 
-  async function handleRun(question: string, quote?: { id: string; text: string }) {
+  async function handleRun(question: string, quote?: { id: string; text: string }, workbook?: string) {
     const text = question.trim();
     if (!text || execution.current) return;
     let current = canvasRef.current;
@@ -297,7 +297,7 @@ export function ResearchCanvasPage() {
       if (active.controller.signal.aborted) return;
       persist({ ...current, threadId: active.thread });
       const result = await runResearchCanvas({
-        client: active.client, threadId: active.thread, question: text, ticker: before.ticker,
+        client: active.client, threadId: active.thread, question: text, ticker: before.ticker, workbook,
         quote, canvas: canvasContext, history, program: before.blocks.length ? before.program : undefined, state,
         selectedIds: blockIds.length ? blockIds : undefined, contextMode: answering ? "answer" : "auto",
         signal: active.controller.signal,
@@ -562,7 +562,7 @@ export function ResearchCanvasPage() {
         <ResearchCanvasStarters disabled={busy || !ready} onRun={handleRun} />
         <section className="research-canvas-workbooks" aria-label="주제별 캔버스">
           <h2>주제별 캔버스</h2>
-          <div>{workbooks.map(([title, description]) => <button key={title} type="button" disabled={!ready || busy} onClick={() => void handleRun(title)}>
+          <div>{workbooks.map(([title, description, workbook]) => <button key={title} type="button" disabled={!ready || busy} onClick={() => void handleRun(title, undefined, workbook)}>
             <strong>{title}</strong><span>{description}</span></button>)}</div>
         </section>
       </>}

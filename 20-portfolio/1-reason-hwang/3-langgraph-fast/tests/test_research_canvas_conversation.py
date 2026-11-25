@@ -465,3 +465,24 @@ async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connect
     assert '["AAPL",420]' in target["program"]
     assert target["sourceLinks"] == ["https://www.sec.gov/form13f"]
     assert "displayedEvidence" not in target
+
+
+@pytest.mark.asyncio
+async def test_free_text_matching_workbook_name_still_uses_general_planner():
+    model = ResearchCanvasModel({
+        "panels": [{"title": "연준 자산", "type": "fred", "series": "WALCL"}],
+    })
+    seen = []
+
+    async def reader(query):
+        seen.append(query.series)
+        return {"rows": [{"date": "2026-11-18", "value": 100}], "source": "FRED"}
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question="글로벌 유동성 대시보드",
+    )
+
+    assert len(model.planning) == 1
+    assert seen == ["WALCL"]
+    assert any(event["type"] == "patch" and "WALCL" in event["program"] for event in events)

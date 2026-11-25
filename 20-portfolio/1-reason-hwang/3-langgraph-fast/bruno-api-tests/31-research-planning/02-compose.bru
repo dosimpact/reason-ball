@@ -1,0 +1,25 @@
+meta {
+  name: Free text selects independent FRED and price sources
+  type: http
+  seq: 2
+}
+post {
+  url: {{baseUrl}}/threads/{{researchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"research_canvas_agent","input":{"question":"글로벌 유동성 작업판을 만들고 미국 중앙은행 총자산, 유로시스템 총자산, AAPL 종가를 별도 패널로 보여줘."},"stream_mode":["custom"]}
+}
+tests {
+  test("Mixed sources are queried and emitted as editable declarations", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    const events = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+    const patches = events.filter(event => event.type === "patch").map(event => event.program).join("\n");
+    expect(patches).to.include('research_canvas_fred').and.to.include('WALCL').and.to.include('ECBASSETSW').and.to.include('AAPL');
+    const completed = events.filter(event => event.activity?.status === "success").map(event => event.activity.name);
+    for (const id of ["WALCL", "ECBASSETSW", "AAPL"]) expect(completed.some(name => name.includes(id))).to.equal(true);
+    expect(events.some(event => event.type === "done")).to.equal(true);
+  });
+}

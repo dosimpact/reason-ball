@@ -26,6 +26,7 @@ from pydantic import (
 )
 
 from domains.research_canvas.data import (
+    FRED_CATALOG,
     ResearchCanvasDataError,
     read_fred,
     read_sec,
@@ -70,7 +71,7 @@ from .program import (
 from .program import (
     literal as _literal,
 )
-from .workbooks import STARTERS, Workbook, workbook_stages
+from .workbooks import Workbook, workbook_stages
 
 logger = logging.getLogger(__name__)
 MAX_CANVAS_BLOCKS = 100
@@ -152,6 +153,7 @@ class Quote(BaseModel):
 
 
 class Request(BaseModel):
+    workbook: Workbook | None = None
     supportsExtendedCharts: bool | None = None
     question: str = Field(min_length=1, max_length=4000)
     ticker: Symbol | None = None
@@ -234,8 +236,6 @@ class PanelPlan(BaseModel):
 
 
 class Plan(BaseModel):
-    workbook: Workbook | None = None
-    workbook_ticker: Annotated[Symbol | None, BeforeValidator(_blank_identifier)] = None
     edit_selected: bool = False
     inline: bool = False
     overview_ticker: Annotated[Symbol | None, BeforeValidator(_blank_identifier)] = None
@@ -246,6 +246,7 @@ class Plan(BaseModel):
 
 
 class ResearchCanvasInput(TypedDict, total=False):
+    workbook: Workbook | None
     supportsExtendedCharts: bool | None
     question: str | None
     ticker: str | None
@@ -273,11 +274,14 @@ are follow-up questions: set explain_canvas, leave panels empty, and use selecte
 context_ids. Grid x increases to the right; y increases down. Leave context_ids empty if ambiguous.
 For a follow-up asking to show an additional chart/table in chat, set inline and use panels only
 for the requested new views. Do not update the Canvas unless the user asks to edit or add to it.
-For a new canvas matching a supported research workbook, set workbook to the appropriate key:
-liquidity (global liquidity dashboard), volume (volume-weighted support and resistance),
-positions (CFTC gold, silver and copper positioning), oil (oil industry learning map), tiger (Tiger Cubs and Fundsmith holdings),
-cycle (business-cycle checklist with US OECD CLI), mdd (annual KOSPI maximum drawdowns). For volume set workbook_ticker to the requested market ticker, e.g. 005930.KS for Samsung Electronics.
-Use a workbook when its scope matches the question. Use panels for other data, custom horizons or combinations and explanations for conceptual questions.
+For a new canvas, identify the user's indicators, regions, horizon and comparison.
+Compose panels from available sources. Use FRED catalog metadata to pick relevant series
+by meaning, geography, frequency and unit. Select one panel per distinct series if needed.
+Use an explicitly requested FRED series ID when supplied; do not guess undocumented IDs.
+For price or technical analysis use price panels and specify indicator names and parameters.
+Combine economic series, price and reported financials when the request calls for it.
+Use internal knowledge for qualitative context; do not present it as observed numbers.
+Do not combine unlike units or infer causal links from coincident moves.
 For a request to create a broad company introduction Canvas, set overview_ticker to its known
 stock ticker and leave panels empty. A focused request for price, indicator, or specific aspect
 uses panels instead. Daily price for three months normally means about 60 completed daily bars.
@@ -314,7 +318,7 @@ Respond conversationally. Do not create, modify or remove panels."""
 
 async def _plan_turn(model, normalized: dict) -> Plan:
     messages = [
-        SystemMessage(content=PLAN_PROMPT),
+        SystemMessage(content=PLAN_PROMPT + "\nFRED catalog (ID: description): " + _literal(FRED_CATALOG)),
         HumanMessage(content=_literal(normalized)),
     ]
     planner = model.with_structured_output(
@@ -903,20 +907,12 @@ def build_research_canvas_agent(
         new_canvas = (
             not (current or context or selected_ids) and request.contextMode != "answer"
         )
-        starter = STARTERS.get(request.question.strip()) if new_canvas else None
-        if starter:
-            plan = Plan(workbook=starter)
-        elif request.contextMode == "answer" and (selected_ids or len(context) == 1):
-            plan = Plan(explain_canvas=True)
-        else:
-            status("질문을 해석하고 리서치 범위를 정하고 있습니다.")
-            plan = await _plan_turn(active_model, normalized)
-        if new_canvas and plan.workbook:
+        if new_canvas and request.workbook:
             status("워크북의 패널을 구성하고 있습니다.")
             for children, lines in await workbook_stages(
-                plan.workbook,
+                request.workbook,
                 request.question,
-                plan.workbook_ticker or request.ticker,
+                request.ticker,
                 extended_charts=bool(request.supportsExtendedCharts),
                 read_tool=read_tool,
             ):
@@ -925,6 +921,12 @@ def build_research_canvas_agent(
             writer({"type": "answer", "message": answer})
             writer({"type": "done"})
             return _turn_result(patches, answer)
+
+        if request.contextMode == "answer" and (selected_ids or len(context) == 1):
+            plan = Plan(explain_canvas=True)
+        else:
+            status("질문을 해석하고 리서치 범위를 정하고 있습니다.")
+            plan = await _plan_turn(active_model, normalized)
 
         async def generate_panels(parts: dict[str, str], *, emit: bool) -> None:
             state = (request.state or {}) if emit else {}
