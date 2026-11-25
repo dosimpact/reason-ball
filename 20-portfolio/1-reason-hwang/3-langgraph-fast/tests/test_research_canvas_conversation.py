@@ -489,6 +489,38 @@ async def test_visual_content_and_component_root_have_distinct_names():
 
 
 @pytest.mark.asyncio
+async def test_visual_chart_retries_when_query_reference_is_unreachable():
+    panel = PanelPlan(title="금리", type="visual", data_source="fred", series="FEDFUNDS")
+    chart = 'Chart("line",rateData.rows,"date",["value"])'
+    model = ResearchCanvasModel(
+        {},
+        [
+            f'root = Col([content])\ncontent = Text("금리")\nunused = {chart}',
+            f"root = Col([content])\ncontent = {chart}",
+        ],
+    )
+    lines = await _visual_program(
+        "panel",
+        panel,
+        "미국 금리 추이를 보여줘",
+        panel.query(None),
+        "rateData",
+        ['rateData = Query("research_canvas_fred",{series:"FEDFUNDS"},{rows:[]})'],
+        {"rows": [{"date": "2026-10-01", "value": 3.0}]},
+        model=model,
+        check=valid,
+    )
+    assert model.edits[1]["parserErrors"] == [
+        "Bind displayed content to rateData through root."
+    ]
+    assert chart in model.edits[0]["presentationContext"]["instructions"]
+    assert lines == [
+        "panel_content = Col([panel_nested_content])",
+        f"panel_nested_content = {chart}",
+    ]
+
+
+@pytest.mark.asyncio
 async def test_selected_current_query_and_linked_literals_do_not_share_sibling_evidence():
     model = ResearchCanvasModel({})
     graph = build_research_canvas_agent(model=model, validator=valid)
@@ -580,6 +612,25 @@ async def test_quotation_uses_named_static_subtree_and_ignores_unrelated_connect
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "method", "expected"),
+    [
+        ("엔비디아 거래량이 몰리는 지지선과 저항대를 알려줘", "volume", "research_canvas_volume_profile"),
+        ("코스피가 해마다 고점에서 얼마나 하락했어?", "mdd", "research_canvas_kospi_mdd"),
+    ],
+)
+async def test_free_text_uses_planned_analysis_without_workbook_id(question, method, expected):
+    model = ResearchCanvasModel({"research_method": method, "method_ticker": "NVDA"})
+    events = await custom(build_research_canvas_agent(model=model, validator=valid), question=question)
+    assert len(model.planning) == 1
+    program = "\n".join(event["program"] for event in events if event["type"] == "patch")
+    assert expected in program
+    if method == "volume":
+        assert '"NVDA"' in program
+    assert events[-1]["type"] == "done"
+
+
+@pytest.mark.asyncio
 async def test_free_text_matching_workbook_name_still_uses_general_planner():
     model = ResearchCanvasModel({
         "panels": [{"title": "연준 자산", "type": "fred", "series": "WALCL"}],
@@ -598,3 +649,48 @@ async def test_free_text_matching_workbook_name_still_uses_general_planner():
     assert len(model.planning) == 1
     assert seen == ["WALCL"]
     assert any(event["type"] == "patch" and "WALCL" in event["program"] for event in events)
+@pytest.mark.asyncio
+async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads():
+    model = ResearchCanvasModel({
+        "synthesize_evidence": True,
+        "answer": "Unused impression from before the lookup.",
+        "panels": [
+            {"type": "fred", "title": "금리", "series": "FEDFUNDS", "fred_display": "chart_and_table"},
+            {"type": "fred", "title": "고용", "series": "UNRATE", "fred_display": "chart"},
+        ],
+    })
+
+    async def reader(query):
+        if query.series == "UNRATE":
+            raise ResearchCanvasDataError("실업률 조회 실패", 503)
+        return {
+            "source": "FRED",
+            "series": query.series,
+            "unit": "Percent",
+            "frequency": "monthly",
+            "asOf": "2026-10-01",
+            "rows": [
+                {"date": "2026-09-01", "value": 4.25},
+                {"date": "2026-10-01", "value": 4.75},
+            ],
+        }
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question="미국 금리와 고용에 대한 리서치 대시보드를 만들어 줘.",
+    )
+
+    trend, unemployment, synthesis = [
+        event["program"] for event in events if event["type"] == "patch"
+    ]
+    assert 'Query("research_canvas_fred",{series:"FEDFUNDS"}' in trend
+    assert "FinancialSeriesChart" in trend and ".rows[rowIndex].value" in trend
+    assert 'Disclosure("관측값 표"' in trend
+    assert 'Disclosure("관측값 표"' not in unemployment
+    assert "4.75" not in trend
+    assert 'researchSummary = Card([Title("근거 및 해석")' in synthesis
+    evidence = model.answers[0]["panels"]
+    assert evidence[0]["observationSample"]["recentRows"][-1]["value"] == 4.75
+    assert evidence[0]["observationSample"]["unit"] == "Percent"
+    assert evidence[1]["observationSample"] == {"error": "실업률 조회 실패"}
+    assert all(event["type"] != "answer" for event in events)
