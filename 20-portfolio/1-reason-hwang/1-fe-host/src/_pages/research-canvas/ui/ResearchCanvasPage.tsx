@@ -14,6 +14,8 @@ import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResul
 import { indexInlineProgram, mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
+import { researchCanvasStarterGroups } from "../model/starter-groups";
+import { ResearchCanvasStarters } from "./ResearchCanvasStarters";
 import { ResearchCanvasLibrary } from "./ResearchCanvasLibrary";
 import "./research-canvas.css";
 
@@ -31,7 +33,6 @@ const workbooks = [
   ["경기순환 체크리스트", "미국 OECD CLI · 나의 경기 판단"],
   ["코스피 연간 최대낙폭", "연도별 고점·저점 · 하락 구간"],
 ];
-const starters = ["NVDA에 대해서 소개하는 캔버스 만들어주세요.", "NVDA 최근 3개월 주가와 RSI를 보여줘", "AAPL 분기 매출을 표로 보여줘", "FRED 미국 기준금리 추이를 보여줘", "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘"];
 type View = "canvas" | "library" | "published";
 
 function queryTicker(block: Block, ticker: string) {
@@ -424,7 +425,7 @@ export function ResearchCanvasPage() {
         {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="선택한 블록">
           {selectedBlocks.map(block => <li key={block.id}>{block.title}</li>)}
         </ul>}
-        <textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selectedEditing ? "선택한 블록에 적용할 변경을 설명하세요." : canvas ? "캔버스에 대해 질문해 보세요." : starters[0]} />
+        <textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={busy || !ready} onChange={event => setPrompt(event.target.value)} placeholder={selectedEditing ? "선택한 블록에 적용할 변경을 설명하세요." : canvas ? "캔버스에 대해 질문해 보세요." : researchCanvasStarterGroups[0]?.questions[0]} />
         <div className="research-canvas-composer-footer">
           {selected.length > 0 && <>
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setAskSelected(value => !value)}>{askSelected ? "선택 블록 편집" : "선택 블록에 질문"}</Button>
@@ -548,12 +549,12 @@ export function ResearchCanvasPage() {
         {composer}
       </aside> : <>
         {composer}
+        <ResearchCanvasStarters disabled={busy || !ready} onRun={handleRun} />
         <section className="research-canvas-workbooks" aria-label="주제별 캔버스">
           <h2>주제별 캔버스</h2>
           <div>{workbooks.map(([title, description]) => <button key={title} type="button" disabled={!ready || busy} onClick={() => void handleRun(title)}>
             <strong>{title}</strong><span>{description}</span></button>)}</div>
         </section>
-        <div className="research-canvas-starters" aria-label="분석 예시">{starters.map(item => <Button key={item} variant="outline" disabled={!ready} onClick={() => void handleRun(item)}>{item}</Button>)}</div>
       </>}
     </section>}
   </main>;
