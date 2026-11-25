@@ -10,3 +10,5 @@
 
 # Local regression reports and screenshots
 /docs/human-docs/0.ktlo/regression/
+/docs/human-docs/3.dynamic-canvas-openui/validation-*
+/docs/human-docs/3.dynamic-canvas-openui/validation.*
