@@ -25,8 +25,16 @@
     p, ol, ul, dl { margin-block: .65rem 1rem; }
     li + li { margin-top: .4em; }
     .lede { font-size: clamp(1rem, 2vw, 1.2rem); max-width: 54rem; }
-    .references { font-size: .9rem; color: var(--muted); }
-    .references a { display: inline-block; margin-right: .55rem; }
+    .source-note { font-size: .9rem; color: var(--muted); }
+    .source-references { display: grid; gap: .35rem; margin-block: .9rem 1.15rem; }
+    .source-reference { min-width: 0; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); }
+    .source-reference > summary { cursor: pointer; padding: .52rem .75rem; color: var(--accent); font-weight: 680; font-size: .9rem; }
+    .source-reference[open] > summary { border-bottom: 1px solid var(--line); background: var(--soft); border-radius: .5rem .5rem 0 0; }
+    .source-excerpt { min-width: 0; margin: .65rem .7rem; }
+    .source-excerpt figcaption { display: flex; flex-wrap: wrap; column-gap: .6rem; margin-bottom: .35rem; color: var(--muted); font-size: .82rem; }
+    .source-excerpt figcaption code { max-width: 100%; overflow-wrap: anywhere; }
+    .source-excerpt pre { max-height: 30rem; margin: 0; padding: .7rem .8rem; line-height: 1.55; font-size: .87rem; }
+    .source-wrap pre { white-space: pre-wrap; }
     .layout { display: grid; grid-template-columns: minmax(10.75rem, 13.5rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: start; padding-block: 2rem 4rem; }
     nav { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
     nav strong { color: var(--ink); }
@@ -96,9 +104,9 @@
     .hero-grid { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: clamp(2.5rem, 6vw, 6rem); }
     .hero h1 { font-size: clamp(2.4rem, 5.5vw, 5rem); letter-spacing: -.055em; }
     .hero h1 span { display: block; color: #b9e7c9; }
-    .hero .lede, .hero .references { color: #d3e6dd; word-break: keep-all; }
-    .hero .references { margin-bottom: 0; }
-    .hero .references a { color: #d3e6dd; }
+    .hero .lede, .hero .source-note { color: #d3e6dd; word-break: keep-all; }
+    .hero .source-note { margin-bottom: 0; }
+    .hero .source-note a { color: #d3e6dd; }
     .hero a:focus-visible { outline-color: #b9e7c9; }
     .hero-action {
       display: inline-flex; align-items: center; gap: .7rem; margin: .6rem 0 1.2rem;
@@ -218,7 +226,7 @@
     }
     @media print {
       .hero { background: white; border-color: #555; color: black; }
-      .hero h1 span, .hero .lede, .hero .references a { color: black; }
+      .hero h1 span, .hero .lede, .hero .source-note, .hero .source-note a { color: black; }
       .hero .frame { padding-block: 0 1rem; }
       .hero-figure, .hero-action, .visual .controls { display: none; }
       .hero-grid { display: block; }
@@ -696,7 +704,7 @@
           <h1><span>Research Canvas</span> 기술 런북</h1>
           <p class="lede">질문이 조사와 계획을 거쳐 UI가 되는 과정을 재생하고, 편집·저장·복사에서 실제로 무엇이 바뀌는지 실험해 보세요.</p>
           <a class="hero-action" href="#agent-demo">LangGraph 실행 따라가기 <span aria-hidden="true">↓</span></a>
-          <p class="references"><a href="../../../INDEX.md">프로젝트 문서 지도</a> <a href="../../../stock/research-canvas/INDEX.md">리서치 캔버스 현재 설계</a> <a href="index.html">Dynamic Canvas 통합 런북</a></p>
+          <p class="source-note"><a href="#reference-docs">프로젝트 문서 원문 펼쳐 보기</a></p>
         </div>
         <figure class="hero-figure" aria-label="질문에서 캔버스와 채팅으로 갈라지는 데이터 흐름">
           <div class="hero-in"><span class="hero-dot"></span><span>질문과 현재 화면</span></div>
@@ -760,6 +768,89 @@
             <dd>왼쪽은 브라우저 작업본의 <code>program</code>과 <code>state</code>, 오른쪽은 각 턴의 <code>answerProgram</code>과 <code>answerState</code>가 기준입니다. 카탈로그는 두 표면이 공유하는 컴포넌트 문법의 기준입니다.</dd>
           </div>
         </dl>
+        <h3 id="reference-docs">프로젝트 문서 원문</h3>
+        <p class="source-note">각 항목을 펼치면 인용한 파일의 경로, 줄 범위, 원문을 볼 수 있습니다. 원문 기준 커밋은 <code>26273e99</code>입니다.</p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>프로젝트 문서 지도</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/INDEX.md</code><span>1–34행</span></figcaption>
+              <pre tabindex="0"><code># Documentation Map
+
+이 프로젝트의 현재 상태는 `docs/stock/`에서 확인한다. 문서는 공용 결정 → 패키지 기술 → 도메인 규칙 순서로 읽는다. 과거 변경 기록은 Git 이력으로 조회하며 현재 설계를 재구성하기 위해 날짜별 기록을 읽을 필요가 없다.
+
+## 읽기 순서
+
+1. [공통 문서 지도](stock/tech-shared/INDEX.md)와 [설계 원칙](stock/tech-shared/design-principles.md).
+2. 대상 패키지의 기술 문서와 관련 도메인 설계.
+3. [검증 원칙](validation/INDEX.md) 및 문서의 현재 제약·검증 범위.
+4. 불명확한 계약은 해당 구현·테스트와 대조한다.
+
+## 공용·패키지 문서
+
+| 범위 | 진입점 |
+| --- | --- |
+| 워크스페이스·명령·포트·기본 서비스 | [Workspace](stock/tech-shared/workspace.md) |
+| 전체 서비스·저장소 경계 | [System design](stock/tech-shared/system-design.md) |
+| 코드 작성 원칙 | [Design principles](stock/tech-shared/design-principles.md) |
+| 검증 범위·증거·자원 정리 | [Test design](stock/tech-shared/test-design.md), [검증 절차](validation/INDEX.md) |
+| 프런트엔드 | [Host architecture](stock/tech-shared/1-fe-host/2-frontend-side-architecture.md) |
+| OpenUI 공통 계약 | [OpenUI](stock/tech-shared/openui-migration.md) |
+| BFF | [BFF INDEX](stock/tech-shared/2-bff-apps/INDEX.md) |
+| FastAPI·LangGraph | [LangGraph INDEX](stock/tech-shared/3-langgraph-fast/INDEX.md) |
+| DB·모니터링 | [Infrastructure](stock/tech-shared/infra/1-infra-graph-rag/1-infra-l1-setup.md) |
+| OAuth proxy | [OAuth proxy](stock/tech-shared/infra/2-codex-oauth-proxy/1-infra-l2-codex-proxy.md) |
+
+## 도메인 문서
+
+| 기능 | 진입점 |
+| --- | --- |
+| SEC 수집·모델링·분석 | [US corporate filings INDEX](stock/us-corporate-filings/INDEX.md) |
+| 리서치 캔버스 에이전트와 공유 | [리서치 캔버스 설계](stock/research-canvas/INDEX.md) |
+| 기술적 분석·Canvas·TA-Lib | [Technical analysis INDEX](stock/technical-analysis/INDEX.md) |
+| DART 수동 API 검사 | [DART INDEX](stock/dart-api-testing/INDEX.md) |</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>리서치 캔버스 현재 설계</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/research-canvas/INDEX.md</code><span>1–25행</span></figcaption>
+              <pre tabindex="0"><code># 리서치 캔버스
+
+Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`의 결과를 공용 OpenUI Lang으로 표시한다. 작업본은 브라우저에 저장하고 발행본은 서버에 저장한다. 리서치 캔버스 블록은 갤러리, Library Explorer, Storybook의 리서치 캔버스 분류에서 확인한다.
+
+[Dynamic Canvas 통합 런북](../../human-docs/3.dynamic-canvas-openui/runbook/index.html#research-current)에서 사용 실습, 데이터 흐름과 코드 지도를 확인할 수 있다.
+
+## 캔버스와 분석 대화
+
+화면 폭이 1024px 이상이면 왼쪽에 분석 캔버스, 오른쪽에 채팅을 표시한다. 더 좁은 화면에서는 두 영역을 세로로 배치하고 바로가기 링크를 제공한다. 기존에 저장한 리서치 캔버스를 다시 열면 ‘분석 대화’에 있던 질문과 답변이 시간순으로 채팅에 나타난다. 채팅 입력창에서는 전송 아이콘 하나로 요청을 보낸다. 선택한 블록 제목은 입력창에 참조로 표시되고 전송한 메시지에도 남는다. 예를 들어 같은 블록을 선택한 채 “이 수치가 무슨 뜻이야?”를 보내면 채팅에 답하고, “이 설명을 한 줄로 줄여줘”를 보내면 그 블록을 수정한다. 캔버스 설명을 요청하면 채팅에 답하고, 블록을 추가하거나 수정하는 요청은 왼쪽 캔버스에 반영한다.
+
+캔버스 제목과 현재 연결 종목은 작업 영역 맨 위의 전체 너비 도구 막대에 표시한다. 헤더의 상단·좌우 바깥 여백은 0이며, 하단 구분선 아래에서 본문 여백이 시작된다. 종목 배지를 누르면 검색·변경 입력창이 열린다. 폴더 아이콘은 저장된 캔버스 전환, 더보기(⋯)는 되돌리기·다시 실행·PDF 인쇄·공유를 제공한다.
+
+채팅의 각 질문에는 펼치거나 접을 수 있는 실행 활동 기록이 있다. 실행 중에는 현재 작업을 움직이는 글자로 표시한다. 에이전트가 보낸 작업 단계와 실제 데이터 조회의 시작·완료·실패가 순서대로 나타난다. 같은 조회의 시작과 결과는 한 줄에서 갱신한다. 발행본과 별개로 작업본의 대화에 활동을 저장하므로 완료 후에도 다시 열어볼 수 있다.
+
+채팅이 맨 아래에 있으면 새 메시지와 실행 활동을 자동으로 따라간다. 위로 스크롤해 이전 메시지를 읽는 동안에는 현재 위치를 유지하고, 다시 맨 아래로 내려오면 자동으로 따라간다.
+
+### 단일 프로그램과 편집 경계
+
+한 캔버스에는 최상위와 중첩 블록을 합해 최대 100개까지 배치할 수 있다. 단일 캔버스 프로그램은 최대 256,000자이며, 한 번에 선택해 편집하는 범위는 최대 8개다. 한 캔버스의 OpenUI 프로그램에는 `root` 하나가 있고 한 Renderer가 상태와 조회를 실행한다. 가격·RSI·거래량이 같은 종목, 조회 기간, 가격 데이터를 참조할 수 있다. RSI 계산 기간을 바꾸면 같은 가격에서 RSI만 다시 계산한다. 차트·카드·설정 그룹 등 이름 있는 블록은 편집용 테두리 없이 표시한다. 블록 왼쪽 위로 돌출된 드래그 핸들 옆에 고정 핀과 삭제용 휴지통이 있다. 마우스를 올리거나 키보드로 포커스한 블록에 도구가 나타난다. 선택한 블록과 터치 화면에서는 도구를 계속 표시한다. 핀을 누르면 이동이 잠기고 다시 누르면 풀린다. 각 경계는 부모와 안정적인 ID를 갖는다. 부모 핸들로 자식까지 함께 옮기고, 자식 핸들로 해당 블록만 옮긴다. 차트 툴팁과 입력 컨트롤은 평소대로 조작한다.
+
+생성 중에는 검증된 선언 패치가 도착할 때마다 캔버스가 채워진다. 선택 편집은 선택한 선언을 `mergeStatements`로 병합하고 전체 프로그램과 선택 범위를 확인한 뒤 저장한다. 여러 블록을 편집하면 한 번의 되돌리기로 원래 상태를 복원한다. 선택 블록에 질문하면 오른쪽 채팅에 답변이 나타난다. 인라인 답변의 ‘캔버스에 추가’는 선택한 블록과 그 의존 선언을 가져온다. 자식을 담을 수 있는 블록 하나가 선택되어 있으면 그 안에, 그 외에는 최상위에 추가한다.
+
+### 블록의 시각 계층
+
+블록 자체 제목이 있거나 조상 블록과 이름이 같으면 편집 경계에서 반복 제목을 생략한다. 해당 블록은 도구 모음의 선택 버튼과 접근성 이름을 유지한다. 조상에 표시된 동일한 출처는 자식에 반복하지 않으며 다른 출처, 공시 행별 근거, 기준일과 조회 정보를 보존한다. 카드 안의 QueryPanel은 테두리 없이 표시하되 조회 조건과 새로고침은 계속 사용할 수 있다. 이 규칙은 저장된 OpenUI 프로그램에도 렌더링할 때 적용한다.</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>Dynamic Canvas 통합 런북</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/human-docs/3.dynamic-canvas-openui/runbook/index.html</code><span>12–13행</span></figcaption>
+              <pre tabindex="0"><code>&lt;h3&gt;화면과 편집&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;1024px 이상에서는 왼쪽 작업판과 오른쪽 채팅이 나뉜다. 좁은 화면에서는 세로로 배치된다.&lt;/li&gt;&lt;li&gt;질문 아래 실행 활동을 펼치면 진행 단계와 조회의 완료·실패를 볼 수 있다. 이 기록은 작업본 대화에 남는다.&lt;/li&gt;&lt;li&gt;캔버스는 중첩을 포함해 최대 &lt;b&gt;100개 블록&lt;/b&gt;과 &lt;b&gt;256,000자 프로그램&lt;/b&gt;을 지원한다. 한 번에 편집할 수 있는 선택 범위는 &lt;b&gt;8개 블록&lt;/b&gt;이다.&lt;/li&gt;&lt;li&gt;바깥 카드와 내부 구성요소의 동일한 제목·출처를 한 번 표시한다. 편집 도구, 별개 출처, 공시 행별 근거는 유지한다. 카드 안의 조회 패널은 테두리 없이 표시하며 긴 FRED·SEC 표는 안에서 스크롤한다.&lt;/li&gt;&lt;li&gt;선택한 블록의 편집 요청은 해당 선언을 병합한다. ‘선택 블록에 질문’은 오른쪽 채팅에 답을 남긴다. 인라인 결과를 추가할 때는 필요한 조회와 선언을 함께 가져온다.&lt;/li&gt;&lt;/ul&gt;
+&lt;h3&gt;실습 · 하나의 캔버스에서 서로 다른 단위 비교&lt;/h3&gt;&lt;pre&gt;미국 연준과 유로시스템 총자산 추이, AAPL 최근 3개월 종가와 RSI를 각각 표시하고 단위 차이도 설명해 줘.&lt;/pre&gt;&lt;ol&gt;&lt;li&gt;실행 활동에서 FRED WALCL·ECBASSETSW와 가격 조회를 확인한다.&lt;/li&gt;&lt;li&gt;패널별 단위를 확인한다. 총자산에는 통화와 규모 단위가 있고, 주가는 주당 통화 단위이며, RSI는 0–100 지표다.&lt;/li&gt;&lt;li&gt;RSI 기간을 바꿔 보고, 기존 가격 데이터는 공유되는지 확인한다.&lt;/li&gt;&lt;li&gt;선택 블록의 해설을 요청한 뒤, 작업본을 다시 열거나 읽기 전용 스냅샷으로 발행한다.&lt;/li&gt;&lt;/ol&gt;</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="agent">
@@ -821,7 +912,7 @@
             <p class="readout" data-plan-result aria-live="polite"><code>inline</code>이 답변 위치를, <code>panels</code>가 표에 필요한 자료와 표시 방식을 정합니다.</p>
           </div>
         </figure>
-        <p>등록 그래프는 <code>research_canvas_agent</code>입니다. 이전 <code>desk_agent</code>도 같은 구현을 가리킵니다. 실제 상위 그래프에는 <code>START → build_desk → END</code>가 있으며, 아래 조사·계획·응답 분기는 <code>build_desk</code>의 실행 함수 안에 있습니다.</p>
+        <p><code>/research-canvas</code>는 스레드 생성과 실행에 <code>research_canvas_agent</code>를 사용합니다. <code>desk_agent</code>는 같은 구현을 가리키는 서버 별칭이며, 예전 스레드도 새 ID로 실행할 수 있습니다. 실제 상위 그래프에는 <code>START → build_desk → END</code>가 있으며, 아래 조사·계획·응답 분기는 <code>build_desk</code>의 실행 함수 안에 있습니다.</p>
         <ol class="flow">
           <li><strong>조사.</strong> 일반적인 새 리서치는 Deep Agents의 <code>research_brief()</code>에서 조회·계산하고, 필요하면 추가 자료를 찾습니다. 종목·기간이 명확한 단일 시세 차트나 지원 원자재 요청은 직접 처리 경로를 탈 수 있습니다.</li>
           <li><strong>계획.</strong> <code>PLAN_PROMPT</code>와 구조화된 <code>Plan</code>이 조사 결과, 현재 캔버스, 질문의 의도를 바탕으로 응답 표면과 패널을 정합니다. 새 질문이면 분석 캔버스를 구성하고, 기존 블록을 참조하면 설명·인라인 표시·추가·선택 수정 중 의도를 판별합니다.</li>
@@ -854,14 +945,332 @@ from graph.primary_graphs.research_canvas_agent.workflow import Plan
 
 print(json.dumps(Plan.model_json_schema(), ensure_ascii=False, indent=2))
 PY</code></pre>
-          <p class="references"><a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L229">PanelPlan 정의</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L307">Plan 정의</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L1504">실행 분기와 편집 범위 검사</a></p>
+          <div class="source-references" role="group" aria-label="참조 원문">
+            <details class="source-reference">
+              <summary>PanelPlan 정의</summary>
+              <figure class="source-excerpt">
+                <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>222–266행</span></figcaption>
+                <pre tabindex="0"><code>
+class PanelPlan(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    type: Literal["price", "sec", "fred", "visual", "symbol", "valuation", "observation", "comparison", "volume_profile", "checklist", "earnings_scenario"]
+    ticker: Annotated[Symbol | None, BeforeValidator(_blank_identifier)] = None
+    criteria: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list, max_length=8)
+    observation_id: str | None = Field(default=None, max_length=64)
+    observation_ids: list[str] = Field(default_factory=list, max_length=8)
+    include_eps: bool = False
+    scenario_view: Literal["calculator", "waterfall", "sensitivity", "scenarios"] = "calculator"
+    valuation_basis: Literal["trailing", "implied_eps"] = "trailing"
+    baseline_eps: float | None = None
+    baseline_multiple: float | None = None
+    alternate_eps: float | None = None
+    alternate_multiple: float | None = None
+    optimistic_eps: float | None = None
+    optimistic_multiple: float | None = None
+    scenario_currency: str | None = Field(default=None, max_length=12)
+    scenario_multiples: list[float] = Field(default_factory=list, max_length=8)
+    sensitivity_pct: float = Field(default=10, ge=0, le=100)
+    change_plot: Literal["line", "bar", "table"] = "table"
+    change_category: str | None = None
+    change_fields: list[str] = Field(default_factory=list, max_length=8)
+    sort_direction: Literal["asc", "desc"] = "desc"
+    rank_by_absolute: bool = False
+    show_item_details: bool = False
+    limit: int | None = Field(default=None, ge=1, le=100)
+    dataset: Literal["rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes"] = "rows"
+    plot: Literal["line", "bar", "table", "ranking", "composition", "relationship", "contribution", "selection", "heatmap"] = "table"
+    category: str | None = Field(default=None, max_length=100)
+    value_fields: list[str] = Field(default_factory=list, max_length=8)
+    data_source: Literal["price", "sec", "fred"] | None = None
+    interval: Literal["1d", "1wk"] = "1d"
+    count: int = Field(default=120, ge=2, le=200)
+    indicators: list[AgentIndicator] = Field(default_factory=list, max_length=8)
+    series: Annotated[Series | None, BeforeValidator(_blank_identifier)] = None
+    fred_display: Literal["table", "chart", "chart_and_table"] = "table"
+    visualization: str = Field(default="", max_length=800)
+    fiscal_view: Literal["annual_metrics", "annual_growth", "annual_segments"] | None = None
+    fiscal_years: int = Field(default=3, ge=1, le=10)
+    fiscal_through: date | None = None
+    price_detail: Literal["indicator_threshold", "band_breaches", "indicator_rising", "volume_ranking"] | None = None
+    indicator_threshold: float | None = None
+    threshold_relation: Literal["gt", "ge", "lt", "le"] = "gt"
+    price_months: int | None = Field(default=None, ge=1, le=8)</code></pre>
+              </figure>
+            </details>
+            <details class="source-reference">
+              <summary>Plan 정의</summary>
+              <figure class="source-excerpt">
+                <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>300–311행</span></figcaption>
+                <pre tabindex="0"><code>class Plan(BaseModel):
+    research_followup: bool = False
+    edit_selected: bool = False
+    edit_ids: list[BlockId] = Field(default_factory=list, max_length=8)
+    add_to_canvas: bool = False
+    inline: bool = False
+    overview_ticker: Annotated[Symbol | None, BeforeValidator(_blank_identifier)] = None
+    context_ids: list[BlockId] = Field(default_factory=list, max_length=4)
+    explain_canvas: bool = False
+    synthesize_evidence: bool = False
+    panels: list[PanelPlan] = Field(default_factory=list, max_length=12)
+    answer: str = Field(default="", max_length=1500)</code></pre>
+              </figure>
+            </details>
+            <details class="source-reference">
+              <summary>실행 분기와 편집 범위 검사</summary>
+              <figure class="source-excerpt">
+                <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>1329–1348행</span></figcaption>
+                <pre tabindex="0"><code>        reference_ids = request.reference_ids
+        edit_ids = plan.edit_ids
+        if not edit_ids and (len(reference_ids) == 1 or request.contextMode is None):
+            edit_ids = reference_ids
+        can_edit = (
+            plan.edit_selected
+            and bool(edit_ids)
+            and len(edit_ids) &lt;= 8
+            and len(edit_ids) == len(set(edit_ids))
+            and set(edit_ids).issubset(reference_ids)
+        )
+        can_append = (
+            plan.add_to_canvas and bool(plan.panels) and not plan.edit_selected
+        )
+        answer_only = (
+            request.contextMode == "answer"
+            or plan.explain_canvas
+            or plan.inline
+            or (bool(reference_ids) and not can_edit and not can_append)
+        )</code></pre>
+              </figure>
+            </details>
+          </div>
         </details>
         <p>조사 도구는 FRED 카탈로그와 시계열, 공시, 완료 가격 봉, 기간 변화·순유동성·거래량 계산, BIS·CFTC·코스피 낙폭·Fundsmith·선별 공개 자료를 다룹니다. 조사 에이전트는 작업 목록을 사용할 수 있으며 실제 자료 조회는 최대 16회, 조사 단계는 90초로 제한됩니다. 한도에 도달하면 확보한 관측 자료로 가능한 부분까지 전달합니다. 화면에 배치하는 브라우저 <code>Query()</code>는 별도의 데이터 조회 경로입니다.</p>
         <aside class="runbook">
           <h3>실습 · 조사와 계획 구별하기</h3>
           <p>새 캔버스에서 “미국 순유동성과 금융 여건을 비교해서 보여줘”를 실행합니다. 채팅의 실행 활동을 펼쳐 어떤 자료를 조회했는지, 패널에 관측일·단위·출처가 나타나는지 확인합니다. 별도 캔버스에서 “NVDA 최근 30거래일 일봉 차트”를 실행해 좁은 요청의 패널과 비교합니다.</p>
         </aside>
-        <p class="references"><a href="../../../../3-langgraph-fast/langgraph.json">그래프 등록</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L2039">그래프 노드</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L340">프롬프트와 계획 계약</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py#L364">조사 도구 실행</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>그래프 등록</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/langgraph.json</code><span>17–18행</span></figcaption>
+              <pre tabindex="0"><code>    "research_canvas_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent",
+    "desk_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent",</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/api/research-canvas.ts</code><span>12–13행</span></figcaption>
+              <pre tabindex="0"><code>const runtime = "/api/fastapi-langgraph";
+const graphId = "research_canvas_agent";</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/identifiers.py</code><span>3–13행</span></figcaption>
+              <pre tabindex="0"><code>RESEARCH_CANVAS_GRAPH_ID = "research_canvas_agent"
+LEGACY_RESEARCH_CANVAS_GRAPH_ID = "desk_agent"
+_RESEARCH_CANVAS_GRAPH_IDS = {RESEARCH_CANVAS_GRAPH_ID, LEGACY_RESEARCH_CANVAS_GRAPH_ID}
+
+
+def same_graph(left: object, right: str) -&gt; bool:
+    return left == right or (
+        isinstance(left, str)
+        and left in _RESEARCH_CANVAS_GRAPH_IDS
+        and right in _RESEARCH_CANVAS_GRAPH_IDS
+    )</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/server/run_manager.py</code><span>116–118행</span></figcaption>
+              <pre tabindex="0"><code>        bound_graph = self.runtime.threads[thread_id].get("metadata", {}).get("graph_id")
+        if bound_graph and not same_graph(bound_graph, graph_id):
+            raise HTTPException(409, "Thread belongs to another graph")</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>그래프 노드</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>1813–1840행</span></figcaption>
+              <pre tabindex="0"><code>    async def run(state: ResearchCanvasState):
+        try:
+            request = Request.model_validate(state)
+        except ValueError:
+            raise ValueError(
+                "리서치 캔버스 질문과 선택한 블록 정보를 확인해 주세요."
+            ) from None
+        try:
+            return await execute(request, get_stream_writer())
+        except CanvasBlockLimitError:
+            raise
+        except Exception as error:  # noqa: BLE001
+            logger.warning(
+                "Research Canvas generation failed: %s", type(error).__name__
+            )
+            raise ValueError(
+                "리서치 캔버스 작업을 마치지 못했습니다. 질문과 조회 조건을 확인하고 다시 시도해 주세요."
+            ) from None
+
+    graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)
+    # Keep the checkpoint node ID for existing threads.
+    graph.add_node("build_desk", run)
+    graph.add_edge(START, "build_desk")
+    graph.add_edge("build_desk", END)
+    return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID)
+
+
+research_canvas_agent = build_research_canvas_agent()</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>프롬프트와 계획 계약</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>333–341행</span></figcaption>
+              <pre tabindex="0"><code>PLAN_PROMPT = """Plan one financial Research Canvas or answer in the user's language.
+For a new canvas, researchBrief contains a research agent's findings and limitations.
+On an existing canvas, set research_followup=true if the latest request needs a fresh reading, additional
+securities, new filings, an exact calculation missing from the current views, or a new comparison.
+For an action request choose actual edits or an added view; the answer field cannot perform or promise
+an edit, query, or state update. For user-entered data use the supplied record state without inventing entries.
+Use them as evidence to select panels and comparisons for this specific question. For broad
+research set synthesize_evidence, including when the main evidence comes from calculations or
+specialist sources. Do not use a preset layout. Keep narrowly requested outputs focused.</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>374–389행</span></figcaption>
+              <pre tabindex="0"><code>A supplied program is the one current Canvas. The listed blocks describe stable app-owned targets.
+Selected blocks and a quotation are conversation references. A quotation identifies its containing
+block and the phrase the user refers to. Set edit_selected only if the user's latest request
+explicitly asks to change existing Canvas content, such as shortening the selected explanation
+in place, renaming a title, or changing how data is shown. Set edit_ids to the exact referenced
+blocks to edit using selectedIds or the quotation's id. Return no panels for edits.
+Questions about a reference, comparisons, and requests to explain, summarize, or suggest a change
+in chat use explain_canvas. If the requested change or its target is ambiguous, explain or ask
+for clarification in chat. "이거 데이터 이해 좀 할래", "왼쪽 차트를 설명해줘", and
+"두 차트 차이가 뭐야" are follow-up questions: set explain_canvas and leave panels empty.
+For these answers use the supplied references or up to four context_ids. Grid x increases to
+the right; y increases down. Leave context_ids empty if ambiguous.
+For a follow-up asking to show an additional chart/table in chat, set inline and use panels only
+for the requested new views. With references, set add_to_canvas only for an explicit request
+to add new panels to the Canvas itself. Set edit_selected, add_to_canvas, explain_canvas,
+or inline according to the requested action and leave the other flags false.</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>527–561행</span></figcaption>
+              <pre tabindex="0"><code>async def _plan_turn(model, normalized: dict, observations=None) -&gt; Plan:
+    messages = [
+        SystemMessage(content=PLAN_PROMPT + "\nFRED catalog (ID: description): " + _literal(FRED_CATALOG)),
+        HumanMessage(content=_literal(normalized)),
+    ]
+    planner = model.with_structured_output(
+        Plan, method="function_calling", strict=False
+    )
+    try:
+        first = Plan.model_validate(await planner.ainvoke(messages))
+        if observations:
+            first.panels = reconcile_views(normalized["question"], first.panels, observations)
+            first = monthly_index_views(first, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
+        issues = _view_errors(first, observations or {})
+        if not issues:
+            return first
+        messages.append(HumanMessage(content=_literal({"repair": issues, "plan": first.model_dump(exclude_none=True, mode="json")})))
+    except (OutputParserException, ValidationError):
+        messages.append(
+            HumanMessage(
+                content=(
+                    "Repair the plan to match the declared schema. Omit optional fields that do not apply, "
+                    "use only the panel, source and interval values from the schema, and put FRED IDs in series."
+                )
+            )
+        )
+    try:
+        repaired = Plan.model_validate(await planner.ainvoke(messages))
+        if observations:
+            repaired.panels = reconcile_views(normalized["question"], repaired.panels, observations)
+            repaired = monthly_index_views(repaired, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
+        if not _view_errors(repaired, observations or {}):
+            return repaired
+    except (OutputParserException, ValidationError):
+        pass</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>조사 도구 실행</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py</code><span>26행</span></figcaption>
+              <pre tabindex="0"><code>_MAX_READS = 16</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py</code><span>283–303행</span></figcaption>
+              <pre tabindex="0"><code>    async def awrap_model_call(self, request, handler):
+        return await handler(request.override(tools=[
+            candidate for candidate in request.tools
+            if getattr(candidate, "name", None) in self.names
+        ]))
+
+    async def awrap_tool_call(self, request, handler):
+        name = request.tool_call["name"]
+        call_id = request.tool_call["id"]
+        if name == "write_todos" and name in self.names:
+            self.status("조사 항목과 확인 범위를 정리하고 있습니다.")
+            return await handler(request)
+        if name not in self.names or self.reads &gt;= _MAX_READS:
+            return ToolMessage(
+                content="Tool unavailable or research call limit reached. Finalize from available evidence.",
+                name=name,
+                tool_call_id=call_id,
+                status="error",
+            )
+        self.reads += 1
+        self.attempted_evidence |= name in self.evidence_names</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py</code><span>459–506행</span></figcaption>
+              <pre tabindex="0"><code>    specialist_tools = [
+        compare_conditional_monthly_returns,
+        compare_liquidity_stocks,
+        compare_monthly_series,
+        calculate_monthly_index_changes,
+        analyze_monthly_threshold,
+        *RESEARCH_METRIC_TOOLS,
+        *source_tools,
+        volume_profile_tool(read),
+        read_qualitative_references,
+    ]
+    research_tools = [
+        read_fred_series,
+        read_company_filings,
+        read_market_closes,
+        *specialist_tools,
+    ]
+    evidence_names = {item.name for item in research_tools}
+    specialist_names = {item.name for item in specialist_tools}
+    guard = _ResearchTools(
+        {"write_todos", list_fred_series.name, *evidence_names}, evidence_names, specialist_names, status
+    )
+    status("조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.")
+    agent = create_deep_agent(
+        model=model,
+        tools=[list_fred_series, *research_tools],
+        system_prompt=_PROMPT,
+        middleware=[TodoListMiddleware(system_prompt=(
+            "For a multi-part research request, track the user's distinct evidence needs with write_todos. "
+            "Revise the plan after tool results. For a single lookup, go directly to the source."
+        )), guard],
+        name="research_canvas_brief",
+    )
+    try:
+        async with asyncio.timeout(90):
+            result = await agent.ainvoke(
+                {"messages": [HumanMessage(content=json.dumps(
+                    {"question": question, "ticker": ticker, "today": date.today().isoformat()},
+                    ensure_ascii=False,
+                ))]},
+                {"recursion_limit": 24},
+            )
+    except (TimeoutError, GraphRecursionError):
+        message = "조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다."
+        status(message)
+        notes = list(dict.fromkeys(note for item in guard.observations.values()
+                                   if (note := item["payload"].get("scopeNote"))))
+        return ResearchResult("\n\n".join([*notes[:3], message])[:2400], guard.observations)</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="transport">
@@ -902,7 +1311,191 @@ PY</code></pre>
           <h3>실습 · 요청과 응답 추적하기</h3>
           <p>개발자 도구 Network를 연 상태에서 “AAPL 분기 매출을 표로 추가해 줘”를 보냅니다. <code>runs/stream</code>의 입력에 현재 프로그램과 선택 ID가 반영되는지 보고, 응답에서 선언 패치, 완료 답변, <code>done</code>을 순서대로 확인합니다. 데이터 표의 조회 요청은 별도 항목으로 확인합니다.</p>
         </aside>
-        <p class="references"><a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx#L281">Host 입력·저장</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/api/research-canvas.ts#L44">SDK와 스트림 파싱</a> <a href="../../../../3-langgraph-fast/src/server/research_canvas/router.py">데이터 API</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>Host 입력·저장</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>158–166행</span></figcaption>
+              <pre tabindex="0"><code>  function persist(next: ResearchCanvas) {
+    canvasRef.current = next;
+    setCanvas(next);
+    const updated = [next, ...canvasesRef.current.filter(item =&gt; item.id !== next.id)];
+    canvasesRef.current = updated;
+    setCanvases(updated);
+    try { writeCanvases(updated); }
+    catch { setError("브라우저 저장 공간에 캔버스를 저장할 수 없습니다."); }
+  }</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>284–351행</span></figcaption>
+              <pre tabindex="0"><code>  async function handleRun(question: string, quote?: { id: string; text: string }) {
+    const text = question.trim();
+    if (!text || execution.current) return;
+    let current = canvasRef.current;
+    if (!current) {
+      current = createResearchCanvas(undefined, text.slice(0, 80));
+      persist(current);
+      openCanvas(current);
+    }
+    const blockIds = quote ? [quote.id] : selected.filter(id =&gt; current?.blocks.some(block =&gt; block.id === id));
+    if (blockIds.length &gt; 8) { setError("한 번에 최대 8개 블록을 선택할 수 있습니다."); return; }
+    const baseline = snapshotResearchCanvas(current);
+    const before = materializeCanvas(baseline);
+    const bindings = canvasInitialState(before, false);
+    const evidenceTargets = new Set(blockIds.slice(0, 4));
+    let evidenceBudget = 32_000;
+    const canvasContext = before.blocks.map(block =&gt; {
+      const { id, title, query, analysisAt, declaration, parentId } = block;
+      const ticker = queryTicker(block, before.ticker);
+      const currentQuery = blockQueryContext(block, before, bindings, nativeData, queryFunctions);
+      const data = currentQuery &amp;&amp; nativeData[currentQuery.key];
+      const meta = data &amp;&amp; typeof data === "object" ? data as { source?: string; sourceUrl?: string; source_url?: string; asOf?: string; as_of?: string } : {};
+      const evidence = evidenceTargets.has(id)
+        ? blockEvidence(extractBlockProgram(before, id), bindings, nativeData, queryFunctions).filter(entry =&gt; {
+            const size = JSON.stringify(entry.data).length;
+            if (size &gt; evidenceBudget) return false;
+            evidenceBudget -= size;
+            return true;
+          })
+        : undefined;
+      return {
+        id, title: title.slice(0, 160), analysisAt, statement: declaration, parentId,
+        query: currentQuery?.query ?? (query ? linkedQuery(query, ticker) : undefined),
+        queryIsCurrent: !!currentQuery,
+        evidence,
+        source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? meta.source_url ?? block.sourceUrl,
+        asOf: meta.asOf ?? meta.as_of ?? block.asOf,
+      };
+    });
+    const state = canvasChatState(bindings);
+    const history = current.conversation.filter(turn =&gt; !turn.status || turn.status === "complete").slice(-4).flatMap(turn =&gt; [
+      { role: "user" as const, text: turn.question.slice(0, 4000) },
+      ...(turn.answer ? [{ role: "assistant" as const, text: turn.answer.slice(0, 4000) }] : []),
+    ]);
+    const turnId = crypto.randomUUID();
+    const selectedBlocks = before.blocks.filter(block =&gt; blockIds.includes(block.id)).map(({ id, title }) =&gt; ({ id, title }));
+    current = { ...current, conversation: [...current.conversation, {
+      id: turnId, question: text, status: "pending", selectedBlocks,
+    }] };
+    persist(current);
+    const active: Execution = { turnId, activities: [], controller: new AbortController(), client: researchCanvasClient(), thread: current.threadId };
+    execution.current = active;
+    setBusy(true);
+    const initialStatus = "실행을 준비하고 있습니다…";
+    setActivity({ turnId, initialStatus, items: active.activities });
+    setError("");
+    setPrompt("");
+    let staged: Snapshot | undefined;
+    let editTargets: string[] | undefined;
+    const changed = new Set&lt;string&gt;();
+    try {
+      active.thread ??= await createThread(active.client, active.controller.signal);
+      if (active.controller.signal.aborted) return;
+      persist({ ...current, threadId: active.thread });
+      const result = await runResearchCanvas({
+        client: active.client, threadId: active.thread, question: text, ticker: before.ticker,
+        quote, canvas: canvasContext, history, program: before.blocks.length ? before.program : undefined, state,
+        selectedIds: blockIds.length ? blockIds : undefined, contextMode: "auto",</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>SDK와 스트림 파싱</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/api/research-canvas.ts</code><span>20–39행</span></figcaption>
+              <pre tabindex="0"><code>export function researchCanvasClient() {
+  return new Client({ apiUrl: new URL(withBase(runtime), window.location.origin).href });
+}
+export async function createThread(client: Client, signal?: AbortSignal) {
+  const thread = await client.threads.create({ graphId, metadata: { graph_id: graphId }, signal });
+  return thread.thread_id;
+}
+
+const patchEvent = z.object({
+  type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(MAX_RESEARCH_CANVAS_BLOCKS).optional(),
+  selectedIds: z.array(z.string()).max(8).optional(),
+});
+export type CanvasPatch = z.infer&lt;typeof patchEvent&gt;;
+const researchCanvasEvent = z.discriminatedUnion("type", [
+  canvasStatusEvent.extend({ activity: canvasToolEvent.omit({ type: true }).optional() }),
+  patchEvent,
+  z.object({ type: z.literal("error"), message: z.string() }),
+  z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
+  z.object({ type: z.literal("done"), message: z.string().optional(), answer: z.string().optional() }),
+]);</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/api/research-canvas.ts</code><span>55–82행</span></figcaption>
+              <pre tabindex="0"><code>  for await (const event of client.runs.stream(threadId, graphId, {
+    input: {
+      supportsExtendedCharts,
+      question, ticker: ticker || null, program: program ?? null, state: state ?? null, quote: quote ?? null,
+      canvas: canvas ?? null, selectedIds: selectedIds ?? null, history: history ?? null, contextMode: contextMode ?? null,
+    },
+    streamMode: ["custom"], signal, onDisconnect: "cancel", onRunCreated: run =&gt; onRun(run.run_id),
+  })) {
+    if (event.event === "error") {
+      const data = event.data as { message?: string };
+      throw new Error(data.message ?? "리서치 캔버스 실행에 실패했습니다.");
+    }
+    if (event.event !== "custom") continue;
+    const message = researchCanvasEvent.parse(event.data);
+    if (message.type === "status") {
+      onActivity(message.activity ? { type: "tool", ...message.activity } : { type: "status", message: message.message });
+    }
+    if (message.type === "patch") onPatch(message);
+    if (message.type === "answer") {
+      answer = message.message;
+      answerProgram = message.program;
+    }
+    if (message.type === "done") done = message;
+    if (message.type === "error") throw new Error(message.message);
+  }
+  if (!done) throw new Error("리서치 캔버스 실행이 완료되기 전에 연결이 종료되었습니다.");
+  return { answer: done.answer ?? answer ?? done.message, answerProgram };
+}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>데이터 API</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/server/server.py</code><span>176–179행</span></figcaption>
+              <pre tabindex="0"><code>app.include_router(technical_analysis_router)
+app.include_router(research_canvas_router, prefix="/research-canvas/data")
+# Already-persisted clients may still request the old connector URLs.
+app.include_router(research_canvas_router, prefix="/desk/data", include_in_schema=False)</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/server/research_canvas/router.py</code><span>17–43행</span></figcaption>
+              <pre tabindex="0"><code>router = APIRouter(tags=["research-canvas"])
+
+
+async def _query(response: Response, read, value: str):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await read(value)
+    except ResearchCanvasDataError as error:
+        raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/sec")
+async def sec(
+    response: Response, ticker: Annotated[str, Query(pattern=r"^[A-Za-z0-9.\-]{1,40}$")]
+):
+    return await _query(response, read_sec, ticker)
+
+
+async def _fred(series: str):
+    return await asyncio.to_thread(read_fred, series)
+
+
+@router.get("/fred")
+async def fred(
+    response: Response, series: Annotated[str, Query(pattern=r"^[A-Za-z0-9_]{1,80}$")]
+):
+    return await _query(response, _fred, series)</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="runtime">
@@ -956,7 +1549,148 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
           <h3>실습 · Query 한 번으로 두 블록 갱신하기</h3>
           <p>가격과 RSI를 함께 표시하는 화면에서 Network의 <code>technical-analysis/chart</code>를 필터링합니다. RSI 기간을 14에서 15로 바꿨을 때 가격 재조회가 발생하지 않는지 확인합니다. 조회 기간과 연결 종목을 각각 바꿔 두 화면이 새 가격 데이터를 공유하는지 확인합니다. 재현용 프로그램과 기대 호출 횟수는 브라우저 테스트에 있습니다.</p>
         </aside>
-        <p class="references"><a href="../../../../1-fe-host/src/_pages/research-canvas/model/canvas-program.ts#L188">블록 색인·변수 초기화·이전 저장본</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasGrid.tsx#L294">캔버스 Renderer</a> <a href="../../../../1-fe-host/tests/e2e/research-canvas-tree.spec.ts#L33">Query 공유 테스트</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>블록 색인·변수 초기화·이전 저장본</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/canvas-program.ts</code><span>188–212행</span></figcaption>
+              <pre tabindex="0"><code>export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata?: Map&lt;string, Partial&lt;Block&gt;&gt;): Snapshot {
+  const statements = canvasStatements(program);
+  const before = canvasStatements(snapshot.program ?? "");
+  const prior = new Map(snapshot.blocks.map(block =&gt; [block.declaration, block]));
+  const ids = new Map&lt;string, string&gt;();
+  const blocks = locations(statements).map(({ declaration, parent, component }, index): Block =&gt; {
+    const previous = prior.get(declaration);
+    const extra = metadata?.get(declaration);
+    const id = previous?.id ?? extra?.id ?? crypto.randomUUID();
+    ids.set(declaration, id);
+    const displayedHeading = heading(statements.get(declaration)!, component);
+    const former = before.get(declaration);
+    const changedHeading = former &amp;&amp; displayedHeading &amp;&amp; displayedHeading !== heading(former, component);
+    const title = extra?.title ?? (changedHeading ? displayedHeading : previous?.title)
+      ?? displayedHeading ?? componentTitles[component] ?? component;
+    const block: Block = {
+      layout: { x: 0, y: index * 10, w: 24, h: 10 }, pinned: false, ...previous, ...extra,
+      id, title: title.slice(0, 200), declaration, parentId: parent ? ids.get(parent) : undefined,
+    };
+    delete block.program;
+    delete block.state;
+    return block;
+  });
+  return { ...snapshot, program: serialize(statements), blocks };
+}</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/canvas-program.ts</code><span>224–274행</span></figcaption>
+              <pre tabindex="0"><code>export function canvasInitialState(snapshot: Snapshot, frozen: boolean): Record&lt;string, unknown&gt; {
+  const state = { ...snapshot.state };
+  const declarations = canvasStatements(snapshot.program ?? "");
+  if (!frozen &amp;&amp; snapshot.ticker &amp;&amp; declarations.has("$ticker")) state.$ticker = snapshot.ticker;
+
+  for (const block of snapshot.blocks) {
+    if (!block.query || block.query.type === "fred") continue;
+    const name = `$${legacyPrefix(block.id)}ticker`;
+    if (!declarations.has(name)) continue;
+    const ticker = block.linked !== false &amp;&amp; snapshot.ticker ? snapshot.ticker : block.query.ticker;
+    if (!frozen || state[name] === undefined) state[name] = ticker;
+  }
+  return state;
+}
+
+export function materializeCanvas(snapshot: Snapshot): Snapshot {
+  if (snapshot.program !== undefined) return snapshot;
+  const statements = new Map&lt;string, string&gt;();
+  const state = { ...snapshot.state };
+  const ordered = [...snapshot.blocks].sort((a, b) =&gt; a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+  const blocks = ordered.map(({ program, state: localState, ...block }) =&gt; {
+    const original = canvasStatements(program ?? "");
+    const prefix = legacyPrefix(block.id);
+    const names = new Map([...original.keys()].map(name =&gt; [name, name.startsWith("$") ? `$${prefix}${name.slice(1)}` : `${prefix}${name}`]));
+    const declaration = names.get("root") ?? `${prefix}root`;
+    for (const [name, value] of original) {
+      let expression = rewriteCanvasReferences(value, names);
+      if (block.query &amp;&amp; componentCall(expression)?.name === "Query") {
+        expression = expression.replace(/^(Query\s*\(\s*)["'](?:technical_analysis_chart|research_canvas_sec|research_canvas_fred|desk_sec|desk_fred)["']/, (_, start: string) =&gt; start + JSON.stringify(legacyToolPrefix + block.id));
+      }
+      statements.set(names.get(name)!, expression);
+    }
+    if (!names.has("root")) {
+      const fallback = [...original].find(([, value]) =&gt; boundaryComponents.has(componentCall(value)?.name ?? ""));
+      statements.set(declaration, fallback
+        ? `Col([${names.get(fallback[0])}])`
+        : 'Col([Text("저장된 블록을 표시할 수 없습니다.")])');
+    }
+    for (const [name, value] of Object.entries(localState ?? {})) {
+      const renamed = names.get(name);
+      if (renamed) state[renamed] = value;
+    }
+    const tickerBinding = names.get("$ticker");
+    if (tickerBinding &amp;&amp; block.query &amp;&amp; block.query.type !== "fred") {
+      state[tickerBinding] = block.linked !== false &amp;&amp; snapshot.ticker ? snapshot.ticker : block.query.ticker;
+    }
+    return { ...block, declaration, parentId: undefined };
+  });
+  statements.set("root", `Col([${blocks.map(block =&gt; block.declaration).join(", ")}])`);
+  return { ...snapshot, program: serialize(statements), state, blocks };
+}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>캔버스 Renderer</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasGrid.tsx</code><span>68–83행</span></figcaption>
+              <pre tabindex="0"><code>export function ResearchCanvasGrid({
+  snapshot, busy, frozen = false, selected = [], onSelect, onPatch, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+}: Props) {
+  const current = useMemo(() =&gt; materializeCanvas(snapshot), [snapshot]);
+  const program = useMemo(() =&gt; renderCanvasProgram(current), [current]);
+  const presentation = useMemo(() =&gt; canvasBlockPresentation(current), [current]);
+  const initialState = useMemo(() =&gt; canvasInitialState(current, frozen), [current, frozen]);
+  const latest = useRef({ current, onData, onQueryData });
+  latest.current = { current, onData, onQueryData };
+  const legacyIds = JSON.stringify(current.blocks.filter(block =&gt; block.query &amp;&amp; isLegacyCanvasBlock(block)).map(block =&gt; block.id).sort());
+  const tools = useMemo(() =&gt; createCanvasTools(
+    () =&gt; latest.current.current,
+    (...args) =&gt; latest.current.onQueryData?.(...args),
+    (...args) =&gt; latest.current.onData?.(...args),
+    frozen,
+  ), [legacyIds, frozen]);</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasGrid.tsx</code><span>294–298행</span></figcaption>
+              <pre tabindex="0"><code>      &lt;fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}&gt;
+        &lt;OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}
+          onStateUpdate={state =&gt; { if (!disabled) onStateUpdate?.(state); }} /&gt;
+      &lt;/fieldset&gt;
+    &lt;/CanvasBoundaryContext.Provider&gt;}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>Query 공유 테스트</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/tests/e2e/research-canvas-tree.spec.ts</code><span>50–68행</span></figcaption>
+              <pre tabindex="0"><code>  const region = page.getByRole("region", { name: "분석 캔버스" });
+  const [settings, parent, price, rsi, destination] = canvas.blocks;
+  const article = (id: string) =&gt; region.locator(`article[data-canvas-block="${id}"]`);
+  const priceFigure = (symbol: string) =&gt; region.getByRole("figure", { name: `${symbol} candlestick chart` });
+  const rsiFigure = (symbol: string, period: number) =&gt; region.getByText(`${symbol} RSI (${period}봉)`, { exact: true });
+
+  await expect(priceFigure("NVDA")).toBeVisible();
+  await expect(rsiFigure("NVDA", 14)).toBeVisible();
+  const runtime = region.locator(".research-canvas-runtime &gt; div &gt; [aria-busy]");
+  await expect(runtime).toHaveAttribute("aria-busy", "false");
+  expect(requests.filter(request =&gt; request === "NVDA:24")).toHaveLength(1);
+
+  await region.getByRole("slider", { name: "RSI 기간" }).press("ArrowRight");
+  await expect(rsiFigure("NVDA", 15)).toBeVisible();
+  await expect(priceFigure("NVDA")).toBeVisible();
+  expect(requests).toEqual(["NVDA:24"]);
+
+  await region.getByRole("slider", { name: "조회 기간" }).press("ArrowRight");
+  await expect.poll(() =&gt; requests.filter(request =&gt; request === "NVDA:25")).toHaveLength(1);</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="editing">
@@ -1013,7 +1747,179 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
             <li>더보기에서 되돌리기를 실행합니다. 한 턴에서 여러 대상 선언이 바뀐 경우 편집 결과가 한 번에 복원되는지 확인합니다. 채팅 기록은 남습니다.</li>
           </ol>
         </aside>
-        <p class="references"><a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/program.py#L122">서버 선택 범위 검증</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/model/incremental-editing.ts#L47">Host 선언 병합</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasGrid.tsx#L152">키보드 이동</a> <a href="../../../../1-fe-host/tests/e2e/research-canvas.spec.ts#L124">선택 수정·되돌리기 테스트</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>서버 선택 범위 검증</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/program.py</code><span>122–143행</span></figcaption>
+              <pre tabindex="0"><code>def scoped_patch(
+    program: str, current: dict[str, str], selected: set[str], protected: set[str]
+) -&gt; dict[str, str]:
+    patch = statements(program)
+    if set(patch) != selected:
+        raise ValueError("선택한 선언만 수정할 수 있습니다.")
+    for name, replacement in patch.items():
+        existing = current[name]
+        existing_tokens = tokens(existing)
+        replacement_tokens = tokens(replacement)
+        if _restricted_calls(existing, existing_tokens) != _restricted_calls(
+            replacement, replacement_tokens
+        ):
+            raise ValueError("기존 조회와 액션을 유지해야 합니다.")
+        if protected - {name}:
+            child_names = "|".join(re.escape(child) for child in protected - {name})
+            references = re.compile(rf"(?&lt;![.\$\w])(?:{child_names})(?!\w|\s*:)")
+            if references.findall(existing_tokens) != references.findall(
+                replacement_tokens
+            ):
+                raise ValueError("기존 블록의 배치를 유지해야 합니다.")
+    return patch</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>1222–1244행</span></figcaption>
+              <pre tabindex="0"><code>            for _ in range(2):
+                response = await active_model.with_structured_output(
+                    GeneratedUI, method="function_calling", strict=False
+                ).ainvoke(messages)
+                proposal = GeneratedUI.model_validate(response).program
+                try:
+                    patch = scoped_patch(proposal, current, selected, protected)
+                    await validate({**current, **patch})
+                except ValueError as error:
+                    messages.append(
+                        HumanMessage(
+                            content=_literal(
+                                {
+                                    "task": "Repair the patch with exactly the selected declaration names. Keep existing named children.",
+                                    "error": str(error),
+                                }
+                            )
+                        )
+                    )
+                    continue
+                emit_patch("\n".join(patch.values()), selected_ids=selected_ids)
+                return
+            raise ValueError("선택한 선언의 수정안을 검증하지 못했습니다.")</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>Host 선언 병합</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/incremental-editing.ts</code><span>47–86행</span></figcaption>
+              <pre tabindex="0"><code>export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, selectedIds: string[]): Snapshot {
+  const before = materializeCanvas(snapshot);
+  const existing = canvasStatements(before.program ?? emptyProgram);
+  const changes = canvasStatements(patch.program);
+  if (!changes.size || changes.size !== split(tokenize(patch.program)).length) {
+    throw new Error("패치에 중복되거나 잘못된 OpenUI 선언이 있습니다.");
+  }
+  const selection = new Set(selectedIds);
+  const allowed = new Map(before.blocks.filter(block =&gt; block.declaration &amp;&amp; selection.has(block.id))
+    .map(block =&gt; [block.declaration!, block.id]));
+  if (patch.selectedIds &amp;&amp; (new Set(patch.selectedIds).size !== patch.selectedIds.length
+      || patch.selectedIds.some(id =&gt; !selection.has(id)))) {
+    throw new Error("요청한 선택 범위와 수정 결과가 일치하지 않습니다.");
+  }
+  for (const name of changes.keys()) {
+    if (selection.size ? !allowed.has(name) : existing.has(name) &amp;&amp; name !== "root") {
+      throw new Error("이 요청의 범위를 벗어난 OpenUI 수정이 감지되었습니다.");
+    }
+  }
+  const root = changes.get("root");
+  if (root &amp;&amp; before.blocks.length) assertAppendedRoot(existing.get("root") ?? emptyProgram, root);
+
+  const program = mergeStatements(before.program ?? emptyProgram, patch.program);
+  const parsed = validateCanvasProgram(program);
+  const merged = canvasStatements(program);
+  for (const [name, expression] of changes) {
+    if (merged.get(name) !== expression) throw new Error("수정 결과에 연결되지 않은 OpenUI 선언이 있습니다.");
+  }
+  const metadata = new Map(patch.blocks?.filter(block =&gt; changes.has(block.statement)).map(({ statement, ...block }) =&gt; [statement, block]));
+  const next = indexCanvasProgram(before, program, metadata);
+  assertPreviousBlocks(before, next);
+  if (selection.size &amp;&amp; next.blocks.length !== before.blocks.length) {
+    throw new Error("선택 블록 편집 중에 블록이 추가되었습니다.");
+  }
+
+  return researchCanvasSnapshot.parse({
+    ...next,
+    ticker: before.ticker || (typeof parsed.stateDeclarations.$ticker === "string" ? parsed.stateDeclarations.$ticker : ""),
+  });
+}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>키보드 이동</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasGrid.tsx</code><span>152–168행</span></figcaption>
+              <pre tabindex="0"><code>  function keyboardMove(event: ReactKeyboardEvent&lt;HTMLButtonElement&gt;, block: Block) {
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    const siblings = current.blocks.filter(item =&gt; item.parentId === block.parentId);
+    const index = siblings.findIndex(item =&gt; item.id === block.id);
+    const previous = siblings[index - 1];
+    const next = siblings[index + 1];
+    if (event.key === "ArrowUp" &amp;&amp; previous) onMove?.(block.id, previous.id, "before");
+    if (event.key === "ArrowDown" &amp;&amp; next) onMove?.(block.id, next.id, "after");
+    if (event.key === "ArrowLeft" &amp;&amp; block.parentId) onMove?.(block.id, block.parentId, "after");
+    if (event.key === "ArrowRight" &amp;&amp; previous &amp;&amp; canNestCanvasBlock(current, previous.id)) onMove?.(block.id, previous.id, "inside");
+    requestAnimationFrame(() =&gt; {
+      for (const handle of root.current?.querySelectorAll&lt;HTMLButtonElement&gt;(".research-canvas-drag") ?? []) {
+        if (handle.closest("article")?.dataset.canvasBlock === block.id) handle.focus();
+      }
+    });
+  }</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>선택 수정·되돌리기 테스트</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/tests/e2e/research-canvas.spec.ts</code><span>146–152행</span></figcaption>
+              <pre tabindex="0"><code>  const pin = page.getByRole("article").filter({ has: first }).getByRole("button", { name: "고정", exact: true });
+  await first.hover();
+  await pin.click();
+  await first.click();
+  await second.click({ modifiers: ["Shift"] });
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/tests/e2e/research-canvas.spec.ts</code><span>174–205행</span></figcaption>
+              <pre tabindex="0"><code>  await composer.fill(editQuestion);
+  await send.click();
+  try {
+    const pending = page.getByText("실행을 준비하고 있습니다…");
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveClass(/toggle-label--shimmer/);
+    await expect(chat.getByRole("button", { name: "취소", exact: true })).toBeEnabled();
+    await expect(first).toBeDisabled();
+    await expect(actions).toBeDisabled();
+    await expect(saved).toBeDisabled();
+    await expect(ticker).toBeDisabled();
+    await expect(edited).toHaveCount(0);
+    await expect.poll(() =&gt; fixture.runs.length).toBe(3);
+    const submitted = fixture.runs[2].input;
+    expect(submitted.question).toBe(editQuestion);
+    expect(submitted.contextMode).toBe("auto");
+    expect(submitted.selectedIds).toEqual(asked.selectedIds);
+    expect(submitted.canvas).toEqual(asked.canvas);
+  } finally {
+    fixture.finishEdit();
+  }
+
+  await expect(edited).toHaveCount(2);
+  await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText([...titles, ...titles]);
+  await expect(page.getByRole("button", { name: "고정 해제", exact: true })).toBeVisible();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "되돌리기", exact: true }).click();
+  await expect(edited).toHaveCount(0);
+  await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
+  await actions.click();
+  await page.getByRole("menuitem", { name: "다시 실행", exact: true }).click();
+  await expect(edited).toHaveCount(2);</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="concurrency">
@@ -1062,7 +1968,176 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
             <li>탭 경합은 별도 브라우저 프로필에서 재현합니다. 같은 저장본을 두 탭에서 편집한 뒤 새로고침하면 어느 저장본이 남았는지 확인할 수 있습니다.</li>
           </ol>
         </aside>
-        <p class="references"><a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx#L199">편집·저장 보호</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx#L356">패치 반영과 취소</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/model/storage.ts">브라우저 저장</a> <a href="../../../stock/tech-shared/3-langgraph-fast/fastapi-runtime.md">서버 실행 정책</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>편집·저장 보호</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>202–230행</span></figcaption>
+              <pre tabindex="0"><code>  function apply(snapshot: Snapshot, baseline: Snapshot) {
+    const current = canvasRef.current;
+    if (!current) return;
+    past.current = [...past.current.slice(-49), baseline];
+    future.current = [];
+    persist({ ...current, ...snapshot });
+  }
+
+  function edit(change: (current: ResearchCanvas) =&gt; Snapshot) {
+    const current = canvasRef.current;
+    if (execution.current || !current) return;
+    const baseline = snapshotResearchCanvas(current);
+    try {
+      const result = change(current);
+      if (JSON.stringify(result) !== JSON.stringify(baseline)) apply(result, baseline);
+    } catch (failure) { setError(errorMessage(failure)); }
+  }
+
+  function moveHistory(reverse: boolean) {
+    const current = canvasRef.current;
+    if (execution.current || !current) return;
+    const source = reverse ? past : future;
+    const destination = reverse ? future : past;
+    const next = source.current.pop();
+    if (!next) return;
+    destination.current.push(snapshotResearchCanvas(current));
+    setSelected([]);
+    persist({ ...current, ...next });
+  }</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>256–274행</span></figcaption>
+              <pre tabindex="0"><code>  function patch(id: string, change: Partial&lt;Block&gt;, history = false) {
+    const current = canvasRef.current;
+    if (!current || execution.current) return;
+    const entry = current.blocks.find(block =&gt; block.id === id);
+    if (!entry || Object.entries(change).every(([key, value]) =&gt; JSON.stringify(entry[key as keyof Block]) === JSON.stringify(value))) return;
+    const blocks = current.blocks.map(block =&gt; block.id === id ? { ...block, ...change } : block);
+    if (history) apply({ ...snapshotResearchCanvas(current), blocks }, snapshotResearchCanvas(current));
+    else persist({ ...current, blocks });
+  }
+
+  function recordCanvasState(state: Record&lt;string, unknown&gt;) {
+    const current = canvasRef.current;
+    if (!current || execution.current) return;
+    const materialized = materializeCanvas(snapshotResearchCanvas(current));
+    const isTicker = bindingValue(state.$ticker);
+    const ticker = typeof isTicker === "string" &amp;&amp; /^[A-Z0-9.^=-]{1,24}$/.test(isTicker) ? isTicker : current.ticker;
+    if (ticker === current.ticker &amp;&amp; JSON.stringify(materialized.state) === JSON.stringify(state)) return;
+    persist({ ...current, ...materialized, state, ticker });
+  }</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>패치 반영과 취소</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>359–387행</span></figcaption>
+              <pre tabindex="0"><code>        onPatch: patchEvent =&gt; {
+          if (active.controller.signal.aborted) return;
+          const targets = patchEvent.selectedIds ?? [];
+          if (targets.some(id =&gt; !blockIds.includes(id)) || (staged &amp;&amp; (
+            targets.length !== (editTargets?.length ?? 0) || targets.some(id =&gt; !editTargets?.includes(id))
+          ))) throw new Error("요청한 선택 범위와 수정 결과가 일치하지 않습니다.");
+          staged = mergeCanvasPatch(staged ?? before, patchEvent, targets);
+          if (targets.length) {
+            editTargets = targets;
+            const declarations = canvasStatements(patchEvent.program);
+            before.blocks.forEach(block =&gt; { if (block.declaration &amp;&amp; declarations.has(block.declaration)) changed.add(block.id); });
+          } else {
+            active.preview = { baseline, snapshot: staged };
+            setProgress(staged);
+          }
+        },
+      });
+      if (active.controller.signal.aborted || !canvasRef.current) return;
+      const answerProgram = result.answerProgram;
+      if (answerProgram) indexInlineProgram(answerProgram);
+      if (staged) {
+        if (editTargets?.some(id =&gt; !changed.has(id))) throw new Error("편집 대상 블록 전체의 수정 결과를 받지 못했습니다.");
+        apply(staged, baseline);
+      }
+
+      updateTurn(turnId, {
+        status: "complete", answerProgram, activities: active.activities,
+        answer: result.answer || (editTargets ? "선택한 블록을 수정했습니다." : staged ? "캔버스에 분석 블록을 추가했습니다." : "답변이 비어 있습니다."),
+      });</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>403–414행</span></figcaption>
+              <pre tabindex="0"><code>  function cancel() {
+    const active = execution.current;
+    if (!active) return;
+    execution.current = null;
+    active.controller.abort();
+    if (active.preview) apply(active.preview.snapshot, active.preview.baseline);
+    if (active.thread &amp;&amp; active.run) void active.client.runs.cancel(active.thread, active.run).catch(() =&gt; {});
+    setProgress(undefined);
+    setBusy(false);
+    updateTurn(active.turnId, { status: "cancelled", activities: active.activities });
+    setActivity(undefined);
+  }</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>브라우저 저장</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/storage.ts</code><span>4–33행</span></figcaption>
+              <pre tabindex="0"><code>const canvasesKey = "research-canvas-v1";
+const ownersKey = "research-canvas-owners-v1";
+const legacyCanvasesKey = "analysis-desk-v1";
+const legacyOwnersKey = "analysis-desk-owners-v1";
+
+export function readCanvases(): ResearchCanvas[] {
+  try {
+    const entries: unknown = JSON.parse(localStorage.getItem(canvasesKey) ?? localStorage.getItem(legacyCanvasesKey) ?? "[]");
+    if (!Array.isArray(entries)) return [];
+    return entries.flatMap(entry =&gt; {
+      const canvas = researchCanvasDocument.safeParse(entry);
+      return canvas.success ? [canvas.data] : [];
+    });
+  } catch { return []; }
+}
+
+export function writeCanvases(canvases: ResearchCanvas[]) {
+  localStorage.setItem(canvasesKey, JSON.stringify(canvases));
+}
+
+export function readOwners(): Owned[] {
+  try {
+    const items: unknown = JSON.parse(localStorage.getItem(ownersKey) ?? localStorage.getItem(legacyOwnersKey) ?? "[]");
+    return Array.isArray(items) ? items.filter(owner =&gt; owner &amp;&amp; typeof owner.id === "string" &amp;&amp; typeof owner.ownerToken === "string") : [];
+  } catch { return []; }
+}
+
+export function writeOwners(owners: Owned[]) {
+  localStorage.setItem(ownersKey, JSON.stringify(owners));
+}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>서버 실행 정책</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/tech-shared/3-langgraph-fast/fastapi-runtime.md</code><span>9–17행</span></figcaption>
+              <pre tabindex="0"><code>## LG-OSS-002: Task와 streaming
+
+`LANGGRAPH_RUNTIME_MODE=memory`의 단일 프로세스 `RunManager`가 background Task, 전역 semaphore, thread별 잠금을 소유한다. `LANGGRAPH_MAX_ACTIVE=10`, `LANGGRAPH_MAX_QUEUED=10`이 기본이다. 같은 thread는 enqueue로 직렬화하며 reject는409다. 용량 초과는429 및 Retry-After다. 다른 multitask 전략·rollback 취소·resume command는422로 명시한다. 이 memory 실행 소유권 모드는 다중 worker를 지원하지 않는다. 다중 worker는 아래 PostgreSQL 모드를 명시적으로 사용한다.
+
+`/runs/stream`은 실제 graph.astream의 values/updates/messages/custom 등 요청 mode를 전달한다. messages는 SDK용 messages-tuple로 직렬화하며 stream_subgraphs 요청 시 namespace를 event 이름에 보존한다. metadata.run_id가 먼저 오고 실패는 error event와 error run 상태, 종료는 end다. AIMessage/ToolMessage는 JSON 구조와 tool call ID·이름·상태를 보존한다. Canvas custom payload는 변형하지 않는다. 두 TA graph의 inline presentation과 별도 Canvas 동작은 유지한다.
+
+subscriber 연결이 끊겨도 background 실행·저장은 계속한다. 명시적 cancel은 실제 Task 취소를 기다리고 interrupted로 종료하며 rollback은 하지 않는다. 동기 외부 작업 자체가 이미 시작되었다면 그 부작용까지 취소한다고 보장하지 않는다. wait/join은 shield로 실행 수명과 HTTP 수명을 분리한다.
+
+memory 모드 stream 버퍼는 run당 기본8MiB/256events로 제한한다(`LANGGRAPH_STREAM_BUFFER_BYTES`). 단일 큰 event는 유지한다. 느린 subscriber가 버퍼를 놓치면 gap error로 최신 state 조회를 안내한다. 종료60초 후 버퍼를 해제하므로 전체 token replay는 보장하지 않는다. 완료 run은 저장된 최종 결과/state로 복구한다.</code></pre>
+            </figure>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/tech-shared/3-langgraph-fast/fastapi-runtime.md</code><span>74–80행</span></figcaption>
+              <pre tabindex="0"><code>### 취소와 불명확한 외부 효과
+
+PostgreSQL 실행 모드는 run 생성 요청의 `on_disconnect`가 `continue` 이외의 값이면 HTTP 422를 반환한다. 현재 Research Canvas Host는 `on_disconnect: "cancel"`을 보내므로 브라우저 실행에는 기본 `memory` 모드를 사용한다. 버튼을 통한 취소는 명시적 run 취소 API를 사용한다. [Research Canvas 실행과 장애 진단](../../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#operations)
+
+어느 worker에서든 cancel 의도를 DB에 commit한다. 미실행 작업은 원자적으로 interrupted, 실행 중이면 owner가 polling으로 실제 Task를 취소한다. wait 요청은 제한된 종료 대기를 하며 아직 진행 중이면202/Retry-After와 pending/running을 반환한다. cancel-first success-later는 성공과 결과 게시를 차단하고, 이미 성공한 뒤 cancel은 no-op이다. 실패·중단은 기존 thread.values projection을 덮지 않고 마지막 유효 checkpoint는 읽을 수 있다.
+
+외부 쓰기 가능/unknown graph가 실패·중단·lease 만료되면 thread를 review 필요로 막는다. 기본 read-only allowlist 밖의 새 graph도 보수적으로 분류한다. 명시적 `POST /threads/{id}/runtime/review` body acknowledge=true/reason(1..500자)로 확인하기 전 후속 queued 실행을 보류한다. 외부 비용·쓰기를 rollback하거나 exactly-once 외부 효과를 보장하지 않는다.</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="inline">
@@ -1119,7 +2194,138 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
           <h3>실습 · 채팅에서 먼저 확인하고 복사하기</h3>
           <p>왼쪽 블록 하나를 고른 뒤 “오른쪽 채팅에만 최근 수치 표를 보여줘”를 보냅니다. 우측에 표가 생기고 왼쪽 블록 수가 그대로인지 확인합니다. 우측 표의 ‘캔버스에 추가’를 누른 뒤 배치와 상태를 확인합니다. 가져온 뒤 채팅과 캔버스의 조작은 각 Renderer에서 실행됩니다.</p>
         </aside>
-        <p class="references"><a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L1943">인라인 답변 분기</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasInlineAnswer.tsx#L21">인라인 Renderer</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/model/incremental-editing.ts#L107">의존 선언 복사와 충돌 처리</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>인라인 답변 분기</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>1721–1741행</span></figcaption>
+              <pre tabindex="0"><code>        answer = plan.answer
+        answer_program = None
+        if answer_only:
+            targets = reference_ids or list(dict.fromkeys(plan.context_ids))
+            if not targets and len(context) == 1:
+                targets = list(context)
+            answer = await answer_from_canvas(targets)
+            if plan.inline and plan.panels:
+                inline_parts: dict[str, str] = {}
+                await generate_panels(inline_parts, emit=False)
+                answer_program = render(inline_parts)
+            elif selected_ids and not request.quote:
+                answer_program = (
+                    'root = Col([explanation],3)\nexplanation = Card([Title("선택 블록 해설"),Markdown('
+                    + _literal(answer)
+                    + ")])"
+                )
+                await validate(statements(answer_program))
+        elif can_edit:
+            await edit_selected(edit_ids)
+            answer = answer or "선택한 블록을 수정했습니다."</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py</code><span>1805–1811행</span></figcaption>
+              <pre tabindex="0"><code>        if answer:
+            answer_event = {"type": "answer", "message": answer}
+            if answer_program:
+                answer_event["program"] = answer_program
+            writer(answer_event)
+        writer({"type": "done"})
+        return _turn_result(patches, answer, answer_program)</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>인라인 Renderer</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasInlineAnswer.tsx</code><span>21–45행</span></figcaption>
+              <pre tabindex="0"><code>  const inline = useMemo(() =&gt; {
+    try { return indexInlineProgram(program); }
+    catch { return undefined; }
+  }, [program]);
+  const source = useMemo(() =&gt; inline ? renderCanvasProgram(inline) : "", [inline]);
+  const tools = useMemo(() =&gt; inline ? createCanvasTools(() =&gt; inline) : undefined, [inline]);
+  const needsText = useMemo(() =&gt; answer &amp;&amp; (!inline || !inlineProgramIncludesAnswer(program, answer)), [answer, inline, program]);
+  const prose = needsText &amp;&amp; &lt;p className="research-canvas-chat-answer"&gt;&lt;span className="sr-only"&gt;답변 &lt;/span&gt;{answer}&lt;/p&gt;;
+  const currentState = useRef(state);
+  currentState.current = state;
+
+  if (!inline) return &lt;&gt;{prose}&lt;p role="alert"&gt;답변의 OpenUI 블록을 표시할 수 없습니다.&lt;/p&gt;&lt;/&gt;;
+  return &lt;div className="research-canvas-inline-answer"&gt;
+    {prose}
+    {inline.blocks.length &gt; 0 &amp;&amp; &lt;p className="research-canvas-source"&gt;추가 위치 · {destination ?? "캔버스 최상위"}&lt;/p&gt;}
+    &lt;CanvasBoundaryContext.Provider value={(id, title, children) =&gt; &lt;section className="iui-canvas-item" aria-label={title}&gt;
+      &lt;Button className="mb-2" type="button" variant="outline" size="xs" disabled={busy}
+        onClick={() =&gt; onPin(inline, id, currentState.current)}&gt;캔버스에 추가&lt;/Button&gt;
+      {children}
+    &lt;/section&gt;}&gt;
+      &lt;OutputView program={source} tools={tools} initialState={state} busy={busy} onMessage={onMessage}
+        onStateUpdate={value =&gt; { currentState.current = value; onState(value); }} /&gt;
+    &lt;/CanvasBoundaryContext.Provider&gt;
+  &lt;/div&gt;;
+}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>의존 선언 복사와 충돌 처리</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/incremental-editing.ts</code><span>107–162행</span></figcaption>
+              <pre tabindex="0"><code>export function pinInlineBlock(snapshot: Snapshot, inline: Snapshot, id: string, state: Snapshot["state"], parentId?: string): Snapshot {
+  const before = materializeCanvas(snapshot);
+  const selected = inline.blocks.find(block =&gt; block.id === id);
+  if (!selected?.declaration) throw new Error("추가할 블록을 찾을 수 없습니다.");
+  const base = before.program ?? emptyProgram;
+  const existing = canvasStatements(base);
+  const imported = extractBlockProgram(inline, id);
+  const dependencies = canvasStatements(imported);
+  dependencies.delete("root");
+
+  const defaults = validateCanvasProgram(base).stateDeclarations;
+  const inlineDefaults = validateCanvasProgram(imported).stateDeclarations;
+  const bindings = new Set(["$ticker", "$period"]);
+  const reused = new Set([...bindings].filter(name =&gt; Object.hasOwn(defaults, name)
+    &amp;&amp; Object.hasOwn(inlineDefaults, name) &amp;&amp; typeof defaults[name] === typeof inlineDefaults[name]));
+  const occupied = new Set([...existing.keys(), ...dependencies.keys()]);
+  const names = new Map&lt;string, string&gt;();
+  for (const name of dependencies.keys()) {
+    if (!existing.has(name) || reused.has(name)) continue;
+    let suffix = 2;
+    while (occupied.has(`${name}_${suffix}`)) suffix++;
+    const fresh = `${name}_${suffix}`;
+    occupied.add(fresh);
+    names.set(name, fresh);
+  }
+  for (const [name, expression] of dependencies) {
+    if (reused.has(name)) continue;
+    if (!/^Query\s*\(/.test(expression) || !names.has(name)) continue;
+    // A Query can be reused only when its fully rewritten arguments are identical.
+    const rewritten = parseExpression(tokenize(rewriteCanvasReferences(expression, names)));
+    const current = parseExpression(tokenize(existing.get(name)!));
+    if (JSON.stringify(rewritten) === JSON.stringify(current)) {
+      names.delete(name);
+      reused.add(name);
+    }
+  }
+  const importedSource = [...dependencies].filter(([name]) =&gt; !reused.has(name))
+    .map(([name, expression]) =&gt; `${names.get(name) ?? name} = ${rewriteCanvasReferences(expression, names)}`);
+  const source = [base, ...importedSource].join("\n");
+  const parent = before.blocks.find(block =&gt; block.id === parentId);
+  const program = appendCanvasReferences(source, parent?.declaration, [names.get(selected.declaration) ?? selected.declaration]);
+  validateCanvasProgram(program);
+
+  const combinedState = { ...before.state };
+  for (const [name, value] of Object.entries(state ?? {})) {
+    if (dependencies.has(name) &amp;&amp; !reused.has(name)) combinedState[names.get(name) ?? name] = value;
+  }
+  const result = researchCanvasSnapshot.parse({
+    ...indexCanvasProgram(before, program),
+    state: combinedState,
+    ticker: before.ticker || (typeof inlineDefaults.$ticker === "string" ? inlineDefaults.$ticker : ""),
+  });
+  assertPreviousBlocks(before, result);
+  if (result.blocks.length &lt;= before.blocks.length) throw new Error("블록을 추가할 수 없습니다.");
+  return result;
+}</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="ssot">
@@ -1178,7 +2384,156 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
           <h3>실습 · 작업본과 발행본 비교하기</h3>
           <p>실습용 캔버스의 조회가 끝난 뒤 공유본을 하나 발행합니다. 발행 페이지에서 같은 배치와 표시값을 확인하고, 작업본에서 종목을 변경합니다. 공유 페이지를 다시 열어 발행 시점 값이 유지되는지 보고, ‘내 캔버스로 가져오기’로 독립 사본을 만든 뒤 실습용 발행을 철회합니다.</p>
         </aside>
-        <p class="references"><a href="../../../../1-fe-host/src/_pages/research-canvas/model/research-canvas.ts">문서 저장 스키마</a> <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">공유 카탈로그</a> <a href="../../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx#L422">공유 가져오기·발행</a> <a href="../../../stock/research-canvas/INDEX.md#공유-api와-저장소">공유 API와 저장소</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>문서 저장 스키마</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/research-canvas.ts</code><span>6–15행</span></figcaption>
+              <pre tabindex="0"><code>export const researchCanvasDocument = researchCanvasSnapshot.safeExtend({
+  id: z.string(), title: z.string(), threadId: z.string().optional(),
+  conversation: z.array(z.object({
+    id: z.string().optional(), question: z.string(), answer: z.string().optional(),
+    answerProgram: researchCanvasProgram.optional(), answerState: z.record(z.string(), z.unknown()).optional(),
+    selectedBlocks: z.array(z.object({ id: z.string(), title: z.string() })).max(8).optional(),
+    status: z.enum(["pending", "complete", "failed", "cancelled"]).optional(),
+    error: z.string().optional(), activities: z.array(canvasActivityEvent).optional(),
+  })),
+});</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/model/research-canvas.ts</code><span>22–28행</span></figcaption>
+              <pre tabindex="0"><code>export function createResearchCanvas(snapshot?: Snapshot, title = "새 캔버스"): ResearchCanvas {
+  return { ticker: "", blocks: [], ...snapshot, id: crypto.randomUUID(), title, conversation: [] };
+}
+
+export function snapshotResearchCanvas(canvas: ResearchCanvas): Snapshot {
+  return { ticker: canvas.ticker, blocks: canvas.blocks, program: canvas.program, state: canvas.state, queryData: canvas.queryData };
+}</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/shared/lib/research-canvas-snapshot.ts</code><span>28–41행</span></figcaption>
+              <pre tabindex="0"><code>const researchCanvasBlock = researchCanvasBlockDraft.omit({ program: true }).extend({
+  program: researchCanvasBlockDraft.shape.program.optional(),
+  layout: dimensions, pinned: z.boolean(), linked: z.boolean().optional(), fetchedAt: z.string().optional(), data: z.unknown().optional(),
+  state: z.record(z.string(), z.unknown()).optional(),
+  declaration: researchCanvasStatement.optional(), parentId: z.string().min(1).max(100).optional(),
+});
+export const researchCanvasSnapshot = z.object({
+  ticker: z.string().max(24), blocks: z.array(researchCanvasBlock).max(MAX_RESEARCH_CANVAS_BLOCKS)
+    .refine(blocks =&gt; new Set(blocks.map(block =&gt; block.id)).size === blocks.length),
+  program: researchCanvasProgram.optional(), state: z.record(z.string(), z.unknown()).optional(),
+  queryData: z.record(z.string(), z.unknown()).optional(),
+}).refine(snapshot =&gt; snapshot.program !== undefined || snapshot.blocks.every(block =&gt; block.program !== undefined), {
+  message: "Legacy blocks must supply their OpenUI program",
+});</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>공유 카탈로그</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/shared/ui/intelligent-ui/library.ts</code><span>51–64행</span></figcaption>
+              <pre tabindex="0"><code>export const library = createLibrary({
+  root: "Col",
+  components: [
+    Col, Row, Box, Grid, Card, Carousel, Popover, Divider, Spacer, CanvasItem,
+    Title, Text, Caption, Label, Badge, Link, List, ListItem, Markdown, Quote, Code, MathBlock,
+    Button, IconButton, Pressable, Input, TextArea, Select, SegmentedControl, Slider, Checkbox, RadioGroup, DatePicker, Timer, Form,
+    SearchImage, Image, Icon, Table, Chart, FinancialSeriesChart, FinancialChart, FinancialChartPlot, FinancialChartSummary, FinancialChartMetadata, IndicatorControls, QueryPanel, MapView, MapMarker, YouTube,
+    Disclosure, RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, SymbolSearch, ResearchCanvasData, ResearchCanvasRsi, LegacyDeskData,
+    Flashcard, Celebration,
+    ...svgComponents, HtmlView,
+  ],
+  functions,
+  actions,
+  componentGroups: [</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/shared/ui/intelligent-ui/library.ts</code><span>82–94행</span></figcaption>
+              <pre tabindex="0"><code>    { name: "Media and data", components: ["SearchImage", "Image", "Icon", "Table", "Chart", "FinancialSeriesChart", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls", "QueryPanel", "Map", "MapMarker", "YouTube"], notes: [
+      '- FinancialSeriesChart(config) renders supplied time series without a market-data request: series[].type is candlestick, line, area, baseline or histogram. Candlestick needs OHLC; other types only need time/value and can show indicators without price bars. Compose multiple series; priceScaleId left/right gives independent scales, not a sixth series type. Attach markers and priceLines to each series. Use actual supplied values, units, events and thresholds; never invent market data or buy/sell signals. Keep trusted TA snapshots in FinancialChart/FinancialChartPlot rather than copying large arrays into DSL.',
+      '- FinancialChart consumes one trusted snapshot. Fetch it with data = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, indicators: "SMA,RSI,MACD"}, {bars: [], status: "loading"}). The Host runs this allowlisted read tool without an LLM round trip.',
+      '- For v2 multi-instance indicators use catalog = Query("technical_analysis_catalog", {}, null), IndicatorControls($chart_instances, catalog), and chart = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: "loading"}). Use catalog metadata, never invented parameter names or numeric arrays.',
+      '- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.',
+      '- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.',
+    ] },
+    { name: "Research Canvas", components: ["Disclosure", "RadarChart", "WaterfallChart", "SankeyDiagram", "Heatmap", "Treemap", "SymbolSearch", "ResearchCanvasData", "ResearchCanvasRsi"], notes: [
+      '- Use ResearchCanvasData("sec", result) or ResearchCanvasData("fred", result) with verified connector observations from Query("research_canvas_sec", ...) or Query("research_canvas_fred", ...). Preserve source, as-of date and units.',
+      "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
+      "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
+      "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available.",
+    ] },</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>공유 가져오기·발행</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>425–434행</span></figcaption>
+              <pre tabindex="0"><code>  async function importPublished(item: Published) {
+    const snapshot = { ...item.snapshot, queryData: undefined, blocks: item.snapshot.blocks.map(({ data: _data, ...block }) =&gt; {
+      void _data;
+      return block;
+    }) };
+    const next = createResearchCanvas(snapshot, item.title);
+    next.threadId = await createThread(researchCanvasClient());
+    persist(next);
+    openCanvas(next);
+  }</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx</code><span>443–475행</span></figcaption>
+              <pre tabindex="0"><code>  const publication = useMemo(() =&gt; {
+    if (!materialized?.program) return undefined;
+    const state = canvasInitialState(materialized, false);
+    const queryData = currentCanvasQueryResults(materialized.program, state, nativeData, queryFunctions);
+    return queryData &amp;&amp; { state, queryData };
+  }, [materialized, nativeData]);
+  const allReady = !!materialized?.blocks.length &amp;&amp; queriesReady &amp;&amp; !!publication;
+
+  async function publish(event: FormEvent) {
+    event.preventDefault();
+    if (!canvas || !materialized || !publication || busy || sharing || !allReady) return;
+    setSharing(true);
+    setError("");
+    try {
+      const snapshot = { ...materialized, ...publication, blocks: materialized.blocks.map(block =&gt; {
+        const active = blockQueryContext(block, materialized, publication.state, publication.queryData, queryFunctions);
+        const data = active ? publication.queryData[active.key] : undefined;
+        const meta = data &amp;&amp; typeof data === "object" ? data as { source?: string; sourceUrl?: string; source_url?: string; asOf?: string; as_of?: string } : {};
+        return {
+          ...block, data: undefined, fetchedAt: data ? new Date().toISOString() : undefined,
+          source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? meta.source_url ?? block.sourceUrl,
+          asOf: meta.asOf ?? meta.as_of ?? block.asOf,
+          query: active?.query ?? block.query,
+        };
+      }) };
+      const response = await publishShare(shareTitle.trim(), shareTopic.trim(), listed, snapshot);
+      const owner = { title: shareTitle.trim(), topic: shareTopic.trim(), listed, imports: 0, updatedAt: new Date().toISOString(), ...response };
+      saveOwners([...owners, owner]);
+      setShareLink(new URL(withBase(`/research-canvas?share=${encodeURIComponent(owner.id)}`), window.location.origin).href);
+      setShareForm(false);
+    } catch (failure) { setError(errorMessage(failure)); }
+    finally { setSharing(false); }
+  }</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>공유 API와 저장소</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/research-canvas/INDEX.md</code><span>53–63행</span></figcaption>
+              <pre tabindex="0"><code>발행 시점의 구성·배치·표시값을 복사해 공개 ID를 발급한다. 공개 화면을 볼 때는 원본 스레드 접근이 필요하지 않다. 목록 공개만 끄면 기존 링크는 유지된다. 전체 공유를 중단하면 해당 발행본만 삭제하고 이미 복사해 간 리서치 캔버스는 독립적으로 사용할 수 있다.
+
+## 공유 API와 저장소
+
+- `POST /api/research-canvas/shares`는 제목·주제·목록 공개 여부·스냅샷을 받고 공개 ID와 관리 키를 반환한다. 서버에는 관리 키의 SHA-256 해시만 저장한다.
+- `GET /api/research-canvas/shares`는 공개 항목의 제목 검색, 주제·데이터 종류 필터, 최신순·가져오기순을 지원한다. 상세 조회는 `GET /api/research-canvas/shares/{id}`다.
+- `POST /api/research-canvas/shares/{id}/import`는 사본에 사용할 데이터를 반환하고 가져오기 횟수를 증가시킨다.
+- `PATCH` 및 `DELETE /api/research-canvas/shares/{id}`는 발행자 관리 키를 Bearer 헤더로 요구한다. 발행 브라우저의 데이터를 삭제하면 관리 키도 사라진다.
+- Host Node 런타임의 SQLite에 발행본을 보관한다. 기본 경로는 Host 작업 디렉터리의 `.data/research-canvas-shares.sqlite`다. 배포 시 `RESEARCH_CANVAS_SHARES_DB`를 쓰기 가능한 영구 볼륨 경로로 설정한다. 이 구성은 단일 저장소를 사용하는 Host 인스턴스 기준이다.
+
+기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
 
       <section id="operations">
@@ -1208,7 +2563,176 @@ pnpm -C 1-fe-host exec vitest run src/_pages/research-canvas/model/incremental-e
   ../node_modules/.bin/bru run 28-research-canvas --env local \
     --env-var baseUrl=http://127.0.0.1:2981 --env-var uiBaseUrl=http://127.0.0.1:2983
 )</code></pre>
-        <p class="references"><a href="../../../human-docs/시작가이드.md">시작 가이드</a> <a href="../../../stock/tech-shared/workspace.md">포트·서비스 계약</a> <a href="../../../../3-langgraph-fast/bruno-api-tests/28-research-canvas">Bruno 요청 모음</a> <a href="../../../../3-langgraph-fast/src/server/postgres_run_manager.py#L218">PostgreSQL 실행 옵션 검사</a> <a href="../../../stock/research-canvas/INDEX.md#검증">현재 검증 기록</a></p>
+        <div class="source-references" role="group" aria-label="참조 원문">
+          <details class="source-reference">
+            <summary>시작 가이드</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/human-docs/시작가이드.md</code><span>67–75행</span></figcaption>
+              <pre tabindex="0"><code>## 시작하기: application 시작하기
+
+
+- BFF (`2-bff-apps`) — `pnpm dev` — `2980` — SEC API·Remote 제공
+- 프로젝트 FastAPI (`3-langgraph-fast`) — `pnpm dev` — `2981` — 프런트에서 사용하는 API 서버
+- LangGraph 개발 서버 (`3-langgraph-fast`) — `pnpm dev:langgraph` — `2982` — 그래프 개발·Studio 연결
+- 프런트 Host (`1-fe-host`) — `pnpm dev` — `2983` — Next.js 화면·API 프록시
+- Template Remote (`2-bff-apps/remotes/template`) — `pnpm dev` — `2984` — Template 화면
+- Todo Remote (`2-bff-apps/remotes/todo`) — `pnpm dev` — `2985` — Todo 화면</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>포트·서비스 계약</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/tech-shared/workspace.md</code><span>50–79행</span></figcaption>
+              <pre tabindex="0"><code>## DEV-START-001: App restart before development startup
+
+Root `pnpm dev` invokes the three application packages through Turbo using their
+existing `dev` scripts. Individual commands are `dev:fe-host`, `dev:bff-apps`, and
+`dev:langgraph-fast-api`. Development mode does not require a production build.
+Infrastructure and remote Vite packages are outside this command's scope.
+The root does not expose `start` commands; package-level production `start`
+scripts remain available and require their normal prerequisites.
+`scripts/dev.mjs` is not invoked; existing port listeners are not automatically stopped.
+
+
+Python packages use `uv`. Run `uv sync` in `3-langgraph-fast` or `infra/2-codex-oauth-proxy` when installing their Python dependencies.
+
+## Configured application endpoints and infrastructure defaults
+
+| Service | Endpoint |
+| --- | --- |
+| Frontend host | `http://127.0.0.1:2983` |
+| BFF and remote provider | `http://127.0.0.1:2980` |
+| template remote dev server | `http://127.0.0.1:2984` |
+| todo remote dev server | `http://127.0.0.1:2985` |
+| FastAPI/LangGraph | `http://127.0.0.1:2981` |
+| LangGraph development runtime | `http://127.0.0.1:2982` |
+| OAuth proxy | `http://127.0.0.1:2890` (Compose 기본, 컨테이너 내부18741) |
+| Neo4j Browser/Bolt | `http://localhost:7474`, `localhost:7687` |
+| PostgreSQL | `localhost:55432` by default |
+| Loki | `http://localhost:3100` |
+| Prometheus | `http://localhost:9090` |
+| cAdvisor | `http://localhost:8080` |
+| Grafana | `http://localhost:3001` |</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>Bruno 요청 모음</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/bruno-api-tests/28-research-canvas/06-thread.bru</code><span>1–21행</span></figcaption>
+              <pre tabindex="0"><code>meta {
+  name: RESEARCH-CANVAS-API-001 thread
+  type: http
+  seq: 6
+}
+post {
+  url: {{baseUrl}}/threads
+  body: json
+  auth: none
+}
+body:json {
+  {"metadata":{"graph_id":"research_canvas_agent","source":"research-canvas-api-validation"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("thread", function() {
+    bru.setVar("researchCanvasThread", res.getBody().thread_id);
+  });
+}</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/bruno-api-tests/28-research-canvas/07-generate.bru</code><span>1–16행</span></figcaption>
+              <pre tabindex="0"><code>meta {
+  name: Build a single NVIDIA introduction canvas
+  type: http
+  seq: 7
+}
+post {
+  url: {{baseUrl}}/threads/{{researchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"research_canvas_agent","input":{"question":"NVDA에 대해서 소개하는 캔버스 만들어주세요."},"stream_mode":["custom"]}
+}
+assert {
+  res.status: eq 200
+}</code></pre>
+            </figure>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/bruno-api-tests/28-research-canvas/13-canonical-run-legacy-thread.bru</code><span>1–24행</span></figcaption>
+              <pre tabindex="0"><code>meta {
+  name: Use the canonical assistant on the legacy canvas thread
+  type: http
+  seq: 13
+}
+post {
+  url: {{baseUrl}}/threads/{{legacyResearchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"research_canvas_agent","input":{"question":"RSI의 정의만 한 문장으로 설명해줘."},"stream_mode":["custom"]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("the canonical assistant reaches the existing thread", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    expect(output).to.include('"type": "answer"');
+    expect(output).to.include('"type": "done"');
+  });
+}</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>PostgreSQL 실행 옵션 검사</summary>
+            <figure class="source-excerpt">
+              <figcaption><code>3-langgraph-fast/src/server/postgres_run_manager.py</code><span>213–221행</span></figcaption>
+              <pre tabindex="0"><code>        if (
+            payload.get("multitask_strategy", "enqueue") not in {"enqueue", "reject"}
+            or payload.get("command") is not None
+        ):
+            raise HTTPException(422, "Unsupported multitask/resume command")
+        if payload.get("on_disconnect", "continue") != "continue":
+            raise HTTPException(
+                422, "Disconnect cancellation is not supported; use explicit cancel"
+            )</code></pre>
+            </figure>
+          </details>
+          <details class="source-reference">
+            <summary>현재 검증 기록</summary>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/research-canvas/INDEX.md</code><span>65–73행</span></figcaption>
+              <pre tabindex="0"><code>## 검증
+
+채팅 스크롤은 별도 Host(`127.0.0.1:32983`)의 Playwright MCP에서 고정 SSE 응답으로 검증했다. 저장 대화를 열면 최신 메시지가 표시되고, 응답을 기다리는 동안 위로 스크롤하면 답변 도착 후에도 위치가 유지되며, 맨 아래로 돌아오면 다음 답변을 따라간다. `test:e2e --project=chromium research-canvas-scroll.spec.ts research-canvas.spec.ts`로 실행한 Chromium 테스트 4건이 통과했다. 전용 브라우저와 Host를 종료하고 해당 프로세스와 리스닝 포트가 해제된 것을 확인했다.
+
+실제 브라우저에서 ‘쿠팡 사업 개요’를 참조한 채 같은 전송 버튼으로 질문과 본문 수정 요청을 연달아 보냈다. 첫 답변은 캔버스 프로그램을 그대로 유지했고, 두 번째 요청은 지정한 문장만 반영했다. 두 메시지 모두 참조한 블록 제목을 표시했다.
+
+CPNG 예시 캔버스를 데스크톱(1440px)과 모바일(390px)에서 열어 헤더와 첫 블록 사이 배치를 확인했다. 헤더 시작부터 첫 블록까지의 높이는 각각 65px, 95px였으며 가로 스크롤은 발생하지 않았다. Chromium E2E 8건에서 저장본 전환, 키보드 포커스 복원, 종목 변경, 인쇄·공유와 조회 중 작업 잠금을 확인했다. 드롭다운과 팝오버 Storybook 7건도 통과했다.
+
+블록 표시와 데이터 표는 Grid·QueryPanel·ResearchCanvas·Table Storybook과 실제 Host의 리서치 캔버스 Chromium E2E에서 검증했다. Playwright MCP에서 반복된 메타데이터가 있는 저장 프로그램을 활성 FRED·가격 API로 열어 FRED 제목과 링크 각 1개, 카드 내부 조회 테두리 0px, 긴 표의 내부 스크롤, RSI 14→15봉, 다크 테마, 390px 화면의 가로 넘침 없음과 브라우저 종료를 확인했다.</code></pre>
+            </figure>
+            <figure class="source-excerpt source-wrap">
+              <figcaption><code>docs/stock/research-canvas/INDEX.md</code><span>79–89행</span></figcaption>
+              <pre tabindex="0"><code>| 범위 | 검증 방법과 관찰 결과 |
+| --- | --- |
+| 그래프와 데이터 API | `3-langgraph-fast/bruno-api-tests`에서 `bru run 28-research-canvas`를 검증 서버에 실행한다. 실모델·SEC·가격·FRED 경로, 단계별 생성, 선택 편집과 질문, 기존 스레드 호환을 확인했다. 그래프 API 16건과 공유 API 9건이 통과했다. SEC 단위 테스트는 비교 연도, USD 단위, 사업부 축 및 영업이익률의 결측 처리를 검사한다. |
+| 실제 사용자 시나리오 | Playwright MCP에서 NVDA 소개를 요청해 사업부 차트와 최근 세 회계연도 연결 실적 차트를 열었다. 요약 블록만 선택해 설명을 줄인 후, 매출·영업이익률 차트에 질문해 오른쪽 채팅에서 실제 공시 수치와 해석을 확인했다. 프로덕션 빌드에서도 같은 세 단계를 재현해 보고서에 화면을 첨부했다. |
+| 편집과 공유 회귀 | `1-fe-host/tests/e2e/research-canvas*.spec.ts`를 Chromium에서 실행해 7건이 통과했다. 공유 종목·기간의 조회 횟수, RSI 기간 변경, 중첩 이동, 선택 편집·되돌리기, 인라인 답변 가져오기, 저장 복원과 익명 공유를 검사한다. 가격·채팅 이벤트는 고정 응답을, 공유 API는 임시 SQLite를 사용한다. |
+| 실행 활동과 블록 상한 | 실제 브라우저에서 ‘화장품 산업 지도’를 생성하고, NVDA 소개 요청의 SEC 공시·가격 조회 완료를 확인했다. Storybook은 실행·종료 표시를, 브라우저 회귀는 활동 기록 복원을 검사한다. 25·100개 블록의 발행과 재조회에 성공했고 101개 발행은 거절됐다. 그래프 Bruno 모음의 22·23번 요청은 생성 프로그램의 100·101개 경계를 검증한다. |
+| 블록 편집 도구 | Storybook의 `research-canvas-block-controls--editable`과 `--read-only`에서 편집·읽기 전용 상태를 검사한다. 실제 유동성 캔버스의 중첩 블록에서 드래그 핸들의 왼쪽 돌출(12px), 핀 고정·해제, 휴지통 삭제를 확인했다. |
+| 요소별 화면 | 참고 이미지 11장에 등장하는 13개 시각화 유형을 실제 캔버스에 표시하고 PNG로 캡처했다. 고정 예제와 캡처를 비교하는 [이미지 검증 보고서](../../human-docs/3.dynamic-canvas-openui/수정사항/research-canvas-component-report.zip)의 `index.html`을 연다. RSI를 포함한 리서치 캔버스 Story 17개와 Library Explorer Story 6개도 통과했다. |
+| 재현 | Host와 그래프를 시작한 후 `SEC_LIVE_BASE_URL=http://127.0.0.1:PORT pnpm -C 1-fe-host test:e2e --project=chromium research-canvas`를 실행한다. `CANVAS_SCREENSHOT_DIR`를 지정하면 요소별 캡처를 그 폴더에 보관한다. 공유 API만 검증할 때는 Host의 `tests/bruno-research-canvas`에서 `bru run --env-var baseUrl=http://127.0.0.1:PORT`를 실행한다. |
+
+Python 전체 회귀에서는 818건 통과, 20건 건너뜀, 2건 실패를 확인했다. 실패한 두 경우는 기존 기술적 분석 테스트 `test_ta20.py::test_scripted_model_all20_tool_route_through_each_agent`의 두 매개변수 조합이다. 변경 전 커밋에서도 같은 모의 모델 응답 형식 오류가 재현됐다.</code></pre>
+            </figure>
+          </details>
+        </div>
       </section>
     </main>
   </div>
