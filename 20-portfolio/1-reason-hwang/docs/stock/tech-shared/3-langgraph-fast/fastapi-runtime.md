@@ -73,7 +73,7 @@ state update·thread/run delete·metadata patch는 같은 control transaction을
 
 ### 취소와 불명확한 외부 효과
 
-PostgreSQL 실행 모드는 run 생성 요청의 `on_disconnect`가 `continue` 이외의 값이면 HTTP 422를 반환한다. 현재 Research Canvas Host는 `on_disconnect: "cancel"`을 보내므로 브라우저 실행에는 기본 `memory` 모드를 사용한다. 버튼을 통한 취소는 명시적 run 취소 API를 사용한다. [Research Canvas 실행과 장애 진단](../../../runbooks/research-canvas.html#operations)
+PostgreSQL 실행 모드는 run 생성 요청의 `on_disconnect`가 `continue` 이외의 값이면 HTTP 422를 반환한다. 현재 Research Canvas Host는 `on_disconnect: "cancel"`을 보내므로 브라우저 실행에는 기본 `memory` 모드를 사용한다. 버튼을 통한 취소는 명시적 run 취소 API를 사용한다. [Research Canvas 실행과 장애 진단](../../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#operations)
 
 어느 worker에서든 cancel 의도를 DB에 commit한다. 미실행 작업은 원자적으로 interrupted, 실행 중이면 owner가 polling으로 실제 Task를 취소한다. wait 요청은 제한된 종료 대기를 하며 아직 진행 중이면202/Retry-After와 pending/running을 반환한다. cancel-first success-later는 성공과 결과 게시를 차단하고, 이미 성공한 뒤 cancel은 no-op이다. 실패·중단은 기존 thread.values projection을 덮지 않고 마지막 유효 checkpoint는 읽을 수 있다.
 
