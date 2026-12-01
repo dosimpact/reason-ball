@@ -177,6 +177,18 @@
     .graph-stages li[data-state="skip"] { border-style: dashed; background: transparent; }
     .graph-stages li[data-state="skip"]::after { content: "건너뜀"; }
     @keyframes stage-pop { 0% { transform: translateY(.2rem); box-shadow: 0 0 0 0 #378f6560; } 100% { box-shadow: 0 0 0 6px #378f6500; } }
+    .plan-inspector { margin-top: 1.45rem; padding-top: .15rem; border-top: 1px solid var(--viz-border); scroll-margin-top: 1rem; }
+    .plan-inspector h3 { margin-top: .8rem; }
+    .plan-inspector > p { margin-block: .35rem .7rem; font-size: .92rem; }
+    .plan-preview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .68fr); gap: .7rem; }
+    .plan-preview pre { margin: 0; white-space: pre-wrap; font-size: .9rem; }
+    .plan-targets { display: grid; gap: .45rem; align-content: start; }
+    .plan-target { padding: .55rem .7rem; border: 1px solid var(--viz-border); border-radius: .45rem; font-size: .88rem; }
+    .plan-target small { display: block; color: var(--viz-muted); }
+    .plan-target[data-active="true"] { border-color: var(--viz-accent); background: var(--viz-soft); animation: stage-pop 520ms ease-out; }
+    .plan-schema { margin-block: 1rem; border: 1px solid var(--line); border-radius: .55rem; padding: .6rem .85rem; background: var(--surface); }
+    .plan-schema summary { cursor: pointer; font-weight: 700; }
+    .plan-schema pre { font-size: .88rem; }
     .packet-actors { display: flex; justify-content: space-between; gap: .6rem; font-size: .9rem; font-weight: 760; }
     .packet-track { display: flex; position: relative; overflow: hidden; align-items: center; min-height: 2.45rem; margin-block: .3rem .55rem; }
     .packet-track::before { content: ""; position: absolute; inset-inline: 0; border-top: 2px dashed #85b29b; }
@@ -195,7 +207,7 @@
       .hero-figure { max-width: 33rem; }
     }
     @media(max-width: 35rem) {
-      #overview dl, .packet-outcome { grid-template-columns: minmax(0, 1fr); }
+      #overview dl, .packet-outcome, .plan-preview { grid-template-columns: minmax(0, 1fr); }
       .graph-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .graph-shell { gap: .2rem; }
       .graph-end { font-size: .61rem; }
@@ -516,6 +528,8 @@
       display: block;
       margin-bottom: .25rem;
     }
+    #inline-demo .surface-card button { margin-top: .45rem; }
+    #inline-demo [data-plain-answer] { margin: .25rem; font-size: .86rem; }
     #inline-demo output {
       color: var(--viz-accent);
       font-weight: 750;
@@ -739,7 +753,7 @@
           </div>
           <div>
             <dt>채팅에도 OpenUI가 나오나?</dt>
-            <dd>일반 텍스트와 OpenUI 답변을 모두 지원합니다. 오른쪽 채팅에 차트나 표를 요청하면 별도 인라인 프로그램을 만들 수 있습니다.</dd>
+            <dd>일반 텍스트와 OpenUI 답변을 모두 지원합니다. 오른쪽의 차트나 표에 ‘캔버스에 추가’ 버튼이 있으면 왼쪽 캔버스로 복사할 수 있습니다. <a href="#inline-demo">가져오기 실습</a></dd>
           </div>
           <div>
             <dt>두 곳에 OpenUI가 있으면 무엇이 SSOT인가?</dt>
@@ -777,6 +791,35 @@
             <button type="button" data-agent-next>다음 단계</button>
             <button type="button" data-agent-reset>처음으로</button>
           </div>
+          <div class="plan-inspector" id="structured-plan">
+            <h3>같은 블록을 선택했을 때 달라지는 Plan</h3>
+            <p>연방기금금리 차트의 블록 ID가 <code>right</code>이고, 사용자가 이 차트를 선택했다고 가정합니다.</p>
+            <div class="controls" role="group" aria-label="Plan 예제 선택">
+              <button type="button" data-plan-case="explain" aria-pressed="false">채팅 해설</button>
+              <button type="button" data-plan-case="inline" aria-pressed="true">채팅에 표</button>
+              <button type="button" data-plan-case="edit" aria-pressed="false">기존 블록 수정</button>
+              <button type="button" data-plan-case="append" aria-pressed="false">캔버스에 표 추가</button>
+            </div>
+            <p class="sample-question" data-plan-question>“연방기금금리를 오른쪽 채팅에 표로 보여줘.”</p>
+            <div class="plan-preview">
+              <pre tabindex="0" aria-label="Plan 예제 JSON"><code data-plan-json>{
+  "inline": true,
+  "panels": [
+    {
+      "type": "fred",
+      "title": "연방기금금리",
+      "series": "FEDFUNDS",
+      "fred_display": "table"
+    }
+  ]
+}</code></pre>
+              <div class="plan-targets" aria-label="실행 위치">
+                <div class="plan-target" data-plan-target="canvas" data-active="false"><strong>왼쪽 · 캔버스</strong><small data-plan-canvas>기존 블록 유지</small></div>
+                <div class="plan-target" data-plan-target="chat" data-active="true"><strong>오른쪽 · 채팅</strong><small data-plan-chat>인라인 표 · answer.program</small></div>
+              </div>
+            </div>
+            <p class="readout" data-plan-result aria-live="polite"><code>inline</code>이 답변 위치를, <code>panels</code>가 표에 필요한 자료와 표시 방식을 정합니다.</p>
+          </div>
         </figure>
         <p>등록 그래프는 <code>research_canvas_agent</code>입니다. 이전 <code>desk_agent</code>도 같은 구현을 가리킵니다. 실제 상위 그래프에는 <code>START → build_desk → END</code>가 있으며, 아래 조사·계획·응답 분기는 <code>build_desk</code>의 실행 함수 안에 있습니다.</p>
         <ol class="flow">
@@ -785,6 +828,34 @@
           <li><strong>표현.</strong> 정형 패널은 소스와 계산 결과를 선언으로 연결합니다. 자유 시각화는 OpenUI 카탈로그와 표현 제약을 사용합니다. <code>ANSWER_PROMPT</code>는 참조 블록의 데이터와 인용문을 설명하고, <code>SYNTHESIS_PROMPT</code>는 필요한 경우 조사 근거를 종합합니다. 선택 수정에는 카탈로그와 <code>EDIT_PROMPT</code>를 전달합니다.</li>
           <li><strong>검증과 전송.</strong> 합쳐질 전체 프로그램을 검사한 뒤 선언을 보냅니다. 선택 편집 제안이 범위를 벗어나면 오류를 모델에 전달해 한 번 다시 시도합니다. 완료 응답은 텍스트와 선택적인 인라인 프로그램을 보냅니다.</li>
         </ol>
+        <h3>의도·패널 단계는 왜 필요한가?</h3>
+        <p><code>Plan</code>은 모델이 화면을 구성하기 전에 반환하는 실행 계획입니다. <code>inline</code>과 <code>add_to_canvas</code>는 새 표를 어디에 표시할지, <code>edit_ids</code>는 어떤 기존 블록을 바꿀지 정합니다. <code>panels</code>에는 어떤 데이터로 무엇을 그릴지 담습니다. 같은 FRED 표라도 채팅에 표시할 때와 캔버스에 추가할 때는 서로 다른 경로를 탑니다.</p>
+        <p>플래너는 <code>with_structured_output(Plan)</code>을 사용하고 그래프는 반환값을 Pydantic으로 검증합니다. 실행 단계에서 <code>edit_ids</code>가 실제 선택·인용 범위에 속하는지 대조한 뒤 패치 생성을 시작합니다. 계획의 JSON은 모델과 그래프 내부의 계약이며, 브라우저에는 실행 결과인 <code>answer</code> 또는 <code>patch</code>가 전달됩니다.</p>
+        <details class="plan-schema" id="plan-schema">
+          <summary>실제 Pydantic 스키마와 JSON Schema 출력 명령</summary>
+          <p>위 예제 JSON에는 해당 요청에 필요한 필드만 넣었습니다. 생략된 필드는 스키마의 기본값을 사용합니다.</p>
+          <pre tabindex="0" aria-label="Pydantic Plan 스키마"><code>class Plan(BaseModel):
+    research_followup: bool = False
+    edit_selected: bool = False
+    edit_ids: list[BlockId] = Field(default_factory=list, max_length=8)
+    add_to_canvas: bool = False
+    inline: bool = False
+    overview_ticker: Annotated[Symbol | None, BeforeValidator(_blank_identifier)] = None
+    context_ids: list[BlockId] = Field(default_factory=list, max_length=4)
+    explain_canvas: bool = False
+    synthesize_evidence: bool = False
+    panels: list[PanelPlan] = Field(default_factory=list, max_length=12)
+    answer: str = Field(default="", max_length=1500)</code></pre>
+          <p>예제의 <code>PanelPlan</code>은 필수 제목 <code>title</code>(1~160자)과 유형 <code>type</code>(여기서는 <code>fred</code>)을 사용합니다. <code>series</code>에는 조회할 FRED ID를 넣습니다. <code>fred_display</code>는 <code>table</code>, <code>chart</code>, <code>chart_and_table</code> 중 하나이며 기본값은 <code>table</code>입니다.</p>
+          <p><code>3-langgraph-fast</code> 디렉터리에서 실행하면 나머지 패널 유형과 제약까지 포함한 JSON Schema를 확인할 수 있습니다.</p>
+          <pre tabindex="0" aria-label="JSON Schema 출력 명령"><code>uv run python - &lt;&lt;'PY'
+import json
+from graph.primary_graphs.research_canvas_agent.workflow import Plan
+
+print(json.dumps(Plan.model_json_schema(), ensure_ascii=False, indent=2))
+PY</code></pre>
+          <p class="references"><a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L229">PanelPlan 정의</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L307">Plan 정의</a> <a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py#L1504">실행 분기와 편집 범위 검사</a></p>
+        </details>
         <p>조사 도구는 FRED 카탈로그와 시계열, 공시, 완료 가격 봉, 기간 변화·순유동성·거래량 계산, BIS·CFTC·코스피 낙폭·Fundsmith·선별 공개 자료를 다룹니다. 조사 에이전트는 작업 목록을 사용할 수 있으며 실제 자료 조회는 최대 16회, 조사 단계는 90초로 제한됩니다. 한도에 도달하면 확보한 관측 자료로 가능한 부분까지 전달합니다. 화면에 배치하는 브라우저 <code>Query()</code>는 별도의 데이터 조회 경로입니다.</p>
         <aside class="runbook">
           <h3>실습 · 조사와 계획 구별하기</h3>
@@ -996,8 +1067,13 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
 
       <section id="inline">
         <h2>인라인 OpenUI와 가져오기</h2>
+        <p><strong>채팅의 OpenUI도 캔버스 블록이 될 수 있습니다.</strong> 차트·표·해설 카드에 ‘캔버스에 추가’ 버튼이 있으면, 눌러서 왼쪽에 편집 가능한 블록으로 복사합니다. 일반 텍스트 답변에는 이 버튼이 없습니다.</p>
         <figure class="visual" id="inline-demo">
-          <figcaption><strong>채팅에서 캔버스로 블록 가져오기</strong><span>종목 값을 각각 바꾼 뒤 오른쪽 블록을 왼쪽으로 복사하세요.</span></figcaption>
+          <figcaption><strong>채팅에서 캔버스로 블록 가져오기</strong><span>답변 형식을 바꿔 버튼이 언제 보이는지 확인하고, 표를 복사해 양쪽 종목을 비교하세요.</span></figcaption>
+          <div class="controls" role="group" aria-label="채팅 답변 형식">
+            <button type="button" data-answer-mode="text" aria-pressed="false">일반 텍스트</button>
+            <button type="button" data-answer-mode="openui" aria-pressed="true">OpenUI 표</button>
+          </div>
           <div class="surface-pair">
             <section class="surface-pane" aria-label="캔버스 예시">
               <header>캔버스 <code>state</code></header>
@@ -1014,30 +1090,31 @@ prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interva
               </div>
             </section>
             <section class="surface-pane" aria-label="채팅 답변 예시">
-              <header>채팅 답변 <code>answerState</code></header>
-              <div class="surface-input">
+              <header>채팅 답변 <code data-answer-state>answerState</code></header>
+              <div class="surface-input" data-inline-controls>
                 <label>종목 <select data-ticker="inline"><option>AAPL</option><option>MSFT</option><option selected>NVDA</option></select></label>
                 <p>턴에 저장된 선언 <code>$ticker</code> · <code>metrics</code></p>
               </div>
               <div class="surface-slot">
-                <div class="surface-card">
+                <p data-plain-answer hidden>이 표는 선택한 종목의 최근 지표를 정리합니다.</p>
+                <div class="surface-card" data-inline-card>
                   <strong>최근 지표 표</strong>
                   <div><code>metrics</code> → <code>$ticker</code> → <output data-value="inline">NVDA</output></div>
+                  <button type="button" data-import>캔버스에 추가</button>
                 </div>
               </div>
             </section>
             <span class="surface-transfer" aria-hidden="true">←</span>
           </div>
           <div class="controls">
-            <button type="button" data-import>캔버스에 추가</button>
             <button type="button" data-reset>초기화</button>
           </div>
-          <p class="readout" aria-live="polite">두 Renderer에서 종목을 따로 바꿀 수 있습니다. 가져오면 선택 블록과 그 블록에 필요한 선언을 복사합니다.</p>
+          <p class="readout" aria-live="polite">채팅 표의 ‘캔버스에 추가’를 누르면 표와 필요한 선언을 복사합니다.</p>
           <p class="surface-note">이 예시에서는 같은 타입의 <code>$ticker</code>가 캔버스에 있어 기존 바인딩을 재사용하고, 이름이 충돌한 블록은 <code>metrics_2</code>로 추가합니다. 양쪽이 같은 이름을 사용해도 각자의 상태에서 값을 읽습니다.</p>
         </figure>
         <p>“선택한 차트가 무엇을 뜻해?” 같은 질문은 캔버스 변경 없이 오른쪽에 답합니다. 선택 블록 해설은 답변을 담은 OpenUI 카드가 될 수 있습니다. “오른쪽 채팅에만 이 지표 표를 보여줘” 같은 요청은 계획의 <code>inline</code> 분기에서 별도의 프로그램을 만들고 <code>answer.program</code>에 싣습니다. 캔버스 추가 요청은 <code>patch</code>를 보냅니다.</p>
         <p>Host는 인라인 프로그램을 별도 Renderer에 넘깁니다. 채팅의 조회 상태와 입력 상태는 턴별로 관리되며, 캔버스와 같은 변수명이 있다고 자동 연결되지는 않습니다. 인라인 코드가 유효하지 않으면 텍스트와 오류 안내를 표시하는 렌더링 경로가 있습니다.</p>
-        <p>‘캔버스에 추가’를 누르면 선택 블록과 필요한 의존 선언만 복사합니다. 이름 충돌에는 새 이름을 부여하고 참조를 다시 연결합니다. 타입이 호환되는 <code>$ticker</code>·<code>$period</code>는 캔버스 쪽 바인딩을 재사용할 수 있습니다. 충돌한 같은 이름의 Query는 참조를 바꾼 뒤 표현식이 동일할 때 재사용합니다. 자식을 담을 수 있는 블록이 정확히 하나 선택되어 있으면 그 아래에 붙이고, 그 밖에는 루트 최상위에 붙입니다.</p>
+        <p>가져온 블록에는 화면을 그리는 데 필요한 의존 선언도 포함되며 원래 답변은 채팅에 남습니다. 이름 충돌에는 새 이름을 부여하고 참조를 다시 연결합니다. 타입이 호환되는 <code>$ticker</code>·<code>$period</code>는 캔버스 쪽 바인딩을 재사용할 수 있습니다. 충돌한 같은 이름의 Query는 참조를 바꾼 뒤 표현식이 동일할 때 재사용합니다. 자식을 담을 수 있는 블록이 정확히 하나 선택되어 있으면 그 아래에 붙이고, 그 밖에는 루트 최상위에 붙입니다.</p>
         <aside class="runbook">
           <h3>실습 · 채팅에서 먼저 확인하고 복사하기</h3>
           <p>왼쪽 블록 하나를 고른 뒤 “오른쪽 채팅에만 최근 수치 표를 보여줘”를 보냅니다. 우측에 표가 생기고 왼쪽 블록 수가 그대로인지 확인합니다. 우측 표의 ‘캔버스에 추가’를 누른 뒤 배치와 상태를 확인합니다. 가져온 뒤 채팅과 캔버스의 조작은 각 Renderer에서 실행됩니다.</p>
@@ -1226,6 +1303,55 @@ pnpm -C 1-fe-host exec vitest run src/_pages/research-canvas/model/incremental-e
         showStage();
       });
       showStage();
+    })();
+
+    (() => {
+      const inspector = document.getElementById('structured-plan');
+      const choices = [...inspector.querySelectorAll('[data-plan-case]')];
+      const targets = inspector.querySelectorAll('[data-plan-target]');
+      const question = inspector.querySelector('[data-plan-question]');
+      const json = inspector.querySelector('[data-plan-json]');
+      const canvas = inspector.querySelector('[data-plan-canvas]');
+      const chat = inspector.querySelector('[data-plan-chat]');
+      const result = inspector.querySelector('[data-plan-result]');
+      const rateTable = { type: 'fred', title: '연방기금금리', series: 'FEDFUNDS', fred_display: 'table' };
+      const examples = {
+        explain: {
+          question: '이 차트가 무슨 뜻이야?',
+          plan: { explain_canvas: true },
+          target: 'chat', canvas: '기존 블록 유지', chat: '선택 블록 해설 · answer',
+          result: '선택한 차트의 근거를 읽어 채팅에서 해설합니다. 해설은 OpenUI 카드로 표시될 수도 있습니다.',
+        },
+        inline: {
+          question: '연방기금금리를 오른쪽 채팅에 표로 보여줘.',
+          plan: { inline: true, panels: [rateTable] },
+          target: 'chat', canvas: '기존 블록 유지', chat: '인라인 표 · answer.program',
+          result: 'inline이 답변 위치를, panels가 표에 필요한 자료와 표시 방식을 정합니다.',
+        },
+        edit: {
+          question: '선택한 오른쪽 블록의 설명만 한 문장으로 줄여줘.',
+          plan: { edit_selected: true, edit_ids: ['right'], panels: [] },
+          target: 'canvas', canvas: 'right 선언 수정 · patch', chat: '완료 안내',
+          result: 'right가 실제 요청에서 참조한 블록인지 확인하고 그 선언만 교체합니다.',
+        },
+        append: {
+          question: '같은 연방기금금리를 왼쪽 캔버스에 새 표로 추가해 줘.',
+          plan: { add_to_canvas: true, panels: [rateTable] },
+          target: 'canvas', canvas: '새 표 추가 · patch', chat: '완료 안내',
+          result: '채팅 예제와 panels는 같습니다. add_to_canvas로 바뀌어 같은 표를 캔버스에 추가합니다.',
+        },
+      };
+
+      choices.forEach(choice => choice.addEventListener('click', () => {
+        const example = examples[choice.dataset.planCase];
+        choices.forEach(button => button.setAttribute('aria-pressed', button === choice));
+        targets.forEach(target => { target.dataset.active = target.dataset.planTarget === example.target; });
+        question.textContent = `“${example.question}”`;
+        json.textContent = JSON.stringify(example.plan, null, 2);
+        canvas.textContent = example.canvas;
+        chat.textContent = example.chat;
+        result.textContent = example.result;
+      }));
     })();
 
     (() => {
@@ -1564,15 +1690,31 @@ pnpm -C 1-fe-host exec vitest run src/_pages/research-canvas/model/incremental-e
         const placeholder = inlineDemo.querySelector('[data-empty]');
         const copy = inlineDemo.querySelector('[data-copy]');
         const readout = inlineDemo.querySelector('.readout');
+        const modes = [...inlineDemo.querySelectorAll('[data-answer-mode]')];
+        const plain = inlineDemo.querySelector('[data-plain-answer]');
+        const inlineParts = inlineDemo.querySelectorAll('[data-inline-card], [data-inline-controls], [data-answer-state]');
+        let mode = 'openui';
 
         function render() {
           inlineDemo.querySelector('[data-value="canvas"]').textContent = canvasTicker.value;
           inlineDemo.querySelector('[data-value="inline"]').textContent = inlineTicker.value;
-          if (!copy.hidden) {
+          const isOpenUi = mode === 'openui';
+          inlineParts.forEach(part => { part.hidden = !isOpenUi; });
+          plain.hidden = isOpenUi;
+          modes.forEach(button => button.setAttribute('aria-pressed', button.dataset.answerMode === mode));
+          if (!isOpenUi) {
+            readout.textContent = '일반 텍스트 답변에는 복사할 OpenUI 블록이 없습니다.';
+          } else if (!copy.hidden) {
             readout.textContent = `캔버스의 metrics_2는 ${canvasTicker.value}, 채팅의 metrics는 ${inlineTicker.value}를 읽습니다. 양쪽의 종목을 각각 바꿔 보세요.`;
+          } else {
+            readout.textContent = '채팅 표의 ‘캔버스에 추가’를 누르면 표와 필요한 선언을 복사합니다.';
           }
         }
 
+        modes.forEach(button => button.addEventListener('click', () => {
+          mode = button.dataset.answerMode;
+          render();
+        }));
         canvasTicker.addEventListener('change', render);
         inlineTicker.addEventListener('change', render);
         importButton.addEventListener('click', () => {
@@ -1584,13 +1726,13 @@ pnpm -C 1-fe-host exec vitest run src/_pages/research-canvas/model/incremental-e
           render();
         });
         resetButton.addEventListener('click', () => {
+          mode = 'openui';
           canvasTicker.value = 'AAPL';
           inlineTicker.value = 'NVDA';
           placeholder.hidden = false;
           copy.hidden = true;
           inlineDemo.classList.remove('has-copy');
           importButton.disabled = false;
-          readout.textContent = '두 Renderer에서 종목을 따로 바꿀 수 있습니다. 가져오면 선택 블록과 그 블록에 필요한 선언을 복사합니다.';
           render();
         });
         render();
