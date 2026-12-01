@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
 import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Square, Undo2 } from "lucide-react";
 
@@ -93,6 +93,7 @@ export function ResearchCanvasPage() {
   const [prompt, setPrompt] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const chatLog = useRef<HTMLDivElement>(null);
+  const followChat = useRef(true);
   const [activity, setActivity] = useState<{ turnId: string; initialStatus: string; items: CanvasActivity[]; latest?: CanvasActivity }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,8 +140,8 @@ export function ResearchCanvasPage() {
     return () => { controller.abort(); execution.current?.controller.abort(); };
   }, []);
 
-  useEffect(() => {
-    if (chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight;
+  useLayoutEffect(() => {
+    if (followChat.current && chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight;
   }, [canvas?.conversation, activity, view]);
 
   useEffect(() => {
@@ -165,6 +166,7 @@ export function ResearchCanvasPage() {
   }
 
   function openCanvas(next?: ResearchCanvas) {
+    followChat.current = true;
     canvasRef.current = next;
     setCanvas(next);
     setSelected([]);
@@ -187,6 +189,7 @@ export function ResearchCanvasPage() {
   }
 
   function backToCanvas() {
+    if (view !== "canvas") followChat.current = true;
     setView("canvas");
     setError("");
     const url = new URL(window.location.href);
@@ -638,7 +641,10 @@ export function ResearchCanvasPage() {
           <span>{selected.length ? `선택 블록 ${selected.length}개` : "전체 캔버스"}</span>
           <a className="research-canvas-mobile-jump" href="#research-canvas-workspace-pane">캔버스로 이동</a>
         </header>
-        <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}>
+        <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}
+          onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
+            followChat.current = scrollHeight - scrollTop - clientHeight <= 1;
+          }}>
           {canvas.conversation.length ? canvas.conversation.map((turn, index) => <div className="research-canvas-chat-turn" key={turn.id ?? index}>
             <div className="research-canvas-chat-question">
               {turn.selectedBlocks && turn.selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="참조 블록">
