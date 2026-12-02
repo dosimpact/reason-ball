@@ -57,6 +57,7 @@
     .use-case-list > div { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); }
     .use-case-list dt { margin-top: 0; }
     .use-case-list dd { margin-top: .25rem; }
+    .use-case-list blockquote { margin: .35rem 0 .8rem; padding: .45rem .75rem; border-inline-start: 3px solid var(--accent); background: var(--soft); color: var(--ink); }
     dt { font-weight: 700; margin-top: .8rem; }
     dd { margin-inline: 0; color: var(--muted); }
     code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .87em; }
@@ -838,9 +839,16 @@
             <dt>전체 또는 선택 블록에 질문</dt>
             <dd>“이 수치의 기준일과 출처가 뭐야?”처럼 묻습니다. 선택한 블록의 제목은 대화에 참조로 남고, 답변은 오른쪽 분석 대화에 표시됩니다.</dd>
           </div>
-          <div>
+          <div id="use-case-inline">
             <dt>채팅에 표·차트 표시 후 가져오기</dt>
-            <dd>“최근 5거래일 종가를 채팅에 표로 보여줘”처럼 요청합니다. 인라인 결과에서 ‘캔버스에 추가’를 누르면 해당 블록과 필요한 조회·선언을 함께 복사합니다. <a href="#inline">인라인 실습</a></dd>
+            <dd>
+              <p>기존 캔버스를 열고 오른쪽 ‘분석 대화’에 아래 질문을 입력합니다.</p>
+              <strong>표로 조회</strong>
+              <blockquote>연방기금금리(FEDFUNDS)의 최근 관측값을 오른쪽 채팅에만 표로 보여줘.</blockquote>
+              <strong>선 차트로 조회</strong>
+              <blockquote>연방기금금리(FEDFUNDS)의 추세를 오른쪽 채팅에만 선 차트로 보여줘.</blockquote>
+              <p>채팅에 표나 차트가 나타나면 결과에 붙은 ‘캔버스에 추가’를 누릅니다. 선택한 블록과 필요한 조회 설정이 왼쪽 캔버스로 복사됩니다. <a href="#inline">인라인 실습</a></p>
+            </dd>
           </div>
           <div>
             <dt>조회 조건 변경과 재시도</dt>
@@ -2873,7 +2881,8 @@ Python 전체 회귀에서는 818건 통과, 20건 건너뜀, 2건 실패를 확
       const section = document.querySelector('#use-cases');
       const skip = document.querySelector('.skip');
       function updateCurrentView() {
-        const showUseCases = section.matches(':target, :has(:target)');
+        const target = document.getElementById(window.location.hash.slice(1));
+        const showUseCases = section.contains(target);
         const current = showUseCases ? useCases : runbook;
         const previous = showUseCases ? runbook : useCases;
         previous.removeAttribute('aria-current');
