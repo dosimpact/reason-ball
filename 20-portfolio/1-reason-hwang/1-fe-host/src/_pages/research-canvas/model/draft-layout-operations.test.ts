@@ -86,3 +86,99 @@ describe("Research Canvas draft layout operations", () => {
       .toThrow(/한 번에 하나씩/);
   });
 });
+
+function stage(document: ResearchCanvas, selectedIds: string[], edits: unknown[]) {
+  return processResearchCanvasDraft({ mode: "stage", document, selectedIds, edits });
+}
+
+function createBlocks(position: "before" | "after" | "inside", targetId: string) {
+  return {
+    kind: "create",
+    placement: { position, targetId },
+    patches: [{
+      type: "patch",
+      program: [
+        "root = Col([parent, destination, last, addedFirst, addedSecond])",
+        'addedFirst = Card([Title("추가 1")])',
+        'addedSecond = Card([Title("추가 2")])',
+      ].join("\n"),
+    }],
+  };
+}
+
+describe("Research Canvas staged edits", () => {
+  it("applies an update, create and move in order and appends the turn only on commit", () => {
+    const document = draft();
+    const [parent, first, second, destination, last] = document.blocks;
+    document.conversation = [{
+      id: "previous", question: "이전 질문", answer: "이전 응답", status: "complete",
+    }];
+    const staged = stage(document, [first.id, second.id], [
+      { kind: "update", patches: [{
+        type: "patch", selectedIds: [first.id], program: 'first = Disclosure("갱신", [Text($label)])',
+      }] },
+      createBlocks("after", destination.id),
+      { kind: "move", blockId: second.id, targetId: destination.id, position: "inside" },
+    ]);
+    expect(staged.blocks.map(block => block.declaration)).toEqual([
+      "parent", "first", "destination", "second", "addedFirst", "addedSecond", "last",
+    ]);
+    expect(staged.blocks[1]).toMatchObject({ id: first.id, parentId: parent.id, title: "갱신" });
+    expect(staged.blocks[3]).toMatchObject({ id: second.id, parentId: destination.id });
+    expect(staged.blocks.at(-1)?.id).toBe(last.id);
+    expect(staged.state).toEqual(document.state);
+    expect(staged.conversation).toEqual(document.conversation);
+    const { result } = commit(staged, [], undefined);
+    expect(result.blocks).toEqual(staged.blocks);
+    expect(result.conversation.map(turn => turn.id)).toEqual(["previous", "turn"]);
+  });
+
+  it("returns generated IDs for later edits and keeps new siblings in source order", () => {
+    const document = draft();
+    const [, , , destination, last] = document.blocks;
+    const staged = stage(document, [], [createBlocks("inside", destination.id)]);
+    const added = staged.blocks.filter(block => block.parentId === destination.id);
+    expect(added.map(block => block.declaration)).toEqual(["addedFirst", "addedSecond"]);
+    const [first, second] = added;
+    const next = stage(staged, [first.id], [
+      { kind: "move", blockId: first.id, targetId: last.id, position: "after" },
+    ]);
+    expect(next.blocks.at(-1)).toMatchObject({ id: first.id, declaration: "addedFirst" });
+    expect(next.blocks.at(-1)?.parentId).toBeUndefined();
+    expect(next.blocks.find(block => block.id === second.id)?.parentId).toBe(destination.id);
+  });
+
+  it("rejects a later pinned or out-of-scope edit without changing the baseline", () => {
+    const document = draft();
+    const [parent, first, , destination] = document.blocks;
+    first.pinned = true;
+    const baseline = structuredClone(document);
+    const create = createBlocks("before", destination.id);
+    expect(() => stage(document, [first.id], [
+      create, { kind: "move", blockId: first.id, direction: "down" },
+    ])).toThrow(/고정된 블록/);
+    expect(() => stage(document, [first.id], [
+      create, { kind: "delete", blockIds: [parent.id] },
+    ])).toThrow(/선택 범위/);
+    expect(document).toEqual(baseline);
+  });
+
+  it("rejects no-op moves, unknown placement anchors and create patches that update selected blocks", () => {
+    const document = draft();
+    const [parent, first, , destination] = document.blocks;
+    expect(() => stage(document, [parent.id], [
+      { kind: "move", blockId: parent.id, targetId: destination.id, position: "before" },
+    ])).toThrow(/옮길 수 없습니다/);
+    expect(() => stage(document, [first.id], [
+      { kind: "update", patches: [{
+        type: "patch", selectedIds: [first.id], program: 'first = Disclosure("첫째", [Text($label)])',
+      }] },
+    ])).toThrow(/변경 사항/);
+    expect(() => stage(document, [], [createBlocks("after", "missing")])).toThrow(/배치 위치/);
+    expect(() => stage(document, [first.id], [
+      { kind: "create", patches: [{
+        type: "patch", selectedIds: [first.id], program: 'first = Disclosure("갱신", [Text($label)])',
+      }] },
+    ])).toThrow(/선택 범위/);
+  });
+});

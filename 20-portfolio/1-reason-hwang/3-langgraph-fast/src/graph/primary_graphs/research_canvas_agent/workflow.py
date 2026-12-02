@@ -63,7 +63,7 @@ from .commodity_programs import (
     commodity_prices,
     commodity_request,
 )
-from .draft_document import commit_draft_turn
+from .draft_document import commit_draft_turn, stage_draft_edits
 from .layout_operations import requested_canvas_operation
 from .program import (
     NAME,
@@ -604,6 +604,12 @@ For user-entered records, report what is in the supplied state and the exact cho
 refetched, distinguish its observation date, previous displayed date and the time it was fetched. Describe
 only operations evidenced in the turn. When the user must choose a control to complete an action, tell them
 which control and what result to expect. Never promise a future save/edit/refresh. Respond conversationally."""
+
+
+def _simple_commodity_request(question: str) -> tuple[list[str], int, bool] | None:
+    if re.search(r"월평균|주평균|분기|[0-9한두세]+\s*(?:개월|년)|연간|전년|year|months?|monthly", question, re.I):
+        return None
+    return commodity_request(question)
 
 
 def _view_errors(plan, observations):
@@ -1288,6 +1294,7 @@ def build_research_canvas_agent(
     model=None,
     validator=None,
     researcher=None,
+    canvas_agent=None,
     reader: Callable[[ResearchCanvasQuery], Awaitable[dict]] = _data_reader,
 ):
     async def check(program: str) -> list[str]:
@@ -1295,7 +1302,10 @@ def build_research_canvas_agent(
             return await validator(program)
         return await validate_program(program, research_canvas=True)
 
-    async def execute(request: Request, writer):
+    async def execute(
+        request: Request, writer, *, prepared_edit=None, observed=None,
+        connected_model=None, cached_reader=None,
+    ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
 
@@ -1348,7 +1358,10 @@ def build_research_canvas_agent(
                 else:
                     name = f"FRED 지표 조회 ({query.series})"
                 try:
-                    read_cache[key] = await read_tool(name, lambda: reader(query))
+                    if cached_reader is not None:
+                        read_cache[key] = await cached_reader(query)
+                    else:
+                        read_cache[key] = await read_tool(name, lambda: reader(query))
                 except (ResearchCanvasDataError, PriceProviderError) as error:
                     read_cache[key] = {"error": str(error)}
             return read_cache[key]
@@ -1540,6 +1553,10 @@ def build_research_canvas_agent(
                             "quote": normalized.get("quote"),
                             "program": request.program,
                             "state": request.state,
+                            "observations": {
+                                key: _bounded_evidence(item["payload"])
+                                for key, item in (observed or {}).items()
+                            },
                         }
                     )
                 ),
@@ -1577,7 +1594,7 @@ def build_research_canvas_agent(
             if new_canvas and not request.history and not request.quote
             else None
         )
-        if starter:
+        if starter and prepared_edit is None:
             status("선택한 예제의 패널을 구성하고 있습니다.")
             if starter.inline_program:
                 await validate(statements(starter.inline_program))
@@ -1590,7 +1607,7 @@ def build_research_canvas_agent(
             writer(answer_event)
             return _turn_result(patches, starter.answer, starter.inline_program)
 
-        active_model = model or ModelSettings.from_env().build()
+        active_model = connected_model or model or ModelSettings.from_env().build()
         if request.quote and request.contextMode != "auto":
             return complete(await answer_from_canvas([request.quote.id]))
 
@@ -1598,11 +1615,8 @@ def build_research_canvas_agent(
 
         brief = ""
         observations = {}
-        commodity = commodity_request(request.question) if new_canvas and not re.search(
-            r"월평균|주평균|분기|[0-9한두세]+\s*(?:개월|년)|연간|전년|year|months?|monthly",
-            request.question, re.I,
-        ) else None
-        if commodity:
+        commodity = _simple_commodity_request(request.question) if new_canvas else None
+        if commodity and prepared_edit is None:
             for children, lines in commodity_prices(*commodity):
                 emit_patch(await stage(current, children, lines))
             return complete(commodity_completion(*commodity))
@@ -1610,7 +1624,16 @@ def build_research_canvas_agent(
         market_plan = (
             _market_chart_plan(request.question, request.ticker) if new_canvas else None
         )
-        if market_plan:
+        if prepared_edit == "update":
+            plan = Plan(edit_selected=True, edit_ids=selected_ids)
+        elif prepared_edit:
+            observations = observed or {}
+            normalized["availableObservations"] = observation_catalog(observations)
+            plan = await _plan_turn(active_model, normalized, observations)
+            plan.edit_selected = plan.explain_canvas = False
+            plan.inline = prepared_edit == "inline"
+            plan.add_to_canvas = not plan.inline
+        elif market_plan:
             plan = market_plan
         elif request.contextMode == "answer" and (selected_ids or len(context) == 1):
             plan = Plan(explain_canvas=True)
@@ -2124,7 +2147,7 @@ def build_research_canvas_agent(
             targets = reference_ids or list(dict.fromkeys(plan.context_ids))
             if not targets and len(context) == 1:
                 targets = list(context)
-            answer = await answer_from_canvas(targets)
+            answer = plan.answer if prepared_edit == "inline" else await answer_from_canvas(targets)
             if plan.inline and plan.panels:
                 inline_parts: dict[str, str] = {}
                 await generate_panels(inline_parts, emit=False)
@@ -2213,6 +2236,134 @@ def build_research_canvas_agent(
                 answer = verified_dates
         return complete(answer, inline_chat_program)
 
+    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer):
+        active_model = model or ModelSettings.from_env().build()
+        staged = document
+        inline_program = None
+        applied: list[dict] = []
+        preview: list[dict] = []
+        last_rejection = None
+        scope = request.reference_ids
+        baseline_ids = {block["id"] for block in document["blocks"]}
+        lock = asyncio.Lock()
+        responses = {}
+
+        async def lookup(query: ResearchCanvasQuery) -> dict:
+            key = query.model_dump_json()
+            if key not in responses:
+                try:
+                    responses[key] = await reader(query)
+                except (ResearchCanvasDataError, PriceProviderError) as error:
+                    responses[key] = {"error": str(error)}
+            return responses[key]
+
+        async def edit_canvas(operations: list[dict], observations: dict) -> dict:
+            nonlocal staged, inline_program, applied, preview, last_rejection
+            async with lock:
+                try:
+                    if applied or inline_program:
+                        staged, inline_program, applied, preview = document, None, [], []
+                        raise ValueError("한 대화의 편집은 하나의 도구 호출에 묶어 주세요.")
+                    candidate = document
+                    completed = []
+                    patches = []
+                    for operation in operations:
+                        kind = operation["kind"]
+                        before = {block["id"] for block in candidate["blocks"]}
+                        new_ids = sorted(before - baseline_ids)
+                        authorized = [block_id for block_id in scope if block_id in before] + new_ids
+                        sources = ([operation["blockId"]] if kind == "move"
+                                   else operation.get("blockIds", []))
+                        if set(sources) - set(authorized) or set(sources) - before:
+                            raise ValueError("선택한 범위의 블록만 수정하거나 이동·삭제할 수 있습니다.")
+                        placement = operation.get("placement")
+                        is_inline = operation.get("destination") == "inline"
+                        if is_inline and (len(operations) != 1 or placement):
+                            raise ValueError("채팅에 표시할 표나 차트는 단독으로 만들어 주세요.")
+                        if kind in ("create", "update"):
+                            observation_ids = operation.get("observationIds", [])
+                            if set(observation_ids) - observations.keys():
+                                raise ValueError("현재 실행에서 확인한 조회 근거를 선택해 주세요.")
+                            evidence = ({key: observations[key] for key in observation_ids}
+                                        if observation_ids else observations)
+                            generated = _draft_request({
+                                **state, "selectedIds": sources, "quote": None, "contextMode": "auto",
+                                "question": (operation["instruction"] + "\n" + request.question)[:2000],
+                            }, candidate)
+                            output = (await execute(
+                                generated, lambda event: writer(event) if event["type"] == "status" else None,
+                                prepared_edit="inline" if is_inline else kind, observed=evidence,
+                                connected_model=active_model, cached_reader=lookup,
+                            ))["result"]
+                            if is_inline:
+                                if not output["inlineChatProgram"]:
+                                    raise ValueError("채팅에 표시할 OpenUI를 만들지 못했습니다.")
+                                inline_program = output["inlineChatProgram"]
+                                return {"status": "staged", "destination": "inline"}
+                            if not output["patches"]:
+                                raise ValueError("검증할 OpenUI 변경분을 만들지 못했습니다.")
+                            edit = {"kind": kind, "patches": output["patches"]}
+                            if placement:
+                                edit["placement"] = {"targetId": placement["anchorId"], "position": placement["position"]}
+                            patches.extend(output["patches"])
+                        else:
+                            edit = operation
+                        candidate = await stage_draft_edits(candidate, [edit], sources)
+                        after = {block["id"] for block in candidate["blocks"]}
+                        completed.append({
+                            "kind": kind, "createdBlockIds": sorted(after - before),
+                            "deletedBlockIds": sorted(before - after),
+                            "updatedBlockIds": [block_id for block_id in sources if block_id in after],
+                        })
+                    staged = candidate
+                    applied = completed
+                    if len(operations) == 1 and operations[0]["kind"] in ("create", "update") and not operations[0].get("placement"):
+                        preview = patches
+                    last_rejection = None
+                    return {"status": "staged", "operations": completed}
+                except ValueError as error:
+                    last_rejection = str(error)
+                    return {"status": "rejected", "message": last_rejection}
+
+        declarations = statements(request.program) if request.program else {}
+        references = []
+        evidence_budget = 16_000
+        for block in request.canvas or []:
+            if block.id not in scope:
+                continue
+            related = reachable_statements(declarations, block.statement)
+            evidence, evidence_budget = displayed_evidence(related, block.evidence, evidence_budget)
+            references.append({
+                "blockId": block.id,
+                "program": bounded_program(related, block.program)[:4000],
+                "state": related_state(related, request.state or {}),
+                "displayedEvidence": evidence,
+            })
+        canvas = {
+            "newCanvas": not request.program,
+            "selectedIds": scope,
+            "blocks": [_context_summary(block) for block in request.canvas or []],
+            "references": references,
+            "history": [message.model_dump() for message in (request.history or [])[-6:]],
+        }
+        result = await canvas_agent(
+            active_model, request.question, request.ticker, lookup,
+            lambda message: writer({"type": "status", "message": message}),
+            canvas=canvas, stage_canvas_edit=edit_canvas, writer=writer,
+        )
+        if not result.completed:
+            raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
+        answer = result.brief or "요청을 완료했습니다."
+        if last_rejection and not applied and not inline_program:
+            answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
+        for patch in preview:
+            writer(patch)
+        event = {"type": "answer", "message": answer}
+        if inline_program:
+            event["program"] = inline_program
+        writer(event)
+        return _turn_result(preview, answer, inline_program), staged
+
     async def run(state: ResearchCanvasState):
         document = state.get("canvasDocument")
         revision = state.get("canvasRevision")
@@ -2238,10 +2389,21 @@ def build_research_canvas_agent(
         stream = get_stream_writer()
         activities = []
         tool_positions = {}
+        todo_position = None
 
         def writer(event: dict) -> None:
+            nonlocal todo_position
             stream(event)
-            if document is None or event["type"] != "status":
+            if document is None:
+                return
+            if event["type"] == "todos":
+                if todo_position is None:
+                    todo_position = len(activities)
+                    activities.append(event)
+                else:
+                    activities[todo_position] = event
+                return
+            if event["type"] != "status":
                 return
             activity = event.get("activity")
             if activity is None:
@@ -2256,13 +2418,28 @@ def build_research_canvas_agent(
 
         try:
             selected_ids = request.selectedIds or []
+            staged = document
+            connected = (
+                canvas_agent is not None and document is not None
+                and request.contextMode != "answer" and not request.quote
+                and not (
+                    not request.program and (
+                        (request.question.strip() in STARTER_EXAMPLES and not request.history)
+                        or _market_chart_plan(request.question, request.ticker)
+                        or _simple_commodity_request(request.question)
+                    )
+                )
+            )
             layout = (
                 requested_canvas_operation(request.question, selected_ids, document["blocks"])
-                if document is not None and request.contextMode != "answer" and not request.quote
+                if not connected and document is not None and request.contextMode != "answer" and not request.quote
                 else None
             )
-            update = _turn_result([], layout.answer) if layout else await execute(request, writer)
-            if document is not None and revision is not None:
+            if connected:
+                update, staged = await run_connected_canvas(state, request, document, writer)
+            else:
+                update = _turn_result([], layout.answer) if layout else await execute(request, writer)
+            if staged is not None and revision is not None:
                 result = update["result"]
                 assert result is not None
                 selected_blocks = [
@@ -2281,7 +2458,7 @@ def build_research_canvas_agent(
                     turn["inlineChatProgram"] = result["inlineChatProgram"]
                 operation = {"operation": layout.operation} if layout and layout.operation else {}
                 committed = await commit_draft_turn(
-                    document, result["patches"], selected_ids, turn, **operation,
+                    staged, [] if connected else result["patches"], selected_ids, turn, **operation,
                 )
                 if layout:
                     result["answer"] = committed["conversation"][-1]["answer"]
@@ -2308,4 +2485,4 @@ def build_research_canvas_agent(
     return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID)
 
 
-research_canvas_agent = build_research_canvas_agent()
+research_canvas_agent = build_research_canvas_agent(canvas_agent=research_brief)

@@ -6,7 +6,7 @@ import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query,
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
 import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
-import { canvasStatusEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
+import { canvasStatusEvent, canvasTodosEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
 
 const runtime = "/api/fastapi-langgraph";
 const graphId = "research_canvas_agent";
@@ -27,6 +27,7 @@ export async function createThread(client: Client, signal?: AbortSignal) {
 export type CanvasPatch = z.infer<typeof researchCanvasPatchEvent>;
 const researchCanvasEvent = z.discriminatedUnion("type", [
   canvasStatusEvent.extend({ activity: canvasToolEvent.omit({ type: true }).optional() }),
+  canvasTodosEvent,
   researchCanvasPatchEvent,
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
@@ -63,6 +64,7 @@ export async function runResearchCanvas({
     if (message.type === "status") {
       onActivity(message.activity ? { type: "tool", ...message.activity } : { type: "status", message: message.message });
     }
+    if (message.type === "todos") onActivity(message);
     if (message.type === "patch") onPatch(message);
     if (message.type === "answer") {
       answer = message.message;

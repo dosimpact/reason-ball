@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import "./research-canvas.css";
 
@@ -16,6 +16,11 @@ export const Running: Story = {
     initialStatus: "실행을 준비하고 있습니다…",
     activities: [
       { type: "status", message: "요청을 해석하고 있습니다." },
+      { type: "todos", todos: [
+        { content: "공시 자료 확인", status: "completed" },
+        { content: "실적 비교", status: "in_progress" },
+        { content: "결과 정리", status: "pending" },
+      ] },
       { type: "tool", id: "request-1", name: "SEC 공시 조회", status: "running" },
     ],
   },
@@ -23,15 +28,23 @@ export const Running: Story = {
     const toggle = canvas.getByRole("button", { name: "실행 활동" });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(toggle.querySelector(".openui-behind-the-scenes__toggle-label--shimmer")).toBeVisible();
-    await expect(canvas.getByText("실행 중", { exact: true })).toBeVisible();
+    await expect(canvas.getByRole("status")).toHaveTextContent("할 일 1/3 완료");
+    const checklist = within(canvas.getByRole("list", { name: "할 일 목록" }));
+    await expect(checklist.getByText("공시 자료 확인")).toHaveTextContent("완료");
+    await expect(checklist.getByText("실적 비교")).toHaveTextContent("진행 중");
+    await expect(checklist.getByText("결과 정리")).toHaveTextContent("대기 중");
+    await expect(within(canvas.getByRole("list", { name: "실행 단계" })).getByText("실행 중", { exact: true })).toBeVisible();
     await userEvent.click(toggle);
     await expect(canvas.getByRole("button", { name: "SEC 공시 조회 · 실행 중" })).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.getByText("할 일 1/3 완료")).toBeVisible();
+    await expect(canvas.queryByRole("list", { name: "할 일 목록" })).toBeNull();
   },
 };
 
 export const Settled: Story = {
   args: {
     activities: [
+      { type: "todos", todos: [{ content: "시장 자료 확인", status: "completed" }] },
       { type: "tool", id: "request-1", name: "SEC 공시 조회", status: "success" },
       { type: "tool", id: "request-2", name: "FRED 데이터 조회", status: "error" },
       { type: "tool", id: "request-3", name: "가격 조회", status: "running" },
@@ -41,9 +54,12 @@ export const Settled: Story = {
     const toggle = canvas.getByRole("button", { name: "실행 활동" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(toggle.querySelector(".openui-behind-the-scenes__toggle-label--shimmer")).toBeNull();
+    await expect(canvas.getByText("할 일 1/1 완료")).toBeVisible();
     await userEvent.click(toggle);
-    await expect(canvas.getByText("완료", { exact: true })).toBeVisible();
-    await expect(canvas.getByText("실패", { exact: true })).toBeVisible();
-    await expect(canvas.getByText("완료 확인 안 됨", { exact: true })).toBeVisible();
+    await expect(within(canvas.getByRole("list", { name: "할 일 목록" })).getByText("시장 자료 확인")).toBeVisible();
+    const trace = within(canvas.getByRole("list", { name: "실행 단계" }));
+    await expect(trace.getByText("완료", { exact: true })).toBeVisible();
+    await expect(trace.getByText("실패", { exact: true })).toBeVisible();
+    await expect(trace.getByText("완료 확인 안 됨", { exact: true })).toBeVisible();
   },
 };

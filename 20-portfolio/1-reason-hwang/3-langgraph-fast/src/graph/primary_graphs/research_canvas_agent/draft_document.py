@@ -8,13 +8,20 @@ import httpx
 from .layout_operations import CanvasOperation
 
 
-async def _validate_draft(mode: Literal["validate", "commit"], document: dict, **fields) -> dict:
+async def _validate_draft(mode: Literal["validate", "stage", "commit"], document: dict, **fields) -> dict:
     url = os.getenv("SEC_CHAT_UI_VALIDATOR_URL", "http://127.0.0.1:2800/api/sec-ui/validate")
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(
             url, json={"researchCanvasDraft": {"mode": mode, "document": document, **fields}},
         )
         if response.status_code == 422:
+            if mode == "stage":
+                try:
+                    detail = response.json()["errors"][0]
+                except (ValueError, TypeError, KeyError, IndexError):
+                    detail = None
+                if isinstance(detail, str) and 0 < len(detail) <= 200 and detail.isprintable():
+                    raise ValueError(detail)
             raise ValueError("리서치 캔버스 작업본을 검증하지 못했습니다.")
         response.raise_for_status()
     try:
@@ -28,6 +35,10 @@ async def _validate_draft(mode: Literal["validate", "commit"], document: dict, *
 
 async def validate_draft_document(document: dict) -> dict:
     return await _validate_draft("validate", document)
+
+
+async def stage_draft_edits(document: dict, edits: list[dict], selected_ids: list[str]) -> dict:
+    return await _validate_draft("stage", document, edits=edits, selectedIds=selected_ids)
 
 
 async def commit_draft_turn(

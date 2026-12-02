@@ -11,34 +11,53 @@ export function ResearchCanvasActivity({ activities, initialStatus, latest = act
   const running = initialStatus !== undefined;
   const [expanded, setExpanded] = useState<boolean>();
   const open = expanded ?? running;
-  const label = running && !open && latest
-    ? latest.type === "status" ? latest.message : `${latest.name} · ${toolStatus(latest.status, running)}`
-    : "실행 활동";
+  const label = running && !open ? collapsedLabel(latest, running) : "실행 활동";
   const labelClass = `openui-behind-the-scenes__toggle-label${running ? " openui-behind-the-scenes__toggle-label--shimmer" : ""}`;
+  const todos = activities.findLast(item => item.type === "todos")?.todos ?? [];
+  const steps = activities.filter(item => item.type !== "todos");
+  const completed = todos.filter(todo => todo.status === "completed").length;
   if (!activities.length) return <p role="status" className="research-canvas-activity">
     <span className={labelClass}>{initialStatus}</span>
   </p>;
 
   return <div className="research-canvas-activity">
-    <button type="button" className="research-canvas-activity-toggle" aria-expanded={open} aria-controls={id}
-      onClick={() => setExpanded(!open)}>
-      <ChevronRight size={14} aria-hidden="true" />
-      <span className={labelClass}>
-        {label}
+    <div className="research-canvas-activity-header">
+      <button type="button" className="research-canvas-activity-toggle" aria-expanded={open} aria-controls={id}
+        onClick={() => setExpanded(!open)}>
+        <ChevronRight size={14} aria-hidden="true" />
+        <span className={labelClass}>{label}</span>
+      </button>
+      <span role={running ? "status" : undefined} className="research-canvas-activity-progress">
+        {todos.length > 0 && `할 일 ${completed}/${todos.length} 완료`}
       </span>
-    </button>
+    </div>
     <div id={id} hidden={!open}>
-      <ol className="research-canvas-activity-items" aria-label="실행 단계">
-        {activities.map((item, index) => item.type === "status"
+      {todos.length > 0 && <ul className="research-canvas-activity-items" aria-label="할 일 목록">
+        {todos.map((todo, index) => <li key={`${index}-${todo.content}`}>
+          {todo.content} <span className="research-canvas-activity-item-status" data-status={todo.status}>
+            {todoStatusLabels[todo.status]}
+          </span>
+        </li>)}
+      </ul>}
+      {steps.length > 0 && <ol className="research-canvas-activity-items" aria-label="실행 단계">
+        {steps.map((item, index) => item.type === "status"
           ? <li key={`status-${index}`}>{item.message}</li>
           : <li key={`tool-${item.id}`}>
-            {item.name} <span className="research-canvas-activity-tool-status" data-status={item.status}>
+            {item.name} <span className="research-canvas-activity-item-status" data-status={item.status}>
               {toolStatus(item.status, running)}
             </span>
           </li>)}
-      </ol>
+      </ol>}
     </div>
   </div>;
+}
+
+const todoStatusLabels = { pending: "대기 중", in_progress: "진행 중", completed: "완료" } as const;
+
+function collapsedLabel(latest: CanvasActivity | undefined, running: boolean) {
+  if (latest?.type === "status") return latest.message;
+  if (latest?.type === "tool") return `${latest.name} · ${toolStatus(latest.status, running)}`;
+  return "실행 활동";
 }
 
 function toolStatus(status: Extract<CanvasActivity, { type: "tool" }>["status"], running: boolean) {

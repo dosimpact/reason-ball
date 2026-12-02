@@ -35,6 +35,79 @@ def _call(name, args, call_id):
 
 
 @pytest.mark.asyncio
+async def test_connected_agent_uses_typed_edit_and_streams_latest_real_todos():
+    calls = []
+    events = []
+
+    async def read(query):
+        pytest.fail(f"Unexpected connector request: {query}")
+
+    async def stage(operations, observations):
+        calls.append((operations, observations))
+        return {"status": "staged", "blockIds": ["a"]}
+
+    class EditingModel(ResearchModel):
+        def bind_tools(self, tools, **kwargs):
+            edit = next(candidate for candidate in tools if candidate.name == "edit_canvas")
+            assert edit.args_schema.model_json_schema()["properties"]["operations"]["items"]["discriminator"]["propertyName"] == "kind"
+            return super().bind_tools(tools, **kwargs)
+
+    pending = [{"content": "Move the selected block", "status": "in_progress"}]
+    done = [{"content": "Move the selected block", "status": "completed"}]
+    move = {"kind": "move", "blockId": "a", "direction": "down"}
+    model = EditingModel(responses=[
+        _call("write_todos", {"todos": pending}, "plan"),
+        _call("edit_canvas", {"operations": [move]}, "move"),
+        _call("write_todos", {"todos": done}, "finish"),
+        AIMessage(content="I moved the selected block down."),
+    ])
+
+    result = await research_brief(
+        model, "Move this block down.", None, read, lambda _: None,
+        canvas={"selectedBlockIds": ["a"]}, stage_canvas_edit=stage, writer=events.append,
+    )
+
+    assert calls == [([move], {})]
+    assert result.completed
+    assert result.brief == "I moved the selected block down."
+    assert [event["todos"] for event in events if event["type"] == "todos"] == [pending, done]
+    assert [event["activity"] for event in events if event["type"] == "status"] == [
+        {"id": "move", "name": "edit_canvas", "status": "running"},
+        {"id": "move", "name": "edit_canvas", "status": "success"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_connected_agent_leaves_successful_stage_uncommittable_after_timeout():
+    calls = []
+
+    async def read(query):
+        pytest.fail(f"Unexpected connector request: {query}")
+
+    async def stage(operations, observations):
+        calls.extend(operations)
+        return {"status": "staged"}
+
+    class TimingOutModel(ResearchModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            if any(isinstance(message, ToolMessage) for message in messages):
+                raise TimeoutError
+            return super()._generate(messages, stop, run_manager, **kwargs)
+
+    delete = {"kind": "delete", "blockIds": ["a"]}
+    model = TimingOutModel(responses=[_call("edit_canvas", {"operations": [delete]}, "delete")])
+
+    result = await research_brief(
+        model, "Delete the selected block.", None, read, lambda _: None,
+        canvas={"selectedBlockIds": ["a"]}, stage_canvas_edit=stage,
+    )
+
+    assert calls == [delete]
+    assert not result.completed
+    assert "실행 한도" in result.brief
+
+
+@pytest.mark.asyncio
 async def test_research_loop_reads_evidence_and_reuses_specialist_observation_id():
     queries = []
     statuses = []
