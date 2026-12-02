@@ -61,7 +61,7 @@ test("restores legacy inline chat fields and saves edits with the canonical name
   await expect(slider).toBeVisible();
 });
 
-async function installFixture(page: Page) {
+async function installFixture(page: Page, { pauseFirstRun = false } = {}) {
   const tickerRequests: string[] = [];
   const runs: {
     input: DraftRunInput & {
@@ -70,8 +70,8 @@ async function installFixture(page: Page) {
     };
     assistant_id: string;
   }[] = [];
-  let finishEdit!: () => void;
-  const waitingForEdit = new Promise<void>(resolve => { finishEdit = resolve; });
+  let releaseRun!: () => void;
+  const pausedRun = new Promise<void>(resolve => { releaseRun = resolve; });
 
   await page.route("**/api/fastapi-langgraph/**", async route => {
     const url = new URL(route.request().url());
@@ -80,7 +80,7 @@ async function installFixture(page: Page) {
       const request = route.request().postDataJSON() as (typeof runs)[number];
       runs.push(request);
       const editing = request.input.question === editQuestion;
-      if (editing) await waitingForEdit;
+      if (editing || (pauseFirstRun && runs.length === 1)) await pausedRun;
       const answer = request.input.question === followUp ? followUpAnswer
         : request.input.question === selectedQuestion ? selectedAnswer
         : request.input.question === comparisonQuestion ? comparisonAnswer
@@ -141,7 +141,7 @@ async function installFixture(page: Page) {
   });
 
   const draft = await mockCanvasDrafts(page, { firstThreadId: threadId });
-  return { ...draft, finishEdit, runs, tickerRequests };
+  return { ...draft, releaseRun, runs, tickerRequests };
 }
 
 test("a topic example submits a research question through the standard graph", async ({ page }) => {
@@ -158,6 +158,39 @@ test("a topic example submits a research question through the standard graph", a
   expect(request.input).not.toHaveProperty("workbook");
   expect(request.input).toMatchObject({ expectedRevision: 1, turnId: expect.any(String) });
   await expect(page.getByRole("log")).toContainText(request.input.question);
+});
+
+test("Enter sends the question and the canvas lock notice waits for blocks", async ({ page }) => {
+  const fixture = await installFixture(page, { pauseFirstRun: true });
+  await page.goto("/research-canvas");
+  const home = page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" });
+  const notice = page.getByText(/AI가 실행 중입니다/);
+  try {
+    await home.fill(question);
+    await home.press("Shift+Enter");
+    await expect(home).toHaveValue(`${question}\n`);
+    await home.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(home).toHaveValue(`${question}\n`);
+    expect(fixture.runs).toHaveLength(0);
+    await home.press("Enter");
+    await expect.poll(() => fixture.runs.length).toBe(1);
+    expect(fixture.runs[0].input.question).toBe(question);
+    const canvas = page.getByRole("region", { name: "분석 캔버스" });
+    await expect(canvas.getByText("대화에서 만든 차트와 표가 여기에 표시됩니다.")).toBeVisible();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    fixture.releaseRun();
+  }
+
+  await expect(page.getByText("공시 표 두 개를 준비했습니다.")).toBeVisible();
+  const chat = page.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+  await chat.fill("이 표를 설명해 줘.");
+  await chat.press("Shift+Enter");
+  await chat.press("KeyA");
+  await expect(chat).toHaveValue("이 표를 설명해 줘.\na");
+  await chat.press("Enter");
+  await expect.poll(() => fixture.runs.length).toBe(2);
+  expect(fixture.runs[1].input.question).toBe("이 표를 설명해 줘.\na");
 });
 
 test("Research Canvas answers about two selected blocks, edits them atomically, and refreshes on reopen", async ({ page }) => {
@@ -236,7 +269,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
     expect(submitted.selectedIds).toEqual(asked.selectedIds);
     expect(submitted.canvas).toEqual(asked.canvas);
   } finally {
-    fixture.finishEdit();
+    fixture.releaseRun();
   }
 
   await expect(edited).toHaveCount(2);

@@ -713,6 +713,8 @@ export function ResearchCanvasPage() {
     : undefined;
   const selectedBlocks = materialized?.blocks.filter(block => selected.includes(block.id)) ?? [];
   const conversation = localTurn ? [...(canvas?.conversation ?? []), localTurn] : canvas?.conversation ?? [];
+  const composerDisabled = locked || loadFailed || !ready;
+  const canSubmit = !composerDisabled && !!prompt.trim();
   const composer = <form className="research-canvas-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt); }}>
         <label className={canvas ? "sr-only" : undefined} htmlFor="research-canvas-question">{canvas ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
         {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="참조 블록">
@@ -724,12 +726,19 @@ export function ResearchCanvasPage() {
             }}><X size={14} aria-hidden="true" /></button>
           </li>)}
         </ul>}
-        <Textarea ref={questionInput} id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={locked || loadFailed || !ready} onChange={event => setPrompt(event.target.value)} placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
+        <Textarea ref={questionInput} id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000}
+          disabled={composerDisabled} onChange={event => setPrompt(event.target.value)}
+          onKeyDown={event => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+            event.preventDefault();
+            if (canSubmit && !event.repeat) event.currentTarget.form?.requestSubmit();
+          }}
+          placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
         <div className="research-canvas-composer-footer">
           {running
             ? <Button disabled={!cancellable} type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>
             : <Button type="submit" size={canvas ? "icon" : "default"} aria-label={canvas ? "보내기" : undefined}
-                title={canvas ? "보내기" : undefined} disabled={!ready || locked || loadFailed || !prompt.trim()}>
+                title={canvas ? "보내기" : undefined} disabled={!canSubmit}>
                 {canvas ? <ArrowUp aria-hidden="true" /> : "캔버스 만들기"}
               </Button>}
         </div>
@@ -828,7 +837,7 @@ export function ResearchCanvasPage() {
         <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
       </div>}
       <div className="research-canvas-running-notice" role="status">
-        {canvasRunning && <><LoaderCircle size={16} aria-hidden="true" />AI가 실행 중입니다. 실행이 끝나면 캔버스를 조작할 수 있습니다.</>}
+        {canvasRunning && !!visible?.blocks.length && <><LoaderCircle size={16} aria-hidden="true" />AI가 실행 중입니다. 실행이 끝나면 캔버스를 조작할 수 있습니다.</>}
       </div>
       {projection && <ResearchCanvasPeriodControls projection={projection} disabled={locked} onChange={updatePeriod} />}
       {!canvas && canvases.length > 0 && <div className="research-canvas-saved">
