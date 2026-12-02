@@ -75,6 +75,7 @@ async function installFixture(page: Page) {
 
   await page.route("**/api/fastapi-langgraph/**", async route => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith(`/threads/${threadId}`)) return route.fulfill({ json: { status: "idle" } });
     if (url.pathname.endsWith("/runs/stream")) {
       const request = route.request().postDataJSON() as (typeof runs)[number];
       runs.push(request);
@@ -184,7 +185,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   await first.hover();
   await pin.click();
   await first.click();
-  await second.click();
+  await second.click({ modifiers: ["Meta"] });
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(second).toHaveAttribute("aria-pressed", "true");
   await second.press("Space");
@@ -216,7 +217,9 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
 
   await composer.fill(editQuestion);
   await send.click();
+  const notice = page.getByRole("region", { name: "분석 캔버스" }).getByText(/AI가 실행 중입니다/);
   try {
+    await expect(notice).toBeVisible();
     const pending = page.getByText("실행을 준비하고 있습니다…");
     await expect(pending).toBeVisible();
     await expect(pending).toHaveClass(/toggle-label--shimmer/);
@@ -237,6 +240,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   }
 
   await expect(edited).toHaveCount(2);
+  await expect(notice).toHaveCount(0);
   await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText([...titles, ...titles]);
   await expect(page.getByRole("button", { name: "고정 해제", exact: true })).toBeVisible();
   await actions.click();

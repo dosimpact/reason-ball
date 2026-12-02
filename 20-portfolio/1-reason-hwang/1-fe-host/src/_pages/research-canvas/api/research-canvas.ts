@@ -97,11 +97,18 @@ export async function getDraft(threadId: string, signal?: AbortSignal) {
   }
 }
 
+export async function isCanvasThreadRunning(threadId: string, signal: AbortSignal) {
+  const { status } = z.object({ status: z.string() }).parse(await request(
+    `${runtime}/threads/${encodeURIComponent(threadId)}`, { signal }, 4000,
+  ));
+  return status === "busy";
+}
+
 export async function saveDraft(threadId: string, expectedRevision: number, changes: DraftChanges, signal?: AbortSignal) {
   return serverDraft.parse(await request(draftPath(threadId), { ...json("PATCH", { expectedRevision, changes }), signal }));
 }
 
-async function request(path: string, init?: RequestInit): Promise<unknown> {
+async function request(path: string, init?: RequestInit, timeoutMs?: number): Promise<unknown> {
   return withQueryDeadline(async signal => {
     const response = await fetch(withBase(path), { cache: "no-store", ...init, signal });
     if (!response.ok) {
@@ -109,7 +116,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
       throw new CanvasRequestError(typeof body?.detail === "string" ? body.detail : `요청에 실패했습니다 (${response.status}).`, response.status);
     }
     return response.status === 204 ? null : response.json();
-  }, init?.signal ?? undefined);
+  }, init?.signal ?? undefined, timeoutMs);
 }
 export async function fetchMetalPositions(metal: unknown) {
   const value = z.enum(["gold", "silver", "copper"]).parse(metal);

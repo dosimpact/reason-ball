@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -13,7 +13,7 @@ import { Textarea } from "@/shared/ui/textarea";
 import { ConversationText } from "@/shared/ui/agent-conversation";
 import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import {
-  CanvasRequestError, createThread, getDraft, getShare, importShare, publishShare, researchCanvasClient,
+  CanvasRequestError, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, researchCanvasClient,
   runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ServerDraft,
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
@@ -24,6 +24,7 @@ import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanva
 import { queryResultMetadata } from "../model/canvas-evidence";
 import { mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
+import { retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
@@ -160,7 +161,8 @@ export function ResearchCanvasPage() {
   const [view, setView] = useState<View>("canvas");
   const [published, setPublished] = useState<Published>();
   const [prompt, setPrompt] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selection, setSelection] = useState<CanvasSelection>({ ids: [] });
+  const selected = selection.ids;
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const chatLog = useRef<HTMLDivElement>(null);
   const followChat = useRef(true);
@@ -169,7 +171,12 @@ export function ResearchCanvasPage() {
   const [running, setRunning] = useState(false);
   const [cancellable, setCancellable] = useState(false);
   const [localTurn, setLocalTurn] = useState<Turn>();
-  const busy = running || syncing;
+  const threadId = draftRevision === undefined ? undefined : canvas?.threadId;
+  const [threadStatus, setThreadStatus] = useState<{ id: string; running: boolean }>();
+  const threadStatusRef = useRef(threadStatus);
+  const threadRunning = !!threadId && threadStatus?.id === threadId && threadStatus.running;
+  const canvasRunning = running || threadRunning;
+  const busy = canvasRunning || syncing || (!!threadId && threadStatus?.id !== threadId);
   const readOnly = !!canvas && draftRevision === undefined;
   const locked = busy || readOnly;
   const execution = useRef<Execution | null>(null);
@@ -193,6 +200,12 @@ export function ResearchCanvasPage() {
   const [tickerInput, setTickerInput] = useState("");
   const [symbols, setSymbols] = useState<{ ticker: string; name: string }[]>([]);
 
+  const observeThread = useCallback((id: string, running: boolean) => {
+    if (threadStatusRef.current?.id === id && threadStatusRef.current.running === running) return;
+    threadStatusRef.current = { id, running };
+    setThreadStatus(threadStatusRef.current);
+  }, []);
+
   const showCanvas = useCallback((document?: ResearchCanvas, revision?: number) => {
     revisionRef.current = revision;
     canvasRef.current = document;
@@ -211,6 +224,8 @@ export function ResearchCanvasPage() {
 
   const loadCanvas = useCallback(async (cached?: CachedCanvas, thread = cached?.threadId) => {
     loadRequest.current?.abort();
+    threadStatusRef.current = undefined;
+    setThreadStatus(undefined);
     requestedThread.current = thread;
     setLoadFailed(false);
     showCanvas(cached);
@@ -286,7 +301,7 @@ export function ResearchCanvasPage() {
   function openCanvas(next?: CachedCanvas, thread = next?.threadId) {
     if (saving.current || execution.current) return;
     followChat.current = true;
-    setSelected([]);
+    setSelection({ ids: [] });
     setTickerOpen(false);
     setTickerInput("");
     setError("");
@@ -317,14 +332,44 @@ export function ResearchCanvasPage() {
     future.current = [];
   }
 
-  async function refreshDraft(threadId: string, signal?: AbortSignal) {
+  const refreshDraft = useCallback(async (threadId: string, signal?: AbortSignal) => {
     const draft = await getDraft(threadId, signal);
     if (!draft) throw new Error("서버에서 캔버스를 찾을 수 없습니다.");
+    if (signal?.aborted) throw signal.reason;
     acceptDraft(draft);
     setLoadFailed(false);
-    setSelected(current => current.filter(id => draft.document.blocks.some(block => block.id === id)));
+    setSelection(current => retainCanvasSelection(current, id => draft.document.blocks.some(block => block.id === id)));
     return draft;
-  }
+  }, [acceptDraft]);
+
+  useEffect(() => {
+    if (!threadId || running) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll(id: string) {
+      try {
+        if (document.hidden || saving.current || execution.current) return;
+        const active = await isCanvasThreadRunning(id, controller.signal);
+        if (controller.signal.aborted || saving.current || execution.current) return;
+        if (!active && threadStatusRef.current?.id === id && threadStatusRef.current.running) {
+          const previousRevision = revisionRef.current;
+          const draft = await refreshDraft(id, controller.signal);
+          if (draft.revision !== previousRevision) {
+            past.current = [];
+            future.current = [];
+          }
+          setLocalTurn(turn => draft.document.conversation.some(item => item.id === turn?.id) ? undefined : turn);
+        }
+        observeThread(id, active);
+      } catch {
+        if (!controller.signal.aborted && threadStatusRef.current?.id !== id) observeThread(id, false);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(() => void poll(id), 2000);
+      }
+    }
+    void poll(threadId);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [threadId, running, observeThread, refreshDraft]);
 
   async function persist(next: ResearchCanvas, committed?: () => void) {
     const current = canvasRef.current;
@@ -344,7 +389,7 @@ export function ResearchCanvasPage() {
       const draft = await saveDraft(current.threadId, revision, changes);
       committed?.();
       acceptDraft(draft);
-      setSelected(previous => previous.filter(id => draft.document.blocks.some(block => block.id === id)));
+      setSelection(previous => retainCanvasSelection(previous, id => draft.document.blocks.some(block => block.id === id)));
     } catch (failure) {
       setRendererVersion(version => version + 1);
       if (failure instanceof CanvasRequestError && failure.status === 409) {
@@ -388,7 +433,7 @@ export function ResearchCanvasPage() {
     void persist({ ...current, ...next }, () => {
       source.current.pop();
       destination.current.push(snapshotResearchCanvas(current));
-      setSelected([]);
+      setSelection({ ids: [] });
     });
   }
 
@@ -463,7 +508,7 @@ export function ResearchCanvasPage() {
 
   async function handleRun(question: string, quote?: { id: string; text: string }) {
     const text = question.trim();
-    if (!text || execution.current || saving.current || loadRequest.current || loadFailed) return;
+    if (!text || locked || execution.current || saving.current || loadRequest.current || loadFailed) return;
     let current = canvasRef.current;
     let revision = revisionRef.current;
     if (current && revision === undefined) return;
@@ -532,6 +577,9 @@ export function ResearchCanvasPage() {
       setCancellable(false);
       const cancelled = await active.cancellation;
       if (active.controller.signal.aborted) return;
+      if (streamError && await isCanvasThreadRunning(active.thread, active.controller.signal).catch(() => false)) {
+        observeThread(active.thread, true);
+      }
       const draft = await refreshDraft(active.thread, active.controller.signal);
       const committedTurn = draft.document.conversation.find(turn => turn.id === turnId);
       if (committedTurn) {
@@ -671,7 +719,7 @@ export function ResearchCanvasPage() {
           {selectedBlocks.map(block => <li className="research-canvas-selection-chip" key={block.id}>
             <span>{block.title}</span>
             <button type="button" disabled={busy} aria-label={`${block.title} 선택 해제`} title="선택 해제" onClick={() => {
-              setSelected(previous => previous.filter(id => id !== block.id));
+              setSelection(previous => retainCanvasSelection(previous, id => id !== block.id));
               questionInput.current?.focus();
             }}><X size={14} aria-hidden="true" /></button>
           </li>)}
@@ -724,7 +772,7 @@ export function ResearchCanvasPage() {
           {canvas.ticker && <p className="research-canvas-document-ticker-print"><span className="sr-only">연결 종목 </span>{canvas.ticker}</p>}
         </div>
         <div className="research-canvas-document-controls">
-          {(canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <Popover open={tickerOpen} onOpenChange={setTickerOpen}>
+          {(canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <Popover open={tickerOpen && !canvasRunning} onOpenChange={setTickerOpen}>
             <PopoverTrigger disabled={locked} title="연결 종목"
               render={<Button variant="secondary" size="lg" className="research-canvas-document-button research-canvas-document-ticker" />}>
               {canvas.ticker ? <><span className="sr-only">연결 종목 </span>{canvas.ticker}</> : "연결 종목"}
@@ -751,7 +799,7 @@ export function ResearchCanvasPage() {
                 {canvases.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.title}</DropdownMenuRadioItem>)}
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => {
+              <DropdownMenuItem disabled={busy} onClick={() => {
                 openCanvas();
                 requestAnimationFrame(() => homePicker.current?.focus());
               }}>캔버스 홈으로</DropdownMenuItem>
@@ -779,6 +827,9 @@ export function ResearchCanvasPage() {
         <p className="research-canvas-kicker">시장 리서치</p><h1>분석을 한 캔버스에서.</h1>
         <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
       </div>}
+      <div className="research-canvas-running-notice" role="status">
+        {canvasRunning && <><LoaderCircle size={16} aria-hidden="true" />AI가 실행 중입니다. 실행이 끝나면 캔버스를 조작할 수 있습니다.</>}
+      </div>
       {projection && <ResearchCanvasPeriodControls projection={projection} disabled={locked} onChange={updatePeriod} />}
       {!canvas && canvases.length > 0 && <div className="research-canvas-saved">
         <label htmlFor="research-canvas-saved">저장된 캔버스</label>
@@ -786,7 +837,7 @@ export function ResearchCanvasPage() {
           <NativeSelectOption value="">선택</NativeSelectOption>{canvases.map(item => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
         </NativeSelect>
       </div>}
-      {shareForm && <form className="research-canvas-publish" onSubmit={event => void publish(event)}>
+      {shareForm && <form className="research-canvas-publish" inert={canvasRunning} onSubmit={event => void publish(event)}>
         <h2>캔버스 공유</h2>
         <label>제목<Input ref={shareTitleInput} maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
         <label>주제<Input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
@@ -794,16 +845,16 @@ export function ResearchCanvasPage() {
         <p>현재 배치와 조회 결과가 읽기 전용으로 발행됩니다.</p>
         <div className="research-canvas-block-actions"><Button type="submit" disabled={locked || sharing || !allReady}>발행</Button><Button type="button" variant="outline" onClick={() => { setShareForm(false); actionsTrigger.current?.focus(); }}>취소</Button></div>
       </form>}
-      {shareLink && <div role="status" className="research-canvas-share-link">
+      {shareLink && <div role="status" className="research-canvas-share-link" inert={canvasRunning}>
         <a href={shareLink} target="_blank" rel="noreferrer">공유 캔버스 열기</a>
         <Input readOnly value={shareLink} aria-label="공유 링크" onFocus={event => event.target.select()} />
         <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(shareLink).catch(() => {})}>링크 복사</Button>
       </div>}
       {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked, onTickerChange: updateTicker, search: searchSymbols }}>
         <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} queryResults={nativeData} busy={locked} selected={selected}
-          onSelect={id => {
-            if (execution.current) return;
-            setSelected(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
+          onSelect={(id, mode) => {
+            if (locked || execution.current) return;
+            setSelection(previous => selectCanvasBlock(previous, visible.blocks.map(block => block.id), id, mode));
           }}
           onPatch={patch} onRemove={id => {
             edit(current => removeCanvasBlock(snapshotResearchCanvas(current), id));

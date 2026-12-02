@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
 import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
@@ -12,6 +12,7 @@ import {
 import { createCanvasTools } from "../model/canvas-tools";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
 import { declarationsWithQueries } from "../model/canvas-query-context";
+import type { CanvasSelectionMode } from "../model/canvas-selection";
 import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
 
@@ -21,7 +22,7 @@ type Props = {
   busy?: boolean;
   frozen?: boolean;
   selected?: string[];
-  onSelect?: (id: string) => void;
+  onSelect?: (id: string, mode: CanvasSelectionMode) => void;
   onPatch?: (id: string, patch: Partial<Block>, history?: boolean) => void;
   onRemove?: (id: string) => void;
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
@@ -34,6 +35,10 @@ type Props = {
 
 type Drop = { id?: string; position: CanvasDropPosition };
 const noResults: Record<string, unknown> = {};
+
+function isBlockContent(target: EventTarget) {
+  return target instanceof Element && !target.closest("input, select, button, a, summary, textarea, [contenteditable]");
+}
 
 function CanvasQueryStatus({ report }: { report: (ready: boolean) => void }) {
   const { isLoading, errors } = useRendererQuery();
@@ -104,6 +109,12 @@ export function ResearchCanvasGrid({
   const report = useRef(onQueryReady);
   report.current = onQueryReady;
   const publishReadiness = useCallback((ready: boolean) => report.current?.(ready), []);
+
+  function selectBlock(event: MouseEvent, id: string) {
+    if (disabled) return;
+    const mode = event.shiftKey ? "range" : event.ctrlKey || event.metaKey || event.detail === 0 ? "toggle" : "single";
+    onSelect?.(id, mode);
+  }
 
   function finishDrag() {
     dragId.current = undefined;
@@ -229,10 +240,21 @@ export function ResearchCanvasGrid({
       } as CSSProperties}
       data-selected={isSelected} data-drop={drop?.id === id ? drop.position : undefined}
       onDragOver={event => hover(event, id)} onDrop={event => commit(event, id)}
+      onMouseDown={event => {
+        if (!disabled && event.button === 0 && event.shiftKey && isBlockContent(event.target)) event.preventDefault();
+      }}
       onClick={event => {
         event.stopPropagation();
-        if (disabled || !(event.target instanceof Element) || event.target.closest("input, select, button, a, summary, textarea")) return;
-        if (!window.getSelection()?.toString()) onSelect?.(id);
+        if (!isBlockContent(event.target)) return;
+        if (event.shiftKey || event.ctrlKey || event.metaKey || !window.getSelection()?.toString()) selectBlock(event, id);
+      }}
+      onContextMenu={event => {
+        event.stopPropagation();
+        // macOS sends contextmenu instead of click for a Control-modified primary click.
+        if (disabled || !event.ctrlKey || event.button !== 0 || !(event.target instanceof Element)) return;
+        if (!isBlockContent(event.target) && !event.target.closest("[data-canvas-select]")) return;
+        event.preventDefault();
+        selectBlock(event, id);
       }}>
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
       {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
@@ -250,14 +272,14 @@ export function ResearchCanvasGrid({
           <Trash2 aria-hidden="true" />
         </Button>
         {compact && <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
-          aria-label={label} title={isSelected ? "참조에서 제거" : "참조에 추가"} aria-pressed={isSelected}
-          onClick={() => onSelect?.(id)}>
+          aria-label={label} title="참조 선택 · Ctrl/⌘로 추가 또는 해제 · Shift로 범위 선택" aria-pressed={isSelected} data-canvas-select
+          onClick={event => selectBlock(event, id)}>
           <SelectionIcon aria-hidden="true" />
         </Button>}
       </div>}
       {!compact && <div className="research-canvas-block-header">
         {frozen ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
-          title={isSelected ? "참조에서 제거" : "참조에 추가"} aria-pressed={isSelected} onClick={() => onSelect?.(id)}>
+          title="참조 선택 · Ctrl/⌘로 추가 또는 해제 · Shift로 범위 선택" aria-pressed={isSelected} data-canvas-select onClick={event => selectBlock(event, id)}>
           <SelectionIcon size={16} aria-hidden="true" />{title}
         </button>}
       </div>}
@@ -268,7 +290,7 @@ export function ResearchCanvasGrid({
       </div>}
       <div className="research-canvas-block-content" onMouseUp={event => {
         event.stopPropagation();
-        if (disabled) return;
+        if (disabled || event.shiftKey || event.ctrlKey || event.metaKey) return;
         const selection = window.getSelection();
         if (selection?.anchorNode && selection.focusNode && event.currentTarget.contains(selection.anchorNode) && event.currentTarget.contains(selection.focusNode)) {
           const text = selection.toString().trim().slice(0, 2000);

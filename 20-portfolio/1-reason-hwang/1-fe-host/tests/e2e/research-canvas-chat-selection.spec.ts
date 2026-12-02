@@ -27,6 +27,7 @@ test("removing the active chat reference sends inline additions to the canvas ro
     }],
   };
   let draft = { document: initial, revision: 1 };
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
   await page.route(`**/api/fastapi-langgraph/research-canvas/drafts/${threadId}`, route => {
     if (route.request().method() === "PATCH") {
       const { changes } = route.request().postDataJSON() as { changes: Partial<ResearchCanvas> };
@@ -66,4 +67,82 @@ test("removing the active chat reference sends inline additions to the canvas ro
   const added = canvas.getByRole("article", { name: inlineTitle, exact: true });
   await expect(added).toBeVisible();
   await expect(added).not.toHaveAttribute("data-parent-id");
+});
+
+test("canvas blocks support single, toggle and bidirectional range selection", async ({ page }) => {
+  const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab";
+  const indexed = indexCanvasProgram({ ticker: "", blocks: [] }, [
+    "root = Col([first, second, third, fourth])",
+    'first = Card([Title("첫째"), Text("첫째 본문")])',
+    'second = Card([Title("둘째"), Text("둘째 본문")])',
+    'third = Card([Title("셋째"), Text("셋째 본문")])',
+    'fourth = Card([Title("넷째"), Text("넷째 본문")])',
+  ].join("\n"));
+  const initial = { ...indexed, threadId, id: "multi-selection", title: "선택 검증", conversation: [] };
+  await page.route(`**/api/fastapi-langgraph/research-canvas/drafts/${threadId}`, route =>
+    route.fulfill({ json: { document: initial, revision: 1 } }));
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  await page.goto(`/research-canvas?thread=${threadId}`);
+
+  const canvas = page.getByRole("region", { name: "분석 캔버스" });
+  const references = page.getByRole("list", { name: "참조 블록" }).getByRole("listitem");
+  const block = (name: string) => canvas.getByRole("button", { name, exact: true });
+  await block("첫째").click();
+  await canvas.getByText("셋째 본문", { exact: true }).click({ modifiers: ["Control"] });
+  await expect(references).toHaveText(["첫째", "셋째"]);
+  await block("둘째").click({ button: "right", modifiers: ["Control"] });
+  await expect(references).toHaveText(["첫째", "셋째"]);
+  await block("첫째").click({ modifiers: ["Meta"] });
+  await expect(references).toHaveText(["셋째"]);
+  await block("넷째").click();
+  await expect(references).toHaveText(["넷째"]);
+  await canvas.getByText("둘째 본문", { exact: true }).click({ modifiers: ["Shift"] });
+  await expect(references).toHaveText(["둘째", "셋째", "넷째"]);
+  await block("셋째").click({ modifiers: ["Shift"] });
+  await expect(references).toHaveText(["셋째", "넷째"]);
+  await block("첫째").click();
+  await block("셋째").click({ modifiers: ["Shift"] });
+  await expect(references).toHaveText(["첫째", "둘째", "셋째"]);
+});
+
+test("opening a busy thread locks the canvas until its completed draft loads", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaac";
+  const indexed = indexCanvasProgram({ ticker: "", blocks: [] },
+    'root = Col([note])\nnote = Card([Title("분석 메모"), Text("기존 본문")])');
+  const initial = { ...indexed, threadId, id: "running-thread", title: "실행 검증", conversation: [] };
+  let running = true;
+  let releaseDraft!: () => void;
+  const pendingDraft = new Promise<void>(resolve => { releaseDraft = resolve; });
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route =>
+    route.fulfill({ json: { status: running ? "busy" : "idle" } }));
+  await page.route(`**/api/fastapi-langgraph/research-canvas/drafts/${threadId}`, async route => {
+    if (running) return route.fulfill({ json: { document: initial, revision: 1 } });
+    await pendingDraft;
+    return route.fulfill({ json: { document: { ...initial, title: "실행 완료" }, revision: 2 } });
+  });
+  await page.goto(`/research-canvas?thread=${threadId}`);
+
+  const canvas = page.getByRole("region", { name: "분석 캔버스" });
+  const notice = canvas.getByRole("status").filter({ hasText: "AI가 실행 중입니다" });
+  const content = canvas.getByText("기존 본문", { exact: true });
+  const block = canvas.getByRole("button", { name: "분석 메모", exact: true });
+  await expect(notice).toBeVisible();
+  await expect(content).toBeVisible();
+  await content.click({ force: true });
+  await expect(canvas.getByRole("button", { name: "캔버스 작업" })).toBeDisabled();
+  await expect(page.getByRole("list", { name: "참조 블록" })).toHaveCount(0);
+  try {
+    const draftRequested = page.waitForRequest(`**/research-canvas/drafts/${threadId}`);
+    running = false;
+    await draftRequested;
+    await page.getByRole("complementary", { name: "분석 대화" }).scrollIntoViewIfNeeded();
+    await expect(notice).toBeInViewport();
+  } finally {
+    releaseDraft();
+  }
+  await expect(canvas.getByRole("heading", { name: "실행 완료" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await block.click();
+  await expect(block).toHaveAttribute("aria-pressed", "true");
 });
