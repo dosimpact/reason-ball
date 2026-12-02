@@ -101,6 +101,8 @@ Content-Type: application/json
 
 ## 검증
 
+[Research Canvas 기술 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#overview)은 고정 상단 탭과 본문 목차, 코드·표·회귀 리포트에 같은 밝은 문서 테마를 적용한다. 공개 페이지의 Playwright Chromium 1440·768·390·320px에서 상단 탭, 회귀 3개 회차의 펼침과 증거 사진, 검증 섹션 바로가기, LangGraph 재생기와 사용 사례 전환을 확인했다. 기존 앵커와 회귀 판정·캡처는 변경 전 HTML과 대조했다. 검증용 Chromium·MCP 탭과 임시 파일을 정리하고 공개 서버를 유지했다.
+
 [LLM 회귀 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression)은 테스트 자산과 회차별 리포트에 같은 그룹·질문 순서를 사용한다. 질문을 펼치면 리포트의 기준별 판정, 근거와 실행 사진을 확인할 수 있다. 공개 페이지의 Playwright Chromium 1440·390·320px에서 질문 표시, 키보드 펼침·접기, 회차 이동과 기존 바로가기, 사진 표시와 가로 넘침을 확인했다. 3개 회차의 기준별 판정 594개를 판정 JSON과 대조했고 화면 캡처 99장과 조작 전후 사진 26장을 디코딩했다. 전용 Chromium과 MCP 검증 탭, 임시 파일을 정리했고 기존 공개 서버는 유지했다. [런북 생성 절차](../../../1-fe-host/llm-e2e/README.md#공개-런북-갱신)
 
 RC-LLM-002 실제 브라우저 검증에서는 전용 Host·FastAPI와 실제 공급자를 사용해 33문항 전체와 변경 영향 7문항의 증거를 수집했다. 33문항 최종 수동 판정은 PASS 29, PARTIAL 1, FAIL 3이다. Python 회귀 180건, Bruno 테스트 6건, RSI Storybook 1건과 Host TypeScript가 통과했다. 40개 검증 작업본 재조회는 모두 HTTP 404였고, 전용 브라우저와 서버의 종료를 확인했다. 남은 항목은 AAPL 연속 분기 공시 확보, 글로벌 유동성의 비교 기준, 복합 원가 전가 조사의 완료 정책이다. [문항별 판정과 후속 결정](../../../1-fe-host/llm-e2e/reports/rounds/03-2026-12-02-issues-verified.json)
