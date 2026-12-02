@@ -6,7 +6,7 @@
 ```dotenv
 CHAT_LLM_PROVIDER=oauth-proxy
 CHAT_LLM_OAUTH_BASE_URL=http://127.0.0.1:2890/v1
-CHAT_LLM_OAUTH_MODEL=gpt-5.6-luna
+CHAT_LLM_OAUTH_MODEL=gpt-6.1-terra
 CHAT_LLM_OAUTH_API_KEY=chatgpt-oauth-placeholder
 CHAT_LLM_OPENAI_BASE_URL=https://api.openai.com/v1
 CHAT_LLM_OPENAI_MODEL=gpt-4.1-mini
@@ -15,7 +15,9 @@ CHAT_LLM_OPENAI_API_KEY=
 
 OpenAI로 전환할 때는 실제 키와 지원 모델을 `CHAT_LLM_OPENAI_*`에 설정하고 flag를 `openai`로 바꾼다.
 provider가 설정되지 않으면 OAuth proxy를 사용한다. 잘못된 flag나 OpenAI 키 누락은 오류다.
-OAuth 전용 주소·모델·키는 기존 `OPENAI_*` 설정을 fallback으로 읽을 수 있다.
+OAuth 모델은 서버의 `CHAT_LLM_OAUTH_MODEL`로 선택한다. `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`를 사용할 수 있다.
+이 변수가 비어 있으면 기존 `OPENAI_MODEL`을 읽고, 둘 다 비어 있으면 `gpt-6.1-terra`를 선택한다.
+주소·키도 기존 `OPENAI_*` 설정을 fallback으로 읽을 수 있다. [프록시 목록과 검증](../infra/2-codex-oauth-proxy/1-infra-l2-codex-proxy.md#oauth-model-001-모델-목록과-기본값).
 OpenAI 모드는 기존 `OPENAI_BASE_URL`과 `OPENAI_MODEL`을 읽지 않으며 기본 공식 주소와 모델을 사용한다.
 직접 API 키는 전용 키가 없으면 `OPENAI_API_KEY`를 읽지만 placeholder는 허용하지 않는다.
 
@@ -31,4 +33,8 @@ system→developer 호환 변환을 유지한다. provider 통합은 API 전송 
 수정 후 FastAPI와 LangGraph 프로세스를 재시작한다. 모델 객체는 그래프를 로드할 때 생성될 수 있다.
 기존 실행 중인 작업에 설정을 즉시 바꾸는 기능은 제공하지 않는다.
 
-`bruno-api-tests/36-chat-provider/`와 `tests/fixtures/chat_provider_app.py`의 로컬 upstream fixture로 기본값, 두 provider의 SDK 요청 주소·모델·인증 헤더, 잘못된 설정과 키 누락 오류를 확인했다. 외부 모델 호출과 브라우저 검증은 수행 범위에 포함되지 않았다.
+## 검증
+
+`bruno-api-tests/36-chat-provider/`의 로컬 upstream fixture로 provider 기본값, 두 provider의 SDK 요청 주소·모델·인증 헤더, 잘못된 설정과 키 누락 오류를 확인했다.
+`uv run pytest tests/test_chat_model_settings.py`로 Terra 기본값과 세 모델 선택의 우선순위를 확인했다.
+실제 OAuth 프록시에서 서버 설정으로 선택한 세 모델이 각각 응답했고, 리서치 캔버스와 같은 Responses 클라이언트의 기본 응답 모델은 `gpt-6.1-terra`였다. FastAPI와 LangGraph 재시작 후 상태 응답 및 프로세스의 Terra 환경값을 확인했다.

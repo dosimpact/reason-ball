@@ -13,7 +13,7 @@ ChatGPT OAuth 인증으로 Codex 응답 API를 호출하고 로컬에 OpenAI 호
 | `POST` | `/v1/responses` | OpenAI Responses 형식 전달, `stream=true` SSE 지원 |
 | `POST` | `/v1/chat/completions` | Chat Completions 요청을 Responses 형식으로 변환 후 반환 |
 
-기본 모델은 `gpt-5.6-luna`입니다. 지원 모델과 호환 alias의 기준은 `core/models.py`입니다.
+기본 모델은 `gpt-6.1-terra`입니다. 모델 목록은 `GET /v1/models`로 확인하고 요청의 `model`로 선택합니다. 지원 모델과 호환 alias의 기준은 `core/models.py`입니다.
 
 ## 요구 사항
 
@@ -105,7 +105,7 @@ curl -s http://127.0.0.1:2890/v1/responses \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer chatgpt-oauth-placeholder' \
   -d '{
-    "model": "gpt-5.6-luna",
+    "model": "gpt-6.1-terra",
     "input": "한 문장으로 인사해줘.",
     "stream": false
   }'
@@ -118,7 +118,7 @@ curl -s http://127.0.0.1:2890/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer chatgpt-oauth-placeholder' \
   -d '{
-    "model": "gpt-5.6-luna",
+    "model": "gpt-6.1-terra",
     "messages": [
       {"role": "user", "content": "한 문장으로 인사해줘."}
     ],

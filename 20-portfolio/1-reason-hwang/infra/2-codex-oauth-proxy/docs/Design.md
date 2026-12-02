@@ -67,13 +67,13 @@ GET  /health
   "object": "list",
   "data": [
     {
-      "id": "gpt-5.6-sol",
+      "id": "gpt-6.2-sol",
       "object": "model",
       "created": 0,
       "owned_by": "openai"
     },
     {
-      "id": "gpt-5.4-mini",
+      "id": "gpt-6.1-terra",
       "object": "model",
       "created": 0,
       "owned_by": "openai"
@@ -82,7 +82,7 @@ GET  /health
 }
 ```
 
-`data`에는 `SUPPORTED_CODEX_MODELS`만 포함하며, 현재 미지원 모델과 레거시 alias는 제외한다.
+`data`에는 `SUPPORTED_CODEX_MODELS`가 포함된다. 두 생성 API에서 `model`을 생략하면 `gpt-6.1-terra`를 사용한다.
 
 ### `POST /v1/responses`
 
@@ -90,7 +90,7 @@ Codex Responses API 형식으로 요청하고 응답받는다.
 
 ```json
 {
-  "model": "gpt-5.4-mini",
+  "model": "gpt-6.1-terra",
   "input": "한 문장으로 인사해줘."
 }
 ```
@@ -102,7 +102,7 @@ Codex Responses API 형식으로 요청하고 응답받는다.
   "id": "resp_abc123",
   "object": "response",
   "status": "completed",
-  "model": "gpt-5.4-mini",
+  "model": "gpt-6.1-terra",
   "output": [
     {
       "type": "message",
@@ -131,7 +131,7 @@ OpenAI Chat Completions 형식으로 요청한다. 프록시가 요청을 Respon
 
 ```json
 {
-  "model": "gpt-5.4-mini",
+  "model": "gpt-6.1-terra",
   "messages": [
     {
       "role": "user",
@@ -148,7 +148,7 @@ OpenAI Chat Completions 형식으로 요청한다. 프록시가 요청을 Respon
 {
   "id": "chatcmpl-resp_abc123",
   "object": "chat.completion",
-  "model": "gpt-5.4-mini",
+  "model": "gpt-6.1-terra",
   "choices": [
     {
       "index": 0,

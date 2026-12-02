@@ -17,7 +17,7 @@ def prepare_responses_passthrough(body: dict) -> dict:
     ``input``, ``instructions``, ``tools`` flat, ``text.format``, etc.), so
     this function must NOT re-translate the payload.  It only:
 
-    - Maps the model name via ``map_model`` (e.g. gpt-4o -> gpt-5.6-luna).
+    - Resolves model aliases and defaults to ``DEFAULT_CODEX_MODEL``.
     - Forces ``store=False`` and ``stream=True`` (mandatory for Codex backend).
     - Injects a default ``instructions`` value when the caller omitted it
       (Codex requires the field to be present and non-empty).
@@ -67,7 +67,7 @@ def translate_request(body: dict) -> dict:
     - response_format -> text.format
     """
     translated: dict[str, Any] = {
-        "model": _map_model(body.get("model", "gpt-4o")),
+        "model": _map_model(body.get("model", DEFAULT_CODEX_MODEL)),
     }
 
     # Messages -> Input (with role mapping)

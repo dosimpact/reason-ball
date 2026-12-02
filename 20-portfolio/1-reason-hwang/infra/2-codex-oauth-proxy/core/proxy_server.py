@@ -14,7 +14,7 @@ from aiohttp import web
 
 from . import api_translator
 from .constants import CHATGPT_RESPONSES_URL
-from .models import SUPPORTED_CODEX_MODELS
+from .models import DEFAULT_CODEX_MODEL, SUPPORTED_CODEX_MODELS
 from .token_manager import TokenManager
 
 logger = logging.getLogger(__name__)
@@ -170,7 +170,7 @@ async def handle_chat_completions(request: web.Request) -> web.Response:
     except (json.JSONDecodeError, ValueError) as exc:
         return _error_response(str(exc) or "Invalid JSON body", "invalid_request_error", 400)
 
-    original_model = body.get("model", "gpt-4o")
+    original_model = body.get("model", DEFAULT_CODEX_MODEL)
 
     # Translate request
     try:

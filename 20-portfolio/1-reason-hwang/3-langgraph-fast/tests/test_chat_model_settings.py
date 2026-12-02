@@ -18,18 +18,20 @@ def clean_model_environment(monkeypatch):
 def test_defaults_select_oauth_proxy():
     settings = ChatModelSettings.from_env()
     assert settings.provider == "oauth-proxy"
-    assert settings.model
+    assert settings.model == "gpt-6.1-terra"
     assert settings.base_url.startswith("http://127.0.0.1:")
     assert settings.api_key
 
 
-def test_oauth_settings_use_provider_specific_values(monkeypatch):
-    monkeypatch.setenv("CHAT_LLM_OAUTH_MODEL", "oauth-demo")
+@pytest.mark.parametrize("model", ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"])
+def test_oauth_settings_use_provider_specific_values(monkeypatch, model):
+    monkeypatch.setenv("OPENAI_MODEL", "legacy-oauth-model")
+    monkeypatch.setenv("CHAT_LLM_OAUTH_MODEL", model)
     monkeypatch.setenv("CHAT_LLM_OAUTH_BASE_URL", "http://localhost:9999/v1/")
     monkeypatch.setenv("CHAT_LLM_OAUTH_API_KEY", "oauth-only")
     settings = ChatModelSettings.from_env()
     assert (settings.model, settings.base_url, settings.api_key) == (
-        "oauth-demo", "http://localhost:9999/v1", "oauth-only",
+        model, "http://localhost:9999/v1", "oauth-only",
     )
 
 

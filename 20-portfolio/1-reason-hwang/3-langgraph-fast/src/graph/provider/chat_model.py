@@ -25,7 +25,7 @@ class ChatModelSettings:
         if provider not in {"oauth-proxy", "openai"}:
             raise ValueError("CHAT_LLM_PROVIDER must be oauth-proxy or openai")
         if provider == "oauth-proxy":
-            model = _setting("CHAT_LLM_OAUTH_MODEL", _setting("OPENAI_MODEL", "gpt-5.3-codex-spark"))
+            model = _setting("CHAT_LLM_OAUTH_MODEL", _setting("OPENAI_MODEL", "gpt-6.1-terra"))
             base_url = _setting("CHAT_LLM_OAUTH_BASE_URL", _setting("OPENAI_BASE_URL", "http://127.0.0.1:2890/v1"))
             api_key = _setting("CHAT_LLM_OAUTH_API_KEY", _setting("OPENAI_API_KEY", "chatgpt-oauth-placeholder"))
         else:

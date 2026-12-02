@@ -11,6 +11,14 @@
 
 구현 원본은 [core/proxy_server.py](../../../../../infra/2-codex-oauth-proxy/core/proxy_server.py), [api_translator.py](../../../../../infra/2-codex-oauth-proxy/core/api_translator.py)다. 일반 채팅·OpenUI의 모델 선택은 [공통 provider](../../3-langgraph-fast/chat-llm-provider.md)를 따른다.
 
+## OAUTH-MODEL-001: 모델 목록과 기본값
+
+`GET /v1/models`는 [모델 목록](../../../../../infra/2-codex-oauth-proxy/core/models.py)을 반환한다. 목록에 포함된 GPT-6 계열은 `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`다. 기존 모델 ID와 호환 alias도 계속 사용할 수 있다. 두 생성 API에서 `model`을 생략하면 `gpt-6.1-terra`를 사용한다. 호환 alias도 이 기본값으로 연결된다.
+
+FastAPI와 LangGraph의 공통 모델은 해당 서버의 `CHAT_LLM_OAUTH_MODEL`로 선택한다. 프록시에 직접 보내는 요청은 요청의 `model`로 선택한다.
+
+`pnpm -C infra/2-codex-oauth-proxy test:api`로 재빌드한 로컬 프록시에서 모델 목록, Responses·Chat Completions의 Terra 기본값, alias 및 도구 호출을 검증했다. 새 GPT-6 모델 ID 7개는 실제 Responses 호출에서 각각 같은 ID로 성공 응답을 받았다.
+
 ## 설치·실행
 
 ```sh
