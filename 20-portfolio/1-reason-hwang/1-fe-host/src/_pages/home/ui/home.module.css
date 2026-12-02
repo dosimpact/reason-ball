@@ -1,0 +1,283 @@
+.home {
+  --home-surface: #f4f5f8;
+  --home-accent: #294eb1;
+  --home-icon-surface: #eaf0ff;
+  --home-muted: var(--muted-foreground);
+  min-height: 100svh;
+  padding: clamp(1rem, 3.2vw, 3.25rem);
+  background: var(--home-surface);
+  color: var(--foreground);
+  container-type: inline-size;
+}
+
+:global(.dark) .home {
+  --home-surface: #141519;
+  --home-accent: #b3c7ff;
+  --home-icon-surface: #263450;
+}
+
+.content {
+  max-width: 78rem;
+  margin-inline: auto;
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 26rem;
+  padding: clamp(2rem, 5.2cqw, 4.875rem);
+  border-radius: 1.375rem;
+  background: #080e20;
+  color: #f8f9ff;
+}
+
+.hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 28%;
+  background: url("./assets/research-hero.webp") right 62% / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 27%);
+  content: "";
+}
+
+.heroCopy {
+  max-width: 33rem;
+}
+
+.hero h1 {
+  font-size: clamp(3.5rem, 7.6cqw, 6.75rem);
+  font-weight: 750;
+  line-height: 0.91;
+  letter-spacing: -0.067em;
+}
+
+.hero h1 span {
+  color: #ffb171;
+}
+
+.hero p {
+  margin-top: 1.5rem;
+  color: #cbd2e4;
+  font-size: 1rem;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 1.25rem;
+  margin-top: 1.75rem;
+}
+
+.heroActions a {
+  display: inline-flex;
+  min-height: 2.875rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.heroActions svg,
+.remoteLinks svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.primaryLink {
+  padding-inline: 1rem;
+  background: #ffb171;
+  color: #1e130d;
+}
+
+.primaryLink:hover {
+  background: #ffc496;
+}
+
+.secondaryLink {
+  color: #e0e6f6;
+}
+
+.secondaryLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.home a:focus-visible {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 4px;
+}
+
+.hero a:focus-visible {
+  outline-color: #ffcfaa;
+}
+
+.tools {
+  margin-top: clamp(1.75rem, 3.6cqw, 3rem);
+}
+
+.tools h2,
+.remotes h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.tools h2 {
+  scroll-margin-top: 1.5rem;
+}
+
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+  margin-top: 0.875rem;
+}
+
+.toolLink {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: start;
+  padding: clamp(1rem, 2cqw, 1.375rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+.toolLink:hover,
+.remoteLinks a:hover {
+  border-color: var(--home-accent);
+}
+
+.toolIcon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--home-icon-surface);
+  color: var(--home-accent);
+}
+
+.toolIcon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.toolArrow {
+  position: absolute;
+  top: 1.375rem;
+  right: 1.375rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--home-muted);
+}
+
+.toolLink:hover .toolArrow,
+.toolLink:focus-visible .toolArrow {
+  color: var(--home-accent);
+}
+
+.toolLink h3 {
+  margin-top: 0.875rem;
+  font-size: 1.125rem;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.toolLink p,
+.remotes p {
+  margin-top: 0.25rem;
+  color: var(--home-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.remotes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 2rem;
+  padding: 1.25rem 0.125rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.remotes h2 {
+  font-size: 1rem;
+}
+
+.remoteLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.remoteLinks a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.remoteLinks .remoteArrow {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--home-muted);
+}
+
+@container (max-width: 42rem) {
+  .hero {
+    min-height: 0;
+    align-items: start;
+    padding: 2rem 1.5rem 10.5rem;
+  }
+
+  .hero::before {
+    inset: auto 0 0;
+    height: 14rem;
+    background-position: right 61%;
+    mask-image: linear-gradient(transparent, #000 45%);
+  }
+
+  .hero h1 {
+    font-size: clamp(2.65rem, 12.2cqw, 4.5rem);
+  }
+
+  .hero p {
+    margin-top: 1rem;
+    font-size: 0.9375rem;
+  }
+
+  .heroActions {
+    margin-top: 1.25rem;
+  }
+
+  .desktopBreak {
+    display: none;
+  }
+
+  .toolGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -69,6 +69,12 @@ template -> /api/remote-proxy/remotes/template/remoteEntry.js
 todo     -> /api/remote-proxy/remotes/todo/remoteEntry.js
 ```
 
+### HOST-HOME-001. 리서치 워크스페이스 홈
+
+사이드바의 `Overview → Home`은 `/`를 연다. 상단에서 리서치 캔버스로 바로 갈 수 있고, 분석 도구에서 기술적 분석 Canvas, SEC 리서치, OpenUI Gallery를 연다. Template과 Todo 링크는 하단의 Remote Apps에 실행 요건과 함께 표시한다. 도구 카드 배열은 사이드바를 제외한 홈의 가용 너비에 따라 바뀌며 라이트·다크 모드는 공용 Host 테마를 사용한다. [홈 View](../../../../1-fe-host/src/_pages/home/ui/page.tsx)
+
+`VAL-VIEW-001`은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 HomePage.stories`에서 `Host/Home`의 `Workspace`, `MobileDark` 2건을 통과했다. 소유한 Host의 Chromium에서 라이트 1440px·320px와 다크 390px를 확인했다. 여섯 대상 경로의 HTTP 200 응답, 히어로 이미지 로드, 도구 섹션으로 이동, 가로 넘침이 없는 레이아웃을 검증했다. 전용 브라우저·서버를 종료하고 임시 출력을 정리했다.
+
 ## 4. Remote 앱
 
 Remote 앱은 `2-bff-apps/remotes/*` 아래에 위치한다.

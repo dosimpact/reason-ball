@@ -1,166 +1,98 @@
 import {
+  ArrowDown,
   ArrowRight,
-  Boxes,
-  ExternalLink,
-  Layers3,
-  Route,
-  Server,
+  ArrowUpRight,
+  ChartCandlestick,
+  FileSearch,
+  LayoutTemplate,
+  ListTodo,
+  PanelsTopLeft,
 } from "lucide-react";
 import Link from "next/link";
 
-import { Badge } from "@/shared/ui/badge";
-import { buttonVariants } from "@/shared/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/ui/card";
-import { Separator } from "@/shared/ui/separator";
-import { cn } from "@/shared/lib/utils";
+import styles from "./home.module.css";
 
-const remotes = [
+const researchTools = [
   {
-    name: "Template",
-    href: "/remotes/template",
-    description: "Reusable shell for validating the remote mount contract.",
-    status: "Not checked",
+    name: "기술적 분석",
+    href: "/technical-analysis/canvas",
+    description: "가격 흐름과 기술 지표를 대화형 차트에서 살펴보세요.",
+    icon: ChartCandlestick,
   },
   {
-    name: "Todo",
-    href: "/remotes/todo",
-    description: "Feature remote for checking host-to-BFF delivery.",
-    status: "Not checked",
+    name: "SEC 리서치",
+    href: "/sec-chat",
+    description: "미국 기업에 대해 질문하고 답변의 근거가 된 공시를 살펴보세요.",
+    icon: FileSearch,
+  },
+  {
+    name: "OpenUI Gallery",
+    href: "/open-ui/gallery",
+    description: "차트, 표, 입력 컨트롤을 조합한 OpenUI 예제를 둘러보세요.",
+    icon: PanelsTopLeft,
   },
 ];
 
-const architecture = [
-  {
-    title: "Host route",
-    value: "/remotes/:name",
-    icon: Route,
-  },
-  {
-    title: "BFF proxy",
-    value: "/api/remote-proxy/remotes/:name",
-    icon: Server,
-  },
-  {
-    title: "Remote expose",
-    value: "./mount",
-    icon: Layers3,
-  },
+const remoteApps = [
+  { name: "Template", href: "/remotes/template", icon: LayoutTemplate },
+  { name: "Todo", href: "/remotes/todo", icon: ListTodo },
 ];
 
 export default function HomePage() {
   return (
-    <div className="flex flex-1 flex-col gap-6">
-      <section className="grid gap-6 py-4 lg:grid-cols-[1fr_22rem] lg:items-stretch">
-        <div className="flex min-h-[26rem] flex-col justify-between rounded-lg border bg-card p-6 text-card-foreground shadow-sm md:p-8">
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">Module Federation Host</Badge>
-              <Badge variant="secondary">Tailwind CSS v4</Badge>
-            </div>
-
-            <div className="max-w-3xl space-y-4">
-              <h1 className="text-3xl font-semibold tracking-normal text-foreground md:text-5xl">
-                Reason Hwang FE Host
-              </h1>
-              <p className="max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
-                A Next.js host workspace for composing remote React apps through
-                a BFF-controlled module federation boundary.
-              </p>
+    <div className={styles.home} lang="ko">
+      <div className={styles.content}>
+        <section className={styles.hero} aria-labelledby="home-title">
+          <div className={styles.heroCopy}>
+            <h1 id="home-title" lang="en">Research<br />Workspace<span>.</span></h1>
+            <p>시장 데이터와 기업 공시를 탐색하고,<br className={styles.desktopBreak} /> 발견한 근거를 하나의 캔버스에 모아보세요.</p>
+            <div className={styles.heroActions}>
+              <Link className={styles.primaryLink} href="/research-canvas">
+                리서치 캔버스 열기
+                <ArrowRight aria-hidden="true" />
+              </Link>
+              <a className={styles.secondaryLink} href="#research-tools">
+                도구 둘러보기
+                <ArrowDown aria-hidden="true" />
+              </a>
             </div>
           </div>
+        </section>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link
-              className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
-              href="/remotes/template"
-            >
-              Open template
-              <ArrowRight data-icon="inline-end" />
-            </Link>
-            <Link
-              className={cn(
-                buttonVariants({ size: "lg", variant: "outline" }),
-                "w-full sm:w-auto",
-              )}
-              href="/remotes/todo"
-            >
-              Open todo
-              <ExternalLink data-icon="inline-end" />
-            </Link>
-          </div>
-        </div>
-
-        <Card className="justify-between">
-          <CardHeader>
-            <CardTitle>Runtime requirements</CardTitle>
-            <CardDescription>
-              Remote availability is not checked here. Open an app to load it.
-              Remote entries require the BFF and Vite remotes to be running.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {architecture.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <div className="flex items-start gap-3" key={item.title}>
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground">{item.title}</p>
-                    <p className="truncate text-muted-foreground">
-                      {item.value}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        {remotes.map((remote) => (
-          <Card key={remote.name}>
-            <CardHeader>
-              <CardTitle>{remote.name}</CardTitle>
-              <CardDescription>{remote.description}</CardDescription>
-              <CardAction>
-                <Badge variant="secondary">
-                  {remote.status}
-                </Badge>
-              </CardAction>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Separator />
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Boxes className="size-4" aria-hidden="true" />
-                  <span>{remote.href}</span>
-                </div>
-                <Link
-                  className={buttonVariants({
-                    size: "sm",
-                    variant: "outline",
-                  })}
-                  href={remote.href}
-                  aria-label={`Open ${remote.name}`}
-                >
-                  Open
+        <section className={styles.tools} aria-labelledby="research-tools">
+          <h2 id="research-tools" tabIndex={-1}>분석 도구</h2>
+          <ul className={styles.toolGrid}>
+            {researchTools.map(({ name, href, description, icon: Icon }) => (
+              <li key={href}>
+                <Link className={styles.toolLink} href={href} aria-label={name}>
+                  <span className={styles.toolIcon}><Icon aria-hidden="true" /></span>
+                  <ArrowUpRight className={styles.toolArrow} aria-hidden="true" />
+                  <h3>{name}</h3>
+                  <p>{description}</p>
                 </Link>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </section>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.remotes} aria-labelledby="home-remotes">
+          <div>
+            <h2 id="home-remotes" lang="en">Remote Apps</h2>
+            <p>앱을 열려면 BFF와 Vite Remote가 실행 중이어야 합니다.</p>
+          </div>
+          <ul className={styles.remoteLinks}>
+            {remoteApps.map(({ name, href, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} lang="en">
+                  <Icon aria-hidden="true" />
+                  {name}
+                  <ArrowUpRight className={styles.remoteArrow} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
