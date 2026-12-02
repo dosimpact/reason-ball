@@ -50,7 +50,7 @@ export async function runResearchCanvas({
   onPatch: (patch: CanvasPatch) => void;
 }) {
   let answer: string | undefined;
-  let answerProgram: string | undefined;
+  let inlineChatProgram: string | undefined;
   let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
@@ -72,13 +72,13 @@ export async function runResearchCanvas({
     if (message.type === "patch") onPatch(message);
     if (message.type === "answer") {
       answer = message.message;
-      answerProgram = message.program;
+      inlineChatProgram = message.program;
     }
     if (message.type === "done") done = message;
     if (message.type === "error") throw new Error(message.message);
   }
   if (!done) throw new Error("리서치 캔버스 실행이 완료되기 전에 연결이 종료되었습니다.");
-  return { answer: done.answer ?? answer ?? done.message, answerProgram };
+  return { answer: done.answer ?? answer ?? done.message, inlineChatProgram };
 }
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {

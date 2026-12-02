@@ -22,6 +22,41 @@ const initialProgram = [
   'controls = Card([SymbolSearch($ticker, [])])',
 ].join("\n");
 
+test("restores legacy inline chat fields and saves edits with the canonical names", async ({ page }) => {
+  const storageKey = "research-canvas-v1";
+  const program = [
+    "root = Col([note])",
+    "$period = 14",
+    'note = Card([Title("저장된 인라인 답변"), Slider($period, 10, 30, 1, "인라인 기간")])',
+  ].join("\n");
+  await page.addInitScript(({ key, inlineProgram }) => {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, JSON.stringify([{
+      id: "inline-chat-legacy", title: "인라인 채팅 저장본", ticker: "", blocks: [],
+      conversation: [{ id: "legacy-turn", question: "기간을 고를 수 있게 해줘", answerProgram: inlineProgram, answerState: { $period: 19 } }],
+    }]));
+  }, { key: storageKey, inlineProgram: program });
+  await page.goto("/research-canvas?id=inline-chat-legacy");
+
+  const chat = page.getByRole("complementary", { name: "분석 대화" });
+  const inline = chat.getByRole("region", { name: "저장된 인라인 답변", exact: true });
+  const slider = inline.getByRole("slider", { name: "인라인 기간" });
+  await expect(slider).toHaveAttribute("aria-valuenow", "19");
+  await slider.press("ArrowRight");
+
+  const readSavedTurn = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0]?.conversation[0], storageKey);
+  await expect.poll(readSavedTurn).toMatchObject({ inlineChatProgram: program, inlineChatState: { $period: 20 } });
+  const saved = await readSavedTurn();
+  expect(saved).not.toHaveProperty("answerProgram");
+  expect(saved).not.toHaveProperty("answerState");
+
+  await page.reload();
+  await expect(slider).toHaveAttribute("aria-valuenow", "20");
+  await inline.getByRole("button", { name: "캔버스에 추가", exact: true }).click();
+  await expect(page.getByRole("region", { name: "분석 캔버스" }).getByRole("slider", { name: "인라인 기간" })).toBeVisible();
+  await expect(slider).toBeVisible();
+});
+
 function installFixture(page: Page) {
   let threadCreations = 0;
   const tickerRequests: string[] = [];

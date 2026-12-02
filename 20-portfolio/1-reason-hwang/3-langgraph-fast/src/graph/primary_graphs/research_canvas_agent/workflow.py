@@ -606,13 +606,13 @@ def _context_summary(block: Block | CanvasBlock) -> dict:
 
 
 def _turn_result(
-    patches: list[dict], answer: str, answer_program: str | None = None
+    patches: list[dict], answer: str, inline_chat_program: str | None = None
 ) -> ResearchCanvasState:
     return {
         "result": {
             "patches": patches,
             "answer": answer,
-            "answerProgram": answer_program,
+            "inlineChatProgram": inline_chat_program,
         },
         "supportsExtendedCharts": None,
         "blocks": None,
@@ -1719,7 +1719,7 @@ def build_research_canvas_agent(
             for panel in plan.panels
         )
         answer = plan.answer
-        answer_program = None
+        inline_chat_program = None
         if answer_only:
             targets = reference_ids or list(dict.fromkeys(plan.context_ids))
             if not targets and len(context) == 1:
@@ -1728,14 +1728,14 @@ def build_research_canvas_agent(
             if plan.inline and plan.panels:
                 inline_parts: dict[str, str] = {}
                 await generate_panels(inline_parts, emit=False)
-                answer_program = render(inline_parts)
+                inline_chat_program = render(inline_parts)
             elif selected_ids and not request.quote:
-                answer_program = (
+                inline_chat_program = (
                     'root = Col([explanation],3)\nexplanation = Card([Title("선택 블록 해설"),Markdown('
                     + _literal(answer)
                     + ")])"
                 )
-                await validate(statements(answer_program))
+                await validate(statements(inline_chat_program))
         elif can_edit:
             await edit_selected(edit_ids)
             answer = answer or "선택한 블록을 수정했습니다."
@@ -1804,11 +1804,11 @@ def build_research_canvas_agent(
             answer = await answer_from_canvas(plan.context_ids or list(context)[:4])
         if answer:
             answer_event = {"type": "answer", "message": answer}
-            if answer_program:
-                answer_event["program"] = answer_program
+            if inline_chat_program:
+                answer_event["program"] = inline_chat_program
             writer(answer_event)
         writer({"type": "done"})
-        return _turn_result(patches, answer, answer_program)
+        return _turn_result(patches, answer, inline_chat_program)
 
     async def run(state: ResearchCanvasState):
         try:

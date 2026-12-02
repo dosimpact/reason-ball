@@ -374,15 +374,15 @@ export function ResearchCanvasPage() {
         },
       });
       if (active.controller.signal.aborted || !canvasRef.current) return;
-      const answerProgram = result.answerProgram;
-      if (answerProgram) indexInlineProgram(answerProgram);
+      const inlineChatProgram = result.inlineChatProgram;
+      if (inlineChatProgram) indexInlineProgram(inlineChatProgram);
       if (staged) {
         if (editTargets?.some(id => !changed.has(id))) throw new Error("편집 대상 블록 전체의 수정 결과를 받지 못했습니다.");
         apply(staged, baseline);
       }
 
       updateTurn(turnId, {
-        status: "complete", answerProgram, activities: active.activities,
+        status: "complete", inlineChatProgram, activities: active.activities,
         answer: result.answer || (editTargets ? "선택한 블록을 수정했습니다." : staged ? "캔버스에 분석 블록을 추가했습니다." : "답변이 비어 있습니다."),
       });
     } catch (failure) {
@@ -655,10 +655,10 @@ export function ResearchCanvasPage() {
             {activity && activity.turnId === turn.id && turn.status === "pending"
               ? <ResearchCanvasActivity activities={activity.items} initialStatus={activity.initialStatus} latest={activity.latest} />
               : turn.activities?.length ? <ResearchCanvasActivity activities={turn.activities} /> : null}
-            {turn.answer && !turn.answerProgram && <div className="research-canvas-chat-answer"><span className="sr-only">답변 </span><ConversationText text={turn.answer} /></div>}
-            {turn.answerProgram && <ResearchCanvasInlineAnswer program={turn.answerProgram} answer={turn.answer} state={turn.answerState} busy={busy}
+            {turn.answer && !turn.inlineChatProgram && <div className="research-canvas-chat-answer"><span className="sr-only">답변 </span><ConversationText text={turn.answer} /></div>}
+            {turn.inlineChatProgram && <ResearchCanvasInlineAnswer program={turn.inlineChatProgram} answer={turn.answer} state={turn.inlineChatState} busy={busy}
               destination={parent?.title} onMessage={message => void handleRun(message)}
-              onState={state => { if (turn.id && !execution.current) updateTurn(turn.id, { answerState: state }); }}
+              onState={state => { if (turn.id && !execution.current) updateTurn(turn.id, { inlineChatState: state }); }}
               onPin={(inline, id, state) => edit(current => pinInlineBlock(snapshotResearchCanvas(current), inline, id, state, parent?.id))} />}
             {turn.status === "pending" && (!activity || activity.turnId !== turn.id) && <p role="status" className="research-canvas-chat-status">실행 결과를 받지 못했습니다.</p>}
             {turn.error && <p role="alert" className="research-canvas-chat-status research-canvas-error">{turn.error}</p>}

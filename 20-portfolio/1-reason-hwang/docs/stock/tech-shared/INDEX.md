@@ -15,6 +15,7 @@ tech-shared/
 ├── workspace.md
 ├── system-design.md
 ├── design-principles.md
+├── glossary.md
 ├── test-design.md
 ├── overall-architecture.excalidraw.png
 ├── 1-fe-host/
@@ -40,6 +41,7 @@ tech-shared/
 | [Workspace](workspace.md) | 패키지 구성, 명령, 기본 포트, 문서 탐색 정책 |
 | [System design](system-design.md) | 전체 런타임 구조와 패키지 간 계약 |
 | [Design principles](design-principles.md) | 공통 구현 원칙과 SLAP |
+| [프로젝트 용어사전](glossary.md) | 공통 용어와 표준 코드 식별자 |
 | [Test design](test-design.md) | 공통 검증 정책과 패키지별 검증 안내 |
 | [전체 구조 이미지 원본](overall-architecture.excalidraw.png) | 기존 파일 보존. 이동 전부터 0-byte 파일이므로 표시 가능한 이미지가 아님 |
 

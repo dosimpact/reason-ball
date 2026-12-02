@@ -166,7 +166,8 @@ async def test_selected_explanation_has_named_pinnable_answer_and_reports_failur
     )
     assert not model.planning
     assert result["result"]["patches"] == []
-    assert "explanation = Card(" in result["result"]["answerProgram"]
+    assert "explanation = Card(" in result["result"]["inlineChatProgram"]
+    assert "answerProgram" not in result["result"]
     assert result["program"] is None
     assert result["selectedIds"] is None
     assert model.answers[0]["targets"][0]["id"] == "right"

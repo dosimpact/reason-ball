@@ -16,6 +16,7 @@
 | 워크스페이스·명령·포트·기본 서비스 | [Workspace](stock/tech-shared/workspace.md) |
 | 전체 서비스·저장소 경계 | [System design](stock/tech-shared/system-design.md) |
 | 코드 작성 원칙 | [Design principles](stock/tech-shared/design-principles.md) |
+| 프로젝트 공통 용어와 식별자 | [프로젝트 용어사전](stock/tech-shared/glossary.md) |
 | 검증 범위·증거·자원 정리 | [Test design](stock/tech-shared/test-design.md), [검증 절차](validation/INDEX.md) |
 | 프런트엔드 | [Host architecture](stock/tech-shared/1-fe-host/2-frontend-side-architecture.md) |
 | OpenUI 공통 계약 | [OpenUI](stock/tech-shared/openui-migration.md) |

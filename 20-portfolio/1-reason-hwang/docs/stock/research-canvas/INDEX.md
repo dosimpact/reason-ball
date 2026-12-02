@@ -6,6 +6,8 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 캔버스와 분석 대화
 
+인라인 채팅의 OpenUI 소스와 입력 바인딩은 브라우저 작업본의 `conversation[]`에 턴별 `inlineChatProgram`·`inlineChatState`로 저장한다. 기존 저장본의 `answerProgram`·`answerState`는 읽을 때 변환한다. 두 이름이 있으면 새 필드를 우선하며 다음 저장부터 새 필드만 기록한다. LangGraph 실행 결과는 `result.inlineChatProgram`을 제공하고, SSE `answer` 이벤트의 `program`은 Host에서 `inlineChatProgram`으로 매핑한다. 작업본의 최상위 필드는 [프로젝트 용어사전](../tech-shared/glossary.md#인라인-채팅과-캔버스)의 캔버스 프로그램·상태 정의를 따른다.
+
 화면 폭이 1024px 이상이면 왼쪽에 분석 캔버스, 오른쪽에 채팅을 표시한다. 더 좁은 화면에서는 두 영역을 세로로 배치하고 바로가기 링크를 제공한다. 기존에 저장한 리서치 캔버스를 다시 열면 ‘분석 대화’에 있던 질문과 답변이 시간순으로 채팅에 나타난다. 채팅 입력창에서는 전송 아이콘 하나로 요청을 보낸다. 선택한 블록 제목은 입력창에 참조로 표시되고 전송한 메시지에도 남는다. 예를 들어 같은 블록을 선택한 채 “이 수치가 무슨 뜻이야?”를 보내면 채팅에 답하고, “이 설명을 한 줄로 줄여줘”를 보내면 그 블록을 수정한다. 캔버스 설명을 요청하면 채팅에 답하고, 블록을 추가하거나 수정하는 요청은 왼쪽 캔버스에 반영한다.
 
 캔버스 제목과 현재 연결 종목은 작업 영역 맨 위의 전체 너비 도구 막대에 표시한다. 헤더의 상단·좌우 바깥 여백은 0이며, 하단 구분선 아래에서 본문 여백이 시작된다. 종목 배지를 누르면 검색·변경 입력창이 열린다. 폴더 아이콘은 저장된 캔버스 전환, 더보기(⋯)는 되돌리기·다시 실행·PDF 인쇄·공유를 제공한다.
@@ -63,6 +65,8 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+인라인 채팅 필드는 Playwright MCP의 검증용 Host에서 이전 키로 저장한 턴을 열고 입력값 변경, 새 키 재저장, 새로고침 복원, 캔버스로 복사를 확인했다. Chromium 회귀 8건과 그래프 대화 테스트 36건이 통과했다. Bruno `18-evidence-thread`·`19-selected-evidence`·`20-delete-evidence-thread` 요청 3건은 결정적 모델 픽스처를 사용한 FastAPI와 Host 검증기에서 SSE의 `answer.program`과 `result.inlineChatProgram`이 동일한지 확인했다. 전용 Host·FastAPI와 검증 브라우저를 종료하고 포트 해제를 확인했다.
 
 채팅 스크롤은 별도 Host(`127.0.0.1:32983`)의 Playwright MCP에서 고정 SSE 응답으로 검증했다. 저장 대화를 열면 최신 메시지가 표시되고, 응답을 기다리는 동안 위로 스크롤하면 답변 도착 후에도 위치가 유지되며, 맨 아래로 돌아오면 다음 답변을 따라간다. `test:e2e --project=chromium research-canvas-scroll.spec.ts research-canvas.spec.ts`로 실행한 Chromium 테스트 4건이 통과했다. 전용 브라우저와 Host를 종료하고 해당 프로세스와 리스닝 포트가 해제된 것을 확인했다.
 
