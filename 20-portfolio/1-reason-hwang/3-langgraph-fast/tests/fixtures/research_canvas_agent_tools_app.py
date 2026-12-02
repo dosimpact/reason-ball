@@ -70,7 +70,8 @@ class FixtureModel(FakeMessagesListChatModel):
             elif "제목" in task:
                 edit = {"kind": "update", "blockIds": selected, "instruction": "제목과 본문 바꾸기"}
             else:
-                edit = {"kind": "move", "blockId": selected[0], "direction": "down"}
+                direction = "up" if "위로" in task else "down"
+                edit = {"kind": "move", "blockId": selected[0], "direction": direction}
             result = tool_response("edit_canvas", {"operations": [edit]}, "qa-edit")
         elif creates and todo_count == 1:
             applied = json.loads(attempted_edit.content).get("status") == "staged"

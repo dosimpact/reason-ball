@@ -1,4 +1,4 @@
-"""Run a bounded Deep Agents loop for canvas research and edits."""
+"""Run a bounded model and tool loop for canvas research and edits."""
 
 from __future__ import annotations
 
@@ -11,11 +11,12 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from deepagents import create_deep_agent
-from langchain.agents.middleware import AgentMiddleware, TodoListMiddleware
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain.agents.middleware import TodoListMiddleware
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.errors import GraphRecursionError
+from langgraph.prebuilt import ToolNode
+from langgraph.runtime import Runtime
 from langgraph.types import Command
 from pydantic import Field
 
@@ -29,8 +30,14 @@ if TYPE_CHECKING:
 
 _MAX_READS = 16
 _MAX_EDIT_ATTEMPTS = 3
+_MAX_MODEL_TURNS = 12
 _RESEARCH_TIMEOUT_SECONDS = 90
 _MAX_TOOL_RESULT = 24_000
+_TODO_PROMPT = (
+    "For a multi-part research request, track the user's distinct evidence needs with write_todos. "
+    "Update the plan only when it changes substantially or when closing out the request. "
+    "For a single lookup, go directly to the source."
+)
 _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
     "compare_conditional_monthly_returns": "거시 조건별 월간 상대성과",
@@ -298,7 +305,11 @@ def _sec_rows(snapshot: dict) -> dict:
             "coverage": "Latest period in the service snapshot. A filing feed check is required before claiming it is the issuer's latest public filing."}
 
 
-class _ResearchTools(AgentMiddleware):
+class _ResearchModelTurnLimit(TimeoutError):
+    pass
+
+
+class _ResearchTools:
     """Restrict both model-visible tools and tool execution to this request's allowlist."""
 
     def __init__(
@@ -323,26 +334,25 @@ class _ResearchTools(AgentMiddleware):
         self.finalizing = False
         self.finalization_tools: set[str] = set()
 
-    async def awrap_model_call(self, request, handler):
+    def available_tools(self, tools, messages, todos):
         if not self.finalizing:
             last_edit = next(
-                (message for message in reversed(request.messages)
+                (message for message in reversed(messages)
                  if isinstance(message, ToolMessage) and message.name == "edit_canvas"),
                 None,
             )
             if self._read_tool_result(last_edit).get("status") == "staged":
                 self.finalizing = True
-                if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
+                if any(todo["status"] != "completed" for todo in todos):
                     self.finalization_tools.add("write_todos")
         names = self.finalization_tools if self.finalizing else self.names
-        return await handler(request.override(tools=[
-            candidate for candidate in request.tools
-            if getattr(candidate, "name", None) in names
-        ]))
+        return [candidate for candidate in tools if candidate.name in names]
 
     async def awrap_tool_call(self, request, handler):
         name = request.tool_call["name"]
         call_id = request.tool_call["id"]
+        if call_id in request.state["todo_errors"]:
+            return request.state["todo_errors"][call_id]
         names = self.finalization_tools if self.finalizing else self.names
         editing = name == "edit_canvas"
         limit_reached = self.edit_attempts >= _MAX_EDIT_ATTEMPTS if editing else (
@@ -468,6 +478,41 @@ class _ResearchTools(AgentMiddleware):
         return result.model_copy(update={"content": json.dumps(content, ensure_ascii=False)})
 
 
+async def _run_research(model, tools, guard, prompt: str, context: dict):
+    planning = TodoListMiddleware(system_prompt=_TODO_PROMPT)
+    tools = [*tools, *planning.tools]
+    tool_node = ToolNode(tools, awrap_tool_call=guard.awrap_tool_call)
+    runtime = Runtime()
+    messages = [
+        SystemMessage(content=f"{prompt}\n\n{planning.system_prompt}"),
+        HumanMessage(content=json.dumps(context, ensure_ascii=False)),
+    ]
+    todos = []
+    for turn in range(_MAX_MODEL_TURNS):
+        available = guard.available_tools(tools, messages, todos)
+        bound = model.bind_tools(available) if available else model
+        answer = await bound.ainvoke(messages)
+        if not isinstance(answer, AIMessage) or not answer.tool_calls:
+            return answer
+        if turn == _MAX_MODEL_TURNS - 1:
+            break
+        messages.append(answer)
+        rejected = planning.after_model({"messages": messages}, runtime) or {}
+        tool_state = {
+            "messages": messages,
+            "todos": todos,
+            "todo_errors": {message.tool_call_id: message for message in rejected.get("messages", [])},
+        }
+        output = await tool_node.ainvoke(tool_state, runtime=runtime)
+        for result in output if isinstance(output, list) else [output]:
+            if isinstance(result, Command):
+                todos = result.update["todos"]
+                messages.extend(result.update["messages"])
+            else:
+                messages.extend(result["messages"])
+    raise _ResearchModelTurnLimit
+
+
 async def research_brief(
     model,
     question: str,
@@ -482,7 +527,10 @@ async def research_brief(
     """Return the final answer and verified observations, with edits staged by the caller."""
     from .conditional_returns import compare_conditional_monthly_returns
     from .liquidity_comparison import compare_liquidity_stocks
-    from .monthly_comparison import calculate_monthly_index_changes, compare_monthly_series
+    from .monthly_comparison import (
+        calculate_monthly_index_changes,
+        compare_monthly_series,
+    )
     from .monthly_phase import analyze_monthly_threshold
     from .qualitative_sources import read_qualitative_references
     from .research_metrics import RESEARCH_METRIC_TOOLS, volume_profile_tool
@@ -606,31 +654,18 @@ async def research_brief(
         {"write_todos", *(item.name for item in tools)}, evidence_names, recorded_names, status, writer
     )
     status("조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.")
-    agent = create_deep_agent(
-        model=model,
-        tools=tools,
-        system_prompt=f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT,
-        middleware=[TodoListMiddleware(system_prompt=(
-            "For a multi-part research request, track the user's distinct evidence needs with write_todos. "
-            "Update the plan only when it changes substantially or when closing out the request. "
-            "For a single lookup, go directly to the source."
-        )), guard],
-        name="research_canvas_brief",
-    )
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
     if connected:
         context["canvas"] = canvas
     deadline = asyncio.timeout(_RESEARCH_TIMEOUT_SECONDS)
     try:
         async with deadline:
-            result = await agent.ainvoke(
-                {"messages": [HumanMessage(content=json.dumps(
-                    context, ensure_ascii=False,
-                ))]},
-                {"recursion_limit": 24},
-            )
+            prompt = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
+            final = await _run_research(model, tools, guard, prompt, context)
     except (TimeoutError, GraphRecursionError) as error:
-        if isinstance(error, GraphRecursionError):
+        if isinstance(error, _ResearchModelTurnLimit):
+            reason = "model_turn_limit"
+        elif isinstance(error, GraphRecursionError):
             reason = "graph_recursion_limit"
         else:
             reason = "wall_clock_timeout" if deadline.expired() else "upstream_timeout"
@@ -645,7 +680,6 @@ async def research_brief(
         return ResearchResult(
             "\n\n".join([*notes[:3], message])[:2400], guard.observations, completed=False
         )
-    final = result["messages"][-1]
     completed = isinstance(final, AIMessage) and not final.tool_calls and bool(final.text.strip())
     if (connected or guard.has_evidence) and completed:
         brief = final.text.strip()[:2400]

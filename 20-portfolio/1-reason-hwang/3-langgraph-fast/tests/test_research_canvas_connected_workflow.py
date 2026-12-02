@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent import workflow
 from graph.primary_graphs.research_canvas_agent.deep_research import ResearchResult
 
@@ -55,7 +56,10 @@ async def test_connected_agent_commits_only_a_completed_edit_batch(monkeypatch, 
         model=object(), canvas_agent=orchestrate,
     ).builder.compile(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": outcome}}
-    await graph.aupdate_state(config, {"canvasDocument": document, "canvasRevision": 1}, as_node="build_desk")
+    await graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 1},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
     payload = {
         "question": "선택한 메모를 한 칸 아래로 옮겨 줘.", "selectedIds": ["note"],
         "contextMode": "auto", "expectedRevision": 1, "turnId": "connected-turn",

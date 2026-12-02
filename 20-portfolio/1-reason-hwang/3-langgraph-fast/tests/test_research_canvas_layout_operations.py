@@ -1,6 +1,7 @@
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent.layout_operations import (
     requested_canvas_operation,
 )
@@ -84,7 +85,10 @@ async def test_managed_operation_uses_one_authoritative_checkpoint(monkeypatch, 
         "program": 'root = Col([sales, group])\nsales = Card([Text("sales")])\ngroup = Card([Text("group")])',
         "conversation": [],
     }
-    await graph.aupdate_state(config, {"canvasDocument": document, "canvasRevision": 2}, as_node="build_desk")
+    await graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 2},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
     calls = []
 
     async def commit(source, patches, selected_ids, turn, *, operation):

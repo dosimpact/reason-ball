@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from domains.research_canvas.data import ResearchCanvasDataError
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent.program import (
     append_children,
     reachable_statements,
@@ -970,7 +971,8 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
         "conversation": [{"id": "first", "question": "Saved question", "status": "complete"}],
     }
     await graph.aupdate_state(
-        config, {"canvasDocument": document, "canvasRevision": 3}, as_node="build_desk"
+        config, {"canvasDocument": document, "canvasRevision": 3},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
     )
     commits = []
 

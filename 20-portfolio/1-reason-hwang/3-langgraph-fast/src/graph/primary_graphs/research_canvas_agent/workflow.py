@@ -37,7 +37,11 @@ from domains.research_canvas.sec_quarters import read_sec_quarters
 from domains.technical_analysis.catalog import NAMES, descriptors, instance_id
 from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
-from graph.identifiers import RESEARCH_CANVAS_GRAPH_ID
+from graph.identifiers import (
+    RESEARCH_CANVAS_COMMIT_NODE,
+    RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_PREPARE_NODE,
+)
 from graph.primary_graphs.technical_analysis_agent.tools import load_prices
 from graph.provider.ui_model import ModelSettings
 from graph.subgraph.price_agent.tools.yahoo_finance import (
@@ -2562,7 +2566,7 @@ def build_research_canvas_agent(
         writer(event)
         return _turn_result(preview, answer, inline_program), staged
 
-    async def run(state: ResearchCanvasState):
+    def prepare_turn(state: ResearchCanvasState) -> None:
         document = state.get("canvasDocument")
         revision = state.get("canvasRevision")
         expected_revision = state.get("expectedRevision")
@@ -2576,6 +2580,11 @@ def build_research_canvas_agent(
                 raise ValueError("이미 완료된 리서치 캔버스 대화입니다.")
         elif expected_revision is not None or turn_id is not None:
             raise ValueError("리서치 캔버스 작업본을 찾을 수 없습니다. 작업본을 다시 불러와 주세요.")
+
+    async def commit_turn(state: ResearchCanvasState):
+        document = state.get("canvasDocument")
+        revision = state.get("canvasRevision")
+        turn_id = state.get("turnId")
         try:
             request = Request.model_validate(state) if document is None else _draft_request(state, document)
         except ValueError:
@@ -2684,10 +2693,11 @@ def build_research_canvas_agent(
             ) from None
 
     graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)
-    # Keep the checkpoint node ID for existing threads.
-    graph.add_node("build_desk", run)
-    graph.add_edge(START, "build_desk")
-    graph.add_edge("build_desk", END)
+    graph.add_node(RESEARCH_CANVAS_PREPARE_NODE, prepare_turn)
+    graph.add_node(RESEARCH_CANVAS_COMMIT_NODE, commit_turn)
+    graph.add_edge(START, RESEARCH_CANVAS_PREPARE_NODE)
+    graph.add_edge(RESEARCH_CANVAS_PREPARE_NODE, RESEARCH_CANVAS_COMMIT_NODE)
+    graph.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)
     return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID)
 
 

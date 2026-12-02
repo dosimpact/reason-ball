@@ -11,7 +11,13 @@ from copy import deepcopy
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
-from graph.identifiers import RESEARCH_CANVAS_GRAPH_ID, same_graph
+from graph.identifiers import (
+    LEGACY_RESEARCH_CANVAS_TURN_NODE,
+    RESEARCH_CANVAS_COMMIT_NODE,
+    RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_PREPARE_NODE,
+    same_graph,
+)
 
 DRAFT_CHANNELS = {"canvasDocument", "canvasRevision"}
 
@@ -37,7 +43,21 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
     # Failed runs can leave prior input in their checkpoint. Reset omitted fields.
     input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
     input_with_defaults.update(run_input or {})
-    return {**payload, "input": input_with_defaults}
+    payload = {**payload, "input": input_with_defaults}
+    for flag, boundary in (
+        ("interrupt_before", RESEARCH_CANVAS_PREPARE_NODE),
+        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE),
+    ):
+        nodes = payload.get(flag)
+        # The Canvas previously had one node, so '*' selected the turn boundary.
+        if nodes in ("*", LEGACY_RESEARCH_CANVAS_TURN_NODE):
+            payload[flag] = [boundary]
+        elif isinstance(nodes, list) and LEGACY_RESEARCH_CANVAS_TURN_NODE in nodes:
+            payload[flag] = [
+                boundary if node == LEGACY_RESEARCH_CANVAS_TURN_NODE else node
+                for node in nodes
+            ]
+    return payload
 
 
 class RunManager:
@@ -158,7 +178,7 @@ class RunManager:
             revision = expected_revision + 1
             await self._write_state(
                 graph, tid, {"canvasDocument": document, "canvasRevision": revision},
-                "build_desk", None, conn,
+                RESEARCH_CANVAS_COMMIT_NODE, None, conn,
             )
         return {"document": document, "revision": revision}
 

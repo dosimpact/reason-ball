@@ -48,6 +48,6 @@
 
 ## 참고 자료
 
-- [Research Canvas 기술 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html): LangGraph 실행, 변수 공유, 부분 편집, 인라인 OpenUI, 상태별 SSOT를 인터랙티브 예제로 설명합니다.
+- [Research Canvas 기술 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html)은 LangGraph 실행, 변수 공유, 부분 편집, 인라인 OpenUI와 회차별 검증을 설명한다.
 - [Dynamic Canvas A–Z 통합 런북](human-docs/3.dynamic-canvas-openui/runbook/index.html): 리서치 캔버스와 기술적 분석 Canvas의 사용자 실습·코드 지도·운영 설명. 현재 계약은 각 도메인 stock에서 확인한다.
 - [프로젝트 README](../README.md): 설치 및 도구 연결.

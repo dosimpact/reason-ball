@@ -6,7 +6,7 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 에이전트 그래프
 
-외부 그래프 `research_canvas_agent`의 고정 연결은 `__start__ → build_desk → __end__`다. `build_desk` 내부에서 요청을 분기하고 연결된 작업본의 완료 결과를 저장한다. `research_brief()`가 호출하는 Deep Agent에는 별도의 `model`·`tools` 반복과 미들웨어 노드가 있다. [런북의 실행 그래프](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#agent-graph) · [외부 그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py) · [Deep Agent 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py)
+**RC-GRAPH-001. 단일 실행 그래프.** `research_canvas_agent`는 `START → prepare_turn → commit_turn → END`로 실행한다. `prepare_turn`은 캔버스 작업본 버전과 대화 ID를 확인한다. `commit_turn`은 전용 처리 경로 또는 모델·도구 반복을 실행한다. 조회·편집·할 일 이벤트는 기존 SSE로 보내고, 검증을 마치면 작업본과 대화 턴을 한 리비전으로 기록한다. 취소나 실행 실패 전에 준비한 변경은 저장하지 않는다. 이전 `desk_agent` 별칭과 체크포인트의 작업본·리비전은 계속 읽으며, 이전 노드 이름으로 전달한 인터럽트는 실행 전후 경계로 연결한다. [실행 그래프](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#agent-graph) · [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py) · [모델·도구 실행](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py)
 
 ## 캔버스와 분석 대화
 
@@ -80,7 +80,7 @@ Content-Type: application/json
 
 **RC-LLM-002. 조사 결과와 최종 화면의 일치.** 범위가 분명한 초기 요청은 기존 자료 조회와 정해진 렌더러를 함께 사용한다. 월별 물가 모니터, 13주 연준 순유동성 기여, CFTC 비교, 코스피 전체 연도·상위 10개 표와 단일 FRED 계열은 표시와 요약이 공유하는 관측값에서 계산한다. 단일 편집 준비 안에서 별도 채팅 답변을 다시 생성하지 않는다. 편집 검증 뒤에는 남은 할 일을 한 번 정리한 뒤 최종 답변을 작성한다. 검증·최종 응답 이후에 작업본에 저장한다. RSI는 가격과 같은 기간을 표시하고 계산 준비 기간은 빈 값으로 둔다. 실험용 가정과 날짜가 명시된 보유 내역 스냅샷은 각각 화면에 범위를 표시한다.
 
-**RC-LLM-001. 요청 의도가 명확한 빈 캔버스.** 티커 한 개의 기업 소개는 기존 기업 소개 렌더러와 공시·가격 조회로 처리한다. 단일 미국 기업의 분기 매출 요청은 SEC의 동일한 분기 단독 매출 행을 표와 차트에서 공유하고, 세 번째 블록에 공시 원문과 확보한 범위를 표시한다. 연간·누적 실적과 다른 지표를 표에서 제외한다. 완료 주봉 수를 명시한 시세 요청과 종목·기간이 분명한 주가 및 RSI·ATR은 시세 연결로 전달한다. 새 조회와 완료 패치는 기존 작업본 검증·저장 절차를 따른다. 범위가 넓거나 복합적인 요청에는 Deep Agent 조사와 편집 경로를 사용한다.
+**RC-LLM-001. 요청 의도가 명확한 빈 캔버스.** 티커 한 개의 기업 소개는 기존 기업 소개 렌더러와 공시·가격 조회로 처리한다. 단일 미국 기업의 분기 매출 요청은 SEC의 동일한 분기 단독 매출 행을 표와 차트에서 공유하고, 세 번째 블록에 공시 원문과 확보한 범위를 표시한다. 연간·누적 실적과 다른 지표를 표에서 제외한다. 완료 주봉 수를 명시한 시세 요청과 종목·기간이 분명한 주가 및 RSI·ATR은 시세 연결로 전달한다. 새 조회와 완료 패치는 기존 작업본 검증·저장 절차를 따른다. 범위가 넓거나 복합적인 요청에는 모델·도구 반복으로 조사와 편집을 수행한다.
 
 자유 질문에서 조사 도구와 화면 구성을 정하는 기준은 [참조 사례 설계](reference-design.md)에 정리했다. [자유 입력 실행 보고서와 화면](../../human-docs/3.dynamic-canvas-openui/validation-4/deep-agents/index.html)에서 일곱 사례와 별도 비교 질문의 결과를 확인할 수 있다.
 
@@ -88,7 +88,7 @@ Content-Type: application/json
 
 예제 카드는 자연어 질문을 입력한다. 자유 입력과 같은 생성 경로를 사용하며, 과거 클라이언트의 워크북 ID도 새 화면 구성을 결정하지 않는다.
 
-새 조사 질문에서는 Deep Agents가 질문에 필요한 데이터와 계산 도구를 선택한다. 도구 결과를 보고 추가 조회할 수 있고, 관측일·단위·자료의 한계를 담은 조사 결과를 전달한다. FRED, 공시, 시세 조회 외에 기간 변화, 미국 순유동성 구성요소 기여도, BIS 역외 달러 신용, CFTC 금속 포지션, 코스피 연간 최대낙폭, 지정 시점 Fundsmith 보유 내역을 조회할 수 있다. 여러 근거를 결합하는 질문은 Deep Agents의 작업 목록으로 조사 항목을 관리할 수 있다. 새 요청마다 최대 16회 자료 조회와 90초의 조사 시간을 사용한다. 같은 거래일에 관측된 달러 표시 종목의 가격 비율, NFCI 구성, 한미 정책금리차, 내재 주식위험프리미엄 및 선별 공개 자료도 조사할 수 있다. 조사 범위는 연결된 소스에 한정된다.
+새 조사 질문에서는 모델이 질문에 필요한 데이터와 계산 도구를 선택한다. 도구 결과를 보고 추가 조회할 수 있고, 관측일·단위·자료의 한계를 담은 조사 결과를 전달한다. FRED, 공시, 시세 조회 외에 기간 변화, 미국 순유동성 구성요소 기여도, BIS 역외 달러 신용, CFTC 금속 포지션, 코스피 연간 최대낙폭, 지정 시점 Fundsmith 보유 내역을 조회할 수 있다. 여러 근거를 결합하는 질문은 `write_todos`로 조사 항목을 관리할 수 있다. 한 조사에서 최대 자료 조회 16회, 편집 시도 3회, 모델 호출 12회와 90초를 사용한다. 같은 거래일에 관측된 달러 표시 종목의 가격 비율, NFCI 구성, 한미 정책금리차, 내재 주식위험프리미엄 및 선별 공개 자료도 조사할 수 있다. 조사 범위는 연결된 소스에 한정된다.
 
 화면 플래너는 질문과 조사 결과에 따라 패널을 선택한다. 일반 FRED·가격·공시 패널은 기존 Query로 연결하고, 계산 도구의 결과는 이번 조사에서 실제 반환된 행과 필드를 이용해 기준일이 있는 차트와 표로 표시한다. 산업 구조처럼 수치가 필요 없는 질문에는 정성적인 도식을 구성할 수 있다. 기존 캔버스에 대한 질문과 선택 블록 편집은 현재 화면의 자료와 선택 범위를 사용한다.
 
@@ -131,7 +131,7 @@ RC-LLM-001의 2026-12-02 재검증은 실제 공급자와 연결한 전용 Host�
 
 실제 모델·데이터를 사용하는 시작 질문 품질 회귀는 [LLM E2E 지침](../../../1-fe-host/llm-e2e/README.md)과 [문항별 기준](../../../1-fe-host/llm-e2e/test-assets/cases.md)을 따른다. 입력·PNG·화면과 대화 내용·저장 결과를 수집하고 평가자가 직접 기준별로 판정한다. 최초 라이브 회귀의 Chromium 수집은 8개 그룹 33건을 통과했다. 품질 판정은 PASS 15, PARTIAL 5, FAIL 13이다. NVDA 소개는 조사와 일부 편집이 완료로 표시된 뒤 실행 한도 오류로 최종 블록이 0개였다. AAPL 분기 매출은 원자료가 혼재된 표 1블록이었고 차트가 없었다. 조회 완료 대기를 보강한 수집기는 WTI와 코스피 2건으로 재검증했다. 전용 브라우저와 Host를 닫고 32996 포트 해제와 테스트 스레드 삭제를 확인했다. [수동 판정 기록](../../../1-fe-host/llm-e2e/reports/archive/01-2026-12-02-live.json)
 
-런북의 노드와 연결은 외부 그래프와 연결 작업본용 Deep Agent의 `get_graph()` 출력으로 대조했다. 공개 런북에서 Playwright Chromium으로 1440·390·320px의 키보드 펼치기, 클릭 접기, 분기 표시, 가로 넘침과 기존 실행 재생기를 확인했다. 검증 브라우저를 종료했다.
+`RC-GRAPH-001`은 실제 그래프의 `get_graph(xray=True)`에서 준비·완료 노드만 확인했다. Python 리서치 캔버스·작업본 API 테스트 202건은 기존 완료·중단 체크포인트 복원, 기존 인터럽트 인자, 새 턴의 저장과 버전 변경을 검증했다. 전용 메모리 FastAPI에 Bruno `31-research-canvas-drafts`, `33-research-canvas-layout-actions`, `38-research-canvas-agent-tools`의 22개 요청을 실행해 모두 통과했다. Chromium 회귀 6건과 Playwright MCP에서 이전 별칭 스레드 복원, 실행 취소 후 리비전 유지, 후속 실행과 새로고침 후 표·할 일 복원을 확인했다. 실제 모델·FRED 연결에서도 조회 활동과 답변을 저장하고 테스트 스레드를 삭제했다. 공개 런북은 1440·390px에서 두 노드의 키보드·클릭 펼침, 실행 재생기와 4회차 사진을 확인했다. 전용 Chromium·MCP 검증 탭·Host·FastAPI를 정리했고 33051–33053 포트 해제를 확인했다.
 
 `VAL-VIEW-001` 실행 활동 아이콘은 프로젝트 루트에서 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 ResearchCanvasActivity.stories`로 검증한다. 전용 headless Chromium에서 `research-canvas-run-activity--running`과 `--settled` 2건이 통과했다. 항목별 아이콘, 할 일 완료 개수, 일반 상태 메시지, 펼침과 접힘, 접힌 실행 중 도구 요약을 확인했다. 러너 종료 후 테스트 브라우저와 리스닝 포트가 남지 않은 것을 확인했다.
 
