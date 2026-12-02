@@ -12,6 +12,12 @@
 
 OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`로 확인한다. DSL·갤러리·Query 회귀는 `pnpm -C 1-fe-host exec vitest run --project generative-ui`, 렌더링은 [Storybook](storybook.md)으로 확인한다. 대화·action 시나리오는 [Generative UI E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)에 있다. Playwright 설정은 소유한 Host URL을 `SEC_LIVE_BASE_URL`로 받는다. 기존 E2E의 native `selectOption` 단계는 현재 Base UI Select에 맞춰 갱신이 필요하다. 현재 Select 조작 범위는 [OpenUI 기본 요소 검증](openui-shadcn-primitives.md#프롬프트와-검증)을 따른다. 서버·브라우저 정리는 [검증 원칙](../../../validation/INDEX.md)을 따른다.
 
+## OPENUI-MARKDOWN-001 · Markdown 목록 표시
+
+OpenUI의 `Markdown`, 블록 마크다운을 포함한 `Text`, 채팅의 `ConversationText`는 공용 렌더러를 사용한다. 들여쓰기된 하위 목록은 상위 `li` 안에 렌더링한다. `iui-markdown` 안에서는 순서 없는 목록에 글머리표를, 순서 있는 목록에 번호를 표시한다. 번호는 원문의 첫 항목에서 시작하고 하위 목록에는 별도 들여쓰기를 적용한다.
+
+`VAL-VIEW-001`은 Chromium Storybook에서 Markdown 스토리 4건과 리서치 캔버스 스토리 18건을 통과했다. 목록 계층, 시작 번호와 브라우저가 계산한 글머리표 스타일을 확인했다. 더 넓은 실행의 `Free Composition`과 `Grouped Starters` 실패는 변경 전 소스에서도 재현됐다. 변경 파일 ESLint와 TypeScript 검사를 통과했고 검증 브라우저와 서버를 종료했다.
+
 ## OPENUI-AGENT-001: 공통 에이전트 인터페이스
 
 `shared/ui/agent-conversation/`은 `@openuidev/react-ui`의 `AgentInterface`를 사용하는 공통 채팅 UI다. `/langgraph-dev-chat`, `/sec-chat`, `/open-ui/dynamic`, `/open-ui/fixed`에서 표준 Composer·메시지 목록·헤더를 사용한다. `/sec-api-agent`는 `fetchLLM`·`agUIAdapter` 전송을 공통 `AgentChatFrame`에 연결한다. 카탈로그와 대화가 아닌 화면은 전환 대상이 아니다.

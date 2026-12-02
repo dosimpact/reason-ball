@@ -41,11 +41,15 @@ export const ExternalActionCancel: Story = { render: () => <ExternalExample />, 
 
 
 export const MarkdownAnswer: Story = {
-  render: () => <ConversationText text={'## 검증 제목\n\n**강조 문장**과 `code`를 표시합니다.\n\n| 지표 | 값 |\n| --- | --- |\n| RSI | 60.9 |'} />,
+  render: () => <ConversationText text={'## 검증 제목\n\n**강조 문장**과 `code`를 표시합니다.\n\n- 지표 요약\n    1. RSI 확인\n    2. 기준일 확인\n- 원문 확인\n\n| 지표 | 값 |\n| --- | --- |\n| RSI | 60.9 |'} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "검증 제목" })).toBeVisible();
     await expect(canvas.getByText("강조 문장")).toBeVisible();
+    const [list, nested] = canvas.getAllByRole("list");
+    await expect(within(list).getByRole("list")).toBe(nested);
+    await expect(getComputedStyle(list).listStyleType).toBe("disc");
+    await expect(getComputedStyle(nested).listStyleType).toBe("decimal");
     await expect(canvas.getByRole("table")).toBeVisible();
   },
 };
