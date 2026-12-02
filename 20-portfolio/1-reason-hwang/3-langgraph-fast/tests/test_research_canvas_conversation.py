@@ -675,8 +675,11 @@ async def test_free_text_matching_workbook_name_still_uses_general_planner():
     [
         ("마이크로소프트(MSFT)의 최근 3개월 주가 흐름을 차트로 보여 줘.", "MSFT", "1d", 63, None),
         ("아마존(AMZN)의 지난 1년 주가를 차트로 보여 줘.", "AMZN", "1wk", 52, None),
+        ("SPY 최근 52개 완료 주봉의 주가를 캔들 차트로 보여줘.", "SPY", "1wk", 52, None),
+        ("NVDA 최근 3개월 주가와 RSI를 보여줘", "NVDA", "1d", 63, "RSI"),
         ("삼성전자(005930.KS)의 최근 60거래일 일봉을 캔들 차트로 보여주고 같은 기간의 MACD(12,26,9)를 별도 패널에 그려 줘.", "005930.KS", "1d", 60, "MACD"),
         ("SPY ETF의 최근 60거래일 일봉 캔들 차트와 같은 기간 14일 ATR을 별도 선 그래프에 표시해 줘.", "SPY", "1d", 60, "ATR"),
+        ("SPY의 최근 60거래일 일봉과 14일 ATR을 별도 차트로 보여줘.", "SPY", "1d", 60, "ATR"),
     ],
 )
 async def test_explicit_market_chart_preserves_symbol_window_and_indicator(
@@ -695,10 +698,14 @@ async def test_explicit_market_chart_preserves_symbol_window_and_indicator(
     )
     patches = [event["program"] for event in events if event["type"] == "patch"]
     assert not model.planning
-    assert len(patches) == len(queries) == (2 if indicator else 1)
+    assert len(patches) == (2 if indicator else 1)
+    assert len(queries) == (2 if indicator and indicator != "RSI" else 1)
     assert all((q.type, q.ticker, q.interval, q.count) == ("price", ticker, interval, count) for q in queries)
     assert queries[0].instances == "[]"
-    if indicator:
+    if indicator == "RSI":
+        assert "ResearchCanvasRsi(" in patches[1]
+        assert "$rsiPeriod = 14" in patches[1]
+    elif indicator:
         config, = json.loads(queries[1].instances)
         assert config["name"] == indicator
         assert config["parameters"] == (
@@ -764,29 +771,44 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
 
 
 @pytest.mark.asyncio
-async def test_quarterly_revenue_completion_describes_the_validated_sec_table():
-    model = ResearchCanvasModel({
-        "panels": [{"type": "sec", "title": "AAPL 분기 매출", "ticker": "AAPL"}],
-    })
-
+async def test_quarterly_revenue_uses_the_same_sec_facts_in_three_cards():
     async def reader(query):
         assert query.ticker == "AAPL"
-        return {"source": "SEC EDGAR", "rows": [{"metric": "revenue", "value": 1}]}
+        april = {
+            "metric": "revenue", "unit": "USD", "value": 25_500_000_000,
+            "periodStart": "2025-01-01", "periodEnd": "2025-03-31",
+            "fiscalYear": 2026, "fiscalQuarter": "Q2",
+            "filed": "2025-04-30", "form": "10-Q",
+            "filingUrl": "https://www.sec.gov/Archives/edgar/data/320193/april",
+        }
+        june = {
+            **april, "value": 26_700_000_000,
+            "periodStart": "2025-04-01", "periodEnd": "2025-06-30",
+            "fiscalYear": None, "fiscalQuarter": None, "filed": "2025-07-30",
+            "filingUrl": "https://www.sec.gov/Archives/edgar/data/320193/june",
+        }
+        annual = {**june, "periodStart": "2024-07-01", "form": "10-K", "value": 999_000_000_000}
+        operating = {**june, "metric": "operatingIncome", "value": 888_000_000_000}
+        return {"source": "SEC EDGAR", "rows": [annual, operating, june, april]}
 
     events = await custom(
-        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        build_research_canvas_agent(reader=reader, validator=valid),
         question="AAPL 분기 매출을 표로 보여줘",
     )
 
-    patch, answer, done = events[-3:]
-    assert patch["type"] == "patch"
-    assert 'ResearchCanvasData("sec"' in patch["program"]
-    assert answer == {
-        "type": "answer",
-        "message": "캔버스에 ‘AAPL 분기 매출’ 표를 추가했어요. AAPL의 SEC 공시에서 회계 기간별 수치를 확인할 수 있어요.",
-    }
-    assert done == {"type": "done"}
-    assert not model.answers
+    table, chart, source = [event["program"] for event in events if event["type"] == "patch"]
+    assert 'Table(["회계 분기", "기간 시작일", "기간 종료일", "매출 (십억 USD)"' in table
+    assert '"FY2026 Q2","2025-01-01","2025-03-31",25.5' in table
+    assert '"미확인","2025-04-01","2025-06-30",26.7' in table
+    assert "FinancialSeriesChart" in chart
+    assert '"time": "2025-03-31", "value": 25.5' in chart
+    assert '"time": "2025-06-30", "value": 26.7' in chart
+    assert "999" not in table + chart and "888" not in table + chart
+    assert "4개 분기 중 SEC 공시에서 2개 분기 확인" in source
+    assert "가장 최근 표시 분기의 SEC 공시" in source
+    assert "/320193/june" in source
+    assert "추이 차트" in events[-2]["message"]
+    assert events[-1] == {"type": "done"}
 
 @pytest.mark.asyncio
 async def test_monthly_fred_comparison_generates_a_live_query_without_embedded_observations():

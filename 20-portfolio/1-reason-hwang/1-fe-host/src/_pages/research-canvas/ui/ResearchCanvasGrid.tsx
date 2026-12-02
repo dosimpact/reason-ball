@@ -56,7 +56,7 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
   const source = block.sourceUrl && !ancestors.some(parent =>
     parent.sourceUrl === block.sourceUrl && parent.source === block.source);
   const sourceText = !block.sourceUrl && !block.query && block.source && !ancestors.some(parent =>
-    parent.source === block.source && (!parent.query || parent.sourceUrl));
+    parent.source === block.source && (!parent.query || parent.sourceUrl)) ? block.source : undefined;
   const asOf = !block.query && block.asOf && !ancestors.some(parent =>
     !parent.query && parent.source === block.source && parent.asOf === block.asOf);
   const analysisAt = ancestors.some(parent => parent.analysisAt === block.analysisAt) ? undefined : block.analysisAt;

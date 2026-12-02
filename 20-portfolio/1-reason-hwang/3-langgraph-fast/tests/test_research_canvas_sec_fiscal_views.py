@@ -1,4 +1,7 @@
-from graph.primary_graphs.research_canvas_agent.sec_fiscal_views import fiscal_view
+from graph.primary_graphs.research_canvas_agent.sec_fiscal_views import (
+    fiscal_view,
+    requested_quarterly_revenue,
+)
 
 SOURCE = "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm"
 
@@ -53,6 +56,15 @@ def test_segment_growth_requires_both_period_totals_to_reconcile():
     _, parts = fiscal_view("annual_segments", "MSFT", {"annualFinancials": consolidated, "annualSegments": segments[:-1]})
     assert "비교 자료를 확보하지 못했습니다" in parts[1]
     assert "Cloud" not in "".join(parts)
+
+
+def test_quarterly_revenue_route_preserves_the_requested_scope():
+    assert requested_quarterly_revenue("AAPL 분기 매출을 표로 보여줘") == ("AAPL", 4)
+    assert requested_quarterly_revenue("Apple(AAPL)의 최근 세 분기 매출을 표로 보여줘") == ("AAPL", 3)
+    assert requested_quarterly_revenue("Show NVDA revenue for the last 6 quarters") == ("NVDA", 6)
+    assert requested_quarterly_revenue("AAPL과 MSFT의 분기 매출 비교 표") is None
+    assert requested_quarterly_revenue("AAPL 2025년 1분기 매출을 표로 보여줘") is None
+    assert requested_quarterly_revenue("AAPL 분기 매출과 순이익을 표로 보여줘") is None
 
 
 def test_fiscal_plan_does_not_override_a_quarterly_measure():

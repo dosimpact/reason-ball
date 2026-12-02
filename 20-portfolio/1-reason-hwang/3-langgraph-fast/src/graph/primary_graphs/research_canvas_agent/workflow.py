@@ -94,7 +94,12 @@ from .kospi_mdd import kospi_ranking_panel
 from .monthly_comparison_panel import monthly_comparison_panel
 from .plan_views import monthly_index_views, reconcile_views, sec_metric_view
 from .price_evidence import price_evidence_view
-from .sec_fiscal_views import fiscal_view, requested_fiscal_view
+from .sec_fiscal_views import (
+    fiscal_view,
+    quarterly_revenue_panels,
+    requested_fiscal_view,
+    requested_quarterly_revenue,
+)
 from .relationship_panel import relationship_panel
 from .switchable_observation import comparison_available, switchable_observation
 from .research_metrics import volume_profile_tool
@@ -509,11 +514,26 @@ OTHER_MARKET_INDICATOR = re.compile(
 MARKET_HORIZON = re.compile(
     r"(\d{1,3}|한|두|세)\s*(거래일|개월|달|년|trading\s+days?|months?|years?)", re.IGNORECASE
 )
+MARKET_COMPLETED_WEEKS = re.compile(r"(\d{1,3})\s*개\s*(?:완료\s*)?주봉")
+MARKET_LEADING_TICKER = re.compile(r"^([A-Z]{1,6}(?:[.-][A-Z])?)(?:의)?\s+(?:최근|지난)\s*")
+COMPANY_INTRODUCTION = re.compile(
+    r"(?P<ticker>[A-Z]{1,6}(?:[.-][A-Z])?|\d{6}\.K[SQ])"
+    r"(?:에\s*대해(?:서)?|의|을|를)?\s+(?:기업\s*)?(?:소개|개요)"
+    r"(?:하는|를\s*담은)?\s*캔버스(?:를)?\s*(?:만들어|생성해)\s*(?:주(?:세)?요|줘)?[.?!]?"
+)
+
+
+def _company_introduction_ticker(question: str) -> str | None:
+    match = COMPANY_INTRODUCTION.fullmatch(question.strip())
+    return match["ticker"] if match else None
 
 
 def _market_chart_plan(question: str, ticker: str | None) -> Plan | None:
     """Use typed queries for an unambiguous single-symbol price chart."""
-    if not MARKET_CHART.search(question) or re.search(
+    indicator_names = list(dict.fromkeys(MARKET_INDICATOR.findall(question.upper())))
+    leading = MARKET_LEADING_TICKER.match(question.strip())
+    implicit_chart = leading and indicator_names and re.search(r"보여\s*(?:줘|주세요)[.?!]?$", question.strip())
+    if not (MARKET_CHART.search(question) or implicit_chart) or re.search(
         r"비교|공시|실적|시가총액|사업부|개요|날의|거래량.*(?:상위|가장)|초과|이탈|"
         r"\b(?:compare|versus|filings?|revenue|threshold|breaches?|top.+volume)\b",
         question,
@@ -522,21 +542,25 @@ def _market_chart_plan(question: str, ticker: str | None) -> Plan | None:
         return None
     if OTHER_MARKET_INDICATOR.search(question):
         return None
-    indicator_names = list(dict.fromkeys(MARKET_INDICATOR.findall(question.upper())))
     if not indicator_names and not MARKET_PRICE.search(question):
         return None
     tickers = {match[1] or match[2] for match in MARKET_TICKER.finditer(question)}
+    if leading:
+        tickers.add(leading[1])
     if len(tickers) > 1:
         return None
     symbol = next(iter(tickers), ticker)
     if not symbol:
         return None
     horizon = MARKET_HORIZON.search(question)
-    if horizon is None and not indicator_names:
+    weeks = MARKET_COMPLETED_WEEKS.search(question)
+    if horizon is None and weeks is None and not indicator_names:
         return None
     interval = "1d"
     count = 120
-    if horizon:
+    if weeks:
+        interval, count = "1wk", int(weeks[1])
+    elif horizon:
         amount = int({"한": "1", "두": "2", "세": "3"}.get(horizon[1], horizon[1]))
         unit = horizon[2].lower()
         if unit == "거래일" or unit.startswith("trading"):
@@ -1607,6 +1631,28 @@ def build_research_canvas_agent(
             writer(answer_event)
             return _turn_result(patches, starter.answer, starter.inline_program)
 
+        quarterly_revenue = (
+            requested_quarterly_revenue(request.question, request.ticker)
+            if new_canvas and prepared_edit is None and not request.quote
+            else None
+        )
+        if quarterly_revenue:
+            ticker, count = quarterly_revenue
+            snapshot = await read(SecQuery(ticker=ticker))
+            panels, coverage = quarterly_revenue_panels(ticker, count, snapshot)
+            metadata = _source_metadata(snapshot)
+            # The general SEC snapshot can be newer than the latest revenue quarter.
+            metadata.pop("asOf", None)
+            metadata.pop("sourceUrl", None)
+            for panel_title, items in panels:
+                name = f"panel_{uuid4().hex[:10]}"
+                card = f"{name} = Card([Title({_literal(panel_title)}),{','.join(items)}])"
+                delta = await stage(current, [name], [card])
+                emit_patch(delta, blocks=[{**metadata, "statement": name, "title": panel_title}])
+            if len(panels) == 1:
+                return complete(f"{ticker} 분기 매출 자료를 확인하지 못했어요. {coverage}")
+            return complete(f"{ticker} 분기 매출 표와 추이 차트, 공시 출처를 캔버스에 정리했어요. {coverage}")
+
         active_model = connected_model or model or ModelSettings.from_env().build()
         if request.quote and request.contextMode != "auto":
             return complete(await answer_from_canvas([request.quote.id]))
@@ -1624,6 +1670,7 @@ def build_research_canvas_agent(
         market_plan = (
             _market_chart_plan(request.question, request.ticker) if new_canvas else None
         )
+        company_ticker = _company_introduction_ticker(request.question) if new_canvas else None
         if prepared_edit == "update":
             plan = Plan(edit_selected=True, edit_ids=selected_ids)
         elif prepared_edit:
@@ -1633,6 +1680,8 @@ def build_research_canvas_agent(
             plan.edit_selected = plan.explain_canvas = False
             plan.inline = prepared_edit == "inline"
             plan.add_to_canvas = not plan.inline
+        elif company_ticker:
+            plan = Plan(overview_ticker=company_ticker)
         elif market_plan:
             plan = market_plan
         elif request.contextMode == "answer" and (selected_ids or len(context) == 1):
@@ -2425,6 +2474,8 @@ def build_research_canvas_agent(
                 and not (
                     not request.program and (
                         (request.question.strip() in STARTER_EXAMPLES and not request.history)
+                        or _company_introduction_ticker(request.question)
+                        or requested_quarterly_revenue(request.question, request.ticker)
                         or _market_chart_plan(request.question, request.ticker)
                         or _simple_commodity_request(request.question)
                     )

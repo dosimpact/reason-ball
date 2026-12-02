@@ -58,11 +58,15 @@ export const Editable: Story = {
 };
 
 export const ReadOnly: Story = {
-  args: { frozen: true },
+  args: {
+    frozen: true,
+    snapshot: { ...snapshot, blocks: [{ ...first, source: "SEC EDGAR", asOf: "2026-06-27" }, second] },
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole("article")).toHaveLength(2);
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
+    await expect(canvas.getByText("SEC EDGAR · 기준일 2026-06-27")).toBeVisible();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
   },
 };
