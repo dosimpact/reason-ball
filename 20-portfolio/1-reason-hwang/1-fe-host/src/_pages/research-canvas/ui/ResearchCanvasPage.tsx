@@ -32,6 +32,7 @@ import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
 import { ResearchCanvasStarters } from "./ResearchCanvasStarters";
 import { ResearchCanvasLibrary } from "./ResearchCanvasLibrary";
+import { ResearchCanvasWorkbench } from "./ResearchCanvasWorkbench";
 import "./research-canvas.css";
 
 const topicExamples = [
@@ -743,38 +744,7 @@ export function ResearchCanvasPage() {
               </Button>}
         </div>
       </form>;
-  return <main className={`research-canvas-shell${view === "canvas" && canvas ? " research-canvas-shell-active" : ""}`}>
-    <header className="research-canvas-top">
-      <button type="button" className="research-canvas-brand" disabled={busy} onClick={backToCanvas}><LayoutDashboard size={18} /> 리서치 캔버스</button>
-      <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
-        <Button variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
-        <Button variant={view === "library" ? "secondary" : "ghost"} disabled={busy} onClick={() => { setView("library"); setError(""); }}><Library size={15} /> 라이브러리</Button>
-        <Button variant="outline" disabled={busy || !ready} onClick={() => { openCanvas(); setPrompt(""); }}><Plus size={15} /> 새 캔버스</Button>
-      </nav>
-    </header>
-    {error && <p role="alert" className="research-canvas-feedback research-canvas-error">{error}</p>}
-    {view === "canvas" && loadFailed && <Button variant="outline" disabled={busy} onClick={() => openCanvas(canvasRef.current, requestedThread.current)}>캔버스 다시 불러오기</Button>}
-    {view === "library" && <ResearchCanvasLibrary owners={owners} onOwners={saveOwners} onOpen={openShare} onImport={importPublished} />}
-    {view === "published" && (published ? <section className="research-canvas-workspace">
-      <header className="research-canvas-document-header">
-        <div className="research-canvas-document-identity">
-          <p className="research-canvas-kicker">공유 캔버스 · 읽기 전용</p>
-          <h1>{published.title}</h1>
-          {published.topic && <p>{published.topic}</p>}
-          {published.snapshot.ticker && <p className="research-canvas-document-ticker"><span className="sr-only">연결 종목 </span>{published.snapshot.ticker}</p>}
-        </div>
-        <div className="research-canvas-document-controls research-canvas-block-actions">
-          <Button variant="outline" onClick={() => window.print()}><ArrowDownToLine size={16} /> PDF / 인쇄</Button>
-          <Button disabled={sharing} onClick={() => {
-            setSharing(true);
-            void importShare(published.id).then(importPublished).catch(failure => setError(errorMessage(failure))).finally(() => setSharing(false));
-          }}>내 캔버스로 가져오기</Button>
-        </div>
-      </header>
-      <ResearchCanvasGrid snapshot={published.snapshot} frozen />
-    </section> : !error && <p role="status" className="research-canvas-feedback">공유 캔버스를 여는 중…</p>)}
-    {view === "canvas" && <section className={canvas ? "research-canvas-workbench" : "research-canvas-home"}>
-      <div className={canvas ? "research-canvas-pane" : undefined} id={canvas ? "research-canvas-workspace-pane" : undefined} role={canvas ? "region" : undefined} aria-label={canvas ? "분석 캔버스" : undefined}>
+  const canvasPane = <div className={canvas ? "research-canvas-pane" : undefined} id={canvas ? "research-canvas-workspace-pane" : undefined} role={canvas ? "region" : undefined} aria-label={canvas ? "분석 캔버스" : undefined}>
       {canvas ? <header className="research-canvas-document-header">
         <div className="research-canvas-document-identity">
           <h1>{canvas.title}</h1>
@@ -884,8 +854,8 @@ export function ResearchCanvasPage() {
         <LayoutDashboard size={28} aria-hidden="true" /><h2>캔버스</h2>
         <p>대화에서 만든 차트와 표가 여기에 표시됩니다.</p>
       </div>}
-      </div>
-      {canvas ? <aside id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading">
+      </div>;
+  const chatPane = <aside id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading">
         <header className="research-canvas-chat-heading">
           <h2 id="research-canvas-chat-heading">분석 대화</h2>
           <span>{selected.length ? `선택 블록 ${selected.length}개` : "전체 캔버스"}</span>
@@ -918,7 +888,40 @@ export function ResearchCanvasPage() {
           </div>}
         </div>
         {composer}
-      </aside> : <>
+      </aside>;
+  return <main className={`research-canvas-shell${view === "canvas" && canvas ? " research-canvas-shell-active" : ""}`}>
+    <header className="research-canvas-top">
+      <button type="button" className="research-canvas-brand" disabled={busy} onClick={backToCanvas}><LayoutDashboard size={18} /> 리서치 캔버스</button>
+      <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
+        <Button variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
+        <Button variant={view === "library" ? "secondary" : "ghost"} disabled={busy} onClick={() => { setView("library"); setError(""); }}><Library size={15} /> 라이브러리</Button>
+        <Button variant="outline" disabled={busy || !ready} onClick={() => { openCanvas(); setPrompt(""); }}><Plus size={15} /> 새 캔버스</Button>
+      </nav>
+    </header>
+    {error && <p role="alert" className="research-canvas-feedback research-canvas-error">{error}</p>}
+    {view === "canvas" && loadFailed && <Button variant="outline" disabled={busy} onClick={() => openCanvas(canvasRef.current, requestedThread.current)}>캔버스 다시 불러오기</Button>}
+    {view === "library" && <ResearchCanvasLibrary owners={owners} onOwners={saveOwners} onOpen={openShare} onImport={importPublished} />}
+    {view === "published" && (published ? <section className="research-canvas-workspace">
+      <header className="research-canvas-document-header">
+        <div className="research-canvas-document-identity">
+          <p className="research-canvas-kicker">공유 캔버스 · 읽기 전용</p>
+          <h1>{published.title}</h1>
+          {published.topic && <p>{published.topic}</p>}
+          {published.snapshot.ticker && <p className="research-canvas-document-ticker"><span className="sr-only">연결 종목 </span>{published.snapshot.ticker}</p>}
+        </div>
+        <div className="research-canvas-document-controls research-canvas-block-actions">
+          <Button variant="outline" onClick={() => window.print()}><ArrowDownToLine size={16} /> PDF / 인쇄</Button>
+          <Button disabled={sharing} onClick={() => {
+            setSharing(true);
+            void importShare(published.id).then(importPublished).catch(failure => setError(errorMessage(failure))).finally(() => setSharing(false));
+          }}>내 캔버스로 가져오기</Button>
+        </div>
+      </header>
+      <ResearchCanvasGrid snapshot={published.snapshot} frozen />
+    </section> : !error && <p role="status" className="research-canvas-feedback">공유 캔버스를 여는 중…</p>)}
+    {view === "canvas" && (canvas ? <ResearchCanvasWorkbench canvas={canvasPane} chat={chatPane} />
+      : <section className="research-canvas-home">
+        {canvasPane}
         {composer}
         <ResearchCanvasStarters disabled={locked || loadFailed || !ready} onRun={handleRun} />
         <section className="research-canvas-workbooks" aria-label="주제별 캔버스">
@@ -926,7 +929,6 @@ export function ResearchCanvasPage() {
           <div>{topicExamples.map(({ title, description, question }) => <button key={title} type="button" disabled={!ready || locked || loadFailed} onClick={() => void handleRun(question)}>
             <strong>{title}</strong><span>{description}</span></button>)}</div>
         </section>
-      </>}
-    </section>}
+      </section>)}
   </main>;
 }

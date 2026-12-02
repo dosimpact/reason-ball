@@ -358,6 +358,24 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   expect(input!.x).toBeGreaterThanOrEqual(right!.x);
   expect(input!.y).toBeGreaterThan(right!.y + right!.height / 2);
 
+  const divider = page.getByRole("separator", { name: "캔버스와 분석 대화 너비 조절" });
+  await expect(divider).toHaveAttribute("aria-orientation", "vertical");
+  const drag = (await divider.boundingBox())!;
+  const x = drag.x + drag.width / 2;
+  const y = drag.y + drag.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 210, y, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await chat.boundingBox())!.width).toBeGreaterThan(right!.width + 150);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeLessThan(left!.width - 150);
+
+  const expanded = (await chat.boundingBox())!.width;
+  await divider.press("ArrowRight");
+  await expect.poll(async () => (await chat.boundingBox())!.width).toBeLessThan(expanded);
+  await divider.dblclick();
+  await expect.poll(async () => Math.abs((await chat.boundingBox())!.width - right!.width)).toBeLessThan(2);
+
   await composer.fill(followUp);
   await chat.getByRole("button", { name: "보내기", exact: true }).click();
   await expect(log.getByText(followUp)).toBeVisible();
@@ -388,6 +406,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   await expect(canvas.getByRole("article")).toHaveCount(2);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(divider).toHaveCount(0);
   await page.reload();
   await expect(log.getByText(followUpAnswer)).toBeVisible();
   const narrowCanvas = await canvas.boundingBox();
