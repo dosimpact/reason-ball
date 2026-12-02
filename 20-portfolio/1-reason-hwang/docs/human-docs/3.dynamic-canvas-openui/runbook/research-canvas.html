@@ -198,6 +198,54 @@
     .visual button:disabled { opacity: .55; cursor: default; }
     .readout { min-height: 2.75rem; margin: .7rem 0 .15rem; padding: .6rem .75rem; border-radius: .45rem; background: var(--viz-soft); color: var(--viz-ink); font-size: .88rem; line-height: 1.5; }
     .sample-question { color: var(--viz-accent); font-weight: 720; font-size: .93rem; margin-block: .5rem .8rem; }
+    .studio-map {
+      display: grid; justify-items: center; padding: 1rem .65rem; border: 1px solid var(--viz-border);
+      border-radius: .65rem; background: radial-gradient(circle, var(--viz-border) 1px, transparent 1px) 0 0 / 12px 12px, var(--viz-soft);
+    }
+    .studio-node {
+      display: grid; gap: .15rem; min-width: 0; padding: .45rem .65rem; text-align: center;
+      border: 1px solid var(--viz-border); border-radius: .45rem; background: var(--viz-surface);
+      color: var(--viz-ink); line-height: 1.4;
+    }
+    .studio-node code, .studio-panel summary code { background: transparent; padding: 0; font-weight: 700; }
+    .studio-node small { font-size: .75rem; color: var(--viz-muted); }
+    .studio-terminal { border-radius: 2rem; min-width: 6.5rem; }
+    .studio-arrow {
+      position: relative; width: 0; height: 1.35rem; border-left: 2px solid var(--viz-accent);
+    }
+    .studio-arrow::after {
+      position: absolute; content: ""; bottom: .08rem; left: -.25rem; width: .4rem; height: .4rem;
+      border: solid var(--viz-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+    }
+    .studio-arrow.conditional { border-left-style: dashed; }
+    .studio-arrow-label {
+      position: absolute; left: .6rem; top: 0; width: max-content; max-width: 8rem;
+      color: var(--viz-ink); font-size: .72rem; line-height: 1.3; background: var(--viz-soft);
+    }
+    .studio-panel { width: min(100%, 42rem); }
+    .studio-panel > summary { text-align: center; }
+    .studio-panel > summary small { display: block; color: var(--viz-muted); font-weight: 400; }
+    .studio-content { padding: .7rem; }
+    .studio-content > p { margin: 0 0 .55rem; font-size: .85rem; }
+    .studio-inner { display: grid; justify-items: center; }
+    .studio-loop {
+      display: grid; width: 100%; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      grid-template-areas: "model returns" "down returns" "todo tools"; align-items: center;
+    }
+    .studio-loop .studio-model { grid-area: model; }
+    .studio-loop .studio-arrow { grid-area: down; justify-self: center; }
+    .studio-loop .studio-todo { grid-area: todo; }
+    .studio-loop .studio-tools { grid-area: tools; position: relative; margin-left: .85rem; }
+    .studio-tools::before {
+      position: absolute; content: "⇢"; top: 50%; right: 100%; width: .85rem;
+      color: var(--viz-accent); transform: translateY(-50%);
+    }
+    .studio-returns { grid-area: returns; display: grid; gap: .2rem; padding: .25rem .4rem; }
+    .studio-returns span, .studio-tools small { font-size: .72rem; line-height: 1.3; }
+    .studio-returns span { border-top: 1px dashed var(--viz-accent); padding-top: .2rem; color: var(--viz-ink); }
+    .studio-spine { width: 100%; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); justify-items: center; }
+    .studio-spine > .studio-node, .studio-spine > .studio-arrow { grid-column: 1; }
+    .studio-content > .studio-key { margin: .55rem 0 0; font-size: .78rem; color: var(--viz-muted); }
     .graph-shell { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .48rem; }
     .graph-end { font: 680 .72rem/1.25 ui-monospace, monospace; padding: .38rem .32rem; letter-spacing: .045em; color: var(--viz-muted); }
     .graph-node { position: relative; min-width: 0; padding: .6rem; background: #f3f6f3; border: 1px solid var(--viz-border); border-radius: .5rem; }
@@ -1757,6 +1805,50 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
       <section id="agent">
         <h2>LangGraph와 프롬프트</h2>
+        <figure class="visual" id="agent-graph">
+          <figcaption>
+            <strong>LangGraph 노드와 연결</strong>
+            <span>정식 그래프 ID는 <code>research_canvas_agent</code>입니다. <code>build_desk</code>를 펼치면 내부에서 호출하는 Deep Agent 그래프를 볼 수 있습니다.</span>
+          </figcaption>
+          <div class="studio-map">
+            <div class="studio-node studio-terminal"><code>__start__</code></div>
+            <span class="studio-arrow" aria-hidden="true"></span>
+            <details class="source-reference studio-panel">
+              <summary><code>build_desk</code><small>요청 분기 · 작업본 저장</small></summary>
+              <div class="studio-content">
+                <p>일반 조사와 작업본 편집은 <code>research_brief()</code>를 호출합니다. 단일 시세 차트, 단순 원자재 조회, 실습 시작 질문은 전용 경로를 사용합니다.</p>
+                <p><strong><code>research_canvas_brief</code></strong> · Deep Agent 내부 그래프</p>
+                <div class="studio-inner" role="group" aria-label="Deep Agent 노드">
+                  <div class="studio-spine">
+                    <div class="studio-node studio-terminal"><code>__start__</code></div>
+                    <span class="studio-arrow" aria-hidden="true"></span>
+                    <div class="studio-node"><code>PatchToolCallsMiddleware.before_agent</code><small>이전 메시지의 미완료 도구 호출 보정</small></div>
+                    <span class="studio-arrow" aria-hidden="true"></span>
+                  </div>
+                  <div class="studio-loop">
+                    <div class="studio-node studio-model"><code>model</code><small>다음 도구 호출 또는 답변 생성</small></div>
+                    <span class="studio-arrow" aria-hidden="true"></span>
+                    <div class="studio-node studio-todo"><code>TodoListMiddleware.after_model</code><small>할 일 목록 갱신 확인</small></div>
+                    <div class="studio-node studio-tools"><code>tools</code><small>대기 중인 도구 호출 실행</small><small><code>write_todos</code> · 데이터 조회 · <code>edit_canvas</code></small></div>
+                    <div class="studio-returns">
+                      <span><span aria-hidden="true">↖ </span><code>tools → model</code><br>도구 결과를 모델에 전달</span>
+                      <span><span aria-hidden="true">↖ </span><code>after_model → model</code><br>도구 결과가 이미 있으면 모델 재호출</span>
+                    </div>
+                  </div>
+                  <div class="studio-spine">
+                    <div class="studio-arrow conditional"><span class="studio-arrow-label">최종 답변</span></div>
+                    <div class="studio-node"><code>_ParentNotifierMiddleware.after_agent</code><small>에이전트 종료 처리</small></div>
+                    <span class="studio-arrow" aria-hidden="true"></span>
+                    <div class="studio-node studio-terminal"><code>__end__</code></div>
+                  </div>
+                </div>
+                <p class="studio-key">실선은 고정 연결, 점선과 분기 라벨은 실행 상태에 따라 선택하는 연결입니다.</p>
+              </div>
+            </details>
+            <span class="studio-arrow" aria-hidden="true"></span>
+            <div class="studio-node studio-terminal"><code>__end__</code></div>
+          </div>
+        </figure>
         <figure class="visual" id="agent-demo">
           <figcaption><strong>그래프 실행 재생기</strong><span>질문 유형을 골라 실행하면 어떤 단계가 실행되는지 볼 수 있습니다.</span></figcaption>
           <div class="controls" role="group" aria-label="질문 유형">

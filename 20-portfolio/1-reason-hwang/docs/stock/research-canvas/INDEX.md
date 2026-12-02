@@ -4,6 +4,10 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 현재 저장 흐름은 [스레드별 서버 작업본](#rc-draft-001-스레드별-서버-작업본)에서 확인한다. [Dynamic Canvas 통합 런북](../../human-docs/3.dynamic-canvas-openui/runbook/index.html#research-current)은 사용 실습과 코드 지도를 제공한다.
 
+## 에이전트 그래프
+
+외부 그래프 `research_canvas_agent`의 고정 연결은 `__start__ → build_desk → __end__`다. `build_desk` 내부에서 요청을 분기하고 연결된 작업본의 완료 결과를 저장한다. `research_brief()`가 호출하는 Deep Agent에는 별도의 `model`·`tools` 반복과 미들웨어 노드가 있다. [런북의 실행 그래프](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#agent-graph) · [외부 그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py) · [Deep Agent 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py)
+
 ## 캔버스와 분석 대화
 
 인라인 채팅의 OpenUI 소스와 입력 바인딩은 작업본의 `conversation[]`에 턴별 `inlineChatProgram`·`inlineChatState`로 저장한다. 기존 저장본의 `answerProgram`·`answerState`는 읽을 때 변환한다. 두 이름이 있으면 새 필드를 우선하며 다음 저장부터 새 필드만 기록한다. LangGraph 실행 결과는 `result.inlineChatProgram`을 제공하고, SSE `answer` 이벤트의 `program`은 Host에서 `inlineChatProgram`으로 매핑한다. 작업본의 최상위 필드는 [프로젝트 용어사전](../tech-shared/glossary.md#인라인-채팅과-캔버스)의 캔버스 프로그램·상태 정의를 따른다.
@@ -90,6 +94,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+런북의 노드와 연결은 외부 그래프와 연결 작업본용 Deep Agent의 `get_graph()` 출력으로 대조했다. 공개 런북에서 Playwright Chromium으로 1440·390·320px의 키보드 펼치기, 클릭 접기, 분기 표시, 가로 넘침과 기존 실행 재생기를 확인했다. 검증 브라우저를 종료했다.
 
 `VAL-VIEW-001` 실행 활동 아이콘은 프로젝트 루트에서 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 ResearchCanvasActivity.stories`로 검증한다. 전용 headless Chromium에서 `research-canvas-run-activity--running`과 `--settled` 2건이 통과했다. 항목별 아이콘, 할 일 완료 개수, 일반 상태 메시지, 펼침과 접힘, 접힌 실행 중 도구 요약을 확인했다. 러너 종료 후 테스트 브라우저와 리스닝 포트가 남지 않은 것을 확인했다.
 
