@@ -1,8 +1,8 @@
 import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cases, commonCriteria } from "./cases";
-import { researchCanvasStarterGroups } from "../src/_pages/research-canvas/model/starter-groups";
+import { cases, commonCriteria } from "../test-assets/cases";
+import { researchCanvasStarterGroups } from "../../src/_pages/research-canvas/model/starter-groups";
 
 const statuses = ["PASS", "PARTIAL", "FAIL", "UNVERIFIED"] as const;
 type Check = typeof statuses[number];
@@ -17,7 +17,7 @@ type Capture = {
 async function main() {
   const [, , runId, reviewFile] = process.argv;
   if (!runId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(runId)) {
-    throw new Error("Usage: pnpm exec tsx llm-e2e/render-report.ts RUN_ID [review.json]");
+    throw new Error("Usage: pnpm exec tsx llm-e2e/reports/render-report.ts RUN_ID [review.json]");
   }
   const runDir = path.join(fileURLToPath(new URL("./runs/", import.meta.url)), runId);
   const review = JSON.parse(await readFile(reviewFile ?? path.join(runDir, "review.json"), "utf8")) as Review;

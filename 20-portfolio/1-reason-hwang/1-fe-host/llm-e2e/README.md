@@ -1,6 +1,18 @@
 # 리서치 캔버스 LLM 회귀
 
-실제 모델과 데이터 경로로 시작 질문 8개 그룹을 검증한다. 각 Playwright 케이스는 새 Chromium 컨텍스트의 빈 캔버스에서 [시작 질문 원본](../src/_pages/research-canvas/model/starter-groups.ts)의 문장을 입력창에 붙여 넣고 제출한다. [문항별 평가표](cases.ts)는 NVDA 소개 재현과 AAPL 분기 매출의 표·차트·의미 있는 블록 3개 기준을 포함한다.
+실제 모델과 데이터 경로로 시작 질문 8개 그룹을 검증한다. Playwright는 새 Chromium 컨텍스트의 빈 캔버스에서 [테스트 자산](test-assets/cases.md)의 사용자 입력을 전송한다. 입력과 문항 ID를 [시작 질문 목록](../src/_pages/research-canvas/model/starter-groups.ts)과 대조한다.
+
+## 디렉터리
+
+- [테스트 자산](test-assets/cases.md)은 질문마다 사용자 입력 한 줄과 평가 기준 목록을 갖는다. 상단의 공통 기준은 모든 문항에 적용한다. Playwright 시나리오도 `test-assets/`에 둔다.
+- [회차별 리포트](reports/rounds/)는 검토를 마친 판정 JSON을 회차 번호순으로 보관한다. 실행별 PNG·JSON·Playwright HTML·생성된 Markdown은 `reports/runs/<run-id>/`에 둔다.
+- 공개 런북의 **테스트 자산**에 입력과 평가 기준을 싣고, **회차별 리포트**에 해당 실행의 판정과 사진을 붙인다. 전체 실행과 후속 확인을 합쳐 판정한 경우 두 실행의 범위를 회차 본문에 기록한다.
+
+| 회차 | 보관된 판정 |
+| --- | --- |
+| 1회차 | [최초 33문항 평가](reports/rounds/01-2026-12-02-live.json) |
+| 2회차 | [기업 소개·분기 매출 개선 후 평가](reports/rounds/02-2026-12-02-regression-verified.json) |
+| 3회차 | [전체 회귀 수정과 후속 재검증](reports/rounds/03-2026-12-02-issues-verified.json) |
 
 ## 실행
 
@@ -32,10 +44,10 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=nvda-recheck \
 ## 수집과 직접 평가
 
 1. 실행 전에 공통 기준과 질문별 기준을 확정한다. 최신 수치보다 기간, 단위, 공시 형태, 비교 방식, 화면 속 실제 값에 초점을 둔다. 시점이 달라질 수 있는 값은 실행 당시의 근거와 비교한다.
-2. `runs/<run-id>/cases/`에서 각 문항의 `canvas.png`와 `evidence.json`을 연다. 사진에는 캔버스와 펼친 실행 활동 및 대화가 담긴다. JSON에는 사용자 입력, 블록 및 표 텍스트, 링크, 알림과 HTTP 상태가 들어 있다. `draft.json`이 있으면 저장된 OpenUI 프로그램과 대화 상태도 확인한다. Playwright HTML 보고서는 수집 성공 및 실패와 첨부물을 보여준다.
+2. `reports/runs/<run-id>/cases/`에서 각 문항의 `canvas.png`와 `evidence.json`을 연다. 사진에는 캔버스와 펼친 실행 활동 및 대화가 담긴다. JSON에는 사용자 입력, 블록 및 표 텍스트, 링크, 알림과 HTTP 상태가 들어 있다. `draft.json`이 있으면 저장된 OpenUI 프로그램과 대화 상태도 확인한다. Playwright HTML 보고서는 수집 성공 및 실패와 첨부물을 보여준다.
 3. 평가자가 이미지와 텍스트를 모두 확인한다. 차트가 실제 값으로 그려졌는지, 표와 답변의 숫자·기간·단위가 일치하는지, 누락을 알리고 있는지 확인한다. 접기·선택·재계산·저장 등이 기준이면 실제로 조작하고 전후 값을 남긴다. 클릭 증거가 없으면 해당 기준을 `UNVERIFIED`로 표시한다.
 4. 기준별 `PASS`, `PARTIAL`, `FAIL`, `UNVERIFIED`와 함께 숫자, 날짜, 블록 제목, 오류 문구 등 판단의 근거를 기록한다. 전체 `PASS`는 모든 기준을 확인한 경우다. 사용 가능한 결과에 일부 누락이나 미확인 사항이 있으면 `PARTIAL`, 핵심 결과가 비었거나 중대한 오류가 있으면 `FAIL`, 서비스 장애 등으로 품질 판단이 불가능하면 `BLOCKED`다. 실행 기록이나 평가가 없으면 `UNVERIFIED`다. 할 일 완료·도구 완료·HTTP 200은 결과 품질의 최종 증거로 사용하지 않는다.
-5. `runs/<run-id>/review.json`에 직접 판정한 값을 저장하고 보고서를 생성한다. 전체 결과에 `PARTIAL`, `FAIL`, `BLOCKED`, `UNVERIFIED`가 있으면 보고서를 작성한 뒤 명령이 종료 코드 1을 반환한다. 이 종료 코드는 품질 평가가 통과하지 않았음을 뜻한다.
+5. `reports/runs/<run-id>/review.json`에 직접 판정한 값을 저장하고 보고서를 생성한다. 전체 결과에 `PARTIAL`, `FAIL`, `BLOCKED`, `UNVERIFIED`가 있으면 보고서를 작성한 뒤 명령이 종료 코드 1을 반환한다. 이 종료 코드는 품질 평가가 통과하지 않았음을 뜻한다.
 
 ```json
 {
@@ -54,10 +66,10 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=nvda-recheck \
 ```
 
 ```sh
-pnpm -C 1-fe-host exec tsx llm-e2e/render-report.ts 2026-12-02-live
+pnpm -C 1-fe-host exec tsx llm-e2e/reports/render-report.ts 2026-12-02-live llm-e2e/reports/rounds/01-2026-12-02-live.json
 ```
 
-보고서는 `runs/<run-id>/REPORT.md`에 생성된다. 수동 판정 JSON을 보관할 때는 [최초 판정](baselines/2026-12-02-live.json)처럼 별도 파일로 두고 같은 실행의 증거와 함께 렌더링한다. 문항 추가·수정·순서 변경 시 `cases.ts`의 그룹 평가표를 먼저 검토하고 테스트 목록에서 출력한 해시로 갱신한다. 이전 보고서의 결과를 새 실행의 판정으로 재사용하지 않는다. 동작을 비교할 때 질문, 평가 기준, 모델과 데이터 범위의 변경 여부를 함께 기록한다. 캡처, 저장 응답, 로컬 실행 로그는 Git에서 제외된다.
+보고서는 `reports/runs/<run-id>/REPORT.md`에 생성된다. 회차를 확정하면 수동 판정 JSON을 `reports/rounds/`에 회차 번호와 실행 ID로 저장하고 같은 실행의 증거와 함께 렌더링한다. 문항을 바꿀 때는 `test-assets/cases.md`의 해당 제목 아래 `> 사용자 입력` 한 줄과 `- 평가 기준` 목록을 갱신한다. Playwright 목록을 실행해 시작 질문과 입력이 일치하는지 확인한다. 이전 보고서의 결과를 새 실행의 판정으로 재사용하지 않는다. 동작을 비교할 때 질문, 평가 기준, 모델과 데이터 범위의 변경 여부를 함께 기록한다. 캡처, 저장 응답, 로컬 실행 로그는 Git에서 제외된다.
 
 ## 기존 검증 참고
 

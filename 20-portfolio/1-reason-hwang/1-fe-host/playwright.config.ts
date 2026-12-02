@@ -10,7 +10,7 @@ const llmRunId = process.env.LLM_E2E_RUN_ID;
 if (llmLiveUrl && (!llmRunId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(llmRunId))) {
   throw new Error('Set LLM_E2E_RUN_ID to a unique run identifier using letters, digits, hyphens or underscores.');
 }
-const llmOutput = `llm-e2e/runs/${llmRunId}`;
+const llmOutput = `llm-e2e/reports/runs/${llmRunId}`;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -42,7 +42,7 @@ export default defineConfig({
   },
   projects: llmLiveUrl ? [{
     name: 'llm-e2e',
-    testDir: './llm-e2e',
+    testDir: './llm-e2e/test-assets',
     testMatch: 'research-canvas.spec.ts',
     fullyParallel: true,
     retries: 0,
