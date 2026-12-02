@@ -44,6 +44,12 @@ OpenAI Responses에 `reasoning.summary=auto`를 요청한다. OAuth 프록시의
 
 생성 중에는 검증된 선언 패치를 받아 미리보기를 채운다. 서버가 AI 실행을 완료하면 작업본과 대화 턴을 같은 체크포인트에 기록한다. 선택 편집은 선택한 선언을 `mergeStatements`로 병합하고 전체 프로그램과 선택 범위를 확인한다. 여러 블록을 편집하면 한 번의 되돌리기로 원래 상태를 복원한다. 선택 블록에 질문하면 오른쪽 채팅에 답변이 나타난다. 인라인 답변의 ‘캔버스에 추가’는 선택한 블록과 그 의존 선언을 가져온다. 자식을 담을 수 있는 블록 하나가 선택되어 있으면 그 안에, 그 외에는 최상위에 추가한다.
 
+### RC-TITLE-001. 캔버스 제목 수정
+
+열려 있는 작업본의 상단 제목 옆 연필 버튼으로 이름을 바꾼다. 저장 버튼 또는 Enter로 적용하고, 취소 버튼 또는 Escape로 입력을 버린다. 앞뒤 공백은 제거하며 공백뿐이거나 기존 제목과 같은 값은 제출할 수 없다. 작업본을 불러오거나 저장하는 동안과 AI 실행 중에는 제목 편집을 잠근다.
+
+저장할 때 현재 작업본 버전과 `title`만 서버에 보내고, 응답에 포함된 제목을 헤더와 저장된 캔버스 목록에 반영한다. 버전 충돌로 최신 작업본을 다시 읽어도 입력 중인 제목이 유지되므로 내용을 확인한 뒤 다시 저장할 수 있다. 공유 발행본 제목은 발행 화면과 라이브러리 관리에서 설정한다.
+
 ### RC-DRAFT-001: 스레드별 서버 작업본
 
 - `ResearchCanvasState.canvasDocument`는 OpenUI 프로그램·입력 바인딩·블록 배치·대화를, `canvasRevision`은 작업본 버전을 저장한다. PostgreSQL 체크포인터를 설정하면 서버 재시작 후에도 복원한다. 메모리 체크포인터의 수명은 FastAPI 프로세스와 같다. [FastAPI 실행 모드와 체크포인터](../tech-shared/3-langgraph-fast/fastapi-runtime.md)
@@ -115,6 +121,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`RC-TITLE-001`은 전용 Host·메모리 FastAPI의 Playwright MCP에서 검증했다. 390px 화면에서 공백 입력 차단, Escape·취소, 제목만 저장하는 PATCH와 목록 반영을 확인했다. 1440px 화면에서 새로고침 복원, 버전 충돌 시 입력 유지와 재저장을 확인했다. 제목·기본 사용·공유 Chromium 회귀 11건과 변경 파일 ESLint·TypeScript 검사가 통과했다. 검증 스레드와 Chrome·MCP를 종료하고 전용 서버 포트 32994·32995와 임시 Next 출력을 정리했다. [제목 회귀 시나리오](../../../1-fe-host/tests/e2e/research-canvas-title.spec.ts)
 
 [런북의 개발 투자 수익률](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용의 비용 구조와 도입 판단 기준을 정리한 설명 자료다. 예시의 순편익·회수 기간·수익률·승인 건수를 다시 계산하고, 공개 런북의 Chromium 1440·390·320px에서 직접 링크와 경영진 탭 전환, 표의 가로 넘침을 확인했다. 검증 브라우저는 종료했다.
 

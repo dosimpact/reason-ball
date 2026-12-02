@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Pencil, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -196,6 +196,8 @@ export function ResearchCanvasPage() {
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const focusShareTitle = useRef(false);
   const shareTitleInput = useRef<HTMLInputElement>(null);
+  const titleField = useRef<HTMLInputElement>(null);
+  const [titleInput, setTitleInput] = useState<string>();
   const tickerField = useRef<HTMLInputElement>(null);
   const [tickerOpen, setTickerOpen] = useState(false);
   const [tickerInput, setTickerInput] = useState("");
@@ -303,6 +305,7 @@ export function ResearchCanvasPage() {
     if (saving.current || execution.current) return;
     followChat.current = true;
     setSelection({ ids: [] });
+    setTitleInput(undefined);
     setTickerOpen(false);
     setTickerInput("");
     setError("");
@@ -444,6 +447,14 @@ export function ResearchCanvasPage() {
     setShareTopic("");
     setListed(true);
     setShareForm(true);
+  }
+
+  function renameCanvas(event: FormEvent) {
+    event.preventDefault();
+    const current = canvasRef.current;
+    const title = titleInput?.trim();
+    if (locked || !current || !title || title === current.title) return;
+    void persist({ ...current, title }, () => setTitleInput(undefined));
   }
 
   function updateTicker(value: string) {
@@ -747,7 +758,26 @@ export function ResearchCanvasPage() {
   const canvasPane = <div className={canvas ? "research-canvas-pane" : undefined} id={canvas ? "research-canvas-workspace-pane" : undefined} role={canvas ? "region" : undefined} aria-label={canvas ? "분석 캔버스" : undefined}>
       {canvas ? <header className="research-canvas-document-header">
         <div className="research-canvas-document-identity">
-          <h1>{canvas.title}</h1>
+          <div className="research-canvas-title">
+            <h1>{canvas.title}</h1>
+            <Popover open={titleInput !== undefined} onOpenChange={open => setTitleInput(open ? canvas.title : undefined)}>
+              <PopoverTrigger disabled={locked} aria-label="캔버스 제목 수정" title="캔버스 제목 수정"
+                render={<Button variant="ghost" size="icon" className="research-canvas-title-trigger" />}>
+                <Pencil aria-hidden="true" />
+              </PopoverTrigger>
+              <PopoverContent align="start" initialFocus={titleField} aria-label="캔버스 제목 수정" className="research-canvas-title-popover">
+                <form className="grid gap-2" onSubmit={renameCanvas}>
+                  <label htmlFor="research-canvas-title">캔버스 제목</label>
+                  <Input ref={titleField} id="research-canvas-title" required value={titleInput ?? ""}
+                    disabled={locked} onChange={event => setTitleInput(event.target.value)} />
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={syncing} onClick={() => setTitleInput(undefined)}>취소</Button>
+                    <Button type="submit" size="sm" disabled={locked || !titleInput?.trim() || titleInput.trim() === canvas.title}>저장</Button>
+                  </div>
+                </form>
+              </PopoverContent>
+            </Popover>
+          </div>
           {canvas.ticker && <p className="research-canvas-document-ticker-print"><span className="sr-only">연결 종목 </span>{canvas.ticker}</p>}
         </div>
         <div className="research-canvas-document-controls">

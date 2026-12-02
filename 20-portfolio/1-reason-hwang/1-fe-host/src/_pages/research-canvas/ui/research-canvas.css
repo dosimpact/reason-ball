@@ -24,6 +24,8 @@
 }
 .research-canvas-document-header h1 { font-size: clamp(1.25rem, 2vw, 1.75rem); margin: 0; }
 .research-canvas-document-identity { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.research-canvas-title { display: flex; align-items: center; gap: 6px; }
+.research-canvas-title h1 { min-width: 0; }
 .research-canvas-document-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .research-canvas-document-controls .research-canvas-document-button { min-width: 36px; min-height: 36px; }
 .research-canvas-document-ticker { font-variant-numeric: tabular-nums; font-weight: 650; }
@@ -32,7 +34,7 @@
 .research-canvas-document-controls .research-canvas-mobile-jump { padding: 8px 4px; }
 .research-canvas-saved-menu { width: min(20rem, calc(100vw - 24px)); overflow-wrap: anywhere; }
 .research-canvas-actions-menu { width: max-content; }
-.research-canvas-ticker-popover { max-width: calc(100vw - 24px); }
+.research-canvas-ticker-popover, .research-canvas-title-popover { max-width: calc(100vw - 24px); }
 .research-canvas-saved { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .research-canvas-saved label { font-size: .8rem; color: var(--muted-foreground); }
 .research-canvas-saved :is([data-slot="native-select-wrapper"], select) { max-width: min(100%, 480px); }
@@ -150,6 +152,7 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-listing h3 { font-weight: 650; }
 .research-canvas-listing p { color: var(--muted-foreground); font-size: .8rem; }
 @media print {
+  .research-canvas-title-trigger, .research-canvas-title-popover { display: none !important; }
   [data-sidebar], [data-slot=sidebar-trigger], .research-canvas-top, .research-canvas-document-controls, .research-canvas-saved-menu, .research-canvas-actions-menu, .research-canvas-ticker-popover, .research-canvas-saved, .research-canvas-composer, .research-canvas-publish, .research-canvas-share-link, .research-canvas-block-actions, .research-canvas-block-toolbar, .research-canvas-resize, .research-canvas-data-actions, .research-canvas-quote { display: none !important; }
   .research-canvas-document-header { margin-inline: 0; padding: 0; border: 0; background: transparent; }
   .research-canvas-document-ticker-print { display: block; }
