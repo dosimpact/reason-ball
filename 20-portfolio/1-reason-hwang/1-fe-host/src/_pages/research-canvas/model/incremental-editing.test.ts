@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { blockEvidence, blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
-import { canvasStatements, extractBlockProgram } from "./canvas-program";
+import { canvasStatements, extractBlockProgram, renderCanvasProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
 import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock } from "./incremental-editing";
 
@@ -104,6 +104,24 @@ $threshold = 4`);
     const program = `root = Col([notice])\nnotice = Card([Markdown(${JSON.stringify(answer)})])`;
     expect(inlineProgramIncludesAnswer(program, answer)).toBe(true);
     expect(inlineProgramIncludesAnswer(program, "데이터를 가져왔습니다.")).toBe(false);
+  });
+
+  it("uses one indexed boundary to render and import an authored CanvasItem", () => {
+    const inline = indexInlineProgram([
+      "root = Col([guide])",
+      'guide = CanvasItem("example:guide", "비교 기준", [Markdown("가상 수치를 비교합니다.")])',
+    ].join("\n"));
+    const [guide] = inline.blocks;
+    const rendered = renderCanvasProgram(inline);
+
+    expect(rendered.match(/CanvasItem\(/g)).toHaveLength(1);
+    expect(rendered).toContain(`CanvasItem("${guide.id}", "비교 기준", [Markdown("가상 수치를 비교합니다.")])`);
+
+    const destination = indexInlineProgram(baseProgram);
+    const pinned = pinInlineBlock(destination, inline, guide.id, {}, destination.blocks[0].id);
+    const added = pinned.blocks.find(block => block.declaration === "guide");
+    expect(added?.parentId).toBe(destination.blocks[0].id);
+    expect(extractBlockProgram(pinned, added!.id)).toContain("가상 수치를 비교합니다.");
   });
 
   it("reads a selected child query using its own live ticker and period", () => {

@@ -3,6 +3,7 @@
 import { defineComponent } from "@openuidev/react-lang";
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { z } from "zod/v4";
+import { chartColor, chartSeriesToken } from "./chart-colors";
 
 type Row = Record<string, unknown>;
 type Format = (value: number, compact?: boolean) => string;
@@ -18,8 +19,7 @@ type Spec = {
   format: Format;
 };
 
-const COLORS = 6;
-const seriesColor = (i: number) => `var(--iui-chart-${(i % COLORS) + 1})`;
+const seriesColor = (index: number) => chartColor(chartSeriesToken(index));
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
 const label = (row: Row, x: string) => String(row[x] ?? "");
 
@@ -175,7 +175,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
                 {type === "area" && rows.length > 1 && <path d={`M${points.join("L")}L${under.join("L")}Z`} fill={`url(#${gradient}-${si})`} />}
                 <path d={`M${points.join("L")}`} fill="none" stroke={seriesColor(si)} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
                 {(rows.length <= 16 || hover !== null) &&
-                  rows.map((_, i) => (rows.length <= 16 || i === hover ? <circle key={i} cx={xAt(i)} cy={y(top(i))} r={i === hover ? 4.5 : 3} fill={seriesColor(si)} stroke="var(--iui-canvas)" strokeWidth={1.5} /> : null))}
+                  rows.map((_, i) => (rows.length <= 16 || i === hover ? <circle key={i} cx={xAt(i)} cy={y(top(i))} r={i === hover ? 4.5 : 3} fill={seriesColor(si)} stroke="var(--chart-surface)" strokeWidth={1.5} /> : null))}
               </g>
             );
           })}
@@ -233,7 +233,7 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
         {xa.ticks.map((t, k) => (k % every === 0 ? <text key={`x${t}`} x={px(t)} y={height - 6} textAnchor="middle" className="iui-chart-tick">{Number(t.toFixed(6)).toLocaleString("en-US", { notation: Math.abs(t) >= 1e4 ? "compact" : "standard" })}</text> : null))}
         {series.map((s, si) =>
           rows.map((r, i) => (
-            <circle key={`${si}-${i}`} cx={px(num(r[x]))} cy={py(num(r[s]))} r={hover?.i === i && hover.si === si ? 6.5 : 5} fill={seriesColor(si)} fillOpacity={0.78} stroke="var(--iui-canvas)" strokeWidth={1.5} onPointerEnter={() => setHover({ i, si })} />
+            <circle key={`${si}-${i}`} cx={px(num(r[x]))} cy={py(num(r[s]))} r={hover?.i === i && hover.si === si ? 6.5 : 5} fill={seriesColor(si)} fillOpacity={0.78} stroke="var(--chart-surface)" strokeWidth={1.5} onPointerEnter={() => setHover({ i, si })} />
           )),
         )}
       </svg>
@@ -275,7 +275,7 @@ function Pie({ spec, width }: { spec: Spec; width: number }) {
             ? `M${point(r, a0)}A${r},${r} 0 ${large} 1 ${point(r, a1)}L${point(inner, a1)}A${inner},${inner} 0 ${large} 0 ${point(inner, a0)}Z`
             : `M${r},${r}L${point(r, a0)}A${r},${r} 0 ${large} 1 ${point(r, a1)}Z`;
           return (
-            <path key={i} d={d} fill={seriesColor(i)} stroke="var(--iui-canvas)" strokeWidth={2}>
+            <path key={i} d={d} fill={seriesColor(i)} stroke="var(--chart-surface)" strokeWidth={2}>
               <title>{`${item.label}: ${spec.format(item.value)}`}</title>
             </path>
           );

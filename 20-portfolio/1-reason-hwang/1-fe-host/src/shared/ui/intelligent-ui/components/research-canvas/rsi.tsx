@@ -41,8 +41,8 @@ export const ResearchCanvasRsi = defineComponent({
         type: "line",
         data: wilderRsi(snapshot.bars, period),
         priceLines: [
-          { price: 30, title: "30", color: "#64748b", lineStyle: "dashed" },
-          { price: 70, title: "70", color: "#64748b", lineStyle: "dashed" },
+          { price: 30, title: "30", color: "chart-neutral", lineStyle: "dashed" },
+          { price: 70, title: "70", color: "chart-neutral", lineStyle: "dashed" },
         ],
       }],
     }} />;

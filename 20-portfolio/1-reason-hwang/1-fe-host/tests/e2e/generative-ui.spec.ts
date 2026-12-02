@@ -54,14 +54,15 @@ test('Removed SEC demo is unavailable and absent from the menu', async ({ page }
 test('Catalog search, state, edit and reset', async ({ page }) => {
   await page.goto('/open-ui/catalog');
   await page.getByRole('searchbox', { name: '항목 검색' }).fill('Select');
-  await page.getByRole('link', { name: '◇ Select 2', exact: true }).click();
-  await page.getByRole('combobox', { name: '도시', exact: true }).selectOption('부산');
+  await page.getByRole('link', { name: 'Select 2', exact: true }).click();
+  await page.getByRole('combobox', { name: '도시', exact: true }).click();
+  await page.getByRole('option', { name: '부산', exact: true }).click();
   await expect(page.getByText('선택: 부산', { exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Select 문자열 옵션 코드', exact: true }).fill('root = Col([Text("카탈로그 편집 확인")]);');
   await page.getByRole('button', { name: '코드 적용', exact: true }).first().click();
   await expect(page.getByText('카탈로그 편집 확인', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '초기화', exact: true }).first().click();
-  await expect(page.getByRole('combobox', { name: '도시', exact: true })).toHaveValue('서울');
+  await expect(page.getByRole('combobox', { name: '도시', exact: true }).getByText('서울', { exact: true })).toBeVisible();
 });
 
 test('Cancel and new conversation discard in-flight output', async ({ page }) => {

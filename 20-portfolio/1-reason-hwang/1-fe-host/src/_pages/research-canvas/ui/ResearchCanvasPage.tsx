@@ -153,6 +153,7 @@ export function ResearchCanvasPage() {
   const loadRequest = useRef<AbortController | null>(null);
   const requestedThread = useRef<string | undefined>(undefined);
   const saving = useRef(false);
+  const pendingCanvasState = useRef<{ document: ResearchCanvas; state: Record<string, unknown> } | null>(null);
   const [rendererVersion, setRendererVersion] = useState(0);
   const canvasesRef = useRef(canvases);
   const [owners, setOwners] = useState<Owned[]>([]);
@@ -426,15 +427,25 @@ export function ResearchCanvasPage() {
   function recordCanvasState(state: Record<string, unknown>) {
     const current = canvasRef.current;
     if (!current || execution.current || saving.current) return;
-    const materialized = materializeCanvas(snapshotResearchCanvas(current));
-    const settings = canvasPeriodSettings(materialized.state);
-    const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
-      && String(bindingValue(state.$period)) !== String(sharedPanelPeriod(materialized));
-    const nextState = withCanvasPeriodSettings(state, panelPeriodChanged ? { compare: false } : settings);
-    const isTicker = bindingValue(state.$ticker);
-    const ticker = typeof isTicker === "string" && /^[A-Z0-9.^=-]{1,24}$/.test(isTicker) ? isTicker : current.ticker;
-    if (ticker === current.ticker && JSON.stringify(materialized.state) === JSON.stringify(nextState)) return;
-    void persist({ ...current, ...materialized, state: nextState, ticker });
+    const alreadyScheduled = pendingCanvasState.current !== null;
+    pendingCanvasState.current = { document: current, state };
+    if (alreadyScheduled) return;
+    // OpenUI emits a full snapshot for every step of a synchronous action.
+    queueMicrotask(() => {
+      const update = pendingCanvasState.current;
+      pendingCanvasState.current = null;
+      if (!update || update.document !== canvasRef.current || execution.current || saving.current) return;
+      const { document, state } = update;
+      const materialized = materializeCanvas(snapshotResearchCanvas(document));
+      const settings = canvasPeriodSettings(materialized.state);
+      const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
+        && String(bindingValue(state.$period)) !== String(sharedPanelPeriod(materialized));
+      const nextState = withCanvasPeriodSettings(state, panelPeriodChanged ? { compare: false } : settings);
+      const isTicker = bindingValue(state.$ticker);
+      const ticker = typeof isTicker === "string" && /^[A-Z0-9.^=-]{1,24}$/.test(isTicker) ? isTicker : document.ticker;
+      if (ticker === document.ticker && JSON.stringify(materialized.state) === JSON.stringify(nextState)) return;
+      void persist({ ...document, ...materialized, state: nextState, ticker });
+    });
   }
 
   function updatePeriod(period: CanvasPeriod | undefined, compare: boolean) {

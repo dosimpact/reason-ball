@@ -285,10 +285,17 @@ export function renderCanvasProgram(snapshot: Snapshot): string {
     if (!block.declaration) continue;
     const content = statements.get(block.declaration);
     if (!content) continue;
+    const item = componentCall(content);
+    const boundary = `CanvasItem(${JSON.stringify(block.id)}, ${JSON.stringify(block.title)}, `;
+    if (item?.name === "CanvasItem" && item.args[2]) {
+      // An authored CanvasItem already supplies the boundary's children.
+      statements.set(block.declaration, `${boundary}${item.args[2]})`);
+      continue;
+    }
     let view = `_canvas_view_${block.declaration}`;
     while (statements.has(view)) view += "_";
     statements.set(view, content);
-    statements.set(block.declaration, `CanvasItem(${JSON.stringify(block.id)}, ${JSON.stringify(block.title)}, [${view}])`);
+    statements.set(block.declaration, `${boundary}[${view}])`);
   }
   return serialize(statements);
 }

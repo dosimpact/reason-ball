@@ -74,9 +74,13 @@ export const FinancialV2Showcases: Story = {
       window.history.replaceState(null, "", `#${id}`);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
       await waitFor(() => expect(canvas.getByTestId("financial-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(1));
-      await expect(canvas.getAllByText(label, { exact: false })[0]).toBeVisible();
-      if (id === "financial-partial-error") await expect(canvas.getByRole("alert")).toHaveTextContent(label);
-      else await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+      if (id === "financial-partial-error") {
+        await expect(canvas.getByRole("alert")).toHaveTextContent(label);
+      } else {
+        await userEvent.click(canvas.getByText(/^지표 요약 ·/));
+        await expect(canvas.getByText(label, { selector: "summary", exact: false })).toBeVisible();
+        await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+      }
     }
     await expect(canvas.getByRole("link", { name: /IndicatorControls/ })).toBeVisible();
     window.history.replaceState(null, "", "#components-indicatorcontrols");
@@ -100,7 +104,7 @@ export const GeneralFinancialTypes: Story = {
     const canvas = within(canvasElement);
     const types = within(canvas.getByRole("region", { name: "기본 차트 유형" }));
     for (const name of ["Candlestick", "Line", "Area", "Baseline", "Histogram"]) {
-      await expect(types.getByRole("link", { name: new RegExp(`^◇ ${name}`) })).toBeVisible();
+      await expect(types.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
     }
     await expect(canvas.getByRole("region", { name: "축·마커·기준선" })).toBeVisible();
     for (const id of ["candlestick", "line", "area", "baseline", "histogram", "twoscales", "annotations", "indicatoronly"]) {
@@ -127,6 +131,8 @@ export const EmptySearchRecovery: Story = {
 };
 
 export const ResearchCanvas: Story = {
+  args: { theme: "dark" },
+  render: args => <div className="w-full max-w-[390px]"><LibStory {...args} /></div>,
   beforeEach: () => {
     const previous = window.location.href;
     window.history.replaceState(null, "", "#research-canvas-sec");
@@ -140,7 +146,11 @@ export const ResearchCanvas: Story = {
     await expect(canvas.getByRole("heading", { name: /^SEC 분기 재무$/, level: 2 })).toBeVisible();
     const editor = canvas.getByRole("textbox", { name: "SEC 분기 재무 SEC 분기 재무 코드" }) as HTMLTextAreaElement;
     await expect(editor.value).toContain("ResearchCanvasData");
-    await expect(canvas.getByText("120 USD")).toBeVisible();
+    const preview = canvas.getByRole("group", { name: "렌더링 결과" });
+    await expect(within(preview).getByRole("cell", { name: /^120$/ })).toBeVisible();
+    await expect(editor.getBoundingClientRect().top).toBeGreaterThan(preview.getBoundingClientRect().bottom);
+    await expect(getComputedStyle(preview).backgroundColor).toBe(getComputedStyle(preview.closest(".lib-story")!).backgroundColor);
+    await expect(preview.scrollWidth).toBeLessThanOrEqual(preview.clientWidth);
   },
 };
 
