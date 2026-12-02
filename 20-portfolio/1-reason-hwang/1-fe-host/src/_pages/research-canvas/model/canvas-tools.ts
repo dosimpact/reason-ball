@@ -1,17 +1,21 @@
 import { fetchIndicatorCatalog, fetchTechnicalAnalysisChart } from "@/shared/ui/intelligent-ui";
 import {
-  fetchFredMonthlyComparison, fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
+  fetchCommodityPrices, fetchFredMonthlyComparison, fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
 } from "../api/research-canvas";
 import { volumeProfile } from "./volume-profile";
 import { isLegacyCanvasBlock, legacyToolPrefix } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Snapshot } from "./research-canvas";
+
+type ErrorResult = (message: string) => Record<string, unknown>;
+const connectorError: ErrorResult = error => ({ status: "error", error, rows: [], annualFinancials: [], annualSegments: [] });
+const chartError: ErrorResult = error => ({ status: "error", error, bars: [] });
 
 type Report = (key: string, value: unknown, ready: boolean) => void;
 
 export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report, onLegacyData?: Report, frozen = false) {
   const inFlight = new Map<string, Promise<unknown>>();
   const latestLegacyKey = new Map<string, string>();
-  async function run(tool: string, args: Record<string, unknown>, fetchData: () => Promise<unknown>, legacyId?: string) {
+  async function run(tool: string, args: Record<string, unknown>, fetchData: () => Promise<unknown>, legacyId?: string, toErrorResult?: ErrorResult) {
     const key = canvasQueryKey(tool, args);
     const snapshot = readSnapshot();
     if (frozen) {
@@ -26,20 +30,25 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
     if (pending) return pending;
     report?.(key, undefined, false);
     if (legacyId) onLegacyData?.(legacyId, undefined, false);
-    const request = fetchData().then(result => {
+    const request = Promise.resolve().then(fetchData).then(result => {
       const value = result && typeof result === "object" && !Array.isArray(result)
         ? { ...result, receivedAt: new Date().toISOString() }
         : result;
       report?.(key, value, true);
       if (legacyId && latestLegacyKey.get(legacyId) === key) onLegacyData?.(legacyId, value, true);
       return value;
+    }).catch(error => {
+      if (!toErrorResult) throw error;
+      const message = error instanceof Error && error.message ? error.message : "데이터 조회에 실패했습니다.";
+      // An expected source failure belongs to its dependent panel, not the shared Renderer.
+      return toErrorResult(message.slice(0, 300));
     }).finally(() => inFlight.delete(key));
     inFlight.set(key, request);
     return request;
   }
 
   function connector(tool: string, type: "sec" | "fred", args: Record<string, unknown>) {
-    return run(tool, args, () => fetchResearchCanvasData(researchCanvasQuery.parse({ ...args, type })));
+    return run(tool, args, () => fetchResearchCanvasData(researchCanvasQuery.parse({ ...args, type })), undefined, connectorError);
   }
 
   function comparisonError(error: unknown) {
@@ -52,7 +61,8 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
       const result = await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint);
       if (result.error || !result.bars.length) throw new Error(result.error ?? "표시할 가격 데이터가 없습니다.");
       return result;
-    }),
+    }, undefined, chartError),
+    research_canvas_commodity_prices: args => run("research_canvas_commodity_prices", args, () => fetchCommodityPrices(args), undefined, connectorError),
     research_canvas_positions: args => run("research_canvas_positions", args, () => fetchMetalPositions(args.metal)).catch(comparisonError),
     research_canvas_volume_profile: args => run("research_canvas_volume_profile", args, async () =>
       volumeProfile(await fetchTechnicalAnalysisChart(args, undefined, researchCanvasChartEndpoint))).catch(comparisonError),
@@ -68,12 +78,13 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
   for (const block of readSnapshot().blocks) {
     if (!block.query || !isLegacyCanvasBlock(block)) continue;
     const tool = legacyToolPrefix + block.id;
+    const fallback = block.query.type === "price" ? chartError : connectorError;
     tools[tool] = args => run(tool, args, () => {
       const query = readSnapshot().blocks.find(item => item.id === block.id)?.query;
       if (!query) throw new Error("이 블록의 조회 설정이 유효하지 않습니다.");
       const parsed = researchCanvasQuery.safeParse({ ...query, ...args, type: query.type });
       return fetchResearchCanvasData(parsed.success ? parsed.data : query);
-    }, block.id);
+    }, block.id, fallback);
   }
   return tools;
 }

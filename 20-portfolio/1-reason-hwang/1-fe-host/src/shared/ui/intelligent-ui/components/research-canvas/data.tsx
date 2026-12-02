@@ -16,6 +16,7 @@ const filing = z.object({
 });
 const result = z.object({
   source: z.string().optional(), sourceUrl: z.string().nullish(), unit: z.string().nullish(),
+  frequency: z.string().nullish(),
   asOf: z.string().optional(), rows: z.array(z.unknown()), error: z.string().optional(),
 });
 
@@ -23,12 +24,20 @@ const propsSchema = z.object({ kind: z.enum(["sec", "fred"]), result: z.unknown(
 const format = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 4 });
 const SEC_SOURCE = /^https:\/\/(?:www\.)?sec\.gov\//i;
 const FRED_SOURCE = /^https:\/\/fred\.stlouisfed\.org\//i;
+const FREQUENCY_LABELS: Readonly<Record<string, string>> = {
+  daily: "일간",
+  weekly: "주간",
+  "weekly Wednesday": "주간 (수요일)",
+  monthly: "월간",
+  "monthly, end of period": "월간 (월말 기준)",
+  quarterly: "분기",
+};
 
 function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> }) {
   const visibleSourceUrls = useContext(ResearchCanvasSourceContext);
   const parsed = result.safeParse(props.result);
   if (!parsed.success) return null;
-  const { source, sourceUrl, unit, asOf, rows, error } = parsed.data;
+  const { source, sourceUrl, unit, frequency, asOf, rows, error } = parsed.data;
   if (error) return <p role="alert">{error}</p>;
   const isSec = props.kind === "sec";
   const filings = isSec ? z.array(filing).safeParse(rows).data : undefined;
@@ -53,6 +62,9 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
   const asOfLabel = asOf && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
 
   return <div className="min-w-0">
+    {!isSec && frequency && <p className="mb-2 text-xs text-muted-foreground">
+      관측 빈도 {FREQUENCY_LABELS[frequency] ?? frequency}
+    </p>}
     {Boolean(filings?.length) && <div className="rounded-lg border"><Table containerProps={scrollRegion}>
       <TableHeader className={stickyHeader}><TableRow>
         <TableHead scope="col">회계 기간 종료</TableHead>

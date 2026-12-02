@@ -21,12 +21,12 @@ tests {
     expect(status.length).to.be.at.least(2);
     const activity = events.filter(event => event.type === "status" && event.activity).map(event => event.activity);
     const started = activity.filter(item => item.status === "running");
-    expect(started.map(item => item.name)).to.have.members([
+    expect(started.map(item => item.name)).to.include.members([
       "SEC 공시 조회 (NVDA)",
       "Yahoo Finance 가격 조회 (NVDA)",
     ]);
-    expect(new Set(started.map(item => item.id)).size).to.equal(2);
-    expect(activity.length).to.equal(4);
+    expect(new Set(started.map(item => item.id)).size).to.equal(started.length);
+    expect(activity.length).to.equal(started.length * 2);
     started.forEach(item => {
       const phases = activity.filter(event => event.id === item.id);
       expect(phases.map(event => event.status)).to.deep.equal(["running", "success"]);
@@ -47,14 +47,14 @@ tests {
       expect(event.program).not.to.include("CanvasItem(");
       event.program.split("\n").forEach(line => declarations.set(line.split(" = ")[0], line));
     });
-    expect(declarations.get("root")).to.include("profile").and.to.include("summary");
+    expect(declarations.get("root")).to.include("profile").and.to.include("fundamentals");
     expect(declarations.get("segments")).to.include("사업부별 연간 매출");
     expect(declarations.get("trend")).to.include("FinancialSeriesChart").and.to.include("영업이익률");
     expect(declarations.get("annual")).to.include("sec.annualFinancials");
-    expect(declarations.get("computing")).to.include("sec.annualSegments");
+    expect(declarations.get("segmentRows")).to.include("sec.annualSegments");
     const panels = patches.flatMap(event => event.blocks ?? []);
     const trend = panels.find(panel => panel.statement === "trend");
-    expect(trend.query).to.deep.equal({type: "sec", ticker: "NVDA"});
+    expect(trend.query).to.deep.equal({type: "sec", ticker: "NVDA", overview: true});
     expect(trend.sourceUrl).to.include("sec.gov");
     expect(events.some(event => event.type === "done")).to.equal(true);
     bru.setVar("researchCanvasProgram", JSON.stringify([...declarations.values()].join("\n")));

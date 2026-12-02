@@ -11,6 +11,7 @@ from .program import NAME, literal, tokens
 
 EvidenceTool = Literal[
     "research_canvas_kospi_mdd",
+    "research_canvas_commodity_prices",
     "research_canvas_positions",
     "research_canvas_volume_profile",
     "research_canvas_sec",

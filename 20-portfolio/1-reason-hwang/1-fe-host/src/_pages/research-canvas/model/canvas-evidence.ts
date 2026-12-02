@@ -1,11 +1,12 @@
 import { webUrl } from "@/shared/ui/intelligent-ui";
 
 const fieldsByTool = {
+  research_canvas_commodity_prices: ["source", "sourceUrl", "asOf", "columns", "rows", "summary", "sourceLinks"],
   research_canvas_kospi_mdd: ["status", "source", "sourceUrl", "asOf", "firstDate", "fetchedAt", "observations", "missingDates", "unavailableYears", "rows", "top"],
   research_canvas_positions: ["source", "sourceUrl", "asOf", "rows", "changes"],
   research_canvas_volume_profile: ["source", "asOf", "currency", "rows"],
-  research_canvas_sec: ["source", "sourceUrl", "asOf", "annualFinancials", "annualSegments"],
-  research_canvas_fred: ["source", "sourceUrl", "asOf", "series", "unit", "rows"],
+  research_canvas_sec: ["source", "sourceUrl", "asOf", "currency", "latestResults", "annualFinancials", "annualSegments"],
+  research_canvas_fred: ["source", "sourceUrl", "asOf", "series", "unit", "frequency", "rows"],
   research_canvas_fred_monthly_comparison: ["status", "asOf", "unit", "fieldUnits", "scopeNote", "sources", "rows", "changes"],
   technical_analysis_chart: ["source", "source_url", "as_of", "currency", "symbol", "interval", "bars"],
 } as const;

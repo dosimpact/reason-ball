@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
+from domains.research_canvas.commodity_prices import read_commodity_prices
 from domains.research_canvas.data import (
     ResearchCanvasDataError,
     read_fred,
@@ -32,8 +33,13 @@ async def _query(response: Response, read, value: str):
 
 @router.get("/sec")
 async def sec(
-    response: Response, ticker: Annotated[str, Query(pattern=r"^[A-Za-z0-9.\-]{1,40}$")]
+    response: Response,
+    ticker: Annotated[str, Query(pattern=r"^[A-Za-z0-9.\-]{1,40}$")],
+    overview: bool = False,
 ):
+    if overview:
+        response.headers["Cache-Control"] = "no-store"
+        return await read_sec(ticker, overview=True)
     return await _query(response, read_sec, ticker)
 
 
@@ -77,5 +83,19 @@ async def positions(response: Response, metal: Literal["gold", "silver", "copper
     response.headers["Cache-Control"] = "no-store"
     try:
         return await asyncio.to_thread(read_positions, metal)
+    except ResearchCanvasDataError as error:
+        raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/commodity-prices")
+async def commodity_prices(
+    response: Response,
+    series: Annotated[str, Query(min_length=1, max_length=48)],
+    count: Annotated[int, Query(ge=2, le=120)],
+    indexed: bool = False,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await asyncio.to_thread(read_commodity_prices, series, count, indexed)
     except ResearchCanvasDataError as error:
         raise HTTPException(error.status, str(error)) from error

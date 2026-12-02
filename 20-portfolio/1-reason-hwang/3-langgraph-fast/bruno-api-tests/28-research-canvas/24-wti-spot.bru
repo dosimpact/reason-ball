@@ -1,0 +1,24 @@
+meta {
+  name: Research Canvas EIA Cushing WTI spot prices
+  type: http
+  seq: 24
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/commodity-prices?series=PET.RWTC.D&count=20&indexed=false
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("20 published daily observations match the chart and date-price summary", function () {
+    const { rows, summary, asOf, chart, sourceUrl } = res.getBody();
+    expect(rows.length).to.equal(20);
+    expect(asOf).to.equal(rows[19][0]);
+    expect(chart.series[0].data).to.deep.equal(rows.map(([time, value]) => ({ time, value })));
+    expect(summary[0].slice(1, 6)).to.deep.equal(["USD/배럴", ...rows[0], ...rows[19]]);
+    expect(summary[0][6]).to.be.closeTo((rows[19][1] / rows[0][1] - 1) * 100, 0.01);
+    expect(sourceUrl).to.contain("www.eia.gov");
+  });
+}

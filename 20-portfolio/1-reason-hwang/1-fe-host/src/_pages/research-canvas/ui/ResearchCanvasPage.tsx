@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Square, Undo2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -161,6 +161,7 @@ export function ResearchCanvasPage() {
   const [published, setPublished] = useState<Published>();
   const [prompt, setPrompt] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const questionInput = useRef<HTMLTextAreaElement>(null);
   const chatLog = useRef<HTMLDivElement>(null);
   const followChat = useRef(true);
   const [activity, setActivity] = useState<{ turnId: string; initialStatus: string; items: CanvasActivity[]; latest?: CanvasActivity }>();
@@ -667,9 +668,15 @@ export function ResearchCanvasPage() {
   const composer = <form className="research-canvas-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt); }}>
         <label className={canvas ? "sr-only" : undefined} htmlFor="research-canvas-question">{canvas ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
         {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="참조 블록">
-          {selectedBlocks.map(block => <li key={block.id}>{block.title}</li>)}
+          {selectedBlocks.map(block => <li className="research-canvas-selection-chip" key={block.id}>
+            <span>{block.title}</span>
+            <button type="button" disabled={busy} aria-label={`${block.title} 선택 해제`} title="선택 해제" onClick={() => {
+              setSelected(previous => previous.filter(id => id !== block.id));
+              questionInput.current?.focus();
+            }}><X size={14} aria-hidden="true" /></button>
+          </li>)}
         </ul>}
-        <Textarea id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={locked || loadFailed || !ready} onChange={event => setPrompt(event.target.value)} placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
+        <Textarea ref={questionInput} id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000} disabled={locked || loadFailed || !ready} onChange={event => setPrompt(event.target.value)} placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
         <div className="research-canvas-composer-footer">
           {running
             ? <Button disabled={!cancellable} type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>

@@ -10,7 +10,7 @@ DEFAULTS = {
  'MACD': {'fastperiod':12,'slowperiod':26,'signalperiod':9},
  'PSAR': {'acceleration':0.02,'maximum':0.2}, 'CCI': {'timeperiod':20},
  'STOCH': {'fastk_period':14,'slowk_period':3,'slowd_period':3},
- 'RSI': {'timeperiod':14},
+ 'RSI': {'timeperiod':14}, 'ATR': {'timeperiod':14},
  'STOCHRSI': {'rsi_period':14,'stoch_period':14,'k_period':3,'d_period':3},
  'WILLIAMS_R': {'timeperiod':14}, 'AO': {'fastperiod':5,'slowperiod':34},
  'TSI': {'long_period':25,'short_period':13,'signal_period':0},
@@ -23,7 +23,7 @@ DEFAULTS = {
 OVERLAYS = {'SMA','EMA','PSAR','BBANDS','KELTNER','DONCHIAN'}
 CUMULATIVE = {'OBV','PVT','AD'}
 KEYS = {'SMA':['sma'],'EMA':['ema'],'MACD':['macd','signal','histogram'],'PSAR':['sar'],
- 'CCI':['cci'],'STOCH':['slow_k','slow_d'],'RSI':['rsi'],'STOCHRSI':['k','d'],
+ 'CCI':['cci'],'STOCH':['slow_k','slow_d'],'RSI':['rsi'],'ATR':['atr'],'STOCHRSI':['k','d'],
  'WILLIAMS_R':['williams_r'],'AO':['ao'],'TSI':['tsi','signal'],'UO':['uo'],
  'TRIX':['trix','signal'],'BBANDS':['upper','middle','lower'],'KELTNER':['upper','middle','lower'],
  'DONCHIAN':['upper','middle','lower'],'OBV':['obv'],'PVT':['pvt'],'AD':['ad'],'CMF':['cmf']}
@@ -73,7 +73,7 @@ def instance_id(name, parameters):
 
 
 def descriptors(name, parameters=None):
-    unit = 'price' if name in OVERLAYS|{'MACD','AO'} else 'volume' if name=='OBV' else 'volume_weighted' if name in {'PVT','AD'} else 'ratio' if name=='CMF' else 'percent' if name in {'RSI','STOCH','STOCHRSI','WILLIAMS_R','TSI','UO','TRIX'} else 'index'
+    unit = 'price' if name in OVERLAYS|{'MACD','AO','ATR'} else 'volume' if name=='OBV' else 'volume_weighted' if name in {'PVT','AD'} else 'ratio' if name=='CMF' else 'percent' if name in {'RSI','STOCH','STOCHRSI','WILLIAMS_R','TSI','UO','TRIX'} else 'index'
     keys = KEYS[name]
     if name in {'TSI','TRIX'} and not (parameters or {}).get('signal_period',0):
         keys=keys[:1]

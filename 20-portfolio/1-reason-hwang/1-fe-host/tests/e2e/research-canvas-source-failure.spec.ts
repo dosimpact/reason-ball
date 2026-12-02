@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+test("a missing SEC source leaves the FRED block visible and can recover independently", async ({ page }) => {
+  let secAvailable = false;
+  let fredRequests = 0;
+  let secRequests = 0;
+  await page.route("**/research-canvas/data/fred?series=UNRATE", route => {
+    fredRequests++;
+    return route.fulfill({ json: { source: "FRED", rows: [{ date: "2026-10-01", value: 4.2 }] } });
+  });
+  await page.route("**/research-canvas/data/sec?ticker=SNDK", route => {
+    secRequests++;
+    return secAvailable ? route.fulfill({ json: {
+      source: "SEC EDGAR",
+      rows: [{ metric: "revenue", label: "매출", periodEnd: "2026-09-30", filed: "2026-11-01", value: 120, unit: "USD", form: "10-Q", accession: "fixture" }],
+    } }) : route.fulfill({ status: 404, json: { detail: "조회할 수 있는 공시 실적이 없습니다." } });
+  });
+  await page.addInitScript(() => {
+    const program = [
+      "root = Col([fundamentals, employment])",
+      'sec = Query("research_canvas_sec", {ticker:"SNDK"}, {rows:[]})',
+      'fred = Query("research_canvas_fred", {series:"UNRATE"}, {rows:[]})',
+      'fundamentals = Card([Title("샌디스크 실적"), QueryPanel([ResearchCanvasData("sec",sec)],Action([@Run(sec)]))])',
+      'employment = Card([Title("미국 실업률"), ResearchCanvasData("fred",fred)])',
+    ].join("\n");
+    const blocks = ["fundamentals", "employment"].map((declaration, index) => ({
+      id: declaration, declaration, title: declaration, pinned: false, layout: { x: 0, y: index * 10, w: 24, h: 10 },
+    }));
+    localStorage.setItem("research-canvas-v1", JSON.stringify([{
+      id: "source-failure", title: "독립 조회 검증", ticker: "", program, blocks, conversation: [],
+    }]));
+  });
+
+  await page.goto("/research-canvas?id=source-failure");
+  const region = page.getByRole("region", { name: "분석 캔버스" });
+  const sec = region.locator('[data-canvas-block="fundamentals"]');
+  const fred = region.locator('[data-canvas-block="employment"]');
+  await expect(sec.getByRole("alert")).toHaveText("조회할 수 있는 공시 실적이 없습니다.");
+  await expect(fred.getByRole("cell", { name: "4.2" })).toBeVisible();
+  expect(fredRequests).toBe(1);
+  secAvailable = true;
+  await sec.getByRole("button", { name: "데이터 새로고침" }).click();
+  await expect(sec.getByRole("cell", { name: "매출", exact: true })).toBeVisible();
+  await expect(sec.getByRole("alert")).toHaveCount(0);
+  expect(secRequests).toBe(2);
+  expect(fredRequests).toBe(1);
+});

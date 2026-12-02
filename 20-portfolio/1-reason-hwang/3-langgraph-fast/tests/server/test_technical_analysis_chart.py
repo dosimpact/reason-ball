@@ -67,3 +67,38 @@ def test_provider_error_never_returns_stale_snapshot(monkeypatch):
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "provider_timeout"
     assert "bars" not in response.json()
+
+
+def test_v2_atr_instance_matches_talib_on_displayed_window(monkeypatch):
+    import numpy as np
+    import talib
+
+    from server.technical_analysis import router
+    from tests.technical_analysis_fixtures import make_arrays
+
+    prices = make_prices(311)
+    monkeypatch.setattr(
+        router,
+        "fetch_historical_prices",
+        lambda *_args: CachedPriceData(prices=prices, cache_hit=False, cache_key="atr"),
+    )
+    response = TestClient(app).get(
+        "/technical-analysis/chart",
+        params={
+            "ticker": "TEST",
+            "count": 60,
+            "schema_version": 2,
+            "instances": '[{"name":"ATR","parameters":{"timeperiod":14}}]',
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    indicator, = data["indicators"]
+    series, = indicator["series"]
+    assert indicator["label"] == "ATR(14)"
+    assert series["unit"] == "price"
+    assert series["display"] == "line"
+    assert len(data["bars"]) == 60
+    arrays = make_arrays(len(prices))
+    expected = talib.ATR(arrays.high, arrays.low, arrays.close, timeperiod=14)
+    np.testing.assert_allclose(series["values"], expected[-60:])

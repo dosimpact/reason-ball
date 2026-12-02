@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
-
-from domains.technical_analysis.catalog import instance_id
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from domains.technical_analysis.models import (
     IndicatorName,
@@ -17,7 +15,7 @@ from domains.technical_analysis.models import (
 
 class AgentIndicator(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name: Literal["SMA","EMA","MACD","PSAR","CCI","STOCH","RSI","STOCHRSI","WILLIAMS_R","AO","TSI","UO","TRIX","BBANDS","KELTNER","DONCHIAN","OBV","PVT","AD","CMF"]
+    name: Literal["SMA","EMA","MACD","PSAR","CCI","STOCH","RSI","ATR","STOCHRSI","WILLIAMS_R","AO","TSI","UO","TRIX","BBANDS","KELTNER","DONCHIAN","OBV","PVT","AD","CMF"]
     instanceId: str | None = Field(default=None, pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
     parameters: dict[str, NumericParameter] = Field(default_factory=dict)
     showSignal: bool = False

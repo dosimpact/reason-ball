@@ -176,6 +176,12 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-chat-answer { margin-inline-end: 12px; }
 .research-canvas-selection { display: flex; flex-wrap: wrap; gap: 5px; list-style: none; padding: 0; }
 .research-canvas-selection li { max-width: 100%; overflow-wrap: anywhere; background: var(--secondary); color: var(--secondary-foreground); border: 1px solid var(--border); border-radius: 10px; padding: 2px 7px; font-size: .75rem; }
+.research-canvas-selection .research-canvas-selection-chip { display: inline-flex; align-items: center; gap: 3px; padding-inline-end: 2px; }
+.research-canvas-selection-chip span { min-width: 0; }
+.research-canvas-selection-chip button { display: grid; flex: 0 0 24px; width: 24px; height: 24px; place-items: center; border-radius: 7px; }
+.research-canvas-selection-chip button:not(:disabled):hover { background: var(--muted); }
+.research-canvas-selection-chip button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.research-canvas-selection-chip button:disabled { opacity: .5; }
 .research-canvas-chat-question .research-canvas-selection { margin-bottom: 5px; }
 .research-canvas-chat-status { font-size: .8rem; color: var(--muted-foreground); }
 .research-canvas-chat-status.research-canvas-error { color: var(--destructive); }

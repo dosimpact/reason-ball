@@ -396,10 +396,10 @@ async def test_overview_updates_complete_root_and_links_verified_sec_evidence():
         merged.update(changed)
         assert merged == candidate
         assert set(changed) <= set(reachable_statements(merged, "root"))
-    assert "summary" in merged["root"]
+    assert "profile" in merged["root"]
     assert "FinancialSeriesChart(" in merged["trend"]
     assert "sec.annualFinancials" in merged["annual"]
-    assert "sec.annualSegments" in merged["computing"]
+    assert "sec.annualSegments" in merged["segmentRows"]
 
 
 @pytest.mark.asyncio
@@ -667,6 +667,50 @@ async def test_free_text_matching_workbook_name_still_uses_general_planner():
     assert len(model.planning) == 1
     assert seen == ["WALCL"]
     assert any(event["type"] == "patch" and "WALCL" in event["program"] for event in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "ticker", "interval", "count", "indicator"),
+    [
+        ("마이크로소프트(MSFT)의 최근 3개월 주가 흐름을 차트로 보여 줘.", "MSFT", "1d", 63, None),
+        ("아마존(AMZN)의 지난 1년 주가를 차트로 보여 줘.", "AMZN", "1wk", 52, None),
+        ("삼성전자(005930.KS)의 최근 60거래일 일봉을 캔들 차트로 보여주고 같은 기간의 MACD(12,26,9)를 별도 패널에 그려 줘.", "005930.KS", "1d", 60, "MACD"),
+        ("SPY ETF의 최근 60거래일 일봉 캔들 차트와 같은 기간 14일 ATR을 별도 선 그래프에 표시해 줘.", "SPY", "1d", 60, "ATR"),
+    ],
+)
+async def test_explicit_market_chart_preserves_symbol_window_and_indicator(
+    question, ticker, interval, count, indicator
+):
+    queries = []
+    model = ResearchCanvasModel({"overview_ticker": ticker})
+
+    async def reader(query):
+        queries.append(query)
+        return {"source": "Yahoo Finance"}
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question=question,
+    )
+    patches = [event["program"] for event in events if event["type"] == "patch"]
+    assert not model.planning
+    assert len(patches) == len(queries) == (2 if indicator else 1)
+    assert all((q.type, q.ticker, q.interval, q.count) == ("price", ticker, interval, count) for q in queries)
+    assert queries[0].instances == "[]"
+    if indicator:
+        config, = json.loads(queries[1].instances)
+        assert config["name"] == indicator
+        assert config["parameters"] == (
+            {"fastperiod": 12, "slowperiod": 26, "signalperiod": 9}
+            if indicator == "MACD"
+            else {"timeperiod": 14}
+        )
+        assert "count:$period" in patches[1]
+        if indicator == "ATR":
+            assert "가격 변동폭" in patches[1]
+
+
 @pytest.mark.asyncio
 async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads():
     model = ResearchCanvasModel({
@@ -711,8 +755,38 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
     assert evidence[0]["observationSample"]["recentRows"][-1]["value"] == 4.75
     assert evidence[0]["observationSample"]["unit"] == "Percent"
     assert evidence[1]["observationSample"] == {"error": "실업률 조회 실패"}
-    assert all(event["type"] != "answer" for event in events)
+    answer, done = events[-2:]
+    assert done == {"type": "done"}
+    assert "FEDFUNDS" in answer["message"] and "차트와 표를 추가했어요" in answer["message"]
+    assert "(UNRATE)’ 차트를 추가했어요. 현재 자료를 불러오지 못했어요" in answer["message"]
+    assert "‘근거 및 해석’" in answer["message"]
+    assert "Unused impression" not in answer["message"]
 
+
+@pytest.mark.asyncio
+async def test_quarterly_revenue_completion_describes_the_validated_sec_table():
+    model = ResearchCanvasModel({
+        "panels": [{"type": "sec", "title": "AAPL 분기 매출", "ticker": "AAPL"}],
+    })
+
+    async def reader(query):
+        assert query.ticker == "AAPL"
+        return {"source": "SEC EDGAR", "rows": [{"metric": "revenue", "value": 1}]}
+
+    events = await custom(
+        build_research_canvas_agent(model=model, reader=reader, validator=valid),
+        question="AAPL 분기 매출을 표로 보여줘",
+    )
+
+    patch, answer, done = events[-3:]
+    assert patch["type"] == "patch"
+    assert 'ResearchCanvasData("sec"' in patch["program"]
+    assert answer == {
+        "type": "answer",
+        "message": "캔버스에 ‘AAPL 분기 매출’ 표를 추가했어요. AAPL의 SEC 공시에서 회계 기간별 수치를 확인할 수 있어요.",
+    }
+    assert done == {"type": "done"}
+    assert not model.answers
 
 @pytest.mark.asyncio
 async def test_monthly_fred_comparison_generates_a_live_query_without_embedded_observations():

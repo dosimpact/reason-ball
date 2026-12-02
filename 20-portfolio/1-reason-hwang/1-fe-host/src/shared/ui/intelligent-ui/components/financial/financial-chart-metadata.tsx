@@ -12,6 +12,9 @@ export function FinancialChartMetadataView({ snapshot: value }: { snapshot?: Fin
     <dl>
       <dt>출처</dt><dd>{snapshot.source_url ? <a href={snapshot.source_url} target="_blank" rel="noreferrer">{snapshot.source ?? "원본 데이터"}</a> : snapshot.source ?? "—"}</dd>
       <dt>분석 기준일</dt><dd>{snapshot.as_of ?? "—"}</dd>
+      {!!snapshot.bars.length && <>
+        <dt>표시 범위</dt><dd>{snapshot.bars[0].time} ~ {snapshot.bars.at(-1)?.time} · {snapshot.bars.length}봉{snapshot.interval === "1wk" ? " (주봉)" : snapshot.interval === "1d" ? " (일봉)" : ""}</dd>
+      </>}
       <dt>조회 시각</dt><dd>{snapshot.fetched_at ?? "—"}</dd>
       <dt>가격 기준</dt><dd>{snapshot.auto_adjust ? "수정주가" : "제공된 가격"}</dd>
       {snapshot.schemaVersion === 2 && <><dt>지표 카탈로그</dt><dd>{snapshot.catalogVersion}</dd>

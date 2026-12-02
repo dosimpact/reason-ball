@@ -77,7 +77,7 @@ FRED_CATALOG = {
     "GDP": "US nominal GDP; quarterly; USD billions",
     "GDPC1": "US real GDP; quarterly; chained 2017 USD billions",
     "ECBASSETSW": "Eurosystem total assets; weekly; EUR millions",
-    "JPNASSETS": "Bank of Japan total assets; monthly; JPY hundreds of millions",
+    "JPNASSETS": "Bank of Japan total assets; monthly, end of period; JPY hundreds of millions",
     "M2SL": "US M2 money supply; monthly; USD billions",
 }
 FRED_UNITS = {
@@ -117,6 +117,16 @@ USD = {
     "operatingIncome": "USD",
     "netIncome": "USD",
     "dilutedEps": "USD/shares",
+}
+KOREAN_DISCLOSURES = {"005930.KS": "00126380", "005935.KS": "00126380"}
+DART_ANNUAL_REPORT = "11011"
+DART_INTERIM_REPORTS = (("11014", "-09-30"), ("11012", "-06-30"), ("11013", "-03-31"))
+DART_ACCOUNTS = {
+    "revenue": {"ifrs-full_Revenue", "ifrs_Revenue"},
+    "operatingIncome": {
+        "dart_OperatingIncomeLoss",
+        "ifrs-full_ProfitLossFromOperatingActivities",
+    },
 }
 
 
@@ -242,7 +252,44 @@ def _filing_url(cik: str, accession: str | None) -> str | None:
     return f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/{accession}-index.htm"
 
 
-async def read_sec(ticker: str) -> dict:
+async def read_sec(ticker: str, *, overview: bool = False) -> dict:
+    if not overview:
+        return await _read_us_sec(ticker)
+    ticker = ticker.upper()
+    currency = "KRW" if ticker.endswith((".KS", ".KQ")) else "USD"
+    source = "Open DART" if currency == "KRW" else "SEC EDGAR"
+    try:
+        if currency == "KRW":
+            return await _read_dart_overview(ticker)
+        payload = await _read_us_sec(ticker)
+        latest = _latest_sec_results(payload["rows"], payload["annualFinancials"])
+        return {
+            **payload,
+            "currency": currency,
+            "latestResults": latest,
+            **(
+                {"asOf": latest[0]["periodEnd"], "sourceUrl": latest[0]["filingUrl"]}
+                if latest
+                else {}
+            ),
+            "segmentTimeline": _segment_timeline(payload["annualSegments"]),
+        }
+    except ResearchCanvasDataError as error:
+        return {
+            "ticker": ticker,
+            "source": source,
+            "currency": currency,
+            "rows": [],
+            "annualFinancials": [],
+            "annualSegments": [],
+            "latestResults": [],
+            "segmentTimeline": {"names": [], "rows": []},
+            "status": "unavailable",
+            "message": str(error),
+        }
+
+
+async def _read_us_sec(ticker: str) -> dict:
     ticker = ticker.upper().replace(".", "-")
     try:
         local = await _local_sec(ticker, SecClient())
@@ -255,9 +302,190 @@ async def read_sec(ticker: str) -> dict:
             ) from None
     if not os.getenv("SEC_USER_AGENT", "").strip():
         raise ResearchCanvasDataError(
-            "저장된 분기 공시에 유효한 US GAAP 실적 데이터가 없습니다.", 404
+            "저장된 SEC 실적 데이터가 없으며 공개 SEC 조회 설정을 확인해야 합니다.", 404
         )
     return await asyncio.to_thread(_public_sec, ticker)
+
+
+def _segment_timeline(segments: list[dict]) -> dict:
+    """Keep only report periods with the same unambiguous business segments."""
+    periods: dict[str, dict] = {}
+    seen = set()
+    ambiguous = set()
+    for segment in segments:
+        period, name = segment["periodEnd"], segment["segment"]
+        if not name or name in {"period", "__proto__", "constructor", "prototype"}:
+            continue
+        identity = (period, name)
+        if identity in seen:
+            ambiguous.add(period)
+        seen.add(identity)
+        periods.setdefault(period, {})[name] = segment["value"] / 10**9
+    valid = {period: row for period, row in periods.items() if period not in ambiguous}
+    names = sorted(valid[max(valid)]) if valid else []
+    return {
+        "names": names,
+        "rows": [
+            {"period": period, **row}
+            for period, row in sorted(valid.items())
+            if set(row) == set(names)
+        ],
+    }
+
+
+def _latest_sec_results(rows: list[dict], annual: list[dict]) -> list[dict]:
+    revenue = next(
+        (row for row in rows if row["metric"] == "revenue" and row["filingUrl"]), None
+    )
+    last_year = next((row for row in reversed(annual) if row["filingUrl"]), None)
+    if last_year and (
+        revenue is None or last_year["periodEnd"] >= revenue["periodEnd"]
+    ):
+        return [
+            {
+                "metric": metric,
+                "value": last_year[metric],
+                "unit": "USD",
+                "periodEnd": last_year["periodEnd"],
+                "form": "연간 실적",
+                "filingUrl": last_year["filingUrl"],
+            }
+            for metric in ("revenue", "operatingIncome")
+            if last_year[metric] is not None
+        ]
+    if revenue is None:
+        return []
+    return [
+        row
+        for row in rows
+        if row["metric"] in {"revenue", "operatingIncome"}
+        and row["periodStart"] == revenue["periodStart"]
+        and row["periodEnd"] == revenue["periodEnd"]
+        and row["filingUrl"] == revenue["filingUrl"]
+    ]
+
+
+async def _dart_statement(
+    client: httpx.AsyncClient, corp_code: str, year: int, report: str, period_end: str
+) -> dict | None:
+    response = await client.get(
+        "/api/dart/fnlttSinglAcntAll.json",
+        params={
+            "corp_code": corp_code,
+            "bsns_year": year,
+            "reprt_code": report,
+            "fs_div": "CFS",
+        },
+    )
+    response.raise_for_status()
+    report_data = response.json()
+    if isinstance(report_data, dict) and report_data.get("status") == "013":
+        return None
+    if (
+        not isinstance(report_data, dict)
+        or report_data.get("status") != "000"
+        or not isinstance(report_data.get("list"), list)
+    ):
+        raise ResearchCanvasDataError("Open DART 연결 재무제표를 조회할 수 없습니다.")
+    accounts = report_data["list"]
+    picked = {}
+    # Income statements and comprehensive income statements may repeat the same account.
+    for statement in ("IS", "CIS"):
+        for metric, names in DART_ACCOUNTS.items():
+            if metric in picked:
+                continue
+            matches = {
+                (item.get("thstrm_amount"), item.get("rcept_no"))
+                for item in accounts
+                if isinstance(item, dict)
+                and isinstance(item.get("thstrm_amount"), str)
+                and isinstance(item.get("rcept_no"), str)
+                and item.get("account_id") in names
+                and item.get("sj_div") == statement
+                and item.get("currency") == "KRW"
+            }
+            if len(matches) != 1:
+                continue
+            amount, receipt = next(iter(matches))
+            if re.fullmatch(r"-?[0-9,]+", amount or "") and re.fullmatch(
+                r"\d{14}", receipt or ""
+            ):
+                picked[metric] = (int(amount.replace(",", "")), receipt)
+    if "revenue" not in picked:
+        return None
+    revenue, receipt = picked["revenue"]
+    operating_income, income_receipt = picked.get("operatingIncome", (None, None))
+    if receipt != income_receipt:
+        operating_income = None
+    return {
+        "periodEnd": f"{year}{period_end}",
+        "revenue": revenue,
+        "operatingIncome": operating_income,
+        "operatingMarginPct": 100 * operating_income / revenue
+        if operating_income is not None and revenue
+        else None,
+        "filingUrl": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={receipt}",
+    }
+
+
+async def _read_dart_overview(ticker: str) -> dict:
+    corp_code = KOREAN_DISCLOSURES.get(ticker)
+    if not corp_code:
+        raise ResearchCanvasDataError(
+            "이 종목의 Open DART 고유번호가 연결되어 있지 않습니다.", 404
+        )
+    today = date.today()
+    async with httpx.AsyncClient(base_url=SecClient().base_url, timeout=15) as client:
+        try:
+            annual_responses = await asyncio.gather(
+                *(
+                    _dart_statement(
+                        client, corp_code, year, DART_ANNUAL_REPORT, "-12-31"
+                    )
+                    for year in range(today.year - 1, today.year - 5, -1)
+                )
+            )
+            annual = [statement for statement in annual_responses if statement][:3]
+            latest = None
+            for report, period_end in DART_INTERIM_REPORTS:
+                if date.fromisoformat(f"{today.year}{period_end}") <= today:
+                    latest = await _dart_statement(
+                        client, corp_code, today.year, report, period_end
+                    )
+                    if latest:
+                        break
+        except (httpx.HTTPError, ValueError) as error:
+            raise ResearchCanvasDataError(
+                "Open DART 연결 재무제표를 읽을 수 없습니다."
+            ) from error
+    if latest is None and not annual:
+        raise ResearchCanvasDataError("확인된 Open DART 연결 실적이 없습니다.", 404)
+    most_recent = latest or annual[0]
+    rows = [
+        {
+            "metric": metric,
+            "value": most_recent[metric],
+            "unit": "KRW",
+            "periodEnd": most_recent["periodEnd"],
+            "form": "분기 실적" if latest else "연간 실적",
+            "filingUrl": most_recent["filingUrl"],
+        }
+        for metric in DART_ACCOUNTS
+        if most_recent[metric] is not None
+    ]
+    return {
+        "ticker": ticker,
+        "source": "Open DART · 연결 재무제표",
+        "currency": "KRW",
+        "sourceUrl": most_recent["filingUrl"],
+        "asOf": most_recent["periodEnd"],
+        "rows": rows,
+        "annualFinancials": list(reversed(annual)),
+        "annualSegments": [],
+        "latestResults": rows,
+        "segmentTimeline": {"names": [], "rows": []},
+        "status": "ready",
+    }
 
 
 async def _local_sec(ticker: str, client: SecClient) -> dict | None:
@@ -316,6 +544,7 @@ async def _local_sec(ticker: str, client: SecClient) -> dict | None:
     if not rows and not annual:
         return None
     result = _sec_payload(ticker, cik, "SEC EDGAR · 저장된 iXBRL 공시", rows, annual)
+    result["companyName"] = company.get("name")
     periods = sorted({end for end, _ in annual_segments})[-3:]
     result["annualSegments"] = [
         s for (end, _), s in sorted(annual_segments.items()) if end in periods
@@ -530,7 +759,10 @@ def _public_sec(ticker: str) -> dict:
     annual = _annual_financials(gaap, cik)
     if not rows and not annual:
         raise ResearchCanvasDataError("비교할 US GAAP 실적 데이터가 없습니다.", 404)
-    return _sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows, annual)
+    return {
+        **_sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows, annual),
+        "companyName": company["name"],
+    }
 
 
 def _duration_matches(start: date, end: date, annual: bool) -> bool:
@@ -616,6 +848,8 @@ def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
 def read_fred(series: str) -> dict:
     series = series.upper()
     rows = read_fred_observations(series, date.today() - timedelta(days=365 * 5))
+    catalog_entry = FRED_CATALOG.get(series)
+    frequency = catalog_entry.split("; ")[1] if catalog_entry else None
     from .fred_series import resolve_series
 
     verified = resolve_series(series) if series not in FRED_CATALOG else {}
@@ -623,6 +857,7 @@ def read_fred(series: str) -> dict:
         "series": series,
         **verified,
         "unit": FRED_UNITS.get(series) or verified.get("unit"),
+        "frequency": frequency or verified.get("frequency"),
         "source": "FRED",
         "sourceUrl": f"{FRED_HOST}/series/{series}",
         "asOf": rows[-1]["date"],

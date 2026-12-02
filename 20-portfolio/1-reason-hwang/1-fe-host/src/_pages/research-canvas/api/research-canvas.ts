@@ -137,11 +137,13 @@ export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal
     return snapshot;
   }
   const params = query.type === "sec" ? new URLSearchParams({ ticker: query.ticker }) : new URLSearchParams({ series: query.series });
+  const overview = query.type === "sec" && query.overview === true;
+  if (overview) params.set("overview", "true");
   const parsed = z.object({
     source: z.string().optional(), asOf: z.string().optional(), status: z.string().optional(),
     rows: z.array(z.unknown()), annualFinancials: z.array(z.unknown()).optional(), error: z.string().optional(),
   }).passthrough().parse(await request(`${runtime}/research-canvas/data/${query.type}?${params}`, { signal }));
-  if (parsed.error || (!parsed.rows.length && !(query.type === "sec" && parsed.annualFinancials?.length))) throw new Error(parsed.error ?? "표시할 데이터가 없습니다.");
+  if (parsed.error || (!parsed.rows.length && !(query.type === "sec" && parsed.annualFinancials?.length) && !(overview && parsed.status === "unavailable"))) throw new Error(parsed.error ?? "표시할 데이터가 없습니다.");
   return parsed;
 }
 export function fetchKospiMdd() {
@@ -184,4 +186,14 @@ export async function updateShare(owner: Owned, patch: Pick<Owned, "title" | "to
 }
 export async function stopShare(owner: Owned) {
   await request(`${shares}/${encodeURIComponent(owner.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${owner.ownerToken}` } });
+}
+
+export function fetchCommodityPrices(args: Record<string, unknown>) {
+  const { series, count, indexed } = z.object({
+    series: z.string().min(1).max(48),
+    count: z.number().int().min(2).max(120),
+    indexed: z.boolean(),
+  }).parse(args);
+  const params = new URLSearchParams({ series, count: String(count), indexed: String(indexed) });
+  return request(`${runtime}/research-canvas/data/commodity-prices?${params}`);
 }

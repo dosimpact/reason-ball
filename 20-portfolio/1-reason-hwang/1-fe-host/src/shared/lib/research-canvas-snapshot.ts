@@ -8,7 +8,7 @@ export const RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE =
 const ticker = z.string().trim().min(1).max(24);
 export const researchCanvasQuery = z.discriminatedUnion("type", [
   z.object({ type: z.literal("price"), ticker, count: z.number().int().min(2).max(200), interval: z.enum(["1d", "1wk"]), instances: z.string() }),
-  z.object({ type: z.literal("sec"), ticker }),
+  z.object({ type: z.literal("sec"), ticker, overview: z.literal(true).optional() }),
   z.object({ type: z.literal("fred"), series: z.string() }),
 ]);
 const dimensions = z.object({
