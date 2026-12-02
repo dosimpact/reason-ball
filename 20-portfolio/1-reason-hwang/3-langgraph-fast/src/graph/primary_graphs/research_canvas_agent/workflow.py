@@ -64,6 +64,7 @@ from .commodity_programs import (
     commodity_prices,
     commodity_request,
 )
+from .diagnostics import log_failure
 from .draft_document import commit_draft_turn, stage_draft_edits
 from .layout_operations import requested_canvas_operation
 from .program import (
@@ -1590,9 +1591,7 @@ def build_research_canvas_agent(
             if BLOCK_LIMIT_MESSAGE in errors:
                 raise CanvasBlockLimitError(BLOCK_LIMIT_MESSAGE)
             if errors:
-                logger.warning(
-                    "Research Canvas OpenUI validation failed (%s errors)", len(errors)
-                )
+                log_failure("openui_validation_failed", error_count=len(errors))
                 raise ValueError("리서치 캔버스 OpenUI 검증에 실패했습니다.")
 
         async def stage(
@@ -2438,6 +2437,9 @@ def build_research_canvas_agent(
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
             nonlocal staged, inline_program, applied, preview, last_rejection
             async with lock:
+                stage = "check_edit_batch"
+                operation_index = None
+                kind = None
                 try:
                     if applied or inline_program:
                         staged, inline_program, applied, preview = document, None, [], []
@@ -2445,8 +2447,9 @@ def build_research_canvas_agent(
                     candidate = document
                     completed = []
                     patches = []
-                    for operation in operations:
+                    for operation_index, operation in enumerate(operations, start=1):
                         kind = operation["kind"]
+                        stage = "check_block_scope"
                         before = {block["id"] for block in candidate["blocks"]}
                         new_ids = sorted(before - baseline_ids)
                         authorized = [block_id for block_id in scope if block_id in before] + new_ids
@@ -2456,14 +2459,17 @@ def build_research_canvas_agent(
                             raise ValueError("선택한 범위의 블록만 수정하거나 이동·삭제할 수 있습니다.")
                         placement = operation.get("placement")
                         is_inline = operation.get("destination") == "inline"
+                        stage = "check_inline_destination"
                         if is_inline and (len(operations) != 1 or placement):
                             raise ValueError("채팅에 표시할 표나 차트는 단독으로 만들어 주세요.")
                         if kind in ("create", "update"):
+                            stage = "check_observation_refs"
                             observation_ids = operation.get("observationIds", [])
                             if set(observation_ids) - observations.keys():
                                 raise ValueError("현재 실행에서 확인한 조회 근거를 선택해 주세요.")
                             evidence = ({key: observations[key] for key in observation_ids}
                                         if observation_ids else observations)
+                            stage = "generate_openui"
                             generated = _draft_request({
                                 **state, "selectedIds": sources, "quote": None, "contextMode": "auto",
                                 "question": (operation["instruction"] + "\n" + request.question)[:2000],
@@ -2473,6 +2479,7 @@ def build_research_canvas_agent(
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup,
                             ))["result"]
+                            stage = "check_generated_openui"
                             if is_inline:
                                 if not output["inlineChatProgram"]:
                                     raise ValueError("채팅에 표시할 OpenUI를 만들지 못했습니다.")
@@ -2486,6 +2493,7 @@ def build_research_canvas_agent(
                             patches.extend(output["patches"])
                         else:
                             edit = operation
+                        stage = "validate_draft_edit"
                         candidate = await stage_draft_edits(candidate, [edit], sources)
                         after = {block["id"] for block in candidate["blocks"]}
                         completed.append({
@@ -2499,7 +2507,19 @@ def build_research_canvas_agent(
                         preview = patches
                     last_rejection = None
                     return {"status": "staged", "operations": completed}
-                except ValueError as error:
+                except (Exception, asyncio.CancelledError) as error:
+                    if isinstance(error, asyncio.CancelledError):
+                        reason = "cancelled"
+                    elif isinstance(error, ValueError):
+                        reason = "rejected"
+                    else:
+                        reason = "exception"
+                    log_failure(
+                        "edit_canvas_failed", stage=stage, reason=reason, error_type=type(error).__name__,
+                        operation=kind, operation_index=operation_index, turn_id=state.get("turnId"),
+                    )
+                    if not isinstance(error, ValueError):
+                        raise
                     last_rejection = str(error)
                     return {"status": "rejected", "message": last_rejection}
 
@@ -2594,6 +2614,7 @@ def build_research_canvas_agent(
             else:
                 activities[position] = entry
 
+        stage = "execute_graph"
         try:
             selected_ids = request.selectedIds or []
             staged = document
@@ -2642,6 +2663,7 @@ def build_research_canvas_agent(
                 if result["inlineChatProgram"]:
                     turn["inlineChatProgram"] = result["inlineChatProgram"]
                 operation = {"operation": layout.operation} if layout and layout.operation else {}
+                stage = "commit_draft"
                 committed = await commit_draft_turn(
                     staged, [] if connected else result["patches"], selected_ids, turn, **operation,
                 )
@@ -2653,11 +2675,10 @@ def build_research_canvas_agent(
             stream({"type": "done"})
             return update
         except CanvasBlockLimitError:
+            log_failure("run_failed", stage=stage, reason="block_limit", turn_id=turn_id)
             raise
         except Exception as error:  # noqa: BLE001
-            logger.warning(
-                "Research Canvas generation failed: %s", type(error).__name__
-            )
+            log_failure("run_failed", stage=stage, error_type=type(error).__name__, turn_id=turn_id)
             raise ValueError(
                 "리서치 캔버스 작업을 마치지 못했습니다. 질문과 조회 조건을 확인하고 다시 시도해 주세요."
             ) from None

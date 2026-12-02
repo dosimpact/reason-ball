@@ -22,12 +22,14 @@ from pydantic import Field
 from domains.research_canvas.data import FRED_CATALOG, ResearchCanvasDataError
 
 from .canvas_edit_input import CanvasEdits
+from .diagnostics import log_failure, tool_call_id
 
 if TYPE_CHECKING:
     from .workflow import ResearchCanvasQuery
 
 _MAX_READS = 16
 _MAX_EDIT_ATTEMPTS = 3
+_RESEARCH_TIMEOUT_SECONDS = 90
 _MAX_TOOL_RESULT = 24_000
 _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
@@ -347,6 +349,9 @@ class _ResearchTools(AgentMiddleware):
             name != "write_todos" and self.reads >= _MAX_READS
         )
         if name not in names or limit_reached:
+            if editing:
+                reason = "tool_unavailable" if name not in names else "edit_attempt_limit"
+                log_failure("edit_canvas_failed", stage="check_tool_availability", reason=reason, tool_call_id=call_id)
             return ToolMessage(
                 content="Tool unavailable or call limit reached. Finalize from the verified results.",
                 name=name,
@@ -371,6 +376,7 @@ class _ResearchTools(AgentMiddleware):
             self._emit_activity(call_id, name, "running", "실행 중")
         elif name in _SPECIALIST_ACTIVITY:
             self.status(f"{_SPECIALIST_ACTIVITY[name]} 자료를 확인하고 있습니다.")
+        token = tool_call_id.set(call_id) if editing else None
         try:
             result = await handler(request)
         except ResearchCanvasDataError:
@@ -383,6 +389,11 @@ class _ResearchTools(AgentMiddleware):
         except (Exception, asyncio.CancelledError):
             self._emit_activity(call_id, name, "error", "실행 중단")
             raise
+        finally:
+            if token is not None:
+                tool_call_id.reset(token)
+        if editing and isinstance(result, ToolMessage) and result.status == "error":
+            log_failure("edit_canvas_failed", stage="tool_execution", reason="tool_error", tool_call_id=call_id)
         evidence = self._read_tool_result(result)
         if isinstance(result, ToolMessage) and (
             result.status == "error"
@@ -609,15 +620,24 @@ async def research_brief(
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
     if connected:
         context["canvas"] = canvas
+    deadline = asyncio.timeout(_RESEARCH_TIMEOUT_SECONDS)
     try:
-        async with asyncio.timeout(90):
+        async with deadline:
             result = await agent.ainvoke(
                 {"messages": [HumanMessage(content=json.dumps(
                     context, ensure_ascii=False,
                 ))]},
                 {"recursion_limit": 24},
             )
-    except (TimeoutError, GraphRecursionError):
+    except (TimeoutError, GraphRecursionError) as error:
+        if isinstance(error, GraphRecursionError):
+            reason = "graph_recursion_limit"
+        else:
+            reason = "wall_clock_timeout" if deadline.expired() else "upstream_timeout"
+        log_failure(
+            "research_limit_reached", reason=reason, error_type=type(error).__name__,
+            timeout_seconds=_RESEARCH_TIMEOUT_SECONDS, reads=guard.reads, edit_attempts=guard.edit_attempts,
+        )
         message = "조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다."
         status(message)
         notes = list(dict.fromkeys(note for item in guard.observations.values()
