@@ -35,8 +35,11 @@ def test_packaged_catalog_matches_current_frontend_artifact():
     frontend=Path(__file__).resolve().parents[2]/'1-fe-host/src/shared/config/openui/system-prompt.txt'
     assert catalog.CATALOG_PATH.read_bytes()==frontend.read_bytes()
     text=catalog.load_openui_catalog()
-    assert 'IndicatorControls(' in text
-    assert 'QueryPanel(' in text and 'FinancialChart(' in text
+    assert all(
+        name + '(' not in text
+        for name in ('FinancialChart', 'FinancialChartSummary', 'FinancialChartMetadata', 'IndicatorControls')
+    )
+    assert 'QueryPanel(' in text and 'FinancialChartPlot(' in text
     assert 'technical_analysis_catalog' in text and 'schema_version' in text
     assert 'Grid(children: Node[], columns?: number, minChildWidth?: number, gap?: number)' in text
 
@@ -59,7 +62,7 @@ async def test_actual_model_prompt_contains_catalog_and_rereads_updates(tmp_path
     assert 'REVISION_A' in first and 'REVISION_B' not in first
     assert 'REVISION_B' in last and 'REVISION_A' not in last
     for prompt in (first,last):
-        assert 'IndicatorControls(' in prompt and 'technical_analysis_catalog' in prompt
+        assert 'FinancialChartPlot(' in prompt and 'technical_analysis_catalog' in prompt
         assert 'Grid(children: Node[], columns?: number, minChildWidth?: number, gap?: number)' in prompt
     if canvas:
         import json

@@ -84,7 +84,7 @@ async def test_canvas_model_generation_preserves_evidence_and_validates_ids(mode
             items = payload["presentationContext"]["canvasItems"]
             if mode == "invalid":
                 return {"program": 'root = CanvasItem("foreign:chart", "Price", [])'}
-            return {"program": "root = Col([" + ",".join('CanvasItem(' + json.dumps(item["id"]) + ', "Chart", [FinancialChart(chart)])' for item in items) + '], 2)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
+            return {"program": "root = Col([" + ",".join('CanvasItem(' + json.dumps(item["id"]) + ', "Chart", [FinancialChartPlot(chart)])' for item in items) + '], 2)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
 
     async def business(state):
         return {**report_state(), "messages": [AIMessage(content="검증된 설명")]}

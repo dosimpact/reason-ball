@@ -2,7 +2,7 @@
 
 ## OPENUI-FIN-SERIES-001: 구성 가능한 시리즈
 
-`FinancialSeriesChart(config)`는 제공받은 시계열을 그리는 OpenUI 컴포넌트다. 특정 종목·TA 지표·질문 형태에 의존하지 않는다. 가격 조회·지표 계산·매매 판단은 수행하지 않는다. 계산 및 출처·지표 요약이 필요한 기존 TA snapshot은 `FinancialChart` 또는 `FinancialChartPlot`을 계속 사용한다.
+`FinancialSeriesChart(config)`는 제공받은 시계열을 그리는 OpenUI 컴포넌트다. 특정 종목·TA 지표·질문 형태에 의존하지 않는다. 가격 조회·지표 계산·매매 판단은 수행하지 않는다. 기술적 분석 스냅샷은 `FinancialChartPlot`에 전달하고, 요약과 출처는 `Disclosure`에 공용 텍스트·표·링크를 조합해 표시한다.
 
 구현은 `1-fe-host/src/shared/ui/intelligent-ui/components/financial/series-chart/`에 schema, renderer, fixtures, Storybook을 분리한다. 기존 snapshot 스키마·Query API는 변경하지 않는다. Renderer는 검증 오류와 빈 데이터를 안내하며 resize/theme observer와 chart를 해제한다.
 

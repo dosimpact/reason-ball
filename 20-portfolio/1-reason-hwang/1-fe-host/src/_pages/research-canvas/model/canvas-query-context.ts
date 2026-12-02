@@ -1,11 +1,11 @@
 import { createParser, evaluate, parseExpression, tokenize, type EvaluationContext } from "@openuidev/lang-core";
-import { OpenuiSystemPromptSpec } from "@/shared/config";
+import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import { library } from "@/shared/ui/intelligent-ui";
 import { queryEvidence } from "./canvas-evidence";
 import { canvasStatements, declarationReferences, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Block, type Snapshot } from "./research-canvas";
 
-const parser = createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root);
+const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
 
 export function bindingValue(value: unknown): unknown {
   return value && typeof value === "object" && "value" in value ? value.value : value;

@@ -128,6 +128,7 @@ def test_signal_boundaries_positions_and_previous_channel_breakout():
 async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
     from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
     from langchain_core.messages import AIMessage,HumanMessage
+    from tests.fixtures.openui_composition_model import CompositionModel
     from tests.test_technical_analysis_agent import fixture_fetcher
     from graph.primary_graphs.technical_analysis_agent.workflow import build_technical_analysis_agent
     from graph.primary_graphs.technical_analysis_canvas_agent.workflow import build_technical_analysis_canvas_agent
@@ -136,13 +137,21 @@ async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
         def bind_tools(self,*args,**kwargs):
             return self
 
+        def with_structured_output(self, schema):
+            return CompositionModel().with_structured_output(schema)
+
     responses=([AIMessage(content='ANALYSIS')] if canvas else [])+[
         AIMessage(content='',tool_calls=[{'name':'get_price_ohlcv','args':{'ticker':'TEST','count':60},'id':'prices'}]),
         AIMessage(content='',tool_calls=[{'name':'analyze_ohlcv_with_talib','args':{'all_indicators':True},'id':'all20'}]),
         AIMessage(content='전체20개 계산 완료'),
     ]
     async def validator(program):
-        assert ('CanvasItem(' in program) if canvas else ('IndicatorControls(' in program)
+        assert 'FinancialChartPlot(' in program
+        assert ('CanvasItem(' in program) == canvas
+        assert 'IndicatorControls(' not in program
+        assert 'Query("technical_analysis_catalog"' in program
+        assert ',"instances":$chart0_instances}' in program
+        assert '[],$chart0_instances,catalog)' in program
         assert 'schema_version' in program
         return []
     model=ToolModel(responses=responses)

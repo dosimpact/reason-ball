@@ -25,9 +25,9 @@ const legacyStories = examples.map(({ name, id, indicators, description }) => {
     ...(indicators.includes("SMA") ? { sma } : {}), ...(indicators.includes("RSI") ? { rsi } : {}),
     ...(indicators.includes("MACD") ? { macd, signal, histogram } : {}) }));
   const snapshot = { symbol: "DEMO", interval: "1d", currency: "USD", source: "가상 데이터", indicators, parameters: { sma_period: 20, rsi_period: 14, macd_fast: 12, macd_slow: 26, macd_signal: 9 }, bars: selectedBars };
-  return { id: `financial-${id}`, name, category: "financial", signature: "FinancialChart(snapshot)", description,
+  return { id: `financial-${id}`, name, category: "financial", signature: "FinancialChartPlot(snapshot)", description,
     note: "화면 확인용 가상 데이터와 예시 지표값입니다. 실제 시장 데이터나 계산 결과가 아닙니다.",
-    examples: [{ title: name, code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChart(snapshot)]);` }] };
+    examples: [{ title: name, code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot)]);` }] };
 });
 
 // Deliberately synthetic series: these examples exercise rendering, not TA calculations.
@@ -45,32 +45,42 @@ const psar: IndicatorInstance = {
   series: [{ key: "sar", label: "SAR", unit: "USD", display: "markers", values: bars.map(bar => bar.low - 1) }],
 };
 const v2Stories = [
-  { id: "multi-instance", name: "FinancialChart · SMA 다중 설정", description: "v2 snapshot에서 SMA(10)과 SMA(20)을 독립 인스턴스로 표시하고 각각 숨길 수 있습니다.", indicators: [indicator("SMA", 10), indicator("SMA", 20)] },
-  { id: "bands-psar", name: "FinancialChart · BBANDS·PSAR", description: "밴드의 상단·중앙·하단 선과 PSAR 가격 마커를 표시합니다.", indicators: [bands, psar] },
-  { id: "partial-error", name: "FinancialChart · 준비 구간·부분 오류", description: "전체 null인 준비 구간과 지표별 계산 실패를 가격 차트와 함께 표시합니다.", indicators: [{ ...indicator("SMA", 20), series: [{ ...indicator("SMA", 20).series[0], values: bars.map(() => null) }] }, { instanceId: "rsi-error", name: "RSI", label: "RSI 오류 예시", parameters: { timeperiod: 14 }, panel: "oscillator" as const, status: "error" as const, error: "표시 확인용 계산 오류", series: [] }] },
-].map(({ id, name, description, indicators }) => ({
-  id: `financial-${id}`, name, category: "financial", signature: "FinancialChart(snapshot: schemaVersion 2)", description,
-  note: "화면 확인용 가상 데이터와 예시 지표값입니다. 실제 시장 데이터나 계산 결과가 아닙니다.",
-  examples: [{ title: name, code: `snapshot = ${JSON.stringify({ schemaVersion: 2, catalogVersion: "demo-v2", symbol: "DEMO", currency: "USD", source: "가상 데이터", bars, indicators })};\nroot = Col([FinancialChart(snapshot)]);` }],
-}));
+  { id: "multi-instance", name: "FinancialChartPlot · SMA 다중 설정", description: "v2 snapshot에서 SMA(10)과 SMA(20)을 독립 인스턴스로 가격에 겹쳐 표시합니다.", indicators: [indicator("SMA", 10), indicator("SMA", 20)] },
+  { id: "bands-psar", name: "FinancialChartPlot · BBANDS·PSAR", description: "밴드의 상단·중앙·하단 선과 PSAR 가격 마커를 표시합니다.", indicators: [bands, psar] },
+  { id: "partial-error", name: "FinancialChartPlot · 준비 구간·부분 오류", description: "지표 준비 구간과 개별 계산 실패가 포함된 스냅샷에서도 가격을 표시합니다.", indicators: [{ ...indicator("SMA", 20), series: [{ ...indicator("SMA", 20).series[0], values: bars.map(() => null) }] }, { instanceId: "rsi-error", name: "RSI", label: "RSI 오류 예시", parameters: { timeperiod: 14 }, panel: "oscillator" as const, status: "error" as const, error: "표시 확인용 계산 오류", series: [] }] },
+].map(({ id, name, description, indicators }) => {
+  const snapshot = { schemaVersion: 2, catalogVersion: "demo-v2", symbol: "DEMO", currency: "USD", source: "가상 데이터", bars, indicators };
+  const rows = indicators.map(indicator => [
+    indicator.label,
+    indicator.error ?? (indicator.series.every(series => series.values.at(-1) == null) ? "준비 구간 / 값 없음" : "계산 완료"),
+  ]);
+  return {
+    id: `financial-${id}`, name, category: "financial", signature: "FinancialChartPlot(snapshot: schemaVersion 2)", description,
+    note: "화면 확인용 가상 데이터와 예시 지표값입니다. 실제 시장 데이터나 계산 결과가 아닙니다.",
+    examples: [{ title: name, code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot),Disclosure("지표 요약",[Table(["지표","상태"],${JSON.stringify(rows)})]),Caption(snapshot.source)]);` }],
+  };
+});
+export const financialStories = [...legacyStories, ...v2Stories];
+
 const demoCatalog: IndicatorCatalog = {
   schemaVersion: 2, catalogVersion: "demo-v2", maxInstances: 40, maxVisiblePanels: 4,
   defaultInstances: [10, 20, 30].map(timeperiod => ({ name: "SMA", parameters: { timeperiod } })),
   indicators: [{ name: "SMA", label: "단순 이동평균", defaults: { timeperiod: 20 }, parameters: { timeperiod: { default: 20, min: 2, max: 200, type: "integer" } }, supportsSignal: false, panel: "price", series: [{ key: "sma", label: "SMA", unit: "USD", display: "line" }] }],
 };
-export const financialStories = [...legacyStories, ...v2Stories, {
-  id: "components-indicatorcontrols", name: "IndicatorControls", category: "financial", signature: "IndicatorControls($chart_instances, catalog)",
-  description: "Financial 지표 설정: 추가·복제·제거·기간 편집과 명시적 초안 적용을 실행합니다.",
-  note: "SMA만 포함한 축소 가상 카탈로그입니다. 설정 적용은 로컬 상태만 변경하며 서버 조회나 실제 차트 계산은 실행하지 않습니다.",
-  examples: [{ title: "지표 설정 편집", code: `catalog = ${JSON.stringify(demoCatalog)};\nroot = Col([IndicatorControls($chart_instances, catalog)]);` }],
-}];
 
-
-export const financialBlockStories = [
-  ...["FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata"].map(name => ({
-    id: `components-${name.toLowerCase()}`, name, category: "financial",
-    signature: `${name}(snapshot)`, description: "검증된 금융 snapshot을 사용하는 독립 조립 블록입니다.",
-    note: "가상 데이터 예시입니다.",
-    examples: [{ title: name, code: `snapshot = ${JSON.stringify({ symbol: "DEMO", currency: "USD", source: "가상 데이터", bars, indicators: [] })};\nroot = Col([${name}(snapshot)]);` }],
-  })),
-];
+export const financialQueryStory = {
+  id: "components-querypanel", name: "QueryPanel", category: "financial",
+  signature: "QueryPanel(data, refreshAction, controls, $chart_instances, catalog)",
+  description: "차트를 보면서 조회 조건에서 지표 설정을 추가·복제·제거하고 적용합니다.",
+  note: "가상 시세와 SMA 카탈로그로 동작을 확인합니다. 조회 횟수는 미리보기에서만 바뀝니다.",
+  examples: [{
+    title: "지표 설정 편집",
+    code: [
+      '$chart_instances = "[]"',
+      `catalog = ${JSON.stringify(demoCatalog)}`,
+      `snapshot = ${JSON.stringify({ symbol: "DEMO", currency: "USD", bars })}`,
+      'data = Query("read_demo",{instances:$chart_instances},{calls:0})',
+      'root = QueryPanel([FinancialChartPlot(snapshot),Caption("조회 횟수: " + data.calls)],Action([@Run(data)]),[],$chart_instances,catalog)',
+    ].join("\n"),
+  }],
+};

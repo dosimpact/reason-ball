@@ -12,6 +12,7 @@ from domains.technical_analysis.report import AgentIndicator
 from graph.subgraph.openui_output.workflow import _compose_ui
 
 from ...schemas import FredQuery, PriceQuery, ResearchCanvasQuery, SecQuery
+from .panels.price_evidence import price_provenance
 from .program import NAME, presentation_errors, reachable_statements, statements, tokens
 from .program import literal as _literal
 
@@ -88,7 +89,8 @@ async def _visual_program(
         )
     if isinstance(query, PriceQuery):
         instruction += (
-            f" Use FinancialChart({data_name}) for verified OHLC, volume and indicator panes. "
+            f" Use FinancialChartPlot({data_name}) for verified OHLC, volume and indicator panes. "
+            "Use Disclosure, Caption and Link for available price provenance. "
             f' For an explicitly requested close line, map @Each({data_name}.bars,"bar",'
             "{time:bar.time,value:bar.close}) to FinancialSeriesChart series[].data. "
             "The preview recentBars samples the query's bars field."
@@ -135,7 +137,7 @@ async def _visual_program(
     except ValueError:
         # Keep usable evidence when the generated layout fails the OpenUI validator.
         if isinstance(query, PriceQuery):
-            fallback = f"FinancialChart({data_name})"
+            fallback = f"Col([FinancialChartPlot({data_name}),{price_provenance(data_name)}])"
         elif query:
             fallback = f'ResearchCanvasData("{query.type}",{data_name})'
         else:

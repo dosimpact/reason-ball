@@ -31,23 +31,26 @@ class CompositionModel:
                     nodes.append('Chart("line",' + dumps(points) + ',"date",["value"])')
             return {"program": "root = Col([" + ",".join(nodes) + "], 2)"}
         items = context.get("canvasItems") or [{"title": "Verified technical analysis"}]
-        nodes, declarations = [], []
+        nodes = []
+        declarations = ['catalog = Query("technical_analysis_catalog", {}, null)']
         for index, item in enumerate(items):
             name = "chart" + str(index)
             args = dict(context["chartQuery"])
             if "instances" in item:
                 args["instances"] = dumps(item["instances"])
+            instances = "$" + name + "_instances"
+            declarations.append(f"{instances} = {dumps(args.pop('instances'))}")
+            query_args = dumps(args)[:-1] + ',"instances":' + instances + "}"
             declarations.append(
                 name
                 + ' = Query("technical_analysis_chart",'
-                + dumps(args)
+                + query_args
                 + ","
                 + dumps(context["chartFallback"])
                 + ",0)"
             )
-            children = (
-                "Title(" + dumps(item["title"]) + ',"lg"),FinancialChart(' + name + ")"
-            )
+            panel = f"QueryPanel([FinancialChartPlot({name})],Action([@Run({name})]),[],{instances},catalog)"
+            children = f'Title({dumps(item["title"])},"lg"),{panel}'
             nodes.append(
                 "CanvasItem("
                 + dumps(item["id"])

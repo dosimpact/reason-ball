@@ -173,7 +173,7 @@ async def test_graph_presents_then_clears_stale_result():
     graph.add_edge("business", END)
 
     async def validator(program):
-        assert "FinancialChart(" in program
+        assert "FinancialChartPlot(" in program
         return []
 
     app = build_technical_analysis_agent(model=PresentationModel(), agent=graph.compile(), validator=validator)
@@ -242,7 +242,7 @@ class PresentationModel:
         self.messages.append(list(messages))
         if self.error:
             raise self.error
-        return {"program": 'root = Col([FinancialChart(chart)], 3)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
+        return {"program": 'root = Col([FinancialChartPlot(chart)], 3)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
 
 
 @pytest.mark.asyncio

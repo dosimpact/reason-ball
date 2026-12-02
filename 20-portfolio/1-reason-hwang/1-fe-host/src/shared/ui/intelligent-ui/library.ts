@@ -54,7 +54,7 @@ export const library = createLibrary({
     Col, Row, Box, Grid, Card, Carousel, Popover, Divider, Spacer, CanvasItem,
     Title, Text, Caption, Label, Badge, Link, List, ListItem, Markdown, Quote, Code, MathBlock,
     Button, IconButton, Pressable, Input, TextArea, Select, SegmentedControl, Slider, Checkbox, RadioGroup, DatePicker, Timer, Form,
-    SearchImage, Image, Icon, Table, Chart, FinancialSeriesChart, FinancialChart, FinancialChartPlot, FinancialChartSummary, FinancialChartMetadata, IndicatorControls, QueryPanel, MapView, MapMarker, YouTube,
+    SearchImage, Image, Icon, Table, Chart, FinancialSeriesChart, FinancialChartPlot, QueryPanel, MapView, MapMarker, YouTube,
     Disclosure, RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, SymbolSearch, ResearchCanvasData, ResearchCanvasRsi, LegacyDeskData,
     Flashcard, Celebration,
     ...svgComponents, HtmlView,
@@ -79,10 +79,10 @@ export const library = createLibrary({
         '- Every input either changes something shown on the page, or sits in a Form whose submit Button sends a short first-person @ToAssistant ("Help me choose a bike"); the form values go with it. No dead inputs.',
       ],
     },
-    { name: "Media and data", components: ["SearchImage", "Image", "Icon", "Table", "Chart", "FinancialSeriesChart", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls", "QueryPanel", "Map", "MapMarker", "YouTube"], notes: [
-      '- FinancialSeriesChart(config) renders supplied time series without a market-data request: series[].type is candlestick, line, area, baseline or histogram. Candlestick needs OHLC; other types only need time/value and can show indicators without price bars. Compose multiple series; priceScaleId left/right gives independent scales, not a sixth series type. Attach markers and priceLines to each series. Use actual supplied values, units, events and thresholds; never invent market data or buy/sell signals. Keep trusted TA snapshots in FinancialChart/FinancialChartPlot rather than copying large arrays into DSL.',
-      '- FinancialChart consumes one trusted snapshot. Fetch it with data = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, indicators: "SMA,RSI,MACD"}, {bars: [], status: "loading"}). The Host runs this allowlisted read tool without an LLM round trip.',
-      '- For v2 multi-instance indicators use catalog = Query("technical_analysis_catalog", {}, null), IndicatorControls($chart_instances, catalog), and chart = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: "loading"}). Use catalog metadata, never invented parameter names or numeric arrays.',
+    { name: "Media and data", components: ["SearchImage", "Image", "Icon", "Table", "Chart", "FinancialSeriesChart", "FinancialChartPlot", "QueryPanel", "Map", "MapMarker", "YouTube"], notes: [
+      '- FinancialSeriesChart(config) renders supplied time series without a market-data request: series[].type is candlestick, line, area, baseline or histogram. Candlestick needs OHLC; other types only need time/value and can show indicators without price bars. Compose multiple series; priceScaleId left/right gives independent scales, not a sixth series type. Attach markers and priceLines to each series. Use actual supplied values, units, events and thresholds; never invent market data or buy/sell signals. Use FinancialChartPlot for trusted technical-analysis snapshots.',
+      '- FinancialChartPlot consumes one trusted snapshot. Fetch it with data = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, indicators: "SMA,RSI,MACD"}, {bars: [], status: "loading"}). The Host runs this allowlisted read tool without an LLM round trip.',
+      '- For v2 multi-instance indicators use catalog = Query("technical_analysis_catalog", {}, null) and chart = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: "loading"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each CanvasItem.',
       '- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.',
       '- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.',
     ] },
@@ -97,7 +97,10 @@ export const library = createLibrary({
   ],
 });
 
-// SEC answers use server-validated findings; this exact catalog also validates the response.
+// Saved programs can still render retired constructors. New composition uses the public library.
+export const runtimeLibrary = library.extend({
+  components: { add: [FinancialChart, FinancialChartSummary, FinancialChartMetadata, IndicatorControls] },
+});
 
 /** openui generate discovers this export and passes it to library.prompt(). */
 export const promptOptions: PromptOptions = {
@@ -106,9 +109,9 @@ export const promptOptions: PromptOptions = {
   examples: [...financialSeriesPromptExamples, ...financialPromptExamples, ...canvasItemPromptExamples, ...researchCanvasPromptExamples],
   additionalRules: [
     "Basic controls and data surfaces use the Host shadcn UI primitives. Keep the existing OpenUI names and arguments: Button and IconButton support canonical shadcn variants default/secondary/destructive/outline/ghost/link; solid/soft and size md remain backward-compatible aliases. Badge accepts an optional fourth canonical variant argument, which takes precedence over semantic color. SegmentedControl uses a single-selection ToggleGroup and keeps a nonempty selected value. Card composes CardContent, Popover uses the shadcn trigger composition, and Code uses CodeBlock. Do not emit shadcn React imports, JSX, raw class names, or invent new OpenUI components. Continue using reactive fields, actions and Form bindings as declared in this catalog.",
-    "QueryPanel(dataChildren, refreshAction, controls) shows data continuously and hides controls in a closed disclosure by default. Put Input, Select and IndicatorControls in its third argument; keep FinancialChart or FinancialChartPlot in its first. FinancialChart is a compact composite. Use FinancialChartPlot(snapshot), FinancialChartSummary(snapshot) and FinancialChartMetadata(snapshot) separately when a custom arrangement helps; give Plot and Summary the same unique visibilityKey second argument to link their local display toggles; do not repeat the composite and its blocks for the same data.",
+    "QueryPanel(dataChildren, refreshAction, controls, instanceValue, indicatorCatalog) shows data continuously and hides controls in a closed disclosure by default. Put Input and Select in its third argument and FinancialChartPlot in its first. Use Disclosure, Caption, Text, Link or Table for indicator summaries and data provenance. When including editable v2 indicators, pass the chart Query’s reactive instances binding and a verified indicator catalog as the optional fourth and fifth arguments.",
     "Examples illustrate syntax, not required layouts or evidence. Replace sample identifiers, dates, tickers and numbers with supplied data. Choose the components and layout appropriate to the question.",
-    "For technical analysis use Query-backed FinancialChart with the supplied request; do not invent OHLCV or indicator arrays. Keep each Query, labelled controls and manual refresh together in QueryPanel. Preserve the requested instance IDs and parameters.",
+    "For technical analysis use Query-backed FinancialChartPlot with the supplied request; do not invent OHLCV or indicator arrays. Keep each Query, labelled controls and manual refresh together in QueryPanel. Preserve the requested instance IDs and parameters.",
     "Only in Canvas mode wrap each supplied canvasItems entry with CanvasItem using its exact ID. Use separate reactive variables and Query statements per item so pinned elements remain independent. Do not invent IDs or wrap the complete response as one item.",
     "For TA-Lib use supplied bounded output points, dates, nulls, units, errors and warnings. Pattern codes are not probabilities. A UI example never supplies real market evidence.",
   ],

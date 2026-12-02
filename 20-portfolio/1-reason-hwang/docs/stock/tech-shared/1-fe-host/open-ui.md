@@ -61,7 +61,7 @@ SEC 채팅이 공유하는 renderer·카탈로그·채팅 프레임은 유지한
 
 `OutputView`의 OpenUI `Renderer.toolProvider`는 `technical_analysis_chart`와 `technical_analysis_catalog`만 연결한다. 차트 인자를 허용 목록으로 검증한 다음 해당 런타임의 same-origin API로 GET하고 Zod로 응답 계약을 검사한다. 비채팅 렌더러의 기본 경로는 `/api/langgraph/technical-analysis/chart`다. `Query`는 OpenUI SDK builtin이며 생성된 프로그램은 Host parser로 검사한다.
 
-`FinancialChart`는 최소 snapshot prop 하나를 받으며 하나의 bars 배열로 Lightweight Charts 캔들·거래량·SMA·RSI·MACD pane을 표시한다. metadata·오류·준비 구간 경고·TradingView attribution을 함께 표시한다. 값이 null이어도 선택한 지표 pane을 유지한다. 크기는 컨테이너에 반응하고 테마는 Host class/data-theme를 따른다.
+`FinancialChartPlot`은 금융 스냅샷 하나를 받으며 하나의 bars 배열로 Lightweight Charts 캔들·거래량·SMA·RSI·MACD pane을 표시한다. 오류·준비 구간 경고·TradingView 출처를 함께 표시한다. 값이 null이어도 선택한 지표 pane을 유지한다. 크기는 컨테이너에 반응하고 테마는 Host class/data-theme를 따른다.
 
 채팅의 `technical_analysis_agent`는 본문과 인라인 차트를 표시하고 최신 완료 출력만 활성화한다. Canvas는 펼쳐진 고정 패널마다 독립 Renderer를 마운트한다. 자동 갱신은 기본 0초이며 사용자가 30초 갱신을 켤 수 있다. 접거나 닫은 Canvas의 polling은 멈춘다. Query key별 캐시로 응답을 격리하며 출력 교체·unmount 시 이전 조회는 완료되도록 둔다. 이전 출력의 성공 콜백은 무시하고 SDK timer와 chart observer를 정리한다. 모델 설명은 최초 분석 스냅샷이며 차트 조회는 대화 상태를 바꾸지 않는다. 화면 교체 중 진행하던 Query의 오류 노출 경계는 실제 브라우저에서 별도 검증이 남아 있다.
 
@@ -69,7 +69,7 @@ SEC 채팅이 공유하는 renderer·카탈로그·채팅 프레임은 유지한
 
 ## TA-QUERY-002: QueryPanel
 
-공유 카탈로그 `QueryPanel(children, refreshAction)`은 Query의 편집 가능한 조건과 결과를 같은 반응형 패널에 묶는다. `refreshAction`은 `Action([@Run(queryStatement)])`를 전달하며 해당 Query를 직접 invalidate한다. 접근 가능한 `데이터 새로고침` 아이콘은 loading/streaming 중 disabled, pending 상태와 회전 표시를 제공한다. reduced-motion에서는 회전을 생략한다. loading hook은 같은 Renderer 안의 Query 전체에 적용되므로 복수 Query가 있으면 다른 패널도 조회 중 비활성화될 수 있다. 현재 금융 출력은 Query 하나다. 재조회는 `onMessage`나 모델 provider를 호출하지 않는다. 생성 프롬프트·schema는 기존 `sec-ui:generate`로 동기화한다.
+공유 카탈로그 `QueryPanel(children, refreshAction, controls?, instanceValue?, indicatorCatalog?)`은 Query의 편집 가능한 조건과 결과를 같은 반응형 패널에 묶는다. `refreshAction`은 `Action([@Run(queryStatement)])`를 전달하며 해당 Query를 직접 invalidate한다. 접근 가능한 `데이터 새로고침` 아이콘은 loading/streaming 중 disabled, pending 상태와 회전 표시를 제공한다. reduced-motion에서는 회전을 생략한다. loading hook은 같은 Renderer 안의 Query 전체에 적용되므로 복수 Query가 있으면 다른 패널도 조회 중 비활성화될 수 있다. 재조회는 `onMessage`나 모델 provider를 호출하지 않는다. 생성 프롬프트·schema는 기존 `sec-ui:generate`로 동기화한다.
 
 ## CHAT-ACTIVITY-002: /chat SDK 기본 도구 타임라인
 
@@ -81,9 +81,11 @@ chat 요청은 기존 한 번의 runs.stream에서 configured 모드를 보존�
 
 ## OPENUI-CATALOG-CHART-001: TradingView 차트 카탈로그
 
-`/open-ui/catalog`의 `financial · 금융` 탭에서 `FinancialChart` 예제를 찾을 수 있다.
-FinancialChart 또는 TradingView로 검색해 캔들·거래량·SMA/RSI/MACD, 가격·거래량 전용, 빈 데이터 예제를 실행하고 코드를 편집·초기화할 수 있다.
-컴포넌트 목록의 `금융 차트 쇼케이스` 그룹에서는 캔들·거래량, SMA(20), RSI(14), MACD(12,26,9) 및 통합 조합을 각각 확인한다. 이 항목들은 `FinancialChart`의 구성 예제이며 별도 컴포넌트가 아니다. 카탈로그 예제는 명시적으로 가상 시세와 표시 확인용 지표 값을 사용하며 모델·서버를 호출하지 않는다. 실제 데이터 조회 계약은 TA-QUERY-001을 따른다.
+`/open-ui/catalog` 금융 탭에는 `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`을 등록한다.
+`FinancialChartPlot` 또는 TradingView로 검색해 캔들·거래량·SMA/RSI/MACD, 가격·거래량 전용, 빈 데이터 예제를 실행하고 코드를 편집·초기화할 수 있다.
+컴포넌트 목록의 `금융 차트 쇼케이스` 그룹에서는 캔들·거래량, SMA(20), RSI(14), MACD(12,26,9) 및 통합 조합을 각각 확인한다. 각 예제는 `FinancialChartPlot`과 공용 블록을 조합한다. 카탈로그 예제는 명시적으로 가상 시세와 표시 확인용 지표 값을 사용하며 모델·서버를 호출하지 않는다. 실제 데이터 조회 계약은 TA-QUERY-001을 따른다.
+
+`OPENUI-FIN-BLOCKS-001`은 전용 Host에서 Playwright MCP로 카탈로그의 세 항목, 지표 표시 전환과 설정 초안 적용 후 차트 조회를 확인했다. 실제 기술적 분석 그래프로 AAPL 일봉 60개·SMA(20)·RSI(14) 응답을 생성해 차트와 편집기가 브라우저에 표시됐으며 두 확인용 스레드의 삭제 후 404를 확인했다. 이전 DSL을 담은 캔버스 브라우저 회귀 3건, Bruno API E2E의 카탈로그·시작 질문 테스트 10건, Storybook 28건, Host OpenUI 단위 테스트 115건, Python 1,040건이 통과했다. 전용 Host·FastAPI·Chromium과 임시 빌드를 정리했다.
 
 ## CHAT-HISTORY-001: /chat 대화 기록
 
@@ -115,7 +117,7 @@ JSON실행은 새thread를 만들고 입력을변형없이runs.stream(values)로
 
 `/langgraph-dev-chat`와 기존 `/chat` 별칭은 개발 런타임 2982를 유지하고 `/fastapi-chat`과 `/technical-analysis`·`/technical-analysis/canvas`는 자체 FastAPI 2981을 사용한다. 이 화면들은 동일한 ChatProvider/ChatPage·기본 도구 타임라인·인라인 차트·Canvas UI를 재사용하며 페이지가 불변 runtime context를 주입한다. 메뉴와 헤더는 런타임을 구분하고 모바일 메뉴는 헤더에서 연다.
 
-개발 화면은 `/api/langgraph-runtime/*` → `LANGGRAPH_RUNTIME_API_URL`(기본2982), FastAPI 화면은 `/api/fastapi-langgraph/*` → `FASTAPI_RUNTIME_API_URL`(기본2981)로 전달한다. 실행·graph discovery/schema·history·state·run 상태·cancel과 FinancialChart Query가 모두 해당 페이지 proxy를 사용한다. client의 숨은 URL 치환과 서버 간 자동 fallback은 없다. 기존 비채팅 OutputView의 기본 chart endpoint는 변경하지 않는다. proxy는 요청 signal을 전달하고 캐시하지 않는다.
+개발 화면은 `/api/langgraph-runtime/*` → `LANGGRAPH_RUNTIME_API_URL`(기본2982), FastAPI 화면은 `/api/fastapi-langgraph/*` → `FASTAPI_RUNTIME_API_URL`(기본2981)로 전달한다. 실행·graph discovery/schema·history·state·run 상태·cancel과 금융 차트 Query가 모두 해당 페이지 proxy를 사용한다. client의 숨은 URL 치환과 서버 간 자동 fallback은 없다. 기존 비채팅 OutputView의 기본 chart endpoint는 변경하지 않는다. proxy는 요청 signal을 전달하고 캐시하지 않는다.
 
 각 provider는 독립 thread/messages/graph/Canvas 상태를 소유한다. 새 thread metadata는 `source=host-chat`, `runtime=development|fastapi`, `graph_id`, `title`을 기록한다. FastAPI history는 runtime을 필터링하고 개발 history는 기존 runtime 없는 기록을 허용하되 명시적으로 다른 runtime인 기록을 표시하지 않는다.
 
@@ -127,11 +129,11 @@ SDK stream은 `on_disconnect=continue`를 명시한다. metadata 및 공개 onRu
 
 ## TA-INDICATORS-002: 20개 지표와 다중 인스턴스
 
-FinancialChart의 OpenUI prop은 snapshot 하나를 유지한다. schemaVersion 없는 기존 SMA/RSI/MACD 응답은 v1 adapter로 표시하고, v2는 정렬된 OHLCV bars와 instanceId별 indicators/series descriptor를 사용한다. 수치는 서버 응답만 사용한다. 같은 지표의 다른 설정은 독립 id와 label로 구분하며 요청 순서나 이름만으로 합치지 않는다. line·histogram·markers와 bandGroup의 upper/middle/lower 경계선을 공통 렌더러로 그린다. PSAR는 가격 위치의 점으로 표시한다. 서로 다른 oscillator 인스턴스는 별도 축/패널이며 공유 시간축으로 정렬한다.
+`FinancialChartPlot`은 OpenUI에서 금융 스냅샷을 사용한다. schemaVersion 없는 기존 SMA/RSI/MACD 응답은 v1 adapter로 표시하고, v2는 정렬된 OHLCV bars와 instanceId별 indicators/series descriptor를 사용한다. 수치는 서버 응답만 사용한다. 같은 지표의 다른 설정은 독립 id와 label로 구분하며 요청 순서나 이름만으로 합치지 않는다. line·histogram·markers와 bandGroup의 upper/middle/lower 경계선을 공통 렌더러로 그린다. PSAR는 가격 위치의 점으로 표시한다. 서로 다른 oscillator 인스턴스는 별도 축/패널이며 공유 시간축으로 정렬한다.
 
-전체 결과는 최신 표시 봉의 값·단위·서버 signal·오류·준비 부족을 요약하고 details로 설정/근거를 펼친다. null을 0이나 마지막 유효 값으로 덮지 않는다. 서버가 전달한 누적 origin 날짜·사용 이력·정책과 catalogVersion을 표시한다. 최대40개 인스턴스를 유지하고 하위 패널은 최대4개만 보이며 나머지도 요약·상세에서 선택할 수 있다. 가격 overlay와 패널의 표시 선택은 조회나 모델 실행을 만들지 않는다. Canvas는 공개 SDK state field로 탭별 표시 선택과 적용된 Query 인자를 보존한다.
+지표 요약은 공용 `Disclosure`와 `Table`로 최신 값·단위·시그널·오류·준비 상태를 표시할 수 있다. null을 0이나 마지막 유효 값으로 덮지 않는다. 서버가 전달한 누적 origin 날짜·사용 이력·정책과 catalogVersion을 표시한다. 최대40개 인스턴스를 유지하고 하위 패널은 최대4개만 보이며 나머지도 요약·상세에서 선택할 수 있다. 가격 overlay와 패널의 표시 선택은 조회나 모델 실행을 만들지 않는다. Canvas는 공개 SDK state field로 탭별 표시 선택과 적용된 Query 인자를 보존한다.
 
-`IndicatorControls($chart_instances, catalog)`는 서버 catalog의 매개변수 범위·기본값·단위를 사용한다. 추가·제거·설정 복제·기본3개·전체20개 구성과 명시적 초안 적용을 제공한다. 같은 이름의 여러 설정을 허용하고 새 client instanceId는 검증 가능한 ui-UUID 형식이다. TSI/TRIX signal은 선택 사항이며 해제 시 signal_period=0을 함께 반영한다. 초안은 적용해야 조회/새로고침에 반영된다.
+`QueryPanel`의 네 번째와 다섯 번째 인자는 차트의 반응형 지표 바인딩과 `technical_analysis_catalog` Query 결과다. 편집기는 서버의 매개변수 범위·기본값·단위를 사용한다. 추가·제거·설정 복제·기본3개·전체20개 구성과 명시적 초안 적용을 제공한다. 같은 이름의 여러 설정을 허용하고 새 client instanceId는 검증 가능한 ui-UUID 형식이다. TSI/TRIX signal은 선택 사항이며 해제 시 signal_period=0을 함께 반영한다. 초안은 적용해야 조회/새로고침에 반영된다.
 
 allowlisted `technical_analysis_catalog`는 해당 runtime의 `/technical-analysis/catalog`, v2 chart는 `/technical-analysis/chart?schema_version=2&instances=<JSON>`를 호출한다. 기존 v1 인자도 유지한다. catalog 실패는 Renderer의 QueryError/Retry로 재시도하고 계산 오류는 지표별로 표시한다. 서버 수치 배열은 DSL에 복사하지 않고 Query가 가져오므로 200봉·다중 지표가 60000자 프로그램 제한을 조용히 우회하지 않는다. 생성 catalog/spec와 Python prompt 사본은 `pnpm -C 1-fe-host sec-ui:generate`로 동기화한다.
 

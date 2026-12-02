@@ -26,7 +26,7 @@ tests {
     expect(canvas).to.have.lengthOf(0);
     expect(Object.keys(state.canvas_reports||{})).to.have.lengthOf(0);
     expect(state.presentation.program).to.include('Query("technical_analysis_chart"');
-    expect(state.presentation.program).to.include("FinancialChart(");
+    expect(state.presentation.program).to.include("FinancialChartPlot(");
     expect(state.presentation.program).not.to.include("taLayout =");
     expect(state.analysis_result.symbol).to.equal("AAPL");
     bru.setVar("inlineProgramHash",require("crypto").createHash("sha256").update(state.presentation.program).digest("hex"));

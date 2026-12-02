@@ -54,9 +54,11 @@ The `Installation/Registry smoke check` covers registry installation.
 
 ## OPENUI-FIN-STORY-002: Lib Story 금융 v2 예제
 
-앱 내부 `/open-ui/catalog`의 OpenUI Lib Story와 개발용 Storybook은 별도 목록이다. `financial · 금융` 탭은 가격·거래량·SMA·RSI·MACD 조합, 복수 SMA 설정, BBANDS·PSAR, 준비 구간·부분 오류, 지표 컨트롤과 일반 시리즈 차트를 제공한다. 기존 hash 링크가 해당 금융 탭을 연다. 검색에는 이름·설명·signature·ID가 포함된다.
+앱 내부 `/open-ui/catalog`의 OpenUI Lib Story와 개발용 Storybook은 별도 목록이다. `financial · 금융` 탭의 금융 컴포넌트는 `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`이다. `#components-financialchartplot`에서 캔들·거래량·지표 조합, 빈 데이터 안내와 코드 편집을 확인한다. 쇼케이스는 SMA·RSI·MACD 조합, 복수 SMA 설정, BBANDS·PSAR, 준비 구간·부분 오류 예제를 제공한다. v2 쇼케이스는 `Disclosure`와 `Table`로 지표 상태를, `Caption`으로 출처를 표시한다. 쇼케이스 hash 링크는 해당 금융 탭을 열며 검색에는 이름·설명·signature·ID가 포함된다.
 
-모든 시세·지표 수치는 표시 검증용 가상 값이다. 지표 설정 예제는 SMA만 포함한 축소 가상 catalog를 사용하고 추가·복제·제거·기간 편집·초안 적용을 로컬 상태에서 실행한다. 서버 조회와 지표 계산은 수행하지 않는다. 실제 20개 지표 catalog 및 Query 계약은 [OpenUI 설계](open-ui.md#ta-indicators-002-20개-지표와-다중-인스턴스)를 따른다.
+모든 시세·지표 수치는 표시 검증용 가상 값이다. `#components-querypanel`의 조회 조건은 SMA만 포함한 축소 카탈로그를 사용한다. 지표 추가·복제·제거·기간 편집은 미리보기의 초안을 수정하며 적용 시 로컬 도구가 조회 횟수를 갱신한다. 실제 20개 지표 catalog 및 Query 계약은 [OpenUI 설계](open-ui.md#ta-indicators-002-20개-지표와-다중-인스턴스)를 따른다.
+
+`pnpm -C 1-fe-host exec vitest run --project storybook Catalog.stories`로 카탈로그 8개 시나리오가 통과했다. 금융 컴포넌트 탐색, 차트 렌더링과 빈 상태, 코드 적용·초기화, 부분 오류에서 가격 유지와 지표 상태 표시, 조회 조건의 초안·적용 및 조회 횟수, 범용 금융 시리즈를 검증했다. 실행이 생성한 Chromium과 Vitest 서버의 종료를 확인했다.
 
 ## OPENUI-FIN-SERIES-001: 일반 시리즈 차트
 

@@ -9,20 +9,20 @@ type Story = StoryObj<typeof meta>;
 export const TradingViewChart: Story = {
   beforeEach: () => {
     const previous = window.location.href;
-    window.history.replaceState(null, "", "#components-financialchart");
+    window.history.replaceState(null, "", "#components-financialchartplot");
     return () => { window.history.replaceState(null, "", previous); };
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole("searchbox", { name: "항목 검색" }), "TradingView");
-    await expect(canvas.getByRole("link", { name: /FinancialChart/ })).toHaveAttribute("href", "#components-financialchart");
-    await expect(canvas.getByRole("heading", { name: "FinancialChart" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /^FinancialChartPlot\s+\d+$/ })).toHaveAttribute("href", "#components-financialchartplot");
+    await expect(canvas.getByRole("heading", { name: "FinancialChartPlot" })).toBeVisible();
     await waitFor(() => expect(canvas.getAllByTestId("financial-chart-canvas")).toHaveLength(2));
     for (const chart of canvas.getAllByTestId("financial-chart-canvas")) {
       await waitFor(() => expect(chart.querySelectorAll("canvas").length).toBeGreaterThan(1));
     }
     await expect(canvas.getByText("표시할 가격 데이터가 없습니다.")).toBeVisible();
-    const editor = canvas.getByRole("textbox", { name: "FinancialChart 빈 데이터 안내 코드" });
+    const editor = canvas.getByRole("textbox", { name: "FinancialChartPlot 빈 데이터 안내 코드" });
     const panel = within(editor.closest("section")!);
     await userEvent.clear(editor);
     await userEvent.type(editor, 'root = Text("차트 예제 편집 확인");', { delay: 0 });
@@ -44,8 +44,12 @@ export const FinancialShowcases: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("button", { name: /^financial · 금융 \d+$/ })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(canvas.getByRole("button", { name: /^components / }));
-    await expect(canvas.queryByRole("link", { name: /FinancialChart|IndicatorControls/ })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("link", { name: /FinancialChartPlot|FinancialSeriesChart/ })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: /^financial · 금융 \d+$/ }));
+    const components = within(canvas.getByRole("region", { name: "금융 컴포넌트" }));
+    await expect(components.getAllByRole("link").map(link => link.getAttribute("href")).sort()).toEqual([
+      "#components-financialchartplot", "#components-financialserieschart", "#components-querypanel",
+    ]);
     const group = canvas.getByRole("region", { name: "금융 차트 쇼케이스" });
     for (const name of ["캔들 · 거래량", "SMA(20) 오버레이", "RSI(14) 패널", "MACD(12,26,9) 패널", "캔들 · 지표 통합"]) {
       await expect(within(group).getByRole("link", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })).toBeVisible();
@@ -73,23 +77,40 @@ export const FinancialV2Showcases: Story = {
       await expect(link).toBeVisible();
       window.history.replaceState(null, "", `#${id}`);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
+      await waitFor(() => expect(canvasElement.querySelector("main")).toHaveAttribute("id", id));
       await waitFor(() => expect(canvas.getByTestId("financial-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(1));
+      await userEvent.click(canvas.getByText("지표 요약", { selector: "summary" }));
+      await expect(canvas.getByRole("cell", { name: label })).toBeVisible();
       if (id === "financial-partial-error") {
-        await expect(canvas.getByRole("alert")).toHaveTextContent(label);
-      } else {
-        await userEvent.click(canvas.getByText(/^지표 요약 ·/));
-        await expect(canvas.getByText(label, { selector: "summary", exact: false })).toBeVisible();
-        await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+        await expect(canvas.getByRole("cell", { name: "준비 구간 / 값 없음" })).toBeVisible();
       }
+      await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
     }
-    await expect(canvas.getByRole("link", { name: /IndicatorControls/ })).toBeVisible();
-    window.history.replaceState(null, "", "#components-indicatorcontrols");
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-    await expect(await canvas.findByRole("heading", { name: "IndicatorControls" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "지표 추가" }));
-    await expect(canvas.getByRole("status")).toHaveTextContent("적용하지 않은 초안");
-    await userEvent.click(canvas.getByRole("button", { name: "지표 설정 적용 · 차트 조회" }));
-    await expect(canvas.getByRole("status")).toHaveTextContent("적용된 설정");
+  },
+};
+
+export const FinancialQuerySettings: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#components-querypanel");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: "QueryPanel" })).toBeVisible();
+    const preview = within(canvas.getByRole("group", { name: "렌더링 결과" }));
+    await waitFor(() => expect(preview.getByTestId("financial-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(1));
+    const calls = await preview.findByText(/^조회 횟수: [1-9]\d*$/);
+    const initial = Number(calls.textContent?.split(": ")[1]);
+    await expect(preview.getByRole("button", { name: "지표 추가", hidden: true })).not.toBeVisible();
+    await userEvent.click(preview.getByText("조회 조건"));
+    const settings = within(preview.getByRole("region", { name: "지표 설정" }));
+    await userEvent.click(settings.getByRole("button", { name: "지표 추가" }));
+    await expect(settings.getByRole("status")).toHaveTextContent("적용하지 않은 초안");
+    await expect(preview.getByText(`조회 횟수: ${initial}`)).toBeVisible();
+    await userEvent.click(settings.getByRole("button", { name: "지표 설정 적용 · 차트 조회" }));
+    await expect(settings.getByRole("status")).toHaveTextContent("적용된 설정");
+    await expect(await preview.findByText(`조회 횟수: ${initial + 1}`)).toBeVisible();
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
   },
 };

@@ -18,6 +18,7 @@ export default defineConfig({
     projects: [
       {
         resolve: { alias: { '@': path.resolve(dirname, 'src') } },
+        oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'generative-ui',
           environment: 'node',

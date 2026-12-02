@@ -11,7 +11,7 @@ import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import libraryStories from "./stories.json";
-import { financialStories, financialBlockStories } from "./financial-stories";
+import { financialQueryStory, financialStories } from "./financial-stories";
 import { financialSeriesStories } from "./financial-series-stories";
 import builtinStories from "./builtins.json";
 import { createBuiltinDemoTools } from "./builtin-tools";
@@ -22,7 +22,7 @@ const researchCanvasStories = researchCanvasExamples.map(example => ({
   description: example.note, note: "화면 확인용 가상 데이터입니다.",
   examples: [{ title: example.title, code: example.code }],
 }));
-const stories = [...libraryStories.map(story => ["FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata", "QueryPanel"].includes(story.name) ? { ...story, category: "financial" } : story), ...builtinStories, ...financialStories, ...financialBlockStories, ...financialSeriesStories, ...researchCanvasStories];
+const stories = [...libraryStories, ...builtinStories, ...financialStories, financialQueryStory, ...financialSeriesStories, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
 const categories = ["components", "financial", "research-canvas", "functions", "actions", "builtins"];
@@ -40,8 +40,8 @@ const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
     { label: "기본 차트 유형", names: financialSeriesStories.filter(story => story.group === "types").map(story => story.name) },
     { label: "축·마커·기준선", names: financialSeriesStories.filter(story => story.group === "options").map(story => story.name) },
     { label: "시리즈 조합", names: financialSeriesStories.filter(story => story.group === "compositions").map(story => story.name) },
-    { label: "금융 컴포넌트", names: ["FinancialSeriesChart", "QueryPanel", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls"] },
-    { label: "금융 차트 쇼케이스", names: financialStories.filter(story => story.name !== "IndicatorControls").map(story => story.name) },
+    { label: "금융 컴포넌트", names: ["FinancialSeriesChart", "QueryPanel", "FinancialChartPlot"] },
+    { label: "금융 차트 쇼케이스", names: financialStories.map(story => story.name) },
   ],
   functions: [
     { label: "목록", names: listFunctions.map(fn => fn.name) },

@@ -424,10 +424,10 @@ AI Chat의 `SEC Modeling Chat`은 `/sec-modeling-chat`에서 공용 ChatProvider
 
 `src/shared/ui/intelligent-ui/components/map/`의 기존 관례처럼 관련 구현·스키마·보조 함수·테스트·스토리를 컴포넌트 그룹 아래에 함께 둔다.
 
-- `components/financial/`: FinancialChart, IndicatorControls, 금융 스키마, 지표 변환, 관련 테스트와 스토리.
+- `components/financial/`: `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`, 금융 스키마, 지표 변환, 관련 테스트와 스토리.
 - `components/canvas-item/`: CanvasItem 렌더링, `extract-canvas-items.ts` 추출 유틸과 테스트.
 - `library.ts`, `OutputView.tsx`, `actions.ts`, `query-tools.ts` 등 여러 컴포넌트를 연결하는 공통 진입·실행 코드는 intelligent-ui 루트에 유지한다.
-- 기존 공개 `index.ts` export와 OpenUI 컴포넌트 이름·인자 계약은 유지한다. 테스트 탐색은 하위 폴더까지 포함한다.
+- OpenUI 라이브러리와 호환 렌더러는 각각 새 프로그램 생성과 저장된 프로그램 열기에 사용한다. 테스트 탐색은 하위 폴더까지 포함한다.
 
 ## OPENUI-COMPOSE-001: 생성 프롬프트 예시
 
@@ -435,11 +435,11 @@ AI Chat의 `SEC Modeling Chat`은 `/sec-modeling-chat`에서 공용 ChatProvider
 
 ## OPENUI-FIN-BLOCKS-001: 접이식 조회와 금융 블록
 
-금융 UI는 components/financial 아래에 둔다. QueryPanel(dataChildren, refreshAction, controls?)은 결과·새로고침을 항상 표시하고 controls를 기본 닫힌 조회 조건에 둔다. 이전 두 인자 프로그램은 SDK 노드의 Input/Select/IndicatorControls 등과 중첩 레이아웃을 분리해 차트를 접지 않는다. disclosure는 native details로 키보드 접근 및 입력 상태를 보존한다.
+금융 UI는 `components/financial/`에 둔다. `QueryPanel(dataChildren, refreshAction, controls?, instanceValue?, indicatorCatalog?)`은 결과와 새로고침을 표시하고, 조회 조건을 기본 접힘으로 제공한다. 지표를 편집하는 조회 패널은 차트 Query와 같은 반응형 바인딩과 서버 카탈로그를 네 번째와 다섯 번째 인자로 전달한다. 초안 적용은 Query만 갱신한다.
 
-FinancialChart는 Plot·Summary·Metadata를 조립한 기본 구성이다. 지표 요약과 출처는 접힌 상태이고 오류·로딩·법적 출처는 Plot에 표시한다. 독립 카탈로그 FinancialChartPlot(snapshot, visibilityKey?), FinancialChartSummary(snapshot, visibilityKey?), FinancialChartMetadata(snapshot)로 재배치할 수 있다. Plot/Summary의 동일한 고유 visibilityKey는 표시 설정을 공유하고 다른 키는 격리한다. 최대4개 oscillator 제한을 유지한다. Canvas 엔진·표시 상태·숫자 포맷은 별도 모듈이며 출처 메타데이터는 raw JSON 대신 읽기용 항목으로 제공한다.
+`FinancialChartPlot`은 주가·거래량·지표와 오류 및 TradingView 출처를 표시한다. 독립 Plot의 지표 표시 선택은 화면 상태만 갱신하며 하위 패널은 최대 4개다. `Disclosure`, `Table`, `Caption`, `Link`를 조합해 요약과 출처를 제공한다. `FinancialSeriesChart`는 입력받은 범용 시계열을 렌더링한다.
 
-카탈로그 예시와 Library Explorer에 독립 블록을 반영하고 generated prompt/spec/Python mirror를 동기화한다.
+Library Explorer와 생성용 prompt·spec·Python 사본에는 현재 컴포넌트를 등록한다. 저장된 `FinancialChart`, `FinancialChartSummary`, `FinancialChartMetadata`, `IndicatorControls` 프로그램은 호환 렌더러와 스키마로 읽고 편집할 수 있다.
 
 ## HOST-NAV-002: 발견 가능성과 상태 표기
 

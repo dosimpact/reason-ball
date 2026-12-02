@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createParser } from "@openuidev/lang-core";
-import { OpenuiSystemPromptSpec as spec } from "@/shared/config";
+import { OpenuiSystemPromptSpec as spec, savedOpenuiSchema } from "@/shared/config";
 import { processResearchCanvasDraft, validateCanvasBlockStructure } from "@/_pages/research-canvas";
 import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 
@@ -19,7 +19,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ valid: false, errors: [`program must contain 1–${maxLength} characters`] }, { status: 422 });
   }
   try {
-    const parsed = createParser(spec.schema, spec.root).parse(body.program);
+    const parser = createParser(body.researchCanvas === true ? savedOpenuiSchema : spec.schema, spec.root);
+    const parsed = parser.parse(body.program);
     const errors = [...parsed.meta.errors, ...parsed.meta.unresolved].map(error => String(typeof error === "string" ? error : JSON.stringify(error))).slice(0, 12);
     if (!parsed.root) errors.push("Missing root component");
     if (parsed.meta.incomplete) errors.push("Incomplete program");

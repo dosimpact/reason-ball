@@ -1,11 +1,13 @@
 "use client";
 
-import { action, defineComponent, useIsQueryLoading, useIsStreaming, useTriggerAction, type ElementNode } from "@openuidev/react-lang";
+import { action, defineComponent, reactive, useIsQueryLoading, useIsStreaming, useStateField, useTriggerAction, type ElementNode } from "@openuidev/react-lang";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { z } from "zod/v4";
 import { Button } from "@/shared/ui/button";
 import { children } from "../style";
+import { indicatorCatalogSchema } from "./financial-schema";
+import { IndicatorControlsView } from "./indicator-controls";
 
 export const QueryPanelPresentationContext = createContext<"default" | "embedded">("default");
 
@@ -59,15 +61,25 @@ export function QueryPanelFrame({ children, controls, loading = false, disabled 
 
 export const QueryPanel = defineComponent({
   name: "QueryPanel",
-  props: z.object({ children, refreshAction: action(), controls: children.optional() }),
-  description: "Financial Query panel with an always-visible data view and refresh button. Pass data components as children and labelled Query argument fields as optional third controls argument; controls start collapsed under 조회 조건. Always pass Action([@Run(queryStatement)]) as refreshAction. Legacy mixed children remain supported; charts stay visible while inputs are collapsed.",
-  component: function QueryPanelView({ props, renderNode }) {
+  props: z.object({
+    children,
+    refreshAction: action(),
+    controls: children.optional(),
+    instanceValue: reactive(z.string().optional()),
+    indicatorCatalog: indicatorCatalogSchema.nullable().optional(),
+  }),
+  description: "Query panel with visible data and a refresh button. Pass Action([@Run(queryStatement)]) as refreshAction and labelled Query argument fields as optional third controls argument. For technical analysis only, pass the same reactive instances JSON binding used by the chart Query as fourth argument and the technical_analysis_catalog Query result as fifth to enable the built-in indicator editor. Keep both optional arguments absent for other queries. Settings start collapsed.",
+  component: function QueryPanelView({ props, renderNode, statementId }) {
     const trigger = useTriggerAction();
     const loading = useIsQueryLoading();
     const streaming = useIsStreaming();
+    const instanceField = useStateField(`${statementId ?? "query-panel"}.indicators`, props.instanceValue);
     const split = props.controls === undefined ? partitionQueryChildren(props.children) : { data: props.children, controls: props.controls };
+    const indicatorEditor = props.instanceValue !== undefined && props.indicatorCatalog !== undefined
+      ? <IndicatorControlsView catalog={props.indicatorCatalog} value={String(instanceField.value ?? "[]")} onApply={instanceField.setValue} disabled={streaming} />
+      : null;
     return <QueryPanelFrame loading={loading} disabled={streaming}
-      controls={split.controls.length ? renderNode(split.controls) : undefined}
+      controls={split.controls.length || indicatorEditor ? <>{renderNode(split.controls)}{indicatorEditor}</> : undefined}
       onRefresh={() => { if (!loading && !streaming) void trigger("", undefined, props.refreshAction as RefreshAction); }}>
       {renderNode(split.data)}
     </QueryPanelFrame>;

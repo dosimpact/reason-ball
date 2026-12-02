@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { library } from "../../library";
+import type { IndicatorCatalog } from "./financial-schema";
 import { QueryPanelPresentationContext } from "./query-panel";
 
 function QueryExample({ failFirst = false, explicitControls = false }: { failFirst?: boolean; explicitControls?: boolean }) {
@@ -63,6 +64,75 @@ export const ErrorRecovery: Story = { args: { failFirst: true }, play: async ({ 
 } };
 
 export const ExplicitControls: Story = { args: { explicitControls: true }, play: RefreshAndArguments.play };
+
+const indicatorCatalog: IndicatorCatalog = {
+  schemaVersion: 2,
+  catalogVersion: "fixture",
+  maxInstances: 40,
+  maxVisiblePanels: 4,
+  defaultInstances: [{ name: "SMA", parameters: { timeperiod: 20 } }],
+  indicators: [{
+    name: "SMA",
+    label: "단순 이동평균",
+    defaults: { timeperiod: 20 },
+    parameters: { timeperiod: { default: 20, min: 2, max: 200, type: "integer" } },
+    supportsSignal: false,
+    panel: "price",
+    series: [{ key: "sma", label: "SMA", unit: "price", display: "line" }],
+  }],
+};
+
+function IndicatorQueryExample() {
+  const toolProvider = useMemo(() => {
+    const counts: Record<string, number> = {};
+    return {
+      chart: async ({ ticker, instances }: Record<string, unknown>) => {
+        const tickerKey = String(ticker);
+        counts[tickerKey] = (counts[tickerKey] ?? 0) + 1;
+        const configuration = JSON.parse(String(instances)) as typeof indicatorCatalog.defaultInstances;
+        return { message: `${tickerKey} · SMA ${configuration[0]?.parameters?.timeperiod} · 조회 ${counts[tickerKey]}` };
+      },
+      catalog: async () => indicatorCatalog,
+    };
+  }, []);
+  const response = String.raw`$first = "[{\"name\":\"SMA\",\"parameters\":{\"timeperiod\":20}}]"
+$second = "[{\"name\":\"SMA\",\"parameters\":{\"timeperiod\":30}}]"
+catalog = Query("catalog", {}, null)
+first = Query("chart", {ticker:"AAPL", instances:$first}, {message:"준비 중"})
+second = Query("chart", {ticker:"MSFT", instances:$second}, {message:"준비 중"})
+firstPanel = QueryPanel([Text(first.message)], Action([@Run(first)]), [], $first, catalog)
+secondPanel = QueryPanel([Text(second.message)], Action([@Run(second)]), [], $second, catalog)
+root = Col([firstPanel, secondPanel])`;
+  return <Renderer library={library} toolProvider={toolProvider} response={response} />;
+}
+
+export const NativeIndicatorEditor: Story = {
+  render: () => <IndicatorQueryExample />,
+  play: async ({ canvasElement }) => {
+    const [firstPanel, secondPanel] = within(canvasElement).getAllByRole("region", { name: "데이터 조회" });
+    const first = within(firstPanel);
+    const second = within(secondPanel);
+    const initial = await first.findByText(/AAPL · SMA 20 · 조회 \d+/);
+    const initialCalls = Number(initial.textContent?.match(/조회 (\d+)/)?.[1]);
+    const secondInitial = (await second.findByText(/MSFT · SMA 30 · 조회 \d+/)).textContent!;
+    await userEvent.click(first.getByText("조회 조건"));
+    await userEvent.click(await first.findByText(/단순 이동평균 · timeperiod=20/));
+    const period = first.getByRole("spinbutton", { name: /timeperiod/ });
+    const apply = first.getByRole("button", { name: "지표 설정 적용 · 차트 조회" });
+    await userEvent.clear(period);
+    await userEvent.type(period, "1");
+    await userEvent.click(apply);
+    await expect(first.getByRole("alert")).toHaveTextContent("SMA timeperiod");
+    await expect(initial).toBeVisible();
+    await userEvent.clear(period);
+    await userEvent.type(period, "25");
+    await userEvent.click(first.getByRole("button", { name: "데이터 새로고침" }));
+    await waitFor(() => expect(first.getByText(`AAPL · SMA 20 · 조회 ${initialCalls + 1}`)).toBeVisible());
+    await userEvent.click(apply);
+    await waitFor(() => expect(first.getByText(`AAPL · SMA 25 · 조회 ${initialCalls + 2}`)).toBeVisible());
+    await expect(second.getByText(secondInitial)).toBeVisible();
+  },
+};
 
 export const Embedded: Story = {
   args: { explicitControls: true },

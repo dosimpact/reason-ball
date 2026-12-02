@@ -85,7 +85,8 @@ async def main():
         assert report["status"] == "ready"
         assert len(report["request"]["indicators"]) == 20
         program = report["program"]
-    assert "IndicatorControls(" in program
+    assert "FinancialChartPlot(" in program
+    assert "IndicatorControls(" not in program
     check = await http.post(
         "http://127.0.0.1:3183/api/sec-ui/validate", json={"program": program}
     )

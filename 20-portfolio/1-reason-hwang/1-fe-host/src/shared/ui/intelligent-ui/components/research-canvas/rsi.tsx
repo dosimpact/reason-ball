@@ -27,7 +27,7 @@ export function wilderRsi(bars: FinancialSnapshot["bars"], period: number) {
 export const ResearchCanvasRsi = defineComponent({
   name: "ResearchCanvasRsi",
   props: z.object({ snapshot: financialSnapshotSchema, period: z.number().int().min(2).max(50) }),
-  description: "Wilder RSI line from the same price Query bars as FinancialChart; period may be a separate Slider binding. Requires more completed bars than period.",
+  description: "Wilder RSI line from the same price Query bars as FinancialChartPlot; period may be a separate Slider binding. Requires more completed bars than period.",
   component: ({ props }) => <ResearchCanvasRsiView {...props} />,
 });
 

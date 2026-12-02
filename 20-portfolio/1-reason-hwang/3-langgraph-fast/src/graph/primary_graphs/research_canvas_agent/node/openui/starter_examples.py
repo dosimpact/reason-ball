@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from textwrap import dedent
 
+from .panels.price_evidence import price_provenance
 from .program import literal
 
 
@@ -133,8 +134,8 @@ def _technical_analysis() -> StarterExample:
                 $period = "60"
                 defaultPrices = Query("technical_analysis_chart",{{ticker:$ticker,count:$period,interval:"1d",schema_version:2,instances:{sma}}},{{bars:[],status:"loading"}})
                 exampleDaily = Card([Title("가격·거래량"),Caption("완료 봉 · Yahoo Finance"),exampleDailyQuery])
-                exampleDailyQuery = QueryPanel([exampleDailyChart],Action([@Run(defaultPrices)]),[SymbolSearch($ticker,[],"조회 종목"),Select($period,["60","120","200"],"조회 봉 수")])
-                exampleDailyChart = FinancialChart(defaultPrices)
+                exampleDailyQuery = QueryPanel([exampleDailyChart,{price_provenance("defaultPrices")}],Action([@Run(defaultPrices)]),[SymbolSearch($ticker,[],"조회 종목"),Select($period,["60","120","200"],"조회 봉 수")])
+                exampleDailyChart = FinancialChartPlot(defaultPrices)
             '''),
             ExamplePanel("exampleChartSettings", "기술지표 구성 실습", f'''
                 $exampleInterval = "1wk"
@@ -142,12 +143,11 @@ def _technical_analysis() -> StarterExample:
                 $exampleInstances = {rsi}
                 $examplePlotStyle = "candle"
                 indicatorCatalog = Query("technical_analysis_catalog",{{}},null)
-                filteredPrices = Query("technical_analysis_chart",{{ticker:$ticker,count:$exampleCount,interval:$exampleInterval,schema_version:2,instances:$exampleInstances}},{{bars:[],status:"loading"}})
+                filteredPrices = Query("technical_analysis_chart",{{ticker:$ticker,count:$exampleCount,interval:$exampleInterval,schema_version:2,instances:$exampleInstances}},{{bars:[],indicators:[],status:"loading"}},0)
                 exampleChartSettings = Card([Title("기술지표 구성 실습"),SegmentedControl($examplePlotStyle,[{{value:"candle",label:"캔들"}},{{value:"line",label:"선"}}]),exampleChartQuery])
-                exampleChartQuery = QueryPanel([examplePlot,exampleIndicatorSummary,examplePriceSource],Action([@Run(filteredPrices)]),[Select($exampleInterval,[{{value:"1d",label:"일봉"}},{{value:"1wk",label:"주봉"}}],"지표 조회 주기"),Select($exampleCount,["60","120","200"],"지표 조회 봉 수"),IndicatorControls($exampleInstances,indicatorCatalog)])
+                exampleChartQuery = QueryPanel([examplePlot,exampleIndicatorSummary,{price_provenance("filteredPrices")}],Action([@Run(filteredPrices)]),[Select($exampleInterval,[{{value:"1d",label:"일봉"}},{{value:"1wk",label:"주봉"}}],"지표 조회 주기"),Select($exampleCount,["60","120","200"],"지표 조회 봉 수")],$exampleInstances,indicatorCatalog)
                 examplePlot = FinancialChartPlot(filteredPrices,"starter-price",$examplePlotStyle)
-                exampleIndicatorSummary = FinancialChartSummary(filteredPrices,"starter-price")
-                examplePriceSource = FinancialChartMetadata(filteredPrices)
+                exampleIndicatorSummary = Disclosure("지표 요약",[Table(["지표","시그널","계산 상태"],@Each(filteredPrices.indicators,"indicator",[indicator.label,indicator.signal ? indicator.signal.state : "—",indicator.status == "error" ? indicator.error : "완료"]))])
             '''),
         ),
     )

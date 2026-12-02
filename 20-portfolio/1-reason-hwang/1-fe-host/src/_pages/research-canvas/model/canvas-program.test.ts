@@ -1,13 +1,13 @@
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
-import { OpenuiSystemPromptSpec } from "@/shared/config";
+import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import {
   canvasInitialState, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
   moveCanvasBlock, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
 
-const parser = createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root);
+const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
 const program = [
   'root = Col([analysis, destination])',
   'analysis = Card([Title("분석"), chart, note])',

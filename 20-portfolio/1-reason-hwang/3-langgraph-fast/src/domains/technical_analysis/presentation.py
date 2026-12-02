@@ -27,7 +27,21 @@ def presentation_input(state: dict, report_id: str | None = None) -> dict:
     answer["explanation"] = "\n".join(str(message.content) for message in messages[latest + 1:] if isinstance(message, AIMessage) and not message.tool_calls and message.content)
     context = {
         "kind": "technical_analysis",
-        "instructions": "Compose this verified analysis freely using catalog components. Display source, period, currency, warnings and grounded explanation. Use Query(technical_analysis_chart) backed FinancialChart for price/indicator charts; never embed or invent OHLCV or indicator series arrays. Use schema_version=2 and the supplied instances JSON. Query fallback must have empty bars and indicators. Provide reactive ticker/interval/count/instances controls and manual @Run query refresh (refresh=0); each CanvasItem needs independent variables/query. Preserve original analysis timestamp when query conditions change. Do not wrap the complete report in a single CanvasItem.",
+        "instructions": (
+            "Compose this verified analysis freely using catalog components. Display source, period, "
+            "currency, warnings and grounded explanation. Draw price and indicators with "
+            'FinancialChartPlot(chart), where chart is a Query("technical_analysis_chart", ...). '
+            "Never embed or invent OHLCV or indicator series arrays. Use schema_version=2 and the "
+            "supplied instances JSON. Query fallback must have empty bars and indicators. Bind "
+            "ticker, interval, count and instances to reactive variables and set chart Query refresh "
+            'to 0. Define catalog = Query("technical_analysis_catalog", {}, null). Put the plot, '
+            "Action([@Run(chart)]) and the ticker, interval and count controls in QueryPanel. Pass "
+            "the same reactive instances binding used by the chart Query as its fourth argument and "
+            "catalog as its fifth. Use Disclosure with Text, Caption, Table or Link for indicator "
+            "summaries and provenance. Each CanvasItem needs independent variables and chart Query. "
+            "Preserve the original analysis timestamp when query conditions change. Do not wrap "
+            "the complete report in a single CanvasItem."
+        ),
         "chartQuery": {"ticker": report["symbol"], "interval": report["interval"], "count": str(report["requested_count"]), "schema_version": 2, "instances": json.dumps(instances, ensure_ascii=False)},
         "chartFallback": {**{key: value for key, value in snapshot.items() if key not in {"bars", "indicators"}}, "schemaVersion": 2, "bars": [], "indicators": []},
     }

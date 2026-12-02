@@ -1,5 +1,5 @@
 import { createParser, mergeStatements, parseExpression, split, tokenize, walkAST } from "@openuidev/lang-core";
-import { OpenuiSystemPromptSpec } from "@/shared/config";
+import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import type { CanvasPatch } from "../api/research-canvas";
 import {
   appendCanvasReferences, canvasStatements, extractBlockProgram, indexCanvasProgram,
@@ -7,7 +7,7 @@ import {
 } from "./canvas-program";
 import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
 
-const parser = createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root);
+const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
 const emptyProgram = "root = Col([])";
 
 export function validateCanvasProgram(program: string) {

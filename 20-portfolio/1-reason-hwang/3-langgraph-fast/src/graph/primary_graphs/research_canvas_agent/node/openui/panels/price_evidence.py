@@ -42,6 +42,34 @@ def _plot(series):
     return f"FinancialSeriesChart({_literal({'series': series})})"
 
 
+def price_provenance(data_name: str) -> str:
+    source = (
+        f'{data_name}.source_url ? Link({data_name}.source ? {data_name}.source : "가격 자료",'
+        f'{data_name}.source_url) : Caption({data_name}.source ? {data_name}.source : "")'
+    )
+    fields = [
+        f'{data_name}.{field} ? Caption("{label} " + {data_name}.{field}) : Caption("")'
+        for field, label in [
+            ("as_of", "분석 기준일"),
+            ("fetched_at", "조회 시각"),
+            ("catalogVersion", "지표 카탈로그"),
+            ("origin.date", "누적 기준 시작일"),
+            ("origin.policy", "누적 기준 정책"),
+        ]
+    ]
+    bars = f"{data_name}.bars"
+    period = (
+        f'@Count({bars}) > 0 ? Caption("표시 범위 " + @First({bars}).time + " ~ " + '
+        f'@Last({bars}).time + " · " + @Count({bars}) + "봉") : Caption("")'
+    )
+    basis = f'Caption({data_name}.auto_adjust ? "수정주가" : "제공된 가격")'
+    history = (
+        f'{data_name}.origin.availableHistory ? '
+        f'Caption("사용 이력 " + {data_name}.origin.availableHistory + "봉") : Caption("")'
+    )
+    return f'Disclosure("데이터 출처와 분석 기준",[{",".join([source, *fields, period, basis, history])}])'
+
+
 def _line(bars, values, name, color):
     return {
         "id": name, "type": "line", "title": name, "color": color,
@@ -179,7 +207,7 @@ def price_evidence_view(snapshot, mode, *, indicator=None, threshold=None, relat
         if usable is None:
             items.append('Text("조건에 사용할 단일 지표 시계열을 확인하지 못했습니다.")')
         else:
-            items.append(f"FinancialChart({_literal(snapshot)})")
+            items.append(f"FinancialChartPlot({_literal(snapshot)})")
             label = indicator or usable.get("label") or "지표"
             if mode == "indicator_threshold":
                 items.extend(_threshold(bars, usable["values"], label, threshold, relation, currency))

@@ -448,7 +448,7 @@ async def test_price_and_rsi_share_one_query_across_turns():
         state={"ticker": "NVDA", "period": "120"},
     )
     added = next(event["program"] for event in later if event["type"] == "patch")
-    assert "FinancialChart(price)" in base
+    assert "FinancialChartPlot(price)" in base
     assert "ResearchCanvasRsi(price,$rsiPeriod)" in added
     assert " = Query(" not in added
     assert '"RSI 계산 기간","봉"' in added

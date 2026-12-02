@@ -61,13 +61,13 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 
 응답은 source/symbol/currency/exchange/timezone/interval/auto_adjust/fetched_at/cache_hit/source_url metadata와 `as_of`, `parameters`, `indicators`, `warnings`, `requested_count`, `available_count`, `bars`를 제공한다. 각 bar는 정렬된 `time`(ISO 날짜), open/high/low/close/volume와 선택한 지표의 sma/rsi/macd/signal/histogram이다. 준비 구간 부족값은 null로 유지하며 모든 값은 같은 날짜 행에 정렬한다.
 
-모델은 제공된 요청 인자로 Query-backed FinancialChart를 구성한다. 초기 fallback은 빈 bars/indicators이며 실제 수치는 Query가 조회한다. reactive ticker/interval/count/instances와 기본0인 refresh를 사용하도록 카탈로그와 표시 제약으로 안내한다. Host provider는 이 이름과 알려진 인자만 허용한다. 응답은 Zod schema로 검사하며 API 실패는 빈 bars와 오류 안내로 표시한다. SDK의 query key별 결과 격리가 늦게 도착한 다른 설정의 값을 차단하고 프로그램 교체·unmount 시 진행 중인 fetch를 취소하지 않으며 이전 출력의 성공 콜백은 무시한다.
+모델은 제공된 요청 인자로 Query-backed `FinancialChartPlot`을 구성한다. 초기 fallback은 빈 bars/indicators이며 실제 수치는 Query가 조회한다. reactive ticker/interval/count/instances와 기본0인 refresh를 사용하도록 카탈로그와 표시 제약으로 안내한다. Host provider는 이 이름과 알려진 인자만 허용한다. 응답은 Zod schema로 검사하며 API 실패는 빈 bars와 오류 안내로 표시한다. SDK의 query key별 결과 격리가 늦게 도착한 다른 설정의 값을 차단하고 프로그램 교체·unmount 시 진행 중인 fetch를 취소하지 않으며 이전 출력의 성공 콜백은 무시한다.
 
 최신 메시지만 opt-in30초 polling을 제공한다. 이전 메시지와 실행 중 메시지는 polling을 멈추며 화면 제거 시 SDK timer와 chart/observer를 정리한다. Lightweight Charts는 candles·volume·SMA·RSI·MACD pane을 공유 시간축으로 그리고 null을 whitespace로 유지한다. Host 테마 변경을 관찰하고 컨테이너 폭에 맞춰 크기를 조정한다. TradingView 저작권·링크를 표시한다.
 
 ## TA-QUERY-002: Query 수동 재실행
 
-공통 카탈로그 예시와 표시 제약은 ticker/interval/count controls와 FinancialChart를 `QueryPanel([...], Action([@Run(chart)]))`에 함께 배치하도록 안내한다. native OpenUI `@Run`이 `chart` Query statement의 cache를 invalidate하므로 동일 인자로도 새 HTTP 조회가 발생한다. QueryPanel은 SDK query loading·streaming 상태를 사용해 접근 가능한 refresh 버튼과 pending 상태를 표시하며, 모델 action으로 전송하지 않는다. polling·state 격리·unmount 정리 정책은 TA-QUERY-001과 같다.
+공통 카탈로그 예시와 표시 제약은 ticker/interval/count controls와 `FinancialChartPlot`을 `QueryPanel([...], Action([@Run(chart)]))`에 함께 배치하도록 안내한다. native OpenUI `@Run`이 `chart` Query statement의 cache를 invalidate하므로 동일 인자로도 새 HTTP 조회가 발생한다. QueryPanel은 SDK query loading·streaming 상태를 사용해 접근 가능한 refresh 버튼과 pending 상태를 표시하며, 모델 action으로 전송하지 않는다. polling·state 격리·unmount 정리 정책은 TA-QUERY-001과 같다.
 
 ## CHAT-ACTIVITY-002: 도구 실행 현황
 
@@ -75,7 +75,7 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 
 ## TA-CANVAS-003: 선택형 요소와 인용 문맥
 
-Canvas 전용 그래프는 계산 후 `presentation={id, program}`을 반환한다. id는 저장된 보고서 UUID다. OpenUI는 `CanvasItem(id,title,children)`으로 가격 및 지표 인스턴스별 QueryPanel·FinancialChart를 각각 감싼다. 요소 ID는 보고서 UUID를 포함한다. 모델은 계산 결과를 설명하고 공유 카탈로그를 이용해 전체 UI 프로그램을 구성한다. 서버는 필요한 CanvasItem ID 집합을 제공하고 누락·중복·다른 ID를 거부한다. 브라우저는 검증된 요소를 채팅에 표시하고 고정된 패널만 Canvas에 배치한다.
+Canvas 전용 그래프는 계산 후 `presentation={id, program}`을 반환한다. id는 저장된 보고서 UUID다. OpenUI는 `CanvasItem(id,title,children)`으로 가격 및 지표 인스턴스별 QueryPanel·FinancialChartPlot을 각각 감싼다. 요소 ID는 보고서 UUID를 포함한다. 모델은 계산 결과를 설명하고 공유 카탈로그를 이용해 전체 UI 프로그램을 구성한다. 서버는 필요한 CanvasItem ID 집합을 제공하고 누락·중복·다른 ID를 거부한다. 브라우저는 검증된 요소를 채팅에 표시하고 고정된 패널만 Canvas에 배치한다.
 
 각 요소에는 별도 reactive 변수와 Query가 있다. 가격 전용 v2 chart는 명시적 `instances=[]`를 허용하고 지표 요소는 해당 인스턴스를 조회한다. 기존 v1 및 생략 시 기본 지표 계약은 유지한다. 요소별 조회는 독립되므로 많은 지표를 선택하면 초기 HTTP 조회 수도 늘어난다.
 
@@ -97,7 +97,7 @@ v2 응답의 공통 OHLCV `bars`와 `indicators[]`의 인스턴스별 series.val
 
 누적 origin은 `date`, `availableHistory`, `policy`, `requestedDate`, `baseline`으로 공개한다. OBV는 첫 거래량, PVT는0, AD는 첫 money-flow-volume을 기준으로 계산한다. count는 표시만 자르며 동일 소스 이력의 겹치는 날짜 값이 유지된다. 공급자 이력 수정은 캐시 버전과 origin 정책의 제약으로 명시한다. 지표 수식·EMA seed·lookback·null/분모0·개별 시그널은 [Python 계산 계약](../tech-shared/3-langgraph-fast/ta20.md)을 따른다.
 
-OpenUI는 `technical_analysis_catalog` Query와 `IndicatorControls($chart_instances,catalog)`, reactive 인스턴스 JSON을 사용한다. 서버는 검증된 결과에서 compact 표시 입력을 만들며 모델이 DSL을 생성한다. 실제 숫자는 모델 없는 Query로 조회한다. 두 TA 그래프는 같은 계산·설정 계약을 공유한다.
+OpenUI는 반응형 인스턴스 JSON과 `technical_analysis_catalog` Query 결과를 `QueryPanel`의 네 번째와 다섯 번째 인자로 전달한다. 지표 요약과 출처는 공용 `Disclosure`, `Table`, `Caption`, `Link`로 표시한다. 서버는 검증된 결과에서 compact 표시 입력을 만들며 모델이 DSL을 생성한다. 실제 숫자는 모델 없는 Query로 조회한다. 두 TA 그래프는 같은 계산·설정 계약을 공유한다.
 
 ## TALIB-AGENT-001: 전체 네이티브 TA-Lib 에이전트
 
@@ -196,7 +196,7 @@ format_response는 async LLM 노드다. 최신 사용자 요청과 구조화한 
 
 ## OPENUI-COMPOSE-001: 공통 카탈로그 기반 생성
 
-TA20은 원시 가격/지표 배열 대신 요청 인자와 요약을 전달하고 FinancialChart의 실제 수치는 기존 Query API가 제공한다. TA-Lib은 현재 결과의 출력당 최대120점, 출력 수에 따른 400점 목표와 JSON 60000자 상한의 context를 전달하며 전체 배열은 state에 보존한다. 카탈로그 예시는 구문·조합 안내이고 고정 레이아웃이 아니다.
+TA20은 원시 가격/지표 배열 대신 요청 인자와 요약을 전달하고 금융 차트의 실제 수치는 기존 Query API가 제공한다. TA-Lib은 현재 결과의 출력당 최대120점, 출력 수에 따른 400점 목표와 JSON 60000자 상한의 context를 전달하며 전체 배열은 state에 보존한다. 카탈로그 예시는 구문·조합 안내이고 고정 레이아웃이 아니다.
 
 모델 출력은 parser로 구조를 검증하며 Canvas 요소 식별자는 추가로 강제한다. 설명의 모든 의미·숫자나 Query 조건의 일치까지 parser가 검증하는 것은 아니다. 모델에 전달한 검증된 데이터와 생성 UI의 의미 일치는 별도 품질 관리 대상이다. 모델 UI 생성에 추가 호출과 지연이 발생한다. 고정 업무 action controls는 이 전환 대상이 아니다.
 

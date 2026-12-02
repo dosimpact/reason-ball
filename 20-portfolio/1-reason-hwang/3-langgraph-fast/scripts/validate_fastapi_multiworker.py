@@ -1182,7 +1182,8 @@ class Checks:
             assert report["status"] == "ready" and report["request"]["count"] == 60
             assert [event["type"] for event in custom][-2:] == ["validating", "ready"]
             assert (
-                "IndicatorControls(" in report["program"]
+                "FinancialChartPlot(" in report["program"]
+                and "IndicatorControls(" not in report["program"]
                 and "Query(" in report["program"]
             )
             validation = await self.clients[3982].post(

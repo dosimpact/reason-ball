@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 
+from .panels.price_evidence import price_provenance
+
 NAME = r"[a-zA-Z_][a-zA-Z0-9_]*"
 _ASSIGNMENT = re.compile(rf"^(\$?{NAME})\s*=(?!=)")
 _STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.DOTALL)
@@ -255,9 +257,9 @@ def company_overview(ticker: str, evidence: dict) -> list[tuple[list[str], list[
                 f"$ticker = {literal(ticker)}",
                 '$period = "120"',
                 'price = Query("technical_analysis_chart",{ticker:$ticker,count:$period,interval:"1d",schema_version:2},{bars:[],status:"loading"})',
-                "marketChart = FinancialChart(price)",
+                "marketChart = FinancialChartPlot(price)",
                 'market = Card([Title("가격·거래량"),marketQuery])',
-                'marketQuery = QueryPanel([marketChart],Action([@Run(price)]),[SymbolSearch($ticker,[],"종목"),Select($period,[{value:"60",label:"약 3개월"},{value:"120",label:"약 6개월"},{value:"200",label:"약 10개월"}],"일봉 조회 기간")])',
+                f'marketQuery = QueryPanel([marketChart,{price_provenance("price")}],Action([@Run(price)]),[SymbolSearch($ticker,[],"종목"),Select($period,[{{value:"60",label:"약 3개월"}},{{value:"120",label:"약 6개월"}},{{value:"200",label:"약 10개월"}}],"일봉 조회 기간")])',
                 f'sources = Card([Title("출처와 범위"),Markdown({literal(scope)})])',
             ],
         ),

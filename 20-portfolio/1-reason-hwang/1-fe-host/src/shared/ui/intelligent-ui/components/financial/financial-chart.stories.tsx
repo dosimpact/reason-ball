@@ -1,5 +1,5 @@
 import { Renderer } from "@openuidev/react-lang";
-import { library } from "../../library";
+import { library, runtimeLibrary } from "../../library";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { FinancialChartView, FinancialChartPlotView, FinancialChartSummaryView, FinancialChartMetadataView, type FinancialSnapshot } from "./financial-chart";
@@ -89,7 +89,7 @@ export const PanelSelectionLimit: Story = { args: { snapshot: v2 }, play: async 
 
 
 export const SharedVisibilityBlocks: Story = {
-  render: () => <Renderer library={library} response={'root = Col([FinancialChartPlot(snapshot, "shared-financial-visibility"), FinancialChartSummary(snapshot, "shared-financial-visibility"), FinancialChartMetadata(snapshot)], 3)\nsnapshot = ' + JSON.stringify(v2)} />,
+  render: () => <Renderer library={runtimeLibrary} response={'root = Col([FinancialChartPlot(snapshot, "shared-financial-visibility"), FinancialChartSummary(snapshot, "shared-financial-visibility"), FinancialChartMetadata(snapshot)], 3)\nsnapshot = ' + JSON.stringify(v2)} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const chart = canvas.getByTestId("financial-chart-canvas");
@@ -100,5 +100,22 @@ export const SharedVisibilityBlocks: Story = {
     await userEvent.click(within(first).getByRole("checkbox"));
     await expect(within(first).getByRole("checkbox")).not.toBeChecked();
     await waitFor(() => expect(chart.querySelector(".tv-lightweight-charts")).toHaveStyle({ height: "820px" }));
+  },
+};
+
+export const StandalonePlotVisibility: Story = {
+  render: () => <Renderer library={library} response={'root = FinancialChartPlot(snapshot)\nsnapshot = ' + JSON.stringify(v2)} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("차트에 표시할 지표"));
+    const first = within(canvas.getByText("가상 패널 1", { selector: "label" })).getByRole("checkbox");
+    const fifth = within(canvas.getByText("가상 패널 5", { selector: "label" })).getByRole("checkbox");
+    await userEvent.click(fifth);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("하위 패널은 최대 4개까지");
+    await expect(fifth).not.toBeChecked();
+    await userEvent.click(first);
+    await userEvent.click(fifth);
+    await expect(first).not.toBeChecked();
+    await expect(fifth).toBeChecked();
   },
 };

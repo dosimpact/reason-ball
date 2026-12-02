@@ -3,14 +3,6 @@ import { blockEvidence, currentCanvasQueryResults } from "./canvas-query-context
 import { createCanvasTools } from "./canvas-tools";
 import { type Snapshot } from "./research-canvas";
 
-vi.mock("@/shared/ui/intelligent-ui", async () => {
-  const [basePath, queryTools] = await Promise.all([
-    import("@/shared/ui/intelligent-ui/base-path"),
-    import("@/shared/ui/intelligent-ui/query-tools"),
-  ]);
-  return { ...basePath, ...queryTools, library: { toJSONSchema: () => ({ functions: {} }) } };
-});
-
 afterEach(() => vi.unstubAllGlobals());
 
 describe("monthly comparison canvas query", () => {

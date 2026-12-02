@@ -85,7 +85,7 @@ from .openui.panels.kospi_mdd import kospi_ranking_panel
 from .openui.panels.market_programs import business_cycle, volume_levels
 from .openui.panels.monthly_comparison_panel import monthly_comparison_panel
 from .openui.panels.observation_panel import observation_catalog, observation_panel
-from .openui.panels.price_evidence import price_evidence_view
+from .openui.panels.price_evidence import price_evidence_view, price_provenance
 from .openui.panels.relationship_panel import relationship_panel
 from .openui.panels.sec_fiscal_views import (
     fiscal_view,
@@ -546,7 +546,7 @@ def _panel_completion(
     display = tokens(program)
     has_table = bool(re.search(r"\b(?:Table|ResearchCanvasData)\s*\(", display))
     has_chart = bool(
-        re.search(r"\b(?:Chart|FinancialChart|FinancialSeriesChart|ResearchCanvasRsi)\s*\(", display)
+        re.search(r"\b(?:Chart|FinancialChart(?:Plot)?|FinancialSeriesChart|ResearchCanvasRsi)\s*\(", display)
     )
     if panel.type == "fred":
         has_table = panel.fred_display != "chart"
@@ -1403,7 +1403,7 @@ def build_turn_execution(
                         lines.append(f"{display} = {_indicator_plot(data_name, indicator)}")
                         notes = [
                             f'{data_name}.error ? Text({data_name}.error) : {display}',
-                            f"FinancialChartMetadata({data_name})",
+                            price_provenance(data_name),
                         ]
                         if indicator.name == "ATR":
                             notes.append(
@@ -1417,9 +1417,9 @@ def build_turn_execution(
                         content = settings
                     else:
                         lines.append(
-                            f"{display} = FinancialChart({data_name})"
+                            f"{display} = FinancialChartPlot({data_name})"
                         )
-                        content = display
+                        content = f"Col([{display},{price_provenance(data_name)}])"
                 elif isinstance(query, SecQuery) and (metric_view := sec_metric_view(request.question, data_name)):
                     if panel.fiscal_view and not sec_fiscal:
                         fiscal_title = f"{ticker} 분기 공시 실적"

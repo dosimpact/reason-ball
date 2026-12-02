@@ -1,6 +1,5 @@
 """API fixture for the real Canvas graph's OpenUI model-input boundary."""
 
-import json
 from contextlib import asynccontextmanager
 
 from fastapi_parity_app import app, validation_lifespan
@@ -12,6 +11,7 @@ from graph.primary_graphs.technical_analysis_canvas_agent.workflow import (
 )
 from graph.subgraph.openui_output.catalog import load_openui_catalog
 from graph.subgraph.openui_output.workflow import validate_program
+from tests.fixtures.openui_composition_model import CompositionModel
 from tests.test_technical_analysis_agent import fixture_fetcher
 
 CAPTURED = []
@@ -26,14 +26,7 @@ class CatalogSpy(FakeMessagesListChatModel):
 
     async def ainvoke(self, messages, config=None, **kwargs):
         CAPTURED.append(messages)
-        context = json.loads(messages[1].content)["presentationContext"]
-        nodes, statements = [], []
-        for index, item in enumerate(context["canvasItems"]):
-            query = f"chart{index}"
-            args = {**context["chartQuery"], "instances": json.dumps(item["instances"])}
-            statements.append(query + ' = Query("technical_analysis_chart", ' + json.dumps(args) + ', ' + json.dumps(context["chartFallback"]) + ')')
-            nodes.append('CanvasItem(' + json.dumps(item["id"]) + ', ' + json.dumps(item["title"]) + ', [FinancialChart(' + query + ')])')
-        return {"program": "root = Col([" + ",".join(nodes) + "], 4)\n" + "\n".join(statements)}
+        return await CompositionModel().ainvoke(messages)
 
 
 @asynccontextmanager
@@ -61,7 +54,12 @@ async def capture_status():
     return {
         "calls": len(prompts),
         "latestCatalogExactPrefix": all(p.startswith(catalog) for p in prompts),
-        "IndicatorControls": all("IndicatorControls(" in p for p in prompts),
+        "financialChartPlot": all("FinancialChartPlot(" in p for p in prompts),
+        "legacyComponentsExcluded": all(
+            name + "(" not in p
+            for p in prompts
+            for name in ("FinancialChart", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls")
+        ),
         "catalogQuery": all("technical_analysis_catalog" in p for p in prompts),
         "serverContextConstraints": all("Follow the server-supplied presentationContext constraints" in p for p in prompts),
         "modelOwnsCompleteProgram": all("complete OpenUI program" in p for p in prompts),
