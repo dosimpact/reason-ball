@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Research Canvas의 지원 데이터와 사용 사례, LangGraph 실행, 인라인 답변, 편집과 저장 흐름을 설명하는 기술 런북">
+  <meta name="description" content="Research Canvas의 사용 사례, LangGraph 상태 스키마와 예시, 인라인 답변, 편집과 저장 흐름을 설명하는 기술 런북">
   <title>Research Canvas 기술 런북</title>
   <style>
     :root {
@@ -46,17 +46,18 @@
     nav.runbook-tabs { position: static; display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; padding: .4rem; }
     .runbook-tabs a { display: block; padding: .4rem .85rem; border-radius: .45rem; font-weight: 680; }
     .runbook-tabs a[aria-current="page"] { background: var(--soft); color: var(--ink); }
-    #use-cases { display: none; }
-    .layout:has(#use-cases:target, #use-cases :target) { grid-template-columns: minmax(0, 1fr); }
-    .layout:has(#use-cases:target, #use-cases :target) > nav,
-    .layout:has(#use-cases:target, #use-cases :target) main > section:not(#use-cases) { display: none; }
-    #use-cases:is(:target, :has(:target)) { display: block; }
-    #overview, #use-cases { scroll-margin-top: 6rem; }
-    #use-cases h3[id] { scroll-margin-top: 1rem; }
-    .use-case-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .75rem; }
-    .use-case-list > div { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); }
+    .runbook-panel { display: none; }
+    .layout:has(.runbook-panel:is(:target, :has(:target))) { grid-template-columns: minmax(0, 1fr); }
+    .layout:has(.runbook-panel:is(:target, :has(:target))) > nav,
+    .layout:has(.runbook-panel:is(:target, :has(:target))) main > section:not(.runbook-panel) { display: none; }
+    .runbook-panel:is(:target, :has(:target)) { display: block; }
+    #overview, .runbook-panel { scroll-margin-top: 6rem; }
+    .runbook-panel h3[id] { scroll-margin-top: 1rem; }
+    .use-case-list { border-top: 1px solid var(--line); }
+    .use-case-list > div { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem; padding: .85rem .25rem; border-bottom: 1px solid var(--line); }
     .use-case-list dt { margin-top: 0; }
-    .use-case-list dd { margin-top: .25rem; }
+    .use-case-list dd, .use-case-list dd > :first-child { margin-top: 0; }
+    .use-case-list dd > :last-child { margin-bottom: 0; }
     .use-case-list blockquote { margin: .35rem 0 .8rem; padding: .45rem .75rem; border-inline-start: 3px solid var(--accent); background: var(--soft); color: var(--ink); }
     dt { font-weight: 700; margin-top: .8rem; }
     dd { margin-inline: 0; color: var(--muted); }
@@ -76,6 +77,7 @@
     @media (max-width: 48rem) {
       .frame { width: min(100% - 2rem, 82rem); }
       .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+      .use-case-list > div { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
       nav { position: static; max-height: none; }
       nav ol { columns: 2 10rem; }
     }
@@ -742,6 +744,7 @@
   <nav class="frame runbook-tabs" aria-label="런북 보기">
     <a href="#overview" aria-current="page">기술 런북</a>
     <a href="#use-cases">사용 사례</a>
+    <a href="#state-schema">스키마 정리</a>
   </nav>
   <div class="frame layout">
     <nav aria-label="런북 목차">
@@ -759,8 +762,8 @@
       </ol>
     </nav>
     <main id="content" tabindex="-1">
-      <section id="use-cases" aria-labelledby="use-cases-title">
-        <h2 id="use-cases-title">Research Canvas 사용 사례</h2>
+      <section class="runbook-panel" id="use-cases" aria-labelledby="use-cases-title">
+        <h2 id="use-cases-title" tabindex="-1">Research Canvas 사용 사례</h2>
         <p>홈에서 자유 질문이나 시작 질문으로 조사하고, 열린 캔버스에서는 오른쪽 ‘분석 대화’로 후속 질문을 보내거나 블록을 바꿀 수 있습니다.</p>
         <p><a href="#use-case-data">지원 데이터</a> · <a href="#use-case-actions">사용 가능한 기능</a></p>
 
@@ -876,6 +879,96 @@
           </div>
         </dl>
         <p class="source-note">한 캔버스는 중첩을 포함해 최대 100개 블록과 256,000자의 OpenUI 프로그램을 지원합니다.</p>
+      </section>
+      <section class="runbook-panel" id="state-schema" aria-labelledby="state-schema-title">
+        <h2 id="state-schema-title" tabindex="-1">스키마 정리</h2>
+        <p><code>research_canvas_agent</code>는 <code>ResearchCanvasInput</code>으로 실행 요청을 받고 <code>ResearchCanvasState</code>에 실행 결과와 스레드 작업본을 기록합니다.</p>
+        <p><a href="#state-schema-definition">Python 타입</a> · <a href="#state-schema-input">실행 입력 예시</a> · <a href="#state-schema-checkpoint">완료 체크포인트 예시</a></p>
+
+        <h3 id="state-schema-definition">Python 타입</h3>
+        <p>두 타입의 <code>total=False</code>는 키를 생략할 수 있다는 뜻입니다. 실행 시에는 질문이 필요합니다. 저장 작업본에서 실행하려면 <code>expectedRevision</code>이 현재 <code>canvasRevision</code>과 같고 <code>turnId</code>가 해당 대화에서 고유해야 합니다.</p>
+        <pre tabindex="0" aria-labelledby="state-schema-definition"><code class="language-python">class ResearchCanvasInput(TypedDict, total=False):
+    workbook: LegacyWorkbook | None
+    supportsExtendedCharts: bool | None
+    question: str | None
+    ticker: str | None
+    program: str | None
+    state: dict | None
+    blocks: list[dict] | None
+    quote: dict | None
+    canvas: list[dict] | None
+    selectedIds: list[str] | None
+    contextMode: str | None
+    history: list[dict] | None
+    expectedRevision: int | None
+    turnId: str | None
+
+
+class ResearchCanvasState(ResearchCanvasInput, total=False):
+    result: dict | None
+    canvasDocument: dict
+    canvasRevision: int
+
+
+graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)</code></pre>
+        <ul>
+          <li><code>canvas</code>는 화면에서 보낸 블록 정보와 조회 근거입니다. 저장 작업본을 실행할 때 그래프는 <code>canvasDocument</code>에서 프로그램·바인딩·대화를 읽고 해당 블록에 맞는 화면 근거를 사용합니다.</li>
+          <li><code>result</code>에는 <code>patches</code>, <code>answer</code>, <code>inlineChatProgram</code>이 들어갑니다. <code>canvasDocument</code>에는 저장 프로그램·블록·대화가, <code>canvasRevision</code>에는 작업본 버전이 들어갑니다.</li>
+        </ul>
+        <p class="source-note"><a href="../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py">그래프 상태·실행 원본</a> · <a href="../../../../1-fe-host/src/_pages/research-canvas/model/research-canvas.ts">Host 작업본 스키마</a></p>
+
+        <h3 id="state-schema-input">실행 입력 예시</h3>
+        <p>작업본 버전 <code>3</code>을 열고 <code>summary</code> 블록을 선택한 뒤 요약 문구를 설명해 달라고 질문하는 예시입니다.</p>
+        <pre tabindex="0" aria-labelledby="state-schema-input"><code class="language-json">{
+  "question": "선택한 요약 문구는 무슨 뜻이야?",
+  "expectedRevision": 3,
+  "turnId": "turn-004",
+  "selectedIds": ["summary"],
+  "contextMode": "auto",
+  "supportsExtendedCharts": true
+}</code></pre>
+
+        <h3 id="state-schema-checkpoint">완료 체크포인트 예시</h3>
+        <p>텍스트로만 답변하므로 <code>patches</code>는 빈 배열이고 <code>inlineChatProgram</code>은 <code>null</code>입니다. 질문과 답변을 <code>canvasDocument.conversation</code>에 추가하고 버전을 <code>4</code>로 올립니다. 아래 JSON에는 주요 채널을 담았습니다.</p>
+        <pre tabindex="0" aria-labelledby="state-schema-checkpoint"><code class="language-json">{
+  "question": "선택한 요약 문구는 무슨 뜻이야?",
+  "result": {
+    "patches": [],
+    "answer": "같은 회계 기준으로 보고된 분기 매출을 비교한다는 뜻입니다.",
+    "inlineChatProgram": null
+  },
+  "canvasDocument": {
+    "id": "draft-001",
+    "threadId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "title": "분기 실적 비교",
+    "ticker": "AAPL",
+    "program": "root = Col([summary])\nsummary = Card([Text($caption)])\n$caption = \"같은 회계 기준으로 비교\"",
+    "state": { "$caption": { "value": "같은 회계 기준으로 비교" } },
+    "blocks": [
+      {
+        "id": "summary",
+        "declaration": "summary",
+        "title": "비교 기준",
+        "layout": { "x": 0, "y": 0, "w": 12, "h": 4 },
+        "pinned": false
+      }
+    ],
+    "conversation": [
+      {
+        "id": "turn-004",
+        "question": "선택한 요약 문구는 무슨 뜻이야?",
+        "status": "complete",
+        "answer": "같은 회계 기준으로 보고된 분기 매출을 비교한다는 뜻입니다.",
+        "selectedBlocks": [{ "id": "summary", "title": "비교 기준" }],
+        "activities": [
+          { "type": "status", "message": "캔버스의 근거를 바탕으로 답변을 작성하고 있습니다." }
+        ]
+      }
+    ]
+  },
+  "canvasRevision": 4
+}</code></pre>
+        <p class="source-note"><a href="../../../stock/research-canvas/INDEX.md#rc-draft-001-스레드별-서버-작업본">스레드별 작업본과 버전 규칙</a></p>
       </section>
       <section id="overview">
         <h2>질문별 빠른 답변</h2>
@@ -2876,18 +2969,17 @@ Python 전체 회귀에서는 818건 통과, 20건 건너뜀, 2건 실패를 확
   </div>
   <script>
     (() => {
-      const tabs = document.querySelector('.runbook-tabs');
-      const [runbook, useCases] = tabs.querySelectorAll('a');
-      const section = document.querySelector('#use-cases');
+      const tabs = document.querySelectorAll('.runbook-tabs a');
       const skip = document.querySelector('.skip');
       function updateCurrentView() {
         const target = document.getElementById(window.location.hash.slice(1));
-        const showUseCases = section.contains(target);
-        const current = showUseCases ? useCases : runbook;
-        const previous = showUseCases ? runbook : useCases;
-        previous.removeAttribute('aria-current');
-        current.setAttribute('aria-current', 'page');
-        skip.setAttribute('href', showUseCases ? '#use-cases-title' : '#content');
+        const panel = target?.closest('.runbook-panel');
+        const current = `#${panel?.id ?? 'overview'}`;
+        for (const tab of tabs) {
+          if (tab.hash === current) tab.setAttribute('aria-current', 'page');
+          else tab.removeAttribute('aria-current');
+        }
+        skip.setAttribute('href', `#${panel?.getAttribute('aria-labelledby') ?? 'content'}`);
       }
       window.addEventListener('hashchange', updateCurrentView);
       updateCurrentView();
