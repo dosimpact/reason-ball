@@ -1,5 +1,6 @@
 import { Brain, ChevronRight, ListTodo, Wrench } from "lucide-react";
 import { useId, useState } from "react";
+import { ConversationText } from "@/shared/ui/agent-conversation";
 import type { CanvasActivity } from "../model/run-activity";
 
 export function ResearchCanvasActivity({ activities, initialStatus, latest = activities.at(-1) }: {
@@ -50,10 +51,9 @@ export function ResearchCanvasActivity({ activities, initialStatus, latest = act
         {steps.map((item, index) => {
           if (item.type === "status") return <li key={`status-${index}`}>{item.message}</li>;
           if (item.type === "reasoning_summary") return <li className="research-canvas-activity-item" key={`reasoning-summary-${item.id}`}>
-            <Brain size={14} aria-hidden="true" />
+            <Brain size={14} role="img" aria-label="추론 요약" />
             <div className="research-canvas-reasoning-summary">
-              <span>추론 요약</span>
-              <p className="research-canvas-reasoning-summary-text">{item.summary}</p>
+              <ConversationText text={item.summary} />
             </div>
           </li>;
           return <li className="research-canvas-activity-item" key={`tool-${item.id}`}>

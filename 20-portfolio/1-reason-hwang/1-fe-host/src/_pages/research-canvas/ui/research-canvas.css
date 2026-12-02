@@ -286,4 +286,7 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-activity-item-status[data-status="error"] { color: var(--destructive); }
 
 .research-canvas-reasoning-summary { min-width: 0; }
-.research-canvas-reasoning-summary-text { margin-block-start: 4px; white-space: pre-wrap; }
+.research-canvas-reasoning-summary :is(.iui-markdown, .iui-md-h, .iui-code, .iui-code-block, .iui-table, th) {
+  font-size: inherit;
+  line-height: inherit;
+}

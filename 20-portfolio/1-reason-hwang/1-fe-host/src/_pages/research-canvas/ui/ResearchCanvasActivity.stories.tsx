@@ -11,7 +11,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const reasoningSummary = "공시의 비교 기간을 확인했습니다.\n**비교할 지표**를 정리했습니다.";
+const reasoningSummary = "### 공시 비교\n\n**비교할 지표**를 정리했습니다.";
 
 export const Running: Story = {
   args: {
@@ -43,14 +43,19 @@ export const Running: Story = {
     const trace = within(canvas.getByRole("list", { name: "실행 단계" }));
     await expect(trace.getByText("실행 중", { exact: true })).toBeVisible();
     await expect(trace.getByText("SEC 공시 조회").closest("li")?.querySelector(".lucide-wrench[aria-hidden='true']")).toBeVisible();
-    await expect(trace.getByText("요청을 해석하고 있습니다.").querySelector("svg")).toBeNull();
-    const reasoning = trace.getByText("추론 요약", { exact: true });
-    await expect(reasoning.closest("li")?.querySelector(".lucide-brain[aria-hidden='true']")).toBeVisible();
-    const summaryText = trace.getByText(/공시의 비교 기간을 확인했습니다/);
+    const status = trace.getByText("요청을 해석하고 있습니다.");
+    await expect(status.querySelector("svg")).toBeNull();
+    const heading = trace.getByRole("heading", { name: "공시 비교" });
+    const reasoning = trace.getByRole("img", { name: "추론 요약" });
+    await expect(reasoning.parentElement).toBe(heading.closest("li"));
+    await expect(reasoning).toBeVisible();
+    const summaryText = trace.getByText("비교할 지표", { exact: true });
     await expect(summaryText).toBeVisible();
-    await expect(summaryText).toHaveTextContent(reasoningSummary, { normalizeWhitespace: false });
-    await expect(summaryText).toHaveStyle({ whiteSpace: "pre-wrap" });
-    await expect(trace.queryByRole("button", { name: "추론 요약" })).toBeNull();
+    await expect(summaryText.tagName).toBe("STRONG");
+    const fontSize = getComputedStyle(status).fontSize;
+    await expect(heading).toHaveStyle({ fontSize });
+    await expect(summaryText).toHaveStyle({ fontSize });
+    await expect(trace.queryByText("추론 요약", { exact: true })).toBeNull();
     await userEvent.click(toggle);
     await expect(canvas.getByRole("button", { name: "SEC 공시 조회 · 실행 중" })).toHaveAttribute("aria-expanded", "false");
     await expect(toggle.querySelector(".lucide-wrench")).toBeVisible();

@@ -165,7 +165,7 @@ test("a topic example submits a research question through the standard graph", a
   expect(request.input).not.toHaveProperty("workbook");
   expect(request.input).toMatchObject({ expectedRevision: 1, turnId: expect.any(String) });
   await expect(page.getByRole("log")).toContainText(request.input.question);
-  await expect(page.getByText("추론 요약", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "추론 요약" })).toHaveCount(0);
 });
 
 test("opening restored run activity shows reasoning summaries without a second toggle", async ({ page }) => {
@@ -183,9 +183,8 @@ test("opening restored run activity shows reasoning summaries without a second t
   await expect(chat.getByText(reasoningSummary, { exact: true })).toBeHidden();
   await toggle.press("Enter");
   const steps = chat.getByRole("list", { name: "실행 단계" });
-  const summaryRows = steps.getByRole("listitem").filter({ has: page.getByText("추론 요약", { exact: true }) });
-  await expect(summaryRows.locator(".lucide-brain")).toHaveCount(2);
-  await expect(steps.getByRole("button", { name: "추론 요약" })).toHaveCount(0);
+  await expect(steps.getByRole("img", { name: "추론 요약" })).toHaveCount(2);
+  await expect(steps.getByText("추론 요약", { exact: true })).toHaveCount(0);
   await expect(steps.getByText(reasoningSummary, { exact: true })).toBeVisible();
   await expect(steps.getByText(followUpSummary, { exact: true })).toBeVisible();
   await expect(chat.getByText("공시 표 두 개를 준비했습니다.")).toBeVisible();
@@ -348,10 +347,10 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   const steps = firstTurn.getByRole("list", { name: "실행 단계" });
   await expect(steps.locator(":scope > li")).toHaveText([
     "공시를 확인했습니다.",
-    /^추론 요약/,
+    reasoningSummary,
     "SEC 공시 조회 완료",
     "가격 조회 실패",
-    /^추론 요약/,
+    followUpSummary,
   ]);
 });
 
