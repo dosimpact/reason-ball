@@ -3,12 +3,15 @@ import { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasProgram
 import { canvasActivityEvent } from "./run-activity";
 export { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasQuery };
 
+export const canvasReasoningSummary = z.string().refine(summary => Array.from(summary).length <= 12_000);
+
 const researchCanvasTurn = z.preprocess(value => {
   if (!value || typeof value !== "object") return value;
   const { answerProgram, answerState, ...turn } = value as Record<string, unknown>;
   return { inlineChatProgram: answerProgram, inlineChatState: answerState, ...turn };
 }, z.object({
   id: z.string().optional(), question: z.string(), answer: z.string().optional(),
+  reasoningSummary: canvasReasoningSummary.optional(),
   inlineChatProgram: researchCanvasProgram.optional(), inlineChatState: z.record(z.string(), z.unknown()).optional(),
   selectedBlocks: z.array(z.object({ id: z.string(), title: z.string() })).max(8).optional(),
   status: z.enum(["pending", "complete", "failed", "cancelled"]).optional(),

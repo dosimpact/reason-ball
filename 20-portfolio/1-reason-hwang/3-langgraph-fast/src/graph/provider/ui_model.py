@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from graph.provider.chat_model import ChatModelSettings
+from graph.provider.reasoning_summary import active_reasoning_summary_collector
 
 
 class OAuthResponsesChatOpenAI(ChatOpenAI):
@@ -39,9 +41,24 @@ class ModelSettings:
         return cls(settings.provider, settings.model, settings.base_url, settings.api_key)
 
     def build(self) -> ChatOpenAI:
-        model_class = OAuthResponsesChatOpenAI if self.provider == "oauth-proxy" else ChatOpenAI
-        return model_class(
-            model=self.model, base_url=self.base_url, api_key=SecretStr(self.api_key),
-            use_responses_api=self.provider == "oauth-proxy",
-            streaming=True, disable_streaming=False, timeout=120, max_retries=1,
+        oauth_proxy = self.provider == "oauth-proxy"
+        model_class = OAuthResponsesChatOpenAI if oauth_proxy else ChatOpenAI
+        collector = active_reasoning_summary_collector()
+        direct_reasoning_model = (
+            re.match(r"^(?:gpt-[56](?:[.\-]|$)|o[134](?:-|$))", self.model)
+            and not re.search(r"-(?:chat|audio|image|search|realtime|preview)(?:-|$)", self.model)
+            and not self.model.startswith("o1-mini")
         )
+        summary_enabled = collector is not None and bool(oauth_proxy or direct_reasoning_model)
+        reasoning = {"summary": "auto"} if summary_enabled else None
+        if reasoning is not None and oauth_proxy and re.match(r"^gpt-6(?:[.\-]|$)", self.model):
+            reasoning["effort"] = "medium"
+        model = model_class(
+            model=self.model, base_url=self.base_url, api_key=SecretStr(self.api_key),
+            use_responses_api=oauth_proxy or summary_enabled,
+            streaming=True, disable_streaming=False, timeout=120, max_retries=1,
+            reasoning=reasoning,
+        )
+        if summary_enabled and collector is not None:
+            collector.observe(model.root_async_client)
+        return model

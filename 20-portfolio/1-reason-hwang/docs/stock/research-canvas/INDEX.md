@@ -30,6 +30,10 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 실행 활동에서 할 일 항목과 완료 개수에는 체크리스트 아이콘을, 도구 호출 항목에는 렌치 아이콘을 표시한다. 실행 중 목록을 접었을 때 최신 활동이 도구 호출이면 요약에도 렌치 아이콘을 표시한다.
 
+**RC-REASONING-001 · 수정사항 33.** 분석 대화의 각 턴은 제공자가 보낸 요약이 있을 때 접을 수 있는 **추론 요약**을 표시한다. 실행 중에는 SSE `reasoning_summary`로 최신 요약을 갱신한다. 성공한 대화 턴에는 `reasoningSummary`를 저장해 새로고침 후에도 확인할 수 있다. 모델에 전달하는 다음 질문의 대화 기록에는 이전 요약을 포함하지 않는다. 정형 조회만 실행하거나 모델에서 요약을 받지 못한 턴에는 항목을 숨긴다.
+
+OpenAI Responses에 `reasoning.summary=auto`를 요청한다. OAuth 프록시의 GPT-6 계열 캔버스 요청에는 `effort=medium`을 사용한다. 요약의 `summary_text`만 전달하고 완료 응답의 요약으로 스트리밍 조각을 확정한다. 공급자가 요약 옵션을 명시적으로 거절하면 옵션을 빼고 한 번 재시도한다. [OpenAI의 추론 요약](https://developers.openai.com/ko-KR/api/docs/guides/reasoning?api-mode=responses#reasoning-summaries)
+
 채팅이 맨 아래에 있으면 새 메시지와 실행 활동을 자동으로 따라간다. 위로 스크롤해 이전 메시지를 읽는 동안에는 현재 위치를 유지하고, 다시 맨 아래로 내려오면 자동으로 따라간다.
 
 ### 단일 프로그램과 편집 경계
@@ -111,6 +115,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`RC-REASONING-001`의 Python 회귀 240건과 Host Chromium 회귀 7건이 통과했다. 격리된 FastAPI에서 [Bruno 요약 시나리오](../../../3-langgraph-fast/bruno-api-tests/39-research-canvas-reasoning-summary)는 단계별 요약, 완료 이벤트에만 포함된 요약, 요약 없는 턴과 저장 결과를 확인했다. Playwright MCP에서 실행 중 펼침, 새로고침 후 키보드 복원, 모바일 390px, 요약 미제공 턴과 비요약 이벤트 제외를 확인했다. 실제 OAuth GPT-6.1 Terra에서 Responses가 보낸 SSE 요약과 성공한 턴의 저장 요약이 일치했다. 검증 스레드, Chromium, MCP 탭, Host와 두 FastAPI를 정리하고 33061–33063 포트가 해제된 것을 확인했다.
 
 `RC-DIAGNOSTICS-001`은 전용 메모리 FastAPI와 Host에서 Bruno 도구 루프 4건을 통과했다. 범위를 벗어난 복합 편집의 두 번째 작업이 거절될 때 로그의 실행·스레드·도구 호출 ID, `stage=check_block_scope`와 작업 순번을 확인했다. Python 리서치 캔버스·작업본 API 회귀 203건이 재실행에서 통과했다. 전체·하위 호출 시간 초과와 반복 도구 호출의 실행 한도를 검증했다. 첫 실행에서 SEC 매출 테스트 한 건이 임의로 생성한 패널 ID의 숫자를 매출 값으로 잘못 판정했다. 전용 서버를 종료하고 포트 32995·32996의 해제를 확인했다.
 

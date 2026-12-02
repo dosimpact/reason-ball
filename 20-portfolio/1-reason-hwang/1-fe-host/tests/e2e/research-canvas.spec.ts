@@ -4,6 +4,7 @@ import type { CanvasPatch } from "../../src/_pages/research-canvas/api/research-
 
 const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const question = "AAPL 분기 매출을 비교해 줘";
+const reasoningSummary = "비교할 분기와 공시 출처를 확인했습니다.";
 const previousQuestion = "NVDA 최근 3개월 주가와 RSI를 보여줘";
 const previousAnswer = "NVDA의 최근 3개월 주가와 14일 RSI를 표시합니다.";
 const followUp = "이 Canvas의 두 블록은 어떤 데이터를 보여줘?";
@@ -97,8 +98,9 @@ async function installFixture(page: Page, { pauseFirstRun = false } = {}) {
         'sourceNote = Card([Title("참고 자료"), Text("완료 봉 기준")])',
       ].join("\n") : undefined;
       const patches = editing || request.input.question === question ? [patch] : [];
+      const summary = request.input.question === question ? reasoningSummary : undefined;
       draft.commit(threadId, request.input, answer, {
-        patches, inlineChatProgram, activities: request.input.question === question ? [
+        patches, inlineChatProgram, reasoningSummary: summary, activities: request.input.question === question ? [
           { type: "status", message: "공시를 확인했습니다." },
           { type: "tool", id: "sec", name: "SEC 공시 조회", status: "success" },
           { type: "tool", id: "price", name: "가격 조회", status: "error" },
@@ -107,6 +109,7 @@ async function installFixture(page: Page, { pauseFirstRun = false } = {}) {
       const events: [string, unknown][] = [
         ["metadata", { run_id: `research-canvas-fixture-${runs.length}` }],
         ["custom", { type: "status", message: "공시를 확인했습니다." }],
+        ...(summary ? [["custom", { type: "reasoning_summary", summary }] as [string, unknown]] : []),
         ...(request.input.question === question ? [
           ["custom", { type: "status", message: "공시 조회 중", activity: { id: "sec", name: "SEC 공시 조회", status: "running" } }],
           ["custom", { type: "status", message: "공시 조회 완료", activity: { id: "sec", name: "SEC 공시 조회", status: "success" } }],
@@ -158,6 +161,25 @@ test("a topic example submits a research question through the standard graph", a
   expect(request.input).not.toHaveProperty("workbook");
   expect(request.input).toMatchObject({ expectedRevision: 1, turnId: expect.any(String) });
   await expect(page.getByRole("log")).toContainText(request.input.question);
+  await expect(page.getByText("추론 요약", { exact: true })).toHaveCount(0);
+});
+
+test("a restored research canvas turn exposes its reasoning summary separately from its answer", async ({ page }) => {
+  const fixture = await installFixture(page);
+  await page.goto("/research-canvas");
+  const chat = page.getByRole("log", { name: "질문 및 답변" });
+  await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).fill(question);
+  await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
+  await expect(chat.getByText("공시 표 두 개를 준비했습니다.")).toBeVisible();
+  expect(fixture.drafts.get(threadId)?.document.conversation[0]?.reasoningSummary).toBe(reasoningSummary);
+  await page.reload();
+  const toggle = chat.getByText("추론 요약", { exact: true });
+  const summary = chat.getByText(reasoningSummary, { exact: true });
+  await expect(toggle).toBeVisible();
+  await expect(summary).toBeHidden();
+  await toggle.press("Enter");
+  await expect(summary).toBeVisible();
+  await expect(chat.getByText("공시 표 두 개를 준비했습니다.")).toBeVisible();
 });
 
 test("Enter sends the question and the canvas lock notice waits for blocks", async ({ page }) => {

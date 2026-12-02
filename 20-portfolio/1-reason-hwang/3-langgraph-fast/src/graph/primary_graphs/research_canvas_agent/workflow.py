@@ -43,6 +43,7 @@ from graph.identifiers import (
     RESEARCH_CANVAS_PREPARE_NODE,
 )
 from graph.primary_graphs.technical_analysis_agent.tools import load_prices
+from graph.provider.reasoning_summary import capture_reasoning_summaries
 from graph.provider.ui_model import ModelSettings
 from graph.subgraph.price_agent.tools.yahoo_finance import (
     PriceProviderError,
@@ -2597,6 +2598,13 @@ def build_research_canvas_agent(
         activities = []
         tool_positions = {}
         todo_position = None
+        reasoning_summary = ""
+
+        def publish_reasoning_summary(summary: str) -> None:
+            nonlocal reasoning_summary
+            if summary.strip() and summary != reasoning_summary:
+                reasoning_summary = summary
+                stream({"type": "reasoning_summary", "summary": summary})
 
         def writer(event: dict) -> None:
             nonlocal todo_position
@@ -2650,10 +2658,11 @@ def build_research_canvas_agent(
                 if not connected and document is not None and request.contextMode != "answer" and not request.quote
                 else None
             )
-            if connected:
-                update, staged = await run_connected_canvas(state, request, document, writer)
-            else:
-                update = _turn_result([], layout.answer) if layout else await execute(request, writer)
+            with capture_reasoning_summaries(publish_reasoning_summary):
+                if connected:
+                    update, staged = await run_connected_canvas(state, request, document, writer)
+                else:
+                    update = _turn_result([], layout.answer) if layout else await execute(request, writer)
             if staged is not None and revision is not None:
                 result = update["result"]
                 assert result is not None
@@ -2671,6 +2680,8 @@ def build_research_canvas_agent(
                 }
                 if result["inlineChatProgram"]:
                     turn["inlineChatProgram"] = result["inlineChatProgram"]
+                if reasoning_summary:
+                    turn["reasoningSummary"] = reasoning_summary
                 operation = {"operation": layout.operation} if layout and layout.operation else {}
                 stage = "commit_draft"
                 committed = await commit_draft_turn(

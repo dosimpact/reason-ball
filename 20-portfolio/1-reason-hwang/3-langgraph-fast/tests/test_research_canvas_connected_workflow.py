@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from dataclasses import replace
 
 import pytest
@@ -75,3 +76,83 @@ async def test_connected_agent_commits_only_a_completed_edit_batch(monkeypatch, 
         assert commits == [candidate if outcome == "complete" else document]
         if outcome == "split":
             assert "적용하지 못했습니다" in output["canvasDocument"]["conversation"][0]["answer"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("completed", [True, False])
+async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(monkeypatch, completed):
+    document = {
+        "id": "draft", "title": "원유 시장", "ticker": "", "program": 'root = Col([Text("시장 개요")])',
+        "blocks": [],
+        "conversation": [{
+            "id": "previous", "question": "이전 질문", "answer": "이전 답변",
+            "reasoningSummary": "이전 추론 요약",
+        }],
+    }
+    publish = None
+    first = "분석에 필요한 자료를 확인합니다."
+    final = f"{first}\n가격과 관측월을 비교합니다."
+
+    @contextmanager
+    def capture(on_summary):
+        nonlocal publish
+        publish = on_summary
+        try:
+            yield
+        finally:
+            publish = None
+
+    async def orchestrate(*args, canvas, **kwargs):
+        assert publish is not None
+        assert canvas["history"] == [
+            {"role": "user", "text": "이전 질문"},
+            {"role": "assistant", "text": "이전 답변"},
+        ]
+        publish(" ")
+        publish(first)
+        publish(first)
+        publish(final)
+        return ResearchResult("관측값을 확인했습니다.", {}, completed=completed)
+
+    async def commit(source, patches, selected_ids, turn):
+        assert publish is None
+        return {**source, "conversation": [*source["conversation"], turn]}
+
+    monkeypatch.setattr(workflow, "capture_reasoning_summaries", capture)
+    monkeypatch.setattr(workflow, "commit_draft_turn", commit)
+    graph = workflow.build_research_canvas_agent(
+        model=object(), canvas_agent=orchestrate,
+    ).builder.compile(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "reasoning-summary"}}
+    await graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 1},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    payload = {
+        "question": "자료를 분석해 주세요.", "contextMode": "auto",
+        "expectedRevision": 1, "turnId": "reasoning-summary-turn",
+    }
+    events = []
+
+    async def stream():
+        async for event in graph.astream(payload, config, stream_mode="custom"):
+            events.append(event)
+
+    if completed:
+        await stream()
+        assert events[-1] == {"type": "done"}
+    else:
+        with pytest.raises(ValueError, match="마치지 못했습니다"):
+            await stream()
+        assert not any(event["type"] == "done" for event in events)
+    assert [event["summary"] for event in events if event["type"] == "reasoning_summary"] == [first, final]
+    saved = (await graph.aget_state(config)).values
+    if completed:
+        conversation = saved["canvasDocument"]["conversation"]
+        assert saved["canvasRevision"] == 2
+        assert conversation[0] == document["conversation"][0]
+        assert conversation[1]["reasoningSummary"] == final
+        assert conversation[1]["answer"] == "관측값을 확인했습니다."
+    else:
+        assert saved["canvasRevision"] == 1
+        assert saved["canvasDocument"] == document
