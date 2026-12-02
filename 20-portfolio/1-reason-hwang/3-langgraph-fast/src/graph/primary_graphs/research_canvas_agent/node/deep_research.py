@@ -23,6 +23,7 @@ from pydantic import Field
 from domains.research_canvas.data import FRED_CATALOG, ResearchCanvasDataError
 
 from ..diagnostics import log_failure, tool_call_id
+from ..prompts.compose import PromptSelection, compose_prompt, select_prompt_profiles
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 
@@ -57,6 +58,7 @@ _TOOL_ACTIVITY = {
     "list_fred_series": "FRED 시계열 목록",
     "read_fred_series": "FRED 시계열 조회",
     "read_company_filings": "기업 공시 조회",
+    "read_filing_report": "기업 공시 원문 확인",
     "read_market_closes": "시장 종가 조회",
     "edit_canvas": "캔버스 편집",
 }
@@ -318,6 +320,7 @@ class _ResearchTools:
             or evidence.get("status") != "ready"
             or not (
                 evidence.get("rows")
+                or (name == "read_filing_report" and evidence.get("filing"))
                 or (name == "calculate_monthly_index_changes" and evidence.get("changes"))
             )
         ):
@@ -398,10 +401,12 @@ async def research_brief(
     canvas: dict | None = None,
     stage_canvas_edit: Callable[[list[dict], dict[str, dict]], Awaitable[dict]] | None = None,
     writer: Callable[[dict], None] | None = None,
+    prompt_selection: PromptSelection | None = None,
 ) -> ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
     from ..schemas import FredQuery, PriceQuery, SecQuery
     from ..tools.research.conditional_returns import compare_conditional_monthly_returns
+    from ..tools.research.filing_evidence import read_filing_evidence
     from ..tools.research.liquidity_comparison import compare_liquidity_stocks
     from ..tools.research.monthly_comparison import (
         calculate_monthly_index_changes,
@@ -483,6 +488,21 @@ async def research_brief(
         return {"ticker": ticker, **await observe(SecQuery(ticker=ticker))}
 
     @tool
+    async def read_filing_report(
+        ticker: _Symbol,
+        form: Literal["10-Q", "10-K", "8-K", "10-Q/A", "10-K/A", "8-K/A"] = "10-Q",
+        report_date: str = "",
+        year: Annotated[int | None, Field(ge=1994, le=2100)] = None,
+        quarter: Annotated[int | None, Field(ge=1, le=4)] = None,
+    ) -> dict:
+        """Verify the original SEC filing and read consolidated comparisons and material passages.
+
+        Use the requested form and fiscal year/quarter, or report_date for the exact period end.
+        Omit period filters only for the latest filing of that form.
+        """
+        return await read_filing_evidence(ticker.upper(), form, report_date, year, quarter)
+
+    @tool
     async def read_market_closes(
         ticker: _Symbol,
         interval: Literal["1d", "1wk"] = "1d",
@@ -510,6 +530,9 @@ async def research_brief(
         read_market_closes,
         *specialist_tools,
     ]
+    selection = prompt_selection or select_prompt_profiles(question)
+    if "filings" in (selection.primary, *selection.supporting):
+        research_tools.append(read_filing_report)
     evidence_names = {item.name for item in research_tools}
     connected = canvas is not None
     recorded_names = evidence_names if connected else {item.name for item in specialist_tools}
@@ -538,7 +561,8 @@ async def research_brief(
     deadline = asyncio.timeout(_RESEARCH_TIMEOUT_SECONDS)
     try:
         async with deadline:
-            prompt = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
+            base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
+            prompt = compose_prompt(base, phase="research", selection=selection)
             final = await _run_research(model, tools, guard, prompt, context)
     except (TimeoutError, GraphRecursionError) as error:
         if isinstance(error, _ResearchModelTurnLimit):

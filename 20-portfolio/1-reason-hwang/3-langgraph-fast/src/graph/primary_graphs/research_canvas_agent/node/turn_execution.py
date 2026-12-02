@@ -38,6 +38,7 @@ from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for
 
 from ..diagnostics import log_failure
 from ..draft_document import stage_draft_edits
+from ..prompts.compose import select_prompt_profiles
 from ..prompts.turn import ANSWER_PROMPT, EDIT_PROMPT, SYNTHESIS_PROMPT
 from ..schemas import (
     BLOCK_LIMIT_MESSAGE,
@@ -73,6 +74,11 @@ from .openui.answer_evidence import (
 )
 from .openui.panels.checklist_panel import monthly_checklist
 from .openui.panels.commodity_programs import commodity_completion, commodity_prices
+from .openui.panels.filing_report import (
+    filing_report_blocks,
+    select_filing_evidence,
+    write_filing_brief,
+)
 from .openui.panels.index_change_panel import index_change_panel
 from .openui.panels.industry_programs import oil_industry_overview, tiger_cub_overview
 from .openui.panels.kospi_mdd import kospi_ranking_panel
@@ -612,7 +618,7 @@ def build_turn_execution(
 
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
-        connected_model=None, cached_reader=None,
+        connected_model=None, cached_reader=None, original_question=None,
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -979,6 +985,31 @@ def build_turn_execution(
             return complete(await answer_from_canvas([request.quote.id]))
 
         normalized["newCanvas"] = new_canvas
+        user_question = original_question or request.question
+        prompt_selection = select_prompt_profiles(user_question)
+
+        if (
+            prepared_edit == "create"
+            and new_canvas
+            and (prompt_selection.primary, prompt_selection.scope) == ("filings", "broad")
+            and (payload := select_filing_evidence(user_question, observed or {}))
+        ):
+            status("공시 원문과 비교 지표를 바탕으로 캔버스를 작성하고 있습니다.")
+            try:
+                interpretation = await write_filing_brief(active_model, user_question, payload, prompt_selection)
+            except Exception as error:  # noqa: BLE001
+                log_failure("filing_interpretation_failed", error_type=type(error).__name__)
+                interpretation = None
+            names, lines, blocks = [], [], []
+            filing = payload["filing"]
+            for title, contents in filing_report_blocks(payload, interpretation, user_question):
+                name = f"filing_{uuid4().hex[:10]}"
+                names.append(name)
+                lines.append(f"{name} = Card([Title({_literal(title)}),{contents}])")
+                blocks.append({"statement": name, "title": title, "asOf": filing["reportDate"],
+                               "source": "SEC EDGAR", "sourceUrl": filing["sourceUrl"]})
+            emit_patch(await stage(current, names, lines), blocks=blocks)
+            return complete(interpretation.lead if interpretation else "공시 원문과 확인된 비교 지표를 정리했습니다.")
 
         brief = ""
         observations = {}
@@ -997,7 +1028,7 @@ def build_turn_execution(
         elif prepared_edit:
             observations = observed or {}
             normalized["availableObservations"] = observation_catalog(observations)
-            plan = await _plan_turn(active_model, normalized, observations)
+            plan = await _plan_turn(active_model, normalized, observations, selection=prompt_selection)
             plan.edit_selected = plan.explain_canvas = False
             plan.inline = prepared_edit == "inline"
             plan.add_to_canvas = not plan.inline
@@ -1035,7 +1066,7 @@ def build_turn_execution(
                 normalized["researchBrief"] = brief
                 normalized["consultedQueries"] = [query.model_dump(exclude_none=True)
                                                    for query in consulted]
-            plan = await _plan_turn(active_model, normalized, observations)
+            plan = await _plan_turn(active_model, normalized, observations, selection=prompt_selection)
             fresh_requested = fresh_observations_requested(request.question)
             selected_edit = plan.edit_selected and bool(request.reference_ids)
             if current and (plan.research_followup or fresh_requested) and not selected_edit:
@@ -1062,7 +1093,7 @@ def build_turn_execution(
                 if verified_refresh and not plan.add_to_canvas:
                     return complete(verified_refresh)
                 try:
-                    plan = await _plan_turn(active_model, normalized, observations)
+                    plan = await _plan_turn(active_model, normalized, observations, selection=prompt_selection)
                 except (OutputParserException, ValidationError):
                     if verified_refresh or (fresh_requested and observations and followup_brief):
                         return complete(verified_refresh or followup_brief)
@@ -1686,7 +1717,7 @@ def build_turn_execution(
                             output = (await execute(
                                 generated, lambda event: writer(event) if event["type"] == "status" else None,
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
-                                connected_model=active_model, cached_reader=lookup,
+                                connected_model=active_model, cached_reader=lookup, original_question=request.question,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:

@@ -6,11 +6,13 @@
 
 registry는 실제 input/output/state/config schema를 제공하고 graph ID별 안정적 UUID의 기본 assistant를 `if_exists=do_nothing`으로 등록한다. 저장 assistant UUID와 graph ID 양쪽을 실행 시 해석한다. assistant config/context에 요청 값을 합치고, `configurable.thread_id`와 run/graph metadata는 서버가 설정한다. 한 thread는 하나의 graph에 연결하며 다른 graph 실행은409다.
 
-### 리서치 캔버스 조사 프롬프트
+### 리서치 캔버스 프롬프트 조합
 
-`research_canvas_agent/prompts/`의 `research.md`는 기본 조사 지침, `connected-canvas.md`는 연결된 캔버스 지침, `research-todos.md`는 할 일 관리 지침을 담는다. `prompts/research.py`는 모듈을 가져올 때 이 파일들을 자신의 위치 기준으로 찾고, 공용 `graph.shared.prompt_loader.read_prompt`로 UTF-8 텍스트를 읽는다. 로더는 파일 끝의 줄바꿈 한 개만 제거한다. 문구 변경은 그래프 프로세스를 재시작하면 반영된다. [조사 프롬프트 디렉터리](../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts) · [리서치 캔버스 에이전트 구조](../../research-canvas/INDEX.md#에이전트-그래프)
+`research_canvas_agent/prompts/`의 `research.md`, `connected-canvas.md`, `research-todos.md`는 각각 기본 조사, 연결된 작업본, 할 일 지침을 담는다. `compose.py`는 원래 질문을 분류하고 `profiles/`에서 조사 또는 화면 계획에 해당하는 주 프로필과 보조 프로필을 공통 지침에 붙인다. 새 주제를 추가하려면 프로필 선택 기준과 두 단계의 Markdown 지침을 함께 정의한다. SEC 원문 도구는 공시가 주 프로필 또는 보조 프로필인 조사에 제공된다. [프롬프트 디렉터리](../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts) · [리서치 캔버스 주제별 동작](../../research-canvas/INDEX.md#주제별-캔버스)
 
-워크스페이스 소스와 배포 wheel에서 각각 다른 작업 디렉터리를 기준으로 모듈을 가져와 세 문자열이 추출 전과 바이트 단위로 일치함을 확인했다. `3-langgraph-fast`에서 `pnpm test -q tests/test_research_canvas_*.py tests/server/test_research_canvas_*.py`로 리서치 캔버스 회귀 216건이 통과했다.
+프롬프트는 모듈을 가져올 때 `graph.shared.prompt_loader.read_prompt`로 UTF-8 원문을 읽는다. 로더는 끝의 줄바꿈 한 개만 제거한다. Markdown 변경은 그래프 프로세스를 새로 시작할 때 반영된다. 원문 조회에는 BFF에 저장한 SEC 문서를 사용하며, FastAPI에 SEC 연락처를 포함한 `SEC_USER_AGENT`가 설정된 환경은 공개 제출 기록과 원문도 조회할 수 있다.
+
+배포 wheel에 단계별 Markdown 6개와 공시 해설 Markdown이 포함됨을 확인했다. `3-langgraph-fast`에서 `pnpm test -q tests/test_research_canvas_*.py tests/server/test_research_canvas_*.py`로 리서치 캔버스 회귀 219건이 통과했다. [실제 모델·브라우저 검증](../../research-canvas/INDEX.md#검증)
 
 ## LG-OSS-002: Task와 streaming
 

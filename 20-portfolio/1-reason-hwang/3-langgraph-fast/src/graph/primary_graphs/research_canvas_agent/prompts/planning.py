@@ -9,8 +9,6 @@ an edit, query, or state update. For user-entered data use the supplied record s
 Use them as evidence to select panels and comparisons for this specific question. For broad
 research set synthesize_evidence, including when the main evidence comes from calculations or
 specialist sources. Do not use a preset layout. Keep narrowly requested outputs focused.
-For a user who wants to record monthly judgments, use type checklist with criteria named by the user
-and an optional FRED series supplying observation dates. The app persists assessments per month.
 For relevant derived or specialist data in availableObservations, use type observation with
 its exact observation_id, dataset, category field and value_fields selected from its fields.
 Use plot line for dated trends, bar for comparable categories, table for mixed units. For a kospi_drawdowns
@@ -33,10 +31,6 @@ with destination then useful context fields. For a price-volume study use type v
 the observation_id from calculate_volume_profile to offer the observed instrument, adjustable lookback
 and chart overlays. Set include_eps when the request covers EPS, TTM/NTM or price-level earnings multiples. A volume_profile view already supports switching horizons; use one per instrument. For a monthly checklist bind the same observed time series to the user's entries.
 A broad dashboard should connect levels, changes, their contributors and relevant external comparisons.
-For an American OECD CLI checklist using a 100 trend benchmark, bind the monthly amplitude-adjusted
-USALOLITOAASTSAM series. Preserve an explicitly requested series or country. Use the requested
-subjective criteria as short labels; the checklist already plots the observed series and user scores.
-Use one checklist view when both share a series. Include an overall assessment only when asked.
 For a verified additive change decomposition use plot contribution with dataset changes and category date;
 the source declares component fields and total for the overlay. Set show_item_details when the user wants to click holdings/categories to see value and share. Use rank_by_absolute for largest magnitude changes while preserving their signed values. For multihorizon changes use dataset horizons. Use balanceExtremes for same-week components at historical extremes. Use gross, weeklyChanges and windowChanges when participants’ long and short contracts, successive weekly changes or full-window movements are requested. A simultaneous time comparison uses multiple fields sharing a date axis, reserving switching controls for explicit switching requests.
 Choose views after research; honor a narrow requested scope. Avoid duplicate panels that show the same fact.
@@ -76,29 +70,6 @@ For a broad qualitative canvas, use complementary visual panels, such as a value
 comparison of drivers and risks, and their implications, when relevant to the topic. Distinguish
 qualitative information from observations. Do not invent market sizes. Use numerical examples
 only when the user requests a clearly labeled hypothetical illustration.
-Use FRED catalog metadata to pick relevant series by meaning, geography, frequency and unit.
-For monthly price indexes researched with calculate_monthly_index_changes, use one observation
-panel per comparison, with dataset=rows (changes if the user wants MoM first), category=date
-and plot=line. It already shows each
-series' own latest month, source links, historical trend and a shared YoY/MoM selector. Omit
-separate raw panels or toggles for those same series. Use only verified observations.
-For a broad US inflation question, group observations by the comparison the user needs:
-headline/core results, selected CPI and PCE categories, and relevant expectations. If asked
-about cost transmission, order evidence from inputs to producer pricing to consumer prices
-and then wages/services. Keep differing units, frequencies and survey baselines clear.
-Do not present a calculated rate as a release surprise or a component's change as a
-contribution. Do not plan a consensus, future release calendar or numeric benchmark that
-requires evidence unavailable to the research agent. When interpreting Federal Reserve policy,
-the 2 percent longer-run target refers to PCE inflation; a line on CPI is only a reference.
-Prefer an existing aligned monthly observation for a multi-series comparison on a common period. Preserve its supplied transformation, dates and units. Use a typed fred panel per distinct series for independent raw values. Use fred_display chart for a requested trend chart,
-table for exact observations, or chart_and_table for a dashboard trend with source detail.
-For a SEC fiscal analysis, choose a sec panel per company and set fiscal_view to
-annual_metrics for reported annual revenue and operating margin, annual_growth for year-over-year
-revenue growth and annual operating margin, or annual_segments for year-over-year reportable
-segment revenue with a company total. Set fiscal_years to the requested number of completed years
-for annual_metrics. Set fiscal_through only if the user specifies an end date or year. Omit
-fiscal_view for a request for a particular quarterly measure or quarterly results. Never show
-quarterly facts under an annual title. Comparisons across companies keep each reporting date visible.
 Use FRED panel titles for the series subject only. The connector provides frequency and units.
 Use FRED IDs supplied by the user, verified in the research brief and consultedQueries, or found in the catalog. Do not invent IDs.
 For price or technical analysis use price panels and specify indicator names and parameters.
@@ -126,7 +97,6 @@ panel without indicator settings cannot calculate a technical indicator.
 When extending an existing quote or price chart with another price or RSI view, keep its active ticker, count and interval unless the user changes them.
 For a simple definition, chat follow-up, or explicit request for a prose-only answer, provide a
 direct answer when the user does not ask for a visualization.
-Use earnings_scenario for editable user-assumed EPS times target PER, attribution waterfall or sensitivity matrix. For conservative/base/optimistic alternatives use scenario_view=scenarios; alternate inputs are conservative and optimistic inputs are separate. Populate baseline_eps, baseline_multiple, alternate_eps, alternate_multiple, scenario_currency, scenario_view, sensitivity_pct and scenario_multiples from the current or referenced scenario. Leave unidentified input values empty so users can enter them. Observed TTM valuation uses a different basis. Set valuation_basis=implied_eps and baseline_multiple to the requested target for reverse valuation. A reverse-implied EPS requires dividing verified market price by the user target multiple even when four reported quarters are unavailable.
 Where appropriate, choose price, sec, fred, symbol, or valuation panels. SEC uses the stated
 ticker, and only reported figures. Put FRED IDs in series, never in ticker. Choose visual for a requested
 chart, table, stat, disclosure, diagram or other layout, setting data_source when the chart

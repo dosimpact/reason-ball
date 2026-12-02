@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from domains.research_canvas.data import FRED_CATALOG
 from domains.technical_analysis.catalog import NAMES
 
+from ..prompts.compose import PromptSelection, compose_prompt, select_prompt_profiles
 from ..prompts.planning import PLAN_PROMPT
 from ..schemas import PanelPlan, Plan
 from .openui.panels.commodity_programs import commodity_request
@@ -183,9 +184,11 @@ def _view_errors(plan, observations):
     return issues
 
 
-async def _plan_turn(model, normalized: dict, observations=None) -> Plan:
+async def _plan_turn(model, normalized: dict, observations=None, *, selection: PromptSelection | None = None) -> Plan:
+    selection = selection or select_prompt_profiles(normalized["question"])
+    prompt = compose_prompt(PLAN_PROMPT, phase="planning", selection=selection)
     messages = [
-        SystemMessage(content=PLAN_PROMPT + "\nFRED catalog (ID: description): " + _literal(FRED_CATALOG)),
+        SystemMessage(content=prompt + "\nFRED catalog (ID: description): " + _literal(FRED_CATALOG)),
         HumanMessage(content=_literal(normalized)),
     ]
     planner = model.with_structured_output(

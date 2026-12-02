@@ -87,6 +87,10 @@ Content-Type: application/json
 
 ## 주제별 캔버스
 
+**RC-PROMPT-001. 조사 프로필 조합.** 사용자 질문에서 회사 공시·거시경제·가치평가 중 주 분석 주제와 요청 범위를 고른다. 조사와 화면 계획에는 공통 지침 뒤에 해당 단계의 주 프로필과 필요한 보조 프로필만 붙인다. 회사 공시를 근거로 한 가치평가는 가치평가 지침을 먼저 사용한다. 지표 하나를 요청하면 그 지표의 관측 기간·단위·출처를 중심으로 답한다. [프로필 조합](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts/compose.py) · [단계별 지침](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts/profiles)
+
+**RC-FILING-001. 원문 중심 사업보고서 요약.** 빈 캔버스에서 SEC 10-Q·10-K 한 건의 요약을 요청하면 종목·양식과 정확한 보고 종료일 또는 원문에 표기된 회계연도·분기를 대조한다. 원문의 연결 재무 수치를 같은 회계기간의 전년 값과 비교한다. 기본 차트는 매출 막대와 영업이익률 선을 각각의 축에 표시하며, 질문에서 영업손익 또는 공시에 표시된 사업부·제품·서비스 매출을 지정하면 확인된 값을 사용한다. 표를 요청하면 차트와 동일한 관측값으로 비교 표를 작성한다. 비교 수치가 부족하면 확보한 범위를 표시한다. 서술은 원문에서 확인되는 근거를 바탕으로 핵심 판단, 중요한 사업부 실적·현금흐름·위험, 판단을 바꿀 확인 지표를 작성한다. 분기 단독 손익과 누적 현금흐름의 기간, 회사의 비GAAP 수치와 보고 수치를 명시한다. 보고 종료일, 제출일과 SEC 원문을 연결한다. [원문 조회](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/tools/research/filing_evidence.py) · [공시 요약 지침](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts/filing-brief.md)
+
 **RC-LLM-003. 분기 공시와 원가 전가 근거.** 분기 연결 순이익과 TTM PER은 SEC Company Facts와 최근 제출 이력을 대조한다. 연차 보고서 종료 분기에 분기 단독값이 없으면 SEC 8-K의 Exhibit 99.1에서 해당 종료일의 3개월 연결 손익계산서와 단위를 확인한다. TTM PER은 최근 완료된 비조정 종가와 그 거래일까지 공시된 연속 네 분기의 보고 희석 EPS를 사용한다. FastAPI의 SEC 실조회에는 SEC_USER_AGENT 설정이 필요하다. 미국 원가 전가 비교는 WTI·최종수요 PPI·필라델피아 연은 제조업 가격 설문 두 계열·상품 및 서비스 CPI·민간 시간당 임금을 조회한다. 일별 WTI의 월 관측일 평균과 월별 지표를 공통 관측월에서 비교한다. 전년 동월값이 없으면 결측을 밝히고 전월비를 표시한다. 확산지수와 물가·임금 상승률은 기간 및 단위를 구분하며 동행이나 시차는 인과 근거로 사용하지 않는다.
 
 
@@ -123,6 +127,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`RC-PROMPT-001`과 `RC-FILING-001`은 `reason-web.flin-ai.com/research-canvas`에서 실제 GPT-6.1 Terra와 SEC 원문으로 검증했다. CPNG 2026년 3분기 10-Q, AAPL·MSFT·NVDA FY2026 10-K, AMZN FY2025 10-K의 차트 5개와 최종 해설을 확인했다. 네 연간 비교 문항은 요청한 수치가 차트와 표에서 일치했다. 검증 기준은 공시 식별, 차트 렌더링, 값·단위, 원문에 근거한 해설, 완료 상태였다. Python 리서치 캔버스 회귀 219건과 Bruno 도구 루프 4건이 통과했다. 검증용 Chromium을 종료하고 생성 작업본 5건의 삭제 후 HTTP 404를 확인했다. 운영 Host·FastAPI·LangGraph를 유지했다. 사진과 문항별 근거는 로컬 `1-fe-host/llm-e2e/reports/runs/2026-12-03-production-filings/RECHECK.md`에 보관한다.
 
 `RC-GRAPH-STRUCTURE-001`은 기존 함수·클래스 본문과 옮긴 프롬프트 7개, 두 그래프 ID의 노드 연결과 요청·입력·출력·설정 스키마가 변경 전과 일치함을 확인했다. `uv run pytest tests/test_research_canvas*.py tests/server/test_research_canvas*.py` 216건, Bruno 작업본·스키마·도구·추론 요약 요청 15건과 Chromium 회귀 7건이 통과했다. Playwright MCP에서 실제 메모리 FastAPI에 예제 질문을 보내고 브라우저 캐시를 지운 뒤 블록·답변 복원을 확인했다. 패키지 wheel에 새 디렉터리가 포함됐으며 Ruff에서 새 진단은 생기지 않았다. 전체 Python 회귀에는 변경 전에도 재현되는 `test_ta20.py` 기술적 분석 테스트 2건 실패가 남아 있다. 검증 스레드·Chrome·MCP와 전용 Host·FastAPI를 종료하고 포트 33171·33172·62384·62385 해제 및 임시 빌드 제거를 확인했다.
 

@@ -577,9 +577,12 @@ def _qname_local(value: str | None) -> str:
 
 
 def _segment_revenue(
-    facts: list[dict], filing: dict, cik: str, *, annual: bool = False
+    facts: list[dict], filing: dict, cik: str, *, annual: bool = False,
+    axes: frozenset[str] | None = None,
 ) -> list[dict]:
     """Preserve explicit reporting axes; never treat different axes as additive."""
+    if axes is None:
+        axes = frozenset({"StatementBusinessSegmentsAxis"} if annual else _SEGMENT_AXES)
     groups: dict[tuple, dict] = {}
     conflicts = set()
     for item in facts:
@@ -614,8 +617,7 @@ def _segment_revenue(
         axis = _qname_local(dimension.get("dimension"))
         member = _qname_local(dimension.get("member"))
         if (
-            axis not in _SEGMENT_AXES
-            or (annual and axis != "StatementBusinessSegmentsAxis")
+            axis not in axes
             or not member
             or dimension.get("kind") != "explicit"
         ):
