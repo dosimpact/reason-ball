@@ -753,6 +753,57 @@
       color: #173e2e;
       box-shadow: 0 0 0 2px #24674f2a;
     }
+    .walkthrough { background: linear-gradient(155deg, var(--viz-soft), var(--viz-surface) 45%); }
+    .walkthrough-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .55rem; margin-block: 1rem; }
+    .walkthrough-steps button { text-align: start; min-height: 48px; padding: .55rem .75rem; }
+    .walkthrough-steps small { display: block; margin-block-start: .2rem; font-weight: 500; opacity: .9; }
+    .walkthrough-view { min-width: 0; }
+    .walkthrough-view.is-entering { animation: stage-pop 360ms ease-out; }
+    .walkthrough-pair, .walkthrough-route { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+    .walkthrough-route { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .walkthrough-cell { min-width: 0; padding: .7rem .85rem; border: 1px solid var(--viz-border); border-radius: .55rem; background: var(--viz-surface); }
+    .walkthrough-cell.is-highlighted { border-color: var(--viz-accent); background: var(--viz-soft); }
+    .walkthrough-cell > :last-child { margin-bottom: 0; }
+    .walkthrough-cell > small { display: block; margin-bottom: .28rem; color: var(--viz-muted); font-weight: 700; }
+    .walkthrough-cell p { margin-block: .3rem; }
+    .walkthrough-route > .walkthrough-cell { position: relative; }
+    .walkthrough-route > .walkthrough-cell:not(:last-child)::after {
+      content: "→"; position: absolute; inset-inline-end: -.8rem; top: 50%; translate: 0 -50%;
+      z-index: 1; color: var(--viz-accent); background: var(--viz-surface); border-radius: .2rem; line-height: 1;
+    }
+    .walkthrough [data-demo-status] { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .walkthrough-mock { margin-block-start: .7rem; }
+    .walkthrough-mock > div { min-height: 6rem; }
+    .walkthrough-bars { display: flex; align-items: end; height: 3.25rem; gap: .3rem; margin-block: .55rem .2rem; border-bottom: 1px solid var(--viz-border); }
+    .walkthrough-bars span { flex: 1; height: var(--bar); min-height: 1px; background: var(--viz-accent); border-radius: .2rem .2rem 0 0; transform-origin: bottom; }
+    .is-entering .walkthrough-bars span { animation: walkthrough-bar 460ms ease-out; }
+    @keyframes walkthrough-bar { from { transform: scaleY(.12); } }
+    .walkthrough-revision { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; margin: .3rem 0; }
+    .walkthrough-revision strong { font: 700 1.65rem/1.2 ui-monospace, monospace; color: var(--viz-accent); }
+    .walkthrough-revision span { color: var(--viz-muted); font-size: .82rem; }
+    .walkthrough-view pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .walkthrough-view table { font-size: .85rem; }
+    .walkthrough-view table :is(th, td) { padding: .25rem .35rem; }
+    .walkthrough-view input[type="range"] { width: 100%; accent-color: var(--viz-accent); }
+    .walkthrough-tree { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; margin: 0 0 .65rem; font-size: .9rem; }
+    .walkthrough-tree span { color: var(--viz-accent); }
+    .walkthrough-next { display: flex; flex-wrap: wrap; gap: .45rem .85rem; margin-block: .55rem 0; padding: 0; list-style: none; }
+    .walkthrough-next li { margin: 0; }
+    .walkthrough-progress { display: flex; align-items: center; gap: .55rem; font-size: .85rem; color: var(--viz-muted); white-space: nowrap; }
+    .walkthrough-progress progress { inline-size: clamp(3rem, 18vw, 10rem); accent-color: var(--viz-accent); }
+    @media screen and (max-width: 42rem) {
+      .walkthrough-pair, .walkthrough-route { grid-template-columns: minmax(0, 1fr); }
+      .walkthrough-route > .walkthrough-cell:not(:last-child)::after { content: "↓"; top: auto; bottom: -.83rem; inset-inline-end: 50%; translate: 50% 0; }
+      .walkthrough-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .walkthrough-steps > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .walkthrough-view.is-entering, .is-entering .walkthrough-bars span { animation: none; }
+    }
+    @media print {
+      .walkthrough { box-shadow: none; background: white; }
+      .walkthrough .controls, .walkthrough-steps { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -810,6 +861,61 @@
         <h2 id="use-cases-title" tabindex="-1">Research Canvas 사용 사례</h2>
         <p>홈에서 자유 질문이나 시작 질문으로 조사하고, 열린 캔버스에서는 오른쪽 ‘분석 대화’로 후속 질문을 보내거나 블록을 바꿀 수 있습니다.</p>
         <p><a href="#use-case-data">지원 데이터</a> · <a href="#use-case-actions">사용 가능한 기능</a></p>
+
+        <figure class="visual walkthrough" id="use-case-walkthrough" data-walkthrough>
+          <figcaption><strong>같은 화면에서 무엇이 달라질까?</strong><span>질문 유형을 바꿔, 어떤 근거를 읽고 결과가 어디에 나타나는지 비교하세요. 수치는 화면 설명용 예시입니다.</span></figcaption>
+          <div class="walkthrough-steps" role="group" aria-label="질문 유형">
+            <button type="button" data-demo-step aria-controls="case-price" aria-pressed="true">시세 조사</button>
+            <button type="button" data-demo-step aria-controls="case-economy" aria-pressed="false">경제지표 조회</button>
+            <button type="button" data-demo-step aria-controls="case-answer" aria-pressed="false">선택 블록 질문</button>
+            <button type="button" data-demo-step aria-controls="case-edit" aria-pressed="false">선택 블록 수정</button>
+          </div>
+          <div id="case-price" class="walkthrough-view">
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>질문</small><strong>“SPY 최근 52개 완료 주봉을 보여줘.”</strong></div>
+              <div class="walkthrough-cell"><small>근거</small><strong>SPY · 완료 주봉</strong><p>시가·고가·저가·종가·거래량</p></div>
+              <div class="walkthrough-cell is-highlighted"><small>결과</small><strong>캔버스에 가격 차트 추가</strong></div>
+            </div>
+            <div class="walkthrough-pair walkthrough-mock">
+              <div class="walkthrough-cell is-highlighted"><small>분석 캔버스</small><strong>SPY 주간 거래량</strong><div class="walkthrough-bars" aria-hidden="true"><span style="--bar:55%"></span><span style="--bar:39%"></span><span style="--bar:72%"></span><span style="--bar:58%"></span><span style="--bar:87%"></span><span style="--bar:68%"></span></div><small>예시 거래량 막대</small></div>
+              <div class="walkthrough-cell"><small>분석 대화</small><p>완료 주봉으로 가격과 거래량 차트를 구성했습니다.</p></div>
+            </div>
+          </div>
+          <div id="case-economy" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>질문</small><strong>“연방기금금리 최근 값을 채팅에만 표로 보여줘.”</strong></div>
+              <div class="walkthrough-cell"><small>근거</small><strong>FRED · FEDFUNDS</strong><p>관측월과 단위 %</p></div>
+              <div class="walkthrough-cell is-highlighted"><small>결과</small><strong>채팅에 인라인 표 표시</strong></div>
+            </div>
+            <div class="walkthrough-pair walkthrough-mock">
+              <div class="walkthrough-cell"><small>분석 캔버스</small><p>기존 패널 유지</p></div>
+              <div class="walkthrough-cell is-highlighted"><small>분석 대화 · 예시 관측값</small><table aria-label="예시 연방기금금리"><thead><tr><th scope="col">관측월</th><th scope="col">금리 (%)</th></tr></thead><tbody><tr><td>예시 1월</td><td>4.3</td></tr><tr><td>예시 2월</td><td>4.1</td></tr></tbody></table></div>
+            </div>
+          </div>
+          <div id="case-answer" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>질문</small><strong>“선택한 두 블록은 무엇이 달라?”</strong></div>
+              <div class="walkthrough-cell"><small>참조 블록</small><strong>가격 추이 + 거래량</strong><p>현재 화면에 표시된 관측값</p></div>
+              <div class="walkthrough-cell is-highlighted"><small>결과</small><strong>채팅에 비교 답변</strong></div>
+            </div>
+            <div class="walkthrough-pair walkthrough-mock">
+              <div class="walkthrough-cell"><small>분석 캔버스</small><p><code>가격 추이</code> <code>거래량</code></p></div>
+              <div class="walkthrough-cell is-highlighted"><small>분석 대화</small><p>한 블록은 가격의 방향을, 다른 블록은 거래 규모를 보여 줍니다.</p></div>
+            </div>
+          </div>
+          <div id="case-edit" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>질문</small><strong>“선택한 설명을 한 줄로 줄여줘.”</strong></div>
+              <div class="walkthrough-cell"><small>참조 블록</small><strong>실적 해석</strong><p>선택한 선언의 편집 범위</p></div>
+              <div class="walkthrough-cell is-highlighted"><small>결과</small><strong>선택 블록에만 패치 반영</strong></div>
+            </div>
+            <div class="walkthrough-pair walkthrough-mock">
+              <div class="walkthrough-cell is-highlighted"><small>분석 캔버스 · 실적 해석</small><p>수정 전 <del>매출은 늘었습니다. 수익성은 낮아졌습니다.</del></p><p><strong>수정 후</strong> 매출 증가에도 영업이익률은 하락했습니다.</p></div>
+              <div class="walkthrough-cell"><small>분석 대화</small><p>‘실적 해석’ 설명을 한 줄로 줄였습니다.</p></div>
+            </div>
+          </div>
+          <p role="status" data-demo-status></p>
+        </figure>
 
         <h3 id="use-case-data">지원 데이터</h3>
         <dl class="use-case-list">
@@ -929,6 +1035,28 @@
         <p><code>research_canvas_agent</code>는 <code>ResearchCanvasInput</code>으로 실행 요청을 받고 <code>ResearchCanvasState</code>에 실행 결과와 스레드 작업본을 기록합니다.</p>
         <p><a href="#state-schema-definition">Python 타입</a> · <a href="#state-schema-input">실행 입력 예시</a> · <a href="#state-schema-checkpoint">완료 체크포인트 예시</a></p>
 
+        <figure class="visual walkthrough" id="state-walkthrough" data-walkthrough>
+          <figcaption><strong>입력 → 스트림 → 체크포인트</strong><span>아래 JSON 예시의 작업본 버전 3에서 시작합니다. 각 단계를 눌러 현재 화면과 저장된 버전을 비교하세요.</span></figcaption>
+          <div class="walkthrough-steps" role="group" aria-label="그래프 상태 단계">
+            <button type="button" data-demo-step aria-controls="state-request" aria-pressed="true">실행 입력<small>ResearchCanvasInput</small></button>
+            <button type="button" data-demo-step aria-controls="state-stream" aria-pressed="false">실행 중<small>이벤트 스트림</small></button>
+            <button type="button" data-demo-step aria-controls="state-committed" aria-pressed="false">저장 완료<small>ResearchCanvasState</small></button>
+          </div>
+          <div id="state-request" class="walkthrough-view walkthrough-pair">
+            <div class="walkthrough-cell is-highlighted"><small>Host → LangGraph</small><p>“선택한 요약 문구는 무슨 뜻이야?”</p><p><code>expectedRevision: 3</code> <code>selectedIds: ["summary"]</code></p></div>
+            <div class="walkthrough-cell"><small>체크포인트</small><div class="walkthrough-revision"><strong>v3</strong><span>기존 작업본</span></div><p><code>canvasDocument</code>에서 프로그램·바인딩·대화를 읽습니다.</p></div>
+          </div>
+          <div id="state-stream" class="walkthrough-view walkthrough-pair" hidden>
+            <div class="walkthrough-cell is-highlighted"><small>LangGraph → SSE → 화면</small><p><code>status</code> 근거를 바탕으로 답변을 작성 중입니다.</p><p>블록 변경 요청에서는 이 단계에 <code>patch</code> 미리보기가 올 수 있습니다.</p></div>
+            <div class="walkthrough-cell"><small>체크포인트</small><div class="walkthrough-revision"><strong>v3</strong><span>저장 버전 유지</span></div><p>스트림에서 본 미리보기와 저장된 문서를 구분합니다.</p></div>
+          </div>
+          <div id="state-committed" class="walkthrough-view walkthrough-pair" hidden>
+            <div class="walkthrough-cell"><small>그래프 결과</small><p><code>result.answer</code>에 설명을 기록합니다.</p><p>텍스트 질문이므로 <code>patches: []</code>입니다.</p></div>
+            <div class="walkthrough-cell is-highlighted"><small>체크포인트</small><div class="walkthrough-revision"><strong>v4</strong><span>이전 버전 + 1</span></div><p><code>canvasDocument.conversation</code>에 완료 턴을 추가합니다. Host는 스트림 종료 후 작업본을 다시 읽습니다.</p></div>
+          </div>
+          <p role="status" data-demo-status></p>
+        </figure>
+
         <h3 id="state-schema-definition">Python 타입</h3>
         <p>두 타입의 <code>total=False</code>는 키를 생략할 수 있다는 뜻입니다. 실행 시에는 질문이 필요합니다. 저장 작업본에서 실행하려면 <code>expectedRevision</code>이 현재 <code>canvasRevision</code>과 같고 <code>turnId</code>가 해당 대화에서 고유해야 합니다.</p>
         <pre tabindex="0" aria-labelledby="state-schema-definition"><code class="language-python">class ResearchCanvasInput(TypedDict, total=False):
@@ -1019,6 +1147,51 @@ graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)</code>
         <p>Research Canvas의 작업판·인라인 답변, 전용 예제, 금융 차트에서 쓰는 컴포넌트를 <code>defineComponent</code>에 등록된 이름으로 정리했습니다. 호출 표기에서 <code>?</code>는 선택 인자이고, <code>…</code>로 생략한 옵션은 원본 스키마에서 볼 수 있습니다.</p>
         <p><a href="#openui-layout">배치·블록</a> · <a href="#openui-data">조회·바인딩</a> · <a href="#openui-charts">차트·표</a> · <a href="#openui-controls">텍스트·입력</a> · <a href="#openui-shared-blocks">공용 블록·호환</a> · <a href="#openui-composition">조합 예시</a></p>
         <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">공용 라이브러리 등록</a> · <a href="../../../../1-fe-host/src/shared/config/openui/system-prompt.spec.json">생성된 전체 인자 스키마</a> · <a href="../../../../1-fe-host/src/_pages/generative-ui/ui/catalog/lib-story.tsx">Library Explorer 구성</a></p>
+
+        <figure class="visual walkthrough" id="component-walkthrough" data-walkthrough>
+          <figcaption><strong>OpenUI 선언이 화면이 되는 구조</strong><span>블록의 역할을 바꿔 선언과 미리보기를 비교하세요. 값은 가상이며 아래 미리보기는 동작을 설명하는 모형입니다.</span></figcaption>
+          <div class="walkthrough-steps" role="group" aria-label="컴포넌트 조합">
+            <button type="button" data-demo-step aria-controls="component-layout" aria-pressed="true">레이아웃</button>
+            <button type="button" data-demo-step aria-controls="component-query" aria-pressed="false">조회와 표</button>
+            <button type="button" data-demo-step aria-controls="component-binding" aria-pressed="false">입력과 반응형 값</button>
+          </div>
+          <div id="component-layout" class="walkthrough-view" data-snippet>
+            <p class="walkthrough-tree"><code>Col</code><span aria-hidden="true">→</span><code>Card</code><span aria-hidden="true">→</span><code>Title</code> <code>Text</code></p>
+            <div class="walkthrough-pair">
+              <pre tabindex="0" aria-label="레이아웃 선언"><code>root = Col([note])
+note = Card([
+  Title("비교 기준"),
+  Text("같은 회계 기간의 매출")
+])</code></pre>
+              <div class="walkthrough-cell is-highlighted"><small>화면 · Card</small><strong>비교 기준</strong><p>같은 회계 기간의 매출</p></div>
+            </div>
+          </div>
+          <div id="component-query" class="walkthrough-view" data-snippet hidden>
+            <p class="walkthrough-tree"><code>Query</code><span aria-hidden="true">→</span><code>QueryPanel</code><span aria-hidden="true">→</span><code>ResearchCanvasData</code></p>
+            <div class="walkthrough-pair">
+              <pre tabindex="0" aria-label="조회와 표 선언"><code>root = Col([panel])
+rates = Query("research_canvas_fred",
+  {series: "FEDFUNDS"}, {rows: []})
+panel = QueryPanel(
+  [ResearchCanvasData("fred", rates)],
+  Action([@Run(rates)])
+)</code></pre>
+              <div class="walkthrough-cell is-highlighted"><small>화면 · FRED 예시 값</small><strong>연방기금금리 (%)</strong><table aria-label="조회 결과 예시"><thead><tr><th scope="col">관측월</th><th scope="col">금리</th></tr></thead><tbody><tr><td>예시 1월</td><td>4.3</td></tr><tr><td>예시 2월</td><td>4.1</td></tr></tbody></table><p>새로고침은 같은 <code>rates</code> 조회를 다시 실행합니다.</p></div>
+            </div>
+          </div>
+          <div id="component-binding" class="walkthrough-view" data-snippet hidden>
+            <p class="walkthrough-tree"><code>Slider</code><span aria-hidden="true">→</span><code>$multiple</code><span aria-hidden="true">→</span><code>Text</code></p>
+            <div class="walkthrough-pair">
+              <pre tabindex="0" aria-label="공유 변수 선언"><code>$multiple = 15
+root = Col([
+  Slider($multiple, 5, 25, 1, "목표 PER"),
+  Text("예시 목표가: " + (4 * $multiple))
+])</code></pre>
+              <div class="walkthrough-cell is-highlighted"><small>화면 · 가상 EPS 4</small><label for="component-multiple"><strong>목표 PER</strong></label> <output for="component-multiple" data-multiple>15</output>배<input id="component-multiple" type="range" min="5" max="25" step="1" value="15"><p>예시 목표가 <output for="component-multiple" data-target-price>60</output></p></div>
+            </div>
+          </div>
+          <p role="status" data-demo-status></p>
+        </figure>
 
         <h3 id="openui-layout">배치와 블록</h3>
         <dl class="component-list">
@@ -1112,6 +1285,78 @@ summary = Card([Title("비교 기준"), Text("같은 회계 기간의 매출을 
         <h2 id="rebuild-spec-title" tabindex="-1">Research Canvas 재구현 명세</h2>
         <p class="spec-intro">자연어 질문을 받아 조사하고, OpenUI 화면을 만들고, 선택한 부분만 편집하고, 다시 열거나 공유할 수 있는 리서치 캔버스를 처음부터 재현하는 순서입니다. 각 챕터는 사용자가 경험하는 동작부터 설명합니다. 접힌 ‘구현 계약’에는 구현에 필요한 입력·출력, 실패 처리, 원본 코드 위치를 담았습니다.</p>
         <p class="source-note">현재 스레드별 서버 작업본을 기준으로 작성했습니다. 저장 구조의 이전 설명과 마주치면 <a href="#spec-10">작업본과 동시 편집 계약</a>을 따릅니다. 예제 코드는 경계를 설명하기 위해 일부 필드를 생략했습니다.</p>
+        <figure class="visual walkthrough" id="rebuild-walkthrough" data-walkthrough>
+          <figcaption><strong>재구현 로드맵</strong><span>화면 요청에서 저장과 검증까지 6개 단계를 따라가세요. 각 단계의 링크에서 구현에 필요한 계약을 열 수 있습니다.</span></figcaption>
+          <div class="walkthrough-steps" role="group" aria-label="재구현 단계">
+            <button type="button" data-demo-step aria-controls="rebuild-step-1" aria-pressed="true">진입과 입력</button>
+            <button type="button" data-demo-step aria-controls="rebuild-step-2" aria-pressed="false">조사와 생성</button>
+            <button type="button" data-demo-step aria-controls="rebuild-step-3" aria-pressed="false">전송과 렌더링</button>
+            <button type="button" data-demo-step aria-controls="rebuild-step-4" aria-pressed="false">선택 편집과 복사</button>
+            <button type="button" data-demo-step aria-controls="rebuild-step-5" aria-pressed="false">저장과 공유</button>
+            <button type="button" data-demo-step aria-controls="rebuild-step-6" aria-pressed="false">종단 간 검증</button>
+          </div>
+          <div id="rebuild-step-1" class="walkthrough-view">
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>입력 · Host</small><strong>질문·선택 블록·기준 버전</strong></div>
+              <div class="walkthrough-cell is-highlighted"><small>처리</small><strong>FastAPI 프록시</strong></div>
+              <div class="walkthrough-cell"><small>결과</small><strong>스레드와 실행 요청</strong></div>
+            </div>
+            <p class="readout">스레드 생성과 요청 전달을 연결하세요. 요청에 작업본의 기준 버전을 함께 보냅니다.</p>
+            <ul class="walkthrough-next" aria-label="진입과 입력 관련 명세"><li><a href="#spec-01">전체 구조</a></li><li><a href="#spec-02">입력 계약</a></li></ul>
+          </div>
+          <div id="rebuild-step-2" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>입력 · LangGraph</small><strong>질문·선택 범위</strong></div>
+              <div class="walkthrough-cell is-highlighted"><small>처리</small><strong>build_desk</strong></div>
+              <div class="walkthrough-cell"><small>결과</small><strong>검증된 OpenUI 패치 또는 답변</strong></div>
+            </div>
+            <p class="readout">의도와 필요한 근거를 판별한 다음 패널을 계획하고 선언을 검증합니다.</p>
+            <ul class="walkthrough-next" aria-label="조사와 생성 관련 명세"><li><a href="#spec-03">의도 판별</a></li><li><a href="#spec-04">조사 근거</a></li><li><a href="#spec-05">OpenUI 생성</a></li></ul>
+          </div>
+          <div id="rebuild-step-3" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>입력 · SSE</small><strong>status · patch · answer</strong></div>
+              <div class="walkthrough-cell is-highlighted"><small>처리</small><strong>Host Renderer</strong></div>
+              <div class="walkthrough-cell"><small>결과</small><strong>분석 캔버스 + 분석 대화</strong></div>
+            </div>
+            <p class="readout">실행 중 이벤트를 미리 표시하고, 종료 후 서버 작업본을 다시 읽어 화면을 확정합니다.</p>
+            <ul class="walkthrough-next" aria-label="전송과 렌더링 관련 명세"><li><a href="#spec-06">스트림</a></li><li><a href="#spec-07">렌더링</a></li></ul>
+          </div>
+          <div id="rebuild-step-4" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>입력 · 분석 화면</small><strong>선택 ID 또는 인라인 결과</strong></div>
+              <div class="walkthrough-cell is-highlighted"><small>처리</small><strong>Host 검증기</strong></div>
+              <div class="walkthrough-cell"><small>결과</small><strong>선언 병합 또는 새 블록</strong></div>
+            </div>
+            <p class="readout">선택 범위와 복사에 필요한 종속 선언을 확인한 뒤 대상 위치에 반영합니다.</p>
+            <ul class="walkthrough-next" aria-label="선택 편집과 복사 관련 명세"><li><a href="#spec-08">편집과 조작</a></li><li><a href="#spec-09">인라인 복사</a></li></ul>
+          </div>
+          <div id="rebuild-step-5" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>입력 · 스레드 작업본</small><strong>문서와 버전</strong></div>
+              <div class="walkthrough-cell is-highlighted"><small>처리</small><strong>LangGraph · Host</strong></div>
+              <div class="walkthrough-cell"><small>결과</small><strong>체크포인트 / 공개 스냅샷</strong></div>
+            </div>
+            <p class="readout">편집 가능한 문서는 버전으로 동시 작업을 조정합니다. 발행하면 별도의 시점 복사본을 저장합니다.</p>
+            <ul class="walkthrough-next" aria-label="저장과 공유 관련 명세"><li><a href="#spec-10">저장과 충돌</a></li><li><a href="#spec-11">발행과 공유</a></li></ul>
+          </div>
+          <div id="rebuild-step-6" class="walkthrough-view" hidden>
+            <div class="walkthrough-route">
+              <div class="walkthrough-cell"><small>입력 · 브라우저와 API</small><strong>사용자 시나리오</strong></div>
+              <div class="walkthrough-cell is-highlighted"><small>처리</small><strong>회귀 테스트</strong></div>
+              <div class="walkthrough-cell"><small>결과</small><strong>생성 · 편집 · 저장 복원</strong></div>
+            </div>
+            <p class="readout">정상 요청과 오래된 버전, 실패한 조회, 취소 후 복구를 함께 확인합니다.</p>
+            <ul class="walkthrough-next" aria-label="종단 간 검증 관련 명세"><li><a href="#spec-12">검증 시나리오</a></li></ul>
+          </div>
+          <div class="controls">
+            <button type="button" data-demo-play>순서대로 재생</button>
+            <button type="button" data-demo-next>다음 단계</button>
+            <label class="walkthrough-progress">진행 <progress data-demo-progress value="1" max="6"></progress> <span data-demo-counter>1 / 6</span></label>
+          </div>
+          <p role="status" data-demo-status></p>
+        </figure>
+
         <details class="source-reference spec-contents" open>
           <summary>챕터 목차</summary>
           <ol>
@@ -3412,6 +3657,86 @@ Python 전체 회귀에서는 818건 통과, 20건 건너뜀, 2건 실패를 확
       }
       window.addEventListener('hashchange', updateCurrentView);
       updateCurrentView();
+    })();
+
+    for (const demo of document.querySelectorAll('[data-walkthrough]')) {
+      const steps = [...demo.querySelectorAll('[data-demo-step]')];
+      const views = steps.map(step => document.getElementById(step.getAttribute('aria-controls')));
+      const status = demo.querySelector('[data-demo-status]');
+      const play = demo.querySelector('[data-demo-play]');
+      const next = demo.querySelector('[data-demo-next]');
+      const progress = demo.querySelector('[data-demo-progress]');
+      const counter = demo.querySelector('[data-demo-counter]');
+      let active = 0;
+      let timer;
+
+      function stopPlayback() {
+        clearInterval(timer);
+        timer = undefined;
+        if (play) play.textContent = active === steps.length - 1 ? '처음부터 재생' : '순서대로 재생';
+      }
+
+      function showStep(index) {
+        if (index !== active) {
+          steps[active].setAttribute('aria-pressed', 'false');
+          views[active].hidden = true;
+          views[active].classList.remove('is-entering');
+          active = index;
+          steps[active].setAttribute('aria-pressed', 'true');
+          views[active].hidden = false;
+          views[active].classList.add('is-entering');
+          status.textContent = `${active + 1} / ${steps.length} · ${steps[active].firstChild.textContent.trim()}`;
+        }
+        if (progress) progress.value = active + 1;
+        if (counter) counter.textContent = `${active + 1} / ${steps.length}`;
+        if (next) next.disabled = active === steps.length - 1;
+        if (next?.disabled) stopPlayback();
+      }
+
+      steps.forEach((step, index) => step.addEventListener('click', () => {
+        showStep(index);
+        stopPlayback();
+      }));
+      if (!play) continue;
+      next.addEventListener('click', () => {
+        showStep(active + 1);
+        stopPlayback();
+      });
+      play.addEventListener('click', () => {
+        if (timer !== undefined) {
+          stopPlayback();
+          return;
+        }
+        if (active === steps.length - 1) showStep(0);
+        play.textContent = '일시 정지';
+        timer = setInterval(() => showStep(active + 1), 3000);
+      });
+      for (const link of demo.querySelectorAll('.walkthrough-next a')) {
+        link.addEventListener('click', () => {
+          stopPlayback();
+          const chapter = document.getElementById(link.hash.slice(1));
+          const contract = chapter.querySelector('details');
+          if (contract) contract.open = true;
+        });
+      }
+      window.addEventListener('hashchange', () => {
+        if (!demo.closest('.runbook-panel').matches(':target, :has(:target)')) stopPlayback();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopPlayback();
+      });
+    }
+
+    (() => {
+      const slider = document.querySelector('#component-multiple');
+      const multiple = document.querySelector('[data-multiple]');
+      const price = document.querySelector('[data-target-price]');
+      function update() {
+        multiple.value = slider.value;
+        price.value = String(4 * slider.valueAsNumber);
+      }
+      slider.addEventListener('input', update);
+      update();
     })();
 
     (() => {
