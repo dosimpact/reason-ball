@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Research Canvas의 LangGraph 실행, OpenUI Lang, 인라인 답변, 선언 패치, 편집 잠금과 저장 경계를 설명하는 기술 런북">
+  <meta name="description" content="Research Canvas의 지원 데이터와 사용 사례, LangGraph 실행, 인라인 답변, 편집과 저장 흐름을 설명하는 기술 런북">
   <title>Research Canvas 기술 런북</title>
   <style>
     :root {
@@ -43,6 +43,20 @@
     nav a { padding-block: .15rem; }
     main { min-width: 0; }
     main > section { scroll-margin-top: 1rem; padding-block: 1.6rem 2rem; border-bottom: 1px solid var(--line); }
+    nav.runbook-tabs { position: static; display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; padding: .4rem; }
+    .runbook-tabs a { display: block; padding: .4rem .85rem; border-radius: .45rem; font-weight: 680; }
+    .runbook-tabs a[aria-current="page"] { background: var(--soft); color: var(--ink); }
+    #use-cases { display: none; }
+    .layout:has(#use-cases:target, #use-cases :target) { grid-template-columns: minmax(0, 1fr); }
+    .layout:has(#use-cases:target, #use-cases :target) > nav,
+    .layout:has(#use-cases:target, #use-cases :target) main > section:not(#use-cases) { display: none; }
+    #use-cases:is(:target, :has(:target)) { display: block; }
+    #overview, #use-cases { scroll-margin-top: 6rem; }
+    #use-cases h3[id] { scroll-margin-top: 1rem; }
+    .use-case-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .75rem; }
+    .use-case-list > div { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); }
+    .use-case-list dt { margin-top: 0; }
+    .use-case-list dd { margin-top: .25rem; }
     dt { font-weight: 700; margin-top: .8rem; }
     dd { margin-inline: 0; color: var(--muted); }
     code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .87em; }
@@ -65,7 +79,7 @@
       nav ol { columns: 2 10rem; }
     }
     @media print {
-      nav, .skip { display: none; }
+      nav, nav.runbook-tabs, .skip { display: none; }
       .frame { width: 100%; }
       .layout { display: block; padding: 0; }
       .hero .frame { padding: 0 0 1rem; }
@@ -724,6 +738,10 @@
         </figure>
       </div>
     </header>
+  <nav class="frame runbook-tabs" aria-label="런북 보기">
+    <a href="#overview" aria-current="page">기술 런북</a>
+    <a href="#use-cases">사용 사례</a>
+  </nav>
   <div class="frame layout">
     <nav aria-label="런북 목차">
       <strong>목차</strong>
@@ -740,6 +758,117 @@
       </ol>
     </nav>
     <main id="content" tabindex="-1">
+      <section id="use-cases" aria-labelledby="use-cases-title">
+        <h2 id="use-cases-title">Research Canvas 사용 사례</h2>
+        <p>홈에서 자유 질문이나 시작 질문으로 조사하고, 열린 캔버스에서는 오른쪽 ‘분석 대화’로 후속 질문을 보내거나 블록을 바꿀 수 있습니다.</p>
+        <p><a href="#use-case-data">지원 데이터</a> · <a href="#use-case-actions">사용 가능한 기능</a></p>
+
+        <h3 id="use-case-data">지원 데이터</h3>
+        <dl class="use-case-list">
+          <div>
+            <dt>주가·ETF·거래량</dt>
+            <dd>연결된 국내외 종목과 ETF의 완료 일봉·주봉에서 시가·고가·저가·종가·거래량을 봅니다. “SPY 최근 52개 완료 주봉을 캔들 차트로 보여줘.”</dd>
+          </div>
+          <div>
+            <dt>기술지표와 거래량 집중 가격대</dt>
+            <dd>이동평균·RSI·MACD·ATR·볼린저 밴드 등을 가격과 함께 보거나 별도 패널에서 비교합니다. 기간 내 최대 거래량 거래일과 거래량이 집중된 지지·저항 후보도 조회할 수 있습니다. “삼성전자 거래량 집중 가격대를 찾아줘.”</dd>
+          </div>
+          <div>
+            <dt>미국 기업 공시와 사업 개요</dt>
+            <dd>SEC 공시를 바탕으로 사업, 분기 실적, 최근 회계연도 연결 매출·영업이익률, 공시에 식별된 사업부 매출을 봅니다. 저장된 iXBRL을 우선 사용하고, 설정에 따라 SEC Company Facts를 조회합니다. “NVDA 사업부와 최근 3개 회계연도 실적을 보여줘.”</dd>
+          </div>
+          <div>
+            <dt>삼성전자 연결 재무제표</dt>
+            <dd>삼성전자 보통주·우선주 기업 소개는 Open DART 연결 재무제표를 사용합니다. 그 밖의 국내 종목은 현재 기업 소개의 공시 연결 범위 밖입니다.</dd>
+          </div>
+          <div>
+            <dt>FRED 경제·금융 시계열</dt>
+            <dd>기준금리·장단기 국채금리·장단기 금리차, 통화량, 달러, 금융여건, 고용·신용, VIX와 OECD 경기선행지수 등을 비교합니다. 관측일·빈도·단위를 확인할 수 있습니다. 카탈로그 밖 계열은 확인된 FRED ID로 조회할 수 있습니다.</dd>
+          </div>
+          <div>
+            <dt>미국 물가와 가격 전가</dt>
+            <dd>CPI·근원 CPI, PCE·근원 PCE, 생산자·수입물가, 가격 설문, 임금, 기대인플레이션과 물가 위험 확률을 비교합니다. 월별 지수는 전년동월비·전월비로 볼 수 있습니다. 계열에 따라 최신 관측월이 다릅니다.</dd>
+          </div>
+          <div>
+            <dt>유동성·금융여건·금리차</dt>
+            <dd>연준 자산·TGA·ON RRP로 미국 순유동성과 항목별 변화 기여도를 봅니다. BIS 역외 달러 신용, NFCI 구성, 한미 정책금리차와 내재 주식위험프리미엄도 조사할 수 있습니다. “최근 13주 미국 순유동성에 가장 크게 기여한 항목을 비교해 줘.”</dd>
+          </div>
+          <div>
+            <dt>원유 현물과 금속 선물 가격</dt>
+            <dd>WTI 현물은 EIA의 일별 관측값을, 금·은·구리는 Yahoo Finance의 COMEX 연속 선물 완료 일봉 미조정 종가를 사용합니다. 공통 거래일 기준 비교, 첫날 100 환산, 원래 가격·단위 확인을 지원합니다. FRED의 원자재 계열은 별도 관측 기준을 따릅니다.</dd>
+          </div>
+          <div>
+            <dt>CFTC 금속 선물 포지션</dt>
+            <dd>금·은·구리의 참여자별 롱·숏과 순포지션을 보고 전주 대비 변화를 비교합니다. “금속별 최근 4주 순포지션을 보여줘.”</dd>
+          </div>
+          <div>
+            <dt>시장 비교와 코스피 최대낙폭</dt>
+            <dd>공통 거래일의 달러 표시 종목 가격 비율, 기준일 100 환산, 기간 변화율을 비교합니다. 코스피는 Npay 일별 고가와 이후 거래일의 저가로 연도별 최대낙폭과 고점·저점 날짜를 계산합니다.</dd>
+          </div>
+          <div>
+            <dt>월별 변화와 조건부 수익률</dt>
+            <dd>시계열을 월별 평균이나 마지막 관측값으로 맞춰 비교하고, 지표가 기준선을 넘은 달이나 특정 조건에서의 월간 수익률을 조사합니다.</dd>
+          </div>
+          <div>
+            <dt>밸류에이션과 투자 가정</dt>
+            <dd>같은 종목·통화의 완료 종가와 연속 4개 공시 분기 희석 EPS가 확보되면 TTM PER을 계산합니다. 직접 입력한 EPS와 목표 PER로 적정가 시나리오를 구성할 수도 있습니다.</dd>
+          </div>
+          <div>
+            <dt>운용사·공시 보유 종목·산업 구조</dt>
+            <dd>지정 시점 Fundsmith 13F에 보고된 종목과 비중, Tiger Cub 계보와 퀄리티 투자 원칙, 시추·수송·정유·유통과 유조선 구분을 선별 공개 자료로 조사합니다. 13F 비중의 분모는 해당 보고서의 증권 가치 합계입니다.</dd>
+          </div>
+        </dl>
+        <p class="source-note">수치는 실제 조회 결과를 사용합니다. 완료 봉·관측일·공시 기간은 자료별로 다릅니다. 전체 FRED 검색, 실시간 시세와 컨센서스 이력은 현재 연결 범위 밖입니다. 복합 조사에서는 요청당 최대 16회 조회, 90초의 조사 시간을 사용합니다. <a href="#reference-docs">프로젝트 문서 원문</a></p>
+
+        <h3 id="use-case-actions">사용 가능한 기능</h3>
+        <dl class="use-case-list">
+          <div>
+            <dt>AI로 새 캔버스 만들기</dt>
+            <dd>자유 질문이나 시작 질문으로 조사 대상, 기간, 비교 항목을 요청합니다. AI가 근거를 조회해 표·차트·요약 카드·산업 구조도 등을 구성하고 검증된 블록이 순서대로 나타납니다.</dd>
+          </div>
+          <div>
+            <dt>AI로 기존 캔버스에 블록 추가</dt>
+            <dd>“은 선물 가격을 조회하고 캔버스에 차트를 추가해 줘”처럼 요청합니다. 채팅에서 추가한 블록과 표시 내용을 확인합니다.</dd>
+          </div>
+          <div>
+            <dt>AI로 선택한 블록 수정</dt>
+            <dd>블록을 선택하고 “이 설명을 한 줄로 줄여 줘” 또는 “선택한 차트에 거래량을 함께 보여줘”라고 요청합니다. 한 번에 최대 8개 블록을 선택해 수정할 수 있습니다. <a href="#editing">부분 편집 실습</a></dd>
+          </div>
+          <div>
+            <dt>전체 또는 선택 블록에 질문</dt>
+            <dd>“이 수치의 기준일과 출처가 뭐야?”처럼 묻습니다. 선택한 블록의 제목은 대화에 참조로 남고, 답변은 오른쪽 분석 대화에 표시됩니다.</dd>
+          </div>
+          <div>
+            <dt>채팅에 표·차트 표시 후 가져오기</dt>
+            <dd>“최근 5거래일 종가를 채팅에 표로 보여줘”처럼 요청합니다. 인라인 결과에서 ‘캔버스에 추가’를 누르면 해당 블록과 필요한 조회·선언을 함께 복사합니다. <a href="#inline">인라인 실습</a></dd>
+          </div>
+          <div>
+            <dt>조회 조건 변경과 재시도</dt>
+            <dd>패널이 제공하는 종목·기간·빈도·지표 조건을 변경하거나 새로고침합니다. 공유 변수를 쓰는 블록은 변경된 데이터를 함께 반영합니다. 조회가 실패하면 해당 패널에서 다시 시도합니다. 과거 해설의 작성 시점은 유지됩니다.</dd>
+          </div>
+          <div>
+            <dt>가정 바꾸기와 월별 판단 기록</dt>
+            <dd>입력 가능한 EPS·목표 배수로 적정가 변화를 살펴보거나, OECD 경기선행지수와 함께 주문·수요·신용·고용에 대한 월별 판단을 저장하는 체크리스트를 구성합니다.</dd>
+          </div>
+          <div>
+            <dt>직접 배치 편집과 되돌리기</dt>
+            <dd>블록을 드래그하거나 키보드로 이동하고, 핀으로 위치를 고정하거나 휴지통으로 삭제합니다. 부모 블록을 옮기면 중첩 블록도 함께 이동합니다. 더보기에서 되돌리기·다시 실행을 사용할 수 있습니다.</dd>
+          </div>
+          <div>
+            <dt>실행 활동 확인과 취소</dt>
+            <dd>실행 활동을 펼쳐 조사 단계와 조회 성공·실패를 확인하고 진행 중인 작업을 취소할 수 있습니다. 실행 중에는 같은 화면의 편집이 잠깁니다. <a href="#concurrency">실행과 취소 실습</a></dd>
+          </div>
+          <div>
+            <dt>작업본 다시 열기와 PDF 인쇄</dt>
+            <dd>브라우저에 저장된 작업본을 폴더에서 다시 열어 블록 구성, 조회 상태와 대화를 이어갑니다. 더보기에서 PDF 인쇄를 열 수 있습니다.</dd>
+          </div>
+          <div>
+            <dt>발행·공유·복사</dt>
+            <dd>발행 시점의 배치와 표시값을 링크로 공유하고 공개 목록에 표시할지 선택합니다. 갤러리에서 공개본을 검색하거나 필터링해 사본을 만들 수 있습니다. 발행자는 목록에서 숨기거나 공유를 중단할 수 있습니다. <a href="#ssot">작업본과 발행본 실습</a></dd>
+          </div>
+        </dl>
+        <p class="source-note">한 캔버스는 중첩을 포함해 최대 100개 블록과 256,000자의 OpenUI 프로그램을 지원합니다.</p>
+      </section>
       <section id="overview">
         <h2>질문별 빠른 답변</h2>
         <dl>
@@ -2738,6 +2867,23 @@ Python 전체 회귀에서는 818건 통과, 20건 건너뜀, 2건 실패를 확
     </main>
   </div>
   <script>
+    (() => {
+      const tabs = document.querySelector('.runbook-tabs');
+      const [runbook, useCases] = tabs.querySelectorAll('a');
+      const section = document.querySelector('#use-cases');
+      const skip = document.querySelector('.skip');
+      function updateCurrentView() {
+        const showUseCases = section.matches(':target, :has(:target)');
+        const current = showUseCases ? useCases : runbook;
+        const previous = showUseCases ? runbook : useCases;
+        previous.removeAttribute('aria-current');
+        current.setAttribute('aria-current', 'page');
+        skip.setAttribute('href', showUseCases ? '#use-cases-title' : '#content');
+      }
+      window.addEventListener('hashchange', updateCurrentView);
+      updateCurrentView();
+    })();
+
     (() => {
       const demo = document.querySelector('#agent-demo');
       const routeButtons = [...demo.querySelectorAll('[data-route]')];
