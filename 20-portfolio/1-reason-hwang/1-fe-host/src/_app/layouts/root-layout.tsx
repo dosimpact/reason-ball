@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { AppSidebar, MobileSidebarTrigger } from "@/widgets/host-navigation";
@@ -7,14 +6,11 @@ import {
   SidebarInset,
   SidebarProvider,
 } from "@/shared/ui/sidebar";
-import { cn } from "@/shared/lib/utils";
 
 import { HostThemeProvider } from "@/shared/lib/theme";
 import { themeInitScript } from "../config/theme-init";
 
 import "../styles/globals.css";
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: "Reason Hwang Host",
@@ -23,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html suppressHydrationWarning lang="en" className={cn("font-sans", inter.variable)}>
+    <html suppressHydrationWarning lang="en" className="font-sans">
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
       <body className="font-sans" suppressHydrationWarning>
         <HostThemeProvider>
