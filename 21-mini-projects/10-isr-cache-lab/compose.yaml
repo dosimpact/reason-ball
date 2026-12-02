@@ -1,0 +1,53 @@
+x-app: &app
+  build: .
+  image: ${COMPOSE_PROJECT_NAME}-web
+  stop_grace_period: 3s
+  depends_on:
+    origin:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 2s
+    timeout: 2s
+    retries: 30
+
+x-app-env: &app-env
+  CACHE_MODE: ${CACHE_MODE:-local}
+  INSTANCE_A_URL: http://app-a:3000
+  INSTANCE_B_URL: http://app-b:3000
+  ORIGIN_URL: http://origin:4100
+  REDIS_URL: redis://redis:6379
+
+services:
+  app-a:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE_ID: A
+    ports:
+      - "127.0.0.1:${LAB_PORT_A:-3411}:3000"
+  app-b:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE_ID: B
+    ports:
+      - "127.0.0.1:${LAB_PORT_B:-3412}:3000"
+  origin:
+    image: ${COMPOSE_PROJECT_NAME}-web
+    command: ["node", "src/lib/origin-server.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/stats').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  redis:
+    image: redis:7.4-alpine
+    tmpfs: ["/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
