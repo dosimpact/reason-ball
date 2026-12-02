@@ -44,12 +44,12 @@ def _reply(name, call_id, payload, **update):
     )
 
 
-def load_prices(ticker, interval, count, warmup, fetcher):
+def load_prices(ticker, interval, count, warmup, fetcher, *, auto_adjust=True):
     if warmup >= 5000 and fetcher is fetch_historical_prices:
         from graph.subgraph.price_agent.tools.yahoo_finance import fetch_origin_prices
-        cached = fetch_origin_prices(ticker, interval, 5000, True)
+        cached = fetch_origin_prices(ticker, interval, 5000, auto_adjust)
     else:
-        cached = fetcher(ticker, interval, min(5000, count + warmup + 1), True)
+        cached = fetcher(ticker, interval, min(5000, count + warmup + 1), auto_adjust)
     prices = [p for p in cached.prices if not p.is_partial]
     if not prices:
         raise PriceProviderError("empty_data", "완료된 가격 봉이 없습니다.")
@@ -60,7 +60,7 @@ def load_prices(ticker, interval, count, warmup, fetcher):
         "currency": last.currency,
         "exchange": last.exchange,
         "timezone": last.timezone,
-        "auto_adjust": True,
+        "auto_adjust": auto_adjust,
         "fetched_at": last.fetched_at.isoformat() if last.fetched_at else None,
         "cache_hit": cached.cache_hit,
         "interval": interval,

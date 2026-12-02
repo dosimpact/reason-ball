@@ -1,14 +1,10 @@
 import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cases, commonCriteria } from "../test-assets/cases";
+import { commonCriteria, type cases } from "../test-assets/cases";
 import { researchCanvasStarterGroups } from "../../src/_pages/research-canvas/model/starter-groups";
+import { checkStatuses, reviewCases, type Assessment, type Outcome, type Review } from "./review";
 
-const statuses = ["PASS", "PARTIAL", "FAIL", "UNVERIFIED"] as const;
-type Check = typeof statuses[number];
-type Outcome = Check | "BLOCKED";
-type Assessment = { shared: Check[]; criteria: Check[]; outcome: Outcome; notes: string };
-type Review = { runId: string; environment: string; findings: string[]; assessments: Record<string, Assessment> };
 type Capture = {
   data: { id: string; input: string; blocks: unknown[]; runnerError?: string };
   files: { label: string; relative: string }[];
@@ -23,18 +19,17 @@ async function main() {
   const review = JSON.parse(await readFile(reviewFile ?? path.join(runDir, "review.json"), "utf8")) as Review;
   if (review.runId !== runId) throw new Error("Review must identify the same run as the evidence.");
   const evidence = await readEvidence(runDir);
-  const expectedIds = new Set(cases.map(scenario => scenario.id));
-  for (const id of Object.keys(review.assessments)) {
-    if (!expectedIds.has(id)) throw new Error(`Unrecognized case ${id}`);
-  }
+  const scenarios = reviewCases(review);
+  const groups = new Set(scenarios.map(scenario => scenario.groupId));
+  const captureCount = scenarios.filter(scenario => evidence.has(scenario.id)).length;
 
   const totals = { PASS: 0, PARTIAL: 0, FAIL: 0, BLOCKED: 0, UNVERIFIED: 0 };
   const byGroup = new Map<string, { label: string; counts: Record<Outcome, number> }>(
-    researchCanvasStarterGroups.map(({ id, label }) => [id, { label, counts: { ...totals } }]),
+    researchCanvasStarterGroups.filter(({ id }) => groups.has(id)).map(({ id, label }) => [id, { label, counts: { ...totals } }]),
   );
   const summary: string[] = [];
   const detail: string[] = [];
-  for (const scenario of cases) {
+  for (const scenario of scenarios) {
     const assessment = review.assessments[scenario.id];
     const capture = evidence.get(scenario.id);
     if (capture?.data.input !== undefined && capture.data.input !== scenario.prompt) {
@@ -59,7 +54,7 @@ async function main() {
     "# 리서치 캔버스 LLM 회귀 평가", "",
     review.environment, "",
     `수동 판정 ${Object.entries(totals).map(([label, count]) => `${label} ${count}`).join(" · ")}`,
-    `Playwright가 수집한 문항 ${evidence.size}/${cases.length} · [브라우저 실행 보고서](playwright-report/index.html)`, "",
+    `Playwright가 수집한 문항 ${captureCount}/${scenarios.length} · [브라우저 실행 보고서](playwright-report/index.html)`, "",
     ...review.findings.map(finding => `- ${finding}`), "",
     "| 시작 질문 그룹 | PASS | PARTIAL | FAIL | BLOCKED | UNVERIFIED |", "| --- | ---: | ---: | ---: | ---: | ---: |",
     ...[...byGroup.values()].map(({ label, counts }) => `| ${label} | ${Object.values(counts).join(" | ")} |`), "",
@@ -69,14 +64,14 @@ async function main() {
   const report = path.join(runDir, "REPORT.md");
   await writeFile(report, body);
   console.log(report);
-  if (totals.PASS !== cases.length) process.exitCode = 1;
+  if (totals.PASS !== scenarios.length) process.exitCode = 1;
 }
 
 async function readEvidence(runDir: string) {
   const result = new Map<string, Capture>();
   const output = path.join(runDir, "cases");
   for (const dir of await readdir(output, { withFileTypes: true })) {
-    if (!dir.isDirectory() || dir.name === "artifacts") continue;
+    if ((!dir.isDirectory() && !dir.isSymbolicLink()) || dir.name === "artifacts") continue;
     const relative = `cases/${encodeURIComponent(dir.name)}`;
     const data = await readFile(path.join(output, dir.name, "evidence.json"), "utf8")
       .then(contents => JSON.parse(contents) as Capture["data"])
@@ -103,7 +98,7 @@ function validateAssessment(scenario: typeof cases[number], assessment: Assessme
   const { shared, criteria, outcome, notes } = assessment;
   const checks = [...shared, ...criteria];
   if (!notes.trim() || shared.length !== commonCriteria.length || criteria.length !== scenario.criteria.length ||
-      !checks.every(check => statuses.includes(check)) || ![...statuses, "BLOCKED"].includes(outcome)) {
+      !checks.every(check => checkStatuses.includes(check)) || ![...checkStatuses, "BLOCKED"].includes(outcome)) {
     throw new Error(`Invalid assessment for ${scenario.id}`);
   }
   if (!capture && outcome !== "BLOCKED" && outcome !== "UNVERIFIED") {

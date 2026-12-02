@@ -148,7 +148,13 @@ def _quarterly_rows(snapshot, metric=None, unit=None, through=None):
         if (
             (metric is not None and row.get("metric") != metric)
             or (unit is not None and row.get("unit") != unit)
-            or row.get("form") not in {"10-K", "10-K/A", "10-Q", "10-Q/A"}
+            or not (
+                row.get("form") in {"10-K", "10-K/A", "10-Q", "10-Q/A"}
+                or (
+                    row.get("form") in {"8-K", "8-K/A"}
+                    and row.get("quarterlySource") == "secEarningsExhibit"
+                )
+            )
             or not _number(row.get("value")) or not row.get("filingUrl")
         ):
             continue
@@ -215,10 +221,11 @@ def _quarter_slots(snapshot, count, metric, unit, through=None):
     """Use filing evidence for period dates, and identify gaps by relative position."""
     facts = _quarterly_rows(snapshot, metric, unit, through)
     ends = set(_quarterly_rows(snapshot, through=through))
-    for row in _annual(snapshot):
+    for row in [*_annual(snapshot), *snapshot.get("quarterlyFilings", [])]:
         try:
             end = date.fromisoformat(row["periodEnd"])
-            if through is None or end <= date.fromisoformat(row["filed"]) <= through:
+            filed = date.fromisoformat(row["filed"])
+            if end <= filed and (through is None or filed <= through):
                 ends.add(end)
         except (KeyError, TypeError, ValueError):
             continue
@@ -244,7 +251,8 @@ def _metric_table(slots, label, divisor):
             sources.append(_literal("—"))
         else:
             rows.append([period, fact["value"] / divisor, fact["filed"]])
-            sources.append(_source(fact))
+            link_label = "SEC 8-K · Exhibit 99.1" if fact.get("quarterlySource") == "secEarningsExhibit" else "SEC"
+            sources.append(_source(fact, link_label))
     return _table(["분기 종료일 또는 기간", label, "제출일"], rows, sources)
 
 

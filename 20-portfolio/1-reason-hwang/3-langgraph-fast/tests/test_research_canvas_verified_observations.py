@@ -162,6 +162,65 @@ async def test_inflation_expectations_have_separate_rates_and_probability_series
     assert "향후 12개월" in answer
 
 
+@pytest.mark.asyncio
+async def test_cost_pass_through_compares_real_series_in_matching_months():
+    series_codes = ["DCOILWTICO", "PPIFIS", "PPCDFSA066MSFRBPHI", "PRCDFSA066MSFRBPHI",
+                    "CUSR0000SAC", "CUSR0000SAS", "CES0500000003"]
+    reads = []
+
+    async def read(query):
+        code = query.series
+        reads.append(code)
+        if code == "DCOILWTICO":
+            rows = [{"date": "2025-03-11", "value": 72}, {"date": "2025-04-02", "value": 70},
+                    {"date": "2025-04-28", "value": 60}, {"date": "2025-05-02", "value": 62}]
+        elif code == "CUSR0000SAC":
+            rows = [{"date": "2025-03-01", "value": 12}, {"date": "2025-04-01", "value": 11}]
+        else:
+            rows = [{"date": "2024-03-01", "value": 10}, {"date": "2024-04-01", "value": 10},
+                    {"date": "2025-03-01", "value": 12}, {"date": "2025-04-01", "value": 11}]
+        return {"series": code, "source": "FRED", "rows": rows}
+
+    graph = build_research_canvas_agent(reader=read, validator=valid)
+    question = ("미국에서 원가 상승이 소비자 가격과 임금까지 번졌어? "
+                "원유·생산자 가격, 기업의 가격 설문, 상품·서비스 물가와 임금을 비교해줘.")
+    events = [event async for event in graph.astream({"question": question}, stream_mode="custom")]
+    assert reads == series_codes
+    programs = [event["program"] for event in events if event["type"] == "patch"]
+    summary, *charts = programs
+    assert "2025-04 공통 관측월" in summary
+    assert "WTI 현물 65.00 USD/배럴 (전월 대비 -7.00 USD/배럴)" in summary
+    assert "최종수요 PPI 전년동월비 +10.00% (전월 대비 -10.00%p, 둔화)" in summary
+    assert "제조업 수취가격 설문 11.00p" in summary
+    assert "상품 CPI 전월비 -8.33% (전년 동월 자료 없음)" in summary
+    assert "전가의 인과나 전가율을 판단할 수 없습니다" in summary
+    answer = next(event["message"] for event in events if event["type"] == "answer")
+    assert "일별 WTI는 월 관측일 평균" in answer
+    assert "지역 제조업 설문은 0 기준 확산지수" in answer
+    assert "기준 기간이 달라 크기를 직접 비교할 수 없습니다" in answer
+    assert len(charts) == len(series_codes)
+    for series, program in zip(series_codes, charts, strict=True):
+        assert 'Query("research_canvas_fred"' in program and series in program
+        assert "FinancialSeriesChart(" in program
+
+
+def test_cost_pass_through_discloses_unavailable_source():
+    summary = verified_observations.verified_fred_summary("cost_pass_through", {
+        "DCOILWTICO": {"rows": [{"date": "2025-04-01", "value": 65}]},
+        "PPIFIS": {"error": "실패"},
+    })
+    assert "조회하지 못한 계열: 최종수요 PPI" in summary
+    assert "전가의 인과나 전가율을 판단할 수 없습니다" in summary
+
+
+def test_cost_pass_through_matches_scope_instead_of_fixed_prompt():
+    question = "미국 원가 전가를 보고 싶어요. 기업 가격 설문, 서비스와 재화 CPI, 임금, 유가와 PPI를 비교해 주세요."
+    recognize = verified_observations.verified_observation_request
+    assert recognize(question) == "cost_pass_through"
+    assert recognize(question + " 최근 6개월만 보여주세요.") is None
+    assert recognize("미국 유가와 PPI가 임금에 미치는 영향을 알려줘.") is None
+
+
 @pytest.mark.parametrize(("question", "kind", "series"), [
     ("FRED의 WTI 현물 가격(DCOILWTICO)을 선 그래프로 보여주고 관측일과 배럴당 달러 단위를 표시해 줘.",
      "wti", "DCOILWTICO"),

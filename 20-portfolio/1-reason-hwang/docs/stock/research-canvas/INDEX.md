@@ -69,6 +69,9 @@ Content-Type: application/json
 
 ## 주제별 캔버스
 
+**RC-LLM-003. 분기 공시와 원가 전가 근거.** 분기 연결 순이익과 TTM PER은 SEC Company Facts와 최근 제출 이력을 대조한다. 연차 보고서 종료 분기에 분기 단독값이 없으면 SEC 8-K의 Exhibit 99.1에서 해당 종료일의 3개월 연결 손익계산서와 단위를 확인한다. TTM PER은 최근 완료된 비조정 종가와 그 거래일까지 공시된 연속 네 분기의 보고 희석 EPS를 사용한다. FastAPI의 SEC 실조회에는 SEC_USER_AGENT 설정이 필요하다. 미국 원가 전가 비교는 WTI·최종수요 PPI·필라델피아 연은 제조업 가격 설문 두 계열·상품 및 서비스 CPI·민간 시간당 임금을 조회한다. 일별 WTI의 월 관측일 평균과 월별 지표를 공통 관측월에서 비교한다. 전년 동월값이 없으면 결측을 밝히고 전월비를 표시한다. 확산지수와 물가·임금 상승률은 기간 및 단위를 구분하며 동행이나 시차는 인과 근거로 사용하지 않는다.
+
+
 **RC-LLM-002. 조사 결과와 최종 화면의 일치.** 범위가 분명한 초기 요청은 기존 자료 조회와 정해진 렌더러를 함께 사용한다. 월별 물가 모니터, 13주 연준 순유동성 기여, CFTC 비교, 코스피 전체 연도·상위 10개 표와 단일 FRED 계열은 표시와 요약이 공유하는 관측값에서 계산한다. 단일 편집 준비 안에서 별도 채팅 답변을 다시 생성하지 않는다. 편집 검증 뒤에는 남은 할 일을 한 번 정리한 뒤 최종 답변을 작성한다. 검증·최종 응답 이후에 작업본에 저장한다. RSI는 가격과 같은 기간을 표시하고 계산 준비 기간은 빈 값으로 둔다. 실험용 가정과 날짜가 명시된 보유 내역 스냅샷은 각각 화면에 범위를 표시한다.
 
 **RC-LLM-001. 요청 의도가 명확한 빈 캔버스.** 티커 한 개의 기업 소개는 기존 기업 소개 렌더러와 공시·가격 조회로 처리한다. 단일 미국 기업의 분기 매출 요청은 SEC의 동일한 분기 단독 매출 행을 표와 차트에서 공유하고, 세 번째 블록에 공시 원문과 확보한 범위를 표시한다. 연간·누적 실적과 다른 지표를 표에서 제외한다. 완료 주봉 수를 명시한 시세 요청과 종목·기간이 분명한 주가 및 RSI·ATR은 시세 연결로 전달한다. 새 조회와 완료 패치는 기존 작업본 검증·저장 절차를 따른다. 범위가 넓거나 복합적인 요청에는 Deep Agent 조사와 편집 경로를 사용한다.
@@ -103,17 +106,20 @@ Content-Type: application/json
 
 ## 검증
 
+RC-LLM-003의 [4회차 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression-round-04)은 3회차 FAIL 세 문항만 재실행해 Playwright Chromium 수집 3/3, 수동 판정 PASS 3/3을 확인했다. 회귀 기준과 PNG·화면 내용·저장 작업본을 대조했다. Python 리서치 캔버스 190건과 시세·기술분석 55건, 실조회 Bruno 요청 2건의 테스트 4건을 통과했다. 공개 페이지에서 Playwright MCP 및 1440·390px Chromium으로 3회차·4회차 전환과 사진 3장을 확인했다. 검증 작업본 3건의 재조회는 HTTP 404였다. 전용 Host·FastAPI·Chromium·MCP 검증 탭을 닫고 33045·33046 포트와 테스트 빌드를 정리했다. 공개 서버는 유지했다. 3회차 PARTIAL인 글로벌 유동성 비교는 다음 집중 검증 범위다. [4회차 수동 판정](../../../1-fe-host/llm-e2e/reports/rounds/04-2026-12-02-round04-verified.json)
+
+
 `RC-RUN-LOCK-001`과 `RC-COMPOSER-001`의 변경은 전용 Host의 Playwright MCP에서 고정 작업본과 SSE 응답으로 검증했다. 첫 블록을 기다리는 동안 안내가 숨겨지고 기존 블록이 있는 실행에서는 안내와 잠금이 표시됐다. Enter 전송, Shift+Enter 줄바꿈, 입력기 조합 중 전송 방지와 완료 후 잠금 해제를 확인했다. 리서치 캔버스·선택·스크롤 Chromium 회귀 10건, 변경 파일 ESLint와 TypeScript 검사가 통과했다. 전용 Host·MCP·브라우저를 종료했고 포트 2995가 해제됐다.
 
 [Research Canvas 기술 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#overview)은 고정 상단 탭과 본문 목차, 코드·표·회귀 리포트에 같은 밝은 문서 테마를 적용한다. 공개 페이지의 Playwright Chromium 1440·768·390·320px에서 상단 탭, 회귀 3개 회차의 펼침과 증거 사진, 검증 섹션 바로가기, LangGraph 재생기와 사용 사례 전환을 확인했다. 기존 앵커와 회귀 판정·캡처는 변경 전 HTML과 대조했다. 검증용 Chromium·MCP 탭과 임시 파일을 정리하고 공개 서버를 유지했다.
 
 [LLM 회귀 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression)은 테스트 자산과 회차별 리포트에 같은 그룹·질문 순서를 사용한다. 질문을 펼치면 리포트의 기준별 판정, 근거와 실행 사진을 확인할 수 있다. 공개 페이지의 Playwright Chromium 1440·390·320px에서 질문 표시, 키보드 펼침·접기, 회차 이동과 기존 바로가기, 사진 표시와 가로 넘침을 확인했다. 3개 회차의 기준별 판정 594개를 판정 JSON과 대조했고 화면 캡처 99장과 조작 전후 사진 26장을 디코딩했다. 전용 Chromium과 MCP 검증 탭, 임시 파일을 정리했고 기존 공개 서버는 유지했다. [런북 생성 절차](../../../1-fe-host/llm-e2e/README.md#공개-런북-갱신)
 
-RC-LLM-002 실제 브라우저 검증에서는 전용 Host·FastAPI와 실제 공급자를 사용해 33문항 전체와 변경 영향 7문항의 증거를 수집했다. 33문항 최종 수동 판정은 PASS 29, PARTIAL 1, FAIL 3이다. Python 회귀 180건, Bruno 테스트 6건, RSI Storybook 1건과 Host TypeScript가 통과했다. 40개 검증 작업본 재조회는 모두 HTTP 404였고, 전용 브라우저와 서버의 종료를 확인했다. 남은 항목은 AAPL 연속 분기 공시 확보, 글로벌 유동성의 비교 기준, 복합 원가 전가 조사의 완료 정책이다. [문항별 판정과 후속 결정](../../../1-fe-host/llm-e2e/reports/rounds/03-2026-12-02-issues-verified.json)
+RC-LLM-002 실제 브라우저 검증에서는 전용 Host·FastAPI와 실제 공급자를 사용해 33문항 전체와 변경 영향 7문항의 증거를 수집했다. 33문항 최종 수동 판정은 PASS 29, PARTIAL 1, FAIL 3이다. Python 회귀 180건, Bruno 테스트 6건, RSI Storybook 1건과 Host TypeScript가 통과했다. 40개 검증 작업본 재조회는 모두 HTTP 404였고, 전용 브라우저와 서버의 종료를 확인했다. 3회차에서 남긴 AAPL 공시와 원가 전가 FAIL 세 문항은 4회차에 재검증했다. [문항별 판정과 후속 결정](../../../1-fe-host/llm-e2e/reports/rounds/03-2026-12-02-issues-verified.json)
 
-RC-LLM-001의 2026-12-02 재검증은 실제 공급자와 연결한 전용 Host·FastAPI 메모리 체크포인터에서 8개 그룹 33문항의 PNG·화면 내용·작업본을 모두 수집했다. 수동 판정은 PASS 16, PARTIAL 5, FAIL 12였다. NVDA 소개는 기업·실적·사업부·가격·출처 5개 최상위 블록을 저장했다. AAPL은 SEC에서 확인한 FY2026 Q2·Q3의 분기 매출만 3개 카드로 표시하고 가용 범위 2/4를 명시했다. Playwright MCP에서 SPY 완료 주봉 52개와 일봉·ATR 각 60개를 확인했다. Python 회귀 170건, Bruno 2건, Storybook 3건이 통과했다. 전용 Host와 FastAPI를 종료했고 캡처 스레드 33개 재조회가 모두 HTTP 404였다. [런북 전후 보고서](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression) · [수동 판정 데이터](../../../1-fe-host/llm-e2e/reports/rounds/02-2026-12-02-regression-verified.json)
+RC-LLM-001의 2026-12-02 재검증은 실제 공급자와 연결한 전용 Host·FastAPI 메모리 체크포인터에서 8개 그룹 33문항의 PNG·화면 내용·작업본을 모두 수집했다. 수동 판정은 PASS 16, PARTIAL 5, FAIL 12였다. NVDA 소개는 기업·실적·사업부·가격·출처 5개 최상위 블록을 저장했다. AAPL은 SEC에서 확인한 FY2026 Q2·Q3의 분기 매출만 3개 카드로 표시하고 가용 범위 2/4를 명시했다. Playwright MCP에서 SPY 완료 주봉 52개와 일봉·ATR 각 60개를 확인했다. Python 회귀 170건, Bruno 2건, Storybook 3건이 통과했다. 전용 Host와 FastAPI를 종료했고 캡처 스레드 33개 재조회가 모두 HTTP 404였다. [런북 전후 보고서](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression) · [수동 판정 데이터](../../../1-fe-host/llm-e2e/reports/archive/02-2026-12-02-regression-verified.json)
 
-실제 모델·데이터를 사용하는 시작 질문 품질 회귀는 [LLM E2E 지침](../../../1-fe-host/llm-e2e/README.md)과 [문항별 기준](../../../1-fe-host/llm-e2e/test-assets/cases.md)을 따른다. 입력·PNG·화면과 대화 내용·저장 결과를 수집하고 평가자가 직접 기준별로 판정한다. 최초 라이브 회귀의 Chromium 수집은 8개 그룹 33건을 통과했다. 품질 판정은 PASS 15, PARTIAL 5, FAIL 13이다. NVDA 소개는 조사와 일부 편집이 완료로 표시된 뒤 실행 한도 오류로 최종 블록이 0개였다. AAPL 분기 매출은 원자료가 혼재된 표 1블록이었고 차트가 없었다. 조회 완료 대기를 보강한 수집기는 WTI와 코스피 2건으로 재검증했다. 전용 브라우저와 Host를 닫고 32996 포트 해제와 테스트 스레드 삭제를 확인했다. [수동 판정 기록](../../../1-fe-host/llm-e2e/reports/rounds/01-2026-12-02-live.json)
+실제 모델·데이터를 사용하는 시작 질문 품질 회귀는 [LLM E2E 지침](../../../1-fe-host/llm-e2e/README.md)과 [문항별 기준](../../../1-fe-host/llm-e2e/test-assets/cases.md)을 따른다. 입력·PNG·화면과 대화 내용·저장 결과를 수집하고 평가자가 직접 기준별로 판정한다. 최초 라이브 회귀의 Chromium 수집은 8개 그룹 33건을 통과했다. 품질 판정은 PASS 15, PARTIAL 5, FAIL 13이다. NVDA 소개는 조사와 일부 편집이 완료로 표시된 뒤 실행 한도 오류로 최종 블록이 0개였다. AAPL 분기 매출은 원자료가 혼재된 표 1블록이었고 차트가 없었다. 조회 완료 대기를 보강한 수집기는 WTI와 코스피 2건으로 재검증했다. 전용 브라우저와 Host를 닫고 32996 포트 해제와 테스트 스레드 삭제를 확인했다. [수동 판정 기록](../../../1-fe-host/llm-e2e/reports/archive/01-2026-12-02-live.json)
 
 런북의 노드와 연결은 외부 그래프와 연결 작업본용 Deep Agent의 `get_graph()` 출력으로 대조했다. 공개 런북에서 Playwright Chromium으로 1440·390·320px의 키보드 펼치기, 클릭 접기, 분기 표시, 가로 넘침과 기존 실행 재생기를 확인했다. 검증 브라우저를 종료했다.
 

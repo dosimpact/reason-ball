@@ -2,6 +2,9 @@
 
 import asyncio
 import re
+from collections import defaultdict
+from datetime import date
+from statistics import mean
 
 from domains.research_canvas.data import ResearchCanvasDataError
 from domains.research_canvas.positioning import CATEGORIES
@@ -11,6 +14,26 @@ from .research_metrics import calculate_usd_net_liquidity
 from .research_sources import futures_positioning, kospi_drawdowns
 
 _INFLATION_SERIES = ["CPIAUCSL", "CPILFESL", "PCEPI", "PCEPILFE"]
+_PASS_THROUGH_SERIES = {
+    "DCOILWTICO": "WTI 현물",
+    "PPIFIS": "최종수요 PPI",
+    "PPCDFSA066MSFRBPHI": "필라델피아 연은 제조업 지불가격 설문",
+    "PRCDFSA066MSFRBPHI": "필라델피아 연은 제조업 수취가격 설문",
+    "CUSR0000SAC": "상품 CPI",
+    "CUSR0000SAS": "서비스 CPI",
+    "CES0500000003": "민간 근로자 평균 시간당 임금",
+}
+_PRICE_SURVEYS = {"PPCDFSA066MSFRBPHI", "PRCDFSA066MSFRBPHI"}
+_PASS_THROUGH_INTENT = re.compile(
+    r"(?:가격|비용|원가|물가)\s*(?:전가|전달|전파|파급)|"
+    r"(?:원가|비용)\s*상승.{0,80}(?:번졌|번지|이어졌|이어지)",
+    re.DOTALL,
+)
+_PASS_THROUGH_SCOPE = (
+    r"미국", r"원유|유가|WTI", r"생산자\s*(?:물가|가격)|PPI", r"기업.{0,16}설문|가격\s*설문",
+    r"상품|재화", r"서비스", r"임금|시간당\s*급여",
+)
+_CUSTOM_PASS_THROUGH_SCOPE = re.compile(r"\d+\s*(?:거래일|주|개월|분기|년)|\b\d{4}[-/]\d{1,2}|채팅에만")
 _PATTERNS = {
     "policy_rate": r"FRED(?:의)?\s+미국(?:의)?\s+(?:기준금리|정책금리)\s+추이를\s+보여\s*(?:줘|주세요)",
     "wti": r"FRED(?:의)?\s+WTI\s+현물\s+가격\s*\(DCOILWTICO\)(?:을|를)\s+선\s*그래프로\s+보여\s*주고\s+"
@@ -31,6 +54,10 @@ _PATTERNS = {
 
 
 def verified_observation_request(question):
+    if (_PASS_THROUGH_INTENT.search(question)
+            and not _CUSTOM_PASS_THROUGH_SCOPE.search(question)
+            and all(re.search(pattern, question, re.IGNORECASE | re.DOTALL) for pattern in _PASS_THROUGH_SCOPE)):
+        return "cost_pass_through"
     return next(
         (kind for kind, pattern in _PATTERNS.items()
          if re.fullmatch(pattern + r"[.!?]?", question.strip(), re.IGNORECASE)),
@@ -42,6 +69,7 @@ FRED_CHART_SERIES = {
     "policy_rate": {"FEDFUNDS": "미국 유효 연방기금금리 월평균"},
     "wti": {"DCOILWTICO": "WTI 현물 가격"},
     "vix": {"VIXCLS": "CBOE VIX 지수"},
+    "cost_pass_through": _PASS_THROUGH_SERIES,
     "inflation_expectations": {
         "T10YIE": "미국 시장 10년 기대인플레이션",
         "STLPPM": "향후 12개월 PCE 상승률 2.5% 초과 확률",
@@ -49,7 +77,72 @@ FRED_CHART_SERIES = {
 }
 
 
+def _cost_pass_through_summary(snapshots):
+    monthly = {}
+    this_month = date.today().isoformat()[:7]
+    for series, snapshot in snapshots.items():
+        by_month = defaultdict(list)
+        for row in snapshot.get("rows") or []:
+            month = row["date"][:7]
+            if month < this_month and row.get("value") is not None:
+                by_month[month].append(row["value"])
+        monthly[series] = {month: mean(values) for month, values in by_month.items()}
+
+    available = [set(values) for values in monthly.values() if values]
+    overlap = set.intersection(*available) if available else set()
+    missing = [title for series, title in _PASS_THROUGH_SERIES.items() if not monthly.get(series)]
+    if not overlap:
+        lead = "완료된 공통 관측월을 확인하지 못해 원가와 소비자 가격·임금의 동시 변화를 비교할 수 없습니다."
+    else:
+        latest = max(overlap)
+        year, month = map(int, latest.split("-"))
+        prior = f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
+        previous_year = f"{year - 1}-{month:02d}"
+        previous_prior = f"{year - 2}-12" if month == 1 else f"{year - 1}-{month - 1:02d}"
+        findings = []
+        for series, title in _PASS_THROUGH_SERIES.items():
+            values = monthly.get(series, {})
+            if latest not in values:
+                continue
+            value = values[latest]
+            if series == "DCOILWTICO" or series in _PRICE_SURVEYS:
+                unit = " USD/배럴" if series == "DCOILWTICO" else "p"
+                step = f" (전월 대비 {value - values[prior]:+.2f}{unit})" if prior in values else ""
+                findings.append(f"{title} {value:,.2f}{unit}{step}")
+            elif base := values.get(previous_year):
+                rate = (value / base - 1) * 100
+                prior_value, prior_base = values.get(prior), values.get(previous_prior)
+                change = round(rate - (prior_value / prior_base - 1) * 100, 2) if prior_value is not None and prior_base else None
+                trend = ""
+                if change is not None:
+                    direction = "확대" if change > 0 else "둔화" if change < 0 else "보합"
+                    trend = f" (전월 대비 {change:+.2f}%p, {direction})"
+                findings.append(f"{title} 전년동월비 {rate:+.2f}%{trend}")
+            elif values.get(prior):
+                change = (value / values[prior] - 1) * 100
+                findings.append(f"{title} 전월비 {change:+.2f}% (전년 동월 자료 없음)")
+            else:
+                findings.append(f"{title} 전년 동월·전월 비교 자료 없음")
+        lead = f"{latest} 공통 관측월 기준으로 " + ", ".join(findings) + "입니다."
+    if missing:
+        lead += " 조회하지 못한 계열: " + ", ".join(missing) + "."
+    lead += (
+        " 일별 WTI는 월 관측일 평균, 지역 제조업 설문은 0 기준 확산지수입니다. "
+        "월별 물가·임금의 전년동월비와 결측 시 표시한 전월비는 기준 기간이 달라 크기를 직접 비교할 수 없습니다."
+    )
+    lead += " 동행이나 시차만으로 가격·임금 전가의 인과나 전가율을 판단할 수 없습니다."
+    return (
+        lead + "\n\n일별 WTI는 완료된 월의 관측일 평균 USD/배럴로 맞췄고, PPI·CPI·임금은 월별 원자료에서 "
+        "전년동월비를 계산했습니다. 전년 동월 관측값이 비어 있으면 전월비를 표시했습니다. 임금은 민간 근로자 평균 "
+        "시간당 명목 임금입니다. 필라델피아 연은의 지역 제조업 "
+        "설문은 가격 상승 응답 비중에서 하락 응답 비중을 뺀 확산지수입니다. 0보다 크면 상승 응답이 더 많았다는 뜻입니다. "
+        "설문을 전국 기업의 가격 상승률로 읽을 수 없고, 지표별 단위와 비교 기간이 달라 변화 폭을 그대로 대조할 수 없습니다."
+    )
+
+
 def verified_fred_summary(kind, snapshots):
+    if kind == "cost_pass_through":
+        return _cost_pass_through_summary(snapshots)
     findings = []
     for series, title in FRED_CHART_SERIES[kind].items():
         rows = snapshots[series].get("rows") or []

@@ -33,6 +33,7 @@ from domains.research_canvas.data import (
     read_sec,
     trailing_eps,
 )
+from domains.research_canvas.sec_quarters import read_sec_quarters
 from domains.technical_analysis.catalog import NAMES, descriptors, instance_id
 from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
@@ -146,11 +147,21 @@ class PriceQuery(BaseModel):
     instances: str = Field(default="[]", max_length=20000)
 
 
+class ClosingPriceQuery(PriceQuery):
+    """Read the completed close with no corporate-action adjustment."""
+
+
 class SecQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: Literal["sec"] = "sec"
     ticker: Symbol
     overview: Literal[True] | None = None
+
+
+class SecQuarterQuery(SecQuery):
+    metric: Literal["netIncome", "dilutedEps"]
+    quarters: int
+    through: date | None = None
 
 
 class FredQuery(BaseModel):
@@ -1083,6 +1094,7 @@ def _read_price(query: PriceQuery) -> dict:
         query.count,
         warmup_count(settings),
         fetch_historical_prices,
+        auto_adjust=not isinstance(query, ClosingPriceQuery),
     )
     result = TaLibAnalysisEngine().analyze(
         prices, query.interval, [item.request() for item in settings]
@@ -1133,6 +1145,8 @@ def _bounded_evidence(snapshot: dict) -> dict:
 async def _data_reader(query: ResearchCanvasQuery) -> dict:
     if isinstance(query, PriceQuery):
         return await asyncio.to_thread(_read_price, query)
+    if isinstance(query, SecQuarterQuery):
+        return await read_sec_quarters(query.ticker, query.metric, query.quarters, query.through)
     if isinstance(query, SecQuery):
         if query.overview:
             return await read_sec(query.ticker, overview=True)
@@ -1427,12 +1441,12 @@ def build_research_canvas_agent(
         )
         normalized["canvas"] = [_context_summary(block) for block in context.values()]
         normalized["hasProgram"] = bool(current)
-        read_cache: dict[str, dict] = {}
+        read_cache: dict[tuple[type, str], dict] = {}
         consulted: list[ResearchCanvasQuery] = []
         patches = []
 
         async def read(query: ResearchCanvasQuery) -> dict:
-            key = query.model_dump_json()
+            key = (type(query), query.model_dump_json())
             if key not in read_cache:
                 consulted.append(query)
                 if isinstance(query, PriceQuery):
@@ -1727,14 +1741,18 @@ def build_research_canvas_agent(
             if net_income or ttm_symbol:
                 if net_income:
                     ticker, count = net_income
-                    snapshot = await read(SecQuery(ticker=ticker))
+                    snapshot = await read(SecQuarterQuery(ticker=ticker, metric="netIncome", quarters=count))
                     items, summary = quarterly_net_income_panel(snapshot, count)
                     title = f"{ticker} 분기 연결 순이익"
                 else:
-                    price, snapshot = await asyncio.gather(
-                        read(PriceQuery(ticker=ttm_symbol, count=2)),
-                        read(SecQuery(ticker=ttm_symbol)),
-                    )
+                    price = await read(ClosingPriceQuery(ticker=ttm_symbol, count=2))
+                    try:
+                        through = date.fromisoformat(price["as_of"])
+                    except (KeyError, TypeError, ValueError):
+                        through = None
+                    snapshot = await read(SecQuarterQuery(
+                        ticker=ttm_symbol, metric="dilutedEps", quarters=4, through=through,
+                    ))
                     items, summary = ttm_per_panel(price, snapshot)
                     title = f"{ttm_symbol} TTM PER · 종가와 분기 희석 EPS"
                 name = f"panel_{uuid4().hex[:10]}"
@@ -1779,10 +1797,13 @@ def build_research_canvas_agent(
             series = FRED_CHART_SERIES[verified_request]
             snapshots = await asyncio.gather(*(read(FredQuery(series=code)) for code in series))
             brief = verified_fred_summary(verified_request, dict(zip(series, snapshots, strict=True)))
-            plan = Plan(panels=[
-                PanelPlan(type="fred", title=title, series=code, fred_display="chart_and_table")
-                for code, title in series.items()
-            ])
+            plan = Plan(
+                panels=[
+                    PanelPlan(type="fred", title=title, series=code, fred_display="chart_and_table")
+                    for code, title in series.items()
+                ],
+                synthesize_evidence=verified_request == "cost_pass_through",
+            )
         elif verified_request:
             observations = await read_verified_observations(verified_request, read_tool)
             brief = verified_observation_summary(verified_request, observations)

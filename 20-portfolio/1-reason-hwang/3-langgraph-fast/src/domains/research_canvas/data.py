@@ -35,6 +35,8 @@ FRED_MONTHLY_PRICE_INDEXES = {
     "PCEPI": ("US headline PCE price index", "Index 2017 = 100"),
     "PCEPILFE": ("US core PCE price index excluding food and energy", "Index 2017 = 100"),
     "PPIFIS": ("US final-demand PPI", "Index November 2009 = 100"),
+    "CUSR0000SAC": ("US CPI commodities", "Index 1982–1984 = 100"),
+    "CUSR0000SAS": ("US CPI services", "Index 1982–1984 = 100"),
     "CUSR0000SAH1": ("US CPI shelter", "Index 1982–1984 = 100"),
     "CPIUFDSL": ("US CPI food", "Index 1982–1984 = 100"),
     "CPITRNSL": ("US CPI transportation", "Index 1982–1984 = 100"),
@@ -52,6 +54,8 @@ FRED_CATALOG = {
     "FEDFUNDS": "US effective federal funds rate; monthly; percent",
     "DGS10": "US ten-year Treasury yield; daily; percent",
     "UNRATE": "US unemployment rate; monthly; percent",
+    "DCOILWTICO": "WTI Cushing spot price; daily; USD per barrel",
+    "CES0500000003": "US average hourly earnings, all employees, total private; monthly; USD per hour; seasonally adjusted",
     **{
         code: f"{label}; monthly; index; seasonally adjusted"
         for code, (label, _) in FRED_MONTHLY_PRICE_INDEXES.items()
@@ -93,6 +97,8 @@ FRED_UNITS = {
     "FEDFUNDS": "Percent",
     "DGS10": "Percent",
     "UNRATE": "Percent",
+    "DCOILWTICO": "USD per barrel",
+    "CES0500000003": "USD per hour",
     **{code: unit for code, (_, unit) in FRED_MONTHLY_PRICE_INDEXES.items()},
     "STLPPM": "Probability (0–1)",
     "PPCDFSA066MSFRBPHI": "Diffusion index",
@@ -802,7 +808,9 @@ def _annual_financials(gaap: dict, cik: str) -> list[dict]:
     return result[-3:]
 
 
-def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
+def _period_facts(
+    gaap: dict, *, annual: bool = False, through: date | None = None, quarter_limit: int = 8
+) -> list[dict]:
     rows = []
     forms = {"10-K", "10-K/A"} if annual else {"10-K", "10-K/A", "10-Q", "10-Q/A"}
     for metric, tags in SEC_METRICS.items():
@@ -820,8 +828,10 @@ def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
                     )
                     filed = date.fromisoformat(fact["filed"])
                     value = fact["val"]
-                    if not _duration_matches(start, end, annual) or not math.isfinite(
-                        value
+                    if (
+                        not _duration_matches(start, end, annual)
+                        or not math.isfinite(value)
+                        or (through is not None and filed > through)
                     ):
                         continue
                 except (KeyError, TypeError, ValueError):
@@ -842,7 +852,7 @@ def _period_facts(gaap: dict, *, annual: bool = False) -> list[dict]:
                     "fiscalQuarter": fact.get("fiscalQuarter"),
                     "fiscalYear": fact.get("fiscalYear"),
                 }
-        rows.extend(periods[period] for period in sorted(periods, reverse=True)[:8])
+        rows.extend(periods[period] for period in sorted(periods, reverse=True)[:quarter_limit])
     return sorted(rows, key=lambda row: row["periodEnd"], reverse=True)
 
 

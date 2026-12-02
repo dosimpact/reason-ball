@@ -1,0 +1,63 @@
+meta {
+  name: RC-LLM-002 commits a comparative US cost pass-through canvas
+  type: http
+  seq: 33
+}
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const base = req.getUrl().split("/assistants/")[0];
+  const graphId = "research_canvas_agent";
+  const question = "미국 원가 전가를 보고 싶어요. 기업 가격 설문, 서비스와 재화 CPI, 임금, 유가와 PPI를 비교해 주세요.";
+  const series = ["DCOILWTICO", "PPIFIS", "PPCDFSA066MSFRBPHI", "PRCDFSA066MSFRBPHI", "CUSR0000SAC", "CUSR0000SAS", "CES0500000003"];
+  const thread = await bru.sendRequest({ method: "POST", url: base + "/threads", data: { metadata: { graph_id: graphId } } });
+  const id = thread.data.thread_id;
+  expect(id).to.be.a("string");
+  const threadUrl = base + "/threads/" + id;
+  const draftUrl = base + "/research-canvas/drafts/" + id;
+  let saved;
+  try {
+    const initial = await bru.sendRequest({ method: "PATCH", url: draftUrl,
+      data: { expectedRevision: 0, changes: { id, title: question, ticker: "", blocks: [], conversation: [] } } });
+    expect(initial.status).to.equal(200);
+    const run = await bru.sendRequest({ method: "POST", url: threadUrl + "/runs/stream",
+      data: { assistant_id: graphId, stream_mode: ["custom"], input: {
+        question, contextMode: "auto", expectedRevision: initial.data.revision, turnId: "cost-pass-through",
+      } } });
+    expect(run.status).to.equal(200);
+    expect(run.data).not.to.include("event: error");
+    saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+    expect(saved.status).to.equal(200);
+    expect(saved.data.revision).to.equal(initial.data.revision + 1);
+  } finally {
+    const deletion = await bru.sendRequest({ method: "DELETE", url: threadUrl });
+    expect(deletion.status).to.equal(204);
+  }
+
+  test("The stored program compares line charts for all seven official series", function () {
+    const { blocks, program, conversation } = saved.data.document;
+    expect(blocks.filter(block => !block.parentId)).to.have.lengthOf(8);
+    expect(conversation[0].status).to.equal("complete");
+    for (const code of series) {
+      expect(program).to.include(code);
+    }
+    expect(program.match(/FinancialSeriesChart\(/g)).to.have.lengthOf(7);
+  });
+
+  test("The stored interpretation uses a common month and qualifies causal claims", function () {
+    const { program } = saved.data.document;
+    expect(program).to.match(/\d{4}-\d{2} 공통 관측월/);
+    const visibleSummary = program.split('Disclosure("조사 근거와 범위"')[0];
+    expect(visibleSummary).to.include("일별 WTI는 월 관측일 평균");
+    expect(visibleSummary).to.include("지역 제조업 설문은 0 기준 확산지수");
+    expect(visibleSummary).to.include("기준 기간이 달라 크기를 직접 비교할 수 없습니다");
+    expect(program).to.include("인과나 전가율을 판단할 수 없습니다");
+    expect(program).not.to.include("조회하지 못한 계열");
+  });
+}

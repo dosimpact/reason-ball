@@ -4,39 +4,30 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { researchCanvasStarterGroups } from "../../src/_pages/research-canvas/model/starter-groups";
 import { cases, commonCriteria } from "../test-assets/cases";
+import { reviewCases, type Assessment, type Outcome, type Review } from "./review";
 
 const reports = fileURLToPath(new URL("./", import.meta.url));
 const runbook = fileURLToPath(new URL("../../../docs/human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html", import.meta.url));
 const start = "        <!-- LLM regression report start -->";
 const end = "        <!-- LLM regression report end -->";
 const glyphs = { PASS: "✓", FAIL: "✕", PARTIAL: "◐", UNVERIFIED: "?", BLOCKED: "–" };
-type Status = keyof typeof glyphs;
-type Assessment = { shared: Status[]; criteria: Status[]; outcome: Status; notes: string };
-type Round = { runId: string; environment: string; findings: string[]; assessments: Record<string, Assessment> };
 type Evidence = { id: string; input: string; folder: string; files: string[] };
 type Scenario = typeof cases[number];
 
 const descriptions: Record<string, string> = {
-  "01": "최초 33문항 평가",
-  "02": "기업 소개·분기 매출 개선 후 평가",
   "03": "전체 회귀 수정과 후속 재검증",
+  "04": "3회차 실패 문항 재검증",
 };
-const legacyAnchors: Record<string, string[]> = {
-  "01": ["baseline"],
-  "02": ["after-evidence", "comparison"],
-  "03": ["latest-evidence"],
-};
-
 function escape(text: string) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function badge(status: Status) {
+function badge(status: Outcome) {
   if (!Object.hasOwn(glyphs, status)) throw new Error(`Invalid verdict: ${status}`);
   return `<span class="llm-verdict llm-${status.toLowerCase()}" data-verdict="${status}"><span aria-hidden="true">${glyphs[status]}</span> ${status}</span>`;
 }
 
-function rubric(criteria: readonly string[], statuses?: readonly Status[]) {
+function rubric(criteria: readonly string[], statuses?: readonly Outcome[]) {
   if (statuses && statuses.length !== criteria.length) throw new Error("Rubric and verdict counts differ.");
   return `<ul class="llm-rubric"${statuses ? ' role="list"' : ""}>${criteria.map((text, i) => statuses
     ? `<li>${badge(statuses[i])}<span>${escape(text)}</span></li>`
@@ -87,21 +78,23 @@ ${summary}
 </details>`;
 }
 
-function renderGroups(render: (scenario: Scenario) => string) {
-  return researchCanvasStarterGroups.map(({ id, label }) => {
-    const groupCases = cases.filter(scenario => scenario.groupId === id);
-    return `<div class="llm-group" data-test-group="${id}">
+function renderGroups(scenarios: Scenario[], render: (scenario: Scenario) => string) {
+  return researchCanvasStarterGroups.flatMap(({ id, label }) => {
+    const groupCases = scenarios.filter(scenario => scenario.groupId === id);
+    if (!groupCases.length) return [];
+    return [`<div class="llm-group" data-test-group="${id}">
 <h4>${escape(label)} <span>${groupCases.length}문항</span></h4>
 ${groupCases.map(render).join("\n")}
-</div>`;
+</div>`];
   }).join("\n");
 }
 
-function renderRound(number: string, round: Round) {
+function renderRound(number: string, round: Review, latest: boolean) {
   const id = `llm-regression-round-${number}`;
   const evidence = readEvidence(round.runId);
-  const counts = new Map<Status, number>();
-  const groups = renderGroups(scenario => {
+  const scenarios = reviewCases(round);
+  const counts = new Map<Outcome, number>();
+  const groups = renderGroups(scenarios, scenario => {
     const assessment = round.assessments[scenario.id];
     const capture = evidence.get(scenario.id);
     if (!assessment || !capture?.files.includes("canvas.png") || capture.input !== scenario.prompt) {
@@ -110,13 +103,13 @@ function renderRound(number: string, round: Round) {
     counts.set(assessment.outcome, (counts.get(assessment.outcome) ?? 0) + 1);
     return renderCase(scenario, assessment, capture);
   });
-  const totals = (Object.keys(glyphs) as Status[]).filter(status => counts.has(status))
+  const totals = (Object.keys(glyphs) as Outcome[]).filter(status => counts.has(status))
     .map(status => `${badge(status)} <strong>${counts.get(status)}</strong>`).join(" · ");
   const findings = round.findings.map(finding => `<li>${escape(finding.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replaceAll("**", ""))}</li>`).join("\n");
-  const title = `${Number(number)}회차 리포트 · ${descriptions[number] ?? round.runId}`;
+  const title = `${Number(number)}회차 리포트 · ${descriptions[number] ?? round.runId}${round.caseIds ? ` · ${scenarios.length}문항` : ""}`;
   return `<article class="llm-report-pane" id="${id}" aria-labelledby="${id}-title">
 <h3 id="${id}-title">${escape(title)}</h3>
-${(legacyAnchors[number] ?? []).map(anchor => `<span id="llm-regression-${anchor}"></span>`).join("")}
+${latest ? '<span id="llm-regression-latest-evidence"></span>' : ""}
 <p class="llm-round-totals">${totals}</p>
 <details class="source-reference llm-round-notes"><summary>실행 환경과 주요 결과</summary>
 <div class="llm-case-body"><p>${escape(round.environment)}</p><ul>${findings}</ul></div></details>
@@ -127,7 +120,7 @@ ${groups}
 const rounds = readdirSync(path.join(reports, "rounds")).flatMap(filename => {
   const match = /^(\d+)-.+\.json$/.exec(filename);
   if (!match) return [];
-  const round = JSON.parse(readFileSync(path.join(reports, "rounds", filename), "utf8")) as Round;
+  const round = JSON.parse(readFileSync(path.join(reports, "rounds", filename), "utf8")) as Review;
   return [{ number: match[1], round }];
 }).sort((first, second) => Number(first.number) - Number(second.number));
 if (new Set(rounds.map(({ number }) => Number(number))).size !== rounds.length) throw new Error("Duplicate round number.");
@@ -145,10 +138,10 @@ const section = [
   '<div id="llm-regression-assets" aria-labelledby="llm-regression-assets-title">',
   `<h3 id="llm-regression-assets-title">테스트 자산 · ${cases.length}문항</h3>`,
   `<details class="source-reference llm-common"><summary>공통 평가 기준</summary><div class="llm-case-body">${rubric(commonCriteria)}</div></details>`,
-  renderGroups(scenario => renderCase(scenario)),
+  renderGroups(cases, scenario => renderCase(scenario)),
   '</div>',
   '<div id="llm-regression-reports">',
-  ...rounds.map(({ number, round }) => renderRound(number, round)),
+  ...rounds.map(({ number, round }, index) => renderRound(number, round, index === rounds.length - 1)),
   '</div>',
   end,
 ].join("\n");

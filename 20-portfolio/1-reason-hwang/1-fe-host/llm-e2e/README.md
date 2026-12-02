@@ -5,18 +5,19 @@
 ## 디렉터리
 
 - [테스트 자산](test-assets/cases.md)은 질문마다 사용자 입력 한 줄과 평가 기준 목록을 갖는다. 상단의 공통 기준은 모든 문항에 적용한다. Playwright 시나리오도 `test-assets/`에 둔다.
-- [회차별 리포트](reports/rounds/)는 검토를 마친 판정 JSON을 회차 번호순으로 보관한다. 실행별 PNG·JSON·Playwright HTML·생성된 Markdown은 `reports/runs/<run-id>/`에 둔다.
+- [회차별 리포트](reports/rounds/)는 공개할 판정 JSON을 회차 번호순으로 보관한다. 공개에서 내린 판정은 [보관함](reports/archive/)으로 이동한다. 실행별 PNG·JSON·Playwright HTML·생성된 Markdown은 `reports/runs/<run-id>/`에 둔다.
 - [공개 런북](../../docs/human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression)의 **테스트 자산**과 회차별 리포트는 같은 시작 질문 그룹과 문항 순서를 사용한다. 질문은 처음부터 보인다. 질문을 펼치면 테스트 자산에는 문항 기준이, 리포트에는 문항·공통 기준별 판정 아이콘과 근거, 해당 실행의 화면이 표시된다.
 
 | 회차 | 보관된 판정 |
 | --- | --- |
-| 1회차 | [최초 33문항 평가](reports/rounds/01-2026-12-02-live.json) |
-| 2회차 | [기업 소개·분기 매출 개선 후 평가](reports/rounds/02-2026-12-02-regression-verified.json) |
 | 3회차 | [전체 회귀 수정과 후속 재검증](reports/rounds/03-2026-12-02-issues-verified.json) |
+| 4회차 | [3회차 실패 문항 3개 재검증](reports/rounds/04-2026-12-02-round04-verified.json) |
 
 ## 실행
 
 실제 LLM과 데이터 공급자에 연결된 검증용 Host와 그래프를 준비한다. 실행 위치, 코드 커밋, 모델과 공급자 이름을 평가에 기록한다. 실행에는 모델 호출과 외부 데이터 조회가 발생한다. 기본은 한 워커이며, 서비스 제한을 확인한 환경에서는 `--workers=4`처럼 명시할 수 있다.
+
+공시 분기 실조회에는 FastAPI에 EDGAR 요청용 `SEC_USER_AGENT`를 설정한다. 설정 키는 [FastAPI 환경 예시](../../3-langgraph-fast/.env.example)에서 확인한다.
 
 별도 작업 체크아웃에서 로컬 FastAPI(2981)에 연결하는 Host 실행 예다. 서비스 준비 절차는 [시작 가이드](../../docs/human-docs/시작가이드.md)를 따른다.
 
@@ -66,10 +67,13 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=nvda-recheck \
 ```
 
 ```sh
-pnpm -C 1-fe-host exec tsx llm-e2e/reports/render-report.ts 2026-12-02-live llm-e2e/reports/rounds/01-2026-12-02-live.json
+run_id=2026-12-02-round04-verified
+pnpm -C 1-fe-host exec tsx llm-e2e/reports/render-report.ts "$run_id" "llm-e2e/reports/rounds/04-$run_id.json"
 ```
 
 보고서는 `reports/runs/<run-id>/REPORT.md`에 생성된다. 회차를 확정하면 수동 판정 JSON을 `reports/rounds/`에 회차 번호와 실행 ID로 저장하고 같은 실행의 증거와 함께 렌더링한다. 문항을 바꿀 때는 `test-assets/cases.md`의 해당 제목 아래 `> 사용자 입력` 한 줄과 `- 평가 기준` 목록을 갱신한다. Playwright 목록을 실행해 시작 질문과 입력이 일치하는지 확인한다. 이전 보고서의 결과를 새 실행의 판정으로 재사용하지 않는다. 동작을 비교할 때 질문, 평가 기준, 모델과 데이터 범위의 변경 여부를 함께 기록한다. 캡처, 저장 응답, 로컬 실행 로그는 Git에서 제외된다.
+
+일부 문항만 재검증할 때는 Playwright의 `--grep`에 문항 ID를 전달하고 판정 JSON에 `caseIds` 배열로 같은 범위를 명시한다. Markdown과 공개 런북은 지정 문항만 집계한다. 이전 회차와 비교할 때는 해당 회차와 재실행 문항 ID를 기록한다.
 
 ## 공개 런북 갱신
 
