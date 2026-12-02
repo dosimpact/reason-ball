@@ -101,6 +101,8 @@ Content-Type: application/json
 
 ## 검증
 
+[LLM 회귀 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression)은 테스트 자산과 회차별 리포트에 같은 그룹·질문 순서를 사용한다. 질문을 펼치면 리포트의 기준별 판정, 근거와 실행 사진을 확인할 수 있다. 공개 페이지의 Playwright Chromium 1440·390·320px에서 질문 표시, 키보드 펼침·접기, 회차 이동과 기존 바로가기, 사진 표시와 가로 넘침을 확인했다. 3개 회차의 기준별 판정 594개를 판정 JSON과 대조했고 화면 캡처 99장과 조작 전후 사진 26장을 디코딩했다. 전용 Chromium과 MCP 검증 탭, 임시 파일을 정리했고 기존 공개 서버는 유지했다. [런북 생성 절차](../../../1-fe-host/llm-e2e/README.md#공개-런북-갱신)
+
 RC-LLM-002 실제 브라우저 검증에서는 전용 Host·FastAPI와 실제 공급자를 사용해 33문항 전체와 변경 영향 7문항의 증거를 수집했다. 33문항 최종 수동 판정은 PASS 29, PARTIAL 1, FAIL 3이다. Python 회귀 180건, Bruno 테스트 6건, RSI Storybook 1건과 Host TypeScript가 통과했다. 40개 검증 작업본 재조회는 모두 HTTP 404였고, 전용 브라우저와 서버의 종료를 확인했다. 남은 항목은 AAPL 연속 분기 공시 확보, 글로벌 유동성의 비교 기준, 복합 원가 전가 조사의 완료 정책이다. [문항별 판정과 후속 결정](../../../1-fe-host/llm-e2e/reports/rounds/03-2026-12-02-issues-verified.json)
 
 RC-LLM-001의 2026-12-02 재검증은 실제 공급자와 연결한 전용 Host·FastAPI 메모리 체크포인터에서 8개 그룹 33문항의 PNG·화면 내용·작업본을 모두 수집했다. 수동 판정은 PASS 16, PARTIAL 5, FAIL 12였다. NVDA 소개는 기업·실적·사업부·가격·출처 5개 최상위 블록을 저장했다. AAPL은 SEC에서 확인한 FY2026 Q2·Q3의 분기 매출만 3개 카드로 표시하고 가용 범위 2/4를 명시했다. Playwright MCP에서 SPY 완료 주봉 52개와 일봉·ATR 각 60개를 확인했다. Python 회귀 170건, Bruno 2건, Storybook 3건이 통과했다. 전용 Host와 FastAPI를 종료했고 캡처 스레드 33개 재조회가 모두 HTTP 404였다. [런북 전후 보고서](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression) · [수동 판정 데이터](../../../1-fe-host/llm-e2e/reports/rounds/02-2026-12-02-regression-verified.json)
