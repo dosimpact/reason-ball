@@ -95,6 +95,8 @@ Content-Type: application/json
 
 ## 검증
 
+실제 모델·데이터를 사용하는 시작 질문 품질 회귀는 [LLM E2E 지침](../../../1-fe-host/llm-e2e/README.md)과 [문항별 기준](../../../1-fe-host/llm-e2e/cases.ts)을 따른다. 입력·PNG·화면과 대화 내용·저장 결과를 수집하고 평가자가 직접 기준별로 판정한다. 최초 라이브 회귀의 Chromium 수집은 8개 그룹 33건을 통과했다. 품질 판정은 PASS 15, PARTIAL 5, FAIL 13이다. NVDA 소개는 조사와 일부 편집이 완료로 표시된 뒤 실행 한도 오류로 최종 블록이 0개였다. AAPL 분기 매출은 원자료가 혼재된 표 1블록이었고 차트가 없었다. 조회 완료 대기를 보강한 수집기는 WTI와 코스피 2건으로 재검증했다. 전용 브라우저와 Host를 닫고 32996 포트 해제와 테스트 스레드 삭제를 확인했다. [수동 판정 기록](../../../1-fe-host/llm-e2e/baselines/2026-12-02-live.json)
+
 런북의 노드와 연결은 외부 그래프와 연결 작업본용 Deep Agent의 `get_graph()` 출력으로 대조했다. 공개 런북에서 Playwright Chromium으로 1440·390·320px의 키보드 펼치기, 클릭 접기, 분기 표시, 가로 넘침과 기존 실행 재생기를 확인했다. 검증 브라우저를 종료했다.
 
 `VAL-VIEW-001` 실행 활동 아이콘은 프로젝트 루트에서 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 ResearchCanvasActivity.stories`로 검증한다. 전용 headless Chromium에서 `research-canvas-run-activity--running`과 `--settled` 2건이 통과했다. 항목별 아이콘, 할 일 완료 개수, 일반 상태 메시지, 펼침과 접힘, 접힌 실행 중 도구 요약을 확인했다. 러너 종료 후 테스트 브라우저와 리스닝 포트가 남지 않은 것을 확인했다.

@@ -1,0 +1,478 @@
+{
+  "runId": "2026-12-02-live",
+  "environment": "2026-12-02 21:22–21:30 KST · 소스 `a661dc2f` 기준 작업 트리 · Chromium 1580×960, 워커 4개 · 전용 Host 32996 → 로컬 FastAPI 2981 · OAuth proxy의 구성 모델 gpt-5.6-luna. 실제 조사·데이터 경로를 사용했다. 제품은 정확히 일치하는 사용 예제 5개에 자체 예제 프로그램을 사용하는 경로가 있으므로 별도 모델 생성 품질로 해석하지 않는다.",
+  "findings": [
+    "Playwright 수집 33/33건이 통과했다. PNG, 화면·대화 JSON, 저장 결과 JSON을 각 33개 확인했다. 아래 품질 판정은 애플리케이션이 실제로 제공한 결과를 평가한 것이다.",
+    "**NVDA 재현.** 할 일 3/3과 일부 편집 완료가 표시됐지만 최종 편집 실패와 실행 한도 뒤 캔버스는 0블록이었다. MSFT 소개, NVDA RSI, 글로벌 유동성 등에서도 빈 캔버스가 나왔다. [NVDA 상세](#company-filings-01)",
+    "**AAPL 분기 매출.** 1블록·차트 없음. 캔버스 표에 연간 값과 분기 매출·영업이익·순이익·EPS가 지표명 없이 섞였다. 채팅의 두 분기 매출 표만 분리돼 있었다. [AAPL 상세](#company-filings-02)",
+    "**화면과 답변 불일치.** SPY 52주 요청에 16개 주봉 종가만 가시화했고, SPY ATR은 렌더링했지만 답변은 미생성으로 설명했다. 구리 FRED의 제목 기간과 실제 차트 기간도 달랐다. [SPY 주봉](#price-and-volume-02) · [SPY ATR](#market-drawdowns-04) · [구리](#commodities-04)",
+    "**조작 검증.** 생성된 동일 프로그램을 새 스레드에 복원해 물가 전환, 가상 EPS·PER, 가상 종목·RSI·ROE와 CFTC 금속 변경을 브라우저에서 조작했다. 코스피 상위 10개 표는 조회 완료 후 별도 캡처했다. 원본 증거와 복원 조작 기록을 각각 연결했다.",
+    "관측값은 화면, 저장 프로그램, 앱이 제공한 출처와 대조했다. 외부 원본의 모든 관측 행을 독립 검산하는 데이터 감사는 이 실행 범위에 포함하지 않았다. 한 문항당 라이브 생성 1회를 기준으로 집계했다.",
+    "초기 수집에서 코스피 표의 데이터가 텍스트보다 늦게 표시됐다. 조회가 끝날 때까지 기다리도록 수집기를 보강했고, WTI와 코스피 두 문항으로 재검증해 둘 다 캡처했다. 코스피의 상위 표에서 헤더 포함 11행을 수집했다. [수집기 재검증](../2026-12-02-capture-check/playwright-report/index.html)",
+    "검증 전용 Chromium과 Host를 종료했다. 32996 포트 해제를 확인했다. 전체 실행·수집기 재검증·중단한 준비 실행의 스레드 36개 재조회는 모두 HTTP 404였고, 복원 조작에 사용한 스레드는 삭제 HTTP 204를 확인했다."
+  ],
+  "assessments": {
+    "company-filings-01": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "할 일 3/3 완료, 공시·시세 조회 완료, edit_canvas 실패→완료→실패가 기록됐다. 마지막에 실행 한도 오류가 표시됐고 왼쪽 결과는 0블록, 저장 대화에도 완료 턴이 없었다."
+    },
+    "company-filings-02": {
+      "shared": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "criteria": [
+        "PARTIAL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "왼쪽은 1블록, 차트 없음. 15행 원자료 표에는 분기 매출과 영업이익·순이익·EPS·연간 수치가 지표명 열 없이 섞였다. 오른쪽 채팅만 FY2026 Q2 111,184,000,000 USD와 Q3 109,417,000,000 USD를 분리했다."
+    },
+    "company-filings-03": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "공시 조회와 최근 3개 회계연도 패널 준비 상태 뒤 edit_canvas 실패와 실행 한도 알림이 나왔다. 왼쪽 0블록, 세 회계연도 매출·영업이익률과 사업 설명 모두 확인 불가."
+    },
+    "company-filings-04": {
+      "shared": [
+        "FAIL",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "FAIL",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "FAIL",
+      "notes": "왼쪽 0블록. 채팅에는 FY2026 Q2와 Q3 순이익만 실제 값·분기 말·SEC 링크가 있었고 두 분기는 값이 비어 있었다. FY2025 연간 링크는 FY2025 Q4 순이익의 대체 근거가 될 수 없다."
+    },
+    "price-and-volume-01": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "가격 도구와 RSI 계산 할 일은 완료됐으나 edit_canvas 실패가 두 차례 나타났고 실행 한도에 도달했다. 왼쪽에 주가와 14일 RSI가 모두 없다."
+    },
+    "price-and-volume-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "PASS",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "채팅은 52주라고 했으나 프로그램과 화면에는 2026-08-10부터 2026-11-23까지 조정 종가 16점만 저장됐다. OHLC 결측은 밝혔지만 캔들 대신 선 그래프를 사용했고 관측 수도 일치하지 않는다."
+    },
+    "price-and-volume-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "005930.KS 일봉과 주봉 차트와 지지·저항 표가 별도로 표시됐다. 24개 가격 구간에 거래량을 배분한다는 근거와 190,074.04 KRW 일봉 지지, 203,112.74 KRW 주봉 저항을 표와 답변에서 대조했다."
+    },
+    "price-and-volume-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "저장된 AAPL 1d 60봉 조회가 HTTP 200으로 끝났고 캔들 아래 거래량 막대가 같은 날짜축에 표시됐다. 답변에 2026-09-08~12-01, USD와 거래량 주 단위가 있다."
+    },
+    "macro-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "월별 FEDFUNDS 선 그래프에 최신 3.88%가 표시됐다. 채팅은 2026년 11월 관측, 월평균 유효금리와 정책 목표 범위 구분, FRED 출처를 제공했다."
+    },
+    "macro-02": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "순유동성과 주요 지표를 조회했으나 edit_canvas 실패와 실행 한도로 0블록이 남았다. 국가별 비교 화면과 단위를 확인할 수 없다."
+    },
+    "macro-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "13개 주간 변화와 FED 자산−TGA−ON RRP 산식이 표시됐다. 2026-08-26~11-25 누적 기여표의 TGA +35.87십억 달러가 총 +37.41십억 달러 중 가장 컸고 채팅 요약과 일치했다. 일부 블록은 같은 설명을 반복했다."
+    },
+    "macro-04": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "CLI 조회와 기준 분석은 완료됐지만 편집 실패·실행 한도 뒤 0블록이다. 월별 개인 판단 입력과 지수 비교를 할 수 없다."
+    },
+    "macro-05": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "DGS10 일별 선 그래프와 FRED·퍼센트 단위를 확인했다. 채팅에 마지막 관측일 2026-11-30과 4.93%가 분리돼 있고 차트 최신 축 값도 4.93이었다."
+    },
+    "inflation-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "네 FRED 계열의 2026-10 카드와 2023-11부터 월별 추이를 확인했다. 저장된 동일 프로그램을 별도 스레드에 복원해 클릭하자 PCE 3.84%→0.32% 및 4계열 차트 축이 바뀌었다. YoY의 CPI 기준월 결측은 자료 없음으로 표시됐다. 같은 패널이 여러 번 생성됐다."
+    },
+    "inflation-02": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "설문과 가격·임금 자료를 조사하는 중 FRED 도구 한 건이 실패했고 실행 한도 이후 왼쪽 0블록이었다. 비교 결과와 해석을 받지 못했다."
+    },
+    "inflation-03": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "T5YIE·T10YIE 및 PCE 초과확률 패널 준비 상태 뒤 edit_canvas 실패와 실행 한도가 표시됐다. 실제 시장지표·확률·예측기간 모두 최종 화면에 없다."
+    },
+    "commodities-01": {
+      "shared": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "outcome": "PARTIAL",
+      "notes": "채팅 표가 금·은·구리와 11/03·10·17·24 네 보고일을 표시하며 캔버스 복원 후 은과 구리를 직접 선택해 네 보고일과 -2,195·-5,111계약 변화를 확인했다. 구리 Managed Money는 28,692→23,581계약으로 줄었는데 요약은 순매수가 확대됐다고 적었다."
+    },
+    "commodities-02": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "참고 자료 조회는 완료됐지만 edit_canvas 실패와 실행 한도 이후 0블록이었다. 시추·배관·유조선·정유·유통 경로가 모두 없다."
+    },
+    "commodities-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "DCOILWTICO의 날짜 선 그래프와 Dollars per Barrel 단위를 확인했다. 차트의 최신 $82.24가 답변의 2026-11-24 관측 및 FRED 링크와 일치했다."
+    },
+    "commodities-04": {
+      "shared": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "outcome": "PARTIAL",
+      "notes": "PCOPPUSDM 선 그래프에 톤당 달러와 최신 2026-10 14,507.97이 표시됐다. 제목과 답변은 2021-12부터라고 했지만 저장 차트·표는 2025-07부터 16개월만 표시했다."
+    },
+    "valuation-01": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "UNVERIFIED"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "모델은 기업·기준 가치·방법 등 추가 정보를 묻는 답변만 반환했다. 기본 가정 예제, 폭포 차트, 가정 입력과 재계산은 모두 없었다."
+    },
+    "valuation-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "PARTIAL",
+      "notes": "12월 1일 조정 종가 351.19 USD와 2개 분기 희석 EPS 2.01·2.02는 확인됐다. 캔버스는 2026-09 미확보 행을 두었으나 채팅은 FY2025 Q4를 누락 분기로 설명했다. TTM PER 숫자는 산출되지 않았다."
+    },
+    "valuation-03": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "참고자료와 Fundsmith 공시 조회는 완료됐지만 편집 실패 뒤 실행 한도에 도달했다. 비교·보유 종목·출처를 보여 주는 최종 블록은 0개다."
+    },
+    "valuation-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "동일 프로그램을 복원해 가정을 직접 수정했다. 5×20=100 USD, EPS만 6으로 바꾸면 120 USD, PER을 22로 바꾸면 132 USD가 표시됐다. 예시라는 설명과 민감도 표가 있다."
+    },
+    "market-drawdowns-01": {
+      "shared": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PARTIAL",
+      "notes": "연도별 37행과 별도 상위 10년 표를 확인했다. 복원 화면에서 1997년 799.54→338.94 및 -57.61%와 고점·저점 순서를 확인했다. 채팅의 2008년 최대 포인트 하락 주장은 같은 표의 2026 YTD 4,798.79포인트와 충돌했다."
+    },
+    "market-drawdowns-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "VIXCLS 일별 선 그래프에 날짜 축과 최신 21.96이 나타났다. 채팅에 2026-11-30, Index 단위와 FRED 출처가 있다."
+    },
+    "market-drawdowns-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "QQQ 60개 일봉 조회와 USD 축을 확인했다. 같은 차트에 SMA20과 BBANDS 상·하단이 나타났고 저장 설정에 기간 20 및 상하 표준편차 2가 있었다."
+    },
+    "market-drawdowns-04": {
+      "shared": [
+        "PASS",
+        "PARTIAL",
+        "FAIL"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PARTIAL",
+      "notes": "60일 SPY 가격과 ATR(14) 지표가 별도 패널의 하단 축에 그려졌다. 답변과 별도 설명 블록은 OHLC 부족으로 ATR을 생성하지 못했다고 적어 실제 렌더링과 모순된다."
+    },
+    "canvas-examples-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "2025년 3분기 가람·누리 각각의 매출 100·80백만 USD 및 영업이익률 28·22%와 가상 사업부 차트가 표시됐다. 화면에 가상 자료라고 명시됐다."
+    },
+    "canvas-examples-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "복원 화면에서 AAPL→NVDA 전환 후 마지막 가상 종가 79→121 USD, RSI 3봉→4봉을 확인했다. ROE를 12%→13%로 바꾸자 캔버스 적정가가 104.9737→107.4606 USD로 갱신됐다."
+    },
+    "canvas-examples-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "AAPL 일봉 가격·거래량과 SMA, 별도 기술지표 캔들·RSI 패널이 표시됐다. 조회 조건과 Yahoo Finance 근거를 확인했다."
+    },
+    "canvas-examples-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "AAPL SEC 공시 패널에 분기 행 및 개별 공시 링크가 있고 DGS10 패널은 일간 관측값과 FRED 링크를 표시했다. 날짜와 단위가 자료별로 구분됐다."
+    },
+    "canvas-examples-05": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "서울·인천·성남 가상 거점 마커 3개가 지도에 표시됐다. 현장 조사 메모 양식에는 조사 방법, 조사일, 후속 확인, 방문 메모 입력란이 보였다."
+    }
+  }
+}

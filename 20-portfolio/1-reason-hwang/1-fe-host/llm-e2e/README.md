@@ -1,0 +1,67 @@
+# 리서치 캔버스 LLM 회귀
+
+실제 모델과 데이터 경로로 시작 질문 8개 그룹을 검증한다. 각 Playwright 케이스는 새 Chromium 컨텍스트의 빈 캔버스에서 [시작 질문 원본](../src/_pages/research-canvas/model/starter-groups.ts)의 문장을 입력창에 붙여 넣고 제출한다. [문항별 평가표](cases.ts)는 NVDA 소개 재현과 AAPL 분기 매출의 표·차트·의미 있는 블록 3개 기준을 포함한다.
+
+## 실행
+
+실제 LLM과 데이터 공급자에 연결된 검증용 Host와 그래프를 준비한다. 실행 위치, 코드 커밋, 모델과 공급자 이름을 평가에 기록한다. 실행에는 모델 호출과 외부 데이터 조회가 발생한다. 기본은 한 워커이며, 서비스 제한을 확인한 환경에서는 `--workers=4`처럼 명시할 수 있다.
+
+별도 작업 체크아웃에서 로컬 FastAPI(2981)에 연결하는 Host 실행 예다. 서비스 준비 절차는 [시작 가이드](../../docs/human-docs/시작가이드.md)를 따른다.
+
+```sh
+NEXT_DIST_DIR=.next-llm-e2e FASTAPI_RUNTIME_API_URL=http://127.0.0.1:2981 \
+  pnpm -C 1-fe-host dev --port 32996
+```
+
+```sh
+# 프로젝트 루트에서 케이스 목록과 평가표 동기화 확인
+LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=catalog-check \
+  pnpm -C 1-fe-host test:e2e --project=llm-e2e --list
+
+# 전체 라이브 실행
+LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID="$(date +%Y%m%d-%H%M%S)-live" \
+  pnpm -C 1-fe-host test:e2e --project=llm-e2e --workers=1
+
+# 동일 문항 재검증은 새 실행 ID로 보관
+LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=nvda-recheck \
+  pnpm -C 1-fe-host test:e2e --project=llm-e2e --grep 'company-filings-01'
+```
+
+기존 Playwright 프로젝트는 라이브 환경변수 없이 실행한다. 새 실행 ID를 사용해 이전 증거에 덮어쓰지 않는다. 정리 단계에서 해당 브라우저 실행이 직접 생성한 테스트 스레드를 삭제한다. 별도로 시작한 검증 서버는 실행 뒤 종료하고 브라우저와 사용 포트가 해제됐는지 확인한다.
+
+## 수집과 직접 평가
+
+1. 실행 전에 공통 기준과 질문별 기준을 확정한다. 최신 수치보다 기간, 단위, 공시 형태, 비교 방식, 화면 속 실제 값에 초점을 둔다. 시점이 달라질 수 있는 값은 실행 당시의 근거와 비교한다.
+2. `runs/<run-id>/cases/`에서 각 문항의 `canvas.png`와 `evidence.json`을 연다. 사진에는 캔버스와 펼친 실행 활동 및 대화가 담긴다. JSON에는 사용자 입력, 블록 및 표 텍스트, 링크, 알림과 HTTP 상태가 들어 있다. `draft.json`이 있으면 저장된 OpenUI 프로그램과 대화 상태도 확인한다. Playwright HTML 보고서는 수집 성공 및 실패와 첨부물을 보여준다.
+3. 평가자가 이미지와 텍스트를 모두 확인한다. 차트가 실제 값으로 그려졌는지, 표와 답변의 숫자·기간·단위가 일치하는지, 누락을 알리고 있는지 확인한다. 접기·선택·재계산·저장 등이 기준이면 실제로 조작하고 전후 값을 남긴다. 클릭 증거가 없으면 해당 기준을 `UNVERIFIED`로 표시한다.
+4. 기준별 `PASS`, `PARTIAL`, `FAIL`, `UNVERIFIED`와 함께 숫자, 날짜, 블록 제목, 오류 문구 등 판단의 근거를 기록한다. 전체 `PASS`는 모든 기준을 확인한 경우다. 사용 가능한 결과에 일부 누락이나 미확인 사항이 있으면 `PARTIAL`, 핵심 결과가 비었거나 중대한 오류가 있으면 `FAIL`, 서비스 장애 등으로 품질 판단이 불가능하면 `BLOCKED`다. 실행 기록이나 평가가 없으면 `UNVERIFIED`다. 할 일 완료·도구 완료·HTTP 200은 결과 품질의 최종 증거로 사용하지 않는다.
+5. `runs/<run-id>/review.json`에 직접 판정한 값을 저장하고 보고서를 생성한다. 전체 결과에 `PARTIAL`, `FAIL`, `BLOCKED`, `UNVERIFIED`가 있으면 보고서를 작성한 뒤 명령이 종료 코드 1을 반환한다. 이 종료 코드는 품질 평가가 통과하지 않았음을 뜻한다.
+
+```json
+{
+  "runId": "2026-12-02-live",
+  "environment": "KST 실행 시각, 코드 버전, 브라우저, Host, 모델, 공급자",
+  "findings": ["요약 결함과 확인 범위"],
+  "assessments": {
+    "company-filings-01": {
+      "shared": ["FAIL", "UNVERIFIED", "FAIL"],
+      "criteria": ["FAIL", "FAIL", "FAIL"],
+      "outcome": "FAIL",
+      "notes": "공시와 가격 조회는 완료됐으나 마지막 편집 실패 후 캔버스 블록이 0개였다."
+    }
+  }
+}
+```
+
+```sh
+pnpm -C 1-fe-host exec tsx llm-e2e/render-report.ts 2026-12-02-live
+```
+
+보고서는 `runs/<run-id>/REPORT.md`에 생성된다. 수동 판정 JSON을 보관할 때는 [최초 판정](baselines/2026-12-02-live.json)처럼 별도 파일로 두고 같은 실행의 증거와 함께 렌더링한다. 문항 추가·수정·순서 변경 시 `cases.ts`의 그룹 평가표를 먼저 검토하고 테스트 목록에서 출력한 해시로 갱신한다. 이전 보고서의 결과를 새 실행의 판정으로 재사용하지 않는다. 동작을 비교할 때 질문, 평가 기준, 모델과 데이터 범위의 변경 여부를 함께 기록한다. 캡처, 저장 응답, 로컬 실행 로그는 Git에서 제외된다.
+
+## 기존 검증 참고
+
+- 시작 질문과 자유 입력을 별도로 확인한 검증 4와 표/차트·자료 조회·조작 증거. [Deep Agents 검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-4/deep-agents/INDEX.md)
+- 한 문항의 핵심 조건을 종합점수로 상쇄하지 않는 검증 5 방법과 예제. [평가 방법](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/method.md) · [회귀 판정](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/regression.md)
+- 동일 질문 재실행의 개선 비교와 실연동 증거. [검증 2](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-2/INDEX.md) · [검증 3 재검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-3/recheck.html)
+- YoY/MoM 전환 전후 실제 수치 및 차트, 최신 관측월과 계산 가능 월의 구분. [물가 검증 19](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-19/INDEX.md)
