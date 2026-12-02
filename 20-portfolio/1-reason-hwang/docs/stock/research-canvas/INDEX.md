@@ -116,6 +116,8 @@ Content-Type: application/json
 
 ## 검증
 
+[런북의 개발 투자 수익률](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용의 비용 구조와 도입 판단 기준을 정리한 설명 자료다. 예시의 순편익·회수 기간·수익률·승인 건수를 다시 계산하고, 공개 런북의 Chromium 1440·390·320px에서 직접 링크와 경영진 탭 전환, 표의 가로 넘침을 확인했다. 검증 브라우저는 종료했다.
+
 `RC-REASONING-001`의 Python 회귀 240건과 Host Chromium 회귀 7건이 통과했다. 격리된 FastAPI에서 [Bruno 요약 시나리오](../../../3-langgraph-fast/bruno-api-tests/39-research-canvas-reasoning-summary)는 단계별 요약, 완료 이벤트에만 포함된 요약, 요약 없는 턴과 저장 결과를 확인했다. Playwright MCP에서 실행 중 펼침, 새로고침 후 키보드 복원, 모바일 390px, 요약 미제공 턴과 비요약 이벤트 제외를 확인했다. 실제 OAuth GPT-6.1 Terra에서 Responses가 보낸 SSE 요약과 성공한 턴의 저장 요약이 일치했다. 검증 스레드, Chromium, MCP 탭, Host와 두 FastAPI를 정리하고 33061–33063 포트가 해제된 것을 확인했다.
 
 `RC-DIAGNOSTICS-001`은 전용 메모리 FastAPI와 Host에서 Bruno 도구 루프 4건을 통과했다. 범위를 벗어난 복합 편집의 두 번째 작업이 거절될 때 로그의 실행·스레드·도구 호출 ID, `stage=check_block_scope`와 작업 순번을 확인했다. Python 리서치 캔버스·작업본 API 회귀 203건이 재실행에서 통과했다. 전체·하위 호출 시간 초과와 반복 도구 호출의 실행 한도를 검증했다. 첫 실행에서 SEC 매출 테스트 한 건이 임의로 생성한 패널 ID의 숫자를 매출 값으로 잘못 판정했다. 전용 서버를 종료하고 포트 32995·32996의 해제를 확인했다.
