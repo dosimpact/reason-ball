@@ -21,7 +21,7 @@ def test_openui_stream_preserves_tool_lifecycle_and_history(monkeypatch):
             sink({'id': 'tool1', 'label': 'SEC 도구 · search_sec_companies', 'status': status})
         return {'report': 'Apple', 'sources': []}
 
-    from graph.subgraphs.openui_output import workflow
+    from graph.subgraph.openui_output import workflow
 
     class Model:
         def with_structured_output(self, schema):

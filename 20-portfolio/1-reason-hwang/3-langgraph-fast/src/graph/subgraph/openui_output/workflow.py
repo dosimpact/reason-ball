@@ -13,7 +13,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field, ValidationError
 
-from graph.subgraphs.openui_output.catalog import load_openui_catalog
+from graph.subgraph.openui_output.catalog import load_openui_catalog
 
 logger = logging.getLogger(__name__)
 

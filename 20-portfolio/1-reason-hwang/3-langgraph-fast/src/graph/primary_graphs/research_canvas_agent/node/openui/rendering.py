@@ -9,7 +9,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from domains.technical_analysis.catalog import descriptors
 from domains.technical_analysis.report import AgentIndicator
-from graph.subgraphs.openui_output.workflow import _compose_ui
+from graph.subgraph.openui_output.workflow import _compose_ui
 
 from ...schemas import FredQuery, PriceQuery, ResearchCanvasQuery, SecQuery
 from .program import NAME, presentation_errors, reachable_statements, statements, tokens

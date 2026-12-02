@@ -1,6 +1,6 @@
 import pytest
 from graph.primary_graphs.generative_ui.workflow import FlightIntent, build_ui_graph
-from graph.subgraphs.openui_output.workflow import GeneratedUI
+from graph.subgraph.openui_output.workflow import GeneratedUI
 
 
 class Model:

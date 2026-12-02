@@ -32,7 +32,7 @@ export function checkOpenuiCatalog() {
       generatedPrompt, generatedSpec,
       frontendPrompt: readFileSync(join(root, "src/shared/config/openui/system-prompt.txt")),
       frontendSpec: readFileSync(join(root, "src/shared/config/openui/system-prompt.spec.json")),
-      pythonPrompt: readFileSync(join(root, "../3-langgraph-fast/src/graph/subgraphs/openui_output/generated/system-prompt.txt")),
+      pythonPrompt: readFileSync(join(root, "../3-langgraph-fast/src/graph/subgraph/openui_output/generated/system-prompt.txt")),
     });
     console.log(`OpenUI catalog current: ${Object.keys(JSON.parse(generatedSpec).components).length} components; FE prompt/spec and Python mirror match.`);
   } finally { rmSync(temporary, { recursive: true, force: true }); }

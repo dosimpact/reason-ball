@@ -18,7 +18,7 @@ Host 입력/BusinessAction
   → 공유 OpenUI Renderer
 ```
 
-`graph/primary_graphs/generative_ui/workflow.py`가 업무 그래프를 소유한다. 공통 `graph/subgraphs/openui_output/workflow.py::build_output_graph`는 완료된 question/answer/evidence를 받아 program/controls를 반환하며 업무 도구를 실행하지 않는다. Dynamic 분석과 기존 SEC 채팅의 최종 출력은 모델이 구성한다. Fixed 선택 영역은 고정 OpenUI 프로그램으로 생성한다. `BusinessAction`은 서버 소유 controls에만 제공한다.
+`graph/primary_graphs/generative_ui/workflow.py`가 업무 그래프를 소유한다. 공통 `graph/subgraph/openui_output/workflow.py::build_output_graph`는 완료된 question/answer/evidence를 받아 program/controls를 반환하며 업무 도구를 실행하지 않는다. Dynamic 분석과 기존 SEC 채팅의 최종 출력은 모델이 구성한다. Fixed 선택 영역은 고정 OpenUI 프로그램으로 생성한다. `BusinessAction`은 서버 소유 controls에만 제공한다.
 
 카탈로그 파서가 모든 프로그램을 검사한다. 생성 프로그램 오류는 한 번 수정하고 재실패 시 오류로 종료한다. root는 첫 선언이어야 한다. 문법 검증은 모델 답변의 의미·수치 전체를 검증하는 기능이 아니다. SEC 인용문과 출처는 서버가 검증한 결과를 별도 영역에 표시한다.
 

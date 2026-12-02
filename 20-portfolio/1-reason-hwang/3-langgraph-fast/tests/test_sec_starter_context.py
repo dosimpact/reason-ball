@@ -15,7 +15,7 @@ from domains.sec_chat.conversation import (
 from domains.sec_chat.follow_ups import FollowUps
 from domains.sec_chat.source import prepare_source
 from graph.primary_graphs.sec_intelligent_ui.workflow import Intent, build_graph
-from graph.subgraphs.openui_output.workflow import GeneratedUI, _compose_ui
+from graph.subgraph.openui_output.workflow import GeneratedUI, _compose_ui
 from tests.test_sec_intelligent_ui import FILING, HTML, valid_ui
 
 

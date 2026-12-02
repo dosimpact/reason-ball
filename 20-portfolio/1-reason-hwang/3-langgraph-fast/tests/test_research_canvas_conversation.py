@@ -20,7 +20,7 @@ from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan, Reques
 from graph.primary_graphs.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
-from graph.subgraphs.openui_output.workflow import GeneratedUI
+from graph.subgraph.openui_output.workflow import GeneratedUI
 
 PROGRAM = (
     "root = Col([left,right],3)\n"

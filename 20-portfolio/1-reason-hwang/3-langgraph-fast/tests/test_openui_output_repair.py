@@ -7,7 +7,7 @@ import pytest
 from langchain_core.exceptions import OutputParserException
 from pydantic import ValidationError
 
-from graph.subgraphs.openui_output.workflow import GeneratedUI, _compose_ui
+from graph.subgraph.openui_output.workflow import GeneratedUI, _compose_ui
 
 PROGRAM = 'root = Text("private-program")'
 
@@ -132,7 +132,7 @@ async def test_stage_logging_never_contains_payloads(caplog):
 async def test_output_graph_forwards_trusted_context_through_repair():
     import json
 
-    from graph.subgraphs.openui_output.workflow import build_output_graph
+    from graph.subgraph.openui_output.workflow import build_output_graph
 
     model = Model([GeneratedUI(program=PROGRAM), GeneratedUI(program=PROGRAM)])
     validator = AsyncMock(side_effect=[["Missing server-owned CanvasItem ID"], []])

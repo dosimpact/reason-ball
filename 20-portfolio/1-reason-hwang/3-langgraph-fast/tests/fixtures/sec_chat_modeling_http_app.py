@@ -13,7 +13,7 @@ from domains.sec_chat.follow_ups import FollowUps
 from domains.sec_chat.source import prepare_source
 from domains.sec_tools.tools import SecBffClient
 from graph.primary_graphs.sec_intelligent_ui.workflow import Intent, build_graph
-from graph.subgraphs.openui_output.workflow import GeneratedUI
+from graph.subgraph.openui_output.workflow import GeneratedUI
 from server.sec_chat import router as routes
 
 FILING_ID = f"filing:{FILING['cik']}:{FILING['accessionNo']}"

@@ -11,7 +11,7 @@ from domains.technical_analysis.presentation import presentation_input
 from graph.primary_graphs.sec_intelligent_ui.workflow import chat_model
 from graph.primary_graphs.technical_analysis_agent.state import TechnicalAgentState
 from graph.primary_graphs.technical_analysis_agent.tools import build_tools
-from graph.subgraphs.openui_output.workflow import build_output_graph
+from graph.subgraph.openui_output.workflow import build_output_graph
 
 logger = logging.getLogger(__name__)
 

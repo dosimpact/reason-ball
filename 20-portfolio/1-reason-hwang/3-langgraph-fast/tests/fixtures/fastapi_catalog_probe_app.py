@@ -10,8 +10,8 @@ from domains.technical_analysis.presentation import canvas_item_errors
 from graph.primary_graphs.technical_analysis_canvas_agent.workflow import (
     build_technical_analysis_canvas_agent,
 )
-from graph.subgraphs.openui_output.catalog import load_openui_catalog
-from graph.subgraphs.openui_output.workflow import validate_program
+from graph.subgraph.openui_output.catalog import load_openui_catalog
+from graph.subgraph.openui_output.workflow import validate_program
 from tests.test_technical_analysis_agent import fixture_fetcher
 
 CAPTURED = []

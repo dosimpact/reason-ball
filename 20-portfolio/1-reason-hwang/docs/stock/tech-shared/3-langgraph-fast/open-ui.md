@@ -4,7 +4,7 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 
 - `domains/generative_ui/contracts.py`: strict 요청과 action revision 검증. `actions.py`: 허용 action과 매출·항공편·기내 선택의 서버 계산.
 - `graph/primary_graphs/generative_ui/workflow.py`: Dynamic·Fixed의 business → openui_output → commit. 모델은 Fixed 의도를 해석하되 실제 항공편 데이터와 선택 확정은 서버가 소유한다.
-- `graph/subgraphs/openui_output/workflow.py`: 공통 최종 출력 서브그래프. `controls.py`: 고정 업무 선택 영역. 생성 프로그램과 controls를 같은 프런트 validator로 검사하며 실패하면 상태를 commit하지 않는다.
+- `graph/subgraph/openui_output/`의 `workflow.py`는 공통 최종 출력 서브그래프를 구성한다. `controls.py`에서 고정 업무 선택 영역을 만들고, 생성 프로그램과 controls를 같은 프런트 validator로 검사한다. 검증에 실패하면 상태를 commit하지 않는다. Host의 카탈로그 동기화와 검사 스크립트는 같은 패키지의 `generated/system-prompt.txt`를 사용한다.
 - `server/generative_ui/router.py`: 세션·SSE·오류 정리. `gate.py`: 중복 실행과 동시성·대기 한도. 브라우저가 보내는 state는 수용하지 않는다.
 - `graph/provider/ui_model.py`: 공통 모델 설정과 OAuth Responses 호환. OPENUI_* 우선, OPEN_UI_* 보조 설정을 지원한다.
 - SEC Intelligent UI는 공통 compose 진입점을 통해 최종 출력 그래프를 사용한다. 추천 질문은 present 전에 생성한다. 관리자 채팅은 `sec_deep_agent/presentation.py`의 research → openui_output 그래프를 사용한다. 원시 `/research` API는 Markdown 계약을 유지한다.
@@ -16,6 +16,8 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 공급자·네트워크 오류와 validator 연결 오류는 형식 수정으로 재시도하지 않는다. 취소는 그대로 전파한다. 서버 진단 로그는 compose/schema/DSL/validator 단계, 시도 횟수, 예외 클래스 또는 오류 개수만 남긴다. 프롬프트·모델 원문·프로그램·parser 오류 본문은 기록하지 않는다. 이 단계 로그로 과거 실패 원인까지 소급 확정할 수는 없다.
 
 회귀 테스트는 `tests/test_openui_output_repair.py`, HTTP 검증은 `bruno-api-tests/31-sec-ui-repair/`와 전용 fixture를 사용한다.
+
+경로 통합 후 `uv build`의 wheel에서 공통 composer와 카탈로그 파일을 확인했고, 등록 그래프 13개가 새 경로로 로드됐다. Host `openui:check`와 동기화 테스트 5건이 통과했다. 전체 Python 회귀는 1,035건 통과·20건 건너뜀이며, 기존 `test_ta20.py` 실패 2건이 재현됐다.
 
 `pnpm -C 3-langgraph-fast test`와 `test:generative-ui:api`를 사용한다. 후자는 전용 Bruno 환경의 FastAPI 8010·Host 2810에 연결한다. 기본 개발 환경에서는 환경 파일 또는 Bruno `--env-var baseUrl=...`로 대상 주소를 명시한다. UI validator는 서버 환경변수에 맞는 주소로 실행되어 있어야 한다. Dynamic·Fixed 검증에는 SEC BFF가 필요하지 않다.
 
@@ -41,7 +43,7 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 
 ## OPENUI-CATALOG-001: 실제 생성 프롬프트와 최신 카탈로그
 
-`graph/subgraphs/openui_output/catalog.py::load_openui_catalog`는 frontend generator가 동기화하는 `generated/system-prompt.txt`를 매 생성 호출 시 UTF-8로 읽는다. module import 시 본문을 저장하거나 캐시하지 않는다. 따라서 dev의 이미 로드된 graph나 FastAPI registry가 같은 builder를 재사용하더라도 다음 생성은 갱신된 artifact를 읽는다. Python 코드 변경을 배포하는 것과 카탈로그 artifact 내용 갱신은 별개다. 최신 artifact를 배포하지 않은 상태까지 loader가 자동 생성해 주는 것은 아니다. frontend의 `openui:check`가 library→txt/spec/Python mirror의 일치 여부를 확인한다.
+`graph/subgraph/openui_output/catalog.py::load_openui_catalog`는 frontend generator가 동기화하는 `generated/system-prompt.txt`를 매 생성 호출 시 UTF-8로 읽는다. module import 시 본문을 저장하거나 캐시하지 않는다. 따라서 dev의 이미 로드된 graph나 FastAPI registry가 같은 builder를 재사용하더라도 다음 생성은 갱신된 artifact를 읽는다. Python 코드 변경을 배포하는 것과 카탈로그 artifact 내용 갱신은 별개다. 최신 artifact를 배포하지 않은 상태까지 loader가 자동 생성해 주는 것은 아니다. frontend의 `openui:check`가 library→txt/spec/Python mirror의 일치 여부를 확인한다.
 
 | 등록 graph | 실제 출력/프롬프트 경계 | 카탈로그 적용 |
 | --- | --- | --- |

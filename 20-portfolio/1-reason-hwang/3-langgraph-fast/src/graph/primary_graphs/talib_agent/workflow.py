@@ -20,7 +20,7 @@ from graph.primary_graphs.talib_agent.completion import (
 from graph.primary_graphs.talib_agent.presentation import build_presentation_context
 from graph.primary_graphs.talib_agent.state import TalibBusinessState, TalibState
 from graph.primary_graphs.talib_agent.tools import build_tools, result_summary
-from graph.subgraphs.openui_output.workflow import build_output_graph
+from graph.subgraph.openui_output.workflow import build_output_graph
 
 logger = logging.getLogger(__name__)
 

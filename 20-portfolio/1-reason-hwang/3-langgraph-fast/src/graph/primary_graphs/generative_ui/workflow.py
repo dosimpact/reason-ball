@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from domains.generative_ui.actions import apply_demo_action, fixed_data
 from domains.generative_ui.contracts import Mode, UIAction
 from domains.generative_ui.data import FLIGHTS, sales_summary
-from graph.subgraphs.openui_output.workflow import build_output_graph
+from graph.subgraph.openui_output.workflow import build_output_graph
 
 
 class FlightIntent(BaseModel):

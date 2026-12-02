@@ -28,12 +28,12 @@ from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
 from graph.primary_graphs.technical_analysis_agent.tools import load_prices
 from graph.provider.ui_model import ModelSettings
+from graph.subgraph.openui_output.catalog import load_openui_catalog
+from graph.subgraph.openui_output.workflow import GeneratedUI, validate_program
 from graph.subgraph.price_agent.tools.yahoo_finance import (
     PriceProviderError,
     fetch_historical_prices,
 )
-from graph.subgraphs.openui_output.catalog import load_openui_catalog
-from graph.subgraphs.openui_output.workflow import GeneratedUI, validate_program
 from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for_closes
 
 from ..diagnostics import log_failure

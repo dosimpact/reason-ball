@@ -10,7 +10,7 @@ from test_sec_financial_verification import SOURCE, SOURCE_ID, payload
 
 import server.sec_deep_agent.router as routes
 from domains.sec_tools.financial_verification import FinancialEvidence
-from graph.subgraphs.openui_output.workflow import GeneratedUI
+from graph.subgraph.openui_output.workflow import GeneratedUI
 
 
 class Agent:

@@ -57,7 +57,7 @@ def build_technical_analysis_canvas_agent(
         canvas_item_errors,
         presentation_input,
     )
-    from graph.subgraphs.openui_output.workflow import (
+    from graph.subgraph.openui_output.workflow import (
         build_output_graph,
         validate_program,
     )

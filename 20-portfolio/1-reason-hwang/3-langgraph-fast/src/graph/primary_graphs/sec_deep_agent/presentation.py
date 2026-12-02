@@ -5,7 +5,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from domains.sec_chat.conversation import ConversationRequest
-from graph.subgraphs.openui_output.workflow import build_output_graph
+from graph.subgraph.openui_output.workflow import build_output_graph
 
 
 class ResearchUIState(TypedDict, total=False):
@@ -35,7 +35,7 @@ def build_research_ui_graph(research, model, *, activity=None, validator=None):
             return await ordinary_output.ainvoke({'question': state.get('question', ''), 'answer': answer, 'host_evidence': False})
         # Financial results are server-owned: a second model must not alter the
         # checked amounts, their basis, or the explicit unverified warnings.
-        from graph.subgraphs.openui_output.workflow import validate_program
+        from graph.subgraph.openui_output.workflow import validate_program
         program = 'root = Markdown(' + json.dumps(answer['report'], ensure_ascii=False) + ')'
         errors = await (validator or validate_program)(program)
         if errors:
