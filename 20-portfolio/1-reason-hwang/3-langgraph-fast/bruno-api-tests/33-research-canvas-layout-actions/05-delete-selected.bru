@@ -1,0 +1,16 @@
+meta {
+  name: Research Canvas layout delete-selected
+  type: http
+  seq: 5
+}
+post {
+  url: {{baseUrl}}/threads/{{layoutThread}}/runs/wait
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id": "research_canvas_agent", "input": {"question": "선택한 블록 삭제해줘", "expectedRevision": 2, "turnId": "delete-selected", "selectedIds": ["second"], "contextMode": "auto"}}
+}
+assert {
+  res.status: eq 200
+}

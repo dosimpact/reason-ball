@@ -15,6 +15,7 @@ EvidenceTool = Literal[
     "research_canvas_volume_profile",
     "research_canvas_sec",
     "research_canvas_fred",
+    "research_canvas_fred_monthly_comparison",
     "technical_analysis_chart",
 ]
 _QUERY_TOOL = re.compile(r"""^\w+\s*=\s*Query\s*\(\s*(["'])([\w_]+)\1""")

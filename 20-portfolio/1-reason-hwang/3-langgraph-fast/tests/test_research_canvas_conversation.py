@@ -715,6 +715,44 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
 
 
 @pytest.mark.asyncio
+async def test_monthly_fred_comparison_generates_a_live_query_without_embedded_observations():
+    model = ResearchCanvasModel({"panels": [
+        {"type": "observation", "title": "금리 공통 기간", "observation_id": "rates",
+         "category": "date", "value_fields": ["FEDFUNDS", "DGS10"], "plot": "line"},
+        {"type": "observation", "title": "월말 원자료", "observation_id": "rates",
+         "dataset": "changes", "category": "date", "value_fields": ["DGS10 마지막 관측일"]},
+    ]})
+
+    async def investigate(*_args):
+        return SimpleNamespace(brief="", observations={"rates": {
+            "tool": "compare_monthly_series",
+            "args": {"series_ids": ["FEDFUNDS", "DGS10"], "months": 6, "aggregation": "last"},
+            "payload": {
+                "status": "ready",
+                "rows": [{"date": "2025-08", "FEDFUNDS": 4.19387, "DGS10": 3.71283}],
+                "changes": [{"date": "2025-08", "DGS10 마지막 관측일": "2025-08-27"}],
+            },
+        }})
+
+    events = await custom(
+        build_research_canvas_agent(model=model, researcher=investigate, validator=valid),
+        question="두 금리의 최근 6개월 월말 관측을 비교해줘.",
+    )
+    chart, provenance = [event["program"] for event in events if event["type"] == "patch"]
+
+    for program in (chart, provenance):
+        assert 'Query("research_canvas_fred_monthly_comparison"' in program
+        assert '"series_ids": ["FEDFUNDS", "DGS10"]' in program
+        assert '"months": 6, "aggregation": "last", "transform": "levels"' in program
+        assert "QueryPanel(" in program and "Action([@Run(" in program
+        assert ".asOf" in program and ".sources" in program
+        assert "2025-08" not in program
+    assert 'Chart("line",' in chart and ".rows" in chart and ".fieldUnits" in chart
+    assert "4.19387" not in chart and "3.71283" not in chart
+    assert ".changes" in provenance and "DGS10 마지막 관측일" in provenance
+
+
+@pytest.mark.asyncio
 async def test_refresh_returns_verified_coverage_without_replanning_existing_canvas():
     model = ResearchCanvasModel({"explain_canvas": True})
 

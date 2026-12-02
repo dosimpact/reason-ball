@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Textarea } from "@/shared/ui/textarea";
 import { ConversationText } from "@/shared/ui/agent-conversation";
-import { library, ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
+import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import {
   CanvasRequestError, createThread, getDraft, getShare, importShare, publishShare, researchCanvasClient,
   runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ServerDraft,
@@ -20,20 +20,18 @@ import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, 
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
 import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
+import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
+import { queryResultMetadata } from "../model/canvas-evidence";
 import { mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
+import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
 import { ResearchCanvasStarters } from "./ResearchCanvasStarters";
 import { ResearchCanvasLibrary } from "./ResearchCanvasLibrary";
 import "./research-canvas.css";
-
-const queryFunctions = Object.fromEntries(Object.entries(library.toJSONSchema().functions ?? {}).flatMap(([name, signature]) => {
-  const fn = library.functions?.[name]?.fn;
-  return typeof fn === "function" ? [[name, { ...signature, fn }]] : [];
-}));
 
 const topicExamples = [
   {
@@ -78,17 +76,17 @@ function queryTicker(block: Block, ticker: string) {
   return block.linked !== false && block.query?.type !== "fred" ? ticker : "";
 }
 function buildCanvasContext(before: Snapshot, blockIds: string[], nativeData: Record<string, unknown>) {
-  const bindings = canvasInitialState(before, false);
+  const { snapshot } = projectCanvasPeriod(before);
+  const bindings = canvasInitialState(snapshot, false);
   const evidenceTargets = new Set(blockIds.slice(0, 4));
   let evidenceBudget = 32_000;
   return before.blocks.map(block => {
     const { id, title, query, analysisAt, declaration, parentId } = block;
     const ticker = queryTicker(block, before.ticker);
-    const currentQuery = blockQueryContext(block, before, bindings, nativeData, queryFunctions);
-    const data = currentQuery && nativeData[currentQuery.key];
-    const meta = data && typeof data === "object" ? data as { source?: string; sourceUrl?: string; source_url?: string; asOf?: string; as_of?: string } : {};
+    const currentQuery = blockQueryContext(block, snapshot, bindings, nativeData);
+    const meta = queryResultMetadata(currentQuery && nativeData[currentQuery.key]);
     const evidence = evidenceTargets.has(id)
-      ? blockEvidence(extractBlockProgram(before, id), bindings, nativeData, queryFunctions).filter(entry => {
+      ? blockEvidence(extractBlockProgram(snapshot, id), bindings, nativeData).filter(entry => {
           const size = JSON.stringify(entry.data).length;
           if (size > evidenceBudget) return false;
           evidenceBudget -= size;
@@ -100,8 +98,8 @@ function buildCanvasContext(before: Snapshot, blockIds: string[], nativeData: Re
       query: currentQuery?.query ?? (query ? linkedQuery(query, ticker) : undefined),
       queryIsCurrent: !!currentQuery,
       evidence,
-      source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? meta.source_url ?? block.sourceUrl,
-      asOf: meta.asOf ?? meta.as_of ?? block.asOf,
+      source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? block.sourceUrl,
+      asOf: meta.asOf ?? block.asOf,
     };
   });
 }
@@ -429,10 +427,18 @@ export function ResearchCanvasPage() {
     const current = canvasRef.current;
     if (!current || execution.current || saving.current) return;
     const materialized = materializeCanvas(snapshotResearchCanvas(current));
+    const settings = canvasPeriodSettings(materialized.state);
+    const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
+      && String(bindingValue(state.$period)) !== String(sharedPanelPeriod(materialized));
+    const nextState = withCanvasPeriodSettings(state, panelPeriodChanged ? { compare: false } : settings);
     const isTicker = bindingValue(state.$ticker);
     const ticker = typeof isTicker === "string" && /^[A-Z0-9.^=-]{1,24}$/.test(isTicker) ? isTicker : current.ticker;
-    if (ticker === current.ticker && JSON.stringify(materialized.state) === JSON.stringify(state)) return;
-    void persist({ ...current, ...materialized, state, ticker });
+    if (ticker === current.ticker && JSON.stringify(materialized.state) === JSON.stringify(nextState)) return;
+    void persist({ ...current, ...materialized, state: nextState, ticker });
+  }
+
+  function updatePeriod(period: CanvasPeriod | undefined, compare: boolean) {
+    edit(current => ({ ...current, state: withCanvasPeriodSettings(current.state, { period, compare }) }));
   }
 
   function updateTurn(id: string, patch: Partial<ResearchCanvas["conversation"][number]>) {
@@ -607,28 +613,28 @@ export function ResearchCanvasPage() {
   }
 
   const materialized = useMemo(() => canvas && materializeCanvas(snapshotResearchCanvas(canvas)), [canvas]);
+  const projection = useMemo(() => materialized && projectCanvasPeriod(materialized), [materialized]);
   const publication = useMemo(() => {
-    if (!materialized?.program) return undefined;
-    const state = canvasInitialState(materialized, false);
-    const queryData = currentCanvasQueryResults(materialized.program, state, nativeData, queryFunctions);
+    if (!projection?.snapshot.program) return undefined;
+    const state = canvasInitialState(projection.snapshot, false);
+    const queryData = currentCanvasQueryResults(projection.snapshot.program, state, nativeData);
     return queryData && { state, queryData };
-  }, [materialized, nativeData]);
+  }, [projection, nativeData]);
   const allReady = !!materialized?.blocks.length && queriesReady && !!publication;
 
   async function publish(event: FormEvent) {
     event.preventDefault();
-    if (!canvas || !materialized || !publication || locked || sharing || !allReady) return;
+    if (!canvas || !materialized || !projection || !publication || locked || sharing || !allReady) return;
     setSharing(true);
     setError("");
     try {
       const snapshot = { ...materialized, ...publication, blocks: materialized.blocks.map(block => {
-        const active = blockQueryContext(block, materialized, publication.state, publication.queryData, queryFunctions);
-        const data = active ? publication.queryData[active.key] : undefined;
-        const meta = data && typeof data === "object" ? data as { source?: string; sourceUrl?: string; source_url?: string; asOf?: string; as_of?: string } : {};
+        const active = blockQueryContext(block, projection.snapshot, publication.state, publication.queryData);
+        const meta = queryResultMetadata(active && publication.queryData[active.key]);
         return {
-          ...block, data: undefined, fetchedAt: data ? new Date().toISOString() : undefined,
-          source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? meta.source_url ?? block.sourceUrl,
-          asOf: meta.asOf ?? meta.as_of ?? block.asOf,
+          ...block, data: undefined, fetchedAt: active ? meta.fetchedAt : block.fetchedAt,
+          source: active ? meta.source : block.source, sourceUrl: active ? meta.sourceUrl : block.sourceUrl,
+          asOf: active ? meta.asOf : block.asOf,
           query: active?.query ?? block.query,
         };
       }) };
@@ -755,6 +761,7 @@ export function ResearchCanvasPage() {
         <p className="research-canvas-kicker">시장 리서치</p><h1>분석을 한 캔버스에서.</h1>
         <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
       </div>}
+      {projection && <ResearchCanvasPeriodControls projection={projection} disabled={locked} onChange={updatePeriod} />}
       {!canvas && canvases.length > 0 && <div className="research-canvas-saved">
         <label htmlFor="research-canvas-saved">저장된 캔버스</label>
         <NativeSelect ref={homePicker} id="research-canvas-saved" className="min-w-0 max-w-full" value="" disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
@@ -775,7 +782,7 @@ export function ResearchCanvasPage() {
         <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(shareLink).catch(() => {})}>링크 복사</Button>
       </div>}
       {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked, onTickerChange: updateTicker, search: searchSymbols }}>
-        <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} busy={locked} selected={selected}
+        <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} queryResults={nativeData} busy={locked} selected={selected}
           onSelect={id => {
             if (execution.current) return;
             setSelected(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);

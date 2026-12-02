@@ -5,6 +5,8 @@ from typing import Literal
 
 import httpx
 
+from .layout_operations import CanvasOperation
+
 
 async def _validate_draft(mode: Literal["validate", "commit"], document: dict, **fields) -> dict:
     url = os.getenv("SEC_CHAT_UI_VALIDATOR_URL", "http://127.0.0.1:2800/api/sec-ui/validate")
@@ -30,7 +32,9 @@ async def validate_draft_document(document: dict) -> dict:
 
 async def commit_draft_turn(
     document: dict, patches: list[dict], selected_ids: list[str], turn: dict,
+    *, operation: CanvasOperation | None = None,
 ) -> dict:
+    fields = {"operation": operation} if operation is not None else {}
     return await _validate_draft(
-        "commit", document, patches=patches, selectedIds=selected_ids, turn=turn,
+        "commit", document, patches=patches, selectedIds=selected_ids, turn=turn, **fields,
     )

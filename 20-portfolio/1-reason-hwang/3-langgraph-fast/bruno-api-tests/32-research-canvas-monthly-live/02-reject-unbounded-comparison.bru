@@ -1,0 +1,18 @@
+meta {
+  name: Monthly FRED comparison rejects an unbounded request
+  type: http
+  seq: 2
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/fred-monthly-comparison?series_ids=DGS10&months=61
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("rejects more than 60 months at the API boundary", function() {
+    expect(res.getBody().detail[0].loc).to.deep.equal(["query", "months"]);
+  });
+}

@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
+from domains.research_canvas.monthly_comparison import aligned_months
 from graph.primary_graphs.research_canvas_agent import monthly_comparison as comparison
-from graph.primary_graphs.research_canvas_agent.monthly_comparison import aligned_months
 
 
 def test_mean_by_calendar_month_and_common_index_base():

@@ -12,6 +12,11 @@ from domains.research_canvas.data import (
     search_symbols,
 )
 from domains.research_canvas.kospi import read_kospi_mdd
+from domains.research_canvas.monthly_comparison import (
+    MonthlyComparisonRequest,
+    MonthlyComparisonResult,
+    read_monthly_comparison,
+)
 from domains.research_canvas.positioning import read_positions
 
 router = APIRouter(tags=["research-canvas"])
@@ -41,6 +46,14 @@ async def fred(
     response: Response, series: Annotated[str, Query(pattern=r"^[A-Za-z0-9_]{1,80}$")]
 ):
     return await _query(response, _fred, series)
+
+
+@router.get("/fred-monthly-comparison")
+async def fred_monthly_comparison(
+    response: Response, request: Annotated[MonthlyComparisonRequest, Query()],
+) -> MonthlyComparisonResult:
+    response.headers["Cache-Control"] = "no-store"
+    return await read_monthly_comparison(request)
 
 
 @router.get("/symbols")

@@ -22,7 +22,7 @@ const primaryChildSlots: Record<string, number> = {
   Col: 0, Row: 0, Grid: 0, Box: 0, Card: 0, CanvasItem: 2, Form: 0, Disclosure: 1, QueryPanel: 0,
 };
 
-function splitSource(source: string, separators: string): string[] {
+export function splitSource(source: string, separators: string): string[] {
   const pieces: string[] = [];
   let start = 0;
   let depth = 0;
@@ -335,6 +335,10 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
   const index = nesting ? slot.items.length : slot.items.indexOf(to.declaration) + Number(position === "after");
   const items = [...slot.items];
   items.splice(index, 0, from.declaration);
+  if (destination === from.owner && slot.index === from.slot
+    && items.length === fromSlot.items.length && items.every((item, index) => item === fromSlot.items[index])) {
+    return current;
+  }
   statements.set(destination, replaceSlot(value, slot.index, items));
   const next = indexCanvasProgram(current, serialize(statements));
   const root = next.blocks.filter(block => !block.parentId);
@@ -360,6 +364,21 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
     x += w;
   }
   return { ...next, blocks: next.blocks.map(block => ({ ...block, layout: positions.get(block.id) ?? block.layout })) };
+}
+
+export function moveCanvasBlockOneStep(snapshot: Snapshot, id: string, direction: "up" | "down"): Snapshot {
+  const current = materializeCanvas(snapshot);
+  const source = current.blocks.find(block => block.id === id);
+  if (!source?.declaration || source.pinned) return current;
+  const entries = locations(canvasStatements(current.program ?? ""));
+  const from = entries.find(entry => entry.declaration === source.declaration);
+  if (!from) return current;
+  const siblings = entries.filter(entry => entry.owner === from.owner && entry.slot === from.slot);
+  const offset = direction === "up" ? -1 : 1;
+  const target = siblings[siblings.indexOf(from) + offset];
+  if (!target) return current;
+  const targetId = current.blocks.find(block => block.declaration === target.declaration)?.id;
+  return targetId ? moveCanvasBlock(current, id, targetId, direction === "up" ? "before" : "after") : current;
 }
 
 export function removeCanvasBlock(snapshot: Snapshot, id: string): Snapshot {

@@ -1,0 +1,19 @@
+meta {
+  name: Research Canvas layout verify-selection-guard
+  type: http
+  seq: 8
+}
+get {
+  url: {{baseUrl}}/research-canvas/drafts/{{layoutThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("verify-selection-guard", function() {
+    const {document} = res.getBody();
+    expect(document.blocks.map(block => block.id)).to.deep.equal(["first"]);
+  });
+}

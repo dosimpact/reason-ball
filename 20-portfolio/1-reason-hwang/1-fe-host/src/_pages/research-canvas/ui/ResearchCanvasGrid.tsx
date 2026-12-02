@@ -10,9 +10,14 @@ import {
   canNestCanvasBlock, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
+import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
+import { declarationsWithQueries } from "../model/canvas-query-context";
+import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
+import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
 
 type Props = {
   snapshot: Snapshot;
+  queryResults?: Record<string, unknown>;
   busy?: boolean;
   frozen?: boolean;
   selected?: string[];
@@ -28,6 +33,7 @@ type Props = {
 };
 
 type Drop = { id?: string; position: CanvasDropPosition };
+const noResults: Record<string, unknown> = {};
 
 function CanvasQueryStatus({ report }: { report: (ready: boolean) => void }) {
   const { isLoading, errors } = useRendererQuery();
@@ -66,12 +72,16 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 }
 
 export function ResearchCanvasGrid({
-  snapshot, busy, frozen = false, selected = [], onSelect, onPatch, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+  snapshot, queryResults = noResults, busy, frozen = false, selected = [], onSelect, onPatch, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
   const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
-  const program = useMemo(() => renderCanvasProgram(current), [current]);
+  const projection = useMemo(() => projectCanvasPeriod(current), [current]);
+  const projected = projection.snapshot;
+  const program = useMemo(() => renderCanvasProgram(projected), [projected]);
+  const evidenceDeclarations = useMemo(() => declarationsWithQueries(projected.program ?? ""), [projected.program]);
+  const results = frozen ? current.queryData ?? noResults : queryResults;
   const presentation = useMemo(() => canvasBlockPresentation(current), [current]);
-  const initialState = useMemo(() => canvasInitialState(current, frozen), [current, frozen]);
+  const initialState = useMemo(() => withCanvasPeriodSettings(canvasInitialState(current, frozen), { compare: false }), [current, frozen]);
   const latest = useRef({ current, onData, onQueryData });
   latest.current = { current, onData, onQueryData };
   const legacyIds = JSON.stringify(current.blocks.filter(block => block.query && isLegacyCanvasBlock(block)).map(block => block.id).sort());
@@ -200,6 +210,8 @@ export function ResearchCanvasGrid({
     const display = presentation.get(id);
     if (!block || !display) return <section aria-label={title}>{children}</section>;
     const { ancestors, compact, card, label } = display;
+    const hasQuery = !!block.declaration && evidenceDeclarations.has(block.declaration);
+    const hasEvidence = hasQuery || !!(block.source || block.sourceUrl || block.asOf || block.fetchedAt || block.analysisAt);
     const sourceUrls = [block, ...ancestors].flatMap(item => item.sourceUrl ? [item.sourceUrl] : []);
     const legacy = isLegacyCanvasBlock(block);
     const linked = block.linked !== false;
@@ -277,6 +289,8 @@ export function ResearchCanvasGrid({
           {card ? <QueryPanelPresentationContext.Provider value="embedded">{children}</QueryPanelPresentationContext.Provider> : children}
         </ResearchCanvasSourceContext.Provider>
         {compact && <BlockSource block={block} ancestors={ancestors} />}
+        {hasEvidence && <ResearchCanvasBlockEvidence block={block} blocks={current.blocks} hasQuery={hasQuery} frozen={frozen}
+          getProgram={() => extractBlockProgram(projected, block.id)} state={initialState} results={results} />}
       </div>
       {legacyLayout && !block.parentId && !frozen && !block.pinned && <button className="research-canvas-resize" type="button"
         aria-label={`${title} 크기 조절`} disabled={busy} onPointerDown={event => startResize(event, block)}
@@ -294,6 +308,7 @@ export function ResearchCanvasGrid({
 
   return <div ref={root} className="research-canvas-grid" data-dragging={!!dragging} data-legacy-layout={legacyLayout}
     onDragOver={event => hover(event)} onDrop={event => commit(event)}>
+    <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
     {current.blocks.length > 0 && <CanvasBoundaryContext.Provider value={boundary}>
       <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}>
         <OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}

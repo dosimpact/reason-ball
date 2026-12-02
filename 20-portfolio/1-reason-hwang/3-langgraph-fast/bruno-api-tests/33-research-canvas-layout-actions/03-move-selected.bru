@@ -1,0 +1,16 @@
+meta {
+  name: Research Canvas layout move-selected
+  type: http
+  seq: 3
+}
+post {
+  url: {{baseUrl}}/threads/{{layoutThread}}/runs/wait
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id": "research_canvas_agent", "input": {"question": "한 칸 위로 옮겨줘", "expectedRevision": 1, "turnId": "move-selected", "selectedIds": ["second"], "contextMode": "auto"}}
+}
+assert {
+  res.status: eq 200
+}

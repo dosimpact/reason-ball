@@ -1,7 +1,8 @@
 import { createParser, evaluate, parseExpression, tokenize, type EvaluationContext } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
+import { library } from "@/shared/ui/intelligent-ui";
 import { queryEvidence } from "./canvas-evidence";
-import { canvasStatements, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
+import { canvasStatements, declarationReferences, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Block, type Snapshot } from "./research-canvas";
 
 const parser = createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root);
@@ -11,8 +12,30 @@ export function bindingValue(value: unknown): unknown {
 }
 
 type Functions = EvaluationContext["functions"];
+const canvasQueryFunctions = Object.fromEntries(Object.entries(library.toJSONSchema().functions ?? {}).flatMap(([name, signature]) => {
+  const fn = library.functions?.[name]?.fn;
+  return typeof fn === "function" ? [[name, { ...signature, fn }]] : [];
+}));
 
-function evaluateCanvasQueries(program: string, state: Record<string, unknown>, results: Record<string, unknown>, functions?: Functions) {
+export function declarationsWithQueries(program: string) {
+  const parents = new Map<string, string[]>();
+  const queries = [];
+  for (const [name, value] of canvasStatements(program)) {
+    if (/^Query\s*\(/.test(value)) queries.push(name);
+    for (const ref of declarationReferences(value)) {
+      const dependents = parents.get(ref) ?? [];
+      dependents.push(name);
+      parents.set(ref, dependents);
+    }
+  }
+  const dependent = new Set(queries);
+  for (const name of dependent) {
+    for (const parent of parents.get(name) ?? []) dependent.add(parent);
+  }
+  return dependent;
+}
+
+export function evaluateCanvasQueries(program: string, state: Record<string, unknown>, results: Record<string, unknown>, functions: Functions = canvasQueryFunctions) {
   const declarations = canvasStatements(program);
   const parsed = parser.parse(program);
   const queries = new Map(parsed.queryStatements.map(item => [item.statementId, item]));
@@ -41,7 +64,7 @@ function evaluateCanvasQueries(program: string, state: Record<string, unknown>, 
     const args = (item.argsAST ? evaluate(item.argsAST, context) : null) ?? {};
     if (typeof tool !== "string" || !tool || typeof args !== "object" || Array.isArray(args)) return undefined;
     const argumentsRecord = args as Record<string, unknown>;
-    return { tool, args: argumentsRecord, key: canvasQueryKey(tool, argumentsRecord) };
+    return { statementId: item.statementId, tool, args: argumentsRecord, key: canvasQueryKey(tool, argumentsRecord) };
   }
   return parsed.queryStatements.map(resolveQuery);
 }

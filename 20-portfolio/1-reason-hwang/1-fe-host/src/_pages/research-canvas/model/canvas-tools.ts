@@ -1,6 +1,6 @@
 import { fetchIndicatorCatalog, fetchTechnicalAnalysisChart } from "@/shared/ui/intelligent-ui";
 import {
-  fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
+  fetchFredMonthlyComparison, fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
 } from "../api/research-canvas";
 import { volumeProfile } from "./volume-profile";
 import { isLegacyCanvasBlock, legacyToolPrefix } from "./canvas-program";
@@ -26,7 +26,10 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
     if (pending) return pending;
     report?.(key, undefined, false);
     if (legacyId) onLegacyData?.(legacyId, undefined, false);
-    const request = fetchData().then(value => {
+    const request = fetchData().then(result => {
+      const value = result && typeof result === "object" && !Array.isArray(result)
+        ? { ...result, receivedAt: new Date().toISOString() }
+        : result;
       report?.(key, value, true);
       if (legacyId && latestLegacyKey.get(legacyId) === key) onLegacyData?.(legacyId, value, true);
       return value;
@@ -57,6 +60,7 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
     research_canvas_sec: args => connector("research_canvas_sec", "sec", args),
     research_canvas_kospi_mdd: args => run("research_canvas_kospi_mdd", args, fetchKospiMdd).catch(comparisonError),
     research_canvas_fred: args => connector("research_canvas_fred", "fred", args),
+    research_canvas_fred_monthly_comparison: args => run("research_canvas_fred_monthly_comparison", args, () => fetchFredMonthlyComparison(args)).catch(comparisonError),
     desk_sec: args => connector("desk_sec", "sec", args),
     desk_fred: args => connector("desk_fred", "fred", args),
   };

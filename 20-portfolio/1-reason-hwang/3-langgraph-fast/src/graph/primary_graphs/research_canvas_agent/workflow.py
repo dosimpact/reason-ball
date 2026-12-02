@@ -59,6 +59,7 @@ from .answer_evidence import (
     source_links,
 )
 from .draft_document import commit_draft_turn
+from .layout_operations import requested_canvas_operation
 from .program import (
     NAME,
     append_children,
@@ -85,6 +86,7 @@ from .research_response import (
 )
 from .index_change_panel import index_change_panel
 from .kospi_mdd import kospi_ranking_panel
+from .monthly_comparison_panel import monthly_comparison_panel
 from .plan_views import monthly_index_views, reconcile_views, sec_metric_view
 from .price_evidence import price_evidence_view
 from .sec_fiscal_views import fiscal_view, requested_fiscal_view
@@ -390,6 +392,9 @@ block and the phrase the user refers to. Set edit_selected only if the user's la
 explicitly asks to change existing Canvas content, such as shortening the selected explanation
 in place, renaming a title, or changing how data is shown. Set edit_ids to the exact referenced
 blocks to edit using selectedIds or the quotation's id. Return no panels for edits.
+Block moves and deletions use a separate selected-block command path. If the request reaches
+this planner, explain or ask for clarification for those operations. Questions about how to
+move or delete a block, or whether to do so, are always requests for a chat answer.
 Questions about a reference, comparisons, and requests to explain, summarize, or suggest a change
 in chat use explain_canvas. If the requested change or its target is ambiguous, explain or ask
 for clarification in chat. "이거 데이터 이해 좀 할래", "왼쪽 차트를 설명해줘", and
@@ -685,6 +690,31 @@ def _price_bindings(
     return bindings
 
 
+def _uses_common_price_period(source: str) -> bool:
+    query = re.match(r"""^Query\((["'])technical_analysis_chart\1,\{""", source)
+    if not query:
+        return False
+    values = {}
+    start = query.end()
+    depth = 0
+    for index, token in enumerate(tokens(source)[start:], start):
+        if not depth and token in ",}":
+            key, _, value = source[start:index].partition(":")
+            values[key.strip("\"'")] = value
+            if token == "}":
+                break
+            start = index + 1
+        elif token in "({[":
+            depth += 1
+        elif token in ")}]":
+            depth -= 1
+    return (
+        values.get("ticker") == "$ticker"
+        and values.get("count") == "$period"
+        and values.get("interval", "").strip("\"'") in ("1d", "1wk")
+    )
+
+
 def _visible_query(
     query: ResearchCanvasQuery, parts: dict[str, str], state: dict
 ) -> ResearchCanvasQuery:
@@ -698,8 +728,17 @@ def _visible_query(
         binding = re.compile(
             rf'Query\("{tool}",\{{ticker:(\${NAME})(?:,count:(\${NAME}))?'
         )
+        scope = state.get("$researchCanvasPeriod")
         for line in parts.values():
-            match = binding.match(re.sub(r"\s+", "", line.partition("=")[2]))
+            source = re.sub(r"\s+", "", line.partition("=")[2])
+            if isinstance(query, PriceQuery) and scope in ("3m", "1y") and _uses_common_price_period(source):
+                count, interval = (63, "1d") if scope == "3m" else (52, "1wk")
+                params.update(count=count, interval=interval)
+                ticker = _state_binding(parts, state, "$ticker")
+                if isinstance(ticker, str):
+                    params["ticker"] = ticker.upper()
+                break
+            match = binding.match(source)
             if match is None:
                 continue
             ticker_ref, count_ref = match.groups()
@@ -1610,6 +1649,9 @@ def build_research_canvas_agent(
                     if observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
                         lines.extend(index_change_panel(name, payload, panel.dataset))
                         content = f"{name}_index_changes"
+                    elif observed.get("tool") == "compare_monthly_series" and payload.get(panel.dataset):
+                        lines.extend(monthly_comparison_panel(name, observed, panel))
+                        content = f"{name}_monthly"
                     elif ranking:
                         lines.extend(ranking)
                         content = f"{name}_kospi_ranking"
@@ -1964,11 +2006,16 @@ def build_research_canvas_agent(
                 activities[position] = entry
 
         try:
-            update = await execute(request, writer)
+            selected_ids = request.selectedIds or []
+            layout = (
+                requested_canvas_operation(request.question, selected_ids, document["blocks"])
+                if document is not None and request.contextMode != "answer" and not request.quote
+                else None
+            )
+            update = _turn_result([], layout.answer) if layout else await execute(request, writer)
             if document is not None and revision is not None:
                 result = update["result"]
                 assert result is not None
-                selected_ids = request.selectedIds or []
                 selected_blocks = [
                     {"id": block["id"], "title": block["title"]}
                     for block in document["blocks"] if block["id"] in selected_ids
@@ -1983,9 +2030,14 @@ def build_research_canvas_agent(
                 }
                 if result["inlineChatProgram"]:
                     turn["inlineChatProgram"] = result["inlineChatProgram"]
-                update["canvasDocument"] = await commit_draft_turn(
-                    document, result["patches"], selected_ids, turn,
+                operation = {"operation": layout.operation} if layout and layout.operation else {}
+                committed = await commit_draft_turn(
+                    document, result["patches"], selected_ids, turn, **operation,
                 )
+                if layout:
+                    result["answer"] = committed["conversation"][-1]["answer"]
+                    writer({"type": "answer", "message": result["answer"]})
+                update["canvasDocument"] = committed
                 update["canvasRevision"] = revision + 1
             stream({"type": "done"})
             return update

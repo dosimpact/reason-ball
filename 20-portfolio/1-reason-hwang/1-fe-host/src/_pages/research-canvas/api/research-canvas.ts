@@ -113,6 +113,21 @@ export async function fetchMetalPositions(metal: unknown) {
   const value = z.enum(["gold", "silver", "copper"]).parse(metal);
   return request(`${runtime}/research-canvas/data/positions?metal=${value}`);
 }
+
+const monthlyComparisonRequest = z.strictObject({
+  series_ids: z.array(z.string().regex(/^[A-Z0-9_-]{1,50}$/)).min(1).max(3),
+  months: z.number().int().min(2).max(60).default(24),
+  aggregation: z.enum(["mean", "last"]).default("mean"),
+  transform: z.enum(["levels", "index_100", "year_over_year", "month_over_month"]).default("levels"),
+});
+
+export function fetchFredMonthlyComparison(args: Record<string, unknown>) {
+  const { series_ids, months, aggregation, transform } = monthlyComparisonRequest.parse(args);
+  const params = new URLSearchParams({ months: String(months), aggregation, transform });
+  for (const series of series_ids) params.append("series_ids", series);
+  return request(`${runtime}/research-canvas/data/fred-monthly-comparison?${params}`);
+}
+
 export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal) {
   if (query.type === "price") {
     const { type: _type, ...args } = query;

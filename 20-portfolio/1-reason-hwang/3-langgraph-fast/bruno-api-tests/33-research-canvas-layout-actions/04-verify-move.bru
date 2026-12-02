@@ -1,0 +1,22 @@
+meta {
+  name: Research Canvas layout verify-move
+  type: http
+  seq: 4
+}
+get {
+  url: {{baseUrl}}/research-canvas/drafts/{{layoutThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("verify-move", function() {
+    const {document, revision} = res.getBody();
+    expect(revision).to.equal(2);
+    expect(document.blocks.map(block => block.id)).to.deep.equal(["second", "first"]);
+    expect(document.program).to.include('shared = Query("research_canvas_fred"');
+    expect(document.conversation.at(-1).id).to.equal("move-selected");
+  });
+}

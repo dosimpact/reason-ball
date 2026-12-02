@@ -17,6 +17,7 @@ export { withBase } from "./base-path";
 export { fetchIndicatorCatalog, fetchTechnicalAnalysisChart, withQueryDeadline } from "./query-tools";
 export { ResearchCanvasSymbolContext, type ResearchCanvasSymbolConnection } from "./components/research-canvas/symbol-search";
 export { ResearchCanvasSourceContext } from "./components/research-canvas/data";
+export { wilderRsi } from "./components/research-canvas/rsi";
 export { QueryPanelPresentationContext } from "./components/financial/query-panel";
 
-export type { FinancialSnapshot } from "./components/financial/financial-schema";
+export { financialSnapshotSchema, type FinancialSnapshot } from "./components/financial/financial-schema";
