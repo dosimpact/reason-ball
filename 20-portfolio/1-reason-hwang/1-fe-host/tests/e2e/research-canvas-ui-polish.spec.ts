@@ -1,0 +1,120 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+
+async function openDraft(page: Page, title = "캔버스 UI 점검") {
+  const threadId = randomUUID();
+  const fixture = await mockCanvasDrafts(page, { initial: {
+    id: "ui-polish", threadId, title, ticker: "AAPL",
+    program: 'root = Col([block])\nblock = CanvasItem("overview", "개요", [Text("분석 요약")])',
+    blocks: [{ id: "overview", title: "개요", declaration: "block", pinned: false, layout: { x: 0, y: 0, w: 24, h: 8 } }],
+    conversation: Array.from({ length: 18 }, (_, index) => ({
+      question: `이전 질문 ${index + 1}`, answer: `이전 답변 ${index + 1}`,
+    })),
+  } });
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  await page.goto(`/research-canvas?thread=${threadId}`);
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  return fixture;
+}
+
+test("moves focus between panes on mobile and follows the latest chat after resizing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDraft(page);
+  const log = page.getByRole("log", { name: "질문 및 답변" });
+  const distanceFromBottom = () => log.evaluate(log => log.scrollHeight - log.clientHeight - log.scrollTop);
+  await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.getByRole("link", { name: "대화로 이동" }).press("Enter");
+  const chat = page.getByRole("complementary", { name: "분석 대화" });
+  await expect(chat).toBeFocused();
+  await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Tab");
+  const back = page.getByRole("link", { name: "캔버스로 이동" });
+  await expect(back).toBeFocused();
+  await back.press("Enter");
+  await expect(page.getByRole("region", { name: "분석 캔버스" })).toBeFocused();
+
+  await log.evaluate(log => { log.scrollTop = 0; });
+  await expect.poll(distanceFromBottom).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 390, height: 640 });
+  await expect.poll(() => log.evaluate(log => log.scrollTop)).toBe(0);
+});
+
+test("applies the current ticker while the previous search result is still recent", async ({ page }) => {
+  const fixture = await openDraft(page);
+  await page.route("**/api/fastapi-langgraph/research-canvas/data/symbols?*", route => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    return route.fulfill({ json: query === "Apple" ? [{ ticker: "AAPL", name: "Apple Inc." }] : [] });
+  });
+  await page.getByRole("button", { name: "연결 종목 AAPL" }).click();
+  const input = page.getByRole("combobox", { name: "연결 종목", exact: true });
+  await input.fill("Apple");
+  await expect(page.locator('datalist option[value="AAPL"]')).toHaveCount(1);
+  await input.fill("NVDA");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "연결 종목 NVDA" })).toBeEnabled();
+  expect(fixture.writes).toHaveLength(1);
+  expect(fixture.writes[0].changes.ticker).toBe("NVDA");
+});
+
+test("leaves a slow shared canvas without showing its late error in the workspace", async ({ page }) => {
+  const shareId = "ui-polish-missing";
+  const { promise: release, resolve } = Promise.withResolvers<void>();
+  const { promise: responded, resolve: respond } = Promise.withResolvers<void>();
+  await page.route(`**/api/research-canvas/shares/${shareId}`, async route => {
+    await release;
+    try { await route.fulfill({ status: 404, json: { detail: "공유 캔버스 오류" } }); }
+    finally { respond(); }
+  });
+  await page.route("**/api/research-canvas/shares?*", route => route.fulfill({ json: { items: [] } }));
+  await page.goto(`/research-canvas?share=${shareId}`);
+  await expect(page.getByText("공유 캔버스를 여는 중…")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "리서치 캔버스 메뉴" });
+  try {
+    await nav.getByRole("button", { name: "라이브러리" }).click();
+    await expect(nav.getByRole("button", { name: "라이브러리" })).toHaveAttribute("aria-current", "page");
+  } finally {
+    resolve();
+  }
+  await responded;
+  await expect(page.getByText("검색 조건에 맞는 캔버스가 없습니다.")).toBeVisible();
+  await expect(page.getByText("공유 캔버스 오류")).toHaveCount(0);
+  await nav.getByRole("button", { name: "내 캔버스" }).click();
+  await expect(nav.getByRole("button", { name: "내 캔버스" })).toHaveAttribute("aria-current", "page");
+  await expect(page).not.toHaveURL(/share=/);
+});
+
+test("checks share titles and lets users copy the address manually if clipboard access fails", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => { throw new DOMException("Clipboard denied", "NotAllowedError"); } },
+    });
+  });
+  await openDraft(page, "리서치 분석 ".repeat(20));
+  const publishedTitles: string[] = [];
+  await page.route("**/api/research-canvas/shares", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    publishedTitles.push(route.request().postDataJSON().title);
+    await route.fulfill({ json: { id: "ui-polish-demo", ownerToken: "test-only" } });
+  });
+  await page.getByRole("button", { name: "캔버스 작업" }).click();
+  await page.getByRole("menuitem", { name: "공유", exact: true }).click({ timeout: 5000 });
+  const title = page.getByRole("textbox", { name: "제목" });
+  const publish = page.getByRole("button", { name: "발행", exact: true });
+  await expect.poll(async () => (await title.inputValue()).length).toBe(120);
+  await title.fill("   ");
+  await expect(publish).toBeDisabled();
+  await title.fill("  분기 실적 요약  ");
+  await publish.click();
+
+  const link = page.getByRole("textbox", { name: "공유 링크" });
+  await expect(link).toBeVisible();
+  await page.getByRole("button", { name: "링크 복사" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "공유 링크를 복사하지 못했습니다." })).toBeVisible();
+  await expect(link).toBeFocused();
+  await expect.poll(() => link.evaluate(input => (input as HTMLInputElement).selectionEnd))
+    .toBe((await link.inputValue()).length);
+  expect(publishedTitles).toEqual(["분기 실적 요약"]);
+});

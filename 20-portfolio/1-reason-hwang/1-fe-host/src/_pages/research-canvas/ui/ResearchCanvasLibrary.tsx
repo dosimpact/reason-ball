@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { getShare, importShare, listShares, stopShare, updateShare, type Listing, type Owned, type Published } from "../api/research-canvas";
@@ -20,28 +20,49 @@ export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Pr
   const [sort, setSort] = useState("updated");
   const [items, setItems] = useState<Listing[]>([]);
   const [edit, setEdit] = useState<Owned>();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [searchError, setSearchError] = useState("");
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");
+  const previewRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => previewRequest.current?.abort(), []);
 
   useEffect(() => {
     if (tab !== "library") return;
     const controller = new AbortController();
     setLoading(true);
+    setSearchError("");
     const timer = window.setTimeout(() => {
-      void listShares(query.trim(), topic.trim(), sort, controller.signal, kind).then(setItems)
-        .catch(error => { if (!controller.signal.aborted) setNotice(error.message); })
+      void listShares(query.trim(), topic.trim(), sort, controller.signal, kind)
+        .then(results => { if (!controller.signal.aborted) setItems(results); })
+        .catch(error => {
+          if (!controller.signal.aborted) {
+            setSearchError(error instanceof Error ? error.message : "캔버스를 찾지 못했습니다.");
+          }
+        })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [tab, query, topic, sort, kind]);
 
-  async function action(operation: () => Promise<void>) {
+  async function action(operation: () => Promise<void>, signal?: AbortSignal) {
     setWorking(true);
     setNotice("");
     try { await operation(); }
-    catch (error) { setNotice(error instanceof Error ? error.message : "요청에 실패했습니다."); }
-    finally { setWorking(false); }
+    catch (error) { if (!signal?.aborted) setNotice(error instanceof Error ? error.message : "요청에 실패했습니다."); }
+    finally { if (!signal?.aborted) setWorking(false); }
+  }
+
+  function preview(id: string) {
+    const controller = new AbortController();
+    previewRequest.current = controller;
+    void action(async () => {
+      const item = await getShare(id, controller.signal);
+      if (!controller.signal.aborted) onOpen(item);
+    }, controller.signal).finally(() => {
+      if (previewRequest.current === controller) previewRequest.current = null;
+    });
   }
 
   function save(event: FormEvent) {
@@ -54,10 +75,20 @@ export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Pr
     });
   }
 
+  function changeTab(nextTab: typeof tab) {
+    if (nextTab === tab) return;
+    setTab(nextTab);
+    setNotice("");
+    setEdit(undefined);
+  }
+
+  const showResults = tab === "library" && !loading && !searchError;
+  const visibleItems = tab === "owned" ? owners : showResults ? items : [];
+
   return <section className="research-canvas-library" aria-label="캔버스 라이브러리">
     <div className="research-canvas-view-tabs">
-      <Button variant={tab === "library" ? "default" : "outline"} onClick={() => { setTab("library"); setNotice(""); }}>라이브러리</Button>
-      <Button variant={tab === "owned" ? "default" : "outline"} onClick={() => { setTab("owned"); setNotice(""); }}>공유중</Button>
+      <Button variant={tab === "library" ? "default" : "outline"} aria-pressed={tab === "library"} disabled={working} onClick={() => changeTab("library")}>라이브러리</Button>
+      <Button variant={tab === "owned" ? "default" : "outline"} aria-pressed={tab === "owned"} disabled={working} onClick={() => changeTab("owned")}>공유중</Button>
     </div>
     {notice && <p role="alert">{notice}</p>}
     {tab === "library" && <div className="research-canvas-filters">
@@ -67,12 +98,13 @@ export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Pr
       <label>정렬<select value={sort} onChange={event => setSort(event.target.value)}><option value="updated">최근 업데이트순</option><option value="popular">가져오기 많은 순</option></select></label>
     </div>}
     {tab === "library" && loading && <p role="status">캔버스를 찾고 있습니다…</p>}
-    {tab === "library" && !loading && !items.length && <p>검색 조건에 맞는 캔버스가 없습니다.</p>}
+    {tab === "library" && searchError && <p role="alert">{searchError}</p>}
+    {showResults && !items.length && <p>검색 조건에 맞는 캔버스가 없습니다.</p>}
     {tab === "owned" && !owners.length && <p>이 브라우저에서 발행한 캔버스가 없습니다.</p>}
-    {(tab === "library" ? items : owners).map(item => <article className="research-canvas-listing" key={item.id}>
-      <div><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
+    {visibleItems.map(item => <article className="research-canvas-listing" key={item.id}>
+      <div className="research-canvas-listing-info"><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
       <div className="research-canvas-block-actions">
-        <Button size="sm" variant="outline" disabled={working} onClick={() => void action(async () => onOpen(await getShare(item.id)))}>미리 보기</Button>
+        <Button size="sm" variant="outline" disabled={working} onClick={() => preview(item.id)}>미리 보기</Button>
         {tab === "library" && <Button size="sm" disabled={working} onClick={() => void action(async () => onImport(await importShare(item.id)))}>내 캔버스로 가져오기</Button>}
         {tab === "owned" && <Button size="sm" disabled={working} onClick={() => setEdit(owners.find(owner => owner.id === item.id))}>관리</Button>}
       </div>

@@ -100,3 +100,24 @@ export const NestedPanel: Story = {
     await expect(args.onSelect).toHaveBeenCalledWith(nested.blocks[1].id, "toggle");
   },
 };
+
+export const CompactAction: Story = {
+  args: {
+    snapshot: indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([panel])",
+      'panel = Card([Title("검토"), actions])',
+      'actions = Col([IconButton("check", @Set($message, "갱신됨"), "표시 전환"), Text($message)])',
+      '$message = "준비됨"',
+    ].join("\n")),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const actions = within(canvas.getByRole("article", { name: /^분석 그룹$/ }));
+    const toolbar = actions.getByRole("group", { name: "분석 그룹 블록 도구" });
+    const control = actions.getByRole("button", { name: "표시 전환" });
+    await userEvent.hover(control);
+    await expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(control.getBoundingClientRect().top);
+    await userEvent.click(control);
+    await expect(actions.getByText("갱신됨")).toBeVisible();
+  },
+};

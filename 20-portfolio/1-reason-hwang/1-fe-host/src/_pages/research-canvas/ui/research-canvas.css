@@ -63,8 +63,8 @@
   background: var(--card);
   color: var(--muted-foreground);
 }
-/* A compact group has no header. Keep its editing buttons above a leading toggle. */
-.research-canvas-block[data-compact="true"]:has(> .research-canvas-block-content > .iui-col > [data-slot="toggle-group"]:first-child) > .research-canvas-block-toolbar {
+/* A compact group has no header. Give its toolbar space above a leading control. */
+.research-canvas-block[data-compact="true"]:has(> .research-canvas-block-content > .iui-col > :is(button, [data-slot="toggle-group"]):first-child) > .research-canvas-block-toolbar {
   position: relative;
   top: auto;
   align-self: flex-start;
@@ -135,7 +135,10 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-check { display: flex; align-items: center; gap: 8px; }
 .research-canvas-share-link, .research-canvas-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 .research-canvas-share-link input { flex: 1; min-width: 140px; }
+.research-canvas-copy-status { flex-basis: 100%; color: var(--muted-foreground); font-size: .8rem; }
+.research-canvas-copy-status:empty { position: absolute; }
 .research-canvas-listing { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding: 14px 0; }
+.research-canvas-listing-info { min-width: 0; overflow-wrap: anywhere; }
 .research-canvas-listing h3 { font-weight: 650; }
 .research-canvas-listing p { color: var(--muted-foreground); font-size: .8rem; }
 @media print {

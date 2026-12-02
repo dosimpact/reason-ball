@@ -103,6 +103,7 @@ export function ResearchCanvasGrid({
   const dragId = useRef<string | undefined>(undefined);
   const disabled = !!busy || frozen;
   const root = useRef<HTMLDivElement>(null);
+  const keyboardMoveFocus = useRef<string | undefined>(undefined);
   const legacyLayout = current.blocks.filter(block => !block.parentId).every(isLegacyCanvasBlock);
   const [resize, setResize] = useState<{ id: string; layout: Block["layout"] }>();
   const resizing = useRef<{ id: string; x: number; y: number; widthStep: number; layout: Block["layout"] } | null>(null);
@@ -132,6 +133,16 @@ export function ResearchCanvasGrid({
     document.addEventListener("keydown", cancel);
     return () => document.removeEventListener("keydown", cancel);
   }, []);
+
+  useEffect(() => {
+    const id = keyboardMoveFocus.current;
+    if (disabled || !id) return;
+    keyboardMoveFocus.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const handle = Array.from(root.current?.querySelectorAll<HTMLButtonElement>(".research-canvas-drag") ?? [])
+      .find(button => button.closest("article")?.dataset.canvasBlock === id);
+    handle?.focus();
+  }, [current, disabled]);
 
   function start(event: DragEvent<HTMLButtonElement>, id: string) {
     if (disabled) return;
@@ -171,21 +182,20 @@ export function ResearchCanvasGrid({
   }
 
   function keyboardMove(event: ReactKeyboardEvent<HTMLButtonElement>, block: Block) {
-    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (!onMove || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     const siblings = current.blocks.filter(item => item.parentId === block.parentId);
     const index = siblings.findIndex(item => item.id === block.id);
     const previous = siblings[index - 1];
     const next = siblings[index + 1];
-    if (event.key === "ArrowUp" && previous) onMove?.(block.id, previous.id, "before");
-    if (event.key === "ArrowDown" && next) onMove?.(block.id, next.id, "after");
-    if (event.key === "ArrowLeft" && block.parentId) onMove?.(block.id, block.parentId, "after");
-    if (event.key === "ArrowRight" && previous && canNestCanvasBlock(current, previous.id)) onMove?.(block.id, previous.id, "inside");
-    requestAnimationFrame(() => {
-      for (const handle of root.current?.querySelectorAll<HTMLButtonElement>(".research-canvas-drag") ?? []) {
-        if (handle.closest("article")?.dataset.canvasBlock === block.id) handle.focus();
-      }
-    });
+    let target: Drop | undefined;
+    if (event.key === "ArrowUp" && previous) target = { id: previous.id, position: "before" };
+    if (event.key === "ArrowDown" && next) target = { id: next.id, position: "after" };
+    if (event.key === "ArrowLeft" && block.parentId) target = { id: block.parentId, position: "after" };
+    if (event.key === "ArrowRight" && previous && canNestCanvasBlock(current, previous.id)) target = { id: previous.id, position: "inside" };
+    if (!target) return;
+    keyboardMoveFocus.current = block.id;
+    onMove(block.id, target.id, target.position);
   }
 
   function startResize(event: PointerEvent<HTMLButtonElement>, block: Block) {

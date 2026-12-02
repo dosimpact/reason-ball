@@ -124,6 +124,7 @@ export function ResearchCanvasPage() {
   const [owners, setOwners] = useState<Owned[]>([]);
   const [view, setView] = useState<View>("canvas");
   const [published, setPublished] = useState<Published>();
+  const shareRequest = useRef<AbortController | null>(null);
   const [prompt, setPrompt] = useState("");
   const [selection, setSelection] = useState<CanvasSelection>({ ids: [] });
   const selected = selection.ids;
@@ -155,6 +156,8 @@ export function ResearchCanvasPage() {
   const [shareTopic, setShareTopic] = useState("");
   const [listed, setListed] = useState(true);
   const [shareLink, setShareLink] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  const shareLinkInput = useRef<HTMLInputElement>(null);
   const homePicker = useRef<HTMLSelectElement>(null);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const focusShareTitle = useRef(false);
@@ -164,7 +167,8 @@ export function ResearchCanvasPage() {
   const tickerField = useRef<HTMLInputElement>(null);
   const [tickerOpen, setTickerOpen] = useState(false);
   const [tickerInput, setTickerInput] = useState("");
-  const [symbols, setSymbols] = useState<{ ticker: string; name: string }[]>([]);
+  const [symbolResults, setSymbolResults] = useState<{ query: string; symbols: { ticker: string; name: string }[] }>();
+  const symbols = symbolResults?.query === tickerInput.trim() ? symbolResults.symbols : [];
 
   const observeThread = useCallback((id: string, running: boolean) => {
     if (threadStatusRef.current?.id === id && threadStatusRef.current.running === running) return;
@@ -239,8 +243,13 @@ export function ResearchCanvasPage() {
     const controller = new AbortController();
     if (share) {
       setView("published");
-      void getShare(share, controller.signal).then(setPublished).catch(error => {
+      shareRequest.current = controller;
+      void getShare(share, controller.signal).then(item => {
+        if (!controller.signal.aborted) setPublished(item);
+      }).catch(error => {
         if (!controller.signal.aborted) setError(errorMessage(error));
+      }).finally(() => {
+        if (shareRequest.current === controller) shareRequest.current = null;
       });
     } else {
       void loadCanvas(saved, thread);
@@ -254,18 +263,32 @@ export function ResearchCanvasPage() {
   }, [canvas?.conversation, localTurn, activity, view]);
 
   useEffect(() => {
-    if (!tickerInput.trim() || busy) { setSymbols([]); return; }
+    const log = chatLog.current;
+    if (!canvas?.id || view !== "canvas" || !log) return;
+    const observer = new ResizeObserver(() => {
+      if (followChat.current) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [canvas?.id, view]);
+
+  useEffect(() => {
+    const query = tickerInput.trim();
+    if (!query || busy || !tickerOpen) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void searchSymbols(tickerInput.trim(), controller.signal).then(setSymbols).catch(() => {
-        if (!controller.signal.aborted) setSymbols([]);
+      void searchSymbols(query, controller.signal).then(symbols => {
+        if (!controller.signal.aborted) setSymbolResults({ query, symbols });
+      }).catch(() => {
+        if (!controller.signal.aborted) setSymbolResults(undefined);
       });
     }, 220);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [tickerInput, busy]);
+  }, [tickerInput, busy, tickerOpen]);
 
   function openCanvas(next?: CachedCanvas, thread = next?.threadId) {
     if (saving.current || execution.current) return;
+    shareRequest.current?.abort();
     followChat.current = true;
     setSelection({ ids: [] });
     setTitleInput(undefined);
@@ -276,6 +299,7 @@ export function ResearchCanvasPage() {
     setLocalTurn(undefined);
     setShareForm(false);
     setShareLink("");
+    setCopyStatus("");
     setNativeData({});
     setQueriesReady(false);
     setView("canvas");
@@ -289,7 +313,11 @@ export function ResearchCanvasPage() {
       openCanvas(canvasesRef.current[0]);
       return;
     }
-    if (view !== "canvas") followChat.current = true;
+    if (view !== "canvas") {
+      shareRequest.current?.abort();
+      followChat.current = true;
+      setError("");
+    }
     setView("canvas");
     setCanvasLocation(canvasRef.current, requestedThread.current);
   }
@@ -406,7 +434,7 @@ export function ResearchCanvasPage() {
 
   function openShareForm(title: string) {
     focusShareTitle.current = true;
-    setShareTitle(title);
+    setShareTitle(title.slice(0, 120));
     setShareTopic("");
     setListed(true);
     setShareForm(true);
@@ -423,7 +451,10 @@ export function ResearchCanvasPage() {
   function updateTicker(value: string) {
     if (execution.current || saving.current || revisionRef.current === undefined || !canvasRef.current) return false;
     const input = value.trim();
-    const match = symbols.find(symbol => symbol.name.toLowerCase() === input.toLowerCase()) ?? (symbols.length === 1 ? symbols[0] : undefined);
+    const suggestions = input === tickerInput.trim() ? symbols : [];
+    const match = suggestions.find(symbol =>
+      symbol.ticker.toLowerCase() === input.toLowerCase() || symbol.name.toLowerCase() === input.toLowerCase(),
+    ) ?? (suggestions.length === 1 ? suggestions[0] : undefined);
     const ticker = (match?.ticker ?? input).toUpperCase();
     if (!/^[A-Z0-9.^=-]{1,24}$/.test(ticker)) { setError("검색 결과에서 종목을 선택하거나 티커를 입력하세요."); return false; }
     setError("");
@@ -613,6 +644,8 @@ export function ResearchCanvasPage() {
   }
 
   function openShare(item: Published) {
+    shareRequest.current?.abort();
+    setError("");
     setPublished(item);
     setView("published");
     const url = new URL(window.location.href);
@@ -659,7 +692,9 @@ export function ResearchCanvasPage() {
 
   async function publish(event: FormEvent) {
     event.preventDefault();
-    if (!canvas || !materialized || !projection || !publication || locked || sharing || !allReady) return;
+    const title = shareTitle.trim();
+    const topic = shareTopic.trim();
+    if (!canvas || !materialized || !projection || !publication || locked || sharing || !allReady || !title) return;
     setSharing(true);
     setError("");
     try {
@@ -673,13 +708,25 @@ export function ResearchCanvasPage() {
           query: active?.query ?? block.query,
         };
       }) };
-      const response = await publishShare(shareTitle.trim(), shareTopic.trim(), listed, snapshot);
-      const owner = { title: shareTitle.trim(), topic: shareTopic.trim(), listed, imports: 0, updatedAt: new Date().toISOString(), ...response };
+      const response = await publishShare(title, topic, listed, snapshot);
+      const owner = { title, topic, listed, imports: 0, updatedAt: new Date().toISOString(), ...response };
       saveOwners([...owners, owner]);
+      setCopyStatus("");
       setShareLink(new URL(withBase(`/research-canvas?share=${encodeURIComponent(owner.id)}`), window.location.origin).href);
       setShareForm(false);
     } catch (failure) { setError(errorMessage(failure)); }
     finally { setSharing(false); }
+  }
+
+  async function copyShareLink() {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      setCopyStatus("공유 링크를 복사했습니다.");
+    } catch {
+      shareLinkInput.current?.focus();
+      shareLinkInput.current?.select();
+      setCopyStatus("공유 링크를 복사하지 못했습니다. 선택된 주소를 직접 복사하세요.");
+    }
   }
 
   const visible = progress ?? materialized;
@@ -726,7 +773,7 @@ export function ResearchCanvasPage() {
       </NativeSelect>
     </div>
   ) : null;
-  const canvasPane = canvas && <div className="research-canvas-pane" id="research-canvas-workspace-pane" role="region" aria-label="분석 캔버스">
+  const canvasPane = canvas && <div className="research-canvas-pane" id="research-canvas-workspace-pane" role="region" aria-label="분석 캔버스" tabIndex={-1}>
       <header className="research-canvas-document-header">
         <div className="research-canvas-document-identity">
           <div className="research-canvas-title">
@@ -814,12 +861,13 @@ export function ResearchCanvasPage() {
         <label>주제<Input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
         <label className="research-canvas-check"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} /> 라이브러리에 공개</label>
         <p>현재 배치와 조회 결과가 읽기 전용으로 발행됩니다.</p>
-        <div className="research-canvas-block-actions"><Button type="submit" disabled={locked || sharing || !allReady}>발행</Button><Button type="button" variant="outline" onClick={() => { setShareForm(false); actionsTrigger.current?.focus(); }}>취소</Button></div>
+        <div className="research-canvas-block-actions"><Button type="submit" disabled={locked || sharing || !allReady || !shareTitle.trim()}>발행</Button><Button type="button" variant="outline" disabled={sharing} onClick={() => { setShareForm(false); actionsTrigger.current?.focus(); }}>취소</Button></div>
       </form>}
-      {shareLink && <div role="status" className="research-canvas-share-link" inert={canvasRunning}>
+      {shareLink && <div className="research-canvas-share-link" inert={canvasRunning}>
         <a href={shareLink} target="_blank" rel="noreferrer">공유 캔버스 열기</a>
-        <Input readOnly value={shareLink} aria-label="공유 링크" onFocus={event => event.target.select()} />
-        <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(shareLink).catch(() => {})}>링크 복사</Button>
+        <Input ref={shareLinkInput} readOnly value={shareLink} aria-label="공유 링크" onFocus={event => event.target.select()} />
+        <Button size="sm" variant="outline" onClick={() => void copyShareLink()}>링크 복사</Button>
+        <p className="research-canvas-copy-status" role="status">{copyStatus}</p>
       </div>}
       {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked, onTickerChange: updateTicker, search: searchSymbols }}>
         <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} queryResults={nativeData} busy={locked} selected={selected}
@@ -847,7 +895,7 @@ export function ResearchCanvasPage() {
         <p>대화에서 만든 차트와 표가 여기에 표시됩니다.</p>
       </div>}
       </div>;
-  const chatPane = <aside id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading">
+  const chatPane = <aside id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading" tabIndex={-1}>
         <header className="research-canvas-chat-heading">
           <h2 id="research-canvas-chat-heading">분석 대화</h2>
           <span>{selected.length ? `선택 블록 ${selected.length}개` : "전체 캔버스"}</span>
@@ -886,8 +934,12 @@ export function ResearchCanvasPage() {
     <header className="research-canvas-top">
       <button type="button" className="research-canvas-brand" disabled={busy} onClick={backToCanvas}><LayoutDashboard size={18} /> 리서치 캔버스</button>
       <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
-        <Button variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
-        <Button variant={view === "library" ? "secondary" : "ghost"} disabled={busy} onClick={() => { setView("library"); setError(""); }}><Library size={15} /> 라이브러리</Button>
+        <Button aria-current={view === "canvas" ? "page" : undefined} variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
+        <Button aria-current={view === "library" ? "page" : undefined} variant={view === "library" ? "secondary" : "ghost"} disabled={busy} onClick={() => {
+          shareRequest.current?.abort();
+          setView("library");
+          setError("");
+        }}><Library size={15} /> 라이브러리</Button>
         <Button variant="outline" disabled={busy || !ready} onClick={() => { openCanvas(); setPrompt(""); }}><Plus size={15} /> 새 캔버스</Button>
       </nav>
     </header>

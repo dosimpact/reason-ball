@@ -108,6 +108,7 @@ test("nested handles move the intended subtree and price and RSI share one react
   await expect(parentHandle).toBeEnabled();
   await parentHandle.press("ArrowDown");
   await expect.poll(rootOrder).toEqual([settings.id, parent.id, destination.id]);
+  await expect(parentHandle).toBeFocused({ timeout: 3000 });
   await expect(article(price.id)).toHaveAttribute("data-parent-id", parent.id);
   await expect(article(rsi.id)).toHaveAttribute("data-parent-id", destination.id);
   await expect(rsiFigure("AAPL", 15)).toBeVisible();
@@ -163,4 +164,26 @@ test("a compact analysis group leaves both rate buttons available to the mouse",
     await button.click();
     await expect(group.getByText(value, { exact: true })).toBeVisible();
   }
+});
+
+test("a compact action button remains clickable when its editing tools appear", async ({ page }) => {
+  const program = [
+    'root = Col([panel])',
+    'panel = Card([Title("검토"), actions])',
+    'actions = Col([IconButton("check", @Set($message, "갱신됨"), "표시 전환"), Text($message)])',
+    '$message = "준비됨"',
+  ].join("\n");
+  const canvas = {
+    ...indexCanvasProgram({ ticker: "", blocks: [] }, program),
+    id: "compact-action", title: "검토 도구", conversation: [],
+  };
+  await mockCanvasDrafts(page);
+  await page.addInitScript(initial => {
+    localStorage.setItem("research-canvas-v1", JSON.stringify([initial]));
+  }, canvas);
+  await page.goto("/research-canvas?id=compact-action");
+  const button = page.getByRole("button", { name: "표시 전환", exact: true });
+  await button.hover();
+  await button.click({ timeout: 3000 });
+  await expect(page.getByText("갱신됨", { exact: true })).toBeVisible();
 });

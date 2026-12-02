@@ -36,7 +36,9 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 OpenAI Responses에 `reasoning.summary=auto`를 요청한다. OAuth 프록시의 GPT-6 계열 캔버스 요청에는 `effort=medium`을 사용한다. 요약의 `summary_text`만 전달하고 완료 응답의 요약으로 스트리밍 조각을 확정한다. 공급자가 요약 옵션을 명시적으로 거절하면 옵션을 빼고 한 번 재시도한다. [OpenAI의 추론 요약](https://developers.openai.com/ko-KR/api/docs/guides/reasoning?api-mode=responses#reasoning-summaries)
 
-채팅이 맨 아래에 있으면 새 메시지와 실행 활동을 자동으로 따라간다. 위로 스크롤해 이전 메시지를 읽는 동안에는 현재 위치를 유지하고, 다시 맨 아래로 내려오면 자동으로 따라간다.
+채팅이 맨 아래에 있으면 새 메시지와 실행 활동을 자동으로 따라가며, 화면 크기가 달라져도 최신 메시지를 유지한다. 위로 스크롤해 이전 메시지를 읽는 동안에는 현재 위치를 유지하고, 다시 맨 아래로 내려오면 자동으로 따라간다.
+
+**RC-UI-001. 작업 화면 조작.** 좁은 화면에서 바로가기 링크를 사용하면 스크롤과 키보드 포커스가 함께 이동한다. 블록을 방향키로 옮긴 뒤에는 작업본 저장이 끝나면 같은 핸들에서 편집을 계속할 수 있다. 작은 분석 그룹의 첫 요소가 버튼이면 편집 도구를 버튼 위에 배치한다. 종목 선택에는 현재 입력에 해당하는 검색 결과를 사용한다.
 
 ### 단일 프로그램과 편집 경계
 
@@ -118,6 +120,8 @@ Content-Type: application/json
 
 발행 시점의 구성·배치·표시값을 복사해 공개 ID를 발급한다. 공개 화면을 볼 때는 원본 스레드 접근이 필요하지 않다. 목록 공개만 끄면 기존 링크는 유지된다. 전체 공유를 중단하면 해당 발행본만 삭제하고 이미 복사해 간 리서치 캔버스는 독립적으로 사용할 수 있다.
 
+라이브러리는 현재 검색 조건의 로딩·오류·결과를 표시하며, 긴 제목은 카드 안에서 줄바꿈한다. 발행 관리 폼은 ‘공유중’ 탭에 속한다. 공유 상세나 라이브러리 미리보기를 기다리다가 다른 화면으로 이동하면 조회를 중단한다. 공유 폼은 공백만 입력한 제목의 발행을 막는다. 링크 복사는 성공 여부를 표시하며 브라우저가 복사를 거절하면 주소를 선택해 직접 복사할 수 있다.
+
 ## 공유 API와 저장소
 
 - `POST /api/research-canvas/shares`는 제목·주제·목록 공개 여부·스냅샷을 받고 공개 ID와 관리 키를 반환한다. 서버에는 관리 키의 SHA-256 해시만 저장한다.
@@ -129,6 +133,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`RC-UI-001`은 공개 URL과 전용 Host의 Playwright MCP에서 320·390·768·1023·1024·1440px 작업 화면, 모바일 포커스와 채팅 스크롤, 라이브러리 줄바꿈과 늦은 미리보기 응답을 확인했다. 작업본과 지연·실패 응답은 브라우저 픽스처를 사용했다. 공개 URL에서 라이브러리·작업 영역·제목·블록 편집 Chromium 13건, 전용 Host에서 리서치 캔버스 Chromium 31건과 Storybook 10건, 관련 Host 단위 테스트 29건을 통과했다. 전용 Host에서 발행·가져오기·공유 중단은 격리 SQLite로 검증했다. Chromium은 `pnpm -C 1-fe-host test:e2e --project=chromium 'research-canvas(?!-workbooks)'`로 재현할 수 있다. 실모델·외부 데이터 워크북은 이 UI 회귀의 실행 범위에서 제외했다. 검증용 브라우저와 MCP 프로세스를 닫았으며 전용 Host 포트, 임시 SQLite와 Next 출력을 정리했다.
 
 `RC-HOME-001`은 `VAL-VIEW-001`의 Storybook `ResearchCanvasHome.stories`와 `ResearchCanvasStarters.stories` 4건, 전용 Host의 Chromium `research-canvas.spec.ts`, `research-canvas-title.spec.ts`, `research-canvas-sharing.spec.ts` 11건을 통과했다. 격리된 Playwright MCP로 1440·390·320px에서 열 배치, 두 테마, 가로 넘침, 모바일 바로가기의 포커스를 확인했다. 공개 주소에서도 새 화면과 상단 이미지 로드를 확인했다. 전용 Host·브라우저·MCP를 종료했고, 검증 포트와 임시 SQLite 및 Next 출력을 정리했다.
 
