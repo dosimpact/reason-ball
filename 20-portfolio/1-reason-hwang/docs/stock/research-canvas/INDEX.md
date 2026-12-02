@@ -16,6 +16,8 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 채팅의 각 질문에는 펼치거나 접을 수 있는 실행 활동 기록이 있다. 실행 중에는 현재 작업을 움직이는 글자로 표시한다. 에이전트가 보낸 작업 단계와 실제 데이터 조회의 시작·완료·실패가 순서대로 나타난다. 같은 조회의 시작과 결과는 한 줄에서 갱신한다. 발행본과 별개로 작업본의 대화에 활동을 저장하므로 완료 후에도 다시 열어볼 수 있다.
 
+실행 활동에서 할 일 항목과 완료 개수에는 체크리스트 아이콘을, 도구 호출 항목에는 렌치 아이콘을 표시한다. 실행 중 목록을 접었을 때 최신 활동이 도구 호출이면 요약에도 렌치 아이콘을 표시한다.
+
 채팅이 맨 아래에 있으면 새 메시지와 실행 활동을 자동으로 따라간다. 위로 스크롤해 이전 메시지를 읽는 동안에는 현재 위치를 유지하고, 다시 맨 아래로 내려오면 자동으로 따라간다.
 
 ### 단일 프로그램과 편집 경계
@@ -88,6 +90,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`VAL-VIEW-001` 실행 활동 아이콘은 프로젝트 루트에서 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 ResearchCanvasActivity.stories`로 검증한다. 전용 headless Chromium에서 `research-canvas-run-activity--running`과 `--settled` 2건이 통과했다. 항목별 아이콘, 할 일 완료 개수, 일반 상태 메시지, 펼침과 접힘, 접힌 실행 중 도구 요약을 확인했다. 러너 종료 후 테스트 브라우저와 리스닝 포트가 남지 않은 것을 확인했다.
 
 `RC-SELECT-001`은 전용 Host의 Playwright MCP에서 고정 작업본과 SSE 응답으로 검증했다. 두 블록을 일반 클릭으로 누적 선택한 뒤 `Space`로 하나만 해제하고 `Enter`로 다시 선택했다. 요청과 완료 메시지에 두 참조가 기록됐고 라이트·다크 모드에서 말풍선, 참조 칩, 작성 영역이 각각 지정된 Host 토큰과 일치했다. 관련 Chromium 회귀 7건과 `ResearchCanvasGrid` Storybook 3건이 통과했다. 전용 MCP·브라우저·Host를 종료하고 테스트 포트 32987이 해제된 것을 확인했다.
 

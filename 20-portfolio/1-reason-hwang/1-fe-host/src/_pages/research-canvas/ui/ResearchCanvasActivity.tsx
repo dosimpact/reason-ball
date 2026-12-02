@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ListTodo, Wrench } from "lucide-react";
 import { useId, useState } from "react";
 import type { CanvasActivity } from "../model/run-activity";
 
@@ -24,27 +24,37 @@ export function ResearchCanvasActivity({ activities, initialStatus, latest = act
     <div className="research-canvas-activity-header">
       <button type="button" className="research-canvas-activity-toggle" aria-expanded={open} aria-controls={id}
         onClick={() => setExpanded(!open)}>
-        <ChevronRight size={14} aria-hidden="true" />
+        <ChevronRight className="research-canvas-activity-chevron" size={14} aria-hidden="true" />
+        {running && !open && latest?.type === "tool" && <Wrench size={14} aria-hidden="true" />}
         <span className={labelClass}>{label}</span>
       </button>
       <span role={running ? "status" : undefined} className="research-canvas-activity-progress">
-        {todos.length > 0 && `할 일 ${completed}/${todos.length} 완료`}
+        {todos.length > 0 && <>
+          <ListTodo size={14} aria-hidden="true" />
+          {`할 일 ${completed}/${todos.length} 완료`}
+        </>}
       </span>
     </div>
     <div id={id} hidden={!open}>
       {todos.length > 0 && <ul className="research-canvas-activity-items" aria-label="할 일 목록">
-        {todos.map((todo, index) => <li key={`${index}-${todo.content}`}>
-          {todo.content} <span className="research-canvas-activity-item-status" data-status={todo.status}>
-            {todoStatusLabels[todo.status]}
+        {todos.map((todo, index) => <li className="research-canvas-activity-item" key={`${index}-${todo.content}`}>
+          <ListTodo size={14} aria-hidden="true" />
+          <span>
+            {todo.content} <span className="research-canvas-activity-item-status" data-status={todo.status}>
+              {todoStatusLabels[todo.status]}
+            </span>
           </span>
         </li>)}
       </ul>}
       {steps.length > 0 && <ol className="research-canvas-activity-items" aria-label="실행 단계">
         {steps.map((item, index) => item.type === "status"
           ? <li key={`status-${index}`}>{item.message}</li>
-          : <li key={`tool-${item.id}`}>
-            {item.name} <span className="research-canvas-activity-item-status" data-status={item.status}>
-              {toolStatus(item.status, running)}
+          : <li className="research-canvas-activity-item" key={`tool-${item.id}`}>
+            <Wrench size={14} aria-hidden="true" />
+            <span>
+              {item.name} <span className="research-canvas-activity-item-status" data-status={item.status}>
+                {toolStatus(item.status, running)}
+              </span>
             </span>
           </li>)}
       </ol>}
