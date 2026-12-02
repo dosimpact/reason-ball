@@ -188,9 +188,9 @@ export const Input = defineComponent({
   component: function InputView({ props, statementId }) {
     const field = useStateField(useFieldName(props.label, statementId), props.value);
     const numeric = props.type === "number";
-    // A number field shows what is typed ("1." or "-") until it parses.
-    const [draft, setDraft] = useState<string | null>(null);
-    const shown = draft ?? (numeric ? (typeof field.value === "number" ? String(field.value) : String(field.value ?? "")) : String(field.value ?? ""));
+    // Keep intermediate input such as "1." or "-" while its binding is unchanged.
+    const [draft, setDraft] = useState<{ text: string; value: unknown } | null>(null);
+    const shown = numeric && draft && Object.is(draft.value, field.value) ? draft.text : String(field.value ?? "");
     return (
       <Field label={props.label}>
         <ShadcnInput
@@ -202,10 +202,13 @@ export const Input = defineComponent({
           onChange={(event) => {
             const text = event.target.value;
             if (!numeric) return field.setValue(text);
-            setDraft(text);
-            const parsed = Number(text.replace(/,/g, ""));
-            if (text.trim() === "") field.setValue(null as unknown as number);
-            else if (Number.isFinite(parsed)) field.setValue(parsed);
+            const parsed = text.trim() === "" ? null : Number(text.replace(/,/g, ""));
+            if (parsed !== null && !Number.isFinite(parsed)) {
+              setDraft({ text, value: field.value });
+              return;
+            }
+            setDraft({ text, value: parsed });
+            field.setValue(parsed as number);
           }}
           onBlur={() => setDraft(null)}
         />

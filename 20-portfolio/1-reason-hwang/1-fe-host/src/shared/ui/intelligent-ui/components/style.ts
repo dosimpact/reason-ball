@@ -52,7 +52,7 @@ const FOREGROUND: Record<string, string> = {
   canvas: "var(--iui-canvas)",
   surface: "var(--iui-surface)",
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--iui-${s})`])),
-  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`chart${i + 1}`, `var(--iui-chart-${i + 1})`])),
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`chart${i + 1}`, `var(--chart-${i + 1})`])),
 };
 const BACKGROUND: Record<string, string> = {
   ...FOREGROUND,

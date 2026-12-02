@@ -1,44 +1,74 @@
 "use client";
 
 import { defineComponent } from "@openuidev/react-lang";
-import { AreaSeries, BaselineSeries, CandlestickSeries, ColorType, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers, type IChartApi, type ISeriesApi, type SeriesType } from "lightweight-charts";
+import { AreaSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers, type IChartApi, type ISeriesApi, type SeriesType } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod/v4";
+import { chartSeriesToken, observeCanvasChartColors, type CanvasChartColors, type ResolveChartColor } from "../../chart-colors";
+import { candlestickColors, financialChartTheme, translucentChartColor } from "../chart-theme";
 import { financialSeriesChartSchema, type FinancialSeries, type FinancialSeriesChartConfig } from "./schema";
 export { financialSeriesChartSchema, type FinancialSeriesChartConfig } from "./schema";
 
-function validateColor(color: string) {
-  if (!CSS.supports("color", color) || /(?:var\(|currentcolor|inherit|initial|unset)/i.test(color)) throw new Error(`Unsupported color: ${color}`);
-  const probe = document.createElement("span");
-  probe.style.color = color;
-  document.body.appendChild(probe);
-  const computed = getComputedStyle(probe).color;
-  probe.remove();
-  // Lightweight Charts 5.1 accepts browser-normalized RGB(A) colors only.
-  if (!/^rgba?\(/.test(computed)) throw new Error(`Use a hex, RGB or named color instead of: ${color}`);
-}
-
 function addSeries(chart: IChartApi, descriptor: FinancialSeries) {
-  const color = descriptor.color ?? "#2563eb";
   const common = { title: descriptor.title ?? descriptor.id, priceScaleId: descriptor.priceScaleId ?? "right" };
   switch (descriptor.type) {
-    case "candlestick": return chart.addSeries(CandlestickSeries, { ...common, ...(descriptor.color ? { upColor: color, downColor: color, wickUpColor: color, wickDownColor: color } : {}), borderVisible: false });
-    case "area": return chart.addSeries(AreaSeries, { ...common, lineColor: color, topColor: color, bottomColor: "transparent" });
-    case "baseline": return chart.addSeries(BaselineSeries, { ...common, baseValue: { type: "price", price: descriptor.baseValue ?? 0 }, ...(descriptor.color ? { topLineColor: color, bottomLineColor: color, topFillColor1: color, topFillColor2: "transparent", bottomFillColor1: "transparent", bottomFillColor2: color } : {}) });
-    case "histogram": return chart.addSeries(HistogramSeries, { ...common, color });
-    default: return chart.addSeries(LineSeries, { ...common, color });
+    case "candlestick": return chart.addSeries(CandlestickSeries, { ...common, borderVisible: false });
+    case "area": return chart.addSeries(AreaSeries, common);
+    case "baseline": return chart.addSeries(BaselineSeries, { ...common, baseValue: { type: "price", price: descriptor.baseValue ?? 0 } });
+    case "histogram": return chart.addSeries(HistogramSeries, common);
+    default: return chart.addSeries(LineSeries, common);
   }
 }
 
-function populateChart(chart: IChartApi, config: FinancialSeriesChartConfig) {
-  config.series.forEach(descriptor => {
-    // Validation above guarantees the data shape matches the chosen series type.
-    const series = addSeries(chart, descriptor) as ISeriesApi<SeriesType>;
-    series.setData(descriptor.data);
-    if (descriptor.markers?.length) createSeriesMarkers(series, descriptor.markers);
-    descriptor.priceLines?.forEach(line => series.createPriceLine({ ...line, title: line.title ?? "", lineStyle: line.lineStyle === "solid" ? LineStyle.Solid : line.lineStyle === "dotted" ? LineStyle.Dotted : LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true }));
-  });
-  chart.timeScale().fitContent();
+function setSeriesColors(
+  series: ISeriesApi<SeriesType>,
+  descriptor: FinancialSeries,
+  colors: CanvasChartColors,
+  color: string,
+) {
+  switch (descriptor.type) {
+    case "candlestick":
+      series.applyOptions(candlestickColors(colors));
+      series.setData(descriptor.data.map(point => "open" in point && point.open === point.close
+        ? { ...point, color, wickColor: color } : point));
+      break;
+    case "area":
+      series.applyOptions({ lineColor: color, topColor: translucentChartColor(color, 0.28), bottomColor: "transparent" });
+      break;
+    case "baseline": {
+      const up = descriptor.color ? color : colors["chart-up"];
+      const down = descriptor.color ? color : colors["chart-down"];
+      series.applyOptions({ topLineColor: up, bottomLineColor: down,
+        topFillColor1: translucentChartColor(up, 0.28), topFillColor2: "transparent",
+        bottomFillColor1: "transparent", bottomFillColor2: translucentChartColor(down, 0.28) });
+      break;
+    }
+    default:
+      series.applyOptions({ color });
+  }
+}
+
+function bindSeriesTheme(chart: IChartApi, descriptor: FinancialSeries, index: number) {
+  const series = addSeries(chart, descriptor) as ISeriesApi<SeriesType>;
+  if (descriptor.type !== "candlestick") series.setData(descriptor.data);
+  const markers = descriptor.markers?.length ? createSeriesMarkers(series, []) : undefined;
+  const priceLines = (descriptor.priceLines ?? []).map(line => ({
+    color: line.color,
+    api: series.createPriceLine({
+      price: line.price, title: line.title ?? "",
+      lineStyle: line.lineStyle === "solid" ? LineStyle.Solid : line.lineStyle === "dotted" ? LineStyle.Dotted : LineStyle.Dashed,
+      lineWidth: 1, axisLabelVisible: true,
+    }),
+  }));
+  return (colors: CanvasChartColors, resolve: ResolveChartColor) => {
+    const fallback = descriptor.type === "candlestick" ? "chart-neutral" : chartSeriesToken(index);
+    setSeriesColors(series, descriptor, colors, resolve(descriptor.color, fallback));
+    markers?.setMarkers((descriptor.markers ?? []).map(marker => ({
+      ...marker,
+      color: resolve(marker.color, marker.shape === "arrowUp" ? "chart-up" : marker.shape === "arrowDown" ? "chart-down" : "chart-neutral"),
+    })));
+    priceLines.forEach(line => line.api.applyOptions({ color: resolve(line.color, "chart-neutral") }));
+  };
 }
 
 function SeriesCanvas({ config }: { config: FinancialSeriesChartConfig }) {
@@ -49,35 +79,28 @@ function SeriesCanvas({ config }: { config: FinancialSeriesChartConfig }) {
     if (!element) return;
     let chart: IChartApi | undefined;
     let resize: ResizeObserver | undefined;
-    let themeObserver: MutationObserver | undefined;
+    let stopTheme: (() => void) | undefined;
     setError("");
     try {
-      for (const descriptor of config.series) {
-        const colors = [descriptor.color, ...descriptor.markers?.map(marker => marker.color) ?? [], ...descriptor.priceLines?.map(line => line.color) ?? []];
-        for (const color of colors) {
-          if (color !== undefined) validateColor(color);
-        }
-      }
-      chart = createChart(element, { width: element.clientWidth, height: config.height ?? 360, layout: { attributionLogo: true }, leftPriceScale: { visible: config.series.some(series => series.priceScaleId === "left") }, rightPriceScale: { visible: config.series.some(series => series.priceScaleId !== "left") } });
-      populateChart(chart, config);
-      const applyTheme = () => {
-        const localTheme = element.closest("[data-openui-theme], [data-theme]");
-        const selectedTheme = localTheme?.getAttribute("data-openui-theme") ?? localTheme?.getAttribute("data-theme");
-        const dark = selectedTheme ? selectedTheme === "dark" : document.documentElement.classList.contains("dark") || document.documentElement.dataset.theme === "dark";
-        chart?.applyOptions({ layout: { background: { type: ColorType.Solid, color: dark ? "#15171b" : "#ffffff" }, textColor: dark ? "#d4d4d8" : "#333333" }, grid: { vertLines: { color: dark ? "#262930" : "#f0f0f0" }, horzLines: { color: dark ? "#262930" : "#f0f0f0" } } });
-      };
-      applyTheme();
-      themeObserver = new MutationObserver(applyTheme);
-      for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) {
-        themeObserver.observe(ancestor, { attributes: true, attributeFilter: ["class", "data-theme", "data-openui-theme"] });
-      }
+      const createdChart = createChart(element, {
+        width: element.clientWidth, height: config.height ?? 360, layout: { attributionLogo: true },
+        leftPriceScale: { visible: config.series.some(series => series.priceScaleId === "left") },
+        rightPriceScale: { visible: config.series.some(series => series.priceScaleId !== "left") },
+      });
+      chart = createdChart;
+      const applySeriesThemes = config.series.map((descriptor, index) => bindSeriesTheme(createdChart, descriptor, index));
+      stopTheme = observeCanvasChartColors(element, (colors, resolve) => {
+        createdChart.applyOptions(financialChartTheme(colors));
+        applySeriesThemes.forEach(apply => apply(colors, resolve));
+      });
+      createdChart.timeScale().fitContent();
       resize = new ResizeObserver(() => chart?.applyOptions({ width: element.clientWidth }));
       resize.observe(element);
     } catch (cause) {
       setError(`Unable to display series chart: ${cause instanceof Error ? cause.message : "invalid chart options"}`);
-      resize?.disconnect(); themeObserver?.disconnect(); chart?.remove(); chart = undefined;
+      resize?.disconnect(); stopTheme?.(); chart?.remove(); chart = undefined;
     }
-    return () => { resize?.disconnect(); themeObserver?.disconnect(); chart?.remove(); };
+    return () => { resize?.disconnect(); stopTheme?.(); chart?.remove(); };
   }, [config]);
   return <>{error && <p role="alert">{error}</p>}<div ref={ref} data-testid="financial-series-chart-canvas" style={{ width: "100%", minWidth: 0 }} /></>;
 }

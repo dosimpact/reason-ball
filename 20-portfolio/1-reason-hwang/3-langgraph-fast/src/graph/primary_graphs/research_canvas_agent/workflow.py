@@ -93,6 +93,7 @@ from .sec_fiscal_views import fiscal_view, requested_fiscal_view
 from .relationship_panel import relationship_panel
 from .switchable_observation import comparison_available, switchable_observation
 from .research_metrics import volume_profile_tool
+from .starter_examples import STARTER_EXAMPLES
 from .valuation_scenario import eps_coverage, implied_eps_view, scenario_view
 from .volume_panel import volume_panel
 from .observation_panel import observation_catalog, observation_panel
@@ -1134,8 +1135,6 @@ def build_research_canvas_agent(
         return await validate_program(program, research_canvas=True)
 
     async def execute(request: Request, writer):
-        active_model = model or ModelSettings.from_env().build()
-
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
 
@@ -1399,14 +1398,33 @@ def build_research_canvas_agent(
             raise ValueError("선택한 선언의 수정안을 검증하지 못했습니다.")
 
         selected_ids = request.selectedIds or []
+        new_canvas = (
+            not (current or context or selected_ids) and request.contextMode != "answer"
+        )
+        starter = (
+            STARTER_EXAMPLES.get(request.question.strip())
+            if new_canvas and not request.history and not request.quote
+            else None
+        )
+        if starter:
+            status("선택한 예제의 패널을 구성하고 있습니다.")
+            if starter.inline_program:
+                await validate(statements(starter.inline_program))
+            for panel in starter.panels:
+                delta = await stage(current, [panel.name], [panel.declarations])
+                emit_patch(delta, blocks=[{"statement": panel.name, "title": panel.title}])
+            answer_event = {"type": "answer", "message": starter.answer}
+            if starter.inline_program:
+                answer_event["program"] = starter.inline_program
+            writer(answer_event)
+            return _turn_result(patches, starter.answer, starter.inline_program)
+
+        active_model = model or ModelSettings.from_env().build()
         if request.quote and request.contextMode != "auto":
             answer = await answer_from_canvas([request.quote.id])
             writer({"type": "answer", "message": answer})
             return _turn_result([], answer)
 
-        new_canvas = (
-            not (current or context or selected_ids) and request.contextMode != "answer"
-        )
         normalized["newCanvas"] = new_canvas
 
         brief = ""

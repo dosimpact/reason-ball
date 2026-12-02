@@ -1,0 +1,101 @@
+meta {
+  name: RC-STARTERS-001 build and save all Research Canvas examples
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const baseUrl = req.getUrl().split("/assistants/")[0];
+  const cases = [
+    {
+      question: "예제 데이터로 가상 기업의 실적과 사업 구성을 비교해 줘.",
+      titles: ["가상 기업 실적", "가상 분기 실적 추이", "가상 사업부별 매출", "가상 매출의 흐름", "가상 기업 비교"],
+      declarations: ["Disclosure(", "FinancialSeriesChart(", "RadarChart(", "SankeyDiagram(", "Heatmap(", "Treemap(", 'Chart("scatter"'],
+      inline: true,
+    },
+    {
+      question: "예제 데이터로 종목을 바꾸고 RSI와 적정가 가정을 조정해 줘.",
+      titles: ["가상 주가와 RSI", "가상 적정가 시나리오"],
+      declarations: ["SymbolSearch(", "SegmentedControl(", "ResearchCanvasRsi(", "WaterfallChart(", '@Set($sampleBookValue,100)'],
+    },
+    {
+      question: "실습 예제로 AAPL 주가와 기술지표 조회 설정을 보여줘.",
+      titles: ["가격·거래량", "기술지표 구성 실습"],
+      declarations: ['Query("technical_analysis_chart"', 'Query("technical_analysis_catalog"', "FinancialChart(", "FinancialChartPlot(", "FinancialChartSummary(", "FinancialChartMetadata(", "IndicatorControls(", "@Run("],
+    },
+    {
+      question: "실습 예제로 AAPL 공시와 FRED 금리의 조회·근거를 보여줘.",
+      titles: ["SEC 분기 재무", "FRED 금리 관측"],
+      declarations: ['Query("research_canvas_sec"', 'Query("research_canvas_fred"', 'ResearchCanvasData("sec"', 'ResearchCanvasData("fred"', "Link("],
+    },
+    {
+      question: "예제 데이터로 가상 기업의 사업장 지도와 현장 조사 메모를 만들어 줘.",
+      titles: ["가상 사업장 지도", "현장 방문 준비", "현장 조사 메모"],
+      declarations: ["Map(", "MapMarker(", "Carousel(", "Form(", "HtmlView(", "RadioGroup(", "DatePicker(", "Checkbox(", "TextArea("],
+    },
+  ];
+
+  async function completeExample(example) {
+    const thread = await bru.sendRequest({
+      method: "POST", url: baseUrl + "/threads",
+      data: { metadata: { graph_id: "research_canvas_agent", source: "research-canvas-examples-validation" } },
+    });
+    const threadUrl = baseUrl + "/threads/" + thread.data.thread_id;
+    const draftUrl = baseUrl + "/research-canvas/drafts/" + thread.data.thread_id;
+    const responses = { thread };
+    try {
+      responses.initial = await bru.sendRequest({
+        method: "PATCH", url: draftUrl,
+        data: { expectedRevision: 0, changes: { id: "research-canvas-example", title: example.question, ticker: "", blocks: [], conversation: [] } },
+      });
+      responses.run = await bru.sendRequest({
+        method: "POST", url: threadUrl + "/runs/stream",
+        data: {
+          assistant_id: "research_canvas_agent", stream_mode: ["custom"],
+          input: { question: example.question, contextMode: "auto", expectedRevision: 1, turnId: "example-turn" },
+        },
+      });
+      responses.saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+    } finally {
+      responses.deleted = await bru.sendRequest({ method: "DELETE", url: threadUrl });
+    }
+    return responses;
+  }
+
+  for (const example of cases) {
+    const responses = await completeExample(example).catch(error => ({ error: error.message }));
+    test(example.question, function() {
+      expect(responses.error).to.be.undefined;
+      const { thread, initial, run, saved, deleted } = responses;
+      expect(thread.status).to.equal(200);
+      expect(initial.status).to.equal(200);
+      expect(initial.data.revision).to.equal(1);
+      expect(run.status).to.equal(200);
+      expect(run.data).not.to.include("event: error");
+      const events = run.data.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+      expect(events.filter(event => event.type === "patch")).to.have.length(example.titles.length);
+      expect(events.filter(event => event.type === "done")).to.have.length(1);
+      const answer = events.find(event => event.type === "answer");
+      expect(answer.message).to.be.a("string").and.not.to.be.empty;
+      if (example.inline) expect(answer.program).to.include('CanvasItem("starter:comparison"');
+
+      expect(saved.status).to.equal(200);
+      expect(saved.data.revision).to.equal(2);
+      const document = saved.data.document;
+      expect(document.blocks.filter(block => !block.parentId).map(block => block.title)).to.deep.equal(example.titles);
+      for (const declaration of example.declarations) expect(document.program).to.include(declaration);
+      expect(document.program.match(/^root\s*=/gm)).to.have.length(1);
+      expect(document.conversation).to.have.length(1);
+      expect(document.conversation[0]).to.include({ question: example.question, answer: answer.message, status: "complete" });
+      if (example.inline) expect(document.conversation[0].inlineChatProgram).to.equal(answer.program);
+      expect(deleted.status).to.equal(204);
+    });
+  }
+}

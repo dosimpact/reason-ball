@@ -75,4 +75,15 @@ export const researchCanvasStarterGroups: ResearchCanvasStarterGroup[] = [
       "SPY의 최근 60거래일 일봉과 14일 ATR을 별도 차트로 보여줘.",
     ],
   },
+  {
+    id: "canvas-examples",
+    label: "리서치 캔버스 사용 예제",
+    questions: [
+      "예제 데이터로 가상 기업의 실적과 사업 구성을 비교해 줘.",
+      "예제 데이터로 종목을 바꾸고 RSI와 적정가 가정을 조정해 줘.",
+      "실습 예제로 AAPL 주가와 기술지표 조회 설정을 보여줘.",
+      "실습 예제로 AAPL 공시와 FRED 금리의 조회·근거를 보여줘.",
+      "예제 데이터로 가상 기업의 사업장 지도와 현장 조사 메모를 만들어 줘.",
+    ],
+  },
 ];

@@ -196,7 +196,7 @@ export const Flashcard = defineComponent({
   },
 });
 
-const CONFETTI = ["var(--iui-chart-1)", "var(--iui-chart-2)", "var(--iui-chart-3)", "var(--iui-chart-4)", "var(--iui-chart-5)", "var(--iui-chart-6)"];
+const CONFETTI = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
 
 export const Celebration = defineComponent({
   name: "Celebration",

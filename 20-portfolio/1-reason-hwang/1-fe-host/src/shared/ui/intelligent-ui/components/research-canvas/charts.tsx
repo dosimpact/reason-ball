@@ -3,11 +3,12 @@
 import { defineComponent } from "@openuidev/react-lang";
 import type { ReactNode } from "react";
 import { z } from "zod/v4";
+import { chartColor, chartDirectionToken, chartSeriesToken } from "../chart-colors";
 import { children } from "../style";
 
 const datum = z.object({ label: z.string(), value: z.number() });
 const format = (value: number, unit = "") => [value.toLocaleString("ko-KR", { maximumFractionDigits: 4 }), unit].filter(Boolean).join(" ");
-const color = (index: number) => `var(--iui-chart-${index % 6 + 1})`;
+const seriesColor = (index: number) => chartColor(chartSeriesToken(index));
 
 function Figure({ title, plot, children }: { title: string; plot?: ReactNode; children?: ReactNode }) {
   return <figure className="iui-research-canvas-figure" aria-label={title}>
@@ -64,9 +65,9 @@ export const RadarChart = defineComponent({
         </g>;
       })}
       {valid.map((item, index) => <polygon key={index} points={item.values.map((value, axis) => point(axis, value / maximum).join(",")).join(" ")}
-        fill={color(index)} fillOpacity={0.19} stroke={color(index)} strokeWidth={2}><title>{item.name}</title></polygon>)}
+        fill={seriesColor(index)} fillOpacity={0.19} stroke={seriesColor(index)} strokeWidth={2}><title>{item.name}</title></polygon>)}
     </svg>}>
-      <ul className="iui-research-canvas-legend">{valid.map((item, index) => <li key={index}><i style={{ background: color(index) }} />{item.name}</li>)}</ul>
+      <ul className="iui-research-canvas-legend">{valid.map((item, index) => <li key={index}><i style={{ background: seriesColor(index) }} />{item.name}</li>)}</ul>
       <Values columns={["지표", ...valid.map(item => item.name)]} rows={axes.map((axis, index) => [axis, ...valid.map(item => format(item.values[index]))])} />
     </Figure>;
   },
@@ -97,7 +98,7 @@ export const WaterfallChart = defineComponent({
         {bars.map((bar, index) => <g key={index}>
           {index < bars.length - 1 && <line x1={x(index) + barWidth / 2} x2={x(index + 1) - barWidth / 2} y1={y(bar.end)} y2={y(bar.end)} className="iui-research-canvas-grid" strokeDasharray="4 3" />}
           <rect x={x(index) - barWidth / 2} y={Math.min(y(bar.start), y(bar.end))} width={barWidth} height={Math.max(1, Math.abs(y(bar.start) - y(bar.end)))}
-            fill={index === 0 || index === bars.length - 1 ? color(0) : bar.value >= 0 ? "var(--iui-success)" : "var(--iui-danger)"} rx={2}>
+            fill={index === 0 || index === bars.length - 1 ? seriesColor(0) : chartColor(chartDirectionToken(bar.value))} rx={2}>
             <title>{bar.label} {format(bar.value, unit)}</title>
           </rect>
           <text x={x(index)} y={177} textAnchor="middle">{bar.label.length > 7 ? `${bar.label.slice(0, 6)}…` : bar.label}</text>
@@ -126,11 +127,11 @@ export const Heatmap = defineComponent({
       <tbody>{rows.map((row, index) => <tr key={index}><th scope="row">{row.label}</th>
         {columns.map((_, column) => {
           const value = row.values[column];
-          const strength = Math.round(48 * Math.abs(value ?? 0) / max);
-          const token = (value ?? 0) < 0 ? "var(--iui-danger)" : "var(--iui-success)";
+          const strength = value ? Math.round(38 * Math.abs(value) / max) : 10;
+          const token = chartColor(chartDirectionToken(value ?? 0));
           const background = value == null
-            ? "color-mix(in srgb, var(--iui-ink) 12%, var(--iui-surface))"
-            : `color-mix(in srgb, ${token} ${strength}%, var(--iui-surface))`;
+            ? "var(--chart-hover)"
+            : `color-mix(in srgb, ${token} ${strength}%, var(--chart-surface))`;
           return <td key={column} style={{ background }}>
             {value == null ? <span aria-label="데이터 없음">—</span> : format(value, unit)}
           </td>;
@@ -168,7 +169,7 @@ export const Treemap = defineComponent({
     if (!positive.length) return <Figure title={title} />;
     return <Figure title={title} plot={<svg viewBox="0 0 500 260" role="img" aria-label={title}>
       {tiles(positive, { x: 0, y: 0, w: 500, h: 260 }).map(({ x, y, w, h, label, value }, index) => <g key={index}>
-        <rect x={x} y={y} width={w} height={h} fill={color(index)} fillOpacity={0.28} className="iui-research-canvas-tile"><title>{label} {format(value, unit)}</title></rect>
+        <rect x={x} y={y} width={w} height={h} fill={seriesColor(index)} fillOpacity={0.28} className="iui-research-canvas-tile"><title>{label} {format(value, unit)}</title></rect>
         {w > 64 && h > 29 && <text x={x + 7} y={y + 18}>{label.length * 11 > w - 12 ? `${label.slice(0, Math.floor((w - 22) / 11))}…` : label}</text>}
         {w > 86 && h > 43 && <text x={x + 7} y={y + 34} className="iui-research-canvas-secondary">{format(value, unit)}</text>}
       </g>)}
@@ -242,11 +243,11 @@ export const SankeyDiagram = defineComponent({
     const layout = sankeyLayout(links);
     return <Figure title={title} plot={layout ? <div className="iui-research-canvas-table-wrap"><svg role="img" aria-label={title}
       viewBox={`0 0 ${layout.width} ${layout.height}`} style={{ minWidth: Math.max(310, layout.width * 0.68) }}>
-      {layout.ribbons.map((link, index) => <path key={index} d={link.path} strokeWidth={link.thickness} stroke={color(link.color)} strokeOpacity={0.45} fill="none">
+      {layout.ribbons.map((link, index) => <path key={index} d={link.path} strokeWidth={link.thickness} stroke={seriesColor(link.color)} strokeOpacity={0.45} fill="none">
         <title>{link.source} → {link.target} {format(link.value, unit)}</title>
       </path>)}
       {layout.nodes.map(node => <g key={node.name}>
-        <rect x={node.x - 5} y={node.y} width={10} height={node.size} rx={2} fill={color(node.color)} />
+        <rect x={node.x - 5} y={node.y} width={10} height={node.size} rx={2} fill={seriesColor(node.color)} />
         <text x={node.x + (node.right ? 9 : -9)} y={node.y + node.size / 2} textAnchor={node.right ? "start" : "end"} dominantBaseline="middle">
           {node.name.length > 8 ? `${node.name.slice(0, 7)}…` : node.name}<title>{node.name}</title>
         </text>
