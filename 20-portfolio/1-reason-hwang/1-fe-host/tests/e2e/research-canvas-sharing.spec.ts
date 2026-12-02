@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 test.afterEach(async ({ page }) => {
   if (page.url() === "about:blank") return;
@@ -15,6 +16,7 @@ test.afterEach(async ({ page }) => {
 });
 
 test("prints and reopens valid saved canvases through the document header", async ({ page }) => {
+  await mockCanvasDrafts(page);
   await page.addInitScript(() => {
     window.print = () => { document.documentElement.dataset.printRequested = "true"; };
     if (localStorage.getItem("research-canvas-v1")) return;
@@ -60,7 +62,7 @@ test("prints and reopens valid saved canvases through the document header", asyn
   await expect(saved).toBeFocused();
   await saved.click();
   await menu.getByRole("menuitemradio", { name: "Panels 100", exact: true }).click();
-  await expect(page).toHaveURL(/id=cap-100$/);
+  await expect(page).toHaveURL(/id=cap-100&thread=/);
   await expect(blocks).toHaveCount(100);
   await page.reload();
   await expect(blocks).toHaveCount(100);
@@ -83,6 +85,7 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     pinned: false,
     layout: { x: 0, y: 0, w: 12, h: 8 },
   };
+  await mockCanvasDrafts(page);
   await page.addInitScript(
     ({ title, block }) => {
       localStorage.setItem(
@@ -117,12 +120,8 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
   const visitor = await browser.newContext({ baseURL });
   try {
     const copy = await visitor.newPage();
-    // Only thread allocation is stubbed. The share API and both browsers' storage are real.
-    await copy.route("**/api/fastapi-langgraph/threads", (route) =>
-      route.fulfill({
-        json: { thread_id: "c1e498ab-3a17-45f0-bd63-a755e1629703" },
-      }),
-    );
+    // Private drafts are stubbed; the public share API and both browsers are real.
+    await mockCanvasDrafts(copy);
     await copy.goto(url);
     await expect(
       copy.getByText("발행 시점 실적", { exact: true }),
@@ -177,6 +176,7 @@ test("published data includes current Queries and leaves a prior private ticker 
     'comparison = Query("research_canvas_sec", {ticker:"AMD"}, {rows:[]})',
     '$ticker = "BASE"',
   ].join("\n");
+  await mockCanvasDrafts(page);
   await page.addInitScript(program => {
     const blocks = ["company", "peer"].map((declaration, index) => ({
       id: declaration, title: declaration, declaration, pinned: false,
@@ -201,26 +201,37 @@ test("published data includes current Queries and leaves a prior private ticker 
   });
   await page.goto("/research-canvas");
   const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
-  const share = page.getByRole("menuitem", { name: "공유", exact: true });
+  const menu = page.getByRole("menu", { name: "캔버스 작업", exact: true });
+  const share = menu.getByRole("menuitem", { name: "공유", exact: true });
   try {
-    await actions.click();
+    await expect.poll(() => requests.includes("BASE")).toBe(true);
+    await expect(actions).toBeEnabled();
+    await actions.press("Enter");
     await expect(share).toBeDisabled();
-    await expect(page.getByRole("menuitem", { name: "PDF / 인쇄", exact: true })).toBeDisabled();
+    await expect(menu.getByRole("menuitem", { name: "PDF / 인쇄", exact: true })).toBeDisabled();
     await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
   } finally {
     finishQuery();
   }
   const company = page.getByRole("article", { name: "company", exact: true });
   await expect(company.getByText("BASE", { exact: true })).toBeVisible();
-  await actions.click();
+  await actions.press("Enter");
   await expect(share).toBeEnabled();
   await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(actions).toBeFocused();
 
   for (const symbol of ["PRIVATE1", "NVDA"]) {
-    await page.getByRole("button", { name: /^연결 종목(?: |$)/ }).click();
-    await page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true }).fill(symbol);
-    await page.getByRole("button", { name: "종목 적용", exact: true }).click();
-    await expect.poll(() => requests.includes(symbol)).toBe(true);
+    const trigger = page.getByRole("button", { name: /^연결 종목(?: |$)/ });
+    await expect(trigger).toBeEnabled();
+    await trigger.press("Enter");
+    const input = page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true });
+    await expect(input).toBeFocused();
+    await input.fill(symbol);
+    await input.press("Enter");
+    await expect(trigger).toHaveAccessibleName(`연결 종목 ${symbol}`);
+    await expect(company.getByText(symbol, { exact: true })).toBeVisible();
   }
   await actions.click();
   await share.click();

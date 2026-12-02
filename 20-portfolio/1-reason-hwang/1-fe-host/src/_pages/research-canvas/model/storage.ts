@@ -1,3 +1,4 @@
+import { z } from "zod/v4";
 import { researchCanvasDocument, type ResearchCanvas } from "./research-canvas";
 import type { Owned } from "../api/research-canvas";
 
@@ -6,18 +7,21 @@ const ownersKey = "research-canvas-owners-v1";
 const legacyCanvasesKey = "analysis-desk-v1";
 const legacyOwnersKey = "analysis-desk-owners-v1";
 
-export function readCanvases(): ResearchCanvas[] {
+export type CachedCanvas = ResearchCanvas & { serverSaved?: true };
+const cachedCanvas = researchCanvasDocument.safeExtend({ serverSaved: z.literal(true).optional() });
+
+export function readCanvases(): CachedCanvas[] {
   try {
     const entries: unknown = JSON.parse(localStorage.getItem(canvasesKey) ?? localStorage.getItem(legacyCanvasesKey) ?? "[]");
     if (!Array.isArray(entries)) return [];
     return entries.flatMap(entry => {
-      const canvas = researchCanvasDocument.safeParse(entry);
+      const canvas = cachedCanvas.safeParse(entry);
       return canvas.success ? [canvas.data] : [];
     });
   } catch { return []; }
 }
 
-export function writeCanvases(canvases: ResearchCanvas[]) {
+export function writeCanvases(canvases: CachedCanvas[]) {
   localStorage.setItem(canvasesKey, JSON.stringify(canvases));
 }
 

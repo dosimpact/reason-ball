@@ -364,6 +364,22 @@ class Runtime:
         self.emit(thread_id, "values", current)
         return state
 
+    async def read_canvas_draft(
+        self, thread_id: str, expected_revision: int | None = None,
+    ) -> tuple[dict[str, Any] | None, int]:
+        if self.manager is None:
+            raise HTTPException(503, "Graph runtime is unavailable")
+        await self.ensure_thread(thread_id)
+        graph = self.manager.graph_for_canvas_draft(thread_id)
+        return await self.manager.read_canvas_draft(graph, thread_id, expected_revision)
+
+    async def write_canvas_draft(
+        self, thread_id: str, expected_revision: int, document: dict[str, Any],
+    ) -> dict[str, Any]:
+        if self.manager is None:
+            raise HTTPException(503, "Graph runtime is unavailable")
+        return await self.manager.write_canvas_draft(thread_id, expected_revision, document)
+
     async def add_state_persisted(
         self, thread_id: str, values: Any, as_node: str | None = None,
         checkpoint: dict[str, Any] | None = None,

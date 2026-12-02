@@ -1,28 +1,34 @@
 import { expect, test } from "@playwright/test";
+import { mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 
 test("Research Canvas chat keeps the reading position until the user returns to the bottom", async ({ page }) => {
   const readingQuestion = "위에서 읽는 동안 응답";
   const latestQuestion = "최신 답변 따라가기";
+  const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const draft = await mockCanvasDrafts(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => {
+  await page.addInitScript(threadId => {
     localStorage.setItem("research-canvas-v1", JSON.stringify([{
       id: "scroll-fixture",
       title: "스크롤 검증",
       ticker: "NVDA",
-      threadId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      threadId,
       blocks: [],
       conversation: Array.from({ length: 18 }, (_, index) => ({
         question: `이전 질문 ${index + 1}`,
         answer: `이전 답변 ${index + 1}`,
       })),
     }]));
-  });
+  }, threadId);
 
   const { promise: heldAnswer, resolve: releaseAnswer } = Promise.withResolvers<void>();
   await page.route("**/api/fastapi-langgraph/**/runs/stream", async route => {
-    const { input: { question } } = route.request().postDataJSON();
+    const { input } = route.request().postDataJSON() as { input: DraftRunInput };
+    const { question } = input;
     if (question === readingQuestion) await heldAnswer;
-    const data = JSON.stringify({ type: "done", answer: `${question} 완료` });
+    const answer = `${question} 완료`;
+    draft.commit(threadId, input, answer);
+    const data = JSON.stringify({ type: "done", answer });
     await route.fulfill({
       contentType: "text/event-stream",
       body: `event: custom\ndata: ${data}\n\n`,

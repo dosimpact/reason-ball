@@ -1,0 +1,16 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT invalid-init
+  type: http
+  seq: 3
+}
+patch {
+  url: {{baseUrl}}/research-canvas/drafts/{{draftThread}}
+  body: json
+  auth: none
+}
+body:json {
+  {"expectedRevision":0,"changes":{"title":"Missing document fields"}}
+}
+assert {
+  res.status: eq 422
+}

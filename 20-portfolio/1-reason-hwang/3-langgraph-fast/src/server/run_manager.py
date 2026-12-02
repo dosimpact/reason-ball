@@ -4,13 +4,40 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from copy import deepcopy
 from collections import deque
+from contextlib import asynccontextmanager
+from copy import deepcopy
 
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
-from graph.identifiers import same_graph
+from graph.identifiers import RESEARCH_CANVAS_GRAPH_ID, same_graph
+
+DRAFT_CHANNELS = {"canvasDocument", "canvasRevision"}
+
+
+def prepare_canvas_run(graph_id, payload, assistant_config):
+    if not same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID):
+        return payload
+    from graph.primary_graphs.research_canvas_agent.workflow import ResearchCanvasInput
+
+    for config in (assistant_config, payload.get("config")):
+        if config is not None and not isinstance(config, dict):
+            raise HTTPException(422, "Research Canvas run config must be an object")
+        configurable = (config or {}).get("configurable") or {}
+        if not isinstance(configurable, dict):
+            raise HTTPException(422, "Research Canvas configurable values must be an object")
+        if any(key.startswith(("checkpoint", "__pregel")) for key in configurable):
+            raise HTTPException(422, "Research Canvas runs require the latest checkpoint")
+    run_input = payload.get("input")
+    if run_input is not None and not isinstance(run_input, dict):
+        raise HTTPException(422, "Research Canvas run input must be an object")
+    if DRAFT_CHANNELS & (run_input or {}).keys():
+        raise HTTPException(422, "Research Canvas drafts require the draft API")
+    # Failed runs can leave prior input in their checkpoint. Reset omitted fields.
+    input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
+    input_with_defaults.update(run_input or {})
+    return {**payload, "input": input_with_defaults}
 
 
 class RunManager:
@@ -79,21 +106,98 @@ class RunManager:
         return [self.snapshot_document(s, tid) async for s in self.graph_for_thread(tid).aget_state_history(
             config, filter=metadata, before=before_config, limit=limit)]
 
-    async def update_state(self, tid, values, as_node=None, checkpoint=None):
-        if any(r["thread_id"] == tid and r["status"] in {"pending", "running"} for r in self.runtime.runs.values()):
-            raise HTTPException(409, "Cannot update state during active execution")
-        config = {"configurable": {**(checkpoint or {}), "thread_id": tid}}
-        updated = await self.graph_for_thread(tid).aupdate_state(config, values, as_node=as_node)
-        snapshot = await self.graph_for_thread(tid).aget_state(updated)
+    def graph_for_canvas_draft(self, tid):
+        graph_id = self.runtime.require_thread(tid).get("metadata", {}).get("graph_id")
+        if not same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID):
+            raise HTTPException(404, "Research Canvas thread not found")
+        return self.graph_for_thread(tid)
+
+    @staticmethod
+    async def read_canvas_draft(graph, tid, expected_revision=None):
+        snapshot = await graph.aget_state({"configurable": {"thread_id": tid}})
+        document = snapshot.values.get("canvasDocument")
+        revision = snapshot.values.get("canvasRevision", 0)
+        if expected_revision is not None and revision != expected_revision:
+            raise HTTPException(409, {
+                "code": "canvas_revision_conflict",
+                "revision": revision,
+                "message": "Research Canvas draft has changed",
+            })
+        return document, revision
+
+    @asynccontextmanager
+    async def _state_control(self, tid):
+        async with self.admission:
+            await self.runtime.ensure_thread(tid)
+            if any(
+                r["thread_id"] == tid and r["status"] in {"pending", "running"}
+                for r in self.runtime.runs.values()
+            ):
+                raise HTTPException(409, "Cannot update state during active execution")
+            yield None
+
+    async def _persist_state_projection(self, tid, snapshot, _conn):
+        from server.runs.runtime import utc_now
+
         thread = self.runtime.threads[tid]
-        thread["values"] = jsonable_encoder(snapshot.values)
+        now = utc_now()
+        thread.update(values=jsonable_encoder(snapshot.values), state_updated_at=now, updated_at=now)
         await self.runtime.persist_thread(thread)
+
+    async def _write_state(self, graph, tid, values, as_node, checkpoint, conn):
+        config = {"configurable": {**(checkpoint or {}), "thread_id": tid}}
+        updated = await graph.aupdate_state(config, values, as_node=as_node)
+        snapshot = await graph.aget_state(updated)
+        await self._persist_state_projection(tid, snapshot, conn)
+        return snapshot
+
+    async def write_canvas_draft(self, tid, expected_revision, document):
+        async with self._state_control(tid) as conn:
+            graph = self.graph_for_canvas_draft(tid)
+            await self.read_canvas_draft(graph, tid, expected_revision)
+            revision = expected_revision + 1
+            await self._write_state(
+                graph, tid, {"canvasDocument": document, "canvasRevision": revision},
+                "build_desk", None, conn,
+            )
+        return {"document": document, "revision": revision}
+
+    async def update_state(self, tid, values, as_node=None, checkpoint=None):
+        async with self._state_control(tid) as conn:
+            graph_id = self.runtime.require_thread(tid).get("metadata", {}).get("graph_id")
+            if same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID) and (
+                checkpoint
+                or not isinstance(values, dict)
+                or DRAFT_CHANNELS & values.keys()
+            ):
+                raise HTTPException(422, "Research Canvas drafts require the draft API")
+            snapshot = await self._write_state(
+                self.graph_for_thread(tid), tid, values, as_node, checkpoint, conn,
+            )
         return self.snapshot_document(snapshot, tid)
 
+    async def delete_thread(self, tid, automatic=False) -> bool:
+        async with self._state_control(tid):
+            await self.registry.checkpointer.adelete_thread(tid)
+            if self.runtime.run_repository is not None:
+                await self.runtime.run_repository.delete_for_thread(tid)
+            if self.runtime.thread_repository is not None:
+                await self.runtime.thread_repository.delete(tid)
+            self.runtime.threads.pop(tid, None)
+            self.runtime.states.pop(tid, None)
+            self.runtime.events.pop(tid, None)
+            for run_id, run in list(self.runtime.runs.items()):
+                if run["thread_id"] == tid:
+                    self.runtime.runs.pop(run_id)
+                    self.runtime.run_results.pop(run_id, None)
+        return True
+
     async def create(self, thread_id, payload, wait=False):
-        from server.runs.runtime import utc_now
         from uuid import uuid4
+
+        from server.runs.runtime import utc_now
         graph, graph_id, assistant = await self.registry.resolve(str(payload["assistant_id"]))
+        payload = prepare_canvas_run(graph_id, payload, assistant.config if assistant else None)
         modes = payload.get("stream_mode", ["values"])
         modes = [modes] if isinstance(modes, str) else modes
         if not isinstance(modes, list) or set(modes) - {"values", "updates", "messages", "messages-tuple", "custom", "debug", "checkpoints", "tasks"}:
@@ -113,10 +217,10 @@ class RunManager:
                 if error.status_code != 404 or payload.get("if_not_exists") != "create":
                     raise
                 await self.runtime.create_thread_persisted({"thread_id": thread_id, "metadata": {"graph_id": graph_id}})
-        bound_graph = self.runtime.threads[thread_id].get("metadata", {}).get("graph_id")
-        if bound_graph and not same_graph(bound_graph, graph_id):
-            raise HTTPException(409, "Thread belongs to another graph")
         async with self.admission:
+            bound_graph = self.runtime.require_thread(thread_id).get("metadata", {}).get("graph_id")
+            if bound_graph and not same_graph(bound_graph, graph_id):
+                raise HTTPException(409, "Thread belongs to another graph")
             live = [r for r in self.runtime.runs.values() if r["status"] in {"pending", "running"}]
             same_thread = any(r["thread_id"] == thread_id for r in live)
             immediate = len(self.reserved) < self.max_active and not same_thread

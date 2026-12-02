@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { researchCanvasExamples } from "../../src/shared/ui/intelligent-ui/research-canvas-examples";
@@ -30,12 +31,14 @@ test("renders every reference component on the research canvas", async ({ page }
       layout: { x: 0, y: 0, w: 24, h: panelHeights[id] ?? 6 },
     }] };
   });
+  await mockCanvasDrafts(page);
   await page.addInitScript(items => localStorage.setItem("research-canvas-v1", JSON.stringify(items)), canvases);
   for (const [id, marker] of samples) {
     await test.step(id, async () => {
       await page.goto(`/research-canvas?id=${id}`);
       const canvas = page.getByRole("region", { name: "분석 캔버스" });
       const panel = canvas.getByRole("article").first();
+      await expect(page.getByRole("button", { name: "캔버스 작업", exact: true })).toBeEnabled();
       if (id === "disclosure") await panel.getByText("공시 근거 펼치기", { exact: true }).click();
       if (id === "waterfall") {
         const value = panel.locator("output").last();

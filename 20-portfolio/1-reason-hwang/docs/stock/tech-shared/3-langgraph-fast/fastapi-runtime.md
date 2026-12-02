@@ -20,6 +20,8 @@ memory 모드 stream 버퍼는 run당 기본8MiB/256events로 제한한다(`LANG
 
 실제 graph가 step checkpoint와 pending writes를 saver에 기록한다. state/history/update HTTP는 graph.aget_state/aget_state_history/aupdate_state를 사용하며 수동 최종 snapshot 쓰기를 실제 실행에 사용하지 않는다. thread/run/assistant metadata와 검색용 values projection은 기존 repository를 재사용한다. 활성 run 중 state 수정은409다.
 
+리서치 캔버스의 `canvasDocument`와 `canvasRevision`은 그래프의 체크포인트 채널이다. 사용자 편집은 전용 작업본 API에서 OpenUI 검증을 거치고, 스레드 제어 안에서 최신 버전을 비교한 뒤 `aupdate_state`로 두 채널을 함께 갱신한다. AI 편집은 같은 채널을 그래프 노드 결과에 기록한다. [리서치 캔버스 저장 계약](../../research-canvas/INDEX.md#rc-draft-001-스레드별-서버-작업본)
+
 memory 모드 재시작은 기존 pending/running metadata를 interrupted로 정리하며 자동 재실행하지 않는다. PostgreSQL 모드는 아래 lease 정책으로 정상 다른 worker의 실행을 보존한다. 대화와 실행 checkpoint는 PostgreSQL에서 읽는다. 개발 런타임 데이터는 이전하거나 삭제하지 않는다.
 
 `prepare_schema`는 기본적으로 public legacy table을 이동하지 않는다. 명시적 `move_legacy_tables=True`를 사용한 별도 이전만 가능하다. lifespan의 예전 snapshot backfill도 `FASTAPI_ENABLE_LEGACY_MIGRATION=true`인 경우에만 실행한다. 일반 실행은 과거 데이터를 자동 이전하지 않는다. `FASTAPI_STARTUP_GRAPH_ONLY=true`는 Neo4j/SEC 모델링 초기화와 legacy backfill을 건너뛰되 PostgreSQL 설정·연결은 유지한다. 운영 schema 준비 정책은 기존 DB saver 문서를 따른다.
@@ -73,7 +75,7 @@ state update·thread/run delete·metadata patch는 같은 control transaction을
 
 ### 취소와 불명확한 외부 효과
 
-PostgreSQL 실행 모드는 run 생성 요청의 `on_disconnect`가 `continue` 이외의 값이면 HTTP 422를 반환한다. 현재 Research Canvas Host는 `on_disconnect: "cancel"`을 보내므로 브라우저 실행에는 기본 `memory` 모드를 사용한다. 버튼을 통한 취소는 명시적 run 취소 API를 사용한다. [Research Canvas 실행과 장애 진단](../../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#operations)
+PostgreSQL 실행 모드는 run 생성 요청의 `on_disconnect`가 `continue` 이외의 값이면 HTTP 422를 반환한다. Research Canvas Host는 `on_disconnect: "continue"`로 실행하고 취소 버튼은 명시적 run 취소 API를 사용한다. 작업본을 다시 열면 마지막으로 완료된 체크포인트를 읽는다. [리서치 캔버스 저장 계약](../../research-canvas/INDEX.md#rc-draft-001-스레드별-서버-작업본)
 
 어느 worker에서든 cancel 의도를 DB에 commit한다. 미실행 작업은 원자적으로 interrupted, 실행 중이면 owner가 polling으로 실제 Task를 취소한다. wait 요청은 제한된 종료 대기를 하며 아직 진행 중이면202/Retry-After와 pending/running을 반환한다. cancel-first success-later는 성공과 결과 게시를 차단하고, 이미 성공한 뒤 cancel은 no-op이다. 실패·중단은 기존 thread.values projection을 덮지 않고 마지막 유효 checkpoint는 읽을 수 있다.
 

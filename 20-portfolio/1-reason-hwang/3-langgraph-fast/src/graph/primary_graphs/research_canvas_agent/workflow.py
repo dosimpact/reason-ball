@@ -21,6 +21,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    TypeAdapter,
     ValidationError,
     model_validator,
 )
@@ -57,6 +58,7 @@ from .answer_evidence import (
     related_state,
     source_links,
 )
+from .draft_document import commit_draft_turn
 from .program import (
     NAME,
     append_children,
@@ -73,7 +75,14 @@ from .program import (
 )
 from .checklist_panel import monthly_checklist
 from .deep_research import research_brief
-from .research_response import ChatState, fresh_observations_requested, research_lead, source_refresh_summary
+from .research_response import (
+    ChatState,
+    Record,
+    StateValue,
+    fresh_observations_requested,
+    research_lead,
+    source_refresh_summary,
+)
 from .index_change_panel import index_change_panel
 from .kospi_mdd import kospi_ranking_panel
 from .plan_views import monthly_index_views, reconcile_views, sec_metric_view
@@ -324,10 +333,14 @@ class ResearchCanvasInput(TypedDict, total=False):
     selectedIds: list[str] | None
     contextMode: str | None
     history: list[dict] | None
+    expectedRevision: int | None
+    turnId: str | None
 
 
 class ResearchCanvasState(ResearchCanvasInput, total=False):
     result: dict | None
+    canvasDocument: dict
+    canvasRevision: int
 
 
 PLAN_PROMPT = """Plan one financial Research Canvas or answer in the user's language.
@@ -624,6 +637,8 @@ def _turn_result(
         "selectedIds": None,
         "contextMode": None,
         "history": None,
+        "expectedRevision": None,
+        "turnId": None,
     }
 
 
@@ -700,6 +715,107 @@ def _visible_query(
         return type(query).model_validate(params)
     except ValueError:
         return query
+
+
+def _draft_bindings(document: dict, ticker: str | None) -> dict:
+    """Project saved renderer bindings onto the bounded planner state."""
+    bindings = {"$ticker": ticker} if ticker else {}
+    record_bytes = 0
+    adapter = TypeAdapter(StateValue)
+    row_adapter = TypeAdapter(Record)
+    for key, value in document.get("state", {}).items():
+        if not key.startswith("$") or key in bindings:
+            continue
+        if isinstance(value, dict) and "value" in value:
+            value = value["value"]
+        if isinstance(value, list):
+            if not re.search(r"(^\$|_)(history|assumptions)$", key):
+                continue
+            recent = []
+            for row in reversed(value[-100:]):
+                try:
+                    valid_row = row_adapter.validate_python(row, strict=True)
+                except ValidationError:
+                    continue
+                size = len(json.dumps(valid_row, ensure_ascii=False, separators=(",", ":")).encode())
+                if record_bytes + size > 12000:
+                    break
+                record_bytes += size
+                recent.append(valid_row)
+            value = list(reversed(recent))
+        try:
+            bindings[key] = adapter.validate_python(value, strict=True)
+        except ValidationError:
+            continue
+        if len(bindings) == 100:
+            break
+    return bindings
+
+
+def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
+    blocks = document["blocks"]
+    program = document.get("program") if blocks else None
+    parts = statements(program) if program else {}
+    ticker = document["ticker"]
+    bindings = _draft_bindings(document, ticker if "$ticker" in parts else None)
+    rendered = {
+        block["id"]: block
+        for block in state.get("canvas") or []
+        if isinstance(block, dict) and isinstance(block.get("id"), str)
+    }
+    canvas = []
+    for block in blocks:
+        block_id, declaration = block["id"], block.get("declaration")
+        saved = CanvasBlock.model_validate({
+            "id": block_id,
+            "title": block["title"][:160],
+            "statement": declaration,
+            "parentId": block.get("parentId"),
+            "program": block.get("program"),
+            "query": block.get("query"),
+            **{key: block[key][:limit] for key, limit in (
+                ("source", 160), ("sourceUrl", 500), ("asOf", 40), ("analysisAt", 40),
+            ) if key in block},
+            **block["layout"],
+        })
+        if saved.query:
+            if ticker and block.get("linked") is not False and isinstance(saved.query, (PriceQuery, SecQuery)):
+                saved.query = saved.query.model_copy(update={"ticker": ticker})
+            saved.query = _visible_query(
+                saved.query, reachable_statements(parts, declaration), bindings,
+            )
+            saved.queryIsCurrent = True
+        try:
+            context = CanvasBlock.model_validate(rendered[block_id])
+        except (KeyError, ValidationError):
+            context = None
+        if context and (
+            context.statement == saved.statement
+            and context.parentId == saved.parentId
+            and (context.query == saved.query or saved.query is None)
+        ):
+            saved.evidence = context.evidence
+        canvas.append(saved)
+    completed = [
+        turn for turn in document["conversation"]
+        if turn.get("status") in (None, "complete")
+    ]
+    history = [
+        {"role": role, "text": message[:4000]}
+        for turn in completed[-4:]
+        for role, message in (("user", turn["question"]), ("assistant", turn.get("answer")))
+        if message
+    ]
+    return Request.model_validate({
+        **state,
+        "workbook": None,
+        "ticker": ticker or None,
+        "program": program,
+        "state": bindings,
+        "blocks": None,
+        "canvas": canvas,
+        "history": history,
+    })
 
 
 def _ticker_binding(
@@ -1247,7 +1363,6 @@ def build_research_canvas_agent(
         if request.quote and request.contextMode != "auto":
             answer = await answer_from_canvas([request.quote.id])
             writer({"type": "answer", "message": answer})
-            writer({"type": "done"})
             return _turn_result([], answer)
 
         new_canvas = (
@@ -1298,7 +1413,6 @@ def build_research_canvas_agent(
                 verified_refresh = source_refresh_summary(request.program or "", observations) if fresh_requested else ""
                 if verified_refresh and not plan.add_to_canvas:
                     writer({"type": "answer", "message": verified_refresh})
-                    writer({"type": "done"})
                     return _turn_result([], verified_refresh)
                 try:
                     plan = await _plan_turn(active_model, normalized, observations)
@@ -1306,7 +1420,6 @@ def build_research_canvas_agent(
                     if verified_refresh or (fresh_requested and observations and followup_brief):
                         answer = verified_refresh or followup_brief
                         writer({"type": "answer", "message": answer})
-                        writer({"type": "done"})
                         return _turn_result([], answer)
                     raise
             if new_canvas or followup_brief:
@@ -1807,18 +1920,75 @@ def build_research_canvas_agent(
             if inline_chat_program:
                 answer_event["program"] = inline_chat_program
             writer(answer_event)
-        writer({"type": "done"})
         return _turn_result(patches, answer, inline_chat_program)
 
     async def run(state: ResearchCanvasState):
+        document = state.get("canvasDocument")
+        revision = state.get("canvasRevision")
+        expected_revision = state.get("expectedRevision")
+        turn_id = state.get("turnId")
+        if document is not None:
+            if type(expected_revision) is not int or revision != expected_revision:
+                raise ValueError("리서치 캔버스 작업본이 변경되었습니다. 최신 작업본을 불러온 뒤 다시 시도해 주세요.")
+            if not isinstance(turn_id, str) or not turn_id.strip() or len(turn_id) > 120:
+                raise ValueError("리서치 캔버스 대화 ID를 확인해 주세요.")
+            if any(turn.get("id") == turn_id for turn in document["conversation"]):
+                raise ValueError("이미 완료된 리서치 캔버스 대화입니다.")
+        elif expected_revision is not None or turn_id is not None:
+            raise ValueError("리서치 캔버스 작업본을 찾을 수 없습니다. 작업본을 다시 불러와 주세요.")
         try:
-            request = Request.model_validate(state)
+            request = Request.model_validate(state) if document is None else _draft_request(state, document)
         except ValueError:
             raise ValueError(
                 "리서치 캔버스 질문과 선택한 블록 정보를 확인해 주세요."
             ) from None
+        if document is not None and len(request.selectedIds or []) > 8:
+            raise ValueError("한 번에 최대 8개 블록을 선택할 수 있습니다.")
+        stream = get_stream_writer()
+        activities = []
+        tool_positions = {}
+
+        def writer(event: dict) -> None:
+            stream(event)
+            if document is None or event["type"] != "status":
+                return
+            activity = event.get("activity")
+            if activity is None:
+                activities.append(event)
+                return
+            position = tool_positions.setdefault(activity["id"], len(activities))
+            entry = {"type": "tool", **activity}
+            if position == len(activities):
+                activities.append(entry)
+            else:
+                activities[position] = entry
+
         try:
-            return await execute(request, get_stream_writer())
+            update = await execute(request, writer)
+            if document is not None and revision is not None:
+                result = update["result"]
+                assert result is not None
+                selected_ids = request.selectedIds or []
+                selected_blocks = [
+                    {"id": block["id"], "title": block["title"]}
+                    for block in document["blocks"] if block["id"] in selected_ids
+                ]
+                turn = {
+                    "id": turn_id,
+                    "question": request.question,
+                    "status": "complete",
+                    "answer": result["answer"] or "답변이 비어 있습니다.",
+                    "selectedBlocks": selected_blocks,
+                    "activities": activities,
+                }
+                if result["inlineChatProgram"]:
+                    turn["inlineChatProgram"] = result["inlineChatProgram"]
+                update["canvasDocument"] = await commit_draft_turn(
+                    document, result["patches"], selected_ids, turn,
+                )
+                update["canvasRevision"] = revision + 1
+            stream({"type": "done"})
+            return update
         except CanvasBlockLimitError:
             raise
         except Exception as error:  # noqa: BLE001

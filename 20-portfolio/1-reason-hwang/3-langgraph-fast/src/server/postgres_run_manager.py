@@ -21,7 +21,7 @@ from infrastructure.postgres.fenced_saver import (
     CheckpointOwnershipLost,
     checkpoint_authority,
 )
-from server.run_manager import RunManager
+from server.run_manager import RunManager, prepare_canvas_run
 
 
 def execution_version():
@@ -220,8 +220,8 @@ class PostgresRunManager(RunManager):
                 422, "Disconnect cancellation is not supported; use explicit cancel"
             )
         original = deepcopy(payload)
-        saved = deepcopy(payload)
         base = deepcopy(assistant.config if assistant else {})
+        saved = deepcopy(prepare_canvas_run(gid, payload, base))
         requested = payload.get("config") or {}
         saved["_runtime_config"] = {
             **base,
@@ -460,24 +460,22 @@ class PostgresRunManager(RunManager):
         async for item in self.queue.events.stream(str(run["run_id"]), cursor):
             yield item
 
-    async def update_state(self, tid, values, as_node=None, checkpoint=None):
+    @asynccontextmanager
+    async def _state_control(self, tid):
         await self.runtime.ensure_thread(tid)
         async with (
             self.queue.control(tid) as (conn, authority),
             _authority_async(authority),
         ):
-            config = {"configurable": {**(checkpoint or {}), "thread_id": tid}}
-            updated = await self.graph_for_thread(tid).aupdate_state(
-                config, values, as_node=as_node
-            )
-            snapshot = await self.graph_for_thread(tid).aget_state(updated)
-            await conn.execute(
-                "UPDATE threads SET values=%s,state_updated_at=clock_timestamp(),updated_at=clock_timestamp() WHERE thread_id=%s",
-                (Jsonb(jsonable_encoder(snapshot.values)), tid),
-            )
-        return self.snapshot_document(snapshot, tid)
+            yield conn
 
-    async def delete_thread(self, tid, automatic=False):
+    async def _persist_state_projection(self, tid, snapshot, conn):
+        await conn.execute(
+            "UPDATE threads SET values=%s,state_updated_at=clock_timestamp(),updated_at=clock_timestamp() WHERE thread_id=%s",
+            (Jsonb(jsonable_encoder(snapshot.values)), tid),
+        )
+
+    async def delete_thread(self, tid, automatic=False) -> bool:
         await self.runtime.ensure_thread(tid)
         async with (
             self.queue.control(tid) as (conn, authority),
@@ -496,6 +494,7 @@ class PostgresRunManager(RunManager):
             await conn.execute("DELETE FROM runs WHERE thread_id=%s", (tid,))
             await conn.execute("DELETE FROM threads WHERE thread_id=%s", (tid,))
         self.runtime.threads.pop(tid, None)
+        return True
 
     async def delete_run(self, tid, rid):
         await self.runtime.ensure_thread(tid)

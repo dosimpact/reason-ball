@@ -1,0 +1,13 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT missing
+  type: http
+  seq: 2
+}
+get {
+  url: {{baseUrl}}/research-canvas/drafts/{{draftThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 404
+}

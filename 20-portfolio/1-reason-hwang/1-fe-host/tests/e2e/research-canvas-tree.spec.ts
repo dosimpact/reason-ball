@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import { canvasQueryKey } from "../../src/_pages/research-canvas/model/research-canvas";
 
@@ -41,6 +42,7 @@ test("nested handles move the intended subtree and price and RSI share one react
     await route.fulfill({ json: marketData(symbol, count) });
   });
   await page.route("**/api/fastapi-langgraph/research-canvas/data/symbols?**", route => route.fulfill({ json: [] }));
+  await mockCanvasDrafts(page);
   await page.addInitScript(initial => {
     const key = "research-canvas-v1";
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([initial]));
@@ -59,15 +61,19 @@ test("nested handles move the intended subtree and price and RSI share one react
   await expect(runtime).toHaveAttribute("aria-busy", "false");
   expect(requests.filter(request => request === "NVDA:24")).toHaveLength(1);
 
+  const saveLock = region.getByRole("button", { name: "캔버스 작업", exact: true });
+  await expect(saveLock).toBeEnabled();
   await region.getByRole("slider", { name: "RSI 기간" }).press("ArrowRight");
   await expect(rsiFigure("NVDA", 15)).toBeVisible();
   await expect(priceFigure("NVDA")).toBeVisible();
   expect(requests).toEqual(["NVDA:24"]);
 
+  await expect(saveLock).toBeEnabled();
   await region.getByRole("slider", { name: "조회 기간" }).press("ArrowRight");
   await expect.poll(() => requests.filter(request => request === "NVDA:25")).toHaveLength(1);
   const tickerButton = region.getByRole("button", { name: /^연결 종목(?: |$)/ });
   await expect(tickerButton).toHaveAccessibleName("연결 종목 NVDA");
+  await expect(tickerButton).toBeEnabled();
   await tickerButton.press("Enter");
   const ticker = page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true });
   await expect(ticker).toBeFocused();
@@ -99,6 +105,7 @@ test("nested handles move the intended subtree and price and RSI share one react
   await region.getByRole("button", { name: parent.title, exact: true }).hover();
   await parentHandle.dragTo(article(settings.id), { targetPosition: { x: target.width / 2, y: 5 } });
   await expect.poll(rootOrder).toEqual([parent.id, settings.id, destination.id]);
+  await expect(parentHandle).toBeEnabled();
   await parentHandle.press("ArrowDown");
   await expect.poll(rootOrder).toEqual([settings.id, parent.id, destination.id]);
   await expect(article(price.id)).toHaveAttribute("data-parent-id", parent.id);
@@ -142,6 +149,7 @@ test("a compact analysis group leaves both rate buttons available to the mouse",
     ...indexCanvasProgram({ ticker: "", blocks: [] }, program),
     id: "rate-selector", title: "물가 비교", conversation: [],
   };
+  await mockCanvasDrafts(page);
   await page.addInitScript(initial => {
     localStorage.setItem("research-canvas-v1", JSON.stringify([initial]));
   }, canvas);

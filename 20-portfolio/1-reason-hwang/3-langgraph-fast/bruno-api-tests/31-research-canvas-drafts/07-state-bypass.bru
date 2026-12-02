@@ -1,0 +1,16 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT state-bypass
+  type: http
+  seq: 7
+}
+post {
+  url: {{baseUrl}}/threads/{{draftThread}}/state
+  body: json
+  auth: none
+}
+body:json {
+  {"values":{"canvasRevision":100},"as_node":"build_desk"}
+}
+assert {
+  res.status: eq 422
+}

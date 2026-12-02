@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createParser } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec as spec } from "@/shared/config";
-import { validateCanvasBlockStructure } from "@/_pages/research-canvas";
+import { processResearchCanvasDraft, validateCanvasBlockStructure } from "@/_pages/research-canvas";
 import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 
 export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
+  if (body?.researchCanvasDraft !== undefined) {
+    try {
+      return NextResponse.json({ document: processResearchCanvasDraft(body.researchCanvasDraft) });
+    } catch (error) {
+      return NextResponse.json({ errors: [error instanceof Error ? error.message : "Invalid Research Canvas draft"] }, { status: 422 });
+    }
+  }
   const maxLength = body?.researchCanvas === true ? MAX_RESEARCH_CANVAS_PROGRAM_LENGTH : 60000;
   if (typeof body?.program !== "string" || body.program.length > maxLength || !body.program.trim()) {
     return NextResponse.json({ valid: false, errors: [`program must contain 1–${maxLength} characters`] }, { status: 422 });

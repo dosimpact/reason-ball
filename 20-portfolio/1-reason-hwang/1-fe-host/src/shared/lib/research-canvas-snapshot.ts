@@ -25,6 +25,10 @@ export const researchCanvasPatchBlock = researchCanvasBlockDraft.omit({ id: true
   statement: researchCanvasStatement,
 });
 export const researchCanvasProgram = z.string().min(1).max(MAX_RESEARCH_CANVAS_PROGRAM_LENGTH);
+export const researchCanvasPatchEvent = z.object({
+  type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(MAX_RESEARCH_CANVAS_BLOCKS).optional(),
+  selectedIds: z.array(z.string()).max(8).optional(),
+});
 const researchCanvasBlock = researchCanvasBlockDraft.omit({ program: true }).extend({
   program: researchCanvasBlockDraft.shape.program.optional(),
   layout: dimensions, pinned: z.boolean(), linked: z.boolean().optional(), fetchedAt: z.string().optional(), data: z.unknown().optional(),

@@ -75,7 +75,9 @@ async def prune_threads(payload: dict[str, Any] = Body(...)):
             raise
         if thread_id not in runtime.threads:
             continue
-        if strategy == "delete":
+        if strategy == "delete" and runtime.manager is not None:
+            await runtime.manager.delete_thread(thread_id)
+        elif strategy == "delete":
             if runtime.run_repository is not None:
                 await runtime.run_repository.delete_for_thread(thread_id)
             if runtime.thread_repository is not None:
@@ -161,12 +163,10 @@ async def get_thread(thread_id: str, include: str | None = None):
 
 @router.delete("/{thread_id}", status_code=204, response_class=Response)
 async def delete_thread(thread_id: str):
-    if getattr(runtime.manager,"durable",False):
+    if runtime.manager is not None:
         await runtime.manager.delete_thread(thread_id)
         return Response(status_code=204)
     await runtime.ensure_thread(thread_id)
-    if runtime.manager is not None and any(r["thread_id"] == thread_id and r["status"] in {"pending", "running"} for r in runtime.runs.values()):
-        raise HTTPException(409, "Cancel active runs before deleting the thread")
     if runtime.run_repository is not None:
         await runtime.run_repository.delete_for_thread(thread_id)
     if runtime.thread_repository is not None:
@@ -185,7 +185,10 @@ async def patch_thread(thread_id: str, payload: dict[str, Any] = Body(default_fa
     if getattr(runtime.manager,"durable",False):
         return await runtime.manager.patch_thread(thread_id,payload)
     thread = await runtime.ensure_thread(thread_id)
-    thread["metadata"].update(payload.get("metadata") or {})
+    incoming = payload.get("metadata") or {}
+    if "graph_id" in incoming and incoming["graph_id"] != thread["metadata"].get("graph_id"):
+        raise HTTPException(409, "Thread graph association is immutable")
+    thread["metadata"].update(incoming)
     if "ttl" in payload:
         thread["ttl"] = deepcopy(payload["ttl"])
     thread["updated_at"] = utc_now()

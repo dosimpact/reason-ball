@@ -749,3 +749,110 @@ async def test_refresh_returns_verified_coverage_without_replanning_existing_can
     assert "1990-01-04" in answer and "2026-11-24" in answer
     assert "1988, 1989" in answer and "2007-03-02" in answer
     assert not any(event["type"] == "patch" for event in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("commit_fails", [False, True])
+async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failure(monkeypatch, commit_fails):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    model = ResearchCanvasModel({})
+    graph = build_research_canvas_agent(model=model, validator=valid).builder.compile(
+        checkpointer=InMemorySaver()
+    )
+    config = {"configurable": {"thread_id": "managed-draft"}}
+    document = {
+        "id": "draft",
+        "threadId": "managed-draft",
+        "title": "Working draft",
+        "ticker": "",
+        "program": (
+            'root = Col([panel])\n'
+            'panel = Card([Text($caption),Table(["drawdown"], observations.rows)])\n'
+            '$caption = "DEFAULT"\n'
+            'observations = Query("research_canvas_kospi_mdd",{},{rows:[]})'
+        ),
+        "state": {"$caption": {"value": "SAVED_STATE"}, "$discard": {"other": "unsupported"}},
+        "blocks": [{
+            "id": "saved",
+            "declaration": "panel",
+            "title": "Saved panel",
+            "layout": {"x": 0, "y": 0, "w": 12, "h": 4},
+            "pinned": False,
+        }],
+        "conversation": [{"id": "first", "question": "Saved question", "status": "complete"}],
+    }
+    await graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 3}, as_node="build_desk"
+    )
+    commits = []
+
+    async def commit(source, patches, selected_ids, turn):
+        assert source == document
+        assert patches == []
+        assert selected_ids == ["saved"]
+        commits.append(turn)
+        if commit_fails:
+            raise ValueError("Host rejected the Canvas draft")
+        return {**source, "conversation": [*source["conversation"], turn]}
+
+    monkeypatch.setattr(
+        "graph.primary_graphs.research_canvas_agent.workflow.commit_draft_turn", commit,
+    )
+    payload = {
+        "question": "Explain this panel",
+        "contextMode": "answer",
+        "selectedIds": ["saved"],
+        "program": 'root = Text("FORGED_PROGRAM")',
+        "state": {"$caption": "FORGED_STATE"},
+        "history": [{"role": "user", "text": "FORGED_HISTORY"}],
+        "canvas": [{
+            "id": "saved",
+            "title": "FORGED_TITLE",
+            "statement": "panel",
+            "evidence": [{
+                "tool": "research_canvas_kospi_mdd",
+                "data": {"rows": [{"drawdownPct": -57.61}]},
+            }],
+        }],
+        "turnId": "next",
+    }
+    with pytest.raises(ValueError, match="최신 작업본"):
+        await graph.ainvoke({**payload, "expectedRevision": 2}, config)
+    assert not commits
+    assert not model.answers
+
+    events = []
+
+    async def invoke():
+        async for event in graph.astream(
+            {**payload, "expectedRevision": 3}, config, stream_mode="custom",
+        ):
+            events.append(event)
+            if event["type"] == "done":
+                assert commits
+
+    if commit_fails:
+        with pytest.raises(ValueError, match="작업을 마치지 못했습니다"):
+            await invoke()
+    else:
+        await invoke()
+    answer_context = model.answers[0]
+    assert answer_context["history"] == [{"role": "user", "text": "Saved question"}]
+    assert answer_context["targets"][0]["title"] == "Saved panel"
+    assert answer_context["targets"][0]["state"] == {"$caption": "SAVED_STATE"}
+    assert answer_context["targets"][0]["displayedEvidence"][0]["data"]["rows"][0]["drawdownPct"] == -57.61
+    assert "FORGED" not in json.dumps(answer_context)
+
+    snapshot = (await graph.aget_state(config)).values
+    if commit_fails:
+        assert all(event["type"] != "done" for event in events)
+        assert snapshot["canvasRevision"] == 3
+        assert snapshot["canvasDocument"] == document
+    else:
+        assert events[-1] == {"type": "done"}
+        assert snapshot["canvasRevision"] == 4
+        assert snapshot["canvasDocument"]["conversation"][-1] == commits[0]
+        assert commits[0]["id"] == "next"
+        assert commits[0]["status"] == "complete"
+        assert commits[0]["selectedBlocks"] == [{"id": "saved", "title": "Saved panel"}]

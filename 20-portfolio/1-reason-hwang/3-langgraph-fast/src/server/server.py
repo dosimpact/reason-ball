@@ -30,6 +30,7 @@ from server.execution import execution_gate
 from server.generative_ui.router import router as generative_ui_router
 from server.mcp import router as mcp_router
 from server.openapi_contract import load_standard_openapi
+from server.research_canvas.drafts import router as research_canvas_drafts_router
 from server.research_canvas.router import router as research_canvas_router
 from server.routers.sec_ixbrl import router as sec_ixbrl_router
 from server.routers.sec_modeling import router as sec_modeling_router
@@ -174,6 +175,7 @@ app.include_router(generative_ui_router)
 app.include_router(sec_chat_router)
 app.include_router(sec_deep_agent_router)
 app.include_router(technical_analysis_router)
+app.include_router(research_canvas_drafts_router)
 app.include_router(research_canvas_router, prefix="/research-canvas/data")
 # Already-persisted clients may still request the old connector URLs.
 app.include_router(research_canvas_router, prefix="/desk/data", include_in_schema=False)

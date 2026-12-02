@@ -1,11 +1,10 @@
-import type { CanvasChatState } from "../model/chat-state";
 import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
-import { researchCanvasSnapshot, type Draft, type Query, type Snapshot } from "../model/research-canvas";
+import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
-import { MAX_RESEARCH_CANVAS_BLOCKS, researchCanvasPatchBlock, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
+import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
 import { canvasStatusEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
 
@@ -25,27 +24,22 @@ export async function createThread(client: Client, signal?: AbortSignal) {
   return thread.thread_id;
 }
 
-const patchEvent = z.object({
-  type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(MAX_RESEARCH_CANVAS_BLOCKS).optional(),
-  selectedIds: z.array(z.string()).max(8).optional(),
-});
-export type CanvasPatch = z.infer<typeof patchEvent>;
+export type CanvasPatch = z.infer<typeof researchCanvasPatchEvent>;
 const researchCanvasEvent = z.discriminatedUnion("type", [
   canvasStatusEvent.extend({ activity: canvasToolEvent.omit({ type: true }).optional() }),
-  patchEvent,
+  researchCanvasPatchEvent,
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
   z.object({ type: z.literal("done"), message: z.string().optional(), answer: z.string().optional() }),
 ]);
 
 type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
-type ChatEntry = { role: "user" | "assistant"; text: string };
 
 export async function runResearchCanvas({
-  client, threadId, question, ticker, quote, canvas, program, state, selectedIds, history, contextMode, signal, onActivity, onRun, onPatch,
+  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, signal, onActivity, onRun, onPatch,
 }: {
-  client: Client; threadId: string; question: string; ticker: string; program?: string; state?: CanvasChatState;
-  canvas?: CanvasContext[]; selectedIds?: string[]; history?: ChatEntry[]; contextMode?: "auto" | "answer";
+  client: Client; threadId: string; question: string; expectedRevision: number; turnId: string;
+  canvas?: CanvasContext[]; selectedIds?: string[];
   quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
   onPatch: (patch: CanvasPatch) => void;
 }) {
@@ -55,11 +49,11 @@ export async function runResearchCanvas({
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
       supportsExtendedCharts,
-      question, ticker: ticker || null, program: program ?? null, state: state ?? null, quote: quote ?? null,
-      canvas: canvas ?? null, selectedIds: selectedIds ?? null, history: history ?? null, contextMode: contextMode ?? null,
+      question, expectedRevision, turnId, quote, canvas, selectedIds, contextMode: "auto",
     },
-    streamMode: ["custom"], signal, onDisconnect: "cancel", onRunCreated: run => onRun(run.run_id),
+    streamMode: ["custom"], signal, onDisconnect: "continue",
   })) {
+    if (event.event === "metadata" && event.data.run_id) onRun(event.data.run_id);
     if (event.event === "error") {
       const data = event.data as { message?: string };
       throw new Error(data.message ?? "리서치 캔버스 실행에 실패했습니다.");
@@ -81,12 +75,36 @@ export async function runResearchCanvas({
   return { answer: done.answer ?? answer ?? done.message, inlineChatProgram };
 }
 
+export class CanvasRequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+const serverDraft = z.object({ document: researchCanvasDocument, revision: z.number().int().positive() });
+export type ServerDraft = z.infer<typeof serverDraft>;
+type DraftChanges = Partial<Omit<ResearchCanvas, "program" | "state" | "queryData">> & { program?: string | null; state?: Snapshot["state"] | null; queryData?: Snapshot["queryData"] | null };
+
+function draftPath(threadId: string) {
+  return `${runtime}/research-canvas/drafts/${encodeURIComponent(threadId)}`;
+}
+
+export async function getDraft(threadId: string, signal?: AbortSignal) {
+  try { return serverDraft.parse(await request(draftPath(threadId), { signal })); }
+  catch (error) {
+    if (error instanceof CanvasRequestError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+export async function saveDraft(threadId: string, expectedRevision: number, changes: DraftChanges, signal?: AbortSignal) {
+  return serverDraft.parse(await request(draftPath(threadId), { ...json("PATCH", { expectedRevision, changes }), signal }));
+}
+
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   return withQueryDeadline(async signal => {
     const response = await fetch(withBase(path), { cache: "no-store", ...init, signal });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new Error(typeof body?.detail === "string" ? body.detail : `요청에 실패했습니다 (${response.status}).`);
+      throw new CanvasRequestError(typeof body?.detail === "string" ? body.detail : `요청에 실패했습니다 (${response.status}).`, response.status);
     }
     return response.status === 204 ? null : response.json();
   }, init?.signal ?? undefined);
