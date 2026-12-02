@@ -1,5 +1,7 @@
 import type { IndicatorCatalog, IndicatorInstance } from "@/shared/ui/intelligent-ui-data";
 
+const syntheticDataNotice = "화면 확인용 가상 데이터와 예시 지표값입니다. 실제 시장 데이터나 계산 결과가 아닙니다.";
+
 /** Synthetic data for UI demonstration; indicator values are not investment data. */
 const bars = Array.from({ length: 50 }, (_, index) => {
   const close = Math.round((100 + index * 0.35 + Math.sin(index / 4) * 4) * 100) / 100;
@@ -20,14 +22,15 @@ const examples = [
   { name: "캔들 · 지표 통합", id: "combined", indicators: ["SMA", "RSI", "MACD"], description: "캔들·거래량과 SMA, RSI, MACD를 같은 시간 축에서 함께 살펴봅니다." },
 ];
 
-const legacyStories = examples.map(({ name, id, indicators, description }) => {
+const legacyShowcases = examples.map(({ name, id, indicators, description }) => {
   const selectedBars = bars.map(({ sma, rsi, macd, signal, histogram, ...bar }) => ({ ...bar,
     ...(indicators.includes("SMA") ? { sma } : {}), ...(indicators.includes("RSI") ? { rsi } : {}),
     ...(indicators.includes("MACD") ? { macd, signal, histogram } : {}) }));
   const snapshot = { symbol: "DEMO", interval: "1d", currency: "USD", source: "가상 데이터", indicators, parameters: { sma_period: 20, rsi_period: 14, macd_fast: 12, macd_slow: 26, macd_signal: 9 }, bars: selectedBars };
-  return { id: `financial-${id}`, name, category: "financial", signature: "FinancialChartPlot(snapshot)", description,
-    note: "화면 확인용 가상 데이터와 예시 지표값입니다. 실제 시장 데이터나 계산 결과가 아닙니다.",
-    examples: [{ title: name, code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot)]);` }] };
+  return {
+    id: `financial-${id}`, title: name, note: `${description} ${syntheticDataNotice}`,
+    code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot)]);`,
+  };
 });
 
 // Deliberately synthetic series: these examples exercise rendering, not TA calculations.
@@ -44,7 +47,7 @@ const psar: IndicatorInstance = {
   instanceId: "psar-demo", name: "PSAR", label: "PSAR", parameters: {}, panel: "price", status: "success",
   series: [{ key: "sar", label: "SAR", unit: "USD", display: "markers", values: bars.map(bar => bar.low - 1) }],
 };
-const v2Stories = [
+const v2Showcases = [
   { id: "multi-instance", name: "FinancialChartPlot · SMA 다중 설정", description: "v2 snapshot에서 SMA(10)과 SMA(20)을 독립 인스턴스로 가격에 겹쳐 표시합니다.", indicators: [indicator("SMA", 10), indicator("SMA", 20)] },
   { id: "bands-psar", name: "FinancialChartPlot · BBANDS·PSAR", description: "밴드의 상단·중앙·하단 선과 PSAR 가격 마커를 표시합니다.", indicators: [bands, psar] },
   { id: "partial-error", name: "FinancialChartPlot · 준비 구간·부분 오류", description: "지표 준비 구간과 개별 계산 실패가 포함된 스냅샷에서도 가격을 표시합니다.", indicators: [{ ...indicator("SMA", 20), series: [{ ...indicator("SMA", 20).series[0], values: bars.map(() => null) }] }, { instanceId: "rsi-error", name: "RSI", label: "RSI 오류 예시", parameters: { timeperiod: 14 }, panel: "oscillator" as const, status: "error" as const, error: "표시 확인용 계산 오류", series: [] }] },
@@ -55,12 +58,11 @@ const v2Stories = [
     indicator.error ?? (indicator.series.every(series => series.values.at(-1) == null) ? "준비 구간 / 값 없음" : "계산 완료"),
   ]);
   return {
-    id: `financial-${id}`, name, category: "financial", signature: "FinancialChartPlot(snapshot: schemaVersion 2)", description,
-    note: "화면 확인용 가상 데이터와 예시 지표값입니다. 실제 시장 데이터나 계산 결과가 아닙니다.",
-    examples: [{ title: name, code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot),Disclosure("지표 요약",[Table(["지표","상태"],${JSON.stringify(rows)})]),Caption(snapshot.source)]);` }],
+    id: `financial-${id}`, title: name, note: `${description} ${syntheticDataNotice}`,
+    code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot),Disclosure("지표 요약",[Table(["지표","상태"],${JSON.stringify(rows)})]),Caption(snapshot.source)]);`,
   };
 });
-export const financialStories = [...legacyStories, ...v2Stories];
+export const financialShowcases = [...legacyShowcases, ...v2Showcases];
 
 const demoCatalog: IndicatorCatalog = {
   schemaVersion: 2, catalogVersion: "demo-v2", maxInstances: 40, maxVisiblePanels: 4,
@@ -69,7 +71,7 @@ const demoCatalog: IndicatorCatalog = {
 };
 
 export const financialQueryStory = {
-  id: "components-querypanel", name: "QueryPanel", category: "financial",
+  id: "components-querypanel", name: "QueryPanel", category: "canvas",
   signature: "QueryPanel(data, refreshAction, controls, $chart_instances, catalog)",
   description: "차트를 보면서 조회 조건에서 지표 설정을 추가·복제·제거하고 적용합니다.",
   note: "가상 시세와 SMA 카탈로그로 동작을 확인합니다. 조회 횟수는 미리보기에서만 바뀝니다.",

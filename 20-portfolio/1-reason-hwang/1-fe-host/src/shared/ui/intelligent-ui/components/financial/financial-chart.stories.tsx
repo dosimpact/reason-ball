@@ -25,6 +25,15 @@ export const Loading: Story = { args: { snapshot: { bars: [], status: "loading" 
 export const Failed: Story = { args: { snapshot: { bars: [], error: "가격 조회 실패 (503)" } }, play: async ({ canvasElement }) => { await expect(within(canvasElement).getByRole("alert")).toHaveTextContent("503"); } };
 export const Empty: Story = { args: { snapshot: { bars: [] } } };
 export const PriceOnly: Story = { args: { snapshot: { ...snapshot, indicators: [], bars: bars.map(({ time, open, high, low, close, volume }) => ({ time, open, high, low, close, volume })) } } };
+export const ShortPriceHistory: Story = {
+  args: { snapshot: { ...snapshot, bars: bars.slice(0, 9) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("img", { name: /line chart .*종가/ })).toBeVisible();
+    await expect(await canvas.findByRole("img", { name: /bar chart .*거래량/ })).toBeVisible();
+    await expect(canvas.queryByTestId("financial-chart-canvas")).not.toBeInTheDocument();
+  },
+};
 export const Warmup: Story = { args: { snapshot: { ...snapshot, bars: bars.slice(0, 10), warnings: ["지표 준비 구간: 아직 계산할 값이 없습니다."] } }, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(canvas.getByTestId("financial-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(3);

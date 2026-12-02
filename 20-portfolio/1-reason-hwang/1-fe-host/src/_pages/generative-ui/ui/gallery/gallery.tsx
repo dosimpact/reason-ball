@@ -5,7 +5,8 @@ import "./gallery.css";
 import { Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
 import { Fragment, useCallback, useState } from "react";
 import { runLibraryAction, webUrl, library } from "@/shared/ui/intelligent-ui";
-import { researchCanvasExamples } from "@/shared/ui/intelligent-ui-data";
+import { canvasBlockExamples } from "../canvas-block-examples";
+import { financialShowcases } from "../financial-examples";
 import { demoTools } from "./demo-data";
 import { exampleDashboard, exampleShoppingList, exampleSteps, exampleTrip } from "./prompt-examples";
 import { compositionPrograms } from "./composition-programs";
@@ -21,7 +22,8 @@ const promptExamples: Program[] = [
 ];
 
 const sections = [
-  { title: "Research Canvas", programs: researchCanvasExamples },
+  { title: "Financial chart showcases", programs: financialShowcases },
+  { title: "Research Canvas", programs: canvasBlockExamples },
   { title: "Composition", programs: compositionPrograms },
   { title: "Working tools", programs: [...toolPrograms, ...promptExamples] },
   { title: "Components", programs },

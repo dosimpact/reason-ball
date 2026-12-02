@@ -26,3 +26,27 @@ export const InvalidNumber: Story = { args: { config: { series: [{ id: "bad", ty
 export const CandleAnnotations: Story = { args: { config: { ...fixtures.candlestick, series: fixtures.candlestick.series.map(series => ({ ...series, markers: fixtures.annotations.series[0].markers, priceLines: fixtures.annotations.series[0].priceLines })) } } };
 export const HistogramAnnotations: Story = { args: { config: { ...fixtures.histogram, series: fixtures.histogram.series.map(series => ({ ...series, markers: fixtures.annotations.series[0].markers, priceLines: fixtures.annotations.series[0].priceLines })) } } };
 export const DarkTheme: Story = { decorators: [Story => <div data-openui-theme="dark"><Story /></div>] };
+
+export const ShortSeriesUseOrdinaryChart: Story = {
+  args: { config: { ...fixtures.twoScales, series: fixtures.twoScales.series.map(series => ({
+    ...series, data: series.data.slice(0, 12).map((point, index) => index >= 9 ? { time: point.time } : point),
+  })) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("img", { name: /Temperature °C, Demand kWh/ })).toBeVisible();
+    await expect(canvas.queryByTestId("financial-series-chart-canvas")).not.toBeInTheDocument();
+  },
+};
+
+export const TenComplexObservationsUseTradingView: Story = {
+  args: { config: { ...fixtures.candlestick, series: fixtures.candlestick.series.map(series => ({ ...series, data: series.data.slice(0, 10) })) } },
+};
+
+export const SimpleLongSeriesUseOrdinaryChart: Story = {
+  args: { config: { ...fixtures.line, series: fixtures.line.series.map(series => ({ ...series, priceLines: [] })) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("img", { name: /line chart .*Sample units/ })).toBeVisible();
+    await expect(canvas.queryByTestId("financial-series-chart-canvas")).not.toBeInTheDocument();
+  },
+};

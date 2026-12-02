@@ -6,12 +6,17 @@ import { Checkbox } from "@/shared/ui/checkbox";
 import { FinancialChartCanvas } from "./financial-chart-canvas";
 import { financialSnapshotSchema } from "./financial-schema";
 import { useFinancialVisibility, type FinancialVisibilityProps } from "./financial-visibility";
+import { MIN_TRADING_VIEW_OBSERVATIONS, ShortFinancialChart } from "./regular-chart";
 
 export function FinancialChartPlotView(props: FinancialVisibilityProps & { style?: "line" | "candle"; scale?: "linear" | "log"; showIndicatorVisibility?: boolean }) {
   const { snapshot, indicators, visible, selectionError, toggle } = useFinancialVisibility(props);
-  return <figure className="iui-financial-chart" style={{ margin: 0, minWidth: 0 }} aria-label={`${snapshot.symbol ?? "Financial"} ${props.style === "line" ? "line" : "candlestick"} chart`}>
+  const tradingView = new Set(snapshot.bars.map(bar => bar.time)).size >= MIN_TRADING_VIEW_OBSERVATIONS;
+  const compact = !snapshot.error && snapshot.bars.length > 0 && !tradingView;
+  const style = props.style === "line" || compact ? "line" : "candlestick";
+  return <figure className="iui-financial-chart" style={{ margin: 0, minWidth: 0 }} aria-label={`${snapshot.symbol ?? "Financial"} ${style} chart`}>
     <figcaption><strong>{[snapshot.symbol, snapshot.interval, snapshot.currency].filter(Boolean).join(" · ")}</strong></figcaption>
-    <FinancialChartCanvas snapshot={snapshot} visible={visible} lineView={props.style === "line"} logScale={props.scale === "log"} />
+    {compact ? <ShortFinancialChart snapshot={snapshot} indicators={visible} lineView={props.style === "line"} />
+      : <FinancialChartCanvas snapshot={snapshot} visible={visible} lineView={props.style === "line"} logScale={props.scale === "log"} />}
     {snapshot.warnings?.map(warning => <p key={warning} role="status">{warning}</p>)}
     {props.showIndicatorVisibility && indicators.length > 0 && <details className="iui-indicator-summary">
       <summary>차트에 표시할 지표</summary>
@@ -21,13 +26,13 @@ export function FinancialChartPlotView(props: FinancialVisibilityProps & { style
         {indicator.label}
       </label>)}
     </details>}
-    <div><small>TradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a></small></div>
+    {tradingView && <div><small>TradingView Lightweight Charts™ · Copyright © 2025 TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a></small></div>}
   </figure>;
 }
 
 export const FinancialChartPlot = defineComponent({
   name: "FinancialChartPlot", props: z.object({ snapshot: financialSnapshotSchema, visibilityKey: z.string().optional(), style: z.enum(["line","candle"]).optional(), scale: z.enum(["linear","log"]).optional() }),
-  description: "Verified price and volume plot with server-computed indicator overlays and up to four oscillator panes. No metadata or indicator summary. Never invent series values.",
+  description: "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators.",
   component: function FinancialChartPlotComponent({ props, statementId }) {
     const field = useStateField<Record<string, boolean>>(`${props.visibilityKey ?? statementId ?? "financial-chart-plot"}.visibility`, {});
     return <FinancialChartPlotView snapshot={props.snapshot} visibility={field.value} onVisibilityChange={field.setValue} style={props.style} scale={props.scale} showIndicatorVisibility={props.visibilityKey === undefined} />;

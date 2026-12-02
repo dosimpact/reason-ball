@@ -17,14 +17,8 @@ from .program import NAME, presentation_errors, reachable_statements, statements
 from .program import literal as _literal
 
 
-def _fred_plot(data_name: str, series: str) -> str:
-    row = f"{data_name}.rows[rowIndex]"
-    points = (
-        f'@Each(@Range(0,@Count({data_name}.rows)),"rowIndex",'
-        f'{row}.value == null ? {{time:{row}.date}} : {{time:{row}.date,value:{row}.value}})'
-    )
-    config = f'{{series:[{{id:{_literal(series)},type:"line",data:{points}}}]}}'
-    return f"FinancialSeriesChart({config})"
+def _fred_plot(data_name: str) -> str:
+    return f'Chart("line",{data_name}.rows,"date",["value"],"number","",false,240,[],true)'
 
 
 def _explicit_rsi(query: ResearchCanvasQuery | None) -> int | None:
@@ -38,8 +32,13 @@ def _explicit_rsi(query: ResearchCanvasQuery | None) -> int | None:
 
 def _indicator_plot(data_name: str, indicator: AgentIndicator) -> str:
     series = []
-    parameters = indicator.request().parameters
-    for index, descriptor in enumerate(descriptors(indicator.name, parameters)):
+    if indicator.name == "ATR":
+        return (
+            f'Chart("line",@Each(@Range(0,@Count({data_name}.bars)),"barIndex",'
+            f'{{date:{data_name}.bars[barIndex].time,ATR:{data_name}.indicators[0].series[0].values[barIndex]}}),'
+            f'"date",["ATR"],"currency",{data_name}.currency,false,240,[],true)'
+        )
+    for index, descriptor in enumerate(descriptors(indicator.name, indicator.request().parameters)):
         time = f"{data_name}.bars[barIndex].time"
         value = f"{data_name}.indicators[0].series[{index}].values[barIndex]"
         points = (
@@ -47,7 +46,7 @@ def _indicator_plot(data_name: str, indicator: AgentIndicator) -> str:
             f'{value} == null ? {{time:{time}}} : {{time:{time},value:{value}}})'
         )
         key = descriptor["key"]
-        label = {"macd": "MACD", "signal": "시그널", "histogram": "히스토그램", "atr": "ATR"}.get(
+        label = {"macd": "MACD", "signal": "시그널", "histogram": "히스토그램"}.get(
             key, descriptor["label"]
         )
         color = ("#087e83", "#c56b24", "#78869a")[index % 3]
@@ -74,7 +73,10 @@ async def _visual_program(
         "grouped layouts or a numbered List for qualitative flows; use a SankeyDiagram only "
         "for supported numeric flows of a common unit. Do not invent current readings, ranked "
         "results, causal conclusions or citations. Label hypothetical numbers only when "
-        "explicitly requested."
+        "explicitly requested. Use Chart for simple comparisons, ordinary lines or bars, and "
+        "all series with fewer than 10 distinct dates with observed values. Count each date "
+        "once, even when more than one series has a value on it. Use FinancialSeriesChart or "
+        "FinancialChartPlot only for complex financial time series with at least 10 observed dates."
     )
     if query:
         instruction += (
@@ -89,10 +91,11 @@ async def _visual_program(
         )
     if isinstance(query, PriceQuery):
         instruction += (
-            f" Use FinancialChartPlot({data_name}) for verified OHLC, volume and indicator panes. "
+            f" Use FinancialChartPlot({data_name}) for verified OHLC, volume and indicator panes "
+            "when the actual result has at least 10 bars. "
             "Use Disclosure, Caption and Link for available price provenance. "
-            f' For an explicitly requested close line, map @Each({data_name}.bars,"bar",'
-            "{time:bar.time,value:bar.close}) to FinancialSeriesChart series[].data. "
+            f' For a simple close line, map @Each({data_name}.bars,"bar",'
+            '{date:bar.time,close:bar.close}) to Chart("line",rows,"date",["close"]). '
             "The preview recentBars samples the query's bars field."
         )
     elif isinstance(query, FredQuery):

@@ -3,7 +3,10 @@ import type { FinancialSeriesChartConfig } from "./schema";
 const points = Array.from({ length: 30 }, (_, index) => ({ time: `2026-11-${String(index + 1).padStart(2, "0")}`, value: 45 + Math.sin(index / 3) * 12 }));
 const candles = points.map(({ time, value }) => ({ time, open: value, high: value + 4, low: value - 3, close: value + 2 }));
 function single(type: "candlestick" | "line" | "area" | "baseline" | "histogram"): FinancialSeriesChartConfig {
-  return { title: `${type} · sample data`, series: [{ id: type, type, title: "Sample units", data: type === "candlestick" ? candles : points, ...(type === "baseline" ? { baseValue: 45 } : {}) }] };
+  return { title: `${type} · sample data`, series: [{ id: type, type, title: "Sample units", data: type === "candlestick" ? candles : points,
+    ...(type === "baseline" ? { baseValue: 45 } : {}),
+    ...(["line", "area", "histogram"].includes(type) ? { priceLines: [{ price: 45, color: "chart-neutral", title: "Reference", lineStyle: "dashed" }] } : {}),
+  }] };
 }
 export const financialSeriesFixtures = {
   candlestick: single("candlestick"), line: single("line"), area: single("area"), baseline: single("baseline"), histogram: single("histogram"),

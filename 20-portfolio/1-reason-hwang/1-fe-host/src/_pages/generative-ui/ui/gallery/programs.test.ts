@@ -5,7 +5,8 @@ import { exampleDashboard, exampleShoppingList, exampleSteps, exampleTrip } from
 import { compositionPrograms } from "./composition-programs";
 import { programs } from "./programs";
 import { toolPrograms } from "./tool-programs";
-import { researchCanvasExamples } from "@/shared/ui/intelligent-ui-data";
+import { canvasBlockExamples } from "../canvas-block-examples";
+import { financialShowcases } from "../financial-examples";
 import { demoTools } from "./demo-data";
 
 const all = [...compositionPrograms, ...toolPrograms, ...programs,
@@ -18,10 +19,12 @@ const all = [...compositionPrograms, ...toolPrograms, ...programs,
 describe("migrated gallery", () => {
   it("preserves all original examples with unique anchors", () => {
     expect(all).toHaveLength(45);
-    const includingResearchCanvas = [...all, ...researchCanvasExamples];
-    expect(new Set(includingResearchCanvas.map(program => program.id)).size).toBe(includingResearchCanvas.length);
+    const galleryExamples = [...all, ...canvasBlockExamples, ...financialShowcases];
+    expect(canvasBlockExamples).toHaveLength(15);
+    expect(financialShowcases).toHaveLength(8);
+    expect(new Set(galleryExamples.map(program => program.id)).size).toBe(galleryExamples.length);
   });
-  it.each([...all, ...researchCanvasExamples])("parses $id against the host library", ({ code }) => {
+  it.each([...all, ...canvasBlockExamples, ...financialShowcases])("parses $id against the host library", ({ code }) => {
     const result = createParser(spec.schema, spec.root).parse(code);
     expect(result.root).not.toBeNull();
     expect(result.meta.errors.map(error => error.message)).toEqual([]);

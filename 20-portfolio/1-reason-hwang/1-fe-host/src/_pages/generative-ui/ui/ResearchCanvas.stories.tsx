@@ -44,8 +44,12 @@ export const Table: Story = { args: { id: "research-canvas-table" } };
 export const LineAndBar: Story = {
   args: { id: "research-canvas-line-bar" },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelectorAll("canvas").length).toBeGreaterThan(1));
-    await expect(within(canvasElement).queryByRole("alert")).not.toBeInTheDocument();
+    const canvas = within(canvasElement);
+    const chart = await canvas.findByRole("img", { name: "bar chart of 매출 (십억 USD), 영업이익률 by 기간" });
+    await waitFor(() => expect(chart.querySelectorAll("rect")).toHaveLength(3));
+    await expect(chart.querySelectorAll("path")).toHaveLength(1);
+    await expect(within(chart).getAllByText(/%$/).length).toBeGreaterThan(1);
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
   },
 };
 export const Pie: Story = { args: { id: "research-canvas-pie" } };

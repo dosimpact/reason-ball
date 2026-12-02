@@ -109,54 +109,47 @@ def _named_revenue(payload: dict, question: str) -> tuple[str, dict] | None:
     return None
 
 
-def _comparison(payload: dict, question: str) -> tuple[list[str], list[dict]]:
+def _comparison(
+    payload: dict, question: str
+) -> tuple[list[str], list[tuple[str, bool, list[float | None]]]]:
     unit = payload.get("unit")
     rows = {row["periodEnd"]: row for row in payload.get("rows", [])}
     dates = sorted(rows)
     if not unit:
         return dates, []
     requested = _named_revenue(payload, question)
-    metrics = [("revenue", "매출", "histogram", "left", 1_000_000)]
+    metrics = [("revenue", "매출", 1_000_000)]
     if requested:
         metrics.append(
-            ("categoryRevenue", f"{requested[0]} 매출", "line", "left", 1_000_000)
+            ("categoryRevenue", f"{requested[0]} 매출", 1_000_000)
         )
     elif _OPERATING_RESULT.search(question):
-        metrics.append(("operatingIncome", "영업손익", "line", "left", 1_000_000))
+        metrics.append(("operatingIncome", "영업손익", 1_000_000))
     else:
-        metrics.append(("operatingMarginPct", "영업이익률", "line", "right", 1))
+        metrics.append(("operatingMarginPct", "영업이익률", 1))
     if not any(_number(row.get("revenue")) for row in rows.values()):
         key, label = (
             ("operatingIncome", "영업이익")
             if any(_number(row.get("operatingIncome")) for row in rows.values())
             else ("netIncome", "순이익")
         )
-        metrics = [(key, label, "histogram", "left", 1_000_000)]
+        metrics = [(key, label, 1_000_000)]
 
     series = []
-    for index, (key, label, kind, scale, divisor) in enumerate(metrics, start=1):
+    for key, label, divisor in metrics:
         values = (
             requested[1]
             if key == "categoryRevenue" and requested
             else {day: rows[day].get(key) for day in dates}
         )
         data = [
-            {"time": day, "value": values[day] / divisor}
+            values[day] / divisor if _number(values.get(day)) else None
             for day in dates
-            if _number(values.get(day))
         ]
-        if data:
-            label_unit = "%" if divisor == 1 else f"백만 {unit}"
-            series.append(
-                {
-                    "id": key,
-                    "title": f"{label} ({label_unit})",
-                    "type": kind,
-                    "priceScaleId": scale,
-                    "color": f"chart-{index}",
-                    "data": data,
-                }
-            )
+        if any(value is not None for value in data):
+            percent = divisor == 1
+            label_unit = "%" if percent else f"백만 {unit}"
+            series.append((f"{label} ({label_unit})", percent, data))
     return dates, series
 
 
@@ -175,18 +168,25 @@ def filing_report_blocks(
         chart_title = (
             "과거 같은 기간과 실적 비교" if len(dates) > 1 else "공시 기간 실적"
         )
-        caption = (
-            " / ".join(dates) + " · " + " · ".join(item["title"] for item in series)
-        )
-        chart = f"Caption({literal(caption)}),FinancialSeriesChart({literal({'series': series})})"
+        labels = [label for label, _, _ in series]
+        caption = " / ".join(dates) + " · " + " · ".join(labels)
+        chart_rows = [
+            {"date": day, **{label: values[index] for label, _, values in series}}
+            for index, day in enumerate(dates)
+        ]
+        chart = f'Chart("bar",{literal(chart_rows)},"date",{literal(labels)}'
+        if len(labels) > 1:
+            chart += f',"number","",false,240,{literal(labels[1:])},false'
+            percent_labels = [label for label, percent, _ in series if percent]
+            if percent_labels:
+                chart += "," + literal({"series": percent_labels, "format": "percent"})
+        chart = f"Caption({literal(caption)}),{chart})"
         blocks.append((chart_title, chart))
         if _TABLE_REQUEST.search(question):
-            cells = []
-            for item in series:
-                values = {
-                    point["time"]: round(point["value"], 2) for point in item["data"]
-                }
-                cells.append([item["title"], *(values.get(day) for day in dates)])
+            cells = [
+                [label, *(round(value, 2) if value is not None else None for value in values)]
+                for label, _, values in series
+            ]
             blocks.append(
                 ("비교 수치", f"Table({literal(['지표', *dates])},{literal(cells)})")
             )

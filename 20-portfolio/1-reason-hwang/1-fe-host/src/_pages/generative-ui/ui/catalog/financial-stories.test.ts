@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createParser } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec as spec } from "@/shared/config";
 import { chartIndicators, financialSnapshotSchema } from "@/shared/ui/intelligent-ui-data";
-import { financialStories } from "./financial-stories";
+import { financialShowcases } from "../financial-examples";
 import libraryStories from "./stories.json";
 
 describe("financial chart showcases", () => {
@@ -19,10 +19,9 @@ describe("financial chart showcases", () => {
   });
 
   it("uses valid snapshots and OpenUI programs for every chart combination", () => {
-    expect(financialStories).toHaveLength(8);
+    expect(financialShowcases).toHaveLength(8);
     const expected = [[], ["SMA"], ["RSI"], ["MACD"], ["SMA", "RSI", "MACD"]];
-    financialStories.forEach((story, index) => {
-      const code = story.examples[0].code;
+    financialShowcases.forEach(({ code }, index) => {
       expect(code).toContain("FinancialChartPlot(snapshot)");
       const raw = code.slice("snapshot = ".length, code.indexOf(";\nroot"));
       const snapshot = financialSnapshotSchema.parse(JSON.parse(raw));

@@ -75,9 +75,13 @@ def test_filing_chart_and_requested_table_share_verified_values():
     )
     chart = blocks["과거 같은 기간과 실적 비교"]
     table = blocks["비교 수치"]
-    assert "FinancialSeriesChart(" in chart
-    assert '{"time": "2025-09-30", "value": 5.0}' in chart
+    assert 'Chart("bar"' in chart
+    assert '"date": "2025-09-30", "매출 (백만 USD)": 12.0, "Example Services 매출 (백만 USD)": 5.0' in chart
     assert '["Example Services 매출 (백만 USD)", 5.0, 7.0]' in table
+    payload["rows"][0]["operatingMarginPct"] = None
     summary = dict(filing_report_blocks(payload, None, "공시를 요약해 줘."))
-    assert "영업이익률 (%)" in summary["과거 같은 기간과 실적 비교"]
+    summary_chart = summary["과거 같은 기간과 실적 비교"]
+    assert '"영업이익률 (%)": null' in summary_chart
+    assert '"영업이익률 (%)": 10.0' in summary_chart
+    assert '{"series": ["영업이익률 (%)"], "format": "percent"}' in summary_chart
     assert "비교 수치" not in summary

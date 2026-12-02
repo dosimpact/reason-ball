@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod/v4";
 import { chartSeriesToken, observeCanvasChartColors, type CanvasChartColors, type ResolveChartColor } from "../../chart-colors";
 import { candlestickColors, financialChartTheme, translucentChartColor } from "../chart-theme";
+import { RegularSeriesCharts, usesTradingView } from "../regular-chart";
 import { financialSeriesChartSchema, type FinancialSeries, type FinancialSeriesChartConfig } from "./schema";
 export { financialSeriesChartSchema, type FinancialSeriesChartConfig } from "./schema";
 
@@ -109,14 +110,16 @@ export function FinancialSeriesChartView({ config }: { config: unknown }) {
   const parsed = useMemo(() => financialSeriesChartSchema.safeParse(config), [config]);
   if (!parsed.success) return <p role="alert">Invalid series chart: {parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).slice(0, 5).join("; ")}</p>;
   const value = parsed.data;
+  const hasData = value.series.some(series => series.data.some(point => "value" in point || "open" in point));
   return <section aria-label={value.title ?? "Time series chart"} style={{ minWidth: 0 }}>
     {value.title && <h3>{value.title}</h3>}
-    {!value.series.some(series => series.data.some(point => "value" in point || "open" in point)) ? <p role="status">No series data to display.</p> : <SeriesCanvas config={value} />}
+    {!hasData ? <p role="status">No series data to display.</p> : usesTradingView(value)
+      ? <SeriesCanvas config={value} /> : <RegularSeriesCharts config={value} />}
   </section>;
 }
 
 export const FinancialSeriesChart = defineComponent({
   name: "FinancialSeriesChart", props: z.object({ config: financialSeriesChartSchema }),
-  description: "Generic time-series chart without ticker requirements. Config contains series (candlestick OHLC, line, area, baseline, histogram), ISO dates with whitespace, left/right scales, optional markers and priceLines. Accepts indicator-only series and arbitrary units in titles; never calculates indicators or requests data.",
+  description: "TradingView for complex series with at least 10 distinct dates that have actual values. Use for OHLC, baselines, mixed chart types, independent scales, events or reference lines. Config accepts sorted ISO dates, optional whitespace, markers and priceLines. For short or simple comparisons use Chart; this component renders them with the ordinary Chart engine.",
   component: ({ props }) => <FinancialSeriesChartView config={props.config} />,
 });

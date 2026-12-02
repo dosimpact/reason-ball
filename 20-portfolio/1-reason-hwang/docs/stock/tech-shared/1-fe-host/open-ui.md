@@ -79,13 +79,15 @@ SDK가 타임라인을 답변 본문 위에 배치하며 도구 없는 turn에�
 
 chat 요청은 기존 한 번의 runs.stream에서 configured 모드를 보존하고 values를 보장한다. TA의 values-only 경로에 token streaming을 강제하지 않으며 기존 messages-tuple 경로에는 values를 함께 받는다. JSON graph 실행 계약은 유지한다. 기록 복원은 user별 마지막 답변과 안전한 도구 현황을 복원하고 남은 pending은 중단 상태로 종료한다. 새 대화·graph 전환은 이전 활동을 분리하며 기존 OutputView/Query는 유지한다. 중첩 graph가 상위 완료 시점에만 values를 보내면 완료 이력이 묶여 나타날 수 있다. 별도 subgraph 실시간 전송은 추가하지 않는다.
 
-## OPENUI-CATALOG-CHART-001: TradingView 차트 카탈로그
+## OPENUI-CATALOG-CHART-001: Catalog와 Gallery
 
-`/open-ui/catalog` 금융 탭에는 `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`을 등록한다.
-`FinancialChartPlot` 또는 TradingView로 검색해 캔들·거래량·SMA/RSI/MACD, 가격·거래량 전용, 빈 데이터 예제를 실행하고 코드를 편집·초기화할 수 있다.
-컴포넌트 목록의 `금융 차트 쇼케이스` 그룹에서는 캔들·거래량, SMA(20), RSI(14), MACD(12,26,9) 및 통합 조합을 각각 확인한다. 각 예제는 `FinancialChartPlot`과 공용 블록을 조합한다. 카탈로그 예제는 명시적으로 가상 시세와 표시 확인용 지표 값을 사용하며 모델·서버를 호출하지 않는다. 실제 데이터 조회 계약은 TA-QUERY-001을 따른다.
+`/open-ui/catalog`의 Canvas 탭에서 금융과 리서치 캔버스 항목을 함께 찾는다. `CanvasItem`, `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`은 컴포넌트 항목이다. `FinancialSeriesChart` 한 항목에서 기본 차트 유형 5개와 축·마커·지표 전용 예제를 실행한다. `/open-ui/gallery`는 캔들·거래량, SMA, RSI, MACD, 지표 통합, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류의 쇼케이스 8개를 제공한다. 두 페이지의 예제는 가상 데이터를 사용한다.
 
-`OPENUI-FIN-BLOCKS-001`은 전용 Host에서 Playwright MCP로 카탈로그의 세 항목, 지표 표시 전환과 설정 초안 적용 후 차트 조회를 확인했다. 실제 기술적 분석 그래프로 AAPL 일봉 60개·SMA(20)·RSI(14) 응답을 생성해 차트와 편집기가 브라우저에 표시됐으며 두 확인용 스레드의 삭제 후 404를 확인했다. 이전 DSL을 담은 캔버스 브라우저 회귀 3건, Bruno API E2E의 카탈로그·시작 질문 테스트 10건, Storybook 28건, Host OpenUI 단위 테스트 115건, Python 1,040건이 통과했다. 전용 Host·FastAPI·Chromium과 임시 빌드를 정리했다.
+## OPENUI-CHART-001: 차트 선택과 툴팁
+
+단순 시계열과 10개 미만의 관측값은 일반 SVG `Chart`를 사용한다. TradingView는 공백과 중복을 제외한 관측일 10개 이상의 복잡한 시계열 또는 완료 봉 10개 이상의 기술적 분석에 사용한다. 일반 `Chart`는 선·막대 혼합과 계열별 보조 축을 제공한다. 관측이 빠진 `null` 구간은 비워 둔다. 막대가 하나인 차트도 가리키거나 키보드로 포커스하면 범주·지표·수치를 표시한다. 샌키·히트맵·트리맵은 디자인 시스템의 계열·상승·하락·중립 색상과 표면 토큰을 사용한다. [금융 시계열의 선택 기준](financial-series-chart.md)
+
+`OPENUI-CATALOG-CHART-001`과 `OPENUI-CHART-001`은 전용 Host의 Playwright MCP로 Canvas 탐색, Gallery 앵커와 쇼케이스 8개, 단일 막대의 포인터·키보드 툴팁을 확인했다. 실제 CPNG 10-Q 응답은 두 기간을 SVG 이중 축으로 표시했으며 툴팁에서 2025년 3분기 매출 9,267백만 USD와 영업이익률 1.75%를 확인했다. 이전 SEC 비교 5건의 관측값을 재생했고 Bruno 시작 질문·도구 루프 9건과 Python 1,040건을 통과했다. 검증 스레드 삭제 후 404, 전용 Chrome·Host·FastAPI 및 임시 빌드의 종료를 확인했다.
 
 ## CHAT-HISTORY-001: /chat 대화 기록
 
@@ -196,12 +198,12 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 ## RESEARCH-CANVAS-BLOCKS-001 · 리서치 캔버스 블록 카탈로그
 
-리서치 캔버스 섹션은 시각화와 상호작용을 15개 OpenUI 예제로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색, RSI 계산 기간을 이름 있는 선언으로 렌더링한다. 캔버스에서 편집 경계는 앱이 부여한다. 선·막대 조합은 `FinancialSeriesChart`의 별도 좌우 축을 사용한다. `Chart`는 부호별 누적 막대, 지정 계열의 선 오버레이, 선형 차트 관측 범위에 맞춘 축을 지원한다. `FinancialChartPlot`은 캔들·종가선과 선형·로그 축을 선택할 수 있다. SEC·FRED 연결 렌더러까지 추가해 `/open-ui/gallery`, `/open-ui/catalog`의 리서치 캔버스 탭과 Storybook `OpenUI/Research Canvas`에서 같은 17개 가상 데이터 예제를 공유한다.
+리서치 캔버스는 시각화와 상호작용을 15개 OpenUI 예제로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색, RSI 계산 기간을 이름 있는 선언으로 렌더링한다. 캔버스에서 편집 경계는 앱이 부여한다. 예제의 분기 선·막대 혼합은 일반 `Chart`의 별도 좌우 축을 사용한다. SEC·FRED 연결 화면은 Storybook의 독립 회귀 테스트에서 다룬다.
 
 `Disclosure`는 기본 접힌 상태를 제공한다. `RadarChart`는 공통 최대값으로 정규화된 여러 축을 받는다. `WaterfallChart`는 기준값과 부호가 있는 기여도를 누적하며 같은 프로그램의 `Slider`가 값을 바꾸면 다시 계산한다. 가상 잔여이익 예제는 초기 장부가치 100 USD/주와 자기자본비용 10%를 고정한다. 순이익 전액 배당을 가정하고, 사용자가 정한 ROE 유지 기간의 각 연도에 장부가치 × (ROE − 자기자본비용)을 할인해 기여도를 계산한다. 유지 기간 이후에는 ROE와 자기자본비용을 같게 두므로 추가 잔여이익은 0이다. `SankeyDiagram`은 비순환 흐름을 배치하고 값에 비례하는 굵기로 표시한다. 순환 데이터는 금액 표로 읽을 수 있다. `Heatmap`은 공통 대칭 색상 범위와 결측 칸을 표시한다. `Treemap`은 양수 값의 면적 비율을 유지한다. `SymbolSearch`는 기업명·티커를 검색해 OpenUI 반응형 값을 변경하며 리서치 캔버스 호스트에서 공유 종목·잠금·서버 검색을 전달할 수 있다.
 
 `ResearchCanvasData(kind, result)`는 `research_canvas_sec`, `research_canvas_fred` Query가 반환한 검증된 관측값과 기준일, 근거를 표시한다. 기존 저장 프로그램의 `DeskData`, `desk_sec`, `desk_fred` 호출은 호환 경로로 실행된다.
 
-- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`, `test:openui-sync` 5건과 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 97건을 통과했다. 모든 리서치 캔버스 예제를 실제 배포 schema로 파싱한다.
-- VAL-VIEW-001 `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`의 17개 브라우저 Story와 `Catalog.stories`의 7개가 통과했다. 별도 카탈로그 Story는 리서치 캔버스 탭의 SEC 예제 링크, 새 컴포넌트 명과 렌더링을 확인한다. 접기 전후, ROE 12→13%, 유지 기간 3→4년 조작 시 가상 주당가치 104.9737→107.4606→109.5096 USD, NVIDIA 검색·선택 시 연결 표 갱신, 캔버스 기반 선·막대 렌더링, SEC·FRED 기준일 표시를 확인했다. Vitest가 소유한 Headless Chromium 세션은 테스트 종료 시 닫혔다.
+- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`와 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 121건을 통과했다. 리서치 캔버스 예제를 배포 스키마로 파싱했다.
+- VAL-VIEW-001은 리서치 캔버스 18건, Catalog 6건, Gallery 1건과 색상·툴팁 2건을 Chromium Storybook에서 확인했다. 공통 색상 토큰과 히트맵·트리맵의 텍스트 대비, 좌우 축, 단일 막대 툴팁, 가정 조절 및 SEC·FRED 연결 화면을 검증했다. 전용 Chrome을 종료했다.
 - 애플리케이션 진입점과 연결 데이터의 브라우저 검증은 [리서치 캔버스 검증](../../research-canvas/INDEX.md#검증)에 기록한다.

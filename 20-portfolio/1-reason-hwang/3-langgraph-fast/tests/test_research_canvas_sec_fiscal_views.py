@@ -16,7 +16,7 @@ def segment(end, member, revenue):
     return {"periodEnd": end, "member": member, "segment": member, "value": revenue, "filingUrl": SOURCE}
 
 
-def test_annual_trend_uses_two_price_scales_and_discloses_short_coverage():
+def test_annual_trend_uses_two_axes_and_discloses_short_coverage():
     title, parts = fiscal_view(
         "annual_metrics", "MSFT",
         {"annualFinancials": [annual("2026-06-30", 10e9, 2e9)],
@@ -24,8 +24,9 @@ def test_annual_trend_uses_two_price_scales_and_discloses_short_coverage():
     )
     content = "\n".join(parts)
     assert "MSFT" in title and "1/3개 확인" in content
-    assert '"priceScaleId": "left"' in content and '"priceScaleId": "right"' in content
-    assert '"type": "histogram"' in content and '"type": "line"' in content
+    assert 'Chart("bar",' in content
+    assert '"매출 (십억 USD)": 10.0, "영업이익률 (%)": 20.0' in content
+    assert '["영업이익률 (%)"],false,{"series": ["영업이익률 (%)"], "format": "percent"}' in content
     assert "2026-09-30" not in content
 
 

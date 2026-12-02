@@ -17,7 +17,8 @@ tests {
     {
       question: "예제 데이터로 가상 기업의 실적과 사업 구성을 비교해 줘.",
       titles: ["가상 기업 실적", "가상 분기 실적 추이", "가상 사업부별 매출", "가상 매출의 흐름", "가상 기업 비교"],
-      declarations: ["Disclosure(", "FinancialSeriesChart(", "RadarChart(", "SankeyDiagram(", "Heatmap(", "Treemap(", 'Chart("scatter"'],
+      declarations: ["Disclosure(", 'Chart("bar",sampleTrendRows', 'format:"percent"', "RadarChart(", "SankeyDiagram(", "Heatmap(", "Treemap(", 'Chart("scatter"'],
+      excludes: ["FinancialSeriesChart("],
       inline: true,
     },
     {
@@ -91,6 +92,7 @@ tests {
       const document = saved.data.document;
       expect(document.blocks.filter(block => !block.parentId).map(block => block.title)).to.deep.equal(example.titles);
       for (const declaration of example.declarations) expect(document.program).to.include(declaration);
+      for (const declaration of example.excludes ?? []) expect(document.program).not.to.include(declaration);
       expect(document.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|IndicatorControls)\s*\(/);
       expect(document.program.match(/^root\s*=/gm)).to.have.length(1);
       expect(document.conversation).to.have.length(1);

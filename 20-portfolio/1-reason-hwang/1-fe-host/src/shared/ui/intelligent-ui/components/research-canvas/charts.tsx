@@ -122,17 +122,17 @@ export const Heatmap = defineComponent({
   description: "Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values.",
   component: function HeatmapView({ props: { title, columns, rows, unit } }) {
     const max = Math.max(1e-12, ...rows.flatMap(row => row.values.slice(0, columns.length).map(value => Math.abs(value ?? 0))));
-    return <Figure title={title} plot={rows.length ? <div className="iui-research-canvas-table-wrap"><table>
+    return <Figure title={title} plot={rows.length ? <div className="iui-research-canvas-table-wrap iui-heatmap"><table>
       <thead><tr><th scope="col">구분</th>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}><th scope="row">{row.label}</th>
         {columns.map((_, column) => {
           const value = row.values[column];
-          const strength = value ? Math.round(38 * Math.abs(value) / max) : 10;
+          const strength = value ? Math.round(12 + 32 * Math.abs(value) / max) : 8;
           const token = chartColor(chartDirectionToken(value ?? 0));
           const background = value == null
-            ? "var(--chart-hover)"
+            ? "var(--chart-surface)"
             : `color-mix(in srgb, ${token} ${strength}%, var(--chart-surface))`;
-          return <td key={column} style={{ background }}>
+          return <td key={column} style={{ background }} data-missing={value == null || undefined}>
             {value == null ? <span aria-label="데이터 없음">—</span> : format(value, unit)}
           </td>;
         })}
@@ -167,13 +167,13 @@ export const Treemap = defineComponent({
   component: function TreemapView({ props: { title, items, unit } }) {
     const positive = items.filter(item => item.value > 0).sort((a, b) => b.value - a.value);
     if (!positive.length) return <Figure title={title} />;
-    return <Figure title={title} plot={<svg viewBox="0 0 500 260" role="img" aria-label={title}>
+    return <Figure title={title} plot={<div className="iui-research-canvas-table-wrap iui-treemap"><svg viewBox="0 0 500 260" role="img" aria-label={title}>
       {tiles(positive, { x: 0, y: 0, w: 500, h: 260 }).map(({ x, y, w, h, label, value }, index) => <g key={index}>
-        <rect x={x} y={y} width={w} height={h} fill={seriesColor(index)} fillOpacity={0.28} className="iui-research-canvas-tile"><title>{label} {format(value, unit)}</title></rect>
+        <rect x={x} y={y} width={w} height={h} fill={`color-mix(in srgb, ${seriesColor(index)} 32%, var(--chart-surface))`} className="iui-research-canvas-tile"><title>{label} {format(value, unit)}</title></rect>
         {w > 64 && h > 29 && <text x={x + 7} y={y + 18}>{label.length * 11 > w - 12 ? `${label.slice(0, Math.floor((w - 22) / 11))}…` : label}</text>}
-        {w > 86 && h > 43 && <text x={x + 7} y={y + 34} className="iui-research-canvas-secondary">{format(value, unit)}</text>}
+        {w > 86 && h > 43 && <text x={x + 7} y={y + 34} className="iui-treemap-value">{format(value, unit)}</text>}
       </g>)}
-    </svg>}>
+    </svg></div>}>
       <Values columns={["항목", "값"]} rows={items.map(item => [item.label, format(item.value, unit)])} />
     </Figure>;
   },
@@ -201,20 +201,21 @@ function sankeyLayout(links: Flow[]) {
       const outbound = links.filter(link => link.source === name).reduce((sum, link) => sum + link.value, 0);
       return { name, weight: Math.max(inbound, outbound) };
     }));
-  const width = Math.max(540, columns.length * 125);
+  const labelGutter = 134;
+  const width = Math.max(560, labelGutter * 2 + (columns.length - 1) * 190);
   const height = Math.max(225, Math.max(...columns.map(column => column.length)) * 26);
-  const gap = 16;
+  const gap = 18;
   const scale = Math.min(...columns.map(column =>
     (height - 28 - (column.length - 1) * gap) / column.reduce((sum, node) => sum + node.weight, 0)));
   const nodes = columns.flatMap((column, index) => {
     const stackHeight = column.reduce((sum, node) => sum + node.weight * scale, (column.length - 1) * gap);
     let y = (height - stackHeight) / 2;
-    const x = 76 + index / Math.max(1, columns.length - 1) * (width - 152);
+    const x = labelGutter + index / Math.max(1, columns.length - 1) * (width - labelGutter * 2);
     return column.map(node => {
       const top = y;
       const size = node.weight * scale;
       y += size + gap;
-      return { ...node, x, y: top, size, inY: top, outY: top, color: index, right: index === columns.length - 1 };
+      return { ...node, x, y: top, size, inY: top, outY: top, color: names.indexOf(node.name), right: index === columns.length - 1 };
     });
   });
   const byName = new Map(nodes.map(node => [node.name, node]));
@@ -241,15 +242,17 @@ export const SankeyDiagram = defineComponent({
   component: function SankeyView({ props: { title, links, unit } }) {
     if (!links.length) return <Figure title={title} />;
     const layout = sankeyLayout(links);
-    return <Figure title={title} plot={layout ? <div className="iui-research-canvas-table-wrap"><svg role="img" aria-label={title}
-      viewBox={`0 0 ${layout.width} ${layout.height}`} style={{ minWidth: Math.max(310, layout.width * 0.68) }}>
-      {layout.ribbons.map((link, index) => <path key={index} d={link.path} strokeWidth={link.thickness} stroke={seriesColor(link.color)} strokeOpacity={0.45} fill="none">
+    return <Figure title={title} plot={layout ? <div className="iui-research-canvas-table-wrap iui-sankey"><svg role="img" aria-label={title}
+      viewBox={`0 0 ${layout.width} ${layout.height}`} style={{ minWidth: Math.max(310, layout.width * 0.84) }}>
+      {layout.ribbons.map((link, index) => <path key={index} d={link.path} strokeWidth={link.thickness} stroke={seriesColor(link.color)} strokeOpacity={0.58} fill="none">
         <title>{link.source} → {link.target} {format(link.value, unit)}</title>
       </path>)}
       {layout.nodes.map(node => <g key={node.name}>
-        <rect x={node.x - 5} y={node.y} width={10} height={node.size} rx={2} fill={seriesColor(node.color)} />
+        <rect x={node.x - 5} y={node.y} width={10} height={node.size} rx={2} fill={seriesColor(node.color)}>
+          <title>{node.name} {format(node.weight, unit)}</title>
+        </rect>
         <text x={node.x + (node.right ? 9 : -9)} y={node.y + node.size / 2} textAnchor={node.right ? "start" : "end"} dominantBaseline="middle">
-          {node.name.length > 8 ? `${node.name.slice(0, 7)}…` : node.name}<title>{node.name}</title>
+          {node.name.length > 11 ? `${node.name.slice(0, 10)}…` : node.name}<title>{node.name}</title>
         </text>
       </g>)}
     </svg></div> : <p>순환하는 흐름의 금액은 아래 표에서 확인할 수 있습니다.</p>}>

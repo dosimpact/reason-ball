@@ -34,61 +34,6 @@ export const TradingViewChart: Story = {
   },
 };
 
-export const FinancialShowcases: Story = {
-  beforeEach: () => {
-    const previous = window.location.href;
-    window.history.replaceState(null, "", "#financial-combined");
-    return () => { window.history.replaceState(null, "", previous); };
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: /^financial · 금융 \d+$/ })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(canvas.getByRole("button", { name: /^components / }));
-    await expect(canvas.queryByRole("link", { name: /FinancialChartPlot|FinancialSeriesChart/ })).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: /^financial · 금융 \d+$/ }));
-    const components = within(canvas.getByRole("region", { name: "금융 컴포넌트" }));
-    await expect(components.getAllByRole("link").map(link => link.getAttribute("href")).sort()).toEqual([
-      "#components-financialchartplot", "#components-financialserieschart", "#components-querypanel",
-    ]);
-    const group = canvas.getByRole("region", { name: "금융 차트 쇼케이스" });
-    for (const name of ["캔들 · 거래량", "SMA(20) 오버레이", "RSI(14) 패널", "MACD(12,26,9) 패널", "캔들 · 지표 통합"]) {
-      await expect(within(group).getByRole("link", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })).toBeVisible();
-    }
-    await waitFor(() => expect(canvas.getByTestId("financial-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(1));
-    await expect(canvas.getByText(/화면 확인용 가상 데이터/)).toBeVisible();
-  },
-};
-
-export const FinancialV2Showcases: Story = {
-  beforeEach: () => {
-    const previous = window.location.href;
-    window.history.replaceState(null, "", "#financial-multi-instance");
-    return () => { window.history.replaceState(null, "", previous); };
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole("searchbox", { name: "항목 검색" }), "financial");
-    for (const [id, label] of [
-      ["financial-multi-instance", "SMA(10)"],
-      ["financial-bands-psar", "BBANDS(20)"],
-      ["financial-partial-error", "표시 확인용 계산 오류"],
-    ]) {
-      const link = canvasElement.querySelector<HTMLAnchorElement>(`a[href="#${id}"]`)!;
-      await expect(link).toBeVisible();
-      window.history.replaceState(null, "", `#${id}`);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-      await waitFor(() => expect(canvasElement.querySelector("main")).toHaveAttribute("id", id));
-      await waitFor(() => expect(canvas.getByTestId("financial-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(1));
-      await userEvent.click(canvas.getByText("지표 요약", { selector: "summary" }));
-      await expect(canvas.getByRole("cell", { name: label })).toBeVisible();
-      if (id === "financial-partial-error") {
-        await expect(canvas.getByRole("cell", { name: "준비 구간 / 값 없음" })).toBeVisible();
-      }
-      await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
-    }
-  },
-};
-
 export const FinancialQuerySettings: Story = {
   beforeEach: () => {
     const previous = window.location.href;
@@ -118,23 +63,31 @@ export const FinancialQuerySettings: Story = {
 export const GeneralFinancialTypes: Story = {
   beforeEach: () => {
     const previous = window.location.href;
-    window.history.replaceState(null, "", "#financial-series-line");
+    window.history.replaceState(null, "", "#components-financialserieschart");
     return () => { window.history.replaceState(null, "", previous); };
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const types = within(canvas.getByRole("region", { name: "기본 차트 유형" }));
-    for (const name of ["Candlestick", "Line", "Area", "Baseline", "Histogram"]) {
-      await expect(types.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "FinancialSeriesChart" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /^Canvas \d+$/ })).toHaveAttribute("aria-pressed", "true");
+    const components = within(canvas.getByRole("region", { name: "Canvas 컴포넌트" }));
+    await expect(components.getAllByRole("link").map(link => link.getAttribute("href")).sort()).toEqual([
+      "#components-canvasitem", "#components-financialchartplot", "#components-financialserieschart", "#components-querypanel",
+    ]);
+    const navigation = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
+    await expect(navigation.queryByRole("region", { name: "금융 차트 쇼케이스" })).not.toBeInTheDocument();
+    await expect(navigation.queryByRole("region", { name: "데이터 연결" })).not.toBeInTheDocument();
+    for (const name of ["Candlestick", "Line", "Area", "Baseline", "Histogram", "Two price scales", "Series markers · Price lines", "지표 전용 · 가격 없음"]) {
+      await expect(navigation.queryByRole("link", { name: new RegExp(`^${name} `) })).not.toBeInTheDocument();
+      const example = within(canvas.getByRole("region", { name }));
+      await waitFor(() => expect(example.getByTestId("financial-series-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(0));
     }
-    await expect(canvas.getByRole("region", { name: "축·마커·기준선" })).toBeVisible();
-    for (const id of ["candlestick", "line", "area", "baseline", "histogram", "twoscales", "annotations", "indicatoronly"]) {
-      window.history.replaceState(null, "", `#financial-series-${id}`);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-      await waitFor(() => expect(canvasElement.querySelector("main")).toHaveAttribute("id", `financial-series-${id}`));
-      await waitFor(() => expect(canvas.getByTestId("financial-series-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(0));
-      await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
-    }
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+    window.history.replaceState(null, "", "#components-canvasitem");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await expect(await canvas.findByRole("heading", { name: "CanvasItem" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /^components / }));
+    await expect(navigation.queryByRole("link", { name: /^CanvasItem / })).not.toBeInTheDocument();
   },
 };
 
@@ -156,19 +109,19 @@ export const ResearchCanvas: Story = {
   render: args => <div className="w-full max-w-[390px]"><LibStory {...args} /></div>,
   beforeEach: () => {
     const previous = window.location.href;
-    window.history.replaceState(null, "", "#research-canvas-sec");
+    window.history.replaceState(null, "", "#research-canvas-table");
     return () => { window.history.replaceState(null, "", previous); };
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: /^리서치 캔버스 17$/ })).toHaveAttribute("aria-pressed", "true");
-    const connectors = canvas.getByRole("region", { name: "데이터 연결" });
-    await expect(within(connectors).getByRole("link", { name: /SEC 분기 재무/ })).toHaveAttribute("href", "#research-canvas-sec");
-    await expect(canvas.getByRole("heading", { name: /^SEC 분기 재무$/, level: 2 })).toBeVisible();
-    const editor = canvas.getByRole("textbox", { name: "SEC 분기 재무 SEC 분기 재무 코드" }) as HTMLTextAreaElement;
-    await expect(editor.value).toContain("ResearchCanvasData");
+    await expect(await canvas.findByRole("heading", { name: "표", level: 2 })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /^Canvas \d+$/ })).toHaveAttribute("aria-pressed", "true");
+    const blocks = within(canvas.getByRole("region", { name: "리서치 캔버스 블록" }));
+    await expect(blocks.getByRole("link", { name: /^표 / })).toHaveAttribute("href", "#research-canvas-table");
+    const editor = canvas.getByRole("textbox", { name: "표 표 코드" }) as HTMLTextAreaElement;
+    await expect(editor.value).toContain("Table");
     const preview = canvas.getByRole("group", { name: "렌더링 결과" });
-    await expect(within(preview).getByRole("cell", { name: /^120$/ })).toBeVisible();
+    await expect(within(preview).getByRole("cell", { name: "기업 A" })).toBeVisible();
     await expect(editor.getBoundingClientRect().top).toBeGreaterThan(preview.getBoundingClientRect().bottom);
     await expect(getComputedStyle(preview).backgroundColor).toBe(getComputedStyle(preview.closest(".lib-story")!).backgroundColor);
     await expect(preview.scrollWidth).toBeLessThanOrEqual(preview.clientWidth);

@@ -138,7 +138,7 @@ async def test_fred_us_policy_rate_uses_observed_monthly_effective_rate():
     assert reads == ["FEDFUNDS"]
     program, = [event["program"] for event in events if event["type"] == "patch"]
     assert 'Query("research_canvas_fred"' in program
-    assert "FinancialSeriesChart(" in program
+    assert 'Chart("line",' in program
     answer = next(event["message"] for event in events if event["type"] == "answer")
     assert "2025-04-01 월평균 유효 연방기금금리는 4.33%" in answer
     assert "정책 목표 범위는 별도로 발표" in answer
@@ -206,7 +206,7 @@ async def test_cost_pass_through_compares_real_series_in_matching_months():
     assert len(charts) == len(series_codes)
     for series, program in zip(series_codes, charts, strict=True):
         assert 'Query("research_canvas_fred"' in program and series in program
-        assert "FinancialSeriesChart(" in program
+        assert 'Chart("line",' in program
 
 
 def test_cost_pass_through_discloses_unavailable_source():

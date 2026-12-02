@@ -1428,7 +1428,7 @@ def build_turn_execution(
                         metadata["title"] = fiscal_title
                     content = metric_view
                 elif isinstance(query, FredQuery) and panel.fred_display != "table":
-                    lines.append(f"{display} = {_fred_plot(data_name, query.series)}")
+                    lines.append(f"{display} = {_fred_plot(data_name)}")
                     table = f'ResearchCanvasData("fred",{data_name})'
                     details = [
                         f'{data_name}.unit ? Caption("단위 " + {data_name}.unit) : Caption("")',

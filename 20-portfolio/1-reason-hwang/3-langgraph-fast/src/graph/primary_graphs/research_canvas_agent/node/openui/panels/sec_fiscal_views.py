@@ -194,8 +194,7 @@ def quarterly_revenue_panels(symbol, count, snapshot):
         ["회계 분기", "기간 시작일", "기간 종료일", unit, "공시 유형", "제출일"],
         table_rows, [_source(row) for row in quarters],
     )
-    series = {"id": "revenue", "type": "histogram", "title": unit, "priceScaleId": "left",
-              "data": [{"time": row[2], "value": row[3]} for row in table_rows]}
+    chart_rows = [{"date": row[2], unit: row[3]} for row in table_rows]
     notes = [
         coverage,
         f"{snapshot.get('source') or 'SEC EDGAR'} · 미국 공시의 연결 매출(USD)을 십억 USD로 환산했습니다.",
@@ -207,7 +206,7 @@ def quarterly_revenue_panels(symbol, count, snapshot):
         (f"{symbol} 분기 매출 표", [table]),
         (f"{symbol} 분기 매출 추이", [
             f'Caption({_literal(f"가로축: 분기 종료일 · 세로축: {unit}")})',
-            f'FinancialSeriesChart({_literal({"series": [series]})})',
+            f'Chart("bar",{_literal(chart_rows)},"date",{_literal([unit])})',
         ]),
         (f"{symbol} 분기 매출 · 출처 및 제한", [
             *(f'Text({_literal(note)})' for note in notes),
@@ -304,15 +303,18 @@ def _trend(annual, count):
         summary += ' · 영업이익이 확인되지 않은 해당 연도는 공란으로 표시'
     if not rows:
         return [f'Text({_literal(summary)})']
-    series = [
-        {"id": "revenue", "type": "histogram", "title": "매출 (십억 USD)", "priceScaleId": "left",
-         "color": "#168178", "data": [{"time": period, "value": revenue} for period, revenue, _ in rows]},
-        {"id": "margin", "type": "line", "title": "영업이익률 (%)", "priceScaleId": "right",
-         "color": "#7340ad", "data": [{"time": period, **({"value": margin} if margin is not None else {})}
-                                      for period, _, margin in rows]},
+    revenue_label, margin_label = "매출 (십억 USD)", "영업이익률 (%)"
+    chart_rows = [
+        {"date": period, revenue_label: revenue, margin_label: margin}
+        for period, revenue, margin in rows
     ]
-    table = _table(["회계연도 종료일", "매출 (십억 USD)", "영업이익률 (%)"], rows, [_source(row) for row in annual])
-    return [f'Caption({_literal(summary)})', f'FinancialSeriesChart({_literal({"series": series})})', table]
+    chart = (
+        f'Chart("bar",{_literal(chart_rows)},"date",{_literal([revenue_label, margin_label])},'
+        f'"number","",false,240,{_literal([margin_label])},false,'
+        f'{_literal({"series": [margin_label], "format": "percent"})})'
+    )
+    table = _table(["회계연도 종료일", revenue_label, margin_label], rows, [_source(row) for row in annual])
+    return [f'Caption({_literal(summary)})', chart, table]
 
 
 def _growth(annual):

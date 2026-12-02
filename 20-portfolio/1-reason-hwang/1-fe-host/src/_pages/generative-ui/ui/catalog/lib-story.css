@@ -217,6 +217,12 @@
   font-weight: 600;
 }
 
+.story-example-header p {
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
 .story-example-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

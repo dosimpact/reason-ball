@@ -407,7 +407,7 @@ async def test_overview_updates_complete_root_and_links_verified_sec_evidence(ti
         assert set(changed) <= set(reachable_statements(merged, "root"))
     assert "profile" in merged["root"]
     assert profile in merged["profile"] and "https://www.sec.gov/" in merged["profile"]
-    assert "FinancialSeriesChart(" in merged["trend"]
+    assert 'Chart("bar",annualChartRows' in merged["trend"]
     assert "sec.annualFinancials" in merged["annual"]
     assert "sec.annualSegments" in merged["segmentRows"]
 
@@ -726,6 +726,9 @@ async def test_explicit_market_chart_preserves_symbol_window_and_indicator(
         assert "count:$period" in patches[1]
         if indicator == "ATR":
             assert "가격 변동폭" in patches[1]
+            assert 'Chart("line",' in patches[1]
+        else:
+            assert "FinancialSeriesChart(" in patches[1]
 
 
 @pytest.mark.asyncio
@@ -763,7 +766,7 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
         event["program"] for event in events if event["type"] == "patch"
     ]
     assert 'Query("research_canvas_fred",{series:"FEDFUNDS"}' in trend
-    assert "FinancialSeriesChart" in trend and ".rows[rowIndex].value" in trend
+    assert 'Chart("line",' in trend and '.rows,"date",["value"]' in trend
     assert 'Disclosure("관측값 표"' in trend
     assert 'Disclosure("관측값 표"' not in unemployment
     assert "4.75" not in trend
@@ -810,9 +813,9 @@ async def test_quarterly_revenue_uses_the_same_sec_facts_in_three_cards():
     assert 'Table(["회계 분기", "기간 시작일", "기간 종료일", "매출 (십억 USD)"' in table
     assert '"FY2026 Q2","2025-01-01","2025-03-31",25.5' in table
     assert '"미확인","2025-04-01","2025-06-30",26.7' in table
-    assert "FinancialSeriesChart" in chart
-    assert '"time": "2025-03-31", "value": 25.5' in chart
-    assert '"time": "2025-06-30", "value": 26.7' in chart
+    assert 'Chart("bar",' in chart
+    assert '"date": "2025-03-31", "매출 (십억 USD)": 25.5' in chart
+    assert '"date": "2025-06-30", "매출 (십억 USD)": 26.7' in chart
     assert "999" not in table + chart and "888" not in table + chart
     assert "4개 분기 중 SEC 공시에서 2개 분기 확인" in source
     assert "가장 최근 표시 분기의 SEC 공시" in source

@@ -54,16 +54,16 @@ The `Installation/Registry smoke check` covers registry installation.
 
 ## OPENUI-FIN-STORY-002: Lib Story 금융 v2 예제
 
-앱 내부 `/open-ui/catalog`의 OpenUI Lib Story와 개발용 Storybook은 별도 목록이다. `financial · 금융` 탭의 금융 컴포넌트는 `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`이다. `#components-financialchartplot`에서 캔들·거래량·지표 조합, 빈 데이터 안내와 코드 편집을 확인한다. 쇼케이스는 SMA·RSI·MACD 조합, 복수 SMA 설정, BBANDS·PSAR, 준비 구간·부분 오류 예제를 제공한다. v2 쇼케이스는 `Disclosure`와 `Table`로 지표 상태를, `Caption`으로 출처를 표시한다. 쇼케이스 hash 링크는 해당 금융 탭을 열며 검색에는 이름·설명·signature·ID가 포함된다.
+앱 내부 `/open-ui/catalog`의 Canvas 탭에서 `CanvasItem`, `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`의 문법과 코드 예제를 확인한다. `/open-ui/gallery`에는 캔들·거래량, SMA·RSI·MACD, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류를 포함한 금융 쇼케이스 8개가 있다. 각 쇼케이스 hash가 Gallery의 해당 예제로 이동한다. v2 예제는 `Disclosure`와 `Table`로 지표 상태를, `Caption`으로 출처를 표시한다.
 
 모든 시세·지표 수치는 표시 검증용 가상 값이다. `#components-querypanel`의 조회 조건은 SMA만 포함한 축소 카탈로그를 사용한다. 지표 추가·복제·제거·기간 편집은 미리보기의 초안을 수정하며 적용 시 로컬 도구가 조회 횟수를 갱신한다. 실제 20개 지표 catalog 및 Query 계약은 [OpenUI 설계](open-ui.md#ta-indicators-002-20개-지표와-다중-인스턴스)를 따른다.
 
-`pnpm -C 1-fe-host exec vitest run --project storybook Catalog.stories`로 카탈로그 8개 시나리오가 통과했다. 금융 컴포넌트 탐색, 차트 렌더링과 빈 상태, 코드 적용·초기화, 부분 오류에서 가격 유지와 지표 상태 표시, 조회 조건의 초안·적용 및 조회 횟수, 범용 금융 시리즈를 검증했다. 실행이 생성한 Chromium과 Vitest 서버의 종료를 확인했다.
+`pnpm -C 1-fe-host exec vitest run --project storybook Catalog.stories Gallery.stories ResearchCanvas.stories`에서 카탈로그 6건, Gallery 1건, 리서치 캔버스 18건을 통과했다. 탐색, 차트 렌더링, 코드 적용·초기화, 부분 오류, 조회 조건 편집을 검증했으며 Chrome과 검증 서버를 정리했다.
 
 ## OPENUI-FIN-SERIES-001: 일반 시리즈 차트
 
-[일반 금융 시리즈 차트](financial-series-chart.md)는 기존 snapshot 중심 UI와 함께 사용하는 구성형 컴포넌트다. `OpenUI/FinancialSeriesChart`에서 5개 기본 유형, 좌우 축, 마커·가격선, 가격 없는 지표, 오류·빈 상태·테마를 실행한다. 앱 Lib Story 금융 탭도 기본 차트 유형 / 축·마커·기준선 / 시리즈 조합으로 나누며 범용 컴포넌트 항목과 예제를 제공한다.
+[일반 금융 시리즈 차트](financial-series-chart.md)는 복잡한 10개 이상 관측 시계열을 구성하는 컴포넌트다. `OpenUI/FinancialSeriesChart`는 5종 유형과 독립 축, 마커·가격선, 누락·오류·테마, 일반 차트 전환을 검증한다. 앱 Lib Story에서는 Canvas 탭의 `FinancialSeriesChart` 항목에 모든 유형을 모았다.
 
 ## 리서치 캔버스 블록
 
-`OpenUI/Research Canvas`의 17개 Story는 Gallery와 Library Explorer의 리서치 캔버스 코드 예제를 공유한다. 데이터는 화면 확인용 가상 값이다. `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`로 공개 블록의 렌더링과 근거 펼치기, 가정 변경, 종목 검색·선택을 실행한다. [리서치 캔버스 블록 카탈로그](open-ui.md#research-canvas-blocks-001--리서치-캔버스-블록-카탈로그)
+`OpenUI/Research Canvas` Storybook은 앱의 Canvas 예제 및 SEC·FRED 데이터 연결의 독립 회귀를 검증한다. 데이터는 화면 확인용 가상 값이다. `pnpm -C 1-fe-host exec vitest run --project storybook ResearchCanvas.stories`로 렌더링과 근거 펼치기, 가정 변경, 종목 검색·선택을 실행한다. [리서치 캔버스 블록 카탈로그](open-ui.md#research-canvas-blocks-001--리서치-캔버스-블록-카탈로그)

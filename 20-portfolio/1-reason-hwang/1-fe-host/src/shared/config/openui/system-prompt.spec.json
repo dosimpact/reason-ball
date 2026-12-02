@@ -158,16 +158,16 @@
       "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
     },
     "Chart": {
-      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number, lineSeries?: string[], focusAxis?: boolean)",
-      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values."
+      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number | any>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number, lineSeries?: string[], focusAxis?: boolean, secondaryAxis?: {series: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string})",
+      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values. For bar, line and area charts, secondaryAxis can assign selected series to the right scale and format. Use null for missing values."
     },
     "FinancialSeriesChart": {
       "signature": "FinancialSeriesChart(config: {title?: string, height?: number, series: {id: string, title?: string, type: \"candlestick\" | \"line\" | \"area\" | \"baseline\" | \"histogram\", priceScaleId?: \"left\" | \"right\", color?: string, baseValue?: number, data: ({time: string, open: number, high: number, low: number, close: number} | {time: string, value: number} | {time: string})[], markers?: {time: string, position: \"aboveBar\" | \"belowBar\" | \"inBar\", shape: \"circle\" | \"square\" | \"arrowUp\" | \"arrowDown\", color: string, text?: string}[], priceLines?: {price: number, color: string, title?: string, lineStyle?: \"solid\" | \"dashed\" | \"dotted\"}[]}[]})",
-      "description": "Generic time-series chart without ticker requirements. Config contains series (candlestick OHLC, line, area, baseline, histogram), ISO dates with whitespace, left/right scales, optional markers and priceLines. Accepts indicator-only series and arbitrary units in titles; never calculates indicators or requests data."
+      "description": "TradingView for complex series with at least 10 distinct dates that have actual values. Use for OHLC, baselines, mixed chart types, independent scales, events or reference lines. Config accepts sorted ISO dates, optional whitespace, markers and priceLines. For short or simple comparisons use Chart; this component renders them with the ordinary Chart engine."
     },
     "FinancialChartPlot": {
       "signature": "FinancialChartPlot(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: \"price\" | \"oscillator\", status: \"success\" | \"error\", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, visibilityKey?: string, style?: \"line\" | \"candle\", scale?: \"linear\" | \"log\")",
-      "description": "Verified price and volume plot with server-computed indicator overlays and up to four oscillator panes. No metadata or indicator summary. Never invent series values."
+      "description": "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators."
     },
     "QueryPanel": {
       "signature": "QueryPanel(children: Node[], refreshAction: ActionExpression, controls?: Node[], instanceValue?: $binding<string>, indicatorCatalog?: {schemaVersion: 2, catalogVersion: string, maxInstances: number, maxVisiblePanels: number, defaultInstances: {name: string, parameters?: Record<string, number>, showSignal?: boolean}[], indicators: {name: string, label: string, defaults: Record<string, number>, parameters: Record<string, {default: number, min: number, max: number, type: \"integer\" | \"number\"}>, supportsSignal: boolean, panel: \"price\" | \"oscillator\", series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string}[]}[]})",
@@ -290,8 +290,7 @@
         "Carousel",
         "Popover",
         "Divider",
-        "Spacer",
-        "CanvasItem"
+        "Spacer"
       ],
       "notes": [
         "- gap and padding count 4px steps. Length is px or a CSS length like \"50%\". Radius is \"sm\", \"md\", \"lg\", \"xl\", \"full\" or px.",
@@ -345,24 +344,21 @@
         "Icon",
         "Table",
         "Chart",
-        "FinancialSeriesChart",
-        "FinancialChartPlot",
-        "QueryPanel",
         "Map",
         "MapMarker",
         "YouTube"
       ],
       "notes": [
-        "- FinancialSeriesChart(config) renders supplied time series without a market-data request: series[].type is candlestick, line, area, baseline or histogram. Candlestick needs OHLC; other types only need time/value and can show indicators without price bars. Compose multiple series; priceScaleId left/right gives independent scales, not a sixth series type. Attach markers and priceLines to each series. Use actual supplied values, units, events and thresholds; never invent market data or buy/sell signals. Use FinancialChartPlot for trusted technical-analysis snapshots.",
-        "- FinancialChartPlot consumes one trusted snapshot. Fetch it with data = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, indicators: \"SMA,RSI,MACD\"}, {bars: [], status: \"loading\"}). The Host runs this allowlisted read tool without an LLM round trip.",
-        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each CanvasItem.",
-        "- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.",
-        "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot."
+        "- Use Chart for ordinary comparisons and trends, including single-metric bars and short mixed charts. On a bar chart, configure lineSeries for overlays and secondaryAxis if the series use different units. Null marks a missing value."
       ]
     },
     {
-      "name": "Research Canvas",
+      "name": "Canvas",
       "components": [
+        "CanvasItem",
+        "FinancialSeriesChart",
+        "FinancialChartPlot",
+        "QueryPanel",
         "Disclosure",
         "RadarChart",
         "WaterfallChart",
@@ -374,6 +370,11 @@
         "ResearchCanvasRsi"
       ],
       "notes": [
+        "- Use FinancialSeriesChart only for complex series with at least 10 distinct dates with verified values. OHLC, mixed chart types, different axes, baselines, markers or reference lines qualify as complex. Use Chart for simple trends or fewer than 10 observed dates. Whitespace, duplicated dates across series and invented values do not increase the count.",
+        "- FinancialChartPlot draws a verified technical analysis snapshot with price, volume and indicator panes. Fetch it with data = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, indicators: \"SMA,RSI,MACD\"}, {bars: [], status: \"loading\"}). The Host uses ordinary charts if fewer than 10 completed bars are available.",
+        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each CanvasItem.",
+        "- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.",
+        "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.",
         "- Use ResearchCanvasData(\"sec\", result) or ResearchCanvasData(\"fred\", result) with verified connector observations from Query(\"research_canvas_sec\", ...) or Query(\"research_canvas_fred\", ...). Preserve source, as-of date and units.",
         "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
         "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
@@ -2192,6 +2193,9 @@
                   },
                   {
                     "type": "number"
+                  },
+                  {
+                    "type": "null"
                   }
                 ]
               }
@@ -2231,6 +2235,32 @@
           },
           "focusAxis": {
             "type": "boolean"
+          },
+          "secondaryAxis": {
+            "type": "object",
+            "properties": {
+              "series": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "number",
+                  "currency",
+                  "percent"
+                ]
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "series"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -2238,7 +2268,7 @@
           "data"
         ],
         "additionalProperties": false,
-        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values."
+        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values. For bar, line and area charts, secondaryAxis can assign selected series to the right scale and format. Use null for missing values."
       },
       "FinancialSeriesChart": {
         "type": "object",
@@ -2447,7 +2477,7 @@
           "config"
         ],
         "additionalProperties": false,
-        "description": "Generic time-series chart without ticker requirements. Config contains series (candlestick OHLC, line, area, baseline, histogram), ISO dates with whitespace, left/right scales, optional markers and priceLines. Accepts indicator-only series and arbitrary units in titles; never calculates indicators or requests data."
+        "description": "TradingView for complex series with at least 10 distinct dates that have actual values. Use for OHLC, baselines, mixed chart types, independent scales, events or reference lines. Config accepts sorted ISO dates, optional whitespace, markers and priceLines. For short or simple comparisons use Chart; this component renders them with the ordinary Chart engine."
       },
       "FinancialChartPlot": {
         "type": "object",
@@ -2945,7 +2975,7 @@
           "snapshot"
         ],
         "additionalProperties": false,
-        "description": "Verified price and volume plot with server-computed indicator overlays and up to four oscillator panes. No metadata or indicator summary. Never invent series values."
+        "description": "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators."
       },
       "QueryPanel": {
         "type": "object",

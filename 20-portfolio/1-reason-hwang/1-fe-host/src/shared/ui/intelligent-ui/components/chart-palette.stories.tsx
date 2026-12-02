@@ -1,20 +1,23 @@
 import { Renderer } from "@openuidev/react-lang";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { library } from "../library";
 import { FinancialChartPlotView } from "./financial/financial-chart-plot";
 import { FinancialSeriesChartView } from "./financial/series-chart/financial-series-chart";
 import { financialSeriesFixtures } from "./financial/series-chart/fixtures";
 
-const charts = `root = Col([chart, waterfall])
+const charts = `root = Col([chart, waterfall, heatmap, treemap, sankey])
 chart = Chart("bar", [{date:"A", a:1, b:2, c:3, d:4, e:5, f:6, g:7, h:8}], "date")
-waterfall = WaterfallChart("Directional values", 10, [{label:"Gain",value:5},{label:"Loss",value:-2}])`;
+waterfall = WaterfallChart("Directional values", 10, [{label:"Gain",value:5},{label:"Loss",value:-2}])
+heatmap = Heatmap("Period changes", ["Gain", "Loss", "Unchanged", "Missing"], [{label:"Q1",values:[5,-5,0,null]}], "%")
+treemap = Treemap("Portfolio weights", [{label:"Growth",value:52},{label:"Value",value:48}], "%")
+sankey = SankeyDiagram("Asset flows", [{source:"Source A",target:"Target A",value:10},{source:"Source B",target:"Target A",value:5}], "USD")`;
 
-const bars = [
-  { time: "2026-01-01", open: 10, close: 12, low: 9, high: 13, volume: 200 },
-  { time: "2026-01-02", open: 13, close: 10, low: 9, high: 14, volume: 150 },
-  { time: "2026-01-03", open: 11, close: 11, low: 10, high: 12, volume: 175 },
-];
+const bars = Array.from({ length: 12 }, (_, index) => {
+  const time = `2026-01-${String(index + 1).padStart(2, "0")}`;
+  const open = 12 + index;
+  return { time, open, close: open + (index === 2 ? 0 : index % 2 ? -1 : 1), low: open - 2, high: open + 2, volume: 200 - index * 4 };
+});
 
 const meta = {
   title: "OpenUI/ChartPalette",
@@ -25,6 +28,7 @@ const meta = {
         ...financialSeriesFixtures.line.series[0],
         type: "histogram",
         color: "#9333ea",
+        markers: [{ time: "2026-11-06", position: "aboveBar", shape: "circle", color: "chart-3", text: "Review" }],
         priceLines: [{ price: 45, color: "invalid color", title: "Reference" }],
       }],
     }} />
@@ -78,8 +82,9 @@ export const ThemedSeries: StoryObj<typeof meta> = {
     const fill = (element: Element) => channels(getComputedStyle(element).fill);
     const initialSeries = token("1");
     try {
-      for (const theme of ["light", "dark"]) {
-        wrapper.dataset.theme = theme;
+      for (const theme of ["normal", "light", "dark"]) {
+        if (theme === "normal") delete wrapper.dataset.theme;
+        else wrapper.dataset.theme = theme;
         await waitFor(() => expect(canvas.getByRole("img", { name: /^bar chart/ }).querySelectorAll("rect")).toHaveLength(8));
         const series = [...canvas.getByRole("img", { name: /^bar chart/ }).querySelectorAll("rect")].map(fill);
         await expect(new Set(series.map(color => color.join(","))).size).toBe(8);
@@ -91,13 +96,40 @@ export const ThemedSeries: StoryObj<typeof meta> = {
         const waterfall = canvas.getByRole("img", { name: "Directional values" });
         await expect([...waterfall.querySelectorAll("rect")].map(fill)).toEqual(["1", "up", "down", "1"].map(name => channels(token(name))));
         await expect(contrast(token("axis"), token("surface"))).toBeGreaterThanOrEqual(4.5);
+
+        const heatmap = within(canvas.getByRole("figure", { name: "Period changes" }));
+        const cells = heatmap.getAllByRole("cell");
+        const backgrounds = cells.map(cell => getComputedStyle(cell).backgroundColor);
+        await expect(backgrounds.map(channels)).toEqual([
+          `color-mix(in srgb, ${token("up")} 44%, ${token("surface")})`,
+          `color-mix(in srgb, ${token("down")} 44%, ${token("surface")})`,
+          `color-mix(in srgb, ${token("neutral")} 8%, ${token("surface")})`,
+          token("surface"),
+        ].map(channels));
+        for (const [index, cell] of cells.entries()) {
+          await expect(contrast(getComputedStyle(cell).color, backgrounds[index])).toBeGreaterThanOrEqual(4.5);
+        }
+
+        const treemap = canvas.getByRole("img", { name: "Portfolio weights" });
+        const tiles = [...treemap.querySelectorAll("rect")];
+        for (const [index, tile] of tiles.entries()) {
+          const color = getComputedStyle(tile).fill;
+          await expect(channels(color)).toEqual(channels(`color-mix(in srgb, ${token(String(index + 1))} 32%, ${token("surface")})`));
+          for (const label of tile.parentElement!.querySelectorAll("text")) {
+            await expect(contrast(getComputedStyle(label).fill, color)).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+
+        const sankey = canvas.getByRole("img", { name: "Asset flows" });
+        await expect([...sankey.querySelectorAll("rect")].map(fill)).toEqual(["1", "3", "2"].map(name => channels(token(name))));
+        await expect([...sankey.querySelectorAll("path")].map(path => channels(getComputedStyle(path).stroke))).toEqual(["1", "3"].map(name => channels(token(name))));
         await waitFor(() => {
-          expect(canvasContains(financial, token("surface"))).toBe(true);
-          expect(canvasContains(financial, token("3"))).toBe(true);
-          expect(canvasContains(financial, token("neutral"))).toBe(true);
-          expect(canvasContains(price, token("up"))).toBe(true);
-          expect(canvasContains(price, token("down"))).toBe(true);
-          expect(canvasContains(price, token("neutral"))).toBe(true);
+          expect(canvasContains(financial, token("surface")), "financial surface").toBe(true);
+          expect(canvasContains(financial, token("3")), "financial histogram").toBe(true);
+          expect(canvasContains(financial, token("neutral")), "financial price line").toBe(true);
+          expect(canvasContains(price, token("up")), "price up candle").toBe(true);
+          expect(canvasContains(price, token("down")), "price down candle").toBe(true);
+          expect(canvasContains(price, token("neutral")), "price neutral candle").toBe(true);
         });
         await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
       }
@@ -105,5 +137,53 @@ export const ThemedSeries: StoryObj<typeof meta> = {
     } finally {
       wrapper.dataset.theme = "light";
     }
+  },
+};
+
+
+const tooltips = `root = Col([bar, mixed, gaps])
+bar = Chart("bar", [{period:"Q1", Revenue:1200000}], "period", ["Revenue"], "currency", "USD")
+mixed = Chart("bar", [{period:"2025", Revenue:500000000, Margin:20}, {period:"2026", Revenue:700000000, Margin:36}], "period", ["Revenue", "Margin"], "currency", "USD", false, 240, ["Margin"], false, {series:["Margin"], format:"percent"})
+gaps = Chart("line", [{period:"1", Rate:10}, {period:"2", Rate:null}, {period:"3", Rate:12}], "period", ["Rate"])`;
+
+export const CartesianTooltips: StoryObj<typeof meta> = {
+  render: () => <><button>Start chart navigation</button><Renderer library={library} response={tooltips} /></>,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole("img", { name: "bar chart of Revenue by period" })).toBeVisible());
+    const bar = canvas.getByRole("img", { name: "bar chart of Revenue by period" });
+    const bounds = bar.querySelector("rect")!.getBoundingClientRect();
+    const point = { clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 };
+    await fireEvent.pointerMove(bar, point);
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent(/Q1.*Revenue.*\$1\.2M/);
+    await fireEvent.pointerMove(bar, { ...point, clientX: bar.getBoundingClientRect().left + 1 });
+    await waitFor(() => expect(canvas.queryByRole("tooltip"), "pointer moves into axis gutter").not.toBeInTheDocument());
+    await fireEvent.pointerDown(bar, { ...point, pointerType: "touch" });
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent("$1.2M");
+    await fireEvent.pointerCancel(bar);
+    await waitFor(() => expect(canvas.queryByRole("tooltip"), "touch cancels").not.toBeInTheDocument());
+
+    canvas.getByRole("button", { name: "Start chart navigation" }).focus();
+    await userEvent.tab();
+    await expect(bar).toHaveFocus();
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent("$1.2M");
+    await userEvent.tab();
+    const mixed = canvas.getByRole("img", { name: "bar chart of Revenue, Margin by period" });
+    await expect(mixed).toHaveFocus();
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent(/2025.*\$500M.*20%/);
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent(/2026.*\$700M.*36%/);
+    const margin = mixed.getElementsByTagName("circle")[1];
+    const revenue = [...mixed.getElementsByTagName("rect")].at(-1)!;
+    await expect(Number(margin.getAttribute("cy"))).toBeLessThan(50);
+    await expect(Number(revenue.getAttribute("height"))).toBeGreaterThan(160);
+    await expect([...mixed.querySelectorAll(".iui-chart-tick")].some(tick => tick.textContent === "40%")).toBe(true);
+    await userEvent.tab();
+    const gaps = canvas.getByRole("img", { name: "line chart of Rate by period" });
+    await expect(gaps).toHaveFocus();
+    await expect(gaps.querySelectorAll("circle")).toHaveLength(2);
+    await expect(gaps.querySelectorAll("path")).toHaveLength(0);
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent(/2.*Rate.*—/);
   },
 };

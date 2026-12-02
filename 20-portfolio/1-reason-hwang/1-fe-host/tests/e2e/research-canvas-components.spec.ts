@@ -7,7 +7,7 @@ import { researchCanvasExamples } from "../../src/shared/ui/intelligent-ui/resea
 
 const samples = [
   ["text-card", "실적 검토"], ["markdown", "분석 메모"], ["disclosure", "예시 발췌"],
-  ["stat", "+8.4%"], ["table", "기업 A"], ["line-bar", "canvas"],
+  ["stat", "+8.4%"], ["table", "기업 A"], ["line-bar", "svg[aria-label^=bar] path"],
   ["pie", "svg[aria-label^=pie] path"], ["radar", "svg polygon"],
   ["waterfall", "output"], ["sankey", "svg path"], ["heatmap", "table tbody td"],
   ["treemap", "svg rect"], ["scatter", "svg circle"],

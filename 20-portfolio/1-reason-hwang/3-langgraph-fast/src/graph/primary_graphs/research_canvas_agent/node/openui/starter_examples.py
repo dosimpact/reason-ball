@@ -35,10 +35,8 @@ def _sample_financials() -> StarterExample:
             '''),
             ExamplePanel("sampleTrends", "가상 분기 실적 추이", '''
                 sampleTrends = Card([Title("가상 분기 실적 추이"),Caption("2025년 1~3분기 · 가람"),sampleMixedChart])
-                sampleMixedChart = FinancialSeriesChart({title:"매출과 영업이익률",series:[
-                  {id:"revenue",type:"histogram",title:"매출 (백만 USD)",priceScaleId:"left",color:"chart-1",data:[{time:"2025-03-31",value:72},{time:"2025-06-30",value:88},{time:"2025-09-30",value:100}]},
-                  {id:"margin",type:"line",title:"영업이익률 (%)",priceScaleId:"right",color:"chart-2",data:[{time:"2025-03-31",value:21},{time:"2025-06-30",value:24},{time:"2025-09-30",value:28}]}
-                ]})
+                sampleTrendRows = [{date:"2025-03-31","매출 (백만 USD)":72,"영업이익률 (%)":21},{date:"2025-06-30","매출 (백만 USD)":88,"영업이익률 (%)":24},{date:"2025-09-30","매출 (백만 USD)":100,"영업이익률 (%)":28}]
+                sampleMixedChart = Chart("bar",sampleTrendRows,"date",["매출 (백만 USD)","영업이익률 (%)"],"number","",false,240,["영업이익률 (%)"],false,{series:["영업이익률 (%)"],format:"percent"})
             '''),
             ExamplePanel("sampleBusiness", "가상 사업부별 매출", '''
                 $sampleShareChart = "pie"

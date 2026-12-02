@@ -2,7 +2,7 @@
   {
     "id": "components-canvasitem",
     "name": "CanvasItem",
-    "category": "components",
+    "category": "canvas",
     "signature": "CanvasItem(id: string, title: string, children: Node[])",
     "description": "채팅 안의 결과를 선택적으로 Canvas에 추가할 수 있는 래퍼입니다.",
     "note": "카탈로그에서는 Canvas 연결이 없어 추가 버튼이 숨겨집니다. 채팅 Canvas에서만 추가 동작이 활성화됩니다.",
@@ -734,7 +734,7 @@
   {
     "id": "components-financialchartplot",
     "name": "FinancialChartPlot",
-    "category": "financial",
+    "category": "canvas",
     "signature": "FinancialChartPlot(snapshot: {bars: OHLCV[], symbol?: string, interval?: string, currency?: string, indicators?: string[], ...})",
     "description": "TradingView Lightweight Charts 기반 금융 차트. 캔들·거래량과 SMA 오버레이, RSI·MACD 패널을 같은 시간 축으로 표시합니다.",
     "note": "서버·모델 호출 없이 가상 스냅샷을 렌더링합니다. 지표 값은 화면 동작 확인용이며 실제 계산 결과가 아닙니다. 드래그·휠로 이동/확대하고, OpenUI 코드를 편집·적용·초기화해 보세요. 실제 앱에서는 technical_analysis_chart Query의 검증된 응답을 사용합니다.",
