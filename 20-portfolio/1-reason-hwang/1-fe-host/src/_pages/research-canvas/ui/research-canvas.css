@@ -286,5 +286,4 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-activity-item-status[data-status="error"] { color: var(--destructive); }
 
 .research-canvas-reasoning-summary { min-width: 0; }
-.research-canvas-reasoning-summary summary { cursor: pointer; }
-.research-canvas-reasoning-summary > div { margin: 4px 0 0 7px; padding: 4px 10px; border-inline-start: 1px solid var(--border); }
+.research-canvas-reasoning-summary-text { margin-block-start: 4px; white-space: pre-wrap; }

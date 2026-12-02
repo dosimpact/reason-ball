@@ -30,7 +30,7 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 실행 활동에서 할 일 항목과 완료 개수에는 체크리스트 아이콘을, 도구 호출 항목에는 렌치 아이콘을 표시한다. 실행 중 목록을 접었을 때 최신 활동이 도구 호출이면 요약에도 렌치 아이콘을 표시한다.
 
-**RC-REASONING-001 · 수정사항 33.** 모델 제공자가 요약을 보내면 **실행 활동**의 실행 단계 목록에 뇌 아이콘이 있는 **추론 요약** 항목이 생긴다. 상태, 도구 호출, 추론 요약은 같은 LangGraph 커스텀 이벤트 기록기를 거치며 첫 이벤트가 전달된 순서대로 쌓인다. SSE `reasoning_summary`의 `id`는 한 턴 내 모델 호출을 구분한다. 같은 호출의 후속 요약은 기존 항목을 갱신한다. 성공한 턴은 `activities`를 저장해 새로고침 후 복원한다. 기존 턴의 `reasoningSummary`는 복원 시 실행 단계 끝에 표시한다. 모델에 전달하는 다음 질문의 대화 기록에는 이전 요약을 포함하지 않는다. 요약을 받지 못한 호출의 항목은 생기지 않는다.
+**RC-REASONING-001 · 수정사항 33.** 모델 제공자가 요약을 보내면 **실행 활동**의 실행 단계 목록에 뇌 아이콘이 있는 **추론 요약** 항목이 생긴다. 실행 활동을 펼치면 모든 추론 요약의 본문이 바로 보인다. 본문은 제공된 줄바꿈을 유지하는 일반 텍스트다. 상태, 도구 호출, 추론 요약은 같은 LangGraph 커스텀 이벤트 기록기를 거치며 첫 이벤트가 전달된 순서대로 쌓인다. SSE `reasoning_summary`의 `id`는 한 턴 내 모델 호출을 구분한다. 같은 호출의 후속 요약은 기존 항목을 갱신한다. 성공한 턴은 `activities`를 저장해 새로고침 후 복원한다. 기존 턴의 `reasoningSummary`는 복원 시 실행 단계 끝에 표시한다. 모델에 전달하는 다음 질문의 대화 기록에는 이전 요약을 포함하지 않는다. 요약을 받지 못한 호출의 항목은 생기지 않는다.
 
 OpenAI Responses에 `reasoning.summary=auto`를 요청한다. OAuth 프록시의 GPT-6 계열 캔버스 요청에는 `effort=medium`을 사용한다. 요약의 `summary_text`만 전달하고 완료 응답의 요약으로 스트리밍 조각을 확정한다. 공급자가 요약 옵션을 명시적으로 거절하면 옵션을 빼고 한 번 재시도한다. [OpenAI의 추론 요약](https://developers.openai.com/ko-KR/api/docs/guides/reasoning?api-mode=responses#reasoning-summaries)
 
@@ -126,7 +126,7 @@ Content-Type: application/json
 
 [런북의 개발 투자 수익률](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용의 비용 구조와 도입 판단 기준을 정리한 설명 자료다. 예시의 순편익·회수 기간·수익률·승인 건수를 다시 계산하고, 공개 런북의 Chromium 1440·390·320px에서 직접 링크와 경영진 탭 전환, 표의 가로 넘침을 확인했다. 검증 브라우저는 종료했다.
 
-`RC-REASONING-001`은 실행 활동 순서와 복원을 검증했다. Python 회귀 61건, Host 단위 테스트 2건, Chromium의 `research-canvas.spec.ts` 7건, Storybook `ResearchCanvasActivity.stories` 2건이 통과했다. `VAL-API-001`의 [Bruno 39 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/39-research-canvas-reasoning-summary) 4건은 스트리밍 갱신, 완료 이벤트 요약, 요약 없는 턴, 도구 앞뒤 요약 순서를 실제 FastAPI에서 확인했다. `VAL-BROWSER-001`의 Playwright MCP는 격리된 Host와 FastAPI에 Responses 픽스처를 연결해 실행 중 갱신, 요약 → 도구 → 요약의 저장·복원, 키보드 조작, 모바일 390px, 기존 턴 복원을 확인했다. 화면 증거는 로컬 `.playwright-mcp/research-canvas-reasoning-activity.png`에 저장했다. 검증 스레드, 소유 Chrome 탭, Chromium 러너와 전용 서버를 정리했고 33064·33065 포트 해제를 확인했다.
+`RC-REASONING-001`은 실행 활동 순서와 복원을 검증했다. Python 회귀 61건, Host 단위 테스트 2건, Chromium의 `research-canvas.spec.ts` 7건, Storybook `ResearchCanvasActivity.stories` 2건이 통과했다. `VAL-API-001`의 [Bruno 39 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/39-research-canvas-reasoning-summary) 4건은 스트리밍 갱신, 완료 이벤트 요약, 요약 없는 턴, 도구 앞뒤 요약 순서를 실제 FastAPI에서 확인했다. `VAL-BROWSER-001`의 Playwright MCP는 격리된 Host와 FastAPI에 Responses 픽스처를 연결해 실행 중 갱신, 요약 → 도구 → 요약의 저장·복원, 키보드 조작, 모바일 390px, 기존 턴 복원을 확인했다. 화면 증거는 로컬 `.playwright-mcp/research-canvas-reasoning-activity.png`에 저장했다. 검증 스레드, 소유 Chrome 탭, Chromium 러너와 전용 서버를 정리했고 33064·33065 포트 해제를 확인했다. 추론 요약의 표시 변경은 Running·Settled Storybook 2건과 Chromium 7건을 재실행해 확인했다. Playwright MCP에서 실행 활동을 한 번 열면 줄바꿈과 원본 문자가 보이는지 390px에서도 확인했다. 화면 증거는 로컬 `.playwright-mcp/research-canvas-reasoning-single-toggle.png`에 저장했다. 검증 스레드·Chrome 탭·전용 서버를 정리했고 33066·33067 포트가 해제됐다.
 
 `RC-DIAGNOSTICS-001`은 전용 메모리 FastAPI와 Host에서 Bruno 도구 루프 4건을 통과했다. 범위를 벗어난 복합 편집의 두 번째 작업이 거절될 때 로그의 실행·스레드·도구 호출 ID, `stage=check_block_scope`와 작업 순번을 확인했다. Python 리서치 캔버스·작업본 API 회귀 203건이 재실행에서 통과했다. 전체·하위 호출 시간 초과와 반복 도구 호출의 실행 한도를 검증했다. 첫 실행에서 SEC 매출 테스트 한 건이 임의로 생성한 패널 ID의 숫자를 매출 값으로 잘못 판정했다. 전용 서버를 종료하고 포트 32995·32996의 해제를 확인했다.
 

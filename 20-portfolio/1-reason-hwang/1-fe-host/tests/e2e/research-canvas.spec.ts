@@ -168,7 +168,7 @@ test("a topic example submits a research question through the standard graph", a
   await expect(page.getByText("추론 요약", { exact: true })).toHaveCount(0);
 });
 
-test("a restored research canvas turn interleaves reasoning summaries and tools in run activity", async ({ page }) => {
+test("opening restored run activity shows reasoning summaries without a second toggle", async ({ page }) => {
   const fixture = await installFixture(page);
   await page.goto("/research-canvas");
   const chat = page.getByRole("log", { name: "질문 및 답변" });
@@ -179,22 +179,18 @@ test("a restored research canvas turn interleaves reasoning summaries and tools 
     type: "reasoning_summary", id: "reasoning-1", summary: reasoningSummary,
   });
   await page.reload();
-  await expect(chat.getByText("추론 요약", { exact: true }).first()).toBeHidden();
-  await chat.getByRole("button", { name: "실행 활동", exact: true }).press("Enter");
-  const steps = chat.getByRole("list", { name: "실행 단계" });
-  const summaryRows = steps.getByRole("listitem").filter({ has: page.locator("summary") });
-  const toggle = summaryRows.first().locator("summary");
-  const summary = steps.getByText(reasoningSummary, { exact: true });
-  await expect(summaryRows.locator(".lucide-brain")).toHaveCount(2);
-  await expect(chat.getByText("추론 요약", { exact: true })).toHaveCount(2);
-  await expect(toggle).toBeVisible();
-  await expect(summary).toBeHidden();
+  const toggle = chat.getByRole("button", { name: "실행 활동", exact: true });
+  await expect(chat.getByText(reasoningSummary, { exact: true })).toBeHidden();
   await toggle.press("Enter");
-  await expect(summary).toBeVisible();
-  await expect(steps.getByText(followUpSummary, { exact: true })).toBeHidden();
-  await summaryRows.last().locator("summary").press("Enter");
+  const steps = chat.getByRole("list", { name: "실행 단계" });
+  const summaryRows = steps.getByRole("listitem").filter({ has: page.getByText("추론 요약", { exact: true }) });
+  await expect(summaryRows.locator(".lucide-brain")).toHaveCount(2);
+  await expect(steps.getByRole("button", { name: "추론 요약" })).toHaveCount(0);
+  await expect(steps.getByText(reasoningSummary, { exact: true })).toBeVisible();
   await expect(steps.getByText(followUpSummary, { exact: true })).toBeVisible();
   await expect(chat.getByText("공시 표 두 개를 준비했습니다.")).toBeVisible();
+  await toggle.press("Enter");
+  await expect(chat.getByText(followUpSummary, { exact: true })).toBeHidden();
 });
 
 test("Enter sends the question and the canvas lock notice waits for blocks", async ({ page }) => {

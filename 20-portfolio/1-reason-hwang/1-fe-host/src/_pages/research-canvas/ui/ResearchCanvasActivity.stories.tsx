@@ -11,6 +11,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const reasoningSummary = "공시의 비교 기간을 확인했습니다.\n**비교할 지표**를 정리했습니다.";
+
 export const Running: Story = {
   args: {
     initialStatus: "실행을 준비하고 있습니다…",
@@ -21,7 +23,7 @@ export const Running: Story = {
         { content: "실적 비교", status: "in_progress" },
         { content: "결과 정리", status: "pending" },
       ] },
-      { type: "reasoning_summary", id: "reasoning-1", summary: "공시의 비교 기간을 확인했습니다." },
+      { type: "reasoning_summary", id: "reasoning-1", summary: reasoningSummary },
       { type: "tool", id: "request-1", name: "SEC 공시 조회", status: "running" },
     ],
   },
@@ -44,13 +46,17 @@ export const Running: Story = {
     await expect(trace.getByText("요청을 해석하고 있습니다.").querySelector("svg")).toBeNull();
     const reasoning = trace.getByText("추론 요약", { exact: true });
     await expect(reasoning.closest("li")?.querySelector(".lucide-brain[aria-hidden='true']")).toBeVisible();
-    await userEvent.click(reasoning);
-    await expect(trace.getByText("공시의 비교 기간을 확인했습니다.")).toBeVisible();
+    const summaryText = trace.getByText(/공시의 비교 기간을 확인했습니다/);
+    await expect(summaryText).toBeVisible();
+    await expect(summaryText).toHaveTextContent(reasoningSummary, { normalizeWhitespace: false });
+    await expect(summaryText).toHaveStyle({ whiteSpace: "pre-wrap" });
+    await expect(trace.queryByRole("button", { name: "추론 요약" })).toBeNull();
     await userEvent.click(toggle);
     await expect(canvas.getByRole("button", { name: "SEC 공시 조회 · 실행 중" })).toHaveAttribute("aria-expanded", "false");
     await expect(toggle.querySelector(".lucide-wrench")).toBeVisible();
     await expect(canvas.getByText("할 일 1/3 완료")).toBeVisible();
     await expect(canvas.queryByRole("list", { name: "할 일 목록" })).toBeNull();
+    await expect(summaryText).not.toBeVisible();
   },
 };
 
