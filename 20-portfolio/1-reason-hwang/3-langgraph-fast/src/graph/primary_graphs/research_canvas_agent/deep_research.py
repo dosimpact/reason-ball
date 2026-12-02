@@ -170,8 +170,12 @@ Keep inline and canvas operations in separate batches.
 For research-backed edits, query the relevant tools and review their results before calling
 edit_canvas. Use observationIds from those verified results. Use one
 edit_canvas call per turn, with ordered operations when the user asks for a multi-step edit.
-Review the edit result before describing the changes. If it is rejected, correct the entire
-batch before retrying. Pending edits are staged until the run finishes.
+One create operation can produce multiple panels. Describe the complete set of panels in one
+instruction when they share a destination and insertion point. Use multiple operations only
+for distinct placements or when combining create, update, move or delete actions.
+After a staged result, finish any outstanding todos in one call and give the final answer.
+If the edit is rejected, correct the entire batch before retrying. Pending edits are staged
+until the run finishes.
 An edit with no research requirement needs no observations or research tools. Give a concise
 final answer in the user's language, including for edits and clarifying questions."""
 
@@ -314,17 +318,43 @@ class _ResearchTools(AgentMiddleware):
         self.edit_attempts = 0
         self.has_evidence = False
         self.attempted_evidence = False
+        self.finalizing = False
+        self.finalization_tools: set[str] = set()
 
     async def awrap_model_call(self, request, handler):
+        if not self.finalizing:
+            last_edit = next(
+                (message for message in reversed(request.messages)
+                 if isinstance(message, ToolMessage) and message.name == "edit_canvas"),
+                None,
+            )
+            if self._read_tool_result(last_edit).get("status") == "staged":
+                self.finalizing = True
+                if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
+                    self.finalization_tools.add("write_todos")
+        names = self.finalization_tools if self.finalizing else self.names
         return await handler(request.override(tools=[
             candidate for candidate in request.tools
-            if getattr(candidate, "name", None) in self.names
+            if getattr(candidate, "name", None) in names
         ]))
 
     async def awrap_tool_call(self, request, handler):
         name = request.tool_call["name"]
         call_id = request.tool_call["id"]
-        if name == "write_todos" and name in self.names:
+        names = self.finalization_tools if self.finalizing else self.names
+        editing = name == "edit_canvas"
+        limit_reached = self.edit_attempts >= _MAX_EDIT_ATTEMPTS if editing else (
+            name != "write_todos" and self.reads >= _MAX_READS
+        )
+        if name not in names or limit_reached:
+            return ToolMessage(
+                content="Tool unavailable or call limit reached. Finalize from the verified results.",
+                name=name,
+                tool_call_id=call_id,
+                status="error",
+            )
+        if name == "write_todos":
+            self.finalization_tools.discard(name)
             result = await handler(request)
             if isinstance(result, Command) and isinstance(result.update, dict):
                 if self.writer is not None:
@@ -332,15 +362,6 @@ class _ResearchTools(AgentMiddleware):
                 else:
                     self.status("조사 항목과 확인 범위를 정리하고 있습니다.")
             return result
-        editing = name == "edit_canvas"
-        limit_reached = self.edit_attempts >= _MAX_EDIT_ATTEMPTS if editing else self.reads >= _MAX_READS
-        if name not in self.names or limit_reached:
-            return ToolMessage(
-                content="Tool unavailable or call limit reached. Finalize from the verified results.",
-                name=name,
-                tool_call_id=call_id,
-                status="error",
-            )
         if editing:
             self.edit_attempts += 1
         else:
@@ -580,7 +601,8 @@ async def research_brief(
         system_prompt=f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT,
         middleware=[TodoListMiddleware(system_prompt=(
             "For a multi-part research request, track the user's distinct evidence needs with write_todos. "
-            "Revise the plan after tool results. For a single lookup, go directly to the source."
+            "Update the plan only when it changes substantially or when closing out the request. "
+            "For a single lookup, go directly to the source."
         )), guard],
         name="research_canvas_brief",
     )

@@ -1,0 +1,207 @@
+"""Recognize stand-alone evidence requests that already have typed readers and views."""
+
+import asyncio
+import re
+
+from domains.research_canvas.data import ResearchCanvasDataError
+from domains.research_canvas.positioning import CATEGORIES
+
+from .monthly_comparison import calculate_monthly_index_changes
+from .research_metrics import calculate_usd_net_liquidity
+from .research_sources import futures_positioning, kospi_drawdowns
+
+_INFLATION_SERIES = ["CPIAUCSL", "CPILFESL", "PCEPI", "PCEPILFE"]
+_PATTERNS = {
+    "policy_rate": r"FRED(?:의)?\s+미국(?:의)?\s+(?:기준금리|정책금리)\s+추이를\s+보여\s*(?:줘|주세요)",
+    "wti": r"FRED(?:의)?\s+WTI\s+현물\s+가격\s*\(DCOILWTICO\)(?:을|를)\s+선\s*그래프로\s+보여\s*주고\s+"
+           r"관측일과\s+배럴당\s+달러\s+단위를\s+표시해\s*(?:줘|주세요)",
+    "vix": r"FRED(?:의)?\s+VIX\s+지수\s*\(VIXCLS\)(?:을|를)\s+관측일별\s+선\s*그래프로\s+보여\s*(?:줘|주세요)",
+    "inflation_expectations": r"시장이\s+보는\s+기대\s*인플레이션과\s+앞으로\s+PCE\s+상승률이\s+"
+                              r"2\.5\s*%를\s+넘을\s+확률은\s+최근\s+어떻게\s+움직였어(?:요)?",
+    "liquidity": r"최근\s*13주(?:의)?\s+연준\s+순유동성\s+변화를\s+보여\s*주고,?\s+"
+                 r"어떤\s+항목이\s+변화에\s+가장\s+크게\s+기여했는지\s+비교해\s*(?:줘|주세요)",
+    "inflation": r"미국\s+물가\s+모니터를\s+만들어\s*(?:줘|주세요)[.!]?\s*"
+                 r"CPI\s*[·,]\s*근원\s+CPI\s*[·,]\s*PCE\s*[·,]\s*근원\s+PCE의\s+최근\s+발표와\s+"
+                 r"3년\s+추이를\s+전년동월비와\s+전월비로\s+바꿔\s*보고\s+싶어(?:요)?",
+    "positioning": r"CFTC\s+보고서에서\s+금\s*[·,]\s*은\s*[·,]\s*구리\s+선물의\s+최근\s*4주\s+"
+                   r"순포지션과\s+참여자별\s+전주\s+대비\s+변화를\s+보여\s*(?:줘|주세요)",
+    "drawdowns": r"코스피(?:\s+지수)?의\s+연도별\s+최대\s*낙폭과\s+하락폭이\s+가장\s+컸던\s+"
+                 r"10개\s+연도의\s+고점\s*[·,]\s*저점을\s+표로\s+보여\s*(?:줘|주세요)",
+}
+
+
+def verified_observation_request(question):
+    return next(
+        (kind for kind, pattern in _PATTERNS.items()
+         if re.fullmatch(pattern + r"[.!?]?", question.strip(), re.IGNORECASE)),
+        None,
+    )
+
+
+FRED_CHART_SERIES = {
+    "policy_rate": {"FEDFUNDS": "미국 유효 연방기금금리 월평균"},
+    "wti": {"DCOILWTICO": "WTI 현물 가격"},
+    "vix": {"VIXCLS": "CBOE VIX 지수"},
+    "inflation_expectations": {
+        "T10YIE": "미국 시장 10년 기대인플레이션",
+        "STLPPM": "향후 12개월 PCE 상승률 2.5% 초과 확률",
+    },
+}
+
+
+def verified_fred_summary(kind, snapshots):
+    findings = []
+    for series, title in FRED_CHART_SERIES[kind].items():
+        rows = snapshots[series].get("rows") or []
+        if not rows:
+            findings.append(f"{title}({series}) 관측값을 불러오지 못했습니다.")
+            continue
+        latest = rows[-1]
+        if series == "FEDFUNDS":
+            findings.append(
+                f"FRED FEDFUNDS의 {latest['date']} 월평균 유효 연방기금금리는 {latest['value']:g}%입니다. "
+                "유효금리는 실제 거래를 집계한 금리이며 연준의 정책 목표 범위는 별도로 발표됩니다."
+            )
+        elif series == "DCOILWTICO":
+            findings.append(f"FRED DCOILWTICO의 마지막 관측일 {latest['date']} WTI 현물은 배럴당 {latest['value']:,.2f} USD입니다.")
+        elif series == "VIXCLS":
+            findings.append(f"FRED VIXCLS의 마지막 관측일 {latest['date']} CBOE VIX는 {latest['value']:,.2f}포인트입니다.")
+        else:
+            if series == "STLPPM":
+                values = " → ".join(f"{row['date']} {row['value']:.8g} (0–1)" for row in rows[-2:])
+            else:
+                values = " → ".join(f"{row['date']} {row['value']:.2f}%" for row in rows[-2:])
+            findings.append(f"{title}({series})의 최근 두 관측값은 {values}입니다.")
+    if kind == "inflation_expectations":
+        findings.extend([
+            "T10YIE는 명목 국채와 물가연동 국채 수익률 차이로, 향후 10년 평균 인플레이션의 시장 지표입니다.",
+            "STLPPM은 세인트루이스 연은 모형이 추정한 월별 확률입니다. 향후 12개월의 PCE 12개월 상승률이 2.5%를 넘을 가능성을 나타내며 모형과 입력 지표에 따라 달라집니다.",
+            "[FRED T10YIE](https://fred.stlouisfed.org/series/T10YIE) · [FRED STLPPM 산출 기준](https://fred.stlouisfed.org/series/STLPPM)",
+        ])
+    return " ".join(findings)
+
+
+async def read_verified_observations(kind, read_tool):
+    readers = {
+        "liquidity": [(calculate_usd_net_liquidity, {"lookback_weeks": 13})],
+        "inflation": [(calculate_monthly_index_changes, {"series_ids": _INFLATION_SERIES, "months": 36})],
+        "positioning": [(futures_positioning, {"metal": metal, "weeks": 4})
+                        for metal in ("gold", "silver", "copper")],
+        "drawdowns": [(kospi_drawdowns, {})],
+    }[kind]
+
+    async def observe(tool, arguments):
+        try:
+            payload = await read_tool(tool.name, lambda: tool.ainvoke(arguments))
+        except ResearchCanvasDataError as error:
+            payload = {"status": "source_unavailable", "error": str(error)}
+        return {"tool": tool.name, "args": arguments, "payload": payload}
+
+    results = await asyncio.gather(*(observe(tool, arguments) for tool, arguments in readers))
+    return {f"observation_{index}": result for index, result in enumerate(results, 1)}
+
+
+def verified_observation_views(kind, observations, make_panel):
+    ready = {key: item for key, item in observations.items() if item["payload"].get("status") == "ready"}
+    if not ready:
+        return []
+    key, item = next(iter(ready.items()))
+    payload = item["payload"]
+
+    def panel(title, **kwargs):
+        return make_panel(type="observation", observation_id=key, title=title, **kwargs)
+
+    if kind == "liquidity":
+        panels = []
+        if payload.get("changes"):
+            panels.append(panel("연준 순유동성 주간 변화와 기여", dataset="changes", plot="contribution", category="date"))
+        elif payload.get("rows"):
+            panels.append(panel("연준 순유동성 관측값", plot="line", category="date", value_fields=["순유동성"]))
+        if any(row["기간"] == "13주" for row in payload.get("horizons", [])):
+            panels.append(panel("연준 순유동성 누적 기여", dataset="horizons", category="기간", value_fields=[
+                "시작일", "종료일", "Fed 기여", "TGA 기여", "RRP 기여", "순유동성 변화",
+            ]))
+        return panels
+    if kind == "inflation":
+        if payload.get("latest"):
+            return [panel("미국 CPI · 근원 CPI · PCE · 근원 PCE", dataset="rows" if payload["rows"] else "changes",
+                          plot="line", category="date")]
+        return []
+    if kind == "positioning":
+        if len(ready) == 1:
+            return [
+                panel(f"CFTC {item['args']['metal']} 순포지션", category="date", value_fields=list(CATEGORIES)),
+                panel("최근 보고일 전주 대비 변화", dataset="changes", category="category", value_fields=["변화"]),
+            ]
+        return [make_panel(type="comparison", title="금속 선물 순포지션과 전주 대비 변화",
+                           observation_ids=list(ready), category="date", value_fields=list(CATEGORIES),
+                           change_category="category", change_fields=["변화"])]
+    fields = ["drawdownPct", "peakDate", "peakHigh", "troughDate", "troughLow", "points"]
+    return [
+        panel("코스피 전체 연도별 최대낙폭", category="period", value_fields=fields),
+        panel("코스피 최대낙폭 상위 10개 연도", plot="ranking", category="period",
+              value_fields=fields, sort_direction="asc", limit=10),
+    ]
+
+
+def _liquidity_summary(payload):
+    lead = "FRED 기준 순유동성은 연준 총자산(WALCL)에서 TGA(WDTGAL)와 ON RRP(RRPONTSYD)를 뺀 값입니다."
+    horizon = next((row for row in payload.get("horizons", []) if row["기간"] == "13주"), None)
+    if not horizon:
+        return lead + " 13주 전과 종료일의 공통 관측값이 부족해 누적 기여를 계산하지 못했습니다."
+    components = ("Fed 기여", "TGA 기여", "RRP 기여")
+    driver = max(components, key=lambda name: abs(horizon[name]))
+    contributions = " · ".join(f"{name} {horizon[name]:+,.3f}" for name in components)
+    return (
+        f"{horizon['시작일']}~{horizon['종료일']} 순유동성 변화는 {horizon['순유동성 변화']:+,.3f}십억 USD입니다. "
+        f"절댓값이 가장 큰 항목은 {driver}({horizon[driver]:+,.3f}십억 USD)입니다. "
+        f"항목별 기여(십억 USD)는 {contributions}입니다. {lead}"
+    )
+
+
+def _positioning_summary(observations):
+    labels = {"gold": "금", "silver": "은", "copper": "구리"}
+    findings = []
+    for item in observations.values():
+        label = labels[item["args"]["metal"]]
+        payload = item["payload"]
+        rows = payload.get("rows") or []
+        if not rows:
+            findings.append(f"{label}의 관측값은 확보하지 못했습니다.")
+            continue
+        change = next((row["변화"] for row in payload["changes"] if row["category"] == "Managed Money"), None)
+        coverage = f"{rows[0]['date']}~{rows[-1]['date']} {len(rows)}개 보고일"
+        direction = f", 최근 Managed Money 순포지션 전주 대비 {change:+,}계약" if change is not None else ""
+        findings.append(f"{label}({coverage}{direction}).")
+    return "CFTC Disaggregated Futures Only 기준으로 순포지션은 롱 계약에서 숏 계약을 뺀 값입니다. " + " ".join(findings)
+
+
+def verified_observation_summary(kind, observations):
+    ready = [item["payload"] for item in observations.values() if item["payload"].get("status") == "ready"]
+    if not ready:
+        return "원자료를 조회하지 못해 요청한 관측값을 확인할 수 없습니다."
+    payload = ready[0]
+    if kind == "liquidity":
+        return _liquidity_summary(payload)
+    if kind == "positioning":
+        return _positioning_summary(observations)
+    if kind == "inflation":
+        rates = [
+            f"{item['seriesId']} {item['date'][:7]} "
+            + (f"{item['yearOverYear']:+.2f}%" if item.get("yearOverYear") is not None else "전년동월비 자료 없음")
+            for item in payload["latest"] if item.get("date")
+        ]
+        return "FRED 지표별 최근 관측월과 전년동월비입니다. " + " · ".join(rates)
+    deepest = payload["top"][0]
+    coverage = (
+        f"Npay 증권의 {payload['firstDate']}~{payload['asOf']} 일봉에서 최대낙폭을 계산할 수 있는 "
+        f"{len(payload['rows'])}개 연도를 확인했습니다."
+    )
+    if not deepest["peakDate"] or not deepest["troughDate"]:
+        return coverage + " 확인된 일봉에서는 고점 이후 하락 구간이 없었습니다."
+    return (
+        coverage + " 하락률 기준으로 가장 큰 낙폭은 "
+        f"{deepest['period']} {deepest['drawdownPct']:.2f}%로, "
+        f"{deepest['peakDate']} {deepest['peakHigh']:,.2f}pt에서 "
+        f"{deepest['troughDate']} {deepest['troughLow']:,.2f}pt까지 하락했습니다."
+    )

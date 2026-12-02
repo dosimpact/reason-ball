@@ -2,8 +2,10 @@
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from math import isfinite
+
+from domains.research_canvas.data import trailing_eps
 
 
 _QUARTER = re.compile(r"분기|\bquarter(?:s|ly)?\b", re.I)
@@ -19,6 +21,18 @@ _QUARTER_COUNT = re.compile(
 )
 _KOREAN_COUNTS = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8}
 _TICKER = re.compile(r"\b[A-Z][A-Z.\-]{0,9}\b", re.ASCII)
+_NET_INCOME = re.compile(r"순이익|\bnet income\b", re.I)
+_OTHER_NET_INCOME_SCOPE = re.compile(
+    r"매출|영업이익|주당|희석|조정|지배주주|주가|비교|예상|추정|증가|증감|성장|감소|사업부|지역|제품|"
+    r"\b(?:revenue|operating|diluted|adjusted|per share|EPS|price|compare|versus|forecast|growth|YoY|QoQ|FY\s*\d+|Q[1-4])\b"
+    r"|(?<!\d)20\d{2}(?!\d)",
+    re.I,
+)
+_TTM_PER = re.compile(
+    r"(?P<symbol>[A-Z]{1,6}(?:[.-][A-Z])?)의\s+최근\s+완료\s+종가와\s+"
+    r"SEC에\s+보고된\s+최근\s+(?:4\s*개|네)\s+연속\s+분기\s+희석\s+EPS를\s+"
+    r"사용해\s+TTM\s+PER을\s+보여\s*(?:줘|주세요)[.?!]?"
+)
 _OTHER_SCOPE = re.compile(
     r"비교|사업\s*부문|사업부|지역|제품|순이익|영업이익|주가|예상|성장|증감|증가|감소|"
     r"\b(?:compare|versus|segments?|net income|operating|EPS|YoY|QoQ|forecast|growth|profit|FY\s*\d+|Q[1-4])\b"
@@ -27,13 +41,11 @@ _OTHER_SCOPE = re.compile(
 )
 
 
-def requested_quarterly_revenue(question, ticker=None):
-    """Identify a standalone consolidated quarterly revenue display."""
+def _requested_quarterly_metric(question, ticker, metric, other_scope):
     if (
-        not all(pattern.search(question) for pattern in (_QUARTER, _REVENUE))
+        not all(pattern.search(question) for pattern in (_QUARTER, metric))
         or _ANNUAL.search(question)
-        or _OTHER_SCOPE.search(question)
-        or not re.search(r"표|차트|그래프|\b(?:show|table|chart|plot)\b", question, re.I)
+        or other_scope.search(question)
     ):
         return None
     symbols = set(_TICKER.findall(question)) - {"SEC", "USD", "US", "GAAP", "XBRL"}
@@ -49,6 +61,28 @@ def requested_quarterly_revenue(question, ticker=None):
         return symbol, 4
     limit = _KOREAN_COUNTS.get(count[1]) or int(count[1])
     return (symbol, limit) if 1 <= limit <= 8 else None
+
+
+def requested_quarterly_revenue(question, ticker=None):
+    """Identify a standalone consolidated quarterly revenue display."""
+    if re.search(r"표|차트|그래프|\b(?:show|table|chart|plot)\b", question, re.I):
+        return _requested_quarterly_metric(question, ticker, _REVENUE, _OTHER_SCOPE)
+    return None
+
+
+def requested_quarterly_net_income(question, ticker=None):
+    """Identify a consolidated quarterly net income table request."""
+    if re.search(r"표|\btable\b", question, re.I) and not re.search(
+        r"차트|그래프|\b(?:chart|plot)\b", question, re.I
+    ):
+        return _requested_quarterly_metric(question, ticker, _NET_INCOME, _OTHER_NET_INCOME_SCOPE)
+    return None
+
+
+def requested_ttm_per(question):
+    """Identify an explicit TTM PER request with a specified price and EPS basis."""
+    match = _TTM_PER.fullmatch(question.strip())
+    return match["symbol"] if match else None
 
 
 def requested_fiscal_view(question, mode):
@@ -108,11 +142,12 @@ def _source(row, label="SEC"):
     return f'Link({_literal(label)}, {_literal(row["filingUrl"])})'
 
 
-def _quarterly_revenue_rows(snapshot, count):
+def _quarterly_rows(snapshot, metric=None, unit=None, through=None):
     periods = {}
     for row in snapshot.get("rows", []):
         if (
-            row.get("metric") != "revenue" or row.get("unit") != "USD"
+            (metric is not None and row.get("metric") != metric)
+            or (unit is not None and row.get("unit") != unit)
             or row.get("form") not in {"10-K", "10-K/A", "10-Q", "10-Q/A"}
             or not _number(row.get("value")) or not row.get("filingUrl")
         ):
@@ -121,16 +156,17 @@ def _quarterly_revenue_rows(snapshot, count):
             start, end, filed = (date.fromisoformat(row[key]) for key in ("periodStart", "periodEnd", "filed"))
         except (KeyError, TypeError, ValueError):
             continue
-        if 70 <= (end - start).days <= 110 and filed >= end:
+        if 70 <= (end - start).days <= 110 and filed >= end and (through is None or filed <= through):
             prior = periods.get(end)
             if prior is None or row["filed"] > prior["filed"]:
                 periods[end] = row
-    return [periods[end] for end in sorted(periods)[-count:]]
+    return periods
 
 
 def quarterly_revenue_panels(symbol, count, snapshot):
     """Build a table, trend chart and source notes from the same verified quarterly facts."""
-    quarters = _quarterly_revenue_rows(snapshot, count)
+    periods = _quarterly_rows(snapshot, "revenue", "USD")
+    quarters = [periods[end] for end in sorted(periods)[-count:]]
     coverage = f"표시 범위 {count}개 분기 중 SEC 공시에서 {len(quarters)}개 분기 확인."
     if not quarters:
         title = f"{symbol} 분기 매출 · 공시 확인"
@@ -173,6 +209,84 @@ def quarterly_revenue_panels(symbol, count, snapshot):
             _source(quarters[-1], "가장 최근 표시 분기의 SEC 공시"),
         ]),
     ], coverage
+
+
+def _quarter_slots(snapshot, count, metric, unit, through=None):
+    """Use filing evidence for period dates, and identify gaps by relative position."""
+    facts = _quarterly_rows(snapshot, metric, unit, through)
+    ends = set(_quarterly_rows(snapshot, through=through))
+    for row in _annual(snapshot):
+        try:
+            end = date.fromisoformat(row["periodEnd"])
+            if through is None or end <= date.fromisoformat(row["filed"]) <= through:
+                ends.add(end)
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not ends:
+        return [(f"최근 공시 기준 {offset + 1}번째 분기", None) for offset in range(count)]
+    anchor = max(ends)
+    slots = []
+    for offset in range(count):
+        expected = anchor - timedelta(days=91 * offset)
+        end = min(ends, key=lambda end: (abs(end - expected), -end.toordinal()))
+        if abs(end - expected).days <= 14:
+            slots.append((end.isoformat(), facts.get(end)))
+        else:
+            slots.append((f"{anchor.isoformat()} 기준 {offset}분기 전 (종료일 미확인)", None))
+    return slots
+
+
+def _metric_table(slots, label, divisor):
+    rows, sources = [], []
+    for period, fact in slots:
+        if fact is None:
+            rows.append([period, "미확보", "—"])
+            sources.append(_literal("—"))
+        else:
+            rows.append([period, fact["value"] / divisor, fact["filed"]])
+            sources.append(_source(fact))
+    return _table(["분기 종료일 또는 기간", label, "제출일"], rows, sources)
+
+
+def quarterly_net_income_panel(snapshot, count):
+    slots = _quarter_slots(snapshot, count, "netIncome", "USD")
+    confirmed = sum(fact is not None for _, fact in slots)
+    coverage = f"최근 공시 기준 {count}개 분기 중 SEC 공시에서 순이익 {confirmed}개 확인."
+    return [
+        f'Caption({_literal(coverage)})',
+        _metric_table(slots, "순이익 (십억 USD)", 1e9),
+        'Text("연결 분기 단독 실적을 표시하며, 확인된 수치가 없는 기간은 미확보로 표시합니다.")',
+    ], coverage
+
+
+def ttm_per_panel(price, snapshot):
+    bars = price.get("bars") or []
+    latest = bars[-1] if bars else {}
+    close = latest.get("close")
+    price_link = price.get("source_url")
+    try:
+        day = date.fromisoformat(price["as_of"])
+    except (KeyError, TypeError, ValueError):
+        day = None
+    items = []
+    if day and _number(close) and price_link:
+        label = "조정 종가" if price.get("auto_adjust") else "종가"
+        currency = price.get("currency") or ""
+        items.extend([
+            f'Text({_literal(f"{day.isoformat()} · {label} {close:,.2f} {currency}")})',
+            f'Link("Yahoo Finance 일봉", {_literal(price_link)})',
+        ])
+    else:
+        items.append('Text("최근 완료 종가를 확인하지 못했습니다.")')
+    slots = _quarter_slots(snapshot, 4, "dilutedEps", "USD/shares", through=day)
+    items.append(_metric_table(slots, "희석 EPS (USD/주)", 1))
+    confirmed = [row for _, row in slots if row is not None]
+    matched = trailing_eps(price, {**snapshot, "rows": confirmed, "asOf": slots[0][0]}) if day and price_link else None
+    if matched is None:
+        result = f"확인된 희석 EPS {len(confirmed)}/4개 · TTM PER 산출 불가. 같은 종목의 USD 종가와 해당 거래일까지 공시된 연속 4개 분기의 희석 EPS 합계(양수)가 필요합니다."
+    else:
+        result = f"TTM PER {matched['ratio']:.2f}배 = 종가 {matched['price']:,.2f} USD ÷ 최근 4개 분기 희석 EPS 합계 {matched['eps']:.2f} USD/주."
+    return [*items, f'Text({_literal(result)})'], result
 
 
 def _trend(annual, count):

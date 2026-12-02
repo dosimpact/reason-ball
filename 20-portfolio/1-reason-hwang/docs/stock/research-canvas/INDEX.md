@@ -65,6 +65,8 @@ Content-Type: application/json
 
 ## 주제별 캔버스
 
+**RC-LLM-002. 조사 결과와 최종 화면의 일치.** 범위가 분명한 초기 요청은 기존 자료 조회와 정해진 렌더러를 함께 사용한다. 월별 물가 모니터, 13주 연준 순유동성 기여, CFTC 비교, 코스피 전체 연도·상위 10개 표와 단일 FRED 계열은 표시와 요약이 공유하는 관측값에서 계산한다. 단일 편집 준비 안에서 별도 채팅 답변을 다시 생성하지 않는다. 편집 검증 뒤에는 남은 할 일을 한 번 정리한 뒤 최종 답변을 작성한다. 검증·최종 응답 이후에 작업본에 저장한다. RSI는 가격과 같은 기간을 표시하고 계산 준비 기간은 빈 값으로 둔다. 실험용 가정과 날짜가 명시된 보유 내역 스냅샷은 각각 화면에 범위를 표시한다.
+
 **RC-LLM-001. 요청 의도가 명확한 빈 캔버스.** 티커 한 개의 기업 소개는 기존 기업 소개 렌더러와 공시·가격 조회로 처리한다. 단일 미국 기업의 분기 매출 요청은 SEC의 동일한 분기 단독 매출 행을 표와 차트에서 공유하고, 세 번째 블록에 공시 원문과 확보한 범위를 표시한다. 연간·누적 실적과 다른 지표를 표에서 제외한다. 완료 주봉 수를 명시한 시세 요청과 종목·기간이 분명한 주가 및 RSI·ATR은 시세 연결로 전달한다. 새 조회와 완료 패치는 기존 작업본 검증·저장 절차를 따른다. 범위가 넓거나 복합적인 요청에는 Deep Agent 조사와 편집 경로를 사용한다.
 
 자유 질문에서 조사 도구와 화면 구성을 정하는 기준은 [참조 사례 설계](reference-design.md)에 정리했다. [자유 입력 실행 보고서와 화면](../../human-docs/3.dynamic-canvas-openui/validation-4/deep-agents/index.html)에서 일곱 사례와 별도 비교 질문의 결과를 확인할 수 있다.
@@ -96,6 +98,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+RC-LLM-002 실제 브라우저 검증에서는 전용 Host·FastAPI와 실제 공급자를 사용해 33문항 전체와 변경 영향 7문항의 증거를 수집했다. 33문항 최종 수동 판정은 PASS 29, PARTIAL 1, FAIL 3이다. Python 회귀 180건, Bruno 테스트 6건, RSI Storybook 1건과 Host TypeScript가 통과했다. 40개 검증 작업본 재조회는 모두 HTTP 404였고, 전용 브라우저와 서버의 종료를 확인했다. 남은 항목은 AAPL 연속 분기 공시 확보, 글로벌 유동성의 비교 기준, 복합 원가 전가 조사의 완료 정책이다. [문항별 판정과 후속 결정](../../../1-fe-host/llm-e2e/baselines/2026-12-02-issues-verified.json)
 
 RC-LLM-001의 2026-12-02 재검증은 실제 공급자와 연결한 전용 Host·FastAPI 메모리 체크포인터에서 8개 그룹 33문항의 PNG·화면 내용·작업본을 모두 수집했다. 수동 판정은 PASS 16, PARTIAL 5, FAIL 12였다. NVDA 소개는 기업·실적·사업부·가격·출처 5개 최상위 블록을 저장했다. AAPL은 SEC에서 확인한 FY2026 Q2·Q3의 분기 매출만 3개 카드로 표시하고 가용 범위 2/4를 명시했다. Playwright MCP에서 SPY 완료 주봉 52개와 일봉·ATR 각 60개를 확인했다. Python 회귀 170건, Bruno 2건, Storybook 3건이 통과했다. 전용 Host와 FastAPI를 종료했고 캡처 스레드 33개 재조회가 모두 HTTP 404였다. [런북 전후 보고서](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression) · [수동 판정 데이터](../../../1-fe-host/llm-e2e/baselines/2026-12-02-regression-verified.json)
 

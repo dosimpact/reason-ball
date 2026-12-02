@@ -37,9 +37,14 @@ def _sources(*links: tuple[str, str]) -> str:
 
 OIL_PATHS = (
     (
-        "원유",
+        "원유 · 배관",
         "success",
-        ("유정·집하관", "처리·원유 탱크", "원유 간선 또는 유조선", "정유소"),
+        ("유정·집하관", "처리·원유 탱크", "원유 간선", "정유소"),
+    ),
+    (
+        "원유 · 유조선",
+        "info",
+        ("유정·집하", "저장 탱크·선적 터미널", "유조선", "하역 터미널·저장", "배관·정유소"),
     ),
     (
         "정유 제품",
@@ -411,12 +416,21 @@ def tiger_cub_overview() -> Stages:
             ),
         ),
     )
+    comparison = _table(
+        ["비교 기준", "Tiger Cub 공개 사례", "Fundsmith의 퀄리티 원칙"],
+        [
+            ["공통 출발점", "기업과 사업모델을 직접 조사", "기업의 수익성·경쟁우위·재투자를 조사"],
+            ["투자 대상", "운용사별로 상장 성장주, 비상장 혁신 기업, 장기 기업 분석 등 강조점이 다름", "수익성과 현금창출력이 높은 기업을 합리적 가격에 매수"],
+            ["운용 기준", "운용사별 전략·위험 관리와 보유 기간을 각 자료에서 확인", "장기 보유를 전제로 가격과 사업의 질을 검토"],
+        ],
+    )
     return [
         (
             ["investmentFranchise"],
             [
                 '$franchiseView = "quality"',
-                'investmentFranchise = Card([Title("펀더멘탈 헤지펀드 프랜차이즈 · Tiger Cub"),franchiseTabs,franchiseContent],"soft")',
+                'investmentFranchise = Card([Title("펀더멘탈 헤지펀드 프랜차이즈 · Tiger Cub"),investmentComparison,franchiseTabs,franchiseContent],"soft")',
+                f"investmentComparison = {comparison}",
                 'franchiseTabs = SegmentedControl($franchiseView,[{value:"quality",label:"퀄리티 거장"},{value:"tiger",label:"Tiger Cub"}])',
                 "franchiseContent = franchiseViews[$franchiseView]",
                 "franchiseViews = {quality:qualityInvestor,tiger:tigerManagers}",

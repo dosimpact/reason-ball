@@ -367,11 +367,19 @@ second = Card([])"""
 
 
 @pytest.mark.asyncio
-async def test_overview_updates_complete_root_and_links_verified_sec_evidence():
-    model = ResearchCanvasModel({"overview_ticker": "NVDA"})
+@pytest.mark.parametrize(("ticker", "question", "profile"), [
+    ("NVDA", "NVDA에 대해서 소개하는 캔버스 만들어주세요.", "CUDA"),
+    (
+        "MSFT",
+        "MSFT의 주요 사업과 최근 3개 회계연도 매출·영업이익률을 담은 기업 소개 캔버스를 만들어 줘.",
+        "Azure",
+    ),
+])
+async def test_overview_updates_complete_root_and_links_verified_sec_evidence(ticker, question, profile):
     reads = []
 
     async def reader(query):
+        assert query.ticker == ticker
         reads.append(query.type)
         return {"rows": [], "source": "SEC", "sourceUrl": "https://www.sec.gov/example"}
 
@@ -382,9 +390,8 @@ async def test_overview_updates_complete_root_and_links_verified_sec_evidence():
         return []
 
     events = await custom(
-        build_research_canvas_agent(model=model, reader=reader, validator=check),
-        question="NVDA에 대해서 소개하는 캔버스 만들어주세요.",
-        program="root = Col([])",
+        build_research_canvas_agent(reader=reader, validator=check),
+        question=question,
     )
     patches = [event for event in events if event["type"] == "patch"]
     assert len(patches) == len(checked) >= 3
@@ -397,6 +404,7 @@ async def test_overview_updates_complete_root_and_links_verified_sec_evidence():
         assert merged == candidate
         assert set(changed) <= set(reachable_statements(merged, "root"))
     assert "profile" in merged["root"]
+    assert profile in merged["profile"] and "https://www.sec.gov/" in merged["profile"]
     assert "FinancialSeriesChart(" in merged["trend"]
     assert "sec.annualFinancials" in merged["annual"]
     assert "sec.annualSegments" in merged["segmentRows"]
@@ -809,6 +817,51 @@ async def test_quarterly_revenue_uses_the_same_sec_facts_in_three_cards():
     assert "/320193/june" in source
     assert "추이 차트" in events[-2]["message"]
     assert events[-1] == {"type": "done"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("question", "metric", "unit", "value", "expected"), [
+    (
+        "AAPL의 최근 4개 공시 분기 순이익을 SEC 자료로 표에 정리하고 분기 말과 공시 링크를 보여줘.",
+        "netIncome", "USD", 30e9, "30.0",
+    ),
+    (
+        "AAPL의 최근 완료 종가와 SEC에 보고된 최근 4개 연속 분기 희석 EPS를 사용해 TTM PER을 보여줘.",
+        "dilutedEps", "USD/shares", 2.25, "TTM PER 산출 불가",
+    ),
+])
+async def test_quarterly_metric_canvas_displays_only_verified_values_and_gaps(question, metric, unit, value, expected):
+    async def reader(query):
+        assert query.ticker == "AAPL"
+        if query.type == "price":
+            return {
+                "symbol": "AAPL", "currency": "USD", "as_of": "2026-12-01",
+                "bars": [{"close": 100.0}], "source_url": "https://finance.yahoo.com/quote/AAPL/history/",
+                "auto_adjust": True,
+            }
+        fact = {
+            "metric": metric, "unit": unit, "value": value,
+            "periodStart": "2026-04-01", "periodEnd": "2026-06-30",
+            "filed": "2026-07-30", "form": "10-Q",
+            "filingUrl": "https://www.sec.gov/Archives/edgar/data/320193/april",
+        }
+        annual = {**fact, "periodStart": "2025-10-01", "periodEnd": "2026-09-30", "form": "10-K", "value": 987}
+        prior = {**fact, "periodStart": "2026-01-01", "periodEnd": "2026-03-31", "value": value}
+        return {
+            "ticker": "AAPL", "rows": [annual, fact, prior],
+            "annualFinancials": [
+                {"periodEnd": "2026-09-30", "filed": "2026-10-30", "revenue": 1e9, "filingUrl": annual["filingUrl"]},
+            ],
+        }
+
+    events = await custom(build_research_canvas_agent(reader=reader, validator=valid), question=question)
+    (program,) = [event["program"] for event in events if event["type"] == "patch"]
+    assert "Table(" in program and expected in program and "987" not in program
+    assert '"2026-09-30","미확보","—", "—"' in program
+    assert '"2026-06-30"' in program and '"2026-07-30"' in program and "/320193/april" in program
+    if metric == "dilutedEps":
+        assert "2026-12-01 · 조정 종가 100.00 USD" in program and "Yahoo Finance 일봉" in program
+        assert "44.44배" not in program and "22.22배" not in program
 
 @pytest.mark.asyncio
 async def test_monthly_fred_comparison_generates_a_live_query_without_embedded_observations():

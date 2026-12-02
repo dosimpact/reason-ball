@@ -796,6 +796,7 @@ def _annual_financials(gaap: dict, cik: str) -> list[dict]:
                 if revenue["value"] and income_value is not None
                 else None,
                 "filingUrl": _filing_url(cik, revenue["accession"]),
+                "filed": revenue["filed"],
             }
         )
     return result[-3:]

@@ -1,6 +1,8 @@
 from graph.primary_graphs.research_canvas_agent.sec_fiscal_views import (
     fiscal_view,
+    requested_quarterly_net_income,
     requested_quarterly_revenue,
+    ttm_per_panel,
 )
 
 SOURCE = "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm"
@@ -65,6 +67,41 @@ def test_quarterly_revenue_route_preserves_the_requested_scope():
     assert requested_quarterly_revenue("AAPL과 MSFT의 분기 매출 비교 표") is None
     assert requested_quarterly_revenue("AAPL 2025년 1분기 매출을 표로 보여줘") is None
     assert requested_quarterly_revenue("AAPL 분기 매출과 순이익을 표로 보여줘") is None
+
+
+def test_quarterly_net_income_route_preserves_the_requested_scope():
+    assert requested_quarterly_net_income("AAPL의 최근 4개 공시 분기 순이익을 표로 보여줘") == ("AAPL", 4)
+    assert requested_quarterly_net_income("AAPL 분기 주당순이익 표") is None
+    assert requested_quarterly_net_income("AAPL과 MSFT의 분기 순이익 비교 표") is None
+    assert requested_quarterly_net_income("AAPL의 분기 매출과 순이익을 표로 보여줘") is None
+
+
+def test_ttm_per_calculates_only_from_the_four_displayed_contiguous_quarters():
+    rows = [
+        {
+            "metric": "dilutedEps", "unit": "USD/shares", "value": value,
+            "periodStart": start, "periodEnd": end, "filed": filed,
+            "form": "10-Q", "filingUrl": SOURCE,
+        }
+        for start, end, filed, value in [
+            ("2025-10-01", "2025-12-31", "2026-02-10", 1),
+            ("2026-01-01", "2026-03-31", "2026-05-10", 2),
+            ("2026-04-01", "2026-06-30", "2026-08-10", 3),
+            ("2026-07-01", "2026-09-30", "2026-11-10", 4),
+        ]
+    ]
+    price = {
+        "symbol": "MSFT", "currency": "USD", "as_of": "2026-11-15",
+        "bars": [{"close": 80}], "source_url": "https://finance.yahoo.com/quote/MSFT/history/",
+    }
+    items, result = ttm_per_panel(price, {"ticker": "MSFT", "rows": rows})
+    assert "TTM PER 8.00배" in result
+    assert "10.00 USD/주" in result
+    assert all(row["periodEnd"] in items[2] and row["filed"] in items[2] for row in rows)
+
+    rows[1]["periodStart"] = "2026-01-02"
+    _, result = ttm_per_panel(price, {"ticker": "MSFT", "rows": rows})
+    assert "TTM PER 산출 불가" in result
 
 
 def test_fiscal_plan_does_not_override_a_quarterly_measure():

@@ -144,6 +144,15 @@ def scoped_patch(
 
 
 _COMPANY_PROFILES = {
+    "MSFT": (
+        "Microsoft",
+        (
+            "생산성 및 비즈니스 프로세스는 Microsoft 365 구독과 소프트웨어, LinkedIn, Dynamics를 제공합니다.\n\n"
+            "인텔리전트 클라우드는 Azure 클라우드 서비스와 서버 제품을 제공합니다.\n\n"
+            "개인 컴퓨팅은 소비자용 Windows, 기기, Xbox 게임·서비스와 검색 광고에서 매출을 얻습니다."
+        ),
+        "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+    ),
     "NVDA": (
         "NVIDIA",
         (

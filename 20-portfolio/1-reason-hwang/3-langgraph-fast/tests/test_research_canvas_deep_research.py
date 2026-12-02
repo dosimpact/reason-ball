@@ -47,10 +47,16 @@ async def test_connected_agent_uses_typed_edit_and_streams_latest_real_todos():
         return {"status": "staged", "blockIds": ["a"]}
 
     class EditingModel(ResearchModel):
+        bound_tool_names: list[set[str]] = []
+
         def bind_tools(self, tools, **kwargs):
-            edit = next(candidate for candidate in tools if candidate.name == "edit_canvas")
-            assert edit.args_schema.model_json_schema()["properties"]["operations"]["items"]["discriminator"]["propertyName"] == "kind"
-            return super().bind_tools(tools, **kwargs)
+            names = {candidate.name for candidate in tools}
+            self.bound_tool_names.append(names)
+            if "edit_canvas" in names:
+                edit = next(candidate for candidate in tools if candidate.name == "edit_canvas")
+                assert edit.args_schema.model_json_schema()["properties"]["operations"]["items"]["discriminator"]["propertyName"] == "kind"
+                return super().bind_tools(tools, **kwargs)
+            return self
 
     pending = [{"content": "Move the selected block", "status": "in_progress"}]
     done = [{"content": "Move the selected block", "status": "completed"}]
@@ -59,6 +65,8 @@ async def test_connected_agent_uses_typed_edit_and_streams_latest_real_todos():
         _call("write_todos", {"todos": pending}, "plan"),
         _call("edit_canvas", {"operations": [move]}, "move"),
         _call("write_todos", {"todos": done}, "finish"),
+        _call("edit_canvas", {"operations": [move]}, "repeated-move"),
+        _call("write_todos", {"todos": pending}, "reopened-plan"),
         AIMessage(content="I moved the selected block down."),
     ])
 
@@ -70,6 +78,7 @@ async def test_connected_agent_uses_typed_edit_and_streams_latest_real_todos():
     assert calls == [([move], {})]
     assert result.completed
     assert result.brief == "I moved the selected block down."
+    assert [names for names in model.bound_tool_names if "edit_canvas" not in names] == [{"write_todos"}]
     assert [event["todos"] for event in events if event["type"] == "todos"] == [pending, done]
     assert [event["activity"] for event in events if event["type"] == "status"] == [
         {"id": "move", "name": "edit_canvas", "status": "running"},

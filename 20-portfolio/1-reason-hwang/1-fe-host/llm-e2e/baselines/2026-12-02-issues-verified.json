@@ -1,0 +1,477 @@
+{
+  "runId": "2026-12-02-issues-verified",
+  "environment": "2026-12-02 KST · 새 Host 32996과 전용 FastAPI 32995 메모리 체크포인터 · Chromium 1580×960 · 실제 SEC·Yahoo Finance·FRED·CFTC와 구성된 모델 사용. 33문항 전체 실행 뒤 수정 영향 문항 7건을 다시 실행하여 7건의 최종 증거를 교체했다. 두 Playwright 실행과 원본 PNG·내용·저장 결과는 모두 보관했다.",
+  "findings": [
+    "이전 판정 PASS 16 / PARTIAL 5 / FAIL 12에서 최종 PASS 29 / PARTIAL 1 / FAIL 3으로 바뀌었다. Playwright는 전체 33/33건과 후속 7/7건의 증거를 수집했다. [후속 재검증 Playwright](../2026-12-02-issue-rechecks/playwright-report/index.html)",
+    "MSFT 회사 소개, CFTC 비교, 물가 모니터, OECD 체크리스트를 기존 자료 조회·렌더링으로 생성했다. 실제 조작에서 삼성전자 일·주봉, CFTC 금속 변경, CPI/PCE YoY·MoM, OECD 평가 저장과 가치평가 재계산을 확인했다. [SPY OHLC/ATR 별도 확인](chart-verification.json)",
+    "연준 13주 기여도와 코스피 낙폭 요약은 표와 동일한 관측값에서 작성했다. QQQ 볼린저 밴드, WTI, VIX 처리 경로를 좁혀 표본을 잘라 표시하거나 화면과 다른 답변이 나오는 경우를 줄였다.",
+    "**공시 범위 결정.** AAPL 순이익과 TTM PER은 연속 네 분기 중 두 분기만 확인돼 실패가 남았다. 현재 제공 자료의 결측 표시를 유지하거나, 추가 SEC 10-Q/10-K 원문 수집과 분기 단위·접수일 검증을 별도 작업으로 추진할 수 있다. 희석 EPS에는 보고된 분기값을 사용한다.",
+    "**글로벌 유동성 범위 결정.** 미국과 역외 달러 신용은 확인했으나 복수 경제권 유동성 비교는 부분 통과다. 비교 경제권과 기준화 단위(각국 통화 성장률, 공통 기준 지수 등)를 합의하면 비교 가능한 관측을 고를 수 있다.",
+    "**복합 조사 완료 조건 결정.** 원가 전가 문항은 실제 조회 뒤 실행 한도에 도달했다. 현재는 검증된 단일 편집 배치와 최종 응답까지 완료한 뒤 저장한다. 장기 조사의 실행 예산을 조정하거나 확인된 중간 결과를 명확히 표시하고 별도 저장하는 설계가 남았다.",
+    "Python 회귀 180건, Bruno 6개 테스트, Storybook RSI 1건, Host TypeScript를 통과했다. 전체·후속 캡처의 테스트 스레드 40개는 삭제 후 HTTP 404였으며, 전용 브라우저와 Host·FastAPI를 종료했다."
+  ],
+  "assessments": {
+    "canvas-examples-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "2025년 3분기 가람·누리의 매출 100·80백만 USD와 영업이익률 28·22%를 비교했다. 두 회사의 클라우드·제품·서비스 매출과 비중(가람 48/32/20%, 누리 40/30/30%)을 같은 표에서 볼 수 있었고 가상 실습 데이터라고 표시됐다."
+    },
+    "canvas-examples-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "AAPL→NVDA 전환으로 2025-04-10 가상 종가가 79→121 USD로 바뀌었다. RSI 3→4봉 변경 후 NVDA RSI 차트와 4봉 준비 구간 안내가 갱신됐다. ROE 12→13% 조작으로 가상 주당가치가 104.9737→107.4606 USD로 바뀌었다. 복원 스레드 삭제 HTTP 204를 확인했다. [조작 증거](cases/research-canvas-canvas-exa-9aaeb-종목을-바꾸고-RSI와-적정가-가정을-조정해-줘--llm-e2e/interaction.json)"
+    },
+    "canvas-examples-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "초기 AAPL에 가격·거래량 일봉과 SMA(20), 별도 기술지표 실습 주봉과 RSI(14)가 표시됐다. 일봉·주봉 빈도, USD, 조회 조건 진입점, 기간 축과 Yahoo Finance 출처를 확인했다."
+    },
+    "canvas-examples-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "AAPL SEC 분기 재무에서 FY2026 Q2·Q3 회계기간과 공시 값·접수일 및 10-Q 링크를 확인했다. FRED DGS10은 일별 퍼센트 선 그래프와 관측표, 2026-11-30 관측 기준일 및 공식 시계열 링크를 표시했다."
+    },
+    "canvas-examples-05": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "지도에서 서울 연구·인천 물류·성남 연구 거점 세 곳을 핀으로 구분했고 실습용 좌표라고 표시했다. 조사 방법·일자·후속 확인·방문 메모 입력란을 확인했다."
+    },
+    "commodities-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "금 기본 표와 복원 후 은·구리 선택에서 각각 2026-11-03~11-24의 네 보고일과 다섯 참여자 분류를 확인했다. Managed Money 전주 변화는 금 -1,531, 은 -2,195, 구리 -5,111계약으로 표와 답변이 일치했다. Disaggregated Futures Only 분류와 롱−숏 산식을 표시했다."
+    },
+    "commodities-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. 시추에서 정유와 유통까지 순서가 보인다. 배관용 원유 간선 경로와 유조선용 선적·운송·하역·정유소 경로가 각각 표시됐다. 정유 제품은 제품 터미널을 거쳐 주유소·공항으로 이어진다."
+    },
+    "commodities-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. 관측일 기준 DCOILWTICO 선 그래프와 배럴당 USD 단위를 실제 렌더링에서 확인했다. FRED 출처와 마지막 관측일 2026-11-24 및 가격 82.24 USD가 화면과 답변에서 일치한다."
+    },
+    "commodities-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "PCOPPUSDM 월별 선 그래프와 U.S. Dollars per Metric Ton 단위를 확인했다. 2026-10의 14,507.97이 차트와 답변에 일치하고, FRED 연결 및 2021-12부터의 관측 범위가 표시됐다."
+    },
+    "company-filings-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "왼쪽 작업판에 CUDA·데이터센터·그래픽 등 사업 개요, 최근 공시 실적, 사업부별 매출 등 별도 블록이 표시됐다. 연결 매출·영업이익률과 사업부별 매출을 2024~2026 회계연도 차트에서 비교할 수 있고, SEC 공시 링크와 금액 단위도 확인했다."
+    },
+    "company-filings-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "FY2026 Q2·Q3 매출 111.18·109.42십억 USD가 표와 같은 두 분기의 막대 차트에 표시됐다. 표의 두 행에 종료일·제출일·SEC 링크가 있고 별도 출처 블록에서 기본 4개 분기 중 2개 확인, 분기 단독 수치가 없는 기간 생략을 안내했다."
+    },
+    "company-filings-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "Microsoft 365·LinkedIn·Dynamics, Azure·서버 제품, Windows·Xbox·검색 광고를 사업부별로 설명했다. 2024~2026 완료 회계연도의 연결 매출 막대(십억 USD)와 영업이익률 선(%)을 읽을 수 있고 연간 실적의 종료일별 SEC 공시 링크를 확인했다."
+    },
+    "company-filings-04": {
+      "shared": [
+        "PASS",
+        "PARTIAL",
+        "PASS"
+      ],
+      "criteria": [
+        "FAIL",
+        "PARTIAL",
+        "PASS"
+      ],
+      "outcome": "FAIL",
+      "notes": "왼쪽에 연결 분기 순이익만 있는 표가 표시됐다. 2026-06-27 29.79 및 2026-03-28 29.58십억 USD와 두 행의 SEC 10-Q 링크·제출일을 확인했다. 2026-09-26과 종료일을 확인하지 못한 다른 분기는 미확보로 표시돼 요청한 네 분기 수치에는 미달했다."
+    },
+    "inflation-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "하나의 패널에 네 FRED 계열의 2026-10 최신 관측월을 확인했다. CPI 두 계열은 YoY 기준값 결측을 ‘자료 없음’으로 표시했다. 복원 화면에서 월별 추이를 열고 MoM으로 바꾸자 PCE 3.84%가 0.32%로 바뀌었고 네 계열 차트의 축도 전환됐다. 차트는 2023-11부터 표시됐다."
+    },
+    "inflation-02": {
+      "shared": [
+        "FAIL",
+        "UNVERIFIED",
+        "FAIL"
+      ],
+      "criteria": [
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "원유·PPI·물가 자료를 조회하고 edit_canvas 완료가 기록됐지만, 실행 한도로 턴이 실패해 최종 왼쪽은 0블록이다. 원가·설문·물가·임금 비교나 근거 해석을 확인할 수 없다."
+    },
+    "inflation-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. 10년 손익분기 인플레이션(T10YIE, %)과 12개월 PCE 2.5% 초과 확률(STLPPM, 0–1)의 서로 다른 그래프가 렌더링됐다. 답변이 직전과 최근 값, 관측일, 확률의 모형 의존성과 FRED 링크를 표시했다."
+    },
+    "macro-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. 월평균 유효 연방기금금리 선 그래프와 관측 표를 확인했다. FEDFUNDS의 2026-11 관측값 3.88%와 정책 목표 범위와의 구분이 표시됐다."
+    },
+    "macro-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PARTIAL"
+      ],
+      "criteria": [
+        "FAIL",
+        "PASS",
+        "PARTIAL"
+      ],
+      "outcome": "PARTIAL",
+      "notes": "미국 순유동성과 BIS 역외 달러신용을 분기별 공통 십억 USD 축으로 비교했다. 금융여건·위험프리미엄과 한미 정책금리차를 별도 단위로 표시했으나, 여러 경제권의 중앙은행 또는 통화 유동성을 직접 비교하는 패널은 없다."
+    },
+    "macro-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "13개 주간 변화와 기간별 구성 기여를 표시했다. 2026-08-26~11-25 TGA 기여 +35.872십억 USD 및 전체 +37.406십억 USD가 표와 채팅에서 일치하고, 9월 16일 차트의 TGA 기여가 음수다. FRED 세 계열과 차감 산식을 확인했다."
+    },
+    "macro-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "2026-10 OECD CLI 100.96점, 월별 추이와 FRED USALOLITOAASTSAM 출처를 확인했다. 복원 화면에서 주문·수요, 신용 여건, 고용을 모두 개선으로 저장하자 같은 달의 비교표에 3과 100.96이 나타났다."
+    },
+    "macro-05": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "DGS10 일별 선 그래프와 Percent 단위, 최신 4.93%를 캔버스에서 확인했다. 답변은 FRED 출처와 마지막 관측일 2026-11-30, 표시 기간을 명시했다."
+    },
+    "market-drawdowns-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "Npay 증권 1990-01-04~2026-12-01 일봉 기준 37개 연도 표와 하락률 기준 상위 10개 표·차트가 표시됐다. 열 개 행 모두 고점일이 저점일보다 먼저였고 지수값과 하락률이 표시됐다. 1위 1997년 −57.61%의 고점은 1997-06-18 799.54pt, 저점은 1997-12-13 338.94pt였다. 2026년은 YTD로, 관측값이 없는 두 연도와 제외한 일봉 1일은 별도로 표시했다."
+    },
+    "market-drawdowns-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. FRED VIXCLS의 실제 관측일별 선 그래프와 데이터 표가 보인다. 2026-11-30 마지막 관측값 21.96포인트가 차트와 답변에 일치한다."
+    },
+    "market-drawdowns-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. QQQ 60개 완료 일봉의 캔들과 같은 가격·날짜 축 위에서 20일 중심선·상단·하단 볼린저 밴드를 확인했다. 저장 조회 설정이 표준편차 상·하단 2배를 사용한다."
+    },
+    "market-drawdowns-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "Yahoo Finance의 SPY 60거래일 일봉 캔들과 별도 14일 ATR 선이 표시됐다. Playwright MCP 재검증에서 양쪽 일봉의 2026-09-08~12-01 범위와 ATR 계산 성공을 확인했다. ATR 단위는 USD이며 가격 방향이 아닌 변동폭이라는 안내와 별도 눈금(마지막 14.25)이 표시됐다."
+    },
+    "price-and-volume-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "NVDA 최근 약 3개월을 63개 일봉으로 표시하고, 동일 날짜 범위를 쓰는 별도 RSI 차트와 14봉 설정이 보였다. RSI 차트 앞 14개 봉은 계산 준비로 값을 비워 둔다는 안내가 있으며 USD 가격·RSI 눈금과 Yahoo Finance 출처를 확인했다."
+    },
+    "price-and-volume-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "SPY 1wk·USD 캔들과 Yahoo Finance 출처를 확인했다. 별도 Playwright MCP에서 2025-12-01~2026-11-23의 OHLC 완비 주봉 52개와 화면의 표시 범위를 확인했다. 12월 2일 기준 진행 중이던 11월 30일 시작 주의 봉은 제외됐다."
+    },
+    "price-and-volume-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "한 패널에서 일봉, 기간, 최근 종가와 24개 가격 구간의 지지·저항 표를 확인했다. 동일 캔버스를 복원하고 1년을 클릭해 52개 주봉(2025-12-01~2026-11-23)이 조회됐으며 최근 완료 종가와 표가 주봉 기준으로 바뀌었다."
+    },
+    "price-and-volume-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "Yahoo Finance의 AAPL 일봉 60개를 한 차트에서 가격 캔들과 거래량 막대로 확인했다. 두 계열은 같은 거래일 축을 공유하고 USD 가격 축과 Volume 축을 구분했다."
+    },
+    "valuation-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "가상 장부가치 100 USD, ROE 12%, 유지 3년의 잔여이익 폭포 차트가 기준과 연차별 증감, 결과 104.9737 USD를 표시했다. ROE를 13%로 바꾸자 연차 막대와 결과가 바뀌고 주당가치는 107.4606 USD가 됐다. 복원 스레드 삭제 HTTP 204를 확인했다. [조작 증거](cases/research-canvas-valuation-01-밸류에이션-가정을-바꾸는-폭포-차트를-만들어-줘-llm-e2e/interaction.json)"
+    },
+    "valuation-02": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "FAIL",
+        "FAIL"
+      ],
+      "outcome": "FAIL",
+      "notes": "2026-12-01 AAPL 조정 종가 351.19 USD 및 Yahoo Finance 일봉 출처가 표시됐다. SEC 희석 EPS는 2026-06-27 2.02, 2026-03-28 2.01 USD/주만 원문 링크와 확인됐다. 2026-09-26과 나머지 한 분기를 미확보로 표시했고 TTM PER 산출 불가 문구를 캔버스와 응답에 일치시켰다. 최근 연속 4개 분기와 요청한 비율이 충족되지 않았다."
+    },
+    "valuation-03": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "후속 재검증. 같은 비교 표에서 기업 조사, 투자 대상, 운용 기준을 대조했다. Fundsmith 13F 2026-09-30 기준 42개 보고 항목 중 상위 10개 표, 보유가치 트리맵과 SEC 원문 링크가 있다."
+    },
+    "valuation-04": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "가상 EPS 5 USD와 목표 PER 20배에서 100 USD였다. EPS만 6으로 변경하자 120 USD, 이후 PER을 22로 변경하자 132 USD였다. 고정 예제 표·차트는 각각 기준 가정을 표시한다. 첫 가변 매트릭스의 -0% 및 +0% 행이 기준 행과 같아 추가 시나리오 비교에는 도움이 되지 않았다. 복원 스레드 삭제 HTTP 204를 확인했다. [조작 증거](cases/research-canvas-valuation--c5f85-가-어떻게-변하는지-보여주는-캔버스를-만들어-줘--llm-e2e/interaction.json)"
+    }
+  }
+}

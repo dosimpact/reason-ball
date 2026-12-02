@@ -167,6 +167,7 @@ def _live_positions(name, panel, metals, options, links):
     fields = list(dict.fromkeys([panel.category, *panel.value_fields]))
     children = [
         f'Caption({query}.source + " · " + {query}.asOf + " · contracts")',
+        'Caption("순포지션 = 롱 계약 − 숏 계약 · 단위 계약")',
         _query_table(data, fields) if panel.plot == "table"
         else _chart(panel.plot, data, panel.category, fields[1:]),
     ]

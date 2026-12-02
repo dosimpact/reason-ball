@@ -90,20 +90,34 @@ from .research_response import (
     source_refresh_summary,
 )
 from .index_change_panel import index_change_panel
+from .industry_programs import oil_industry_overview, tiger_cub_overview
 from .kospi_mdd import kospi_ranking_panel
+from .market_programs import business_cycle, volume_levels
 from .monthly_comparison_panel import monthly_comparison_panel
 from .plan_views import monthly_index_views, reconcile_views, sec_metric_view
 from .price_evidence import price_evidence_view
 from .sec_fiscal_views import (
     fiscal_view,
+    quarterly_net_income_panel,
     quarterly_revenue_panels,
     requested_fiscal_view,
+    requested_quarterly_net_income,
     requested_quarterly_revenue,
+    requested_ttm_per,
+    ttm_per_panel,
 )
 from .relationship_panel import relationship_panel
 from .switchable_observation import comparison_available, switchable_observation
 from .research_metrics import volume_profile_tool
-from .starter_examples import STARTER_EXAMPLES
+from .verified_observations import (
+    FRED_CHART_SERIES,
+    verified_fred_summary,
+    read_verified_observations,
+    verified_observation_request,
+    verified_observation_summary,
+    verified_observation_views,
+)
+from .starter_examples import STARTER_EXAMPLES, sample_valuation_panel
 from .valuation_scenario import eps_coverage, implied_eps_view, scenario_view
 from .volume_panel import volume_panel
 from .observation_panel import observation_catalog, observation_panel
@@ -516,20 +530,40 @@ MARKET_HORIZON = re.compile(
 )
 MARKET_COMPLETED_WEEKS = re.compile(r"(\d{1,3})\s*개\s*(?:완료\s*)?주봉")
 MARKET_LEADING_TICKER = re.compile(r"^([A-Z]{1,6}(?:[.-][A-Z])?)(?:의)?\s+(?:최근|지난)\s*")
+MARKET_BOLLINGER = re.compile(
+    r"([A-Z]{1,6})의\s+최근\s+(\d{1,3})\s*거래일\s+일봉과\s+(\d{1,3})\s*일\s+"
+    r"볼린저\s*밴드\s*\(표준편차\s*(\d+(?:\.\d+)?)\s*배\)를\s+보여\s*(?:줘|주세요)[.?!]?"
+)
 COMPANY_INTRODUCTION = re.compile(
     r"(?P<ticker>[A-Z]{1,6}(?:[.-][A-Z])?|\d{6}\.K[SQ])"
     r"(?:에\s*대해(?:서)?|의|을|를)?\s+(?:기업\s*)?(?:소개|개요)"
     r"(?:하는|를\s*담은)?\s*캔버스(?:를)?\s*(?:만들어|생성해)\s*(?:주(?:세)?요|줘)?[.?!]?"
 )
+COMPANY_FISCAL_INTRODUCTION = re.compile(
+    r"(?P<ticker>[A-Z]{1,6}(?:[.-][A-Z])?)의\s+주요\s+사업과\s+최근\s+"
+    r"(?:3\s*개|세)\s+회계연도\s+매출\s*(?:·|과)\s*영업이익률을\s+담은\s+"
+    r"기업\s+소개\s+캔버스(?:를)?\s*(?:만들어|생성해)\s*(?:주(?:세)?요|줘)?[.?!]?"
+)
 
 
 def _company_introduction_ticker(question: str) -> str | None:
-    match = COMPANY_INTRODUCTION.fullmatch(question.strip())
+    match = COMPANY_INTRODUCTION.fullmatch(question.strip()) or COMPANY_FISCAL_INTRODUCTION.fullmatch(question.strip())
     return match["ticker"] if match else None
 
 
 def _market_chart_plan(question: str, ticker: str | None) -> Plan | None:
     """Use typed queries for an unambiguous single-symbol price chart."""
+    bands = MARKET_BOLLINGER.fullmatch(question.strip())
+    if bands and 2 <= (count := int(bands[2])) <= 200 and 2 <= (period := int(bands[3])) <= 200:
+        symbol, multiplier = bands[1], float(bands[4])
+        if 0 < multiplier <= 10:
+            return Plan(panels=[PanelPlan(
+                title=f"{symbol} 최근 {count}거래일 가격과 볼린저 밴드 ({period}일, {multiplier:g}배)",
+                type="price", ticker=symbol, interval="1d", count=count,
+                indicators=[{"name": "BBANDS", "parameters": {
+                    "timeperiod": period, "nbdevup": multiplier, "nbdevdn": multiplier, "matype": 0,
+                }}],
+            )])
     indicator_names = list(dict.fromkeys(MARKET_INDICATOR.findall(question.upper())))
     leading = MARKET_LEADING_TICKER.match(question.strip())
     implicit_chart = leading and indicator_names and re.search(r"보여\s*(?:줘|주세요)[.?!]?$", question.strip())
@@ -634,6 +668,32 @@ def _simple_commodity_request(question: str) -> tuple[list[str], int, bool] | No
     if re.search(r"월평균|주평균|분기|[0-9한두세]+\s*(?:개월|년)|연간|전년|year|months?|monthly", question, re.I):
         return None
     return commodity_request(question)
+
+
+def _valuation_waterfall():
+    panel = sample_valuation_panel()
+    return [([panel.name], [panel.declarations])]
+
+
+# These complete prompts have predefined scope. Follow-up and expanded requests still use the planner.
+_STANDARD_WORKBOOKS = {
+    "삼성전자에서 거래량이 몰린 지지·저항 가격대를 찾고 주봉으로도 확인할 수 있게 해 줘.": (
+        lambda: volume_levels("005930.KS"),
+        "삼성전자의 거래량 가중 지지·저항을 한 패널에 정리했어요. 6개월은 일봉, 1년과 3년은 주봉으로 바꿔 볼 수 있어요.",
+    ),
+    "미국 OECD 경기선행지수와 내가 매달 기록하는 경기 판단을 비교할 체크리스트를 만들어 줘.": (
+        business_cycle, "미국 OECD CLI 추이와 같은 관측월의 사용자 경기 판단을 기록할 체크리스트를 추가했어요.",
+    ),
+    "원유가 시추 현장에서 정유소와 소비자까지 어떻게 이동하는지 배관과 유조선별로 정리해 줘.": (
+        oil_industry_overview, "유정부터 정유소와 소비처까지 배관·유조선 경로를 출처와 함께 정리했어요.",
+    ),
+    "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘": (
+        _valuation_waterfall, "가상 장부가치와 ROE 가정을 변경해 평가액을 비교하는 폭포 차트를 추가했어요.",
+    ),
+    "Tiger Cub의 투자 방식과 퀄리티 투자 원칙을 비교하고 Fundsmith의 공시 보유 종목도 보여줘.": (
+        tiger_cub_overview, "Tiger Cub과 퀄리티 투자 원칙을 비교하고 Fundsmith의 기준일이 표시된 13F 스냅샷을 추가했어요.",
+    ),
+}
 
 
 def _view_errors(plan, observations):
@@ -1631,6 +1691,14 @@ def build_research_canvas_agent(
             writer(answer_event)
             return _turn_result(patches, starter.answer, starter.inline_program)
 
+        if new_canvas and not request.history and not request.quote and prepared_edit is None:
+            workbook = _STANDARD_WORKBOOKS.get(request.question.strip())
+            if workbook:
+                build_workbook, answer = workbook
+                for children, lines in build_workbook():
+                    emit_patch(await stage(current, children, lines))
+                return complete(answer)
+
         quarterly_revenue = (
             requested_quarterly_revenue(request.question, request.ticker)
             if new_canvas and prepared_edit is None and not request.quote
@@ -1653,7 +1721,34 @@ def build_research_canvas_agent(
                 return complete(f"{ticker} 분기 매출 자료를 확인하지 못했어요. {coverage}")
             return complete(f"{ticker} 분기 매출 표와 추이 차트, 공시 출처를 캔버스에 정리했어요. {coverage}")
 
-        active_model = connected_model or model or ModelSettings.from_env().build()
+        if new_canvas and prepared_edit is None and not request.quote:
+            net_income = requested_quarterly_net_income(request.question, request.ticker)
+            ttm_symbol = requested_ttm_per(request.question)
+            if net_income or ttm_symbol:
+                if net_income:
+                    ticker, count = net_income
+                    snapshot = await read(SecQuery(ticker=ticker))
+                    items, summary = quarterly_net_income_panel(snapshot, count)
+                    title = f"{ticker} 분기 연결 순이익"
+                else:
+                    price, snapshot = await asyncio.gather(
+                        read(PriceQuery(ticker=ttm_symbol, count=2)),
+                        read(SecQuery(ticker=ttm_symbol)),
+                    )
+                    items, summary = ttm_per_panel(price, snapshot)
+                    title = f"{ttm_symbol} TTM PER · 종가와 분기 희석 EPS"
+                name = f"panel_{uuid4().hex[:10]}"
+                card = f"{name} = Card([Title({_literal(title)}),{','.join(items)}])"
+                delta = await stage(current, [name], [card])
+                emit_patch(delta, blocks=[{"statement": name, "title": title}])
+                return complete(summary)
+
+        verified_request = (
+            verified_observation_request(request.question)
+            if new_canvas and prepared_edit is None and request.contextMode != "answer"
+            and not request.quote else None
+        )
+        active_model = None if verified_request else connected_model or model or ModelSettings.from_env().build()
         if request.quote and request.contextMode != "auto":
             return complete(await answer_from_canvas([request.quote.id]))
 
@@ -1680,6 +1775,19 @@ def build_research_canvas_agent(
             plan.edit_selected = plan.explain_canvas = False
             plan.inline = prepared_edit == "inline"
             plan.add_to_canvas = not plan.inline
+        elif verified_request in FRED_CHART_SERIES:
+            series = FRED_CHART_SERIES[verified_request]
+            snapshots = await asyncio.gather(*(read(FredQuery(series=code)) for code in series))
+            brief = verified_fred_summary(verified_request, dict(zip(series, snapshots, strict=True)))
+            plan = Plan(panels=[
+                PanelPlan(type="fred", title=title, series=code, fred_display="chart_and_table")
+                for code, title in series.items()
+            ])
+        elif verified_request:
+            observations = await read_verified_observations(verified_request, read_tool)
+            brief = verified_observation_summary(verified_request, observations)
+            panels = verified_observation_views(verified_request, observations, PanelPlan)
+            plan = Plan(panels=panels, answer=brief, synthesize_evidence=verified_request == "liquidity")
         elif company_ticker:
             plan = Plan(overview_ticker=company_ticker)
         elif market_plan:
@@ -2196,7 +2304,7 @@ def build_research_canvas_agent(
             targets = reference_ids or list(dict.fromkeys(plan.context_ids))
             if not targets and len(context) == 1:
                 targets = list(context)
-            answer = plan.answer if prepared_edit == "inline" else await answer_from_canvas(targets)
+            answer = plan.answer if prepared_edit else await answer_from_canvas(targets)
             if plan.inline and plan.panels:
                 inline_parts: dict[str, str] = {}
                 await generate_panels(inline_parts, emit=False)
@@ -2276,7 +2384,7 @@ def build_research_canvas_agent(
             finding = research_lead(brief)
             if finding and finding not in answer:
                 answer = f"{finding}\n\n{answer}".strip()
-        elif current and not patches and not answer_only and not can_edit:
+        elif not prepared_edit and current and not patches and not answer_only and not can_edit:
             # A planning message cannot by itself perform a mutation or fetch.
             answer = await answer_from_canvas(plan.context_ids or list(context)[:4])
         if request.program and fresh_observations_requested(request.question):
@@ -2473,11 +2581,16 @@ def build_research_canvas_agent(
                 and request.contextMode != "answer" and not request.quote
                 and not (
                     not request.program and (
-                        (request.question.strip() in STARTER_EXAMPLES and not request.history)
+                        (not request.history and (
+                            request.question.strip() in STARTER_EXAMPLES or request.question.strip() in _STANDARD_WORKBOOKS
+                        ))
                         or _company_introduction_ticker(request.question)
                         or requested_quarterly_revenue(request.question, request.ticker)
+                        or requested_quarterly_net_income(request.question, request.ticker)
+                        or requested_ttm_per(request.question)
                         or _market_chart_plan(request.question, request.ticker)
                         or _simple_commodity_request(request.question)
+                        or verified_observation_request(request.question)
                     )
                 )
             )

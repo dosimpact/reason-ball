@@ -42,9 +42,10 @@ def _sample_financials() -> StarterExample:
             ExamplePanel("sampleBusiness", "가상 사업부별 매출", '''
                 $sampleShareChart = "pie"
                 sampleSegments = [{sector:"클라우드","매출":48},{sector:"제품","매출":32},{sector:"서비스","매출":20}]
-                sampleBusiness = Card([Title("가상 사업부별 매출"),Caption("가람 · 2025년 3분기 · 백만 USD"),SegmentedControl($sampleShareChart,[{value:"pie",label:"파이"},{value:"donut",label:"도넛"},{value:"bar",label:"막대"}]),sampleShares,sampleTreemap])
+                sampleBusiness = Card([Title("가상 사업부별 매출"),Caption("2025년 3분기 · 두 가상 기업 · 백만 USD"),Caption("가람 비중 차트"),SegmentedControl($sampleShareChart,[{value:"pie",label:"파이"},{value:"donut",label:"도넛"},{value:"bar",label:"막대"}]),sampleShares,sampleTreemap,sampleSegmentComparison])
+                sampleSegmentComparison = Table(["사업부","가람 매출","가람 비중 (%)","누리 매출","누리 비중 (%)"],[["클라우드",48,48,32,40],["제품",32,32,24,30],["서비스",20,20,24,30]])
                 sampleShares = Chart($sampleShareChart,sampleSegments,"sector",["매출"])
-                sampleTreemap = Treemap("부문별 비중",@Each(sampleSegments,"segment",{label:segment.sector,value:segment["매출"]}),"백만 USD")
+                sampleTreemap = Treemap("가람 부문별 비중",@Each(sampleSegments,"segment",{label:segment.sector,value:segment["매출"]}),"백만 USD")
             '''),
             ExamplePanel("sampleFlows", "가상 매출의 흐름", '''
                 sampleFlows = Card([Title("가상 매출의 흐름"),Caption("가람 · 2025년 3분기 · 백만 USD"),sampleSankey])
@@ -96,7 +97,14 @@ def _sample_prices() -> StarterExample:
                 samplePriceTable = Table(["관측일","가상 종가 (USD)"],@Each(@Take(sampleSnapshot.bars,-3),"bar",[bar.time,bar.close]))
                 sampleRsi = ResearchCanvasRsi(sampleSnapshot,$sampleRsiLength)
             '''),
-            ExamplePanel("sampleValuation", "가상 적정가 시나리오", '''
+            sample_valuation_panel(),
+        ),
+    )
+
+
+def sample_valuation_panel() -> ExamplePanel:
+    """Return the editable fictional residual-income waterfall."""
+    return ExamplePanel("sampleValuation", "가상 적정가 시나리오", '''
                 $sampleBookInput = 100
                 $sampleBookValue = 100
                 $sampleRoe = 12
@@ -111,9 +119,7 @@ def _sample_prices() -> StarterExample:
                   Slider($sampleRoe,0,24,1,"자기자본이익률 가정","%"),Slider($sampleYears,1,10,1,"ROE 유지 기간","년"),sampleWaterfall])
                 sampleReset = Button("가정 초기화",Action([@Set($sampleBookInput,100),@Set($sampleBookValue,100),@Set($sampleRoe,12),@Set($sampleYears,3)]),"outline")
                 sampleWaterfall = WaterfallChart("잔여이익으로 계산한 주당가치",$sampleBookValue,sampleBridge,"USD")
-            '''),
-        ),
-    )
+            ''')
 
 
 def _technical_analysis() -> StarterExample:
