@@ -53,7 +53,7 @@ export const Editable: Story = {
     await expect(args.onRemove).toHaveBeenCalledWith(first.id);
     await expect(args.onSelect).not.toHaveBeenCalled();
     await userEvent.click(title);
-    await expect(args.onSelect).toHaveBeenCalledWith(first.id, false);
+    await expect(args.onSelect).toHaveBeenCalledWith(first.id);
   },
 };
 
@@ -93,6 +93,6 @@ export const NestedPanel: Story = {
     const settings = canvas.getByRole("button", { name: /^AAPL RSI · 분석 그룹$/ });
     settings.focus();
     await userEvent.keyboard("{Enter}");
-    await expect(args.onSelect).toHaveBeenCalledWith(nested.blocks[1].id, false);
+    await expect(args.onSelect).toHaveBeenCalledWith(nested.blocks[1].id);
   },
 };

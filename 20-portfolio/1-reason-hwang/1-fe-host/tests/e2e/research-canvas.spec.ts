@@ -184,7 +184,13 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   await first.hover();
   await pin.click();
   await first.click();
-  await second.click({ modifiers: ["Shift"] });
+  await second.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await second.press("Space");
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "false");
+  await second.press("Enter");
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(second).toHaveAttribute("aria-pressed", "true");
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
-import { GripVertical, MousePointer2, Pin, PinOff, Trash2 } from "lucide-react";
+import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
@@ -16,7 +16,7 @@ type Props = {
   busy?: boolean;
   frozen?: boolean;
   selected?: string[];
-  onSelect?: (id: string, multiple: boolean) => void;
+  onSelect?: (id: string) => void;
   onPatch?: (id: string, patch: Partial<Block>, history?: boolean) => void;
   onRemove?: (id: string) => void;
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
@@ -208,17 +208,19 @@ export function ResearchCanvasGrid({
       .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
     const layout = resize?.id === id ? resize.layout : block.layout;
     const pinLabel = block.pinned ? "고정 해제" : "고정";
+    const isSelected = selected.includes(id);
+    const SelectionIcon = isSelected ? SquareCheck : Square;
     return <article className="research-canvas-block" aria-label={label} data-compact={compact} data-canvas-block={id} data-parent-id={block.parentId}
       style={{
         "--canvas-block-x": layout.x + 1, "--canvas-block-y": layout.y + 1,
         "--canvas-block-span": layout.w, "--canvas-block-height": layout.h,
       } as CSSProperties}
-      data-selected={selected.includes(id)} data-drop={drop?.id === id ? drop.position : undefined}
+      data-selected={isSelected} data-drop={drop?.id === id ? drop.position : undefined}
       onDragOver={event => hover(event, id)} onDrop={event => commit(event, id)}
       onClick={event => {
         event.stopPropagation();
         if (disabled || !(event.target instanceof Element) || event.target.closest("input, select, button, a, summary, textarea")) return;
-        if (!window.getSelection()?.toString()) onSelect?.(id, event.shiftKey);
+        if (!window.getSelection()?.toString()) onSelect?.(id);
       }}>
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
       {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
@@ -236,14 +238,16 @@ export function ResearchCanvasGrid({
           <Trash2 aria-hidden="true" />
         </Button>
         {compact && <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
-          aria-label={label} title={`${label} 선택`} aria-pressed={selected.includes(id)}
-          onClick={event => onSelect?.(id, event.shiftKey)}>
-          <MousePointer2 aria-hidden="true" />
+          aria-label={label} title={isSelected ? "참조에서 제거" : "참조에 추가"} aria-pressed={isSelected}
+          onClick={() => onSelect?.(id)}>
+          <SelectionIcon aria-hidden="true" />
         </Button>}
       </div>}
       {!compact && <div className="research-canvas-block-header">
         {frozen ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
-          aria-pressed={selected.includes(id)} onClick={event => onSelect?.(id, event.shiftKey)}>{title}</button>}
+          title={isSelected ? "참조에서 제거" : "참조에 추가"} aria-pressed={isSelected} onClick={() => onSelect?.(id)}>
+          <SelectionIcon size={16} aria-hidden="true" />{title}
+        </button>}
       </div>}
       {!compact && <BlockSource block={block} ancestors={ancestors} />}
       {!frozen && quote?.id === id && <div className="research-canvas-quote">

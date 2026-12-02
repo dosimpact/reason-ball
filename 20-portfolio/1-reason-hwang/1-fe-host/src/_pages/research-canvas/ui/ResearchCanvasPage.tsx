@@ -776,12 +776,9 @@ export function ResearchCanvasPage() {
       </div>}
       {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked, onTickerChange: updateTicker, search: searchSymbols }}>
         <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} busy={locked} selected={selected}
-          onSelect={(id, multiple) => {
+          onSelect={id => {
             if (execution.current) return;
-            setSelected(previous => {
-              if (previous.includes(id) && (multiple || previous.length === 1)) return previous.filter(item => item !== id);
-              return multiple ? [...previous, id] : [id];
-            });
+            setSelected(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
           }}
           onPatch={patch} onRemove={id => {
             edit(current => removeCanvasBlock(snapshotResearchCanvas(current), id));
