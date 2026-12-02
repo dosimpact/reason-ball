@@ -443,14 +443,14 @@ FinancialChart는 Plot·Summary·Metadata를 조립한 기본 구성이다. 지�
 
 ## HOST-NAV-002: 발견 가능성과 상태 표기
 
-Sidebar의 Analysis 그룹은 `/index-dcf-visualizer`로 연결한다. 가장 구체적인 활성
+Sidebar의 Analysis 그룹은 `/research-canvas`로 연결한다. 가장 구체적인 활성
 경로 한 항목에 `aria-current="page"`를 제공하며 모바일의 브랜드 홈 링크도 메뉴를 닫는다.
 Remote 모바일 내비게이션은 테마 토큰 배경과 명명된 navigation landmark를 사용하고 현재
 항목을 표시한다. 홈의 Remote 상태는 실제 가용성 조회가 없으므로 `Not checked`로 표기한다.
 각 Remote 카드의 Open 링크는 앱 이름을 포함한 접근성 이름을 제공한다.
 
-검증 시나리오는 `Host/Navigation/DcfActive`, `Host/Home/AvailabilityUnchecked`,
-`Host/RemoteMobileNavigation/TodoActive`이다. DCF 링크·현재 항목·상태 문구와 카드 목적지,
+검증 시나리오는 `Host/Navigation/ResearchCanvasActive`, `Host/Home/AvailabilityUnchecked`,
+`Host/RemoteMobileNavigation/TodoActive`이다. 리서치 캔버스 링크·현재 항목·상태 문구와 카드 목적지,
 모바일 밝은/어두운 테마 및 홈 이동 후 메뉴 닫힘을 확인한다.
 
-Host UI 회귀 검증은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 AppSidebar.stories HomePage.stories ChatHistory.stories GraphTestInput.stories ModelingView.stories DartCollector.stories Catalog.stories MobileNav.stories`로 재현한다. Chromium에서 8개 파일의 32개 시나리오가 통과했다. 실제 Host에서는 Playwright MCP로 390px에서 DCF 이동·활성 표시, 브랜드 홈 이동 후 메뉴 닫힘, Remote 내비게이션 테마 전환, 카탈로그 빈 검색 복구와 입력 포커스를 확인했다. 작업용 탭을 닫고 Storybook의 전용 headless 브라우저 종료를 확인했다. 기존 공유 브라우저와 복구한 앱 서비스 4개는 유지했다.
+Host UI 회귀 검증은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 AppSidebar.stories HomePage.stories ChatHistory.stories GraphTestInput.stories ModelingView.stories DartCollector.stories Catalog.stories MobileNav.stories`로 재현한다. Index DCF 경로와 Sidebar 변경의 검증 결과는 [Index DCF 검증](../../index-dcf-visualizer/INDEX.md#implementation-and-verification)에 기록한다.

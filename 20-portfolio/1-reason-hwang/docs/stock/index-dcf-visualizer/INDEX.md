@@ -1,6 +1,6 @@
 # Index DCF Visualizer
 
-`/index-dcf-visualizer` estimates an index's fair value from manually entered EPS, payout, and discount-rate assumptions. The host shows forecast cash payouts, terminal value, fair value composition, and a comparison with the user-entered current index level. The calculation runs in the browser against the input state.
+The Index DCF module estimates an index's fair value from manually entered EPS, payout, and discount-rate assumptions. Its UI renders forecast cash payouts, terminal value, fair value composition, and a comparison with the user-entered current index level. The former Host URL `/index-dcf-visualizer` returns HTTP 404.
 
 ## Assumptions and calculations
 
@@ -27,4 +27,5 @@ The index name allows up to 80 characters and the valuation date must be a valid
 ## Implementation and verification
 
 - [Host FSD slice](../../../1-fe-host/src/_pages/index-dcf-visualizer/) owns the inputs, validation, calculation and charts. [Demo and bounds](../../../1-fe-host/src/_pages/index-dcf-visualizer/config/defaults.ts).
-- Run `pnpm -C 1-fe-host test:e2e:calculation` for numeric scenarios and `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts` for browser interactions. [Calculation tests](../../../1-fe-host/tests/e2e/index-dcf-calculation.spec.ts) · [Browser tests](../../../1-fe-host/tests/e2e/index-dcf-visualizer.spec.ts).
+- Run `pnpm -C 1-fe-host test:e2e:calculation` for numeric scenarios and `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts` for the 404 and sidebar checks on desktop and mobile. [Calculation tests](../../../1-fe-host/tests/e2e/index-dcf-calculation.spec.ts) · [Browser tests](../../../1-fe-host/tests/e2e/index-dcf-visualizer.spec.ts).
+- The desktop and mobile route and sidebar checks passed 4 cases on an isolated Host, alongside 16 calculation cases and 3 sidebar Storybook cases. Playwright MCP confirmed the production 404, the sidebar on both screen sizes, and navigation to Research Canvas. The validation tab, Host, and temporary outputs were cleaned up. Port 33069 was released.

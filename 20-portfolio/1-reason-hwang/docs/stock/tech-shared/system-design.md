@@ -31,7 +31,7 @@ Docker observability:
 
 ## Frontend host
 
-`1-fe-host` is a Next.js App Router application. It owns the shared shell, sidebar navigation, remote mounting, chat UI, and index DCF visualization.
+`1-fe-host` is a Next.js App Router application. It owns the shared shell, sidebar navigation, remote mounting, and chat UI.
 
 Implemented page routes:
 
@@ -42,7 +42,6 @@ Implemented page routes:
 | `/remotes/todo` | Todo federated remote |
 | `/langgraph-dev-chat` | LangGraph development runtime chat UI |
 | `/fastapi-chat` | FastAPI graph runtime chat with isolated history |
-| `/index-dcf-visualizer` | Index DCF calculation and visualization |
 | `/sec-collector` | SEC collection operations |
 | `/sec-modeling` | SEC modeling runs, processed results and evidence search |
 

@@ -16,6 +16,9 @@ export const Groups: Story = { args: { collapsible: "none" }, play: async ({ can
   for (const label of ["Overview", "Remote Apps", "Analysis", "Operations", "AI Chat", "Debugging", "Generative UI"]) {
     await expect(canvas.getByText(label, { exact: true })).toBeVisible();
   }
+  const analysis = within(canvas.getByText("Analysis", { exact: true }).closest<HTMLElement>('[data-slot="sidebar-group"]')!);
+  await expect(analysis.getAllByRole("link")).toHaveLength(1);
+  await expect(analysis.getByRole("link", { name: "리서치 캔버스" })).toHaveAttribute("href", "/research-canvas");
   const debugging = within(canvas.getByText("Debugging", { exact: true }).closest<HTMLElement>('[data-slot="sidebar-group"]')!);
   await expect(debugging.getAllByRole("link")).toHaveLength(2);
   await expect(debugging.getByRole("link", { name: "Langgraph dev chat" })).toHaveAttribute("href", "/langgraph-dev-chat");
@@ -38,14 +41,12 @@ export const GalleryActive: Story = { args: { collapsible: "none" }, parameters:
   await expect(canvas.getByRole("link", { name: "UI Demos" })).not.toHaveAttribute("data-active");
 } };
 
-export const DcfActive: Story = {
+export const ResearchCanvasActive: Story = {
   args: { collapsible: "none" },
-  parameters: { nextjs: { appDirectory: true, navigation: { pathname: "/index-dcf-visualizer" } } },
+  parameters: { nextjs: { appDirectory: true, navigation: { pathname: "/research-canvas" } } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const dcf = canvas.getByRole("link", { name: "Index DCF" });
-    await expect(dcf).toHaveAttribute("href", "/index-dcf-visualizer");
-    await expect(dcf).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByRole("link", { name: "리서치 캔버스" })).toHaveAttribute("aria-current", "page");
     await expect(canvas.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   },
 };

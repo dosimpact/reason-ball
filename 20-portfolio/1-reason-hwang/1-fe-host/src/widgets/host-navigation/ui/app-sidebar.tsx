@@ -36,7 +36,7 @@ const navGroups = [
   },
   {
     title: "Analysis",
-    items: [{ title: "리서치 캔버스", href: "/research-canvas", icon: LayoutTemplate }, { title: "Index DCF", href: "/index-dcf-visualizer", icon: Boxes }],
+    items: [{ title: "리서치 캔버스", href: "/research-canvas", icon: LayoutTemplate }],
   },
   {
     title: "Operations",
