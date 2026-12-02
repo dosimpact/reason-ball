@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Pencil, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Pencil, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -30,48 +30,11 @@ import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
-import { ResearchCanvasStarters } from "./ResearchCanvasStarters";
+import { ResearchCanvasHome } from "./ResearchCanvasHome";
 import { ResearchCanvasLibrary } from "./ResearchCanvasLibrary";
 import { ResearchCanvasWorkbench } from "./ResearchCanvasWorkbench";
 import "./research-canvas.css";
 
-const topicExamples = [
-  {
-    title: "글로벌 유동성 대시보드 예제",
-    description: "연준 순유동성 · 금융 여건 · 달러 신용",
-    question: "글로벌 유동성 대시보드를 만들어 줘. 최근 13주의 연준 순유동성 변화를 항목별로 비교하고, 금융 여건과 역외 달러 신용이 같은 방향으로 움직였는지 확인해 줘.",
-  },
-  {
-    title: "거래량 가중 자동 지지·저항",
-    description: "삼성전자 · 가격대별 거래량",
-    question: "삼성전자의 최근 1년 거래량이 집중된 가격대를 찾아 현재가 아래의 지지 후보와 위의 저항 후보를 비교해 줘. 기간과 종목을 바꿔 같은 분석을 할 수 있게 해 줘.",
-  },
-  {
-    title: "금·은·구리 CFTC 주간 포지션",
-    description: "COMEX · 참여자별 순포지션과 증감",
-    question: "최근 4주의 CFTC COMEX 금·은·구리 선물 보고서로 참여자별 순포지션과 전주 대비 변화를 비교해 줘. 금속을 바꾸면서 어떤 참여자군이 방향을 바꿨는지 확인하고 싶어.",
-  },
-  {
-    title: "석유 산업 학습 지도",
-    description: "시추 · 배관 · 해운 · 소비자가격",
-    question: "석유 산업의 공급망을 학습할 캔버스를 만들어 줘. 시추에서 정유와 판매까지 원유와 석유제품이 어떻게 이동하는지 배관과 선박의 역할을 구분하고, 원유 가격 변화가 소비자 연료 가격으로 전달되는 경로를 근거와 함께 설명해 줘.",
-  },
-  {
-    title: "Tiger Cub와 퀄리티 투자",
-    description: "투자 원칙 · Fundsmith 13F 포트폴리오",
-    question: "Tiger Cub와 퀄리티 투자의 기업 선택 기준을 비교해 줘. 확인 가능한 Fundsmith의 SEC 13F를 근거로 주요 보유 종목과 집중도를 살펴보고, 공시에서 확인할 수 있는 범위를 표시해 줘.",
-  },
-  {
-    title: "경기순환 체크리스트",
-    description: "미국 OECD CLI · 나의 경기 판단",
-    question: "미국 OECD 경기선행지수의 최근 월별 흐름을 보여줘. 주문·수요, 신용 여건, 고용에 대한 내 판단을 관측월별로 기록하고 지수 움직임과 비교할 수 있는 체크리스트를 만들어 줘.",
-  },
-  {
-    title: "코스피 연간 최대낙폭",
-    description: "연도별 고점·저점 · 하락 구간",
-    question: "코스피 일봉에서 같은 해 먼저 발생한 장중 고가와 이후 거래일의 저가로 연간 최대낙폭을 계산해 줘. 하락폭이 가장 컸던 10개 연도의 고점·저점 날짜와 값을 비교해 줘.",
-  },
-] as const;
 type View = "canvas" | "library" | "published";
 
 function queryTicker(block: Block, ticker: string) {
@@ -751,12 +714,20 @@ export function ResearchCanvasPage() {
             ? <Button disabled={!cancellable} type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>
             : <Button type="submit" size={canvas ? "icon" : "default"} aria-label={canvas ? "보내기" : undefined}
                 title={canvas ? "보내기" : undefined} disabled={!canSubmit}>
-                {canvas ? <ArrowUp aria-hidden="true" /> : "캔버스 만들기"}
+                {canvas ? <ArrowUp aria-hidden="true" /> : <>캔버스 만들기 <ArrowRight aria-hidden="true" /></>}
               </Button>}
         </div>
       </form>;
-  const canvasPane = <div className={canvas ? "research-canvas-pane" : undefined} id={canvas ? "research-canvas-workspace-pane" : undefined} role={canvas ? "region" : undefined} aria-label={canvas ? "분석 캔버스" : undefined}>
-      {canvas ? <header className="research-canvas-document-header">
+  const savedPicker = !canvas && canvases.length > 0 ? (
+    <div className="research-canvas-saved">
+      <label htmlFor="research-canvas-saved"><FolderOpen aria-hidden="true" />저장된 캔버스</label>
+      <NativeSelect ref={homePicker} id="research-canvas-saved" className="min-w-0 max-w-full" value="" disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
+        <NativeSelectOption value="">선택</NativeSelectOption>{canvases.map(item => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
+      </NativeSelect>
+    </div>
+  ) : null;
+  const canvasPane = canvas && <div className="research-canvas-pane" id="research-canvas-workspace-pane" role="region" aria-label="분석 캔버스">
+      <header className="research-canvas-document-header">
         <div className="research-canvas-document-identity">
           <div className="research-canvas-title">
             <h1>{canvas.title}</h1>
@@ -832,20 +803,11 @@ export function ResearchCanvasPage() {
           </DropdownMenu>
           <a className="research-canvas-mobile-jump" href="#research-canvas-chat">대화로 이동</a>
         </div>
-      </header> : <div className="research-canvas-home-copy">
-        <p className="research-canvas-kicker">시장 리서치</p><h1>분석을 한 캔버스에서.</h1>
-        <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
-      </div>}
+      </header>
       <div className="research-canvas-running-notice" role="status">
         {canvasRunning && !!visible?.blocks.length && <><LoaderCircle size={16} aria-hidden="true" />AI가 실행 중입니다. 실행이 끝나면 캔버스를 조작할 수 있습니다.</>}
       </div>
       {projection && <ResearchCanvasPeriodControls projection={projection} disabled={locked} onChange={updatePeriod} />}
-      {!canvas && canvases.length > 0 && <div className="research-canvas-saved">
-        <label htmlFor="research-canvas-saved">저장된 캔버스</label>
-        <NativeSelect ref={homePicker} id="research-canvas-saved" className="min-w-0 max-w-full" value="" disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
-          <NativeSelectOption value="">선택</NativeSelectOption>{canvases.map(item => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
-        </NativeSelect>
-      </div>}
       {shareForm && <form className="research-canvas-publish" inert={canvasRunning} onSubmit={event => void publish(event)}>
         <h2>캔버스 공유</h2>
         <label>제목<Input ref={shareTitleInput} maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
@@ -919,7 +881,8 @@ export function ResearchCanvasPage() {
         </div>
         {composer}
       </aside>;
-  return <main className={`research-canvas-shell${view === "canvas" && canvas ? " research-canvas-shell-active" : ""}`}>
+  const viewClass = view === "canvas" ? (canvas ? " research-canvas-shell-active" : " research-canvas-shell-landing") : "";
+  return <div className={`research-canvas-shell${viewClass}`}>
     <header className="research-canvas-top">
       <button type="button" className="research-canvas-brand" disabled={busy} onClick={backToCanvas}><LayoutDashboard size={18} /> 리서치 캔버스</button>
       <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
@@ -950,15 +913,6 @@ export function ResearchCanvasPage() {
       <ResearchCanvasGrid snapshot={published.snapshot} frozen />
     </section> : !error && <p role="status" className="research-canvas-feedback">공유 캔버스를 여는 중…</p>)}
     {view === "canvas" && (canvas ? <ResearchCanvasWorkbench canvas={canvasPane} chat={chatPane} />
-      : <section className="research-canvas-home">
-        {canvasPane}
-        {composer}
-        <ResearchCanvasStarters disabled={locked || loadFailed || !ready} onRun={handleRun} />
-        <section className="research-canvas-workbooks" aria-label="주제별 캔버스">
-          <h2>주제별 캔버스</h2>
-          <div>{topicExamples.map(({ title, description, question }) => <button key={title} type="button" disabled={!ready || locked || loadFailed} onClick={() => void handleRun(question)}>
-            <strong>{title}</strong><span>{description}</span></button>)}</div>
-        </section>
-      </section>)}
-  </main>;
+      : <ResearchCanvasHome composer={composer} savedPicker={savedPicker} disabled={composerDisabled} onRun={handleRun} />)}
+  </div>;
 }

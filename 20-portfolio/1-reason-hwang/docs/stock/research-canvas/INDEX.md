@@ -81,6 +81,8 @@ Content-Type: application/json
 
 ## 시작 질문
 
+**RC-HOME-001. 캔버스 시작 화면.** 빈 캔버스에서는 상단의 질문 입력창으로 분석을 시작한다. 저장된 캔버스가 있으면 입력 영역 바로 아래에서 열 수 있다. 아래에는 시작 질문과 주제별 캔버스 일곱 개를 나란히 배치한다. 콘텐츠 폭이 좁아지면 두 영역을 세로로 배치하고 각각의 제목으로 이동하는 링크를 제공한다. [홈 View](../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasHome.tsx)
+
 홈 입력창 아래의 **시작 질문**에서 기업과 SEC 공시, 주가·기술지표·거래량, 금리·유동성·경기순환, 원자재·석유 산업, 밸류에이션·퀄리티 투자, 시장 하락과 변동성을 탐색한다. 첫 그룹은 펼쳐져 있다. 질문을 누르면 해당 문장으로 새 캔버스 생성을 시작한다.
 
 질문을 추가할 때는 [질문 목록](../../../1-fe-host/src/_pages/research-canvas/model/starter-groups.ts)의 해당 그룹에 문장을 추가한다. 새 그룹은 고유한 `id`, 화면 이름 `label`, 표시 순서대로 작성한 `questions`를 목록에 추가하면 된다. 화면과 Storybook 상호작용 테스트가 같은 목록을 읽는다.
@@ -127,6 +129,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`RC-HOME-001`은 `VAL-VIEW-001`의 Storybook `ResearchCanvasHome.stories`와 `ResearchCanvasStarters.stories` 4건, 전용 Host의 Chromium `research-canvas.spec.ts`, `research-canvas-title.spec.ts`, `research-canvas-sharing.spec.ts` 11건을 통과했다. 격리된 Playwright MCP로 1440·390·320px에서 열 배치, 두 테마, 가로 넘침, 모바일 바로가기의 포커스를 확인했다. 공개 주소에서도 새 화면과 상단 이미지 로드를 확인했다. 전용 Host·브라우저·MCP를 종료했고, 검증 포트와 임시 SQLite 및 Next 출력을 정리했다.
 
 `RC-PROMPT-001`과 `RC-FILING-001`은 `reason-web.flin-ai.com/research-canvas`에서 실제 GPT-6.1 Terra와 SEC 원문으로 검증했다. CPNG 2026년 3분기 10-Q, AAPL·MSFT·NVDA FY2026 10-K, AMZN FY2025 10-K의 차트 5개와 최종 해설을 확인했다. 네 연간 비교 문항은 요청한 수치가 차트와 표에서 일치했다. 검증 기준은 공시 식별, 차트 렌더링, 값·단위, 원문에 근거한 해설, 완료 상태였다. Python 리서치 캔버스 회귀 219건과 Bruno 도구 루프 4건이 통과했다. 검증용 Chromium을 종료하고 생성 작업본 5건의 삭제 후 HTTP 404를 확인했다. 운영 Host·FastAPI·LangGraph를 유지했다. 사진과 문항별 근거는 로컬 `1-fe-host/llm-e2e/reports/runs/2026-12-03-production-filings/RECHECK.md`에 보관한다.
 
