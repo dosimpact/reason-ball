@@ -4,16 +4,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.program import (
-    reachable_statements,
-    statements,
-)
-from graph.primary_graphs.research_canvas_agent.switchable_observation import (
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.switchable_observation import (
     comparison_available,
     merge_comparison_panels,
     switchable_observation,
 )
-from graph.primary_graphs.research_canvas_agent.workflow import PanelPlan
+from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+    reachable_statements,
+    statements,
+)
+from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
 
 
 def comparison_fixture(tool="observed_series"):
@@ -124,7 +124,9 @@ def test_merge_and_query_cftc_comparison():
 
 
 def test_explicit_switch_reconciles_partial_comparisons_using_provider_columns():
-    from graph.primary_graphs.research_canvas_agent.plan_views import reconcile_views
+    from graph.primary_graphs.research_canvas_agent.node.plan_views import (
+        reconcile_views,
+    )
 
     observations, _ = comparison_fixture("futures_positioning")
     for item in observations.values():

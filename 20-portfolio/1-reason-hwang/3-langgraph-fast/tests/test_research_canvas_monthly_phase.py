@@ -1,4 +1,6 @@
-from graph.primary_graphs.research_canvas_agent.monthly_phase import monthly_phase_rows
+from graph.primary_graphs.research_canvas_agent.tools.research.monthly_phase import (
+    monthly_phase_rows,
+)
 
 
 def test_monthly_threshold_distinguishes_regimes_gaps_and_equality():

@@ -20,7 +20,7 @@ from domains.research_canvas.liquidity import (
     weekly,
 )
 
-from .program import literal
+from ..program import literal
 
 Stage = tuple[list[str], list[str]]
 

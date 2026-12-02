@@ -4,7 +4,7 @@ from math import isfinite
 
 from domains.research_canvas.positioning import CATEGORIES, MARKETS
 
-from .program import literal
+from ..program import literal
 
 
 def _number(value):

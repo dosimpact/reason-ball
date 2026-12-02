@@ -4,8 +4,12 @@ import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 
-from graph.primary_graphs.research_canvas_agent.deep_research import research_brief
-from graph.primary_graphs.research_canvas_agent.qualitative_sources import read_qualitative_references
+from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    research_brief,
+)
+from graph.primary_graphs.research_canvas_agent.tools.research.qualitative_sources import (
+    read_qualitative_references,
+)
 
 
 class ResearchModel(FakeMessagesListChatModel):
@@ -174,7 +178,9 @@ async def test_research_loop_rejects_unavailable_evidence_and_unregistered_tool(
 
 @pytest.mark.asyncio
 async def test_research_preserves_monthly_price_changes_without_yoy_baseline(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent import monthly_comparison
+    from graph.primary_graphs.research_canvas_agent.tools.research import (
+        monthly_comparison,
+    )
 
     monkeypatch.setattr(monthly_comparison, "read_fred_observations", lambda *_: [
         {"date": "2026-01-01", "value": 100.0},

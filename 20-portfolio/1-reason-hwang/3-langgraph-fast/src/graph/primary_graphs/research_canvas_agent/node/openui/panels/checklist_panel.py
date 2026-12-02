@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from .program import literal
+from ..program import literal
 
 
 def monthly_checklist(name: str, criteria: list[str], data: str | None, *, normalized_cli: bool = False) -> list[str]:

@@ -1,4 +1,6 @@
-from graph.primary_graphs.research_canvas_agent.index_change_panel import index_change_panel
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.index_change_panel import (
+    index_change_panel,
+)
 
 
 def test_card_has_independent_observation_month_and_chart_requires_all_values():

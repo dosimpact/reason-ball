@@ -1,10 +1,10 @@
 from datetime import date
 
 from domains.research_canvas import liquidity
-from graph.primary_graphs.research_canvas_agent.liquidity_program import (
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.liquidity_program import (
     liquidity_stages,
 )
-from graph.primary_graphs.research_canvas_agent.program import statements
+from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
 
 
 def test_net_liquidity_uses_same_dates_units_and_signed_weekly_changes():

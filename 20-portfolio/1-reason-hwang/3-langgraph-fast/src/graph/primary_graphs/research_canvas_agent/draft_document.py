@@ -5,7 +5,7 @@ from typing import Literal
 
 import httpx
 
-from .layout_operations import CanvasOperation
+from .tools.editing.layout_operations import CanvasOperation
 
 
 async def _validate_draft(mode: Literal["validate", "stage", "commit"], document: dict, **fields) -> dict:

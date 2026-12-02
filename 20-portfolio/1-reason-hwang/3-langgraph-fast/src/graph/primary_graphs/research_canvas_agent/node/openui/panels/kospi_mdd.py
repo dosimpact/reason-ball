@@ -2,7 +2,7 @@
 
 from domains.research_canvas.kospi import EVENTS
 
-from .program import literal
+from ..program import literal
 
 _KOSPI_COLUMNS = {
     "period": "연도",

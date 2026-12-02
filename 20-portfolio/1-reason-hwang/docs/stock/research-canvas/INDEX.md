@@ -6,7 +6,9 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 에이전트 그래프
 
-**RC-GRAPH-001. 단일 실행 그래프.** `research_canvas_agent`는 `START → prepare_turn → commit_turn → END`로 실행한다. `prepare_turn`은 캔버스 작업본 버전과 대화 ID를 확인한다. `commit_turn`은 전용 처리 경로 또는 모델·도구 반복을 실행한다. 조회·편집·할 일 이벤트는 기존 SSE로 보내고, 검증을 마치면 작업본과 대화 턴을 한 리비전으로 기록한다. 취소나 실행 실패 전에 준비한 변경은 저장하지 않는다. 이전 `desk_agent` 별칭과 체크포인트의 작업본·리비전은 계속 읽으며, 이전 노드 이름으로 전달한 인터럽트는 실행 전후 경계로 연결한다. [실행 그래프](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#agent-graph) · [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py) · [모델·도구 실행](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/deep_research.py)
+**RC-GRAPH-001. 단일 실행 그래프.** `research_canvas_agent`는 `START → prepare_turn → commit_turn → END`로 실행한다. `prepare_turn`은 캔버스 작업본 버전과 대화 ID를 확인한다. `commit_turn`은 전용 처리 경로 또는 모델·도구 반복을 실행한다. 조회·편집·할 일 이벤트는 기존 SSE로 보내고, 검증을 마치면 작업본과 대화 턴을 한 리비전으로 기록한다. 취소나 실행 실패 전에 준비한 변경은 저장하지 않는다. 이전 `desk_agent` 별칭과 체크포인트의 작업본·리비전은 계속 읽으며, 이전 노드 이름으로 전달한 인터럽트는 실행 전후 경계로 연결한다. [실행 그래프](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#agent-graph) · [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py) · [모델·도구 실행](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/deep_research.py)
+
+**RC-GRAPH-STRUCTURE-001. 에이전트 패키지 구조.** `workflow.py`는 그래프 노드를 연결하고 기존 실행 진입점을 제공한다. `state.py`와 `schemas.py`는 그래프 입력·체크포인트 상태와 요청·계획 스키마를 정의한다. `node/`는 턴 준비·계획·실행·커밋과 `node/openui/`의 화면 프로그램 구성을 맡는다. `prompts/`는 계획·조사·응답에 쓰는 프롬프트 원문을 담는다. `tools/research/`는 데이터 조회와 계산을, `tools/editing/`은 캔버스 편집 입력과 배치 명령 해석을 맡는다. FastAPI와 그래프는 `draft_document.py`의 작업본 검증을 공유한다.
 
 ## 캔버스와 분석 대화
 
@@ -121,6 +123,8 @@ Content-Type: application/json
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+`RC-GRAPH-STRUCTURE-001`은 기존 함수·클래스 본문과 옮긴 프롬프트 7개, 두 그래프 ID의 노드 연결과 요청·입력·출력·설정 스키마가 변경 전과 일치함을 확인했다. `uv run pytest tests/test_research_canvas*.py tests/server/test_research_canvas*.py` 216건, Bruno 작업본·스키마·도구·추론 요약 요청 15건과 Chromium 회귀 7건이 통과했다. Playwright MCP에서 실제 메모리 FastAPI에 예제 질문을 보내고 브라우저 캐시를 지운 뒤 블록·답변 복원을 확인했다. 패키지 wheel에 새 디렉터리가 포함됐으며 Ruff에서 새 진단은 생기지 않았다. 전체 Python 회귀에는 변경 전에도 재현되는 `test_ta20.py` 기술적 분석 테스트 2건 실패가 남아 있다. 검증 스레드·Chrome·MCP와 전용 Host·FastAPI를 종료하고 포트 33171·33172·62384·62385 해제 및 임시 빌드 제거를 확인했다.
 
 `RC-TITLE-001`은 전용 Host·메모리 FastAPI의 Playwright MCP에서 검증했다. 390px 화면에서 공백 입력 차단, Escape·취소, 제목만 저장하는 PATCH와 목록 반영을 확인했다. 1440px 화면에서 새로고침 복원, 버전 충돌 시 입력 유지와 재저장을 확인했다. 제목·기본 사용·공유 Chromium 회귀 11건과 변경 파일 ESLint·TypeScript 검사가 통과했다. 검증 스레드와 Chrome·MCP를 종료하고 전용 서버 포트 32994·32995와 임시 Next 출력을 정리했다. [제목 회귀 시나리오](../../../1-fe-host/tests/e2e/research-canvas-title.spec.ts)
 

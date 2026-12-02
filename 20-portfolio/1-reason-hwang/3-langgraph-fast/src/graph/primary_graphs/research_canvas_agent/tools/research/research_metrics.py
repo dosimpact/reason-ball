@@ -10,7 +10,6 @@ from langchain_core.tools import tool
 from pydantic import Field
 
 from domains.research_canvas import liquidity
-from domains.research_canvas.fred_series import resolve_series
 from domains.research_canvas.data import (
     FRED_CATALOG,
     FRED_HOST,
@@ -18,11 +17,12 @@ from domains.research_canvas.data import (
     ResearchCanvasDataError,
     read_fred_observations,
 )
+from domains.research_canvas.fred_series import resolve_series
 
 from .macro_evidence import compare_market_strength, read_macro_measure
 
 if TYPE_CHECKING:
-    from .workflow import ResearchCanvasQuery
+    from ...schemas import ResearchCanvasQuery
 
 
 
@@ -423,7 +423,7 @@ def _volume_levels(bars: list[dict]) -> list[dict]:
 
 
 def volume_profile_tool(read: Callable[["ResearchCanvasQuery"], Awaitable[dict]]):
-    from .workflow import PriceQuery, Symbol
+    from ...schemas import PriceQuery, Symbol
 
     @tool
     async def calculate_volume_profile(

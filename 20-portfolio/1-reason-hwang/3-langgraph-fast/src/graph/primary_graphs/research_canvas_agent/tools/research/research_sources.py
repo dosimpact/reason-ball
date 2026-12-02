@@ -3,9 +3,8 @@
 import asyncio
 from typing import Annotated, Literal
 
-from pydantic import Field
-
 from langchain_core.tools import tool
+from pydantic import Field
 
 from domains.research_canvas.kospi import read_kospi_mdd
 from domains.research_canvas.positioning import CATEGORIES, CFTC_URL, read_positions
@@ -17,7 +16,6 @@ from .fundsmith_holdings import (
     FUNDSMITH_INFORMATION_TABLE,
     FUNDSMITH_PERIOD,
 )
-
 
 Participant = Literal["Managed Money", "Other Reportables", "Nonreportables", "Producer/Merchant", "Swap Dealers"]
 _CONTRACT = {"gold": ("100 트로이온스", "precious/gold"), "silver": ("5,000 트로이온스", "precious/silver"),

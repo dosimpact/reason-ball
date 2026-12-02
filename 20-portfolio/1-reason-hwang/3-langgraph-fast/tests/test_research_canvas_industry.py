@@ -2,20 +2,20 @@ import json
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.fundsmith_holdings import (
-    FUNDSMITH_HOLDINGS,
-    FUNDSMITH_INFORMATION_TABLE,
-)
-from graph.primary_graphs.research_canvas_agent.industry_programs import (
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.industry_programs import (
     oil_industry_overview,
     tiger_cub_overview,
 )
-from graph.primary_graphs.research_canvas_agent.program import (
+from graph.primary_graphs.research_canvas_agent.node.openui.program import (
     append_children,
     presentation_errors,
     reachable_statements,
     render,
     statements,
+)
+from graph.primary_graphs.research_canvas_agent.tools.research.fundsmith_holdings import (
+    FUNDSMITH_HOLDINGS,
+    FUNDSMITH_INFORMATION_TABLE,
 )
 
 

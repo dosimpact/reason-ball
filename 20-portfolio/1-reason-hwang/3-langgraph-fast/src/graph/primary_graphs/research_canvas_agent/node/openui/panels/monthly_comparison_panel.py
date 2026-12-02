@@ -2,7 +2,7 @@
 
 from domains.research_canvas.monthly_comparison import MonthlyComparisonRequest
 
-from .program import literal
+from ..program import literal
 
 
 def _table(data, fields, units):

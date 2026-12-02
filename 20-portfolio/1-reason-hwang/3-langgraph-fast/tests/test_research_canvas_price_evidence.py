@@ -1,4 +1,6 @@
-from graph.primary_graphs.research_canvas_agent.price_evidence import price_evidence_view
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.price_evidence import (
+    price_evidence_view,
+)
 
 
 def snapshot(closes, volumes, values=None, name="RSI"):

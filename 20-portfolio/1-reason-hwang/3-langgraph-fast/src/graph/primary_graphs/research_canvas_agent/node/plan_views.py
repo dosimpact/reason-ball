@@ -2,7 +2,10 @@
 
 import re
 
-from .switchable_observation import comparison_available, merge_comparison_panels
+from .openui.panels.switchable_observation import (
+    comparison_available,
+    merge_comparison_panels,
+)
 
 _TOP = re.compile(r"(?:상위|최대|top)\s*(\d{1,3})|(?:큰|컸던|컸던 순서로|가장 컸던)\s*(\d{1,3})\s*개", re.I)
 _SHARE = re.compile(r"비중|구성비|점유율|share of|weight(?:s|ing)?\b|concentration", re.I)

@@ -2,12 +2,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent import research_sources
-from graph.primary_graphs.research_canvas_agent.observation_panel import (
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.observation_panel import (
     observation_catalog,
     observation_panel,
 )
-from graph.primary_graphs.research_canvas_agent.workflow import PanelPlan
+from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
+from graph.primary_graphs.research_canvas_agent.tools.research import research_sources
 
 
 def render_panel(payload, **kwargs):
@@ -129,7 +129,9 @@ def test_changes_chart_keeps_signed_contributions_and_observation_dates():
     ],
 )
 def test_live_kospi_ranking_refresh_keeps_requested_order_and_fields(direction, limit, expression):
-    from graph.primary_graphs.research_canvas_agent.kospi_mdd import kospi_ranking_panel
+    from graph.primary_graphs.research_canvas_agent.node.openui.panels.kospi_mdd import (
+        kospi_ranking_panel,
+    )
 
     panel = PanelPlan(
         title="낙폭 순위", type="observation", plot="ranking", category="period",

@@ -68,7 +68,9 @@ def test_event_is_associated_by_date():
 def test_kospi_panel_renders_source_bound_year_selection_and_heatmap():
     from types import SimpleNamespace
 
-    from graph.primary_graphs.research_canvas_agent.kospi_mdd import kospi_ranking_panel
+    from graph.primary_graphs.research_canvas_agent.node.openui.panels.kospi_mdd import (
+        kospi_ranking_panel,
+    )
 
     observation = {"tool": "kospi_drawdowns"}
     panel = SimpleNamespace(

@@ -4,7 +4,6 @@ from typing import Literal
 
 from langchain_core.tools import tool
 
-
 ReferenceTopic = Literal[
     "oil_routes", "tanker_classes", "oil_price_transmission", "quality_investing", "tiger_lineage"
 ]

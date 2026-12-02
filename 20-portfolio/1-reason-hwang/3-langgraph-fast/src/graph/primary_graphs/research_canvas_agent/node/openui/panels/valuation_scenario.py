@@ -1,6 +1,6 @@
 """Reactive earnings-multiple scenarios using explicit user assumptions."""
 
-from .program import literal
+from ..program import literal
 
 
 def scenario_view(name, panel):

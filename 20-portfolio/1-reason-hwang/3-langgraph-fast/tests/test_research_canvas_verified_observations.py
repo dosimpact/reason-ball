@@ -3,8 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent import verified_observations
-from graph.primary_graphs.research_canvas_agent.workflow import PanelPlan, build_research_canvas_agent
+from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
+from graph.primary_graphs.research_canvas_agent.tools.research import (
+    verified_observations,
+)
+from graph.primary_graphs.research_canvas_agent.workflow import (
+    build_research_canvas_agent,
+)
 
 
 async def valid(_program):

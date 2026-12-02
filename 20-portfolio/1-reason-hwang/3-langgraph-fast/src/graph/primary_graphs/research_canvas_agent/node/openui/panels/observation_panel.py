@@ -2,7 +2,7 @@
 
 from math import isfinite
 
-from .program import literal
+from ..program import literal
 
 _TREEMAP_MAX_ITEMS = 80
 

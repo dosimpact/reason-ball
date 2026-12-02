@@ -7,7 +7,6 @@ from math import isfinite
 
 from domains.research_canvas.data import trailing_eps
 
-
 _QUARTER = re.compile(r"분기|\bquarter(?:s|ly)?\b", re.I)
 _ANNUAL = re.compile(r"회계연도|연간|연도별|\b(?:annual|fiscal year)", re.I)
 _REVENUE = re.compile(r"매출|\brevenue\b", re.I)

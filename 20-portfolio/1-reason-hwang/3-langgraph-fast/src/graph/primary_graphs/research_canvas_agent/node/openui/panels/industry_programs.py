@@ -1,13 +1,13 @@
 """Sourced educational canvases for oil logistics and hedge fund research."""
 
-from .fundsmith_holdings import (
+from ....tools.research.fundsmith_holdings import (
     FUNDSMITH_FILED,
     FUNDSMITH_FILING,
     FUNDSMITH_HOLDINGS,
     FUNDSMITH_INFORMATION_TABLE,
     FUNDSMITH_PERIOD,
 )
-from .program import literal
+from ..program import literal
 
 Stages = list[tuple[list[str], list[str]]]
 

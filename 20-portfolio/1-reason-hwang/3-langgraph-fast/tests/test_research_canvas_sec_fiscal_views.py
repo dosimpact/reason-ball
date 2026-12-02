@@ -1,4 +1,4 @@
-from graph.primary_graphs.research_canvas_agent.sec_fiscal_views import (
+from graph.primary_graphs.research_canvas_agent.node.openui.panels.sec_fiscal_views import (
     fiscal_view,
     requested_quarterly_net_income,
     requested_quarterly_revenue,
@@ -105,8 +105,12 @@ def test_ttm_per_calculates_only_from_the_four_displayed_contiguous_quarters():
 
 
 def test_fiscal_plan_does_not_override_a_quarterly_measure():
-    from graph.primary_graphs.research_canvas_agent.plan_views import sec_metric_view
-    from graph.primary_graphs.research_canvas_agent.sec_fiscal_views import requested_fiscal_view
+    from graph.primary_graphs.research_canvas_agent.node.openui.panels.sec_fiscal_views import (
+        requested_fiscal_view,
+    )
+    from graph.primary_graphs.research_canvas_agent.node.plan_views import (
+        sec_metric_view,
+    )
 
     quarter = "AAPL의 최근 네 분기 순이익만 표로 보여줘."
     assert requested_fiscal_view(quarter, "annual_metrics") is None
@@ -118,7 +122,9 @@ def test_fiscal_plan_does_not_override_a_quarterly_measure():
 
 def test_quarter_evidence_uses_reported_fiscal_year_distinct_from_period_date():
     from domains.research_canvas.data import _collect_local_facts, _period_facts
-    from graph.primary_graphs.research_canvas_agent.deep_research import _sec_rows
+    from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+        _sec_rows,
+    )
 
     facts = [
         {"localName": "DocumentFiscalPeriodFocus", "normalizedValue": "Q2"},

@@ -1,7 +1,10 @@
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.program import statements
-from graph.primary_graphs.research_canvas_agent.workflow import PriceQuery, _visible_query
+from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
+from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+    _visible_query,
+)
+from graph.primary_graphs.research_canvas_agent.schemas import PriceQuery
 
 
 @pytest.mark.parametrize(

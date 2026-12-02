@@ -1,9 +1,8 @@
 """Present the evidence collected during a turn, including requests on existing canvases."""
 
-from datetime import UTC, datetime
 import json
 import re
-
+from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, Field

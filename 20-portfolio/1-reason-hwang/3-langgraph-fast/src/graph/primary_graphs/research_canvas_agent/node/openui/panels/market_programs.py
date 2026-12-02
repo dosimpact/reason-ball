@@ -1,6 +1,6 @@
 """Interactive workbooks for volume-based levels, positioning, and the business cycle."""
 
-from .program import literal
+from ..program import literal
 
 
 def volume_levels(ticker: str):

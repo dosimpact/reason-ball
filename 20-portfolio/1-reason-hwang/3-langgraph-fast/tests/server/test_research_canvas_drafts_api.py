@@ -13,6 +13,11 @@ from graph.identifiers import (
     RESEARCH_CANVAS_PREPARE_NODE,
 )
 from graph.primary_graphs.research_canvas_agent import workflow
+from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
+from graph.primary_graphs.research_canvas_agent.state import (
+    ResearchCanvasInput,
+    ResearchCanvasState,
+)
 from server.graph_registry import GraphRegistry
 from server.research_canvas import drafts
 from server.run_manager import RunManager, prepare_canvas_run
@@ -80,7 +85,7 @@ async def test_legacy_checkpoint_restores_and_accepts_a_new_turn(monkeypatch, in
         }
 
     saver = InMemorySaver()
-    legacy = StateGraph(workflow.ResearchCanvasState, input_schema=workflow.ResearchCanvasInput)
+    legacy = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)
     legacy.add_node("build_desk", lambda _: {})
     legacy.add_edge(START, "build_desk")
     legacy.add_edge("build_desk", END)
@@ -110,7 +115,7 @@ async def test_legacy_checkpoint_restores_and_accepts_a_new_turn(monkeypatch, in
 
     monkeypatch.setattr(drafts, "runtime", runtime)
     monkeypatch.setattr(drafts, "validate_draft_document", validate)
-    monkeypatch.setattr(workflow, "commit_draft_turn", commit)
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     app = FastAPI()
     app.include_router(drafts.router)
     path = f"/research-canvas/drafts/{tid}"
@@ -143,7 +148,7 @@ async def test_legacy_interrupt_flags_keep_the_turn_boundary(monkeypatch, flag, 
     async def commit(source, patches, selected_ids, turn):
         return {**source, "conversation": [turn]}
 
-    monkeypatch.setattr(workflow, "commit_draft_turn", commit)
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "legacy-interrupt"}}
     document = {"id": "draft", "title": "Saved canvas", "ticker": "", "blocks": [], "conversation": []}

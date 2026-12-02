@@ -1,6 +1,6 @@
 """Draw directional relationships that the selected source actually describes."""
 
-from .program import literal
+from ..program import literal
 
 
 def relationship_panel(payload, panel):

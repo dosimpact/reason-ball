@@ -1,6 +1,6 @@
 """Build an interactive rate comparison from dated monthly index observations."""
 
-from .program import literal
+from ..program import literal
 
 
 def _rate(value):

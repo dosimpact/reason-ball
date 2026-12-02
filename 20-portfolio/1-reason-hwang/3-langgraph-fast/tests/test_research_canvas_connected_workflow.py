@@ -6,7 +6,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent import workflow
-from graph.primary_graphs.research_canvas_agent.deep_research import ResearchResult
+from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
+from graph.primary_graphs.research_canvas_agent.node import turn_execution
+from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    ResearchResult,
+)
 
 
 @pytest.mark.asyncio
@@ -51,8 +55,8 @@ async def test_connected_agent_commits_only_a_completed_edit_batch(monkeypatch, 
         writer({"type": "todos", "todos": [{"content": "메모 이동", "status": "completed"}]})
         return replace(result, completed=False) if outcome == "interrupted" else result
 
-    monkeypatch.setattr(workflow, "stage_draft_edits", stage)
-    monkeypatch.setattr(workflow, "commit_draft_turn", commit)
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(
         model=object(), canvas_agent=orchestrate,
     ).builder.compile(checkpointer=InMemorySaver())
@@ -128,8 +132,8 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
         assert publish is None
         return {**source, "conversation": [*source["conversation"], turn]}
 
-    monkeypatch.setattr(workflow, "capture_reasoning_summaries", capture)
-    monkeypatch.setattr(workflow, "commit_draft_turn", commit)
+    monkeypatch.setattr(commit_node, "capture_reasoning_summaries", capture)
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(
         model=object(), canvas_agent=orchestrate,
     ).builder.compile(checkpointer=InMemorySaver())

@@ -1,6 +1,6 @@
 """Reactive price-volume view configured by an observed instrument and horizon."""
 
-from .program import literal
+from ..program import literal
 
 
 def volume_panel(name, observation, ticker_ref, include_eps=False):

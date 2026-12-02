@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from domains.research_canvas import monthly_comparison
 from domains.research_canvas.data import ResearchCanvasDataError
-from graph.primary_graphs.research_canvas_agent.monthly_comparison import (
+from graph.primary_graphs.research_canvas_agent.tools.research.monthly_comparison import (
     compare_monthly_series,
 )
 from server.technical_analysis.app import app

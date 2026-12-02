@@ -9,7 +9,10 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from graph.primary_graphs.research_canvas_agent import workflow
-from graph.primary_graphs.research_canvas_agent.deep_research import research_brief
+from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    research_brief,
+)
+from graph.primary_graphs.research_canvas_agent.schemas import FredQuery, PanelPlan
 from server.server import app
 
 TITLE = "미국 10년물 금리 표"
@@ -29,7 +32,7 @@ class FixtureModel(FakeMessagesListChatModel):
                 details = json.loads(messages[-1].content)
                 declaration, = details["selected"]
                 return schema(program=f'{declaration} = Card([Title("수정된 참고 카드"),Text("새 설명")])')
-            return schema(panels=[workflow.PanelPlan(
+            return schema(panels=[PanelPlan(
                 type="observation", title=TITLE, observation_id="observation_1",
                 plot="table", category="date", value_fields=["value"]
             )])
@@ -89,7 +92,7 @@ class FixtureModel(FakeMessagesListChatModel):
 
 async def lookup(query):
     await asyncio.sleep(1.2)
-    assert isinstance(query, workflow.FredQuery) and query.series == "DGS10"
+    assert isinstance(query, FredQuery) and query.series == "DGS10"
     return {
         "source": "FRED", "sourceUrl": "https://fred.stlouisfed.org/series/DGS10",
         "asOf": "2026-11-27", "unit": "%", "status": "ready",

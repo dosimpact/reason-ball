@@ -5,7 +5,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage
 from langgraph.errors import GraphRecursionError
 
-from graph.primary_graphs.research_canvas_agent import deep_research
+from graph.primary_graphs.research_canvas_agent.node import deep_research
 
 
 class DiagnosticModel(FakeMessagesListChatModel):

@@ -4,7 +4,7 @@ import re
 
 from domains.research_canvas.commodity_prices import COMMODITIES, WTI
 
-from .program import literal
+from ..program import literal
 
 _WINDOW = re.compile(
     r"최근\s*(\d+)\s*(?:개|거래일|일(?:간|치)?)|"

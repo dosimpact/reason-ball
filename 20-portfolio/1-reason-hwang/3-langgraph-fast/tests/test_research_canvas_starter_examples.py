@@ -5,8 +5,10 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage
 
-from graph.primary_graphs.research_canvas_agent.program import statements
-from graph.primary_graphs.research_canvas_agent.starter_examples import STARTER_EXAMPLES
+from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
+from graph.primary_graphs.research_canvas_agent.node.openui.starter_examples import (
+    STARTER_EXAMPLES,
+)
 from graph.primary_graphs.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
@@ -27,7 +29,7 @@ async def test_prepares_example_without_model_or_prefetch(question, monkeypatch)
     def unavailable(*_args):
         pytest.fail("The example should use existing browser queries or labelled sample data.")
 
-    monkeypatch.setattr("graph.primary_graphs.research_canvas_agent.workflow.ModelSettings.from_env", unavailable)
+    monkeypatch.setattr("graph.primary_graphs.research_canvas_agent.node.turn_execution.ModelSettings.from_env", unavailable)
 
     checked = []
 
