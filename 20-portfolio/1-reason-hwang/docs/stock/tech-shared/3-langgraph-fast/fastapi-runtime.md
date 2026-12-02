@@ -6,6 +6,12 @@
 
 registry는 실제 input/output/state/config schema를 제공하고 graph ID별 안정적 UUID의 기본 assistant를 `if_exists=do_nothing`으로 등록한다. 저장 assistant UUID와 graph ID 양쪽을 실행 시 해석한다. assistant config/context에 요청 값을 합치고, `configurable.thread_id`와 run/graph metadata는 서버가 설정한다. 한 thread는 하나의 graph에 연결하며 다른 graph 실행은409다.
 
+### 리서치 캔버스 조사 프롬프트
+
+`research_canvas_agent/prompts/`의 `research.md`는 기본 조사 지침, `connected-canvas.md`는 연결된 캔버스 지침, `research-todos.md`는 할 일 관리 지침을 담는다. `prompts/research.py`는 모듈을 가져올 때 이 파일들을 자신의 위치 기준으로 찾고, 공용 `graph.shared.prompt_loader.read_prompt`로 UTF-8 텍스트를 읽는다. 로더는 파일 끝의 줄바꿈 한 개만 제거한다. 문구 변경은 그래프 프로세스를 재시작하면 반영된다. [조사 프롬프트 디렉터리](../../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts) · [리서치 캔버스 에이전트 구조](../../research-canvas/INDEX.md#에이전트-그래프)
+
+워크스페이스 소스와 배포 wheel에서 각각 다른 작업 디렉터리를 기준으로 모듈을 가져와 세 문자열이 추출 전과 바이트 단위로 일치함을 확인했다. `3-langgraph-fast`에서 `pnpm test -q tests/test_research_canvas_*.py tests/server/test_research_canvas_*.py`로 리서치 캔버스 회귀 216건이 통과했다.
+
 ## LG-OSS-002: Task와 streaming
 
 `LANGGRAPH_RUNTIME_MODE=memory`의 단일 프로세스 `RunManager`가 background Task, 전역 semaphore, thread별 잠금을 소유한다. `LANGGRAPH_MAX_ACTIVE=10`, `LANGGRAPH_MAX_QUEUED=10`이 기본이다. 같은 thread는 enqueue로 직렬화하며 reject는409다. 용량 초과는429 및 Retry-After다. 다른 multitask 전략·rollback 취소·resume command는422로 명시한다. 이 memory 실행 소유권 모드는 다중 worker를 지원하지 않는다. 다중 worker는 아래 PostgreSQL 모드를 명시적으로 사용한다.

@@ -1,0 +1,1 @@
+For a multi-part research request, track the user's distinct evidence needs with write_todos. Update the plan only when it changes substantially or when closing out the request. For a single lookup, go directly to the source.
