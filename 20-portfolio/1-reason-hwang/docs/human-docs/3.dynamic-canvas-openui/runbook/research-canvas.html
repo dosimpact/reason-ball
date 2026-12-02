@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Research Canvas의 사용 사례, LangGraph 상태 스키마와 예시, 인라인 답변, 편집과 저장 흐름을 설명하는 기술 런북">
+  <meta name="description" content="Research Canvas의 사용 사례, LangGraph 상태 스키마, OpenUI 컴포넌트, 편집과 저장 흐름을 설명하는 기술 런북">
   <title>Research Canvas 기술 런북</title>
   <style>
     :root {
@@ -53,11 +53,12 @@
     .runbook-panel:is(:target, :has(:target)) { display: block; }
     #overview, .runbook-panel { scroll-margin-top: 6rem; }
     .runbook-panel h3[id] { scroll-margin-top: 1rem; }
-    .use-case-list { border-top: 1px solid var(--line); }
-    .use-case-list > div { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem; padding: .85rem .25rem; border-bottom: 1px solid var(--line); }
-    .use-case-list dt { margin-top: 0; }
-    .use-case-list dd, .use-case-list dd > :first-child { margin-top: 0; }
+    :is(.use-case-list, .component-list) { border-top: 1px solid var(--line); }
+    :is(.use-case-list, .component-list) > div { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem; padding: .85rem .25rem; border-bottom: 1px solid var(--line); }
+    :is(.use-case-list, .component-list) dt { margin-top: 0; }
+    :is(.use-case-list, .component-list) dd, .use-case-list dd > :first-child { margin-top: 0; }
     .use-case-list dd > :last-child { margin-bottom: 0; }
+    .component-list > div { grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); }
     .use-case-list blockquote { margin: .35rem 0 .8rem; padding: .45rem .75rem; border-inline-start: 3px solid var(--accent); background: var(--soft); color: var(--ink); }
     dt { font-weight: 700; margin-top: .8rem; }
     dd { margin-inline: 0; color: var(--muted); }
@@ -77,7 +78,7 @@
     @media (max-width: 48rem) {
       .frame { width: min(100% - 2rem, 82rem); }
       .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-      .use-case-list > div { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+      :is(.use-case-list, .component-list) > div { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
       nav { position: static; max-height: none; }
       nav ol { columns: 2 10rem; }
     }
@@ -745,6 +746,7 @@
     <a href="#overview" aria-current="page">기술 런북</a>
     <a href="#use-cases">사용 사례</a>
     <a href="#state-schema">스키마 정리</a>
+    <a href="#openui-components">OpenUI 컴포넌트</a>
   </nav>
   <div class="frame layout">
     <nav aria-label="런북 목차">
@@ -969,6 +971,100 @@ graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)</code>
   "canvasRevision": 4
 }</code></pre>
         <p class="source-note"><a href="../../../stock/research-canvas/INDEX.md#rc-draft-001-스레드별-서버-작업본">스레드별 작업본과 버전 규칙</a></p>
+      </section>
+      <section class="runbook-panel" id="openui-components" aria-labelledby="openui-components-title">
+        <h2 id="openui-components-title" tabindex="-1">OpenUI 컴포넌트</h2>
+        <p>Research Canvas의 작업판·인라인 답변, 전용 예제, 금융 차트에서 쓰는 컴포넌트를 <code>defineComponent</code>에 등록된 이름으로 정리했습니다. 호출 표기에서 <code>?</code>는 선택 인자이고, <code>…</code>로 생략한 옵션은 원본 스키마에서 볼 수 있습니다.</p>
+        <p><a href="#openui-layout">배치·블록</a> · <a href="#openui-data">조회·바인딩</a> · <a href="#openui-charts">차트·표</a> · <a href="#openui-controls">텍스트·입력</a> · <a href="#openui-shared-blocks">공용 블록·호환</a> · <a href="#openui-composition">조합 예시</a></p>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">공용 라이브러리 등록</a> · <a href="../../../../1-fe-host/src/shared/config/openui/system-prompt.spec.json">생성된 전체 인자 스키마</a> · <a href="../../../../1-fe-host/src/_pages/generative-ui/ui/catalog/lib-story.tsx">Library Explorer 구성</a></p>
+
+        <h3 id="openui-layout">배치와 블록</h3>
+        <dl class="component-list">
+          <div><dt><code>Col(children, gap?, align?)</code></dt><dd>자식을 세로로 배치합니다. Research Canvas 프로그램은 보통 <code>root = Col([…])</code>로 시작합니다.</dd></div>
+          <div><dt><code>Row(children, gap?, align?, justify?, wrap?)</code></dt><dd>보조 지표나 비교할 패널을 가로로 배치합니다.</dd></div>
+          <div><dt><code>Box(children?, direction?, gap?, padding?, …)</code></dt><dd>방향·여백·배경·크기를 조정할 수 있는 컨테이너입니다.</dd></div>
+          <div><dt><code>Grid(children, columns?, minChildWidth?, gap?)</code></dt><dd>같은 폭의 열로 패널을 묶습니다. <code>minChildWidth</code>를 지정하면 폭에 맞춰 열 수가 줄어듭니다.</dd></div>
+          <div><dt><code>Card(children, variant?, padding?, gap?)</code></dt><dd>요약·차트·표를 한 패널로 묶습니다.</dd></div>
+          <div><dt><code>Divider()</code></dt><dd>같은 패널 안의 정보 그룹을 구분합니다.</dd></div>
+          <div><dt><code>Disclosure(title, children)</code></dt><dd>근거와 상세 설명을 기본 접힘 상태로 제공합니다.</dd></div>
+          <div><dt><code>CanvasItem(id, title, children)</code></dt><dd>인라인 답변에서 캔버스에 가져올 단위를 묶습니다. 작업판 Host는 렌더링할 때 저장된 블록 ID와 제목으로 각 블록의 편집 경계를 구성합니다.</dd></div>
+        </dl>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/layout.tsx">레이아웃 정의</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/research-canvas/charts.tsx">Disclosure 정의</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/canvas-item/canvas-item.tsx">CanvasItem 정의</a> · <a href="../../../../1-fe-host/src/_pages/research-canvas/model/canvas-program.ts">Host 블록 경계</a></p>
+
+        <h3 id="openui-data">조회와 바인딩</h3>
+        <dl class="component-list">
+          <div><dt><code>QueryPanel(children, refreshAction, controls?)</code></dt><dd>조회 결과는 계속 표시하고 입력 컨트롤은 ‘조회 조건’에서 펼칩니다. <code>Action([@Run(queryStatement)])</code>를 전달하면 같은 조회를 다시 실행할 수 있습니다.</dd></div>
+          <div><dt><code>SymbolSearch(value, symbols, label?)</code></dt><dd>회사명·티커 선택을 <code>$ticker</code> 같은 변수에 연결합니다. 빈 목록을 전달하면 Research Canvas에서 제공하는 실시간 검색을 사용합니다.</dd></div>
+          <div><dt><code>ResearchCanvasData(kind, result)</code></dt><dd><code>"sec"</code> 또는 <code>"fred"</code> 응답에서 재무·경제 관측값과 출처를 표시합니다.</dd></div>
+          <div><dt><code>ResearchCanvasRsi(snapshot, period)</code></dt><dd>가격 조회가 반환한 봉에서 Wilder RSI를 계산합니다. 같은 스냅샷을 공유한 채 <code>Slider</code>로 기간을 바꿀 수 있습니다.</dd></div>
+          <div><dt><code>IndicatorControls(value, catalog)</code></dt><dd>기술지표 인스턴스와 파라미터를 편집합니다. <code>$chart_instances</code> JSON 문자열과 기술지표 카탈로그를 연결하며, 카탈로그 조회 전에는 <code>null</code>을 전달할 수 있습니다.</dd></div>
+        </dl>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/financial/query-panel.tsx">QueryPanel</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/research-canvas/symbol-search.tsx">SymbolSearch</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/research-canvas/data.tsx">ResearchCanvasData</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/research-canvas/rsi.tsx">ResearchCanvasRsi</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/financial/indicator-controls.tsx">IndicatorControls</a></p>
+
+        <h3 id="openui-charts">차트와 표</h3>
+        <dl class="component-list">
+          <div><dt><code>Table(columns, rows)</code></dt><dd>열 이름과 셀 배열로 수치나 순위를 표시합니다.</dd></div>
+          <div><dt><code>Chart(type, data, x?, series?, …)</code></dt><dd>레코드 배열로 막대·선·영역·파이·도넛·산점도를 그립니다.</dd></div>
+          <div><dt><code>FinancialSeriesChart(config)</code></dt><dd>전달받은 시계열을 캔들·선·영역·기준선·히스토그램으로 조합합니다. 좌우 축, 마커, 가격 기준선을 설정할 수 있습니다.</dd></div>
+          <div><dt><code>FinancialChart(snapshot)</code></dt><dd>같은 금융 조회 스냅샷으로 가격·거래량·지표, 요약과 출처 정보를 함께 표시합니다.</dd></div>
+          <div><dt><code>FinancialChartPlot(snapshot, visibilityKey?, style?, scale?)</code></dt><dd>가격·거래량·지표 그림만 필요한 배치에 사용합니다. 선과 캔들, 선형과 로그 축을 선택할 수 있습니다.</dd></div>
+          <div><dt><code>FinancialChartSummary(snapshot, visibilityKey?)</code></dt><dd>지표 값·설정·신호·오류를 접이식 요약으로 표시합니다. <code>FinancialChartPlot</code>과 동일한 <code>visibilityKey</code>로 지표 표시 상태를 공유합니다.</dd></div>
+          <div><dt><code>FinancialChartMetadata(snapshot)</code></dt><dd>데이터 출처·기준일·수정주가 기준을 펼쳐 확인할 수 있습니다.</dd></div>
+          <div><dt><code>RadarChart(title, axes, series, maximum)</code></dt><dd>공통 척도로 정규화한 여러 지표를 비교합니다.</dd></div>
+          <div><dt><code>WaterfallChart(title, base, changes, unit?)</code></dt><dd>시작값에서 최종값까지 항목별 변화의 누적 기여를 보여 줍니다.</dd></div>
+          <div><dt><code>SankeyDiagram(title, links, unit?)</code></dt><dd>공통 단위를 사용하는 순환 없는 흐름을 연결선의 폭으로 나타냅니다.</dd></div>
+          <div><dt><code>Heatmap(title, columns, rows, unit?)</code></dt><dd>행·열별 값의 방향과 크기를 색으로 표현합니다. 결측에는 <code>null</code>을 사용합니다.</dd></div>
+          <div><dt><code>Treemap(title, items, unit?)</code></dt><dd>양수 값을 면적으로 바꿔 구성 비중을 비교합니다.</dd></div>
+        </dl>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/table.tsx">Table</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/chart.tsx">Chart</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/financial/series-chart/financial-series-chart.tsx">FinancialSeriesChart</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/financial/financial-chart.tsx">FinancialChart와 하위 구성 연결</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/research-canvas/charts.tsx">Research Canvas 차트 정의</a></p>
+
+        <h3 id="openui-controls">텍스트와 입력</h3>
+        <dl class="component-list">
+          <div><dt><code>Title(text, size?, color?)</code></dt><dd>블록 안의 제목이나 강조할 수치를 표시합니다.</dd></div>
+          <div><dt><code>Text(text, size?, color?, …)</code></dt><dd>패널의 본문과 결과 해설을 표시합니다.</dd></div>
+          <div><dt><code>Caption(text, color?)</code></dt><dd>기간·단위·보조 설명을 덧붙입니다.</dd></div>
+          <div><dt><code>Badge(text, color?, icon?, variant?)</code></dt><dd>분류나 짧은 상태를 태그로 표시합니다.</dd></div>
+          <div><dt><code>Link(text, url)</code></dt><dd>공시·통계 등 HTTP(S) 출처를 새 탭에서 엽니다.</dd></div>
+          <div><dt><code>Markdown(text)</code></dt><dd>제목·목록·표가 포함된 분석 메모를 표시합니다.</dd></div>
+          <div><dt><code>Button(label, action?, variant?, …)</code></dt><dd>입력값 적용이나 조건 초기화 같은 액션을 연결합니다.</dd></div>
+          <div><dt><code>Input(value, label?, type?, placeholder?)</code></dt><dd>문자열·숫자 입력을 반응형 변수에 연결합니다.</dd></div>
+          <div><dt><code>Select(value, options, label?, placeholder?)</code></dt><dd>조회 기간·지표·연도처럼 여러 선택지에서 값을 고릅니다.</dd></div>
+          <div><dt><code>SegmentedControl(value, options, block?)</code></dt><dd>YoY·MoM 또는 선·캔들처럼 짧은 선택지를 나란히 표시합니다.</dd></div>
+          <div><dt><code>Slider(value, min, max, step?, label?, unit?, marks?)</code></dt><dd>RSI 기간이나 시나리오 가정처럼 범위가 있는 숫자를 조정합니다.</dd></div>
+        </dl>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/text.tsx">텍스트 정의</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/controls.tsx">입력 정의</a></p>
+
+        <h3 id="openui-shared-blocks">공용 블록과 저장본 호환</h3>
+        <p>Host의 블록 인덱서는 공용 선언인 <code>Form</code>, <code>Carousel</code>, <code>Map</code>, <code>HtmlView</code>도 편집 경계로 인식합니다.</p>
+        <dl class="component-list">
+          <div><dt><code>Form(children)</code></dt><dd>입력 필드를 묶어 내부 <code>@ToAssistant</code> 액션에 값을 전달합니다.</dd></div>
+          <div><dt><code>Carousel(children, itemWidth?, gap?)</code></dt><dd>카드나 이미지를 가로로 넘겨 볼 수 있게 묶습니다.</dd></div>
+          <div><dt><code>Map(markers, route?, selected?, height?)</code></dt><dd>위치 마커와 선택적인 이동 경로를 지도에 표시합니다.</dd></div>
+          <div><dt><code>MapMarker(label, lat, lng, category?, icon?)</code></dt><dd><code>Map</code>의 위치와 표시 이름을 정의합니다.</dd></div>
+          <div><dt><code>HtmlView(html, height?, title?)</code></dt><dd>HTML을 격리된 프레임에 표시합니다.</dd></div>
+          <div><dt><code>DeskData(kind, result)</code></dt><dd>이전 저장 프로그램을 복원하는 별칭입니다. 새 프로그램은 <code>ResearchCanvasData</code>를 사용합니다.</dd></div>
+        </dl>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/layout.tsx">Form</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/extra.tsx">Carousel</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/map/map.tsx">Map과 MapMarker</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/html-view.tsx">HtmlView</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/research-canvas/data.tsx">DeskData</a></p>
+
+        <h3 id="openui-composition">조합 예시</h3>
+        <details class="source-reference" open>
+          <summary>FRED 조회와 수동 새로고침</summary>
+          <figure class="source-excerpt">
+            <figcaption><code>Query</code>와 <code>Action</code>은 OpenUI Lang 구문입니다. 조회 결과는 <code>ResearchCanvasData</code>가 표시합니다.</figcaption>
+            <pre tabindex="0"><code class="language-openui">root = Col([panel])
+panel = QueryPanel([ResearchCanvasData("fred", rates)], Action([@Run(rates)]))
+rates = Query("research_canvas_fred", {series:"FEDFUNDS"}, {rows:[], status:"loading"})</code></pre>
+          </figure>
+        </details>
+        <details class="source-reference">
+          <summary>인라인 답변에서 가져올 항목 지정</summary>
+          <figure class="source-excerpt">
+            <figcaption><code>CanvasItem</code>의 ID는 같은 응답 안에서 고유해야 합니다.</figcaption>
+            <pre tabindex="0"><code class="language-openui">root = Col([CanvasItem("comparison:summary", "비교 기준", [summary])])
+summary = Card([Title("비교 기준"), Text("같은 회계 기간의 매출을 비교합니다.")])</code></pre>
+          </figure>
+        </details>
+        <p class="source-note"><a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/research-canvas-examples.ts">Research Canvas 예제 코드</a> · <a href="../../../../1-fe-host/src/shared/ui/intelligent-ui/components/financial/prompt-examples.ts">금융 조회 조합 예제</a></p>
       </section>
       <section id="overview">
         <h2>질문별 빠른 답변</h2>
