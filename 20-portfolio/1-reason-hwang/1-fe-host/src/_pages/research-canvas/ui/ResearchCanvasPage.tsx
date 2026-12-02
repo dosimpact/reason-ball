@@ -107,7 +107,6 @@ function buildCanvasContext(before: Snapshot, blockIds: string[], nativeData: Re
 }
 type Execution = {
   activities: CanvasActivity[];
-  reasoningSummary?: string;
   controller: AbortController;
   client: Client;
   thread?: string;
@@ -551,14 +550,9 @@ export function ResearchCanvasPage() {
           quote, canvas: canvasContext.length ? canvasContext : undefined, selectedIds: blockIds.length ? blockIds : undefined,
           signal: active.controller.signal,
           onActivity: event => {
-            if (execution.current !== active) return;
+            if (execution.current !== active || active.controller.signal.aborted || active.cancellation) return;
             active.activities = recordCanvasActivity(active.activities, event);
             setActivity({ turnId, initialStatus, items: active.activities, latest: event });
-          },
-          onReasoningSummary: summary => {
-            if (execution.current !== active || active.controller.signal.aborted || active.cancellation) return;
-            active.reasoningSummary = summary;
-            setLocalTurn(current => current?.id === turnId ? { ...current, reasoningSummary: summary } : current);
           },
           onRun: run => {
             active.run = run;
@@ -593,9 +587,9 @@ export function ResearchCanvasPage() {
         setLocalTurn(undefined);
         if (committedTurn.status === "failed") setPrompt(text);
       } else if (cancelled) {
-        setLocalTurn({ ...turn, status: "cancelled", activities: active.activities, reasoningSummary: active.reasoningSummary });
+        setLocalTurn({ ...turn, status: "cancelled", activities: active.activities });
       } else {
-        setLocalTurn({ ...turn, status: "failed", error: streamError || "서버에서 이 실행의 저장 결과를 확인할 수 없습니다.", activities: active.activities, reasoningSummary: active.reasoningSummary });
+        setLocalTurn({ ...turn, status: "failed", error: streamError || "서버에서 이 실행의 저장 결과를 확인할 수 없습니다.", activities: active.activities });
         setPrompt(text);
       }
 
@@ -881,10 +875,6 @@ export function ResearchCanvasPage() {
             {activity && activity.turnId === turn.id && turn.status === "pending"
               ? <ResearchCanvasActivity activities={activity.items} initialStatus={activity.initialStatus} latest={activity.latest} />
               : turn.activities?.length ? <ResearchCanvasActivity activities={turn.activities} /> : null}
-            {turn.reasoningSummary?.trim() && <details className="research-canvas-reasoning-summary">
-              <summary>추론 요약</summary>
-              <ConversationText text={turn.reasoningSummary} />
-            </details>}
             {turn.answer && !turn.inlineChatProgram && <div className="research-canvas-chat-answer"><span className="sr-only">답변 </span><ConversationText text={turn.answer} /></div>}
             {turn.inlineChatProgram && <ResearchCanvasInlineAnswer key={rendererVersion} program={turn.inlineChatProgram} answer={turn.answer} state={turn.inlineChatState} busy={locked}
               destination={parent?.title} onMessage={message => void handleRun(message)}

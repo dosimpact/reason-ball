@@ -12,9 +12,13 @@ MAX_REASONING_SUMMARY_CHARS = 12_000
 
 
 class _SummaryResponse:
-    def __init__(self, collector: ReasoningSummaryCollector):
+    def __init__(self, collector: ReasoningSummaryCollector, activity_id: str):
         self.collector = collector
+        self.activity_id = activity_id
         self.parts: dict[tuple[int, int], str] = {}
+        self._snapshot = ""
+        self._last_emitted = 0.0
+        self._closed = False
 
     def text(self, output_index: int, summary_index: int, text: str, *, append: bool = False) -> None:
         if not self.collector.active or not isinstance(text, str) or not text:
@@ -32,10 +36,29 @@ class _SummaryResponse:
     def finish(self, response) -> None:
         for index, item in enumerate(response.output):
             self.item(index, item)
-        self.collector.publish(force=True)
+        self.close()
+
+    def publish(self, *, force: bool = False) -> None:
+        if self._closed or not self.collector.active:
+            return
+        now = monotonic()
+        if not force and self._snapshot and now - self._last_emitted < 0.1:
+            return
+        paragraphs = (text.strip() for _, text in sorted(self.parts.items()) if text.strip())
+        snapshot = "\n\n".join(paragraphs)[:MAX_REASONING_SUMMARY_CHARS].rstrip()
+        if snapshot and snapshot != self._snapshot:
+            self._snapshot = snapshot
+            self._last_emitted = now
+            self.collector.emit(self.activity_id, snapshot)
+
+    def close(self) -> None:
+        self.publish(force=True)
+        self._closed = True
+        self.parts.clear()
+        self._snapshot = ""
 
     def consume(self, event) -> None:
-        if not self.collector.active:
+        if self._closed or not self.collector.active:
             return
         match event.type:
             case "response.reasoning_summary_text.delta":
@@ -52,7 +75,7 @@ class _SummaryResponse:
                 return
             case _:
                 return
-        self.collector.publish(force=event.type.endswith(".done"))
+        self.publish(force=event.type.endswith(".done"))
 
 
 class _SummaryStream:
@@ -65,12 +88,18 @@ class _SummaryStream:
         return self
 
     async def __aexit__(self, *exc):
-        return await self._upstream.__aexit__(*exc)
+        try:
+            return await self._upstream.__aexit__(*exc)
+        finally:
+            self._summary.close()
 
     async def __aiter__(self):
-        async for event in self._upstream:
-            self._summary.consume(event)
-            yield event
+        try:
+            async for event in self._upstream:
+                self._summary.consume(event)
+                yield event
+        finally:
+            self._summary.close()
 
 
 class _SummaryResponses:
@@ -115,39 +144,27 @@ def _summary_rejected(error: BadRequestError | PermissionDeniedError) -> bool:
 
 
 class ReasoningSummaryCollector:
-    def __init__(self, emit: Callable[[str], None]):
-        self.emit = emit
-        self.active = True
-        self._responses: list[_SummaryResponse] = []
-        self._snapshot = ""
-        self._last_emitted = 0.0
+    def __init__(self, emit: Callable[[str, str], None]):
+        self._emit = emit
+        self._response_count = 0
+
+    @property
+    def active(self) -> bool:
+        return self._emit is not None
 
     def start_response(self) -> _SummaryResponse:
-        response = _SummaryResponse(self)
-        if self.active:
-            self._responses.append(response)
-        return response
+        self._response_count += 1
+        return _SummaryResponse(self, f"reasoning-{self._response_count}")
 
     def observe(self, client) -> None:
         client.responses = _SummaryResponses(client.responses, self)
 
-    def publish(self, *, force: bool = False) -> None:
-        if not self.active:
-            return
-        now = monotonic()
-        if not force and self._snapshot and now - self._last_emitted < 0.1:
-            return
-        paragraphs = (
-            text.strip()
-            for response in self._responses
-            for _, text in sorted(response.parts.items())
-            if text.strip()
-        )
-        snapshot = "\n\n".join(paragraphs)[:MAX_REASONING_SUMMARY_CHARS].rstrip()
-        if snapshot and snapshot != self._snapshot:
-            self._snapshot = snapshot
-            self._last_emitted = now
-            self.emit(snapshot)
+    def emit(self, activity_id: str, summary: str) -> None:
+        if self._emit is not None:
+            self._emit(activity_id, summary)
+
+    def close(self) -> None:
+        self._emit = None
 
 
 _collector: ContextVar[ReasoningSummaryCollector | None] = ContextVar("responses_reasoning_summary", default=None)
@@ -159,14 +176,11 @@ def active_reasoning_summary_collector() -> ReasoningSummaryCollector | None:
 
 
 @contextmanager
-def capture_reasoning_summaries(emit: Callable[[str], None]) -> Iterator[None]:
+def capture_reasoning_summaries(emit: Callable[[str, str], None]) -> Iterator[None]:
     collector = ReasoningSummaryCollector(emit)
     token = _collector.set(collector)
     try:
         yield
     finally:
-        try:
-            collector.publish(force=True)
-        finally:
-            collector.active = False
-            _collector.reset(token)
+        collector.close()
+        _collector.reset(token)

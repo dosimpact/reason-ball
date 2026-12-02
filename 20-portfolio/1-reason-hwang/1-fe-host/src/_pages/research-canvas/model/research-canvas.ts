@@ -1,9 +1,7 @@
 import { z } from "zod/v4";
 import { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasProgram, researchCanvasQuery } from "@/shared/lib/research-canvas-snapshot";
-import { canvasActivityEvent } from "./run-activity";
+import { canvasActivityEvent, canvasReasoningSummaryEvent, legacyReasoningSummaryId } from "./run-activity";
 export { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasQuery };
-
-export const canvasReasoningSummary = z.string().refine(summary => Array.from(summary).length <= 12_000);
 
 const researchCanvasTurn = z.preprocess(value => {
   if (!value || typeof value !== "object") return value;
@@ -11,11 +9,19 @@ const researchCanvasTurn = z.preprocess(value => {
   return { inlineChatProgram: answerProgram, inlineChatState: answerState, ...turn };
 }, z.object({
   id: z.string().optional(), question: z.string(), answer: z.string().optional(),
-  reasoningSummary: canvasReasoningSummary.optional(),
+  reasoningSummary: canvasReasoningSummaryEvent.shape.summary.optional(),
   inlineChatProgram: researchCanvasProgram.optional(), inlineChatState: z.record(z.string(), z.unknown()).optional(),
   selectedBlocks: z.array(z.object({ id: z.string(), title: z.string() })).max(8).optional(),
   status: z.enum(["pending", "complete", "failed", "cancelled"]).optional(),
   error: z.string().optional(), activities: z.array(canvasActivityEvent).optional(),
+}).transform(({ reasoningSummary, ...turn }) => {
+  if (!reasoningSummary?.trim() || turn.activities?.some(item => item.type === "reasoning_summary")) return turn;
+  return {
+    ...turn,
+    activities: [...(turn.activities ?? []), {
+      type: "reasoning_summary" as const, id: legacyReasoningSummaryId, summary: reasoningSummary,
+    }],
+  };
 }));
 
 export const researchCanvasDocument = researchCanvasSnapshot.safeExtend({

@@ -10,6 +10,7 @@ from server.server import app
 
 SUMMARY_FIRST = "실행 요청에서 비교할 기간을 확인했습니다."
 SUMMARY_LAST = " 작업본에 답변을 기록하기 전에 확인 범위를 정리했습니다."
+SUMMARY_AFTER_TOOL = "도구 결과에서 확인한 항목을 답변에 반영했습니다."
 ANSWER = "검증용 답변입니다."
 RAW_SENTINEL = "RAW_REASONING_MUST_NOT_BE_DISPLAYED"
 
@@ -25,8 +26,10 @@ async def responses(request: Request):
         user_content = "".join(part.get("text", "") for part in user_content)
     question = json.loads(user_content)["question"]
     has_summary = "요약 미제공 검증" not in question
-    deltas = has_summary and "요약 완료 이벤트만 검증" not in question
-    summary = SUMMARY_FIRST + SUMMARY_LAST
+    multiple_calls = "도구 사이 추론 순서 검증" in question
+    after_tool = multiple_calls and any(item.get("type") == "function_call_output" for item in payload["input"])
+    deltas = has_summary and "요약 완료 이벤트만 검증" not in question and not after_tool
+    summary = SUMMARY_AFTER_TOOL if after_tool else SUMMARY_FIRST + SUMMARY_LAST
     reasoning = {"type": "reasoning", "id": "rs_fixture", "summary": []}
     message = {
         "type": "message", "id": "msg_fixture", "status": "completed", "role": "assistant",
@@ -64,11 +67,24 @@ async def responses(request: Request):
                         summary_index=0, text=summary)
 
         output_index = int(has_summary)
-        yield event("response.output_text.delta", item_id=message["id"], output_index=output_index,
-                    content_index=0, delta=ANSWER)
-        yield event("response.output_text.done", item_id=message["id"], output_index=output_index,
-                    content_index=0, text=ANSWER)
+        if multiple_calls and not after_tool:
+            call = {
+                "type": "function_call", "id": "fc_fixture", "call_id": "call_fixture",
+                "name": "list_fred_series", "arguments": "{}", "status": "completed",
+            }
+            yield event("response.output_item.added", output_index=output_index,
+                        item={**call, "arguments": "", "status": "in_progress"})
+            yield event("response.function_call_arguments.delta", item_id=call["id"], output_index=output_index,
+                        delta=call["arguments"])
+            yield event("response.output_item.done", output_index=output_index, item=call)
+            final_item = call
+        else:
+            yield event("response.output_text.delta", item_id=message["id"], output_index=output_index,
+                        content_index=0, delta=ANSWER)
+            yield event("response.output_text.done", item_id=message["id"], output_index=output_index,
+                        content_index=0, text=ANSWER)
+            final_item = message
         output = [{**reasoning, "summary": [{"type": "summary_text", "text": summary}]}] if has_summary else []
-        yield event("response.completed", response={**response, "status": "completed", "output": [*output, message]})
+        yield event("response.completed", response={**response, "status": "completed", "output": [*output, final_item]})
 
     return StreamingResponse(stream(), media_type="text/event-stream")

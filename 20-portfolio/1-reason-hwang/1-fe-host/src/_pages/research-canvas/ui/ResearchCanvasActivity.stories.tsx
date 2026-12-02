@@ -21,6 +21,7 @@ export const Running: Story = {
         { content: "실적 비교", status: "in_progress" },
         { content: "결과 정리", status: "pending" },
       ] },
+      { type: "reasoning_summary", id: "reasoning-1", summary: "공시의 비교 기간을 확인했습니다." },
       { type: "tool", id: "request-1", name: "SEC 공시 조회", status: "running" },
     ],
   },
@@ -41,6 +42,10 @@ export const Running: Story = {
     await expect(trace.getByText("실행 중", { exact: true })).toBeVisible();
     await expect(trace.getByText("SEC 공시 조회").closest("li")?.querySelector(".lucide-wrench[aria-hidden='true']")).toBeVisible();
     await expect(trace.getByText("요청을 해석하고 있습니다.").querySelector("svg")).toBeNull();
+    const reasoning = trace.getByText("추론 요약", { exact: true });
+    await expect(reasoning.closest("li")?.querySelector(".lucide-brain[aria-hidden='true']")).toBeVisible();
+    await userEvent.click(reasoning);
+    await expect(trace.getByText("공시의 비교 기간을 확인했습니다.")).toBeVisible();
     await userEvent.click(toggle);
     await expect(canvas.getByRole("button", { name: "SEC 공시 조회 · 실행 중" })).toHaveAttribute("aria-expanded", "false");
     await expect(toggle.querySelector(".lucide-wrench")).toBeVisible();

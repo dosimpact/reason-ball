@@ -6,6 +6,7 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
+from graph.provider import reasoning_summary
 from graph.provider.reasoning_summary import (
     MAX_REASONING_SUMMARY_CHARS,
     active_reasoning_summary_collector,
@@ -33,7 +34,7 @@ def event(kind, **fields):
 def test_summary_is_scoped_to_supported_canvas_models(provider, model_name, responses, summary):
     settings = ModelSettings(provider, model_name, "http://127.0.0.1:18741/v1", "test-key")
     normal = settings.build()._get_request_payload("question")
-    with capture_reasoning_summaries(lambda _: None):
+    with capture_reasoning_summaries(lambda _activity_id, _summary: None):
         requested = settings.build()._get_request_payload("question")
     assert "reasoning" not in normal
     assert ("input" in requested) == responses
@@ -100,18 +101,25 @@ async def test_sdk_stream_reports_official_deltas_and_final_summary_only(reject_
         api_key="test-key", base_url="http://127.0.0.1:18741/v1",
         http_client=httpx.AsyncClient(transport=transport),
     ) as client:
-        with capture_reasoning_summaries(updates.append):
-            model = ModelSettings("openai", "o4-mini", str(client.base_url), "test-key").build()
-            active_reasoning_summary_collector().observe(client)
+        next_client = client.with_options()
+        with capture_reasoning_summaries(lambda activity_id, summary: updates.append((activity_id, summary))):
+            settings = ModelSettings("openai", "o4-mini", str(client.base_url), "test-key")
+            model = settings.build()
+            next_model = settings.build()
+            collector = active_reasoning_summary_collector()
+            collector.observe(client)
+            collector.observe(next_client)
             model.root_async_client = client
+            next_model.root_async_client = next_client
             result = await model.ainvoke("question")
+            next_result = await next_model.ainvoke("another question")
 
-    assert result.text == "Final answer."
-    assert previous_requests == ([{"summary": "auto"}, None] if reject_summary else [{"summary": "auto"}])
+    assert result.text == next_result.text == "Final answer."
+    assert previous_requests == ([{"summary": "auto"}, None] if reject_summary else [{"summary": "auto"}]) * 2
     assert updates == ([] if reject_summary else [
-        "Checked",
-        "Checked the period.",
-        "Checked the period.\n\nVerified the source.",
+        (activity_id, summary)
+        for activity_id in ("reasoning-1", "reasoning-2")
+        for summary in ("Checked", "Checked the period.", "Checked the period.\n\nVerified the source.")
     ])
 
 
@@ -120,7 +128,7 @@ async def test_parallel_scopes_order_and_bound_summaries_and_discard_late_events
     results = [[], []]
 
     async def capture(index):
-        with capture_reasoning_summaries(results[index].append):
+        with capture_reasoning_summaries(lambda activity_id, summary: results[index].append((activity_id, summary))):
             collector = active_reasoning_summary_collector()
             first = collector.start_response()
             later = collector.start_response()
@@ -135,7 +143,29 @@ async def test_parallel_scopes_order_and_bound_summaries_and_discard_late_events
     await asyncio.gather(capture(0), capture(1))
 
     for index, output in enumerate(results):
-        assert len(output) == 2
-        assert output[-1].startswith(f"request {index}\n\n")
-        assert len(output[-1]) == MAX_REASONING_SUMMARY_CHARS
-        assert "LATE" not in output[-1]
+        assert output == [
+            ("reasoning-2", str(index) * MAX_REASONING_SUMMARY_CHARS),
+            ("reasoning-1", f"request {index}"),
+        ]
+
+
+def test_response_close_flushes_throttled_delta_and_discards_late_updates(monkeypatch):
+    monkeypatch.setattr(reasoning_summary, "monotonic", lambda: 1.0)
+    updates = []
+    with capture_reasoning_summaries(lambda activity_id, summary: updates.append((activity_id, summary))):
+        response = active_reasoning_summary_collector().start_response()
+
+        def delta(text):
+            response.consume(SimpleNamespace(
+                type="response.reasoning_summary_text.delta", output_index=0, summary_index=0, delta=text,
+            ))
+
+        delta(" ")
+        delta("Checked")
+        delta(" the result.")
+        assert updates == [("reasoning-1", "Checked")]
+        response.close()
+        response.close()
+        delta(" Late text.")
+
+    assert updates == [("reasoning-1", "Checked"), ("reasoning-1", "Checked the result.")]

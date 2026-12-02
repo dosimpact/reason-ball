@@ -9,14 +9,23 @@ export const canvasTodosEvent = z.object({
   type: z.literal("todos"),
   todos: z.array(z.object({ content: z.string(), status: z.enum(["pending", "in_progress", "completed"]) })),
 });
-export const canvasActivityEvent = z.discriminatedUnion("type", [canvasStatusEvent, canvasToolEvent, canvasTodosEvent]);
+export const legacyReasoningSummaryId = "legacy-reasoning-summary";
+export const canvasReasoningSummaryEvent = z.object({
+  type: z.literal("reasoning_summary"),
+  id: z.string().default(legacyReasoningSummaryId),
+  summary: z.string().refine(summary => Array.from(summary).length <= 12_000),
+});
+export const canvasActivityEvent = z.discriminatedUnion("type", [
+  canvasStatusEvent, canvasToolEvent, canvasTodosEvent, canvasReasoningSummaryEvent,
+]);
 export type CanvasActivity = z.infer<typeof canvasActivityEvent>;
 
 export function recordCanvasActivity(activities: CanvasActivity[], event: CanvasActivity): CanvasActivity[] {
   if (event.type === "status") return [...activities, event];
-  const index = activities.findIndex(item => event.type === "todos"
-    ? item.type === "todos"
-    : item.type === "tool" && item.id === event.id);
+  const index = activities.findIndex(item => {
+    if (item.type !== event.type) return false;
+    return "id" in item && "id" in event ? item.id === event.id : true;
+  });
   if (index < 0) return [...activities, event];
   return activities.map((item, position) => position === index ? event : item);
 }

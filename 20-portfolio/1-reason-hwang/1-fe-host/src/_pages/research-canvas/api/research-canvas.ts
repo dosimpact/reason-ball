@@ -2,11 +2,11 @@ import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
-import { canvasReasoningSummary, researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
+import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
 import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
-import { canvasStatusEvent, canvasTodosEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
+import { canvasReasoningSummaryEvent, canvasStatusEvent, canvasTodosEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
 
 const runtime = "/api/fastapi-langgraph";
 const graphId = "research_canvas_agent";
@@ -28,7 +28,7 @@ export type CanvasPatch = z.infer<typeof researchCanvasPatchEvent>;
 const researchCanvasEvent = z.discriminatedUnion("type", [
   canvasStatusEvent.extend({ activity: canvasToolEvent.omit({ type: true }).optional() }),
   canvasTodosEvent,
-  z.object({ type: z.literal("reasoning_summary"), summary: canvasReasoningSummary }),
+  canvasReasoningSummaryEvent,
   researchCanvasPatchEvent,
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
@@ -38,12 +38,11 @@ const researchCanvasEvent = z.discriminatedUnion("type", [
 type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
 
 export async function runResearchCanvas({
-  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, signal, onActivity, onReasoningSummary, onRun, onPatch,
+  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, signal, onActivity, onRun, onPatch,
 }: {
   client: Client; threadId: string; question: string; expectedRevision: number; turnId: string;
   canvas?: CanvasContext[]; selectedIds?: string[];
   quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
-  onReasoningSummary?: (summary: string) => void;
   onPatch: (patch: CanvasPatch) => void;
 }) {
   let answer: string | undefined;
@@ -66,8 +65,7 @@ export async function runResearchCanvas({
     if (message.type === "status") {
       onActivity(message.activity ? { type: "tool", ...message.activity } : { type: "status", message: message.message });
     }
-    if (message.type === "todos") onActivity(message);
-    if (message.type === "reasoning_summary") onReasoningSummary?.(message.summary);
+    if (message.type === "todos" || message.type === "reasoning_summary") onActivity(message);
     if (message.type === "patch") onPatch(message);
     if (message.type === "answer") {
       answer = message.message;

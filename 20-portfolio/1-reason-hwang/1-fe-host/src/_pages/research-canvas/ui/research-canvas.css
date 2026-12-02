@@ -275,13 +275,13 @@ p.research-canvas-source { justify-content: flex-start; }
   border-inline-start: 1px dashed var(--border);
   overflow-wrap: anywhere;
 }
-.research-canvas-activity-items li { padding-block: 3px; }
+.research-canvas-activity-items > li { padding-block: 3px; }
 .research-canvas-activity-item { display: flex; align-items: start; gap: 6px; }
 .research-canvas-activity-item svg { margin-block-start: .15em; }
 .research-canvas-activity-item-status { margin-inline-start: 4px; font-size: .72rem; }
 .research-canvas-activity-item-status[data-status="in_progress"] { color: var(--foreground); font-weight: 600; }
 .research-canvas-activity-item-status[data-status="error"] { color: var(--destructive); }
 
-.research-canvas-reasoning-summary { color: var(--muted-foreground); font-size: .8rem; overflow-wrap: anywhere; }
-.research-canvas-reasoning-summary summary { padding-block: 3px; cursor: pointer; }
+.research-canvas-reasoning-summary { min-width: 0; }
+.research-canvas-reasoning-summary summary { cursor: pointer; }
 .research-canvas-reasoning-summary > div { margin: 4px 0 0 7px; padding: 4px 10px; border-inline-start: 1px solid var(--border); }

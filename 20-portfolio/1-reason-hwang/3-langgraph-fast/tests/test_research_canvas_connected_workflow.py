@@ -92,6 +92,14 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
     publish = None
     first = "분석에 필요한 자료를 확인합니다."
     final = f"{first}\n가격과 관측월을 비교합니다."
+    next_summary = "조회된 결과를 토대로 답변을 준비합니다."
+    before = {"type": "status", "message": "자료를 준비합니다."}
+    after = {"type": "status", "message": "관측값을 검색했습니다."}
+    tool = {"id": "tool-1", "name": "read_market_closes", "status": "complete"}
+    tool_event = {"type": "status", "message": "조회 완료", "activity": tool}
+
+    def summary_event(activity_id, text):
+        return {"type": "reasoning_summary", "id": activity_id, "summary": text}
 
     @contextmanager
     def capture(on_summary):
@@ -102,16 +110,18 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
         finally:
             publish = None
 
-    async def orchestrate(*args, canvas, **kwargs):
+    async def orchestrate(*args, canvas, writer, **kwargs):
         assert publish is not None
         assert canvas["history"] == [
             {"role": "user", "text": "이전 질문"},
             {"role": "assistant", "text": "이전 답변"},
         ]
-        publish(" ")
-        publish(first)
-        publish(first)
-        publish(final)
+        writer(before)
+        publish("reasoning-1", first)
+        writer(tool_event)
+        publish("reasoning-1", final)
+        writer(after)
+        publish("reasoning-2", next_summary)
         return ResearchResult("관측값을 확인했습니다.", {}, completed=completed)
 
     async def commit(source, patches, selected_ids, turn):
@@ -145,13 +155,27 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
         with pytest.raises(ValueError, match="마치지 못했습니다"):
             await stream()
         assert not any(event["type"] == "done" for event in events)
-    assert [event["summary"] for event in events if event["type"] == "reasoning_summary"] == [first, final]
+    assert [event for event in events if event["type"] in ("status", "reasoning_summary")] == [
+        before,
+        summary_event("reasoning-1", first),
+        tool_event,
+        summary_event("reasoning-1", final),
+        after,
+        summary_event("reasoning-2", next_summary),
+    ]
     saved = (await graph.aget_state(config)).values
     if completed:
         conversation = saved["canvasDocument"]["conversation"]
         assert saved["canvasRevision"] == 2
         assert conversation[0] == document["conversation"][0]
-        assert conversation[1]["reasoningSummary"] == final
+        assert "reasoningSummary" not in conversation[1]
+        assert conversation[1]["activities"] == [
+            before,
+            summary_event("reasoning-1", final),
+            {"type": "tool", **tool},
+            after,
+            summary_event("reasoning-2", next_summary),
+        ]
         assert conversation[1]["answer"] == "관측값을 확인했습니다."
     else:
         assert saved["canvasRevision"] == 1

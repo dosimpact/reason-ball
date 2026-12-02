@@ -1,5 +1,6 @@
-import { ChevronRight, ListTodo, Wrench } from "lucide-react";
+import { Brain, ChevronRight, ListTodo, Wrench } from "lucide-react";
 import { useId, useState } from "react";
+import { ConversationText } from "@/shared/ui/agent-conversation";
 import type { CanvasActivity } from "../model/run-activity";
 
 export function ResearchCanvasActivity({ activities, initialStatus, latest = activities.at(-1) }: {
@@ -47,16 +48,24 @@ export function ResearchCanvasActivity({ activities, initialStatus, latest = act
         </li>)}
       </ul>}
       {steps.length > 0 && <ol className="research-canvas-activity-items" aria-label="실행 단계">
-        {steps.map((item, index) => item.type === "status"
-          ? <li key={`status-${index}`}>{item.message}</li>
-          : <li className="research-canvas-activity-item" key={`tool-${item.id}`}>
+        {steps.map((item, index) => {
+          if (item.type === "status") return <li key={`status-${index}`}>{item.message}</li>;
+          if (item.type === "reasoning_summary") return <li className="research-canvas-activity-item" key={`reasoning-summary-${item.id}`}>
+            <Brain size={14} aria-hidden="true" />
+            <details className="research-canvas-reasoning-summary">
+              <summary>추론 요약</summary>
+              <ConversationText text={item.summary} />
+            </details>
+          </li>;
+          return <li className="research-canvas-activity-item" key={`tool-${item.id}`}>
             <Wrench size={14} aria-hidden="true" />
             <span>
               {item.name} <span className="research-canvas-activity-item-status" data-status={item.status}>
                 {toolStatus(item.status, running)}
               </span>
             </span>
-          </li>)}
+          </li>;
+        })}
       </ol>}
     </div>
   </div>;

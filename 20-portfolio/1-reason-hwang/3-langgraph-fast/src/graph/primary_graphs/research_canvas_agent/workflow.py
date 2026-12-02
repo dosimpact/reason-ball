@@ -2596,40 +2596,35 @@ def build_research_canvas_agent(
             raise ValueError("한 번에 최대 8개 블록을 선택할 수 있습니다.")
         stream = get_stream_writer()
         activities = []
-        tool_positions = {}
-        todo_position = None
-        reasoning_summary = ""
-
-        def publish_reasoning_summary(summary: str) -> None:
-            nonlocal reasoning_summary
-            if summary.strip() and summary != reasoning_summary:
-                reasoning_summary = summary
-                stream({"type": "reasoning_summary", "summary": summary})
+        activity_positions = {}
 
         def writer(event: dict) -> None:
-            nonlocal todo_position
             stream(event)
             if document is None:
                 return
-            if event["type"] == "todos":
-                if todo_position is None:
-                    todo_position = len(activities)
-                    activities.append(event)
-                else:
-                    activities[todo_position] = event
-                return
-            if event["type"] != "status":
-                return
-            activity = event.get("activity")
-            if activity is None:
-                activities.append(event)
-                return
-            position = tool_positions.setdefault(activity["id"], len(activities))
-            entry = {"type": "tool", **activity}
+            entry = event
+            match event["type"]:
+                case "status":
+                    activity = event.get("activity")
+                    if activity is None:
+                        activities.append(event)
+                        return
+                    entry = {"type": "tool", **activity}
+                    key = ("tool", activity["id"])
+                case "reasoning_summary":
+                    key = ("reasoning_summary", event["id"])
+                case "todos":
+                    key = ("todos", None)
+                case _:
+                    return
+            position = activity_positions.setdefault(key, len(activities))
             if position == len(activities):
                 activities.append(entry)
             else:
                 activities[position] = entry
+
+        def publish_reasoning_summary(activity_id: str, summary: str) -> None:
+            writer({"type": "reasoning_summary", "id": activity_id, "summary": summary})
 
         stage = "execute_graph"
         try:
@@ -2680,8 +2675,6 @@ def build_research_canvas_agent(
                 }
                 if result["inlineChatProgram"]:
                     turn["inlineChatProgram"] = result["inlineChatProgram"]
-                if reasoning_summary:
-                    turn["reasoningSummary"] = reasoning_summary
                 operation = {"operation": layout.operation} if layout and layout.operation else {}
                 stage = "commit_draft"
                 committed = await commit_draft_turn(

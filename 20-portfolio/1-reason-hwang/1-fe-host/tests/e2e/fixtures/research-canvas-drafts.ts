@@ -56,7 +56,6 @@ export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(
     patches?: CanvasPatch[];
     inlineChatProgram?: string;
     activities?: Turn["activities"];
-    reasoningSummary?: Turn["reasoningSummary"];
   } = {}) {
     const draft = drafts.get(threadId);
     if (!draft || draft.revision !== input.expectedRevision) throw new Error("Unexpected draft revision in managed run");
