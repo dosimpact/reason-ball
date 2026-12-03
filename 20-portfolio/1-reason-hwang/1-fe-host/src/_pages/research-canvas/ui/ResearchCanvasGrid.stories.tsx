@@ -105,9 +105,28 @@ export const NestedPanel: Story = {
     await expect(canvas.getByText("계산 기준", { exact: true })).toBeVisible();
 
     const settings = canvas.getByRole("button", { name: /^AAPL RSI · 분석 그룹$/ });
+    const settingsArticle = settings.closest("article")!;
+    const plot = canvas.getByText("14봉 기준 상대강도지수").closest("article")!;
+    const restingBorder = getComputedStyle(canvasElement).getPropertyValue("--border").trim();
+    await expect(settingsArticle).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    await expect(plot).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    plot.focus();
+    await expect(plot).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)" });
+    await expect(settingsArticle).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    await expect(canvas.getByRole("heading", { name: "AAPL RSI" }).closest("article")).toHaveStyle({ borderTopColor: restingBorder });
     settings.focus();
     await userEvent.keyboard("{Enter}");
     await expect(args.onSelect).toHaveBeenCalledWith(nested.blocks[1].id, "toggle");
+  },
+};
+
+export const NestedSelected: Story = {
+  args: { snapshot: nested, selected: [nested.blocks[1].id], onSelect: fn() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const settings = canvas.getByRole("button", { name: /^AAPL RSI · 분석 그룹$/ }).closest("article");
+    await expect(settings).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)", borderTopWidth: "1px" });
+    await expect(canvas.getByText("14봉 기준 상대강도지수").closest("article")).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
   },
 };
 
@@ -217,20 +236,25 @@ export const InlineTableAndChart: Story = {
     const table = within(parent).getByRole("article", { name: /^표$/ });
     const chart = within(parent).getByRole("article", { name: /^차트$/ });
     const restingBorder = getComputedStyle(canvasElement).getPropertyValue("--border").trim();
+    await expect(parent).toHaveStyle({ borderTopColor: restingBorder });
     for (const article of [parent, table, chart]) {
-      await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: restingBorder });
+      await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid" });
     }
+    await expect(table).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    await expect(chart).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    const tableWidth = table.getBoundingClientRect().width;
     await userEvent.click(within(table).getByRole("table"));
     await expect(table).toHaveFocus();
     await expect(table).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)" });
+    await expect(table.getBoundingClientRect().width).toBe(tableWidth);
     await expect(parent).toHaveStyle({ borderTopColor: restingBorder });
     within(chart).getByRole("button", { name: "차트 이동" }).focus();
     await expect(chart).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)" });
-    await expect(table).toHaveStyle({ borderTopColor: restingBorder });
+    await expect(table).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
     await userEvent.click(canvasElement);
-    for (const article of [parent, table, chart]) {
-      await expect(article).toHaveStyle({ borderTopColor: restingBorder });
-    }
+    await expect(parent).toHaveStyle({ borderTopColor: restingBorder });
+    await expect(table).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    await expect(chart).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
     await expect(within(table).getByRole("button", { name: "표 이동" })).toBeEnabled();
     await expect(within(chart).getByRole("button", { name: "차트 이동" })).toBeEnabled();
     await expect(within(table).getByRole("table")).toHaveTextContent("2월");

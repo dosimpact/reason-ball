@@ -51,7 +51,12 @@
 .research-canvas-block:not([data-frozen="true"]) { padding-top: 28px; }
 .research-canvas-block[data-card="true"] { border: 1px solid var(--border); }
 .research-canvas-block:not([data-frozen="true"]) { border: 1px solid var(--border); }
+.research-canvas-block[data-parent-id]:not([data-frozen="true"]) { border-color: transparent; }
+.research-canvas-block[data-parent-id][data-selected="true"]:not([data-frozen="true"]),
 .research-canvas-block:not([data-frozen="true"]):focus-within:not(:has(.research-canvas-block:focus-within)) { border-color: var(--research-canvas-boundary); }
+@media (hover: hover) {
+  .research-canvas-block[data-parent-id]:not([data-frozen="true"]):hover:not(:has(.research-canvas-block:hover)) { border-color: var(--research-canvas-boundary); }
+}
 .research-canvas-block[data-card="true"] > .research-canvas-block-content > :is([data-slot="card"], .iui-card) {
   border: 0;
   border-radius: 0;
