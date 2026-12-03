@@ -17,6 +17,7 @@ packages:
   - "!21-mini-projects/8-oauth-oidc-lab/**"
   - "!21-mini-projects/9-rain-room/**"
   - "!21-mini-projects/10-isr-cache-lab/**"
+  - "!21-mini-projects/10-proposal-album/**"
   - "!**/.agentic-playbook/**"
   - "!**/.agentic-playbook-rc/**"
   - "!**/.agents/**"
