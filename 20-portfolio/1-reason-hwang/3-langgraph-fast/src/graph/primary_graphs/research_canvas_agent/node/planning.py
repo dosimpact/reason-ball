@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -145,7 +146,7 @@ def _market_chart_plan(question: str, ticker: str | None) -> Plan | None:
 
 
 def _simple_commodity_request(question: str) -> tuple[list[str], int, bool] | None:
-    if re.search(r"월평균|주평균|분기|[0-9한두세]+\s*(?:개월|년)|연간|전년|year|months?|monthly", question, re.I):
+    if re.search(r"월평균|주평균|분기|[0-9한두세]+\s*(?:개월|년)|연간|전년|year|months?|monthly", question, re.IGNORECASE):
         return None
     return commodity_request(question)
 
@@ -184,9 +185,25 @@ def _view_errors(plan, observations):
     return issues
 
 
-async def _plan_turn(model, normalized: dict, observations=None, *, selection: PromptSelection | None = None) -> Plan:
+async def _plan_turn(
+    model, normalized: dict, observations=None, *, selection: PromptSelection | None = None,
+    panel_destination: Literal["canvas", "inline"] | None = None,
+) -> Plan:
     selection = selection or select_prompt_profiles(normalized["question"])
     prompt = compose_prompt(PLAN_PROMPT, phase="planning", selection=selection)
+    if panel_destination:
+        prompt += (
+            f"\nThe edit tool has already resolved the action: create new panels for the {panel_destination} destination. "
+            "The question field is the instruction for this single creation operation. Return at least one panel "
+            "for that instruction. The original request in turnContext and the selected references provide context only. "
+            "Do not plan other operations from the request, update existing panels, or return a chat-only answer."
+        )
+
+    def issues_for(plan: Plan) -> list[str]:
+        issues = _view_errors(plan, observations or {})
+        if panel_destination and not plan.panels:
+            issues.append("Return at least one new panel for the current creation instruction in question.")
+        return issues
     messages = [
         SystemMessage(content=prompt + "\nFRED catalog (ID: description): " + _literal(FRED_CATALOG)),
         HumanMessage(content=_literal(normalized)),
@@ -199,7 +216,7 @@ async def _plan_turn(model, normalized: dict, observations=None, *, selection: P
         if observations:
             first.panels = reconcile_views(normalized["question"], first.panels, observations)
             first = monthly_index_views(first, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
-        issues = _view_errors(first, observations or {})
+        issues = issues_for(first)
         if not issues:
             return first
         messages.append(HumanMessage(content=_literal({"repair": issues, "plan": first.model_dump(exclude_none=True, mode="json")})))
@@ -217,10 +234,12 @@ async def _plan_turn(model, normalized: dict, observations=None, *, selection: P
         if observations:
             repaired.panels = reconcile_views(normalized["question"], repaired.panels, observations)
             repaired = monthly_index_views(repaired, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
-        if not _view_errors(repaired, observations or {}):
+        if not issues_for(repaired):
             return repaired
     except (OutputParserException, ValidationError):
         pass
+    if panel_destination:
+        raise ValueError("요청한 추가 패널의 구성을 검증하지 못했습니다.")
     if normalized.get("hasProgram"):
         return Plan(explain_canvas=True)
     panels = []

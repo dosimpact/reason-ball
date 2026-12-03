@@ -666,7 +666,8 @@ def build_turn_execution(
 
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
-        connected_model=None, cached_reader=None, original_question=None,
+        connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
+        reference_context=None,
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -705,6 +706,10 @@ def build_turn_execution(
         )
         normalized["canvas"] = [_context_summary(block) for block in context.values()]
         normalized["hasProgram"] = bool(current)
+        if original_question:
+            normalized["turnContext"] = original_question
+        if reference_context:
+            normalized["references"] = reference_context
         read_cache: dict[tuple[type, str], dict] = {}
         consulted: list[ResearchCanvasQuery] = []
         patches = []
@@ -890,17 +895,14 @@ def build_turn_execution(
                 writer(event)
             return _turn_result(patches, answer, inline_chat_program)
 
-        async def edit_selected(selected_ids: list[str]) -> None:
-            status("선택한 블록의 수정안을 작성하고 있습니다.")
-            names = {
-                canvas[block_id].statement
-                for block_id in selected_ids
-                if block_id in canvas
+        async def edit_blocks(target_ids: list[str]) -> None:
+            status("요청한 블록의 수정안을 작성하고 있습니다.")
+            targets = {
+                canvas[block_id].statement for block_id in target_ids
+                if block_id in canvas and canvas[block_id].statement in current
+                and canvas[block_id].statement != "root"
             }
-            selected = {
-                name for name in names if name and name in current and name != "root"
-            }
-            if len(selected) != len(selected_ids):
+            if len(targets) != len(target_ids):
                 raise ValueError("수정할 캔버스 선언이 필요합니다.")
             protected = {
                 block.statement for block in canvas.values() if block.statement
@@ -911,7 +913,11 @@ def build_turn_execution(
                     content=_literal(
                         {
                             "question": request.question,
-                            "selected": sorted(selected),
+                            "targetDeclarations": sorted(targets),
+                            "references": reference_context or [
+                                _context_summary(context[block_id]) for block_id in request.reference_ids if block_id in context
+                            ],
+                            "turnContext": original_question,
                             "quote": normalized.get("quote"),
                             "program": request.program,
                             "state": request.state,
@@ -929,23 +935,23 @@ def build_turn_execution(
                 ).ainvoke(messages)
                 proposal = GeneratedUI.model_validate(response).program
                 try:
-                    patch = scoped_patch(proposal, current, selected, protected)
+                    patch = scoped_patch(proposal, current, targets, protected)
                     await validate({**current, **patch})
                 except ValueError as error:
                     messages.append(
                         HumanMessage(
                             content=_literal(
                                 {
-                                    "task": "Repair the patch with exactly the selected declaration names. Keep existing named children.",
+                                    "task": "Repair the patch with exactly the target declaration names. Keep existing named children.",
                                     "error": str(error),
                                 }
                             )
                         )
                     )
                     continue
-                emit_patch("\n".join(patch.values()), selected_ids=selected_ids)
+                emit_patch("\n".join(patch.values()), selected_ids=target_ids)
                 return
-            raise ValueError("선택한 선언의 수정안을 검증하지 못했습니다.")
+            raise ValueError("대상 선언의 수정안을 검증하지 못했습니다.")
 
         selected_ids = request.selectedIds or []
         new_canvas = (
@@ -1074,11 +1080,13 @@ def build_turn_execution(
         )
         company_ticker = _company_introduction_ticker(request.question) if new_canvas else None
         if prepared_edit == "update":
-            plan = Plan(edit_selected=True, edit_ids=selected_ids)
+            plan = Plan(edit_selected=True, edit_ids=edit_target_ids or [])
         elif prepared_edit:
             observations = observed or {}
             normalized["availableObservations"] = observation_catalog(observations)
-            plan = await _plan_turn(active_model, normalized, observations, selection=prompt_selection)
+            plan = await _plan_turn(
+                active_model, normalized, observations, panel_destination="inline" if prepared_edit == "inline" else "canvas",
+            )
             plan.edit_selected = plan.explain_canvas = False
             plan.inline = prepared_edit == "inline"
             plan.add_to_canvas = not plan.inline
@@ -1118,8 +1126,7 @@ def build_turn_execution(
                                                    for query in consulted]
             plan = await _plan_turn(active_model, normalized, observations, selection=prompt_selection)
             fresh_requested = fresh_observations_requested(request.question)
-            selected_edit = plan.edit_selected and bool(request.reference_ids)
-            if current and (plan.research_followup or fresh_requested) and not selected_edit:
+            if current and (plan.research_followup or fresh_requested) and not plan.edit_selected:
                 context_prompt = _literal({
                     "question": request.question,
                     "existingViews": [
@@ -1167,14 +1174,12 @@ def build_turn_execution(
 
         reference_ids = request.reference_ids
         edit_ids = plan.edit_ids
-        if not edit_ids and (len(reference_ids) == 1 or request.contextMode is None):
-            edit_ids = reference_ids
         can_edit = (
             plan.edit_selected
             and bool(edit_ids)
             and len(edit_ids) <= 8
             and len(edit_ids) == len(set(edit_ids))
-            and set(edit_ids).issubset(reference_ids)
+            and set(edit_ids).issubset(canvas)
         )
         can_append = (
             plan.add_to_canvas and bool(plan.panels) and not plan.edit_selected
@@ -1207,7 +1212,8 @@ def build_turn_execution(
                         status(f"{panel.title} 구성 중")
                         task = group.create_task(_visual_program(
                             name, panel, request.question, None, "", [],
-                            {"researchBrief": brief}, model=active_model, check=check,
+                            {"researchBrief": brief, **({"references": reference_context} if reference_context else {})},
+                            model=active_model, check=check,
                         ))
                         pending.append((name, panel, task))
                 for name, panel, task in pending:
@@ -1644,9 +1650,9 @@ def build_turn_execution(
                 )
                 await validate(statements(inline_chat_program))
         elif can_edit:
-            await edit_selected(edit_ids)
+            await edit_blocks(edit_ids)
             titles = ", ".join(f"‘{canvas[block_id].title}’" for block_id in edit_ids)
-            answer = f"캔버스에서 {titles} 블록을 선택한 범위에 맞춰 수정했어요."
+            answer = f"캔버스에서 {titles} 블록을 요청에 맞춰 수정했어요."
         elif plan.overview_ticker and not plan.panels and not (set(current) - {"root"}):
             status("기업 소개와 재무·시장 데이터 패널을 준비하고 있습니다.")
             ticker = plan.overview_ticker.upper()
@@ -1727,8 +1733,7 @@ def build_turn_execution(
         applied: list[dict] = []
         preview: list[dict] = []
         last_rejection = None
-        scope = request.reference_ids
-        baseline_ids = {block["id"] for block in document["blocks"]}
+        reference_ids = request.reference_ids
         lock = asyncio.Lock()
         responses = {}
 
@@ -1756,14 +1761,12 @@ def build_turn_execution(
                     patches = []
                     for operation_index, operation in enumerate(operations, start=1):
                         kind = operation["kind"]
-                        stage = "check_block_scope"
+                        stage = "check_edit_targets"
                         before = {block["id"] for block in candidate["blocks"]}
-                        new_ids = sorted(before - baseline_ids)
-                        authorized = [block_id for block_id in scope if block_id in before] + new_ids
                         sources = ([operation["blockId"]] if kind == "move"
                                    else operation.get("blockIds", []))
-                        if set(sources) - set(authorized) or set(sources) - before:
-                            raise ValueError("선택한 범위의 블록만 수정하거나 이동·삭제할 수 있습니다.")
+                        if len(sources) != len(set(sources)) or set(sources) - before:
+                            raise ValueError("편집하려는 현재 캔버스 블록의 서로 다른 ID를 확인해 주세요.")
                         placement = operation.get("placement")
                         is_inline = operation.get("destination") == "inline"
                         stage = "check_inline_destination"
@@ -1778,13 +1781,15 @@ def build_turn_execution(
                                         if observation_ids else observations)
                             stage = "generate_openui"
                             generated = _draft_request({
-                                **state, "selectedIds": sources, "quote": None, "contextMode": "auto",
-                                "question": (operation["instruction"] + "\n" + request.question)[:2000],
+                                **state, "selectedIds": [block_id for block_id in reference_ids if block_id in before],
+                                "quote": None, "contextMode": "auto",
+                                "question": operation["instruction"][:2000],
                             }, candidate)
                             output = (await execute(
                                 generated, lambda event: writer(event) if event["type"] == "status" else None,
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup, original_question=request.question,
+                                edit_target_ids=sources, reference_context=references,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:
@@ -1834,19 +1839,20 @@ def build_turn_execution(
         references = []
         evidence_budget = 16_000
         for block in request.canvas or []:
-            if block.id not in scope:
+            if block.id not in reference_ids:
                 continue
             related = reachable_statements(declarations, block.statement)
             evidence, evidence_budget = displayed_evidence(related, block.evidence, evidence_budget)
             references.append({
                 "blockId": block.id,
+                "title": block.title,
                 "program": bounded_program(related, block.program)[:4000],
                 "state": related_state(related, request.state or {}),
                 "displayedEvidence": evidence,
             })
         canvas = {
             "newCanvas": not request.program,
-            "selectedIds": scope,
+            "selectedIds": reference_ids,
             "blocks": [_context_summary(block) for block in request.canvas or []],
             "references": references,
             "history": [message.model_dump() for message in (request.history or [])[-6:]],

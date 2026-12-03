@@ -129,13 +129,14 @@ const naturalHeight = indexCanvasProgram({ ticker: "", blocks: [] }, [
 ].join("\n"));
 
 export const NaturalHeight: Story = {
-  args: { snapshot: naturalHeight },
+  args: { snapshot: { ...naturalHeight, state: { $researchCanvasColumns: 2 } } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const short = canvas.getByRole("article", { name: /^요약$/ });
     const tall = canvas.getByRole("article", { name: /^자세한 분석$/ });
     const lastLine = within(tall).getByText("메모 마지막 줄");
     await expect(lastLine).toBeVisible();
+    await expect(canvas.queryByRole("combobox", { name: "그리드 템플릿" })).not.toBeInTheDocument();
     await expect(canvas.queryByRole("button", { name: /크기 조절/ })).not.toBeInTheDocument();
     for (const article of [short, tall]) {
       const framedCard = article.querySelector(":scope > .research-canvas-block-content > [data-slot=card]");

@@ -39,9 +39,11 @@ A supplied program is the one current Canvas. The listed blocks describe stable 
 Selected blocks and a quotation are conversation references. A quotation identifies its containing
 block and the phrase the user refers to. Set edit_selected only if the user's latest request
 explicitly asks to change existing Canvas content, such as shortening the selected explanation
-in place, renaming a title, or changing how data is shown. Set edit_ids to the exact referenced
-blocks to edit using selectedIds or the quotation's id. Return no panels for edits.
-Block moves and deletions use a separate selected-block command path. If the request reaches
+in place, renaming a title, or changing how data is shown. Set edit_ids to the exact existing
+blocks the user wants edited, using their IDs from the canvas context. The selectedIds and
+quotation provide optional references for interpreting the request. A named target outside
+that selection can be edited. Return no panels for edits.
+Block moves and deletions use a separate command path. If the request reaches
 this planner, explain or ask for clarification for those operations. Questions about how to
 move or delete a block, or whether to do so, are always requests for a chat answer.
 Questions about a reference, comparisons, and requests to explain, summarize, or suggest a change

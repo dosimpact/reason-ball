@@ -1,0 +1,31 @@
+meta {
+  name: RC-SELECT-001 Invalid explicit target still rejects the whole edit
+  type: http
+  seq: 37
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const document = bru.getVar("referenceRegressionDocument");
+  if (!document) throw new Error("Run reference regression 36 before 37.");
+  req.setBody({ researchCanvasDraft: { mode: "stage", document, selectedIds: [document.blocks[0].id], edits: [
+    { kind: "update", patches: [{ type: "patch", selectedIds: [document.blocks[1].id], program: 'other = Card([Title("수정 대상"), Text("저장되면 안 되는 내용")])' }] },
+    { kind: "delete", blockIds: ["55555555-1111-4111-8111-111111111111"] },
+  ] } });
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("A later unknown target returns an error instead of a partially modified document", function () {
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("블록이 없거나");
+    expect(body).not.to.have.property("document");
+  });
+}

@@ -88,7 +88,7 @@
 .research-canvas-select[aria-pressed="true"] svg { color: var(--primary); }
 .research-canvas-block-content { flex: 1; min-width: 0; min-height: 0; padding: 10px; }
 .research-canvas-block[data-compact="true"] > .research-canvas-block-content { padding: 0; }
-/* Template columns have intrinsic-height panels and no space between panels. */
+/* Panels are stacked at their intrinsic heights with zero grid gap. */
 .research-canvas-layout { min-width: 0; width: 100%; }
 .research-canvas-layout .react-grid-layout,
 .research-canvas-layout .react-grid-item.cssTransforms { transition: none; }
@@ -98,8 +98,6 @@
 .research-canvas-layout .research-canvas-block-content { overflow: visible; flex: none; }
 .research-canvas-layout .research-canvas-block-content [role="region"][class*="max-h-"] { max-height: none; overflow-y: visible; }
 .research-canvas-layout .react-grid-placeholder { background: var(--primary); opacity: .12; border-radius: 0; }
-.research-canvas-template { display: flex; align-items: center; gap: 8px; font-size: .85rem; margin-bottom: 12px; }
-.research-canvas-template select { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; }
 .research-canvas-block-view-tools { position: absolute; right: 4px; top: 4px; z-index: 3; background: var(--card); border-radius: 6px; }
 .research-canvas-block:fullscreen { width: 100vw; height: 100dvh; padding: 48px 24px 24px; border-radius: 0; overflow: auto; }
 .research-canvas-block:fullscreen > .research-canvas-block-content { overflow: auto; }
@@ -108,7 +106,7 @@
 @media print {
   .research-canvas-layout .react-grid-layout { height: auto !important; }
   .research-canvas-layout .react-grid-item { position: static !important; transform: none !important; width: 100% !important; height: auto !important; }
-  .research-canvas-template, .research-canvas-block-view-tools { display: none !important; }
+  .research-canvas-block-view-tools { display: none !important; }
 }
 .research-canvas-data-actions, .research-canvas-quote, .research-canvas-source { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 5px; font-size: .78rem; color: var(--muted-foreground); }
 .research-canvas-quote, .research-canvas-source { padding: 3px 10px; }

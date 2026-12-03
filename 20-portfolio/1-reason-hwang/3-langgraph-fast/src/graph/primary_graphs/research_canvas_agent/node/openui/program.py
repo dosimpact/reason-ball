@@ -122,11 +122,11 @@ def _restricted_calls(program: str, masked: str) -> list[str]:
 
 
 def scoped_patch(
-    program: str, current: dict[str, str], selected: set[str], protected: set[str]
+    program: str, current: dict[str, str], targets: set[str], protected: set[str]
 ) -> dict[str, str]:
     patch = statements(program)
-    if set(patch) != selected:
-        raise ValueError("선택한 선언만 수정할 수 있습니다.")
+    if set(patch) != targets:
+        raise ValueError("지정한 대상 선언만 수정할 수 있습니다.")
     for name, replacement in patch.items():
         existing = current[name]
         existing_tokens = tokens(existing)

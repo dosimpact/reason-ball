@@ -30,7 +30,7 @@ class FixtureModel(FakeMessagesListChatModel):
         async def choose(messages):
             if schema.__name__ == "GeneratedUI":
                 details = json.loads(messages[-1].content)
-                declaration, = details["selected"]
+                declaration, = details["targetDeclarations"]
                 return schema(program=f'{declaration} = Card([Title("수정된 참고 카드"),Text("새 설명")])')
             return schema(panels=[PanelPlan(
                 type="observation", title=TITLE, observation_id="observation_1",

@@ -18,7 +18,7 @@ import {
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
-import { canNestCanvasBlock, canvasGridBlocks, canvasInitialState, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
+import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
 import { queryResultMetadata } from "../model/canvas-evidence";
@@ -27,7 +27,6 @@ import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity
 import { retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
-import { canvasGridColumns, packCanvasGrid } from "../model/canvas-grid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
@@ -493,9 +492,6 @@ export function ResearchCanvasPage() {
       if (!update || update.document !== canvasRef.current || execution.current || saving.current) return;
       const { document } = update;
       const state: Record<string, unknown> = { ...update.state };
-      if (Object.hasOwn(document.state ?? {}, "$researchCanvasColumns")) {
-        state.$researchCanvasColumns = canvasGridColumns(document.state);
-      }
       const materialized = materializeCanvas(snapshotResearchCanvas(document));
       const settings = canvasPeriodSettings(materialized.state);
       const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
@@ -575,7 +571,6 @@ export function ResearchCanvasPage() {
             if (active.controller.signal.aborted || active.cancellation || invalidPreview) return;
             try {
               const targets = patchEvent.selectedIds ?? [];
-              if (targets.some(id => !blockIds.includes(id))) throw new Error("요청한 선택 범위와 수정 결과가 일치하지 않습니다.");
               staged = mergeCanvasPatch(staged ?? before, patchEvent, targets);
               if (!targets.length) setProgress(staged);
             } catch {
@@ -883,13 +878,6 @@ export function ResearchCanvasPage() {
             if (locked || execution.current) return;
             setSelection(previous => selectCanvasBlock(previous, visible.blocks.map(block => block.id), id, mode));
           }}
-          onColumnsChange={columns => edit(current => {
-            const snapshot = materializeCanvas(snapshotResearchCanvas(current));
-            const layouts = packCanvasGrid(canvasGridBlocks(snapshot), columns);
-            return { ...snapshot, state: { ...snapshot.state, $researchCanvasColumns: columns },
-              blocks: snapshot.blocks.map(block => ({ ...block, layout: layouts.get(block.id)! })),
-            };
-          })}
           onPatch={patch} onLayouts={layouts => edit(current => ({ ...snapshotResearchCanvas(current),
             blocks: current.blocks.map(block => ({ ...block, layout: layouts.get(block.id) ?? block.layout })),
           }))} onRemove={id => {

@@ -1,0 +1,53 @@
+meta {
+  name: RC-SELECT-001 References do not restrict editing or nested creation
+  type: http
+  seq: 36
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const ids = ["11111111", "22222222", "33333333", "44444444"].map(part => part + "-1111-4111-8111-111111111111");
+  const source = [
+    "root = Col([reference, other, parent])",
+    'reference = Card([Title("참고"), Text("오렌지 42")])',
+    'other = Card([Title("수정 대상"), Text("이전 내용")])',
+    'parent = Card([Title("중첩 대상"), child])',
+    'child = Card([Title("기존 자식"), Text("유지")])',
+  ].join("\n");
+  const document = {
+    id: "reference-regression", title: "참고 편집 검증", ticker: "", program: source, conversation: [],
+    blocks: ["reference", "other", "parent", "child"].map((declaration, index) => ({
+      id: ids[index], declaration, title: ["참고", "수정 대상", "중첩 대상", "기존 자식"][index], pinned: false,
+      layout: { x: 0, y: index * 4, w: 24, h: 4 }, ...(index === 3 ? { parentId: ids[2] } : {}),
+    })),
+  };
+  bru.setVar("referenceRegressionDocument", document);
+  req.setBody({ researchCanvasDraft: { mode: "stage", document, selectedIds: [ids[0]], edits: [
+    { kind: "update", patches: [{ type: "patch", selectedIds: [ids[1]], program: 'other = Card([Title("수정 대상"), Text("오렌지 42 반영")])' }] },
+    { kind: "create", placement: { targetId: ids[2], position: "inside" }, patches: [{ type: "patch", program: [
+      "root = Col([reference, other, parent, added])", 'added = Card([Title("새 자식"), Text("오렌지 42")])',
+    ].join("\n") }] },
+  ] } });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("An unselected block is updated and a new child is nested without losing references or existing children", function () {
+    const document = res.getBody().document;
+    const blocks = document.blocks;
+    const reference = blocks.find(block => block.declaration === "reference");
+    const parent = blocks.find(block => block.declaration === "parent");
+    expect(reference.title).to.equal("참고");
+    expect(document.program).to.include('reference = Card([Title("참고"), Text("오렌지 42")])');
+    expect(document.program).to.include("오렌지 42 반영");
+    expect(blocks.filter(block => block.parentId === parent.id).map(block => block.declaration)).to.deep.equal(["child", "added"]);
+    expect(document.conversation).to.deep.equal([]);
+  });
+}

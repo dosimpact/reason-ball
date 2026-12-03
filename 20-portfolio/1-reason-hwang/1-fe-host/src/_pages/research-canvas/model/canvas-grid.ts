@@ -1,16 +1,10 @@
 import type { Block } from "./research-canvas";
 
-export type CanvasGridColumns = 1 | 2;
-
 const persistedColumns = 24;
 const slotHeight = 4;
 
 type Layout = Block["layout"];
 type GridBlock = Pick<Block, "id" | "parentId" | "layout" | "pinned">;
-
-export function canvasGridColumns(state: Readonly<Record<string, unknown>> | undefined): CanvasGridColumns {
-  return state?.$researchCanvasColumns === 2 ? 2 : 1;
-}
 
 function orderBlocks(blocks: readonly GridBlock[]): GridBlock[] {
   return [...blocks].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
@@ -20,19 +14,18 @@ export function orderedCanvasGridIds(blocks: readonly GridBlock[]): string[] {
   return orderBlocks(blocks).map(block => block.id);
 }
 
-function packSiblings(siblings: readonly GridBlock[], columns: CanvasGridColumns, layouts: Map<string, Layout>) {
-  const width = persistedColumns / columns;
+function packSiblings(siblings: readonly GridBlock[], layouts: Map<string, Layout>) {
   siblings.forEach(({ id }, index) => {
     layouts.set(id, {
-      x: (index % columns) * width,
-      y: Math.floor(index / columns) * slotHeight,
-      w: width,
+      x: 0,
+      y: index * slotHeight,
+      w: persistedColumns,
       h: slotHeight,
     });
   });
 }
 
-export function packCanvasGrid(blocks: readonly GridBlock[], columns: CanvasGridColumns): Map<string, Layout> {
+export function packCanvasGrid(blocks: readonly GridBlock[]): Map<string, Layout> {
   const groups = new Map<GridBlock["parentId"], GridBlock[]>();
   for (const block of blocks) {
     const group = groups.get(block.parentId) ?? [];
@@ -40,7 +33,7 @@ export function packCanvasGrid(blocks: readonly GridBlock[], columns: CanvasGrid
     groups.set(block.parentId, group);
   }
   const layouts = new Map<string, Layout>();
-  for (const group of groups.values()) packSiblings(orderBlocks(group), columns, layouts);
+  for (const group of groups.values()) packSiblings(orderBlocks(group), layouts);
   return layouts;
 }
 
@@ -48,7 +41,6 @@ export function reorderCanvasGrid(
   blocks: readonly GridBlock[],
   id: string,
   targetIndex: number,
-  columns: CanvasGridColumns,
 ): Map<string, Layout> | undefined {
   const target = blocks.find(block => block.id === id);
   if (!target || target.pinned || !Number.isInteger(targetIndex)) return;
@@ -69,7 +61,7 @@ export function reorderCanvasGrid(
   movable.splice(next, 0, target);
   let movableIndex = 0;
   const reordered = siblings.map(block => block.pinned ? block : movable[movableIndex++]);
-  const layouts = packCanvasGrid(blocks, columns);
-  packSiblings(reordered, columns, layouts);
+  const layouts = packCanvasGrid(blocks);
+  packSiblings(reordered, layouts);
   return layouts;
 }

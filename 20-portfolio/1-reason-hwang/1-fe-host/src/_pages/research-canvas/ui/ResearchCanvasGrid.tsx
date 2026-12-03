@@ -13,7 +13,7 @@ import { createCanvasTools } from "../model/canvas-tools";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
 import { declarationsWithQueries } from "../model/canvas-query-context";
 import type { CanvasSelectionMode } from "../model/canvas-selection";
-import { canvasGridColumns, orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid, type CanvasGridColumns } from "../model/canvas-grid";
+import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "../model/canvas-grid";
 import { ResearchCanvasLayout, type CanvasLayouts } from "./ResearchCanvasLayout";
 import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
@@ -26,7 +26,6 @@ type Props = {
   selected?: string[];
   onSelect?: (id: string, mode: CanvasSelectionMode) => void;
   onPatch?: (id: string, patch: Partial<Block>, history?: boolean) => void;
-  onColumnsChange?: (columns: CanvasGridColumns) => void;
   onLayouts?: (layouts: CanvasLayouts) => void;
   onRemove?: (id: string) => void;
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
@@ -81,7 +80,7 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 }
 
 export function ResearchCanvasGrid({
-  snapshot, queryResults = noResults, busy, frozen = false, selected = [], onSelect, onPatch, onColumnsChange, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+  snapshot, queryResults = noResults, busy, frozen = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
   const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
   const projection = useMemo(() => projectCanvasPeriod(current), [current]);
@@ -106,8 +105,7 @@ export function ResearchCanvasGrid({
   const root = useRef<HTMLDivElement>(null);
   const keyboardMoveFocus = useRef<{ id: string; control: "move" } | undefined>(undefined);
   const gridBlocks = useMemo(() => canvasGridBlocks(current), [current]);
-  const columns = canvasGridColumns(current.state);
-  const layouts = useMemo(() => packCanvasGrid(gridBlocks, columns), [gridBlocks, columns]);
+  const layouts = useMemo(() => packCanvasGrid(gridBlocks), [gridBlocks]);
   const [fullscreen, setFullscreen] = useState<string>();
   const [fullscreenError, setFullscreenError] = useState("");
   useEffect(() => {
@@ -161,9 +159,8 @@ export function ResearchCanvasGrid({
     if (!event.altKey) {
       const source = gridBlocks.find(item => item.id === block.id)!;
       const ids = orderedCanvasGridIds(gridBlocks.filter(item => item.parentId === source.parentId));
-      const offset = event.key === "ArrowUp" ? -columns : event.key === "ArrowDown" ? columns
-        : event.key === "ArrowLeft" ? -1 : 1;
-      const next = reorderCanvasGrid(gridBlocks, block.id, ids.indexOf(block.id) + offset, columns);
+      const offset = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
+      const next = reorderCanvasGrid(gridBlocks, block.id, ids.indexOf(block.id) + offset);
       if (next) { keyboardMoveFocus.current = { id: block.id, control: "move" }; saveLayouts(next); }
       return;
     }
@@ -286,16 +283,10 @@ export function ResearchCanvasGrid({
   }
 
   return <div ref={root} className="research-canvas-grid">
-    {!frozen && <label className="research-canvas-template">그리드 템플릿
-      <select aria-label="그리드 템플릿" value={columns} disabled={disabled}
-        onChange={event => onColumnsChange?.(Number(event.target.value) === 2 ? 2 : 1)}>
-        <option value="1">1행 1개</option><option value="2">1행 2개</option>
-      </select>
-    </label>}
     {fullscreenError && <p role="alert">{fullscreenError}</p>}
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
-      layouts={layouts} columns={columns} disabled={disabled} onLayouts={saveLayouts}>{children}</ResearchCanvasLayout>}>
+      layouts={layouts} disabled={disabled} onLayouts={saveLayouts}>{children}</ResearchCanvasLayout>}>
       <CanvasBoundaryContext.Provider value={boundary}>
       <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}>
         <OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}

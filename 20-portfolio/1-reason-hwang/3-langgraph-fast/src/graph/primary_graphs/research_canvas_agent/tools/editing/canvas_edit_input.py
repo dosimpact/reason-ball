@@ -1,4 +1,4 @@
-"""Model-facing input schema for explicitly scoped canvas edits."""
+"""Model-facing input schema for canvas edits with explicit targets."""
 
 from typing import Annotated, Literal, Self
 

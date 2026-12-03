@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indexCanvasProgram } from "./canvas-program";
+import { canvasStatements, indexCanvasProgram } from "./canvas-program";
 import { processResearchCanvasDraft } from "./draft-validation";
 import { snapshotResearchCanvas, type ResearchCanvas } from "./research-canvas";
 
@@ -34,7 +34,7 @@ describe("Research Canvas draft layout operations", () => {
     expect(result.blocks.map(block => block.id)).toEqual([parent.id, second.id, first.id, destination.id, last.id]);
     expect(result.blocks[1].parentId).toBe(parent.id);
     expect(result.state).toEqual(document.state);
-    expect(answer).toBe("선택한 블록을 옮겼습니다.");
+    expect(answer).toBe("블록을 옮겼습니다.");
   });
 
   it("moves a selected block inside an unselected destination", () => {
@@ -55,7 +55,7 @@ describe("Research Canvas draft layout operations", () => {
     expect(result.blocks).toEqual([last]);
     expect(result.program).toContain('$label = "공용 변수"');
     expect(result.state).toEqual(document.state);
-    expect(answer).toBe("선택한 블록 3개를 삭제했습니다.");
+    expect(answer).toBe("블록 3개를 삭제했습니다.");
     expect(document.blocks).toHaveLength(5);
   });
 
@@ -72,16 +72,16 @@ describe("Research Canvas draft layout operations", () => {
     for (const move of moves) {
       const { result, answer } = commit(document, [move.blockId], { kind: "move", ...move });
       expect(snapshotResearchCanvas(result)).toEqual(snapshotResearchCanvas(document));
-      expect(answer).not.toBe("선택한 블록을 옮겼습니다.");
+      expect(answer).not.toBe("블록을 옮겼습니다.");
     }
   });
 
-  it("rejects out-of-scope sources, forged destinations, and mixed operations and patches", () => {
+  it("rejects unknown sources, forged destinations, and mixed operations and patches", () => {
     const document = draft();
-    const [parent, first] = document.blocks;
-    expect(() => commit(document, [first.id], { kind: "delete", blockIds: [parent.id] })).toThrow(/선택 범위/);
+    const [, first] = document.blocks;
+    expect(() => commit(document, [first.id], { kind: "delete", blockIds: ["missing"] })).toThrow(/블록이 없거나/);
     expect(() => commit(document, [first.id], { kind: "move", blockId: first.id, position: "after", targetId: "missing" }))
-      .toThrow(/선택 범위/);
+      .toThrow(/블록이 없거나/);
     expect(() => commit(document, [first.id], { kind: "delete", blockIds: [first.id] }, [{ type: "patch", program }]))
       .toThrow(/한 번에 하나씩/);
   });
@@ -107,6 +107,55 @@ function createBlocks(position: "before" | "after" | "inside", targetId: string)
 }
 
 describe("Research Canvas staged edits", () => {
+  it("uses selected blocks as references while editing other blocks and creating nested content", () => {
+    const document = draft();
+    const [parent, first, second, destination] = document.blocks;
+    const staged = stage(document, [first.id], [
+      { kind: "update", patches: [{ type: "patch", selectedIds: [second.id],
+        program: 'second = Disclosure("다른 근거", [Text("참고 내용을 반영")])' }] },
+      createBlocks("inside", destination.id),
+      { kind: "move", blockId: second.id, targetId: destination.id, position: "inside" },
+    ]);
+    expect(staged.blocks.find(block => block.id === second.id)).toMatchObject({ title: "다른 근거", parentId: destination.id });
+    expect(staged.blocks.filter(block => block.parentId === destination.id).map(block => block.declaration))
+      .toEqual(["addedFirst", "addedSecond", "second"]);
+    expect(staged.blocks.find(block => block.id === first.id)).toMatchObject({ id: first.id, title: first.title, parentId: parent.id });
+    expect(canvasStatements(staged.program!).get("first")).toBe(canvasStatements(document.program!).get("first"));
+    expect(staged.blocks.find(block => block.id === parent.id)).toMatchObject({ id: parent.id, title: parent.title });
+    const { result } = commit(staged, [first.id], { kind: "delete", blockIds: [second.id] });
+    expect(result.blocks.some(block => block.id === second.id)).toBe(false);
+    expect(canvasStatements(result.program!).get("first")).toBe(canvasStatements(document.program!).get("first"));
+    expect(document.program).toBe(program);
+  });
+
+  it("commits independent target patches while keeping the original selected reference in the conversation", () => {
+    const document = draft();
+    const [, first, second, , last] = document.blocks;
+    const selectedBlocks = [{ id: first.id, title: first.title }];
+    const result = processResearchCanvasDraft({
+      mode: "commit", document, selectedIds: [first.id],
+      patches: [
+        { type: "patch", selectedIds: [second.id], program: 'second = Disclosure("둘째 갱신", [Text($label)])' },
+        { type: "patch", selectedIds: [last.id], program: 'last = Card([Title("마지막 갱신"), Text($label)])' },
+      ],
+      turn: { id: "reference-edit", status: "complete", question: "참고해 다른 블록을 고쳐줘", answer: "반영했습니다.", selectedBlocks },
+    });
+    expect(result.blocks.find(block => block.id === first.id)).toEqual(first);
+    expect(result.blocks.find(block => block.id === second.id)?.title).toBe("둘째 갱신");
+    expect(result.blocks.find(block => block.id === last.id)?.title).toBe("마지막 갱신");
+    expect(result.conversation.at(-1)?.selectedBlocks).toEqual(selectedBlocks);
+    expect(result.state).toEqual(document.state);
+  });
+
+  it("requires each patch to supply all of its explicitly declared edit targets", () => {
+    const document = draft();
+    const [, first, second] = document.blocks;
+    expect(() => stage(document, [], [{ kind: "update", patches: [{ type: "patch", selectedIds: [first.id, second.id],
+      program: 'first = Disclosure("갱신", [Text($label)])' }] }])).toThrow(/대상 블록 전체/);
+    expect(() => stage(document, [], [{ kind: "delete", blockIds: [first.id, first.id] }])).toThrow(/중복/);
+    expect(document.program).toBe(program);
+  });
+
   it("applies an update, create and move in order and appends the turn only on commit", () => {
     const document = draft();
     const [parent, first, second, destination, last] = document.blocks;
@@ -148,9 +197,9 @@ describe("Research Canvas staged edits", () => {
     expect(next.blocks.find(block => block.id === second.id)?.parentId).toBe(destination.id);
   });
 
-  it("rejects a later pinned or out-of-scope edit without changing the baseline", () => {
+  it("rejects a later pinned or unknown edit without changing the baseline", () => {
     const document = draft();
-    const [parent, first, , destination] = document.blocks;
+    const [, first, , destination] = document.blocks;
     first.pinned = true;
     const baseline = structuredClone(document);
     const create = createBlocks("before", destination.id);
@@ -158,8 +207,8 @@ describe("Research Canvas staged edits", () => {
       create, { kind: "move", blockId: first.id, direction: "down" },
     ])).toThrow(/고정된 블록/);
     expect(() => stage(document, [first.id], [
-      create, { kind: "delete", blockIds: [parent.id] },
-    ])).toThrow(/선택 범위/);
+      create, { kind: "delete", blockIds: ["missing"] },
+    ])).toThrow(/블록이 없거나/);
     expect(document).toEqual(baseline);
   });
 
@@ -179,6 +228,6 @@ describe("Research Canvas staged edits", () => {
       { kind: "create", patches: [{
         type: "patch", selectedIds: [first.id], program: 'first = Disclosure("갱신", [Text($label)])',
       }] },
-    ])).toThrow(/선택 범위/);
+    ])).toThrow(/편집 대상/);
   });
 });

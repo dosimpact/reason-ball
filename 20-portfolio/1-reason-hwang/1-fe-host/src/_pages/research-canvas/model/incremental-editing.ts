@@ -46,23 +46,23 @@ function assertAppendedRoot(previous: string, next: string) {
   }
 }
 
-export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, selectedIds: string[]): Snapshot {
+export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetIds: string[]): Snapshot {
   const before = materializeCanvas(snapshot);
   const existing = canvasStatements(before.program ?? emptyProgram);
   const changes = canvasStatements(patch.program);
   if (!changes.size || changes.size !== split(tokenize(patch.program)).length) {
     throw new Error("패치에 중복되거나 잘못된 OpenUI 선언이 있습니다.");
   }
-  const selection = new Set(selectedIds);
-  const allowed = new Map(before.blocks.filter(block => block.declaration && selection.has(block.id))
+  const targets = new Set(targetIds);
+  const allowed = new Map(before.blocks.filter(block => block.declaration && targets.has(block.id))
     .map(block => [block.declaration!, block.id]));
   if (patch.selectedIds && (new Set(patch.selectedIds).size !== patch.selectedIds.length
-      || patch.selectedIds.some(id => !selection.has(id)))) {
-    throw new Error("요청한 선택 범위와 수정 결과가 일치하지 않습니다.");
+      || patch.selectedIds.some(id => !targets.has(id)))) {
+    throw new Error("패치의 편집 대상과 수정 결과가 일치하지 않습니다.");
   }
   for (const name of changes.keys()) {
-    if (selection.size ? !allowed.has(name) : existing.has(name) && name !== "root") {
-      throw new Error("이 요청의 범위를 벗어난 OpenUI 수정이 감지되었습니다.");
+    if (targets.size ? !allowed.has(name) : existing.has(name) && name !== "root") {
+      throw new Error("수정 대상으로 지정하지 않은 OpenUI 선언이 있습니다.");
     }
   }
   const root = changes.get("root");
@@ -77,8 +77,8 @@ export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, selecte
   const metadata = new Map(patch.blocks?.filter(block => changes.has(block.statement)).map(({ statement, ...block }) => [statement, block]));
   const next = indexCanvasProgram(before, program, metadata);
   assertPreviousBlocks(before, next);
-  if (selection.size && next.blocks.length !== before.blocks.length) {
-    throw new Error("선택 블록 편집 중에 블록이 추가되었습니다.");
+  if (targets.size && next.blocks.length !== before.blocks.length) {
+    throw new Error("새 블록은 별도의 추가 작업으로 만들어야 합니다.");
   }
 
   return researchCanvasSnapshot.parse({

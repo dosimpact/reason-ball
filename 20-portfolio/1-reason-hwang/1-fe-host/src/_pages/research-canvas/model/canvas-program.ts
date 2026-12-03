@@ -1,6 +1,6 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
 import { MAX_RESEARCH_CANVAS_BLOCKS, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
-import { canvasGridColumns, packCanvasGrid } from "./canvas-grid";
+import { packCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
 export type CanvasDropPosition = "before" | "after" | "inside";
@@ -419,7 +419,7 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
   const modified = nextGrid.filter(block => affectedScopes.has(block.parentId));
   const positions = packCanvasGrid(modified.map((block, index) => ({
     ...block, layout: { ...block.layout, x: 0, y: index * 4 },
-  })), canvasGridColumns(next.state));
+  })));
   return { ...next, blocks: next.blocks.map(block => {
     const layout = positions.get(block.id);
     return layout ? { ...block, layout } : block;

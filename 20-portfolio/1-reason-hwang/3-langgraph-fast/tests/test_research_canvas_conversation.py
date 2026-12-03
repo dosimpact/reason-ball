@@ -208,10 +208,10 @@ def test_context_scope_rejects_missing_or_duplicate_panel_ids():
 
 
 @pytest.mark.asyncio
-async def test_selected_edit_retries_out_of_scope_patch_and_preserves_other_declarations():
+async def test_edit_retries_patch_outside_declared_targets_and_preserves_other_declarations():
     replacement = 'right = Card([Title("고용"),Text("요약")])'
     model = ResearchCanvasModel(
-        {"edit_selected": True},
+        {"edit_selected": True, "edit_ids": ["right"]},
         [
             "root = Col([right])\n" + replacement,
             replacement,
@@ -269,7 +269,7 @@ async def test_auto_references_answer_without_an_explicit_valid_mutation(questio
 
 
 @pytest.mark.asyncio
-async def test_auto_edit_emits_only_the_requested_subset_of_references():
+async def test_auto_edit_can_target_a_block_outside_its_references():
     replacement = 'right = Card([Title("고용"),Text("요약")])'
     model = ResearchCanvasModel(
         {"edit_selected": True, "edit_ids": ["right"]}, [replacement]
@@ -280,17 +280,18 @@ async def test_auto_edit_emits_only_the_requested_subset_of_references():
         question="오른쪽 고용 블록의 설명만 한 줄로 줄여줘.",
         program=PROGRAM,
         canvas=CANVAS,
-        selectedIds=["left", "right"],
+        selectedIds=["left"],
         contextMode="auto",
     )
 
     patch = next(event for event in events if event["type"] == "patch")
     assert patch == {"type": "patch", "program": replacement, "selectedIds": ["right"]}
-    assert model.edits[0]["selected"] == ["right"]
+    assert model.edits[0]["targetDeclarations"] == ["right"]
+    assert [reference["title"] for reference in model.edits[0]["references"]] == ["금리"]
 
 
 @pytest.mark.asyncio
-async def test_auto_can_add_to_canvas_when_request_explicitly_asks_to_append():
+async def test_auto_can_add_an_unrelated_top_level_panel_with_a_reference_selected():
     model = ResearchCanvasModel(
         {
             "add_to_canvas": True,
@@ -303,7 +304,7 @@ async def test_auto_can_add_to_canvas_when_request_explicitly_asks_to_append():
 
     events = await custom(
         build_research_canvas_agent(model=model, reader=reader, validator=valid),
-        question="이 블록 옆에 금리 표를 추가해줘.",
+        question="선택한 블록은 참고용으로 두고 최상위에 별도의 정책금리 표를 추가해줘.",
         program=PROGRAM,
         canvas=CANVAS,
         selectedIds=["left"],
@@ -316,7 +317,7 @@ async def test_auto_can_add_to_canvas_when_request_explicitly_asks_to_append():
 
 
 @pytest.mark.asyncio
-async def test_auto_quote_can_authorize_an_edit_under_the_quoted_reference():
+async def test_auto_quote_can_identify_the_requested_edit_target():
     quote = {"id": "right", "text": "고용 추이"}
     replacement = 'right = Card([Title("고용"),Text("요약")])'
     model = ResearchCanvasModel(
@@ -362,7 +363,7 @@ second = Card([])"""
             {"parent"},
             {"first", "second"},
         )
-    with pytest.raises(ValueError, match="선택한 선언만"):
+    with pytest.raises(ValueError, match="지정한 대상 선언만"):
         scoped_patch(
             proper + "; second = Card([])", parts, {"parent"}, {"first", "second"}
         )

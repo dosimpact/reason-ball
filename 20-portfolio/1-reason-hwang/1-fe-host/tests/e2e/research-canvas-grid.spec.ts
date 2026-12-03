@@ -15,6 +15,7 @@ async function openGrid(page: Page, program = gridProgram, width = 1600) {
   const snapshot = indexCanvasProgram({ ticker: "NVDA", blocks: [] }, program);
   const document = {
     ...snapshot, id: "grid-draft", threadId: "grid-draft-thread", title: "그리드 검증", conversation: [],
+    state: { $researchCanvasColumns: 2 },
     blocks: snapshot.blocks.map(block => block.declaration === "first"
       ? { ...block, layout: { x: 0, y: 0, w: 10, h: 5 }, source: "공개 데이터", sourceUrl: "https://example.com/data" }
       : block),
@@ -28,12 +29,14 @@ async function openGrid(page: Page, program = gridProgram, width = 1600) {
   await expect(actions).toBeEnabled();
   return {
     region, actions, fixture,
-    savedDocument: () => fixture.drafts.get(document.threadId)?.document,
     stored: (declaration: string) => fixture.drafts.get(document.threadId)?.document.blocks.find(block => block.declaration === declaration),
   };
 }
 
-async function drag(page: Page, handle: Locator, dx: number, dy: number, cancel = false) {
+async function drag(page: Page, handle: Locator, dx: number, dy: number, {
+  cancel = false,
+  inspect,
+}: { cancel?: boolean; inspect?: (pointer: { x: number; y: number }) => Promise<void> } = {}) {
   await handle.scrollIntoViewIfNeeded();
   const point = await handle.boundingBox();
   if (!point) throw new Error("The grid handle must be visible");
@@ -42,8 +45,12 @@ async function drag(page: Page, handle: Locator, dx: number, dy: number, cancel 
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 8 });
-  if (cancel) await page.keyboard.press("Escape");
-  await page.mouse.up();
+  try {
+    await inspect?.({ x: x + dx, y: y + dy });
+    if (cancel) await page.keyboard.press("Escape");
+  } finally {
+    await page.mouse.up();
+  }
 }
 
 async function bounds(locator: Locator) {
@@ -56,15 +63,15 @@ async function bounds(locator: Locator) {
 const adjacent = (top: { y: number; height: number }, bottom: { y: number }) =>
   Math.abs(bottom.y - top.y - top.height);
 
-test("uses natural panel heights and switches every group between one and two columns", async ({ page }) => {
-  const { region, actions, savedDocument } = await openGrid(page, gridProgram, 2400);
+test("uses one column and natural heights for every group in an older two-column draft", async ({ page }) => {
+  const { region, actions } = await openGrid(page, gridProgram, 2400);
   const article = (name: string) => region.getByRole("article", { name, exact: true });
   const analysis = article("분석");
   const first = article("첫 근거");
   const second = article("둘째 근거");
   const third = article("셋째 근거");
   const notes = article("메모");
-  const template = page.getByLabel("그리드 템플릿", { exact: true });
+  await expect(page.getByLabel("그리드 템플릿", { exact: true })).toHaveCount(0);
 
   async function expectSingleColumn() {
     await expect.poll(async () => {
@@ -72,17 +79,6 @@ test("uses natural panel heights and switches every group between one and two co
       return Math.max(Math.abs(a.x - b.x), Math.abs(b.x - c.x), adjacent(a, b), adjacent(b, c));
     }).toBeLessThan(2);
     await expect.poll(async () => adjacent(await bounds(analysis), await bounds(notes))).toBeLessThan(2);
-  }
-
-  async function expectTwoColumns() {
-    await expect.poll(async () => {
-      const [a, b, c] = await Promise.all([bounds(first), bounds(second), bounds(third)]);
-      return Math.max(Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x), Math.abs(c.x - a.x), adjacent(a, c));
-    }).toBeLessThan(2);
-    await expect.poll(async () => {
-      const [a, b] = await Promise.all([bounds(analysis), bounds(notes)]);
-      return Math.max(Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x));
-    }).toBeLessThan(2);
   }
 
   await expectSingleColumn();
@@ -100,16 +96,8 @@ test("uses natural panel heights and switches every group between one and two co
   expect(endGap).toBeGreaterThanOrEqual(-1);
   expect(endGap).toBeLessThan(32);
 
-  await template.selectOption({ label: "1행 2개" });
-  await expect.poll(() => savedDocument()?.state?.$researchCanvasColumns).toBe(2);
-  await expect(actions).toBeEnabled();
-  await expectTwoColumns();
-
   await page.reload();
   await expect(actions).toBeEnabled();
-  await expectTwoColumns();
-  await template.selectOption({ label: "1행 1개" });
-  await expect.poll(() => savedDocument()?.state?.$researchCanvasColumns).toBe(1);
   await expectSingleColumn();
 });
 
@@ -129,7 +117,15 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   }
 
   await expectOrder(first, second, third);
-  await drag(page, secondHandle, 0, -(await bounds(first)).height);
+  await drag(page, secondHandle, 20, -(await bounds(first)).height, {
+    inspect: async pointer => {
+      await expect.poll(async () => {
+        const moving = await bounds(secondHandle);
+        return Math.hypot(moving.x + moving.width / 2 - pointer.x, moving.y + moving.height / 2 - pointer.y);
+      }).toBeLessThan(5);
+      expect(fixture.writes).toHaveLength(0);
+    },
+  });
   await expectOrder(second, first, third);
   await expect(actions).toBeEnabled();
   expect(fixture.writes).toHaveLength(1);
@@ -147,7 +143,7 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
 
   const beforeCancel = fixture.writes.length;
   await secondHandle.focus();
-  await drag(page, secondHandle, 0, (await bounds(second)).height, true);
+  await drag(page, secondHandle, 0, (await bounds(second)).height, { cancel: true });
   await expectOrder(second, first, third);
   expect(fixture.writes).toHaveLength(beforeCancel);
 
@@ -199,7 +195,7 @@ test("keeps keyboard focus through consecutive sibling moves and preserves indep
   expect(stored("notes")?.layout.y).toBe(0);
 });
 
-test("applies the canvas template to authored OpenUI Grid boundary groups", async ({ page }) => {
+test("keeps authored OpenUI Grid boundary groups in the same full-width column", async ({ page }) => {
   const program = [
     "root = Col([comparison])",
     "comparison = Grid([left, right], 2)",
@@ -211,11 +207,10 @@ test("applies the canvas template to authored OpenUI Grid boundary groups", asyn
   const left = grid.getByRole("article", { name: "왼쪽 패널", exact: true });
   const right = grid.getByRole("article", { name: "오른쪽 패널", exact: true });
   await expect.poll(async () => adjacent(await bounds(left), await bounds(right))).toBeLessThan(2);
-  await page.getByLabel("그리드 템플릿", { exact: true }).selectOption({ label: "1행 2개" });
   await expect.poll(async () => (await bounds(grid)).width / (await bounds(region)).width).toBeGreaterThan(0.85);
   await expect.poll(async () => {
     const [a, b] = await Promise.all([bounds(left), bounds(right)]);
-    return Math.max(Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x));
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.width - b.width));
   }).toBeLessThan(2);
 });
 
