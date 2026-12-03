@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 test("a missing SEC source leaves the FRED block visible and can recover independently", async ({ page }) => {
+  await mockCanvasDrafts(page);
+  await page.route("**/api/fastapi-langgraph/threads/*", route => route.fulfill({ json: { status: "idle" } }));
   let secAvailable = false;
   let fredRequests = 0;
   let secRequests = 0;

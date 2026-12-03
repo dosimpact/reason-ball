@@ -239,7 +239,9 @@ export function ResearchCanvasPage() {
     const id = url.searchParams.get("id");
     const thread = url.searchParams.get("thread") ?? undefined;
     const saved = thread ? local.find(item => item.threadId === thread)
-      : id ? local.find(item => item.id === id) : local[0];
+      : id ? local.find(item => item.id === id) : undefined;
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const reloaded = navigation?.type === "reload";
     const share = url.searchParams.get("share");
     const controller = new AbortController();
     if (share) {
@@ -253,7 +255,7 @@ export function ResearchCanvasPage() {
         if (shareRequest.current === controller) shareRequest.current = null;
       });
     } else {
-      void loadCanvas(saved, thread);
+      void loadCanvas(reloaded ? undefined : saved, reloaded ? undefined : thread);
     }
     setReady(true);
     return () => { controller.abort(); loadRequest.current?.abort(); execution.current?.controller.abort(); };

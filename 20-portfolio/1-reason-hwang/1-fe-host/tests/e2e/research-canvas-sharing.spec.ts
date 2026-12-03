@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { openSavedCanvas, reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 test.afterEach(async ({ page }) => {
   if (page.url() === "about:blank") return;
@@ -64,7 +64,7 @@ test("prints and reopens valid saved canvases through the document header", asyn
   await menu.getByRole("menuitemradio", { name: "Panels 100", exact: true }).click();
   await expect(page).toHaveURL(/id=cap-100&thread=/);
   await expect(blocks).toHaveCount(100);
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(blocks).toHaveCount(100);
   await saved.click();
   await menu.getByRole("menuitem", { name: "캔버스 홈으로", exact: true }).click();
@@ -104,6 +104,7 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     { title, block },
   );
   await page.goto("/research-canvas");
+  await openSavedCanvas(page, "publisher");
   await page.getByRole("button", { name: "캔버스 작업", exact: true }).click();
   await page.getByRole("menuitem", { name: "공유", exact: true }).click();
   await expect(page.getByRole("heading", { name: "캔버스 공유", exact: true })).toBeVisible();
@@ -126,6 +127,9 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     await expect(
       copy.getByText("발행 시점 실적", { exact: true }),
     ).toBeVisible();
+    await copy.reload();
+    await expect(copy).toHaveURL(url);
+    await expect(copy.getByText("발행 시점 실적", { exact: true })).toBeVisible();
     await copy.getByRole("button", { name: "내 캔버스로 가져오기" }).click();
     await copy.getByRole("button", { name: "캔버스 작업", exact: true }).click();
     await expect(copy.getByRole("menuitem", { name: "공유", exact: true })).toBeEnabled();
@@ -158,7 +162,7 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
         (await copy.request.get("/api/research-canvas/shares/" + shareId)).status(),
       )
       .toBe(404);
-    await copy.reload();
+    await reloadAndOpenSavedCanvas(copy);
     await expect(
       copy.getByText("발행 시점 실적", { exact: true }),
     ).toBeVisible();
@@ -200,6 +204,7 @@ test("published data includes current Queries and leaves a prior private ticker 
     } });
   });
   await page.goto("/research-canvas");
+  await openSavedCanvas(page, "share-queries");
   const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
   const menu = page.getByRole("menu", { name: "캔버스 작업", exact: true });
   const share = menu.getByRole("menuitem", { name: "공유", exact: true });

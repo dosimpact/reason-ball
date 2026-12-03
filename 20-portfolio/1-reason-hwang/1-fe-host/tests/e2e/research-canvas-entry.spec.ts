@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { mockCanvasDrafts, openSavedCanvas } from "./fixtures/research-canvas-drafts";
+
+const saved = {
+  id: "saved-entry", threadId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  title: "저장된 진입 캔버스", ticker: "", blocks: [], conversation: [],
+};
+
+for (const privateUrl of ["thread", "id"]) {
+  test(`opens on explicit ${privateUrl} navigation and returns home on reload`, async ({ page }) => {
+    const fixture = await mockCanvasDrafts(page, { initial: saved });
+    await page.addInitScript(canvas => {
+      if (!localStorage.getItem("research-canvas-v1")) {
+        localStorage.setItem("research-canvas-v1", JSON.stringify([canvas]));
+      }
+    }, saved);
+
+    const home = page.getByRole("heading", { name: "분석을 한 캔버스에서.", exact: true });
+    const picker = page.getByRole("combobox", { name: "저장된 캔버스", exact: true });
+    const workspace = page.getByRole("region", { name: "분석 캔버스", exact: true });
+    const heading = workspace.getByRole("heading", { name: saved.title, exact: true });
+    const entry = `/research-canvas?${privateUrl}=${privateUrl === "thread" ? saved.threadId : saved.id}`;
+
+    await page.goto("/research-canvas");
+    await expect(home).toBeVisible();
+    await expect(picker).toBeVisible();
+    await expect(workspace).toHaveCount(0);
+    expect(fixture.reads).toEqual([]);
+
+    await page.goto(entry);
+    await expect(heading).toBeVisible();
+    expect(fixture.reads).toEqual([saved.threadId]);
+
+    // Opening a private canvas normalizes its URL. Reload the original URL form.
+    await page.evaluate(url => history.replaceState(null, "", url), entry);
+    await page.reload();
+    await expect(page).toHaveURL(/\/research-canvas$/);
+    await expect(home).toBeVisible();
+    await expect(picker.getByRole("option", { name: saved.title, exact: true })).toHaveCount(1);
+    await expect(workspace).toHaveCount(0);
+    expect(fixture.reads).toEqual([saved.threadId]);
+
+    await openSavedCanvas(page, saved.id);
+    await expect(heading).toBeVisible();
+    expect(fixture.reads).toEqual([saved.threadId, saved.threadId]);
+    expect(fixture.writes).toEqual([]);
+  });
+}

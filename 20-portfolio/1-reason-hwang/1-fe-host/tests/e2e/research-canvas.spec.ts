@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
+import { reloadAndOpenSavedCanvas, mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 import type { CanvasPatch } from "../../src/_pages/research-canvas/api/research-canvas";
 
 const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -56,7 +56,7 @@ test("restores legacy inline chat fields and saves edits with the canonical name
   expect(saved).not.toHaveProperty("answerProgram");
   expect(saved).not.toHaveProperty("answerState");
 
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(slider).toHaveAttribute("aria-valuenow", "20");
   await inline.getByRole("button", { name: "캔버스에 추가", exact: true }).click();
   await expect(page.getByRole("region", { name: "분석 캔버스" }).getByRole("slider", { name: "인라인 기간" })).toBeVisible();
@@ -178,7 +178,7 @@ test("opening restored run activity shows reasoning summaries without a second t
   expect(fixture.drafts.get(threadId)?.document.conversation[0]?.activities).toContainEqual({
     type: "reasoning_summary", id: "reasoning-1", summary: reasoningSummary,
   });
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   const toggle = chat.getByRole("button", { name: "실행 활동", exact: true });
   await expect(chat.getByText(reasoningSummary, { exact: true })).toBeHidden();
   await toggle.press("Enter");
@@ -443,7 +443,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(divider).toHaveCount(0);
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(log.getByText(followUpAnswer)).toBeVisible();
   const narrowCanvas = await canvas.boundingBox();
   const narrowChat = await chat.boundingBox();
@@ -464,7 +464,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   await expect(canvas.getByText("상대강도지수 기준 설명", { exact: true })).toBeVisible();
   await expect(canvas.getByText("완료 봉 기준", { exact: true })).toHaveCount(0);
   await expect(inline).toBeVisible();
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(canvas.getByText("상대강도지수 기준 설명", { exact: true })).toBeVisible();
   await expect(chat.getByRole("region", { name: "참고 자료", exact: true })).toBeVisible();
 });

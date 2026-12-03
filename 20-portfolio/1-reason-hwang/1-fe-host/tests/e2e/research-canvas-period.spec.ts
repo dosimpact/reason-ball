@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import type { Snapshot } from "../../src/_pages/research-canvas/model/research-canvas";
-import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const program = [
   "root = Col([price, rsi, volume, independent])",
@@ -95,7 +95,7 @@ test("shared period, comparable observations, and connector evidence survive reo
   await expect.poll(() => drafts.get(threadId)?.document.state?.$peer_period).toBe(21);
   expect(drafts.get(threadId)?.document.program).toBe(program);
 
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(period).toHaveValue("1y");
   await expect(compare).toBeChecked();
   await expect(comparison.getByRole("table")).toBeVisible();

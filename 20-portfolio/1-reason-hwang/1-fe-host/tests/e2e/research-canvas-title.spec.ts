@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 test("renames a saved Research Canvas without changing other draft fields", async ({ page }) => {
   // Given a saved draft with an existing title and ticker.
@@ -49,7 +49,7 @@ test("renames a saved Research Canvas without changing other draft fields", asyn
   const menu = page.getByRole("menu", { name: "저장된 캔버스" });
   await saved.click();
   await expect(menu.getByRole("menuitemradio", { name: renamed, exact: true })).toBeChecked();
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(renamedHeading).toBeVisible();
   await expect(page.getByRole("button", { name: "연결 종목 AAPL", exact: true })).toBeEnabled();
   expect(fixture.writes).toEqual([{ expectedRevision: 1, changes: { title: renamed } }]);

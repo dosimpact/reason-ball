@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
@@ -84,7 +84,7 @@ test("saves all binding changes from one canvas action through reload", async ({
   await expect.poll(() => drafts.get(threadId)?.document.state).toMatchObject({ $draftValue: 100, $bookValue: 100, $years: 3 });
   expect(drafts.get(threadId)?.revision).toBe(editedRevision + 1);
   await expect(draftValue).toHaveValue("100");
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(draftValue).toHaveValue("100");
   await expect(appliedValue).toHaveText("적용값 100");
   await expect(years).toHaveText("유지 기간 3");

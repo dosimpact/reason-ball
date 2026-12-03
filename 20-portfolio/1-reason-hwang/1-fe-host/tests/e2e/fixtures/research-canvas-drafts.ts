@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { processResearchCanvasDraft } from "../../../src/_pages/research-canvas/model/draft-validation";
 import type { CanvasPatch } from "../../../src/_pages/research-canvas/api/research-canvas";
 import type { ResearchCanvas } from "../../../src/_pages/research-canvas/model/research-canvas";
@@ -14,12 +14,25 @@ export type DraftRunInput = {
 type Turn = ResearchCanvas["conversation"][number];
 type Stored = { document: ResearchCanvas; revision: number };
 
+export async function openSavedCanvas(page: Page, id: string) {
+  const picker = page.getByRole("combobox", { name: "저장된 캔버스" });
+  await picker.selectOption(id);
+}
+
+export async function reloadAndOpenSavedCanvas(page: Page) {
+  const id = new URL(page.url()).searchParams.get("id");
+  expect(id).toBeTruthy();
+  await page.reload();
+  await openSavedCanvas(page, id!);
+}
+
 export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(), initial }: {
   firstThreadId?: string;
   initial?: ResearchCanvas;
 } = {}) {
   const drafts = new Map<string, Stored>();
   if (initial?.threadId) drafts.set(initial.threadId, { document: initial, revision: 1 });
+  const reads: string[] = [];
   const writes: { expectedRevision: number; changes: Partial<ResearchCanvas> }[] = [];
   let threadCreations = 0;
 
@@ -32,6 +45,7 @@ export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(
     const threadId = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const previous = drafts.get(threadId);
     if (route.request().method() === "GET") {
+      reads.push(threadId);
       return previous ? route.fulfill({ json: previous })
         : route.fulfill({ status: 404, json: { detail: "Research Canvas draft not found" } });
     }
@@ -69,5 +83,5 @@ export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(
     drafts.set(threadId, { document, revision: draft.revision + 1 });
   }
 
-  return { drafts, writes, commit, threadCreations: () => threadCreations };
+  return { drafts, reads, writes, commit, threadCreations: () => threadCreations };
 }

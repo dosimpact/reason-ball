@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 
 const gridProgram = [
@@ -96,7 +96,7 @@ test("uses one column and natural heights for every group in an older two-column
   expect(endGap).toBeGreaterThanOrEqual(-1);
   expect(endGap).toBeLessThan(32);
 
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(actions).toBeEnabled();
   await expectSingleColumn();
 });
@@ -163,7 +163,7 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   await expect(actions).toBeEnabled();
   expect(fixture.writes).toHaveLength(beforePinDrag + 1);
 
-  await page.reload();
+  await reloadAndOpenSavedCanvas(page);
   await expect(actions).toBeEnabled();
   await expectOrder(third, first, second);
   await expect(firstHandle).toBeDisabled();
