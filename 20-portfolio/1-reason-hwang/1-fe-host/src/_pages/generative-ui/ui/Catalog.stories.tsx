@@ -148,3 +148,21 @@ export const SignedStackedChart: Story = {
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
   },
 };
+
+export const RichTextDocument: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#components-richtexteditor");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: "RichTextEditor" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /^RichTextEditor\s+\d+$/ })).toHaveAttribute("href", "#components-richtexteditor");
+    const report = await canvas.findByRole("textbox", { name: "보고서 본문" });
+    await expect(within(report).getByRole("heading", { level: 3 })).toHaveTextContent("실적 요약");
+    const empty = await canvas.findByRole("textbox", { name: "새 문서" });
+    await expect(empty).toHaveAttribute("contenteditable", "true");
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+  },
+};

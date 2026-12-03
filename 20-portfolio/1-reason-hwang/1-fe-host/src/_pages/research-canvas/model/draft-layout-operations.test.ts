@@ -231,3 +231,39 @@ describe("Research Canvas staged edits", () => {
     ])).toThrow(/편집 대상/);
   });
 });
+
+describe("Research Canvas rich-text patches", () => {
+  const document = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "변경" }] }] };
+  const editor = 'memo = RichTextEditor($memo, "메모")';
+  const patch = { type: "patch", program: editor, state: { $memo: document } };
+
+  function stageRichText(sibling: string, state: Record<string, unknown> = patch.state) {
+    const snapshot = indexCanvasProgram({ ticker: "", blocks: [], state: { $keep: "저장값" } }, [
+      "root = Col([memo, sibling])",
+      '$memo = {type: "doc", content: [{type: "paragraph"}]}',
+      '$keep = "초기값"',
+      editor,
+      sibling,
+    ].join("\n"));
+    const selectedIds = [snapshot.blocks[0].id];
+    return processResearchCanvasDraft({
+      mode: "stage",
+      document: { ...snapshot, id: "draft", title: "분석", conversation: [] },
+      selectedIds,
+      edits: [{ kind: "update", patches: [{ ...patch, selectedIds, state }] }],
+    });
+  }
+
+  it("accepts a state-only edit to the dedicated binding and preserves unrelated state", () => {
+    const result = stageRichText('sibling = Card([Text($keep)])');
+    expect(result.state).toEqual({ $keep: "저장값", $memo: document });
+  });
+
+  it("rejects a document change when a different block also reads the binding", () => {
+    expect(() => stageRichText('sibling = RichTextEditor($memo, "같은 데이터")')).toThrow("전용으로 연결");
+  });
+
+  it("rejects changes targeting unrelated bindings", () => {
+    expect(() => stageRichText('sibling = Card([Text($keep)])', { $keep: document })).toThrow("전용으로 연결");
+  });
+});

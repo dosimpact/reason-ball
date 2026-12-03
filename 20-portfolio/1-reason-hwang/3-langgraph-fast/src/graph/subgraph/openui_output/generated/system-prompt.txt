@@ -59,6 +59,7 @@ IconButton(icon: string, action?: ActionExpression, label?: string, variant?: "d
 Pressable(children: Node[], action?: ActionExpression, selected?: boolean, padding?: number, background?: Color, radius?: Radius) — Makes any content clickable, such as a tile or a swatch.
 Input(value: $binding<string | number>, label?: string, type?: "text" | "number", placeholder?: string) — Text or number field; a number field stores numbers.
 TextArea(value: $binding<string>, label?: string, placeholder?: string, rows?: number)
+RichTextEditor(value: $binding<RichTextDocument>, label?: string) — Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: "bold"}].
 Select(value: $binding<string>, options: (string | {value: string, label: string})[], label?: string, placeholder?: string) — shadcn Base UI popup select. Options may be strings or value/label pairs; the bound value is always the option value.
 SegmentedControl(value: $binding<string>, options: (string | {value: string, label: string})[], block?: boolean) — 2 to 4 short choices in a row.
 Slider(value: $binding<number>, min: number, max: number, step?: number, label?: string, unit?: string, marks?: {value: number, label: string}[]) — Shows label and value; unit like "%" or "$" formats the value.
@@ -68,6 +69,7 @@ DatePicker(value: $binding<string>, label?: string, min?: string, max?: string) 
 Timer(seconds: $binding<number>, label?: string) — Countdown with start, pause and reset. It counts the bound seconds down to 0, so other statements can react, e.g. $left == 0.
 Form(children: Node[]) — Groups fields; their values go with any @ToAssistant inside.
 - An input's first argument is its value, usually a $variable that other statements read.
+- Use RichTextEditor for directly editable documents. Declare a dedicated $binding with a native object, for example $report = {type: "doc", content: [{type: "heading", attrs: {level: 3}, content: [{type: "text", text: "Summary"}]}, {type: "paragraph", content: [{type: "text", text: "Key result", marks: [{type: "bold"}]}]}]}; then report = RichTextEditor($report, "Report"). For narrative blocks in the Research Canvas use RichTextEditor so the user can edit the document. Use Markdown for static or chat prose.
 - Every input either changes something shown on the page, or sits in a Form whose submit Button sends a short first-person @ToAssistant ("Help me choose a bike"); the form values go with it. No dead inputs.
 
 ### Media and data

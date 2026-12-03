@@ -1,6 +1,7 @@
 """Render the verified filing chart separately from model-written interpretation."""
 
 import re
+from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 from typing import Annotated
@@ -153,17 +154,26 @@ def _comparison(
     return dates, series
 
 
+@dataclass(frozen=True)
+class FilingPanel:
+    title: str
+    body: str
+    is_narrative: bool = False
+
+
 def filing_report_blocks(
     payload: dict, brief: FilingBrief | None, question: str
-) -> list[tuple[str, str]]:
+) -> list[FilingPanel]:
     filing = payload["filing"]
     title = brief.title if brief else f"{filing['issuer']} {filing['form']} 실적"
     period = f"{filing['form']} · 결산일 {filing['reportDate']} · 제출일 {filing['filingDate']}"
-    summary = [f"Caption({literal(period)})"]
-    if brief:
-        summary.append(f"Markdown({literal(brief.lead)})")
-    blocks = [(title, ",".join(summary))]
     dates, series = _comparison(payload, question)
+    notes = payload.get("limitations", []) if not series else []
+    if brief:
+        blocks = [FilingPanel(title, "\n\n".join([period, brief.lead, *notes]), is_narrative=True)]
+    else:
+        captions = ",".join(f"Caption({literal(note)})" for note in [period, *notes])
+        blocks = [FilingPanel(title, captions)]
     if series:
         chart_title = (
             "과거 같은 기간과 실적 비교" if len(dates) > 1 else "공시 기간 실적"
@@ -181,27 +191,19 @@ def filing_report_blocks(
             if percent_labels:
                 chart += "," + literal({"series": percent_labels, "format": "percent"})
         chart = f"Caption({literal(caption)}),{chart})"
-        blocks.append((chart_title, chart))
+        blocks.append(FilingPanel(chart_title, chart))
         if _TABLE_REQUEST.search(question):
             cells = [
                 [label, *(round(value, 2) if value is not None else None for value in values)]
                 for label, _, values in series
             ]
             blocks.append(
-                ("비교 수치", f"Table({literal(['지표', *dates])},{literal(cells)})")
+                FilingPanel("비교 수치", f"Table({literal(['지표', *dates])},{literal(cells)})")
             )
-    elif payload.get("limitations"):
-        summary.extend(f"Caption({literal(note)})" for note in payload["limitations"])
-        blocks[0] = (title, ",".join(summary))
     if brief:
-        blocks.extend(
-            (finding.title, f"Markdown({literal(finding.body)})")
-            for finding in brief.findings
-        )
+        blocks.extend(FilingPanel(finding.title, finding.body, is_narrative=True) for finding in brief.findings)
         if brief.judgment:
-            blocks.append(
-                ("판단과 다음 확인 지표", f"Markdown({literal(brief.judgment)})")
-            )
+            blocks.append(FilingPanel("판단과 다음 확인 지표", brief.judgment, is_narrative=True))
     source = f"[SEC EDGAR {filing['form']} 원문]({filing['sourceUrl']})"
-    blocks.append(("공시 출처", f"Markdown({literal(source)})"))
+    blocks.append(FilingPanel("공시 출처", f"Markdown({literal(source)})"))
     return blocks

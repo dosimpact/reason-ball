@@ -25,6 +25,7 @@ type Props = {
   queryResults?: Record<string, unknown>;
   busy?: boolean;
   frozen?: boolean;
+  savingState?: boolean;
   selected?: string[];
   onSelect?: (id: string, mode: CanvasSelectionMode) => void;
   onPatch?: (id: string, patch: Partial<Block>, history?: boolean) => void;
@@ -42,7 +43,7 @@ type Drop = { id?: string; position: CanvasDropPosition };
 const noResults: Record<string, unknown> = {};
 
 function isBlockContent(target: EventTarget) {
-  return target instanceof Element && !target.closest("input, select, button, a, summary, textarea, [contenteditable]");
+  return target instanceof Element && !target.closest("input, select, button, a, summary, textarea, [contenteditable], .iui-rich-text");
 }
 
 function CanvasQueryStatus({ report }: { report: (ready: boolean) => void }) {
@@ -82,7 +83,7 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 }
 
 export function ResearchCanvasGrid({
-  snapshot, queryResults = noResults, busy, frozen = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+  snapshot, queryResults = noResults, busy, frozen = false, savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
   const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
   const projection = useMemo(() => projectCanvasPeriod(current), [current]);
@@ -104,6 +105,7 @@ export function ResearchCanvasGrid({
 
   const [quote, setQuote] = useState<{ id: string; text: string } | null>(null);
   const disabled = !!busy || frozen;
+  const inputsLocked = frozen || (!!busy && !savingState);
   const root = useRef<HTMLDivElement>(null);
   const keyboardMoveFocus = useRef<{ id: string; control: "move" } | undefined>(undefined);
   const gridBlocks = useMemo(() => canvasGridBlocks(current), [current]);
@@ -245,7 +247,7 @@ export function ResearchCanvasGrid({
       </div>}
       <div className="research-canvas-block-content" onMouseUp={event => {
         event.stopPropagation();
-        if (disabled || event.shiftKey || event.ctrlKey || event.metaKey) return;
+        if (disabled || event.shiftKey || event.ctrlKey || event.metaKey || (event.target instanceof Element && event.target.closest(".iui-rich-text"))) return;
         const selection = window.getSelection();
         if (selection?.anchorNode && selection.focusNode && event.currentTarget.contains(selection.anchorNode) && event.currentTarget.contains(selection.focusNode)) {
           const text = selection.toString().trim().slice(0, 2000);
@@ -282,9 +284,9 @@ export function ResearchCanvasGrid({
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
       layouts={layouts} disabled={disabled} drag={drag}>{children}</ResearchCanvasLayout>}>
       <CanvasBoundaryContext.Provider value={boundary}>
-      <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}>
-        <OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}
-          onStateUpdate={state => { if (!disabled) onStateUpdate?.(state); }} />
+      <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={inputsLocked} inert={(busy && !savingState) || undefined}>
+        <OutputView program={program} tools={tools} readOnly={inputsLocked} initialState={initialState}
+          onStateUpdate={state => { if (!inputsLocked) onStateUpdate?.(state); }} />
       </fieldset>
     </CanvasBoundaryContext.Provider></CanvasGridContext.Provider>}
     {drag.sourceId && <div className="research-canvas-root-drop" data-canvas-root-drop

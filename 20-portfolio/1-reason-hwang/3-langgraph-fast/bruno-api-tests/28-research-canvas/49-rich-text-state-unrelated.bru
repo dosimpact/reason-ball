@@ -1,0 +1,48 @@
+meta {
+  name: RC-RICH-TEXT-001 rich-text-state-unrelated
+  type: http
+  seq: 49
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const editor = 'memo = RichTextEditor($memo, "Memo")';
+  const program = [
+    "root = Col([memo, other])",
+    '$memo = {type:"doc",content:[{type:"paragraph"}]}',
+    '$keep = "Initial value"',
+    editor,
+    "other = Card([Text($keep)])",
+  ].join("\n");
+  const document = {
+    id: "rich-text-fixture", title: "Memo", ticker: "", program, conversation: [],
+    state: { $keep: "Keep this value" },
+    blocks: ["memo", "other"].map((declaration, index) => ({
+      id: declaration, declaration, title: declaration, pinned: false,
+      layout: { x: 0, y: index * 4, w: 24, h: 4 },
+    })),
+  };
+  const patch = {
+    type: "patch", selectedIds: ["memo"], program: editor,
+    state: { $keep: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Updated text" }] }] } },
+  };
+  req.setBody({ researchCanvasDraft: { mode: "stage", document, selectedIds: ["memo"], edits: [
+    { kind: "update", patches: [patch] },
+  ] } });
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("The document patch cannot replace another block's state", function () {
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("전용으로 연결");
+    expect(body).not.to.have.property("document");
+  });
+}

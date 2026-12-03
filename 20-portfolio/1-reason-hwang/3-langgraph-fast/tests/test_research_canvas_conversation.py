@@ -407,7 +407,9 @@ async def test_overview_updates_complete_root_and_links_verified_sec_evidence(ti
         assert merged == candidate
         assert set(changed) <= set(reachable_statements(merged, "root"))
     assert "profile" in merged["root"]
-    assert profile in merged["profile"] and "https://www.sec.gov/" in merged["profile"]
+    assert merged["profile"].startswith("profile = RichTextEditor($profile_document")
+    assert profile in merged["$profile_document"]
+    assert "[사업 설명 원문](https://www.sec.gov/" in merged["sources"]
     assert 'Chart("bar",annualChartRows' in merged["trend"]
     assert "sec.annualFinancials" in merged["annual"]
     assert "sec.annualSegments" in merged["segmentRows"]
@@ -820,7 +822,7 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
     assert 'Disclosure("관측값 표"' in trend
     assert 'Disclosure("관측값 표"' not in unemployment
     assert "4.75" not in trend
-    assert 'researchSummary = Card([Title("근거 및 해석")' in synthesis
+    assert 'researchSummary = RichTextEditor(' in synthesis
     evidence = model.answers[0]["panels"]
     assert evidence[0]["observationSample"]["recentRows"][-1]["value"] == 4.75
     assert evidence[0]["observationSample"]["unit"] == "Percent"
@@ -918,7 +920,7 @@ async def test_global_liquidity_synthesis_uses_observation_panels_as_well_as_liv
         question="글로벌 유동성 대시보드 만들어줘",
     )
     synthesis, = [event["program"] for event in events if event["type"] == "patch"
-                  and 'researchSummary = Card([Title("근거 및 해석")' in event["program"]]
+                  and 'researchSummary = RichTextEditor(' in event["program"]]
     assert "유로시스템 93.082와 일본은행 83.886" in synthesis
     assert "관측값이 없습니다" not in synthesis
 
@@ -1189,3 +1191,31 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
         assert commits[0]["id"] == "next"
         assert commits[0]["status"] == "complete"
         assert commits[0]["selectedBlocks"] == [{"id": "saved", "title": "Saved panel"}]
+
+@pytest.mark.asyncio
+async def test_prose_panel_uses_one_heading_and_preserves_body_formatting():
+    model = ResearchCanvasModel({
+        "panels": [{"title": "회의 메모", "type": "prose", "visualization": "다음 점검을 정리해 줘."}],
+    })
+
+    async def narrative(_messages):
+        return AIMessage(content="## 회의 메모\n\n**확인 기준**을 정리합니다.\n- [SEC](https://www.sec.gov/example)")
+
+    model.ainvoke = narrative
+    events = await custom(
+        build_research_canvas_agent(model=model, validator=valid),
+        question="회의 메모를 캔버스에 정리해 줘.",
+    )
+    patch, = [event for event in events if event["type"] == "patch"]
+    parts = statements(patch["program"])
+    name = patch["blocks"][0]["statement"]
+    assert parts[name] == f'{name} = RichTextEditor(${name}_document,"회의 메모")'
+    document = json.loads(parts[f"${name}_document"].split("=", 1)[1])
+    assert document["content"] == [
+        {"type": "heading", "attrs": {"level": 3}, "content": [{"type": "text", "text": "회의 메모"}]},
+        {"type": "paragraph", "content": [
+            {"type": "text", "text": "확인 기준", "marks": [{"type": "bold"}]},
+            {"type": "text", "text": "을 정리합니다."},
+        ]},
+        {"type": "paragraph", "content": [{"type": "text", "text": "• SEC (https://www.sec.gov/example)"}]},
+    ]

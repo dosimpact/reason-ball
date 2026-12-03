@@ -109,7 +109,8 @@ function applyStagedEdit(snapshot: Snapshot, edit: z.infer<typeof draftEdit>): S
   const next = applyCanvasPatches(snapshot, edit.patches);
   if (edit.kind === "update") {
     const previous = researchCanvasSnapshot.parse(snapshot);
-    if (next.program === previous.program && JSON.stringify(next.blocks) === JSON.stringify(previous.blocks)) {
+    if (next.program === previous.program && JSON.stringify(next.blocks) === JSON.stringify(previous.blocks)
+        && JSON.stringify(next.state) === JSON.stringify(previous.state)) {
       throw new Error("편집 대상 블록에 변경 사항이 없습니다.");
     }
     return next;

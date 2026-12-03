@@ -2,7 +2,7 @@ import { createParser, mergeStatements, parseExpression, split, tokenize, walkAS
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import type { CanvasPatch } from "../api/research-canvas";
 import {
-  appendCanvasReferences, canvasStatements, extractBlockProgram, indexCanvasProgram,
+  appendCanvasReferences, canvasStatements, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
   materializeCanvas, rewriteCanvasReferences, validateCanvasObjectKeys,
 } from "./canvas-program";
 import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
@@ -45,6 +45,28 @@ function assertAppendedRoot(previous: string, next: string) {
       || JSON.stringify(props) !== JSON.stringify(updatedProps)) {
     throw new Error("새 블록을 추가할 때 기존 캔버스 구성을 유지해야 합니다.");
   }
+}
+
+function countBindingReferences(program: Map<string, string>, binding: string) {
+  let count = 0;
+  for (const expression of program.values()) {
+    walkAST(parseExpression(tokenize(expression)), node => {
+      if (node.k === "StateRef" && node.n === binding) count++;
+    });
+  }
+  return count;
+}
+
+function mergeEditorState(before: Snapshot, patch: CanvasPatch, targets: Map<string, string>, existing: Map<string, string>, merged: Map<string, string>) {
+  if (!patch.state || !Object.keys(patch.state).length) return {};
+  for (const binding of Object.keys(patch.state)) {
+    const owner = [...targets.keys()].find(name => richTextEditorBinding(existing.get(name) ?? "") === binding);
+    if (!owner || richTextEditorBinding(merged.get(owner) ?? "") !== binding || !existing.has(binding)
+        || countBindingReferences(existing, binding) !== 1 || countBindingReferences(merged, binding) !== 1) {
+      throw new Error("편집 대상에 전용으로 연결된 문서 상태만 수정할 수 있습니다.");
+    }
+  }
+  return { state: { ...before.state, ...patch.state } };
 }
 
 export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetIds: string[]): Snapshot {
@@ -95,6 +117,7 @@ export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetI
 
   return researchCanvasSnapshot.parse({
     ...next,
+    ...mergeEditorState(before, patch, allowed, existing, merged),
     ticker: before.ticker || (typeof parsed.stateDeclarations.$ticker === "string" ? parsed.stateDeclarations.$ticker : ""),
   });
 }

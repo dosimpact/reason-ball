@@ -484,3 +484,76 @@ async def test_full_program_length_limit_stops_update_after_one_model_attempt(mo
     assert document == before
     assert result["canvasDocument"]["program"] == before["program"]
     assert result["canvasDocument"]["blocks"] == before["blocks"]
+
+@pytest.mark.asyncio
+async def test_rich_text_edit_uses_saved_document_and_stages_only_the_target_binding(monkeypatch):
+    from graph.primary_graphs.research_canvas_agent.node.openui.rich_text import (
+        RichTextEdit,
+        rich_text_block,
+        rich_text_document,
+    )
+
+    note_binding, note = rich_text_block("notes", "비교 메모", "생성된 문장")
+    annual_binding, annual = rich_text_block("annual", "연간 근거", "다른 블록")
+    note_declaration = f"notes = {note}"
+    saved = rich_text_document("사용자가 추가한 확인 기준과 반복되는 긴 설명")
+    revised = rich_text_document("사용자가 추가한 확인 기준")
+    other = rich_text_document("유지할 사용자 메모")
+    document = {
+        **_document(),
+        "program": "\n".join([
+            "root = Col([annual, notes])", annual_binding, note_binding,
+            f"annual = {annual}", note_declaration,
+        ]),
+        "state": {"$notes_document": saved, "$annual_document": other},
+    }
+    attempts = []
+
+    class Model:
+        def with_structured_output(self, schema, **_kwargs):
+            assert schema is RichTextEdit
+
+            async def invoke(messages):
+                context = json.loads(messages[-1].content)
+                attempts.append(context)
+                if len(attempts) == 1:
+                    assert context["richTextState"] == {"$notes_document": saved}
+                    assert context["editableRichTextBindings"] == ["$notes_document"]
+                    return {"program": note_declaration, "richTextChanges": [{
+                        "binding": "$annual_document", "document": revised,
+                    }]}
+                assert "대상 편집기" in context["error"]
+                return {"program": note_declaration, "richTextChanges": [{
+                    "binding": "$notes_document", "document": revised,
+                }]}
+
+            return SimpleNamespace(ainvoke=invoke)
+
+    async def stage(source, edits, selected_ids):
+        assert selected_ids == ["notes"]
+        assert edits == [{"kind": "update", "patches": [{
+            "type": "patch", "program": note_declaration, "selectedIds": ["notes"],
+            "state": {"$notes_document": revised},
+        }]}]
+        return {**source, "state": {**source["state"], **edits[0]["patches"][0]["state"]}}
+
+    async def orchestrate(*_args, stage_canvas_edit, **_kwargs):
+        result = await stage_canvas_edit([{
+            "kind": "update", "blockIds": ["notes"], "instruction": "반복되는 설명을 줄여줘.",
+        }], {})
+        assert result["status"] == "staged"
+        return ResearchResult("비교 메모를 줄였습니다.", {})
+
+    async def check(program):
+        assert program == document["program"]
+        return []
+
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    graph, config, payload, commits = await _connected_graph(
+        monkeypatch, orchestrate, document, model=Model(), validator=check,
+    )
+    await graph.ainvoke({**payload, "question": "비교 메모를 줄여줘."}, config)
+    assert len(attempts) == 2
+    assert commits[0]["program"] == document["program"]
+    assert commits[0]["state"] == {"$notes_document": revised, "$annual_document": other}
+    assert (await graph.aget_state(config)).values["canvasRevision"] == 2

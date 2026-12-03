@@ -109,6 +109,10 @@
       "signature": "TextArea(value: $binding<string>, label?: string, placeholder?: string, rows?: number)",
       "description": ""
     },
+    "RichTextEditor": {
+      "signature": "RichTextEditor(value: $binding<RichTextDocument>, label?: string)",
+      "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}]."
+    },
     "Select": {
       "signature": "Select(value: $binding<string>, options: (string | {value: string, label: string})[], label?: string, placeholder?: string)",
       "description": "shadcn Base UI popup select. Options may be strings or value/label pairs; the bound value is always the option value."
@@ -322,6 +326,7 @@
         "Pressable",
         "Input",
         "TextArea",
+        "RichTextEditor",
         "Select",
         "SegmentedControl",
         "Slider",
@@ -333,6 +338,7 @@
       ],
       "notes": [
         "- An input's first argument is its value, usually a $variable that other statements read.",
+        "- Use RichTextEditor for directly editable documents. Declare a dedicated $binding with a native object, for example $report = {type: \"doc\", content: [{type: \"heading\", attrs: {level: 3}, content: [{type: \"text\", text: \"Summary\"}]}, {type: \"paragraph\", content: [{type: \"text\", text: \"Key result\", marks: [{type: \"bold\"}]}]}]}; then report = RichTextEditor($report, \"Report\"). For narrative blocks in the Research Canvas use RichTextEditor so the user can edit the document. Use Markdown for static or chat prose.",
         "- Every input either changes something shown on the page, or sits in a Form whose submit Button sends a short first-person @ToAssistant (\"Help me choose a bike\"); the form values go with it. No dead inputs."
       ]
     },
@@ -738,6 +744,9 @@
       "TextArea": {
         "$ref": "#/$defs/TextArea"
       },
+      "RichTextEditor": {
+        "$ref": "#/$defs/RichTextEditor"
+      },
       "Select": {
         "$ref": "#/$defs/Select"
       },
@@ -893,6 +902,7 @@
       "Pressable",
       "Input",
       "TextArea",
+      "RichTextEditor",
       "Select",
       "SegmentedControl",
       "Slider",
@@ -1767,6 +1777,153 @@
           "value"
         ],
         "additionalProperties": false
+      },
+      "RichTextEditor": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "doc"
+              },
+              "content": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "heading"
+                        },
+                        "attrs": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "number",
+                              "const": 3
+                            }
+                          },
+                          "required": [
+                            "level"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "text"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "bold"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "attrs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "paragraph"
+                        },
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "text"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "bold"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}]."
       },
       "Select": {
         "type": "object",

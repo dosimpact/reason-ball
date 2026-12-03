@@ -9,7 +9,7 @@ const boundaryComponents = new Set([
   "CanvasItem", "Card", "Col", "Row", "Box", "Grid", "Form", "QueryPanel", "Disclosure",
   "Chart", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialSeriesChart",
   "ResearchCanvasRsi", "Table", "ResearchCanvasData", "DeskData", "RadarChart", "WaterfallChart",
-  "SankeyDiagram", "Heatmap", "Treemap", "Map", "Carousel", "HtmlView",
+  "SankeyDiagram", "Heatmap", "Treemap", "Map", "Carousel", "HtmlView", "RichTextEditor",
 ]);
 
 const componentTitles: Record<string, string> = {
@@ -17,7 +17,7 @@ const componentTitles: Record<string, string> = {
   FinancialChart: "가격 차트", FinancialChartPlot: "가격 차트", ResearchCanvasRsi: "RSI",
   FinancialSeriesChart: "시계열 차트", Disclosure: "안내", Table: "표", ResearchCanvasData: "데이터",
   Chart: "차트", QueryPanel: "조회 패널", RadarChart: "레이더 차트", WaterfallChart: "워터폴 차트",
-  SankeyDiagram: "흐름도", Heatmap: "히트맵", Treemap: "트리맵",
+  SankeyDiagram: "흐름도", Heatmap: "히트맵", Treemap: "트리맵", RichTextEditor: "문서 편집",
 };
 const primaryChildSlots: Record<string, number> = {
   Col: 0, Row: 0, Grid: 0, Box: 0, Card: 0, CanvasItem: 2, Form: 0, Disclosure: 1, QueryPanel: 0,
@@ -79,6 +79,13 @@ const serialize = (statements: Map<string, string>) => [...statements].map(([nam
 function componentCall(value: string) {
   const match = /^([A-Z]\w*)\s*\(([\s\S]*)\)$/.exec(value);
   return match ? { name: match[1], args: splitSource(match[2], ",") } : undefined;
+}
+
+export function richTextEditorBinding(expression: string) {
+  const call = componentCall(expression);
+  if (call?.name !== "RichTextEditor") return undefined;
+  const binding = call.args[0];
+  return /^\$[A-Za-z_]\w*$/.test(binding ?? "") ? binding : undefined;
 }
 
 function childSlots(value: string) {
@@ -209,7 +216,7 @@ function programForDeclaration(statements: Map<string, string>, declaration: str
 
 function heading(expression: string, component: string): string | undefined {
   const call = componentCall(expression);
-  if (component === "Disclosure" || component === "CanvasItem") {
+  if (component === "Disclosure" || component === "CanvasItem" || component === "RichTextEditor") {
     const title = call?.args[component === "Disclosure" ? 0 : 1];
     const ast = parseExpression(tokenize(title ?? ""));
     if (ast.k === "Str") return ast.v;
@@ -237,7 +244,7 @@ export function canvasBlockPresentation(snapshot: Snapshot) {
 
     const expression = statements.get(block.declaration ?? "") ?? "";
     const component = componentCall(expression)?.name ?? "";
-    const ownTitle = component === "Disclosure" || childSlots(expression).some(slot => slot.items.some(item =>
+    const ownTitle = component === "Disclosure" || component === "RichTextEditor" || childSlots(expression).some(slot => slot.items.some(item =>
       componentCall(statements.get(item) ?? item)?.name === "Title"));
     const repeatedTitle = ancestors.some(ancestor => ancestor.title === block.title);
     const defaultTitle = componentTitles[component] ?? component;

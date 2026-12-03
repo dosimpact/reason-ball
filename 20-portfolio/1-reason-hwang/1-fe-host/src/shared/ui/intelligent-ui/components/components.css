@@ -438,3 +438,51 @@
 .iui-financial-metadata dd { margin: 0; overflow-wrap: anywhere; }
 .iui-financial-metadata p { color: var(--iui-muted); font-size: 11px; }
 @media print { .iui-financial-metadata, details.iui-indicator-summary { break-inside: avoid; } }
+
+.iui-rich-text {
+  min-width: 0;
+  border: 1px solid var(--iui-border-strong);
+  border-radius: var(--iui-radius-md);
+}
+
+.iui-rich-text-toolbar {
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--iui-border);
+}
+
+.iui-rich-text:focus-within .iui-rich-text-toolbar {
+  display: flex;
+}
+
+.iui-rich-text-toolbar [aria-pressed="true"] {
+  background: var(--iui-pressed);
+}
+
+.iui-rich-text-content .tiptap {
+  padding: 12px;
+  min-height: 5rem;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.iui-rich-text-content .tiptap:focus-visible {
+  outline: 2px solid var(--iui-focus);
+  outline-offset: -2px;
+  border-radius: var(--iui-radius-md);
+}
+
+.iui-rich-text-content .tiptap > * + * {
+  margin-top: 8px;
+}
+
+.iui-rich-text-content .tiptap h3 {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.iui-rich-text-content .tiptap strong {
+  font-weight: 700;
+}

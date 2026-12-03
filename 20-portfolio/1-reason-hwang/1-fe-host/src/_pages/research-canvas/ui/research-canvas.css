@@ -90,6 +90,12 @@
 .research-canvas-select[aria-pressed="true"] svg { color: var(--primary); }
 .research-canvas-block-content { flex: 1; min-width: 0; min-height: 0; padding: 10px; }
 .research-canvas-block[data-compact="true"] > .research-canvas-block-content { padding: 0; }
+.research-canvas-block:not([data-frozen="true"]) > .research-canvas-block-content > .iui-rich-text {
+  border: 0;
+}
+.research-canvas-block:not([data-frozen="true"]) > .research-canvas-block-content > .iui-rich-text .tiptap:focus-visible {
+  outline: none;
+}
 /* RGL owns the space between panels; their contents keep their intrinsic heights. */
 .research-canvas-layout { min-width: 0; width: 100%; }
 .research-canvas-layout .react-grid-layout,

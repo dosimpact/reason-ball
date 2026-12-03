@@ -13,6 +13,7 @@ from domains.technical_analysis.report import AgentIndicator
 
 from .node.openui.answer_evidence import CanvasQueryEvidence
 from .node.openui.program import NAME
+from .node.openui.rich_text import RichTextDocument
 from .node.research_response import ChatState
 
 LegacyWorkbook = Literal["liquidity", "volume", "positions", "oil", "tiger", "cycle", "mdd"]
@@ -116,6 +117,7 @@ class Request(BaseModel):
     state: ChatState | None = Field(
         default=None, max_length=100
     )
+    richTextState: dict[str, RichTextDocument] | None = Field(default=None, max_length=100)
     blocks: list[Block] | None = Field(default=None, min_length=1, max_length=8)
     quote: Quote | None = None
     canvas: list[CanvasBlock] | None = Field(default=None, max_length=MAX_CANVAS_BLOCKS)
@@ -161,7 +163,7 @@ def _blank_identifier(value):
 
 class PanelPlan(BaseModel):
     title: str = Field(min_length=1, max_length=160)
-    type: Literal["price", "sec", "fred", "visual", "symbol", "valuation", "observation", "comparison", "volume_profile", "checklist", "earnings_scenario"]
+    type: Literal["price", "sec", "fred", "visual", "prose", "symbol", "valuation", "observation", "comparison", "volume_profile", "checklist", "earnings_scenario"]
     ticker: Annotated[Symbol | None, BeforeValidator(_blank_identifier)] = None
     criteria: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list, max_length=8)
     observation_id: str | None = Field(default=None, max_length=64)

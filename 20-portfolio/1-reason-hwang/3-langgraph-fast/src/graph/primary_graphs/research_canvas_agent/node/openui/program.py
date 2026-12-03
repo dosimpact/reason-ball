@@ -193,6 +193,8 @@ _COMPANY_PROFILES["005935.KS"] = _COMPANY_PROFILES["005930.KS"]
 
 def company_overview(ticker: str, evidence: dict) -> list[tuple[list[str], list[str]]]:
     """Compose the same company workbook for any exchange or issuer."""
+    from .rich_text import rich_text_block
+
     currency = evidence.get("currency") or (
         "KRW" if ticker.endswith((".KS", ".KQ")) else "USD"
     )
@@ -205,7 +207,7 @@ def company_overview(ticker: str, evidence: dict) -> list[tuple[list[str], list[
     profile = _COMPANY_PROFILES.get(ticker)
     if profile:
         name, description, profile_url = profile
-        profile_body = f"{description}\n\n[사업 설명 원문]({profile_url})"
+        profile_body = description
     else:
         name = evidence.get("companyName") or ticker
         profile_body = (
@@ -220,14 +222,13 @@ def company_overview(ticker: str, evidence: dict) -> list[tuple[list[str], list[
         ("https://www.sec.gov/", "https://dart.fss.or.kr/")
     ):
         market_sources += f" · [최근 실적 공시]({source_url})"
+    if profile:
+        market_sources = f"[사업 설명 원문]({profile_url}) · {market_sources}"
     scope = f"기업·실적의 기준 종목은 {ticker}이며, 가격 패널에서만 조회 종목을 바꿀 수 있습니다.\n\n{market_sources}"
+    profile_title = f"{name} 기업 소개 · {ticker}" if name != ticker else f"{ticker} 기업 소개"
+    profile_binding, profile_body = rich_text_block("profile", profile_title, profile_body)
     return [
-        (
-            ["profile"],
-            [
-                f'profile = Card([Title({literal(f"{name} 기업 소개 · {ticker}" if name != ticker else f"{ticker} 기업 소개")}),Markdown({literal(profile_body)})],"soft")',
-            ],
-        ),
+        (["profile"], [profile_binding, f"profile = {profile_body}"]),
         (
             ["fundamentals", "segments"],
             [

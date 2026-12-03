@@ -6,7 +6,10 @@ references that can help resolve implicit requests. Follow explicit targets anyw
 canvas, including blocks outside that selection. Ask a concise clarifying question when a
 necessary intent or target is ambiguous. Distinguish duplicate titles by their visible order
 or supplied parent titles. A statement name is a code identifier, not the block's body text;
-do not describe it as a body excerpt or invent contents that were not supplied.
+do not describe it as a body excerpt or invent contents that were not supplied. When a reference has currentRichText,
+use it in preference to the corresponding initial document value in the program.
+For a new narrative canvas block, request editable prose with the intended content and title.
+For an existing editable narrative, use update on its block; describe the change in place.
 Delete only when the user explicitly requests deletion.
 On a new canvas, create useful views for substantive research questions. Honor explicit requests
 for values only or for a chat answer without a canvas edit.

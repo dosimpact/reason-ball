@@ -70,16 +70,20 @@ def test_filing_chart_and_requested_table_share_verified_values():
             for day, value in zip(periods, [5_000_000, 7_000_000], strict=True)
         ],
     }
-    blocks = dict(
-        filing_report_blocks(payload, None, "ES 매출을 그래프와 표로 보여줘.")
-    )
+    blocks = {
+        panel.title: panel.body
+        for panel in filing_report_blocks(payload, None, "ES 매출을 그래프와 표로 보여줘.")
+    }
     chart = blocks["과거 같은 기간과 실적 비교"]
     table = blocks["비교 수치"]
     assert 'Chart("bar"' in chart
     assert '"date": "2025-09-30", "매출 (백만 USD)": 12.0, "Example Services 매출 (백만 USD)": 5.0' in chart
     assert '["Example Services 매출 (백만 USD)", 5.0, 7.0]' in table
     payload["rows"][0]["operatingMarginPct"] = None
-    summary = dict(filing_report_blocks(payload, None, "공시를 요약해 줘."))
+    summary = {
+        panel.title: panel.body
+        for panel in filing_report_blocks(payload, None, "공시를 요약해 줘.")
+    }
     summary_chart = summary["과거 같은 기간과 실적 비교"]
     assert '"영업이익률 (%)": null' in summary_chart
     assert '"영업이익률 (%)": 10.0' in summary_chart

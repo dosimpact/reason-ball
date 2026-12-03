@@ -12,6 +12,10 @@
 
 OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`로 확인한다. DSL·갤러리·Query 회귀는 `pnpm -C 1-fe-host exec vitest run --project generative-ui`, 렌더링은 [Storybook](storybook.md)으로 확인한다. 대화·action 시나리오는 [Generative UI E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)에 있다. Playwright 설정은 소유한 Host URL을 `SEC_LIVE_BASE_URL`로 받는다. 기존 E2E의 native `selectOption` 단계는 현재 Base UI Select에 맞춰 갱신이 필요하다. 현재 Select 조작 범위는 [OpenUI 기본 요소 검증](openui-shadcn-primitives.md#프롬프트와-검증)을 따른다. 서버·브라우저 정리는 [검증 원칙](../../../validation/INDEX.md)을 따른다.
 
+## OPENUI-RICH-TEXT-001 · Tiptap 문서 편집기
+
+Library Explorer의 [RichTextEditor](https://reason-web.flin-ai.com/open-ui/catalog#components-richtexteditor)는 소제목, 문단, 굵은 글씨를 편집하는 OpenUI 컴포넌트다. `RichTextEditor($body, "분석 메모")`의 첫 인수에는 전용 상태 바인딩을 전달한다. 초기값과 편집값은 모두 Tiptap JSON 문서이며, `doc` 아래에 `heading`(레벨 3)과 `paragraph`를 두고 `text`에 `bold` 표시를 적용할 수 있다. 공용 렌더러는 읽기 전용 화면과 생성 중인 미리보기에서 편집을 잠근다.
+
 ## OPENUI-MARKDOWN-001 · Markdown 목록 표시
 
 OpenUI의 `Markdown`, 블록 마크다운을 포함한 `Text`, 채팅의 `ConversationText`는 공용 렌더러를 사용한다. 들여쓰기된 하위 목록은 상위 `li` 안에 렌더링한다. `iui-markdown` 안에서는 순서 없는 목록에 글머리표를, 순서 있는 목록에 번호를 표시한다. 번호는 원문의 첫 항목에서 시작하고 하위 목록에는 별도 들여쓰기를 적용한다.

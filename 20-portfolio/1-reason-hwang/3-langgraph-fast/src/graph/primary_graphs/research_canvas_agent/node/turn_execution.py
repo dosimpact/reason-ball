@@ -39,7 +39,7 @@ from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for
 from ..diagnostics import log_failure
 from ..draft_document import stage_draft_edits
 from ..prompts.compose import select_prompt_profiles
-from ..prompts.turn import ANSWER_PROMPT, EDIT_PROMPT, SYNTHESIS_PROMPT
+from ..prompts.turn import ANSWER_PROMPT, EDIT_PROMPT, NARRATIVE_PROMPT, SYNTHESIS_PROMPT
 from ..schemas import (
     BLOCK_LIMIT_MESSAGE,
     MAX_CANVAS_PROGRAM_LENGTH,
@@ -129,6 +129,14 @@ from .openui.rendering import (
     _indicator_plot,
     _visual_program,
     quarterly_segment_request,
+)
+from .openui.rich_text import (
+    RichTextDocument,
+    RichTextEdit,
+    editable_bindings,
+    editor_bindings,
+    rich_text_block,
+    rich_text_excerpt,
 )
 from .openui.starter_examples import STARTER_EXAMPLES, sample_valuation_panel
 from .plan_views import reconcile_views, sec_metric_view
@@ -422,6 +430,17 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
         for block in state.get("canvas") or []
         if isinstance(block, dict) and isinstance(block.get("id"), str)
     }
+    rich_text_state = {}
+    for binding in {binding for line in parts.values() for binding in editor_bindings(line)}:
+        saved_value = document.get("state", {}).get(binding)
+        if isinstance(saved_value, dict) and "value" in saved_value:
+            saved_value = saved_value["value"]
+        try:
+            rich_text_state[binding] = RichTextDocument.model_validate(saved_value)
+        except ValidationError:
+            continue
+        if len(rich_text_state) == 100:
+            break
     canvas = []
     for block in blocks:
         block_id, declaration = block["id"], block.get("declaration")
@@ -471,6 +490,7 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
         "ticker": ticker or None,
         "program": program,
         "state": bindings,
+        "richTextState": rich_text_state,
         "blocks": None,
         "canvas": canvas,
         "history": history,
@@ -752,7 +772,7 @@ def build_turn_execution(
         canvas = {block.id: block for block in request.canvas or []}
         context = {**{block.id: block for block in request.blocks or []}, **canvas}
         normalized = request.model_dump(
-            exclude={"canvas", "blocks", "program", "supportsExtendedCharts", "workbook"},
+            exclude={"canvas", "blocks", "program", "supportsExtendedCharts", "workbook", "richTextState"},
             exclude_none=True,
         )
         normalized["canvas"] = [_context_summary(block) for block in context.values()]
@@ -808,6 +828,9 @@ def build_turn_execution(
                     target["sourceLinks"] = sources
                 state = request.state or {}
                 active_state = related_state(relevant, state)
+                current_text = rich_text_excerpt(relevant, request.richTextState or {})
+                if current_text is not None:
+                    target["currentRichText"] = current_text
                 if active_state:
                     target["state"] = active_state
                 observed, evidence_budget = displayed_evidence(
@@ -936,12 +959,14 @@ def build_turn_execution(
             parts.update(additions)
             return delta
 
-        def emit_patch(program: str, *, blocks=None, selected_ids=None):
+        def emit_patch(program: str, *, blocks=None, selected_ids=None, state_changes=None):
             patch = {"type": "patch", "program": program}
             if blocks:
                 patch["blocks"] = blocks
             if selected_ids:
                 patch["selectedIds"] = selected_ids
+            if state_changes:
+                patch["state"] = state_changes
             writer(patch)
             patches.append(patch)
 
@@ -967,6 +992,8 @@ def build_turn_execution(
             protected = {
                 block.statement for block in canvas.values() if block.statement
             }
+            editable = editable_bindings(current, targets)
+            rich_state = request.richTextState or {}
             messages = [
                 SystemMessage(content=load_openui_catalog() + "\n" + EDIT_PROMPT),
                 HumanMessage(
@@ -974,6 +1001,11 @@ def build_turn_execution(
                         {
                             "question": request.question,
                             "targetDeclarations": sorted(targets),
+                            "editableRichTextBindings": sorted(editable),
+                            "richTextState": {
+                                binding: rich_state[binding].model_dump(exclude_none=True)
+                                for binding in sorted(editable) if binding in rich_state
+                            },
                             "references": reference_context or [
                                 _context_summary(context[block_id]) for block_id in request.reference_ids if block_id in context
                             ],
@@ -992,12 +1024,33 @@ def build_turn_execution(
             last_error = None
             for _ in range(2):
                 ensure_edit_budget()
+                schema = RichTextEdit if editable else GeneratedUI
                 response = await active_model.with_structured_output(
-                    GeneratedUI, method="function_calling", strict=False
+                    schema, method="function_calling", strict=False
                 ).ainvoke(messages)
-                proposal = GeneratedUI.model_validate(response).program
                 try:
-                    patch = scoped_patch(proposal, current, targets, protected)
+                    proposal = schema.model_validate(response)
+                except ValidationError as error:
+                    last_error = error
+                    messages.append(HumanMessage(content=(
+                        "Return a complete program and valid richTextChanges if needed. "
+                        "Each document must contain only paragraphs or level 3 headings, "
+                        "text and optional bold marks."
+                    )))
+                    continue
+                try:
+                    patch = scoped_patch(proposal.program, current, targets, protected)
+                    if any(editor_bindings(patch[name]) != editor_bindings(current[name]) for name in patch):
+                        raise ValueError("기존 리치 텍스트 편집기와 바인딩을 유지해야 합니다.")
+                    state_changes = {}
+                    if isinstance(proposal, RichTextEdit) and proposal.richTextChanges:
+                        merged_bindings = editable_bindings({**current, **patch}, targets)
+                        for change in proposal.richTextChanges:
+                            if change.binding not in (editable & merged_bindings) or change.binding in state_changes:
+                                raise ValueError("대상 편집기의 문서만 수정할 수 있습니다.")
+                            state_changes[change.binding] = change.document.model_dump(exclude_none=True)
+                    if editable and patch == {name: current[name] for name in targets} and not state_changes:
+                        raise ValueError("대상 블록이나 리치 텍스트에 변경 사항이 필요합니다.")
                     await validate({**current, **patch})
                 except ValueError as error:
                     if isinstance(error, CanvasBlockLimitError) or (
@@ -1011,14 +1064,14 @@ def build_turn_execution(
                                 {
                                     "task": "Repair the patch with exactly the target declaration names. Keep existing named children.",
                                     "error": str(error),
-                                    "invalidPatch": proposal,
+                                    "invalidPatch": proposal.program,
                                     **(error.model_payload() if isinstance(error, CanvasProgramValidationError) else {}),
                                 }
                             )
                         )
                     )
                     continue
-                emit_patch("\n".join(patch.values()), selected_ids=target_ids)
+                emit_patch("\n".join(patch.values()), selected_ids=target_ids, state_changes=state_changes)
                 return
             if isinstance(last_error, CanvasProgramValidationError):
                 raise last_error
@@ -1129,11 +1182,15 @@ def build_turn_execution(
                 interpretation = None
             names, lines, blocks = [], [], []
             filing = payload["filing"]
-            for title, contents in filing_report_blocks(payload, interpretation, user_question):
+            for panel in filing_report_blocks(payload, interpretation, user_question):
                 name = f"filing_{uuid4().hex[:10]}"
                 names.append(name)
-                lines.append(f"{name} = Card([Title({_literal(title)}),{contents}])")
-                blocks.append({"statement": name, "title": title, "asOf": filing["reportDate"],
+                if panel.is_narrative:
+                    binding, body = rich_text_block(name, panel.title, panel.body)
+                    lines.extend([binding, f"{name} = {body}"])
+                else:
+                    lines.append(f"{name} = Card([Title({_literal(panel.title)}),{panel.body}])")
+                blocks.append({"statement": name, "title": panel.title, "asOf": filing["reportDate"],
                                "source": "SEC EDGAR", "sourceUrl": filing["sourceUrl"]})
             emit_patch(await stage(current, names, lines), blocks=blocks)
             return complete(interpretation.lead if interpretation else "공시 원문과 확인된 비교 지표를 정리했습니다.")
@@ -1526,6 +1583,23 @@ def build_turn_execution(
                     metadata.pop("asOf", None)
                     metadata["title"] = fiscal_title
                     content = f"Col([{','.join(items)}])"
+                elif panel.type == "prose":
+                    response = await active_model.ainvoke([
+                        SystemMessage(content=NARRATIVE_PROMPT),
+                        HumanMessage(content=_literal({
+                            "question": original_question or request.question,
+                            "instruction": request.question,
+                            "section": panel.title,
+                            "brief": panel.visualization,
+                            "research": brief,
+                            "references": reference_context,
+                        })),
+                    ])
+                    prose = response.text.strip()[:2400]
+                    if not prose:
+                        raise ValueError("캔버스에 표시할 본문을 작성하지 못했습니다.")
+                    binding, content = rich_text_block(name, panel_title, prose)
+                    lines.append(binding)
                 elif panel.type == "visual":
                     if isinstance(query, SecQuery) and quarterly_segment_request(" ".join((request.question, panel.title, panel.visualization or ""))) and not snapshot.get("quarterlySegments"):
                         raise validation_failure(render(parts) if parts else "root = Col([])",
@@ -1641,7 +1715,8 @@ def build_turn_execution(
                         f"{query_panel} = QueryPanel([{content}],Action([@Run({data_name})]){controls})"
                     )
                     content = query_panel
-                lines.append(f"{name} = Card([{title},{content}])")
+                body = content if panel.type == "prose" else f"Card([{title},{content}])"
+                lines.append(f"{name} = {body}")
                 try:
                     delta = await stage(parts, [name], lines, allow_repair=panel.type == "visual")
                 except CanvasBlockLimitError:
@@ -1652,10 +1727,10 @@ def build_turn_execution(
                     if not brief or panel.type != "visual":
                         raise
                     # A malformed generated view must not discard the verified research.
-                    content = f'{name}_fallback'
                     lead = research_lead(brief) or brief[:900]
-                    lines = [f"{content} = Markdown({_literal(lead)})",
-                             f'{name} = Card([{title},Caption("요청한 시각화의 형식 검증에 실패해 조사 결과를 본문으로 표시합니다."),{content}])']
+                    limitation = "요청한 시각화의 형식 검증에 실패해 조사 결과를 본문으로 표시합니다."
+                    binding, content = rich_text_block(name, panel_title, f"{limitation}\n\n{lead}")
+                    lines = [binding, f"{name} = {content}"]
                     query = None
                     metadata.pop("query", None)
                     delta = await stage(parts, [name], lines)
@@ -1709,23 +1784,17 @@ def build_turn_execution(
             return bool(synthesis)
 
         async def append_summary(synthesis: str) -> None:
-            paragraphs = synthesis.split("\n\n")
-            lead = next((part for part in paragraphs if part.strip() and not part.lstrip().startswith(("#", "|"))), "")
-            body = f"Markdown({_literal(synthesis)})"
-            if lead and len(lead) < len(synthesis) - 160:
-                detail = "\n\n".join(part for part in paragraphs if part != lead)
-                body = f'Markdown({_literal(lead)}),Disclosure("조사 근거와 범위",[Markdown({_literal(detail)})])'
             stamp = datetime.now(UTC).isoformat()
             title = "근거 및 해석"
-            delta = await stage(
-                current,
-                ["researchSummary"],
-                [f"researchSummary = Card([Title({_literal(title)}),{body}])"],
-            )
+            name = "researchSummary"
+            if name in current or f"${name}_document" in current:
+                name = f"researchSummary_{uuid4().hex[:10]}"
+            binding, body = rich_text_block(name, title, synthesis)
+            delta = await stage(current, [name], [binding, f"{name} = {body}"])
             emit_patch(
                 delta,
                 blocks=[{
-                    "statement": "researchSummary",
+                    "statement": name,
                     "title": title,
                     "analysisAt": stamp,
                 }],
@@ -1968,11 +2037,13 @@ def build_turn_execution(
                 continue
             related = reachable_statements(declarations, block.statement)
             evidence, evidence_budget = displayed_evidence(related, block.evidence, evidence_budget)
+            current_text = rich_text_excerpt(related, request.richTextState or {})
             references.append({
                 "blockId": block.id,
                 "title": block.title,
                 "program": bounded_program(related, block.program)[:4000],
                 "state": related_state(related, request.state or {}),
+                **({"currentRichText": current_text} if current_text is not None else {}),
                 "displayedEvidence": evidence,
             })
         canvas = {

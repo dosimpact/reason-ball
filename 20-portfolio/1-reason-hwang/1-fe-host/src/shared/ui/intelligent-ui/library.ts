@@ -34,6 +34,7 @@ import {
   TextArea,
   Timer,
 } from "./components/controls";
+import { RichTextEditor } from "./components/rich-text-editor";
 import { HtmlView } from "./components/html-view";
 import { Box, Card, Col, Divider, Form, Grid, Row, Spacer } from "./components/layout";
 import { MapMarker, MapView } from "./components/map/map";
@@ -53,7 +54,7 @@ export const library = createLibrary({
   components: [
     Col, Row, Box, Grid, Card, Carousel, Popover, Divider, Spacer, CanvasItem,
     Title, Text, Caption, Label, Badge, Link, List, ListItem, Markdown, Quote, Code, MathBlock,
-    Button, IconButton, Pressable, Input, TextArea, Select, SegmentedControl, Slider, Checkbox, RadioGroup, DatePicker, Timer, Form,
+    Button, IconButton, Pressable, Input, TextArea, RichTextEditor, Select, SegmentedControl, Slider, Checkbox, RadioGroup, DatePicker, Timer, Form,
     SearchImage, Image, Icon, Table, Chart, FinancialSeriesChart, FinancialChartPlot, QueryPanel, MapView, MapMarker, YouTube,
     Disclosure, RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, SymbolSearch, ResearchCanvasData, ResearchCanvasRsi, LegacyDeskData,
     Flashcard, Celebration,
@@ -73,9 +74,10 @@ export const library = createLibrary({
     { name: "Text", components: ["Title", "Text", "Caption", "Label", "Badge", "Link", "List", "ListItem", "Markdown", "Quote", "Code", "Math"] },
     {
       name: "Inputs",
-      components: ["Button", "IconButton", "Pressable", "Input", "TextArea", "Select", "SegmentedControl", "Slider", "Checkbox", "RadioGroup", "DatePicker", "Timer", "Form"],
+      components: ["Button", "IconButton", "Pressable", "Input", "TextArea", "RichTextEditor", "Select", "SegmentedControl", "Slider", "Checkbox", "RadioGroup", "DatePicker", "Timer", "Form"],
       notes: [
         "- An input's first argument is its value, usually a $variable that other statements read.",
+        '- Use RichTextEditor for directly editable documents. Declare a dedicated $binding with a native object, for example $report = {type: "doc", content: [{type: "heading", attrs: {level: 3}, content: [{type: "text", text: "Summary"}]}, {type: "paragraph", content: [{type: "text", text: "Key result", marks: [{type: "bold"}]}]}]}; then report = RichTextEditor($report, "Report"). For narrative blocks in the Research Canvas use RichTextEditor so the user can edit the document. Use Markdown for static or chat prose.',
         '- Every input either changes something shown on the page, or sits in a Form whose submit Button sends a short first-person @ToAssistant ("Help me choose a bike"); the form values go with it. No dead inputs.',
       ],
     },

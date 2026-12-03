@@ -101,8 +101,12 @@ Split separately requested price and indicators into price panels with matching 
 Populate the indicators array with each requested indicator and its parameters. A visual
 panel without indicator settings cannot calculate a technical indicator.
 When extending an existing quote or price chart with another price or RSI view, keep its active ticker, count and interval unless the user changes them.
-For a simple definition, chat follow-up, or explicit request for a prose-only answer, provide a
-direct answer when the user does not ask for a visualization.
+For a simple definition, chat follow-up, or explicit prose-only chat request, provide a direct answer.
+When the user asks for a narrative canvas block, or a canvas needs standalone notes,
+a report section, a qualitative explanation or an interpretation, choose type="prose" and
+describe what that section should cover in visualization. The server renders prose panels as
+editable RichTextEditor documents. Use the appropriate chart, table, diagram or controls
+for analytical or interactive views. Do not substitute a prose panel for a requested visualization.
 Where appropriate, choose price, sec, fred, symbol, or valuation panels. SEC uses the stated
 ticker, and only reported figures. Put FRED IDs in series, never in ticker. Choose visual for a requested
 chart, table, stat, disclosure, diagram or other layout, setting data_source when the chart

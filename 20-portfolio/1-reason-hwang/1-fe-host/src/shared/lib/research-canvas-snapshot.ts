@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { richTextDocumentSchema } from "./rich-text-document";
 
 export const MAX_RESEARCH_CANVAS_BLOCKS = 100;
 export const MAX_RESEARCH_CANVAS_PROGRAM_LENGTH = 256_000;
@@ -28,6 +29,7 @@ export const researchCanvasProgram = z.string().min(1).max(MAX_RESEARCH_CANVAS_P
 export const researchCanvasPatchEvent = z.object({
   type: z.literal("patch"), program: researchCanvasProgram, blocks: z.array(researchCanvasPatchBlock).max(MAX_RESEARCH_CANVAS_BLOCKS).optional(),
   selectedIds: z.array(z.string()).max(8).optional(),
+  state: z.record(z.string().regex(/^\$[A-Za-z_]\w*$/), richTextDocumentSchema).optional(),
 });
 const researchCanvasBlock = researchCanvasBlockDraft.omit({ program: true }).extend({
   program: researchCanvasBlockDraft.shape.program.optional(),
