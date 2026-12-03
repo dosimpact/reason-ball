@@ -17,6 +17,7 @@ type Scenario = typeof cases[number];
 const descriptions: Record<string, string> = {
   "03": "전체 회귀 수정과 후속 재검증",
   "04": "3회차 실패 문항 재검증",
+  "05": "Grafana 방식 그리드 · 생성·실조회·패널 조작 회귀",
 };
 function escape(text: string) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -89,8 +90,38 @@ ${groupCases.map(render).join("\n")}
   }).join("\n");
 }
 
+function renderGridE2E(round: Review) {
+  if (round.runId !== "2026-12-03-round05-grafana") return "";
+  const base = "../../../../1-fe-host/llm-e2e/reports/runs/2026-12-03-grid-acceptance";
+  const original = JSON.parse(readFileSync(path.join(reports, "runs", "2026-12-03-grid-acceptance", "e2e-full.json"), "utf8"));
+  const recheck = JSON.parse(readFileSync(path.join(reports, "runs", "2026-12-03-grid-acceptance", "e2e-oil-recheck.json"), "utf8"));
+  if (original.stats.expected !== 43 || original.stats.unexpected !== 1 || original.stats.skipped !== 0
+    || recheck.stats.expected !== 1 || recheck.stats.unexpected !== 0 || recheck.stats.skipped !== 0) {
+    throw new Error("Grid E2E summary differs from the verified 43 + 1 recheck scope.");
+  }
+  return `<section class="llm-grid-e2e" id="research-canvas-grid-e2e" aria-labelledby="research-canvas-grid-e2e-title">
+<h4 id="research-canvas-grid-e2e-title">그리드 통합 E2E · 44개 시나리오 최종 통과</h4>
+<p>커밋 <code>7a95f395</code> · 실제 데이터 워크북 7개 포함 · SKIP 0. 전체 실행은 43 PASS·1 환경 중단이었고, 중단 문항 재실행은 1 PASS였다. 두 실행을 합쳐 44개 시나리오의 최종 통과를 확인했다.</p>
+<div class="table-wrap"><table><thead><tr><th>검증</th><th>결과</th><th>범위</th></tr></thead><tbody>
+<tr><td>전체 Chromium E2E</td><td>43 PASS · 1 환경 중단</td><td>선택·Ctrl/⌘·Shift, 이동·리사이징·핀, 출처, 전체화면, 저장·복원 및 라이브 워크북</td></tr>
+<tr><td>석유 워크북 재실행</td><td>1 PASS · 33.2초</td><td>소스 고정 후 새 브라우저에서 재실행</td></tr>
+<tr><td>단위 테스트 / Storybook</td><td>40 PASS / 7 PASS</td><td>충돌·독립 좌표·2열 배치·키보드 포커스 및 동적 차트 값 복구</td></tr>
+<tr><td>빌드 / 타입 / FSD / 변경 파일 lint</td><td>PASS</td><td>전체 lint에는 이전 로컬 실행 CJS와 기존 검사 스크립트의 오류가 남음</td></tr>
+</tbody></table></div>
+<p>최초 석유 문항은 빈 작업본 저장 직후 개발 서버 Fast Refresh로 실행 요청이 시작되기 전에 중단됐다. 해당 실패를 삭제하지 않고 재실행 기록과 함께 보존했다. LLM 내용 품질 평가는 아래 선정 5문항의 별도 판정이며, E2E 44개 전체에 대한 수동 내용 평가를 뜻하지 않는다.</p>
+<p><a href="${base}/VALIDATION.md">통합 검증 기록</a> · <a href="${base}/e2e-full-report/index.html">최초 E2E 실행 보고서</a> · <a href="${base}/oil-recheck-report/index.html">석유 문항 재실행 보고서</a></p>
+<p>상세 실행 기록은 저장소 내 로컬 산출물이다. 검증용 스레드·Chromium·Host·FastAPI·격리 MCP와 임시 빌드 자원을 정리하고 전용 포트 해제를 확인했다.</p>
+</section>`;
+}
+
 function renderRound(number: string, round: Review, latest: boolean) {
   const id = `llm-regression-round-${number}`;
+  // Earlier rounds are historical evidence and may include reviewed, hand-edited text.
+  // Update the newest round while retaining published older panes verbatim.
+  if (!latest) {
+    const previous = html.match(new RegExp(`<article class="llm-report-pane" id="${id}"[\\s\\S]*?</article>`));
+    if (previous) return previous[0].replace('<span id="llm-regression-latest-evidence"></span>', "");
+  }
   const evidence = readEvidence(round.runId);
   const scenarios = reviewCases(round);
   const counts = new Map<Outcome, number>();
@@ -113,6 +144,7 @@ ${latest ? '<span id="llm-regression-latest-evidence"></span>' : ""}
 <p class="llm-round-totals">${totals}</p>
 <details class="source-reference llm-round-notes"><summary>실행 환경과 주요 결과</summary>
 <div class="llm-case-body"><p>${escape(round.environment)}</p><ul>${findings}</ul></div></details>
+${renderGridE2E(round)}
 ${groups}
 </article>`;
 }
