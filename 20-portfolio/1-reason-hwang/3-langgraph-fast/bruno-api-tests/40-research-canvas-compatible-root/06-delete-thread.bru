@@ -1,0 +1,13 @@
+meta {
+  name: Delete isolated thread
+  type: http
+  seq: 6
+}
+delete {
+  url: {{baseUrl}}/threads/{{compatibleRootThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}

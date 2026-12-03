@@ -1,16 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { canNestCanvasBlock, type CanvasDropPosition } from "../model/canvas-program";
 import { canvasDropPosition, planCanvasDrop, type CanvasDropPlan, type CanvasPoint } from "../model/canvas-drop";
 import type { Block, Snapshot } from "../model/research-canvas";
 
-function pointer(event: Event): CanvasPoint | undefined {
-  if ("clientX" in event) return { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY };
-  if ("changedTouches" in event) {
-    const touch = (event as TouchEvent).touches[0] ?? (event as TouchEvent).changedTouches[0];
-    if (touch) return { x: touch.clientX, y: touch.clientY };
-  }
+type PointerDrag = {
+  id: string;
+  pointerId: number;
+  start: CanvasPoint;
+  point: CanvasPoint;
+  origin: DOMRect;
+  panel: HTMLElement;
+  offset: CanvasPoint;
+  dragging: boolean;
+};
+
+function movePanel(drag: PointerDrag) {
+  const rect = drag.panel.getBoundingClientRect();
+  drag.offset = {
+    x: drag.point.x - drag.start.x + drag.origin.left - (rect.left - drag.offset.x),
+    y: drag.point.y - drag.start.y + drag.origin.top - (rect.top - drag.offset.y),
+  };
+  drag.panel.style.translate = `${drag.offset.x}px ${drag.offset.y}px`;
 }
 
 type Props = {
@@ -21,24 +33,23 @@ type Props = {
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
 };
 
-/** All nested RGLs share a single pointer transaction and one authoritative landing plan. */
+/** One pointer gesture moves the grid panel while leaving its React subtree mounted. */
 export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: Props) {
   const nestable = useMemo(() => new Set(snapshot.blocks.filter(block => canNestCanvasBlock(snapshot, block.id)).map(block => block.id)), [snapshot]);
   const latest = useRef({ snapshot, disabled, onLayouts, onMove, nestable });
   latest.current = { snapshot, disabled, onLayouts, onMove, nestable };
-  const active = useRef<{ id: string; point?: CanvasPoint; origin?: DOMRect } | undefined>(undefined);
+  const active = useRef<PointerDrag | undefined>(undefined);
   const [sourceId, setSourceId] = useState<string>();
   const [plan, setPlan] = useState<CanvasDropPlan>();
   const [markerRect, setMarkerRect] = useState<DOMRect>();
-  const [reset, setReset] = useState(0);
 
   const cancel = useCallback(() => {
     if (!active.current) return;
+    active.current.panel.style.removeProperty("translate");
     active.current = undefined;
     setSourceId(undefined);
     setPlan(undefined);
     setMarkerRect(undefined);
-    setReset(value => value + 1);
   }, []);
 
   const landing = useCallback((point: CanvasPoint) => {
@@ -52,12 +63,12 @@ export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: P
     }
     for (const hit of hits) {
       const boundary = hit.closest<HTMLElement>("article[data-canvas-block]");
-      if (!boundary || !element.contains(boundary)) continue;
+      if (!boundary || !element.contains(boundary) || state.panel.contains(boundary)) continue;
       const id = boundary.dataset.canvasBlock!;
       // The moving subtree is transparent to hit testing. Do not reinterpret its
       // original footprint as a drop into the ancestor underneath it.
       const origin = state.origin;
-      if (origin && point.x >= origin.left && point.x <= origin.right && point.y >= origin.top && point.y <= origin.bottom) {
+      if (point.x >= origin.left && point.x <= origin.right && point.y >= origin.top && point.y <= origin.bottom) {
         for (let parent = current.snapshot.blocks.find(block => block.id === state.id)?.parentId; parent;
           parent = current.snapshot.blocks.find(block => block.id === parent)?.parentId) {
           if (parent === id) return;
@@ -79,54 +90,71 @@ export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: P
     setMarkerRect(element?.getBoundingClientRect());
   }, [landing, root]);
 
-  const move = useCallback((event: Event) => {
-    if (!active.current) return;
-    const point = pointer(event);
-    if (!point) return;
-    active.current.point = point;
-    update(point);
-  }, [update]);
-
-  const start = useCallback((id: string, event: Event) => {
-    const current = latest.current;
-    if (current.disabled || current.snapshot.blocks.find(block => block.id === id)?.pinned) return;
-    const element = Array.from(root.current?.querySelectorAll<HTMLElement>("article[data-canvas-block]") ?? [])
-      .find(node => node.dataset.canvasBlock === id);
-    active.current = { id, point: pointer(event), origin: element?.getBoundingClientRect() };
-    setSourceId(id);
-    setPlan(undefined);
-    setMarkerRect(undefined);
-  }, [root]);
-
-  const stop = useCallback((event: Event) => {
-    const state = active.current;
-    if (!state) return;
-    const point = pointer(event) ?? state.point;
-    const next = point && landing(point);
-    cancel();
-    if (!next || latest.current.disabled) return;
-    if (next.layouts) latest.current.onLayouts(next.layouts);
-    else latest.current.onMove?.(state.id, next.drop.id, next.drop.position);
-  }, [cancel, landing]);
+  const start = useCallback((id: string, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (active.current || event.button !== 0 || !event.isPrimary || latest.current.disabled
+      || latest.current.snapshot.blocks.find(block => block.id === id)?.pinned) return;
+    const panel = event.currentTarget.closest<HTMLElement>(".research-canvas-grid-panel");
+    if (!panel) return;
+    const point = { x: event.clientX, y: event.clientY };
+    active.current = {
+      id, pointerId: event.pointerId, start: point, point, origin: panel.getBoundingClientRect(),
+      panel, offset: { x: 0, y: 0 }, dragging: false,
+    };
+  }, []);
 
   useEffect(() => { cancel(); }, [snapshot, disabled, cancel]);
   useEffect(() => {
+    const move = (event: PointerEvent) => {
+      const drag = active.current;
+      if (drag?.pointerId !== event.pointerId) return;
+      drag.point = { x: event.clientX, y: event.clientY };
+      if (!drag.dragging) {
+        if (Math.hypot(drag.point.x - drag.start.x, drag.point.y - drag.start.y) < 4) return;
+        drag.dragging = true;
+        setSourceId(drag.id);
+        window.getSelection()?.removeAllRanges();
+      }
+      event.preventDefault();
+      movePanel(drag);
+      update(drag.point);
+    };
+    const stop = (event: PointerEvent) => {
+      const drag = active.current;
+      if (drag?.pointerId !== event.pointerId) return;
+      const next = drag.dragging && landing({ x: event.clientX, y: event.clientY });
+      cancel();
+      if (!next || latest.current.disabled) return;
+      if (next.layouts) latest.current.onLayouts(next.layouts);
+      else latest.current.onMove?.(drag.id, next.drop.id, next.drop.position);
+    };
+    const interrupt = (event: PointerEvent) => {
+      if (active.current?.pointerId === event.pointerId) cancel();
+    };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") cancel(); };
-    const scroll = () => { if (active.current?.point) update(active.current.point); };
+    const scroll = () => {
+      const drag = active.current;
+      if (!drag?.dragging) return;
+      movePanel(drag);
+      update(drag.point);
+    };
+    document.addEventListener("pointermove", move, { capture: true, passive: false });
+    document.addEventListener("pointerup", stop, true);
+    document.addEventListener("pointercancel", interrupt, true);
     document.addEventListener("keydown", key, true);
     document.addEventListener("scroll", scroll, true);
     window.addEventListener("blur", cancel);
-    window.addEventListener("pointercancel", cancel);
-    window.addEventListener("touchcancel", cancel);
     return () => {
+      const drag = active.current;
+      drag?.panel.style.removeProperty("translate");
       active.current = undefined;
+      document.removeEventListener("pointermove", move, true);
+      document.removeEventListener("pointerup", stop, true);
+      document.removeEventListener("pointercancel", interrupt, true);
       document.removeEventListener("keydown", key, true);
       document.removeEventListener("scroll", scroll, true);
       window.removeEventListener("blur", cancel);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("touchcancel", cancel);
     };
-  }, [cancel, update]);
+  }, [cancel, landing, update]);
 
-  return { sourceId, plan, markerRect, start, move, stop, reset };
+  return { sourceId, plan, markerRect, start };
 }

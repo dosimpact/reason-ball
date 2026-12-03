@@ -8,7 +8,7 @@ import { Button } from "@/shared/ui/button";
 import { CanvasGridContext, CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
-  canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
+  canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
@@ -86,7 +86,9 @@ export function ResearchCanvasGrid({
   snapshot, queryResults = noResults, busy, frozen = false, savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
   const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
-  const projection = useMemo(() => projectCanvasPeriod(current), [current]);
+  const projection = useMemo(() => projectCanvasPeriod({
+    ...current, program: pruneCanvasProgram(current.program ?? ""),
+  }), [current]);
   const projected = projection.snapshot;
   const program = useMemo(() => renderCanvasProgram(projected), [projected]);
   const evidenceDeclarations = useMemo(() => declarationsWithQueries(projected.program ?? ""), [projected.program]);
@@ -161,7 +163,7 @@ export function ResearchCanvasGrid({
       return;
     }
     if (!onMove) return;
-    const siblings = current.blocks.filter(item => item.parentId === block.parentId);
+    const siblings = visibleCanvasSiblings(current, block.id).map(id => current.blocks.find(item => item.id === id)!);
     const index = siblings.findIndex(item => item.id === block.id);
     const previous = siblings[index - 1];
     const next = siblings[index + 1];
@@ -216,8 +218,8 @@ export function ResearchCanvasGrid({
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
       {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
         <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
-          aria-label={`${label} 이동`} title="드래그·방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" data-grid-parent={block.parentId ?? "root"} draggable={false} disabled={disabled || block.pinned}
-          onKeyDown={event => keyboardMove(event, block)}>
+          aria-label={`${label} 이동`} title="드래그·방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" draggable={false} disabled={disabled || block.pinned}
+          onPointerDown={event => drag.start(block.id, event)} onKeyDown={event => keyboardMove(event, block)}>
           <GripVertical aria-hidden="true" />
         </Button>
         <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={pinLabel} title={pinLabel}
@@ -282,7 +284,7 @@ export function ResearchCanvasGrid({
     </div>, document.body)}
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
-      layouts={layouts} disabled={disabled} drag={drag}>{children}</ResearchCanvasLayout>}>
+      layouts={layouts}>{children}</ResearchCanvasLayout>}>
       <CanvasBoundaryContext.Provider value={boundary}>
       <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={inputsLocked} inert={(busy && !savingState) || undefined}>
         <OutputView program={program} tools={tools} readOnly={inputsLocked} initialState={initialState}

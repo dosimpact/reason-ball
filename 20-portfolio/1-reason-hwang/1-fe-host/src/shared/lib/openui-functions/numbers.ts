@@ -1,4 +1,4 @@
-import { defineFunction } from "@openuidev/react-lang";
+import { defineFunction } from "@openuidev/lang-core";
 import { z } from "zod/v4";
 import { finite, numbers } from "./shared";
 

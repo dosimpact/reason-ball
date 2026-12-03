@@ -115,6 +115,7 @@ from .openui.panels.volume_panel import volume_panel
 from .openui.program import (
     NAME,
     append_children,
+    argument_ranges,
     company_overview,
     reachable_statements,
     render,
@@ -258,44 +259,68 @@ def _state_binding(parts: dict[str, str], state: dict, ref: str):
         return None
 
 
+_VISIBLE_QUERY = re.compile(r"""^Query\s*\(\s*(["'])([a-z_]+)\1\s*,\s*\{""")
+_CONNECTOR_TYPES = {
+    "research_canvas_fred": FredQuery,
+    "research_canvas_sec": SecQuery,
+    "technical_analysis_chart": PriceQuery,
+}
+
+
+def _query_fields(line: str) -> tuple[str, dict[str, str]] | None:
+    source = line.partition("=")[2].strip()
+    header = _VISIBLE_QUERY.match(source)
+    if not header:
+        return None
+    fields = {}
+    for start, end in argument_ranges(source, header.end()):
+        key, colon, value = source[start:end].partition(":")
+        key = key.strip().strip("\"'")
+        if not colon or not key or not value.strip():
+            return None
+        fields[key] = value.strip()
+    return header[2], fields
+
+
+def _query_value(value: str, parts: dict[str, str], state: dict):
+    if re.fullmatch(rf"\${NAME}", value):
+        return _state_binding(parts, state, value)
+    if value.startswith("'") and value.endswith("'") and "\\" not in value:
+        return value[1:-1]
+    return json.loads(value)
+
+
+def _resolved_query(
+    tool: str, fields: dict[str, str], parts: dict[str, str], state: dict,
+) -> ResearchCanvasQuery | None:
+    model = _CONNECTOR_TYPES.get(tool)
+    if model is None:
+        return None
+    fields = {key: value for key, value in fields.items() if key in model.model_fields and key != "type"}
+    scope = state.get("$researchCanvasPeriod")
+    if (
+        model is PriceQuery and scope in ("3m", "1y")
+        and fields.get("ticker") == "$ticker" and fields.get("count") == "$period"
+        and fields.get("interval") in ('"1d"', '"1wk"', "'1d'", "'1wk'")
+    ):
+        count, interval = (63, "1d") if scope == "3m" else (52, "1wk")
+        fields.update(count=str(count), interval=json.dumps(interval))
+    try:
+        args = {key: _query_value(value, parts, state) for key, value in fields.items()}
+        if isinstance(args.get("ticker"), str):
+            args["ticker"] = args["ticker"].upper()
+        return model.model_validate(args)
+    except ValueError:
+        return None
+
+
 def _existing_queries(parts: dict[str, str], state: dict) -> dict[str, ResearchCanvasQuery]:
     """Resolve reusable connector calls with literal arguments or current state bindings."""
-    tools = {
-        "research_canvas_fred": FredQuery,
-        "research_canvas_sec": SecQuery,
-        "technical_analysis_chart": PriceQuery,
-    }
-    scalar = rf'"(?:\\.|[^"\\])*"|\${NAME}|true|false|null|\d+'
-    field = re.compile(rf'\s*"?({NAME})"?\s*:\s*({scalar})\s*(,|$)')
     collected = {}
     for name, line in reachable_statements(parts, "root").items():
-        source = line.partition("=")[2].strip()
-        header = re.match(r'^Query\s*\(\s*"([a-z_]+)"\s*,\s*\{', source)
-        if not header or header[1] not in tools:
-            continue
-        end = tokens(source).find("}", header.end())
-        if end < 0:
-            continue
-        raw = source[header.end():end].strip()
-        args = {}
-        offset = 0
-        while offset < len(raw):
-            match = field.match(raw, offset)
-            if not match or match[1] in args:
-                break
-            value = match[2]
-            try:
-                args[match[1]] = _state_binding(parts, state, value) if value.startswith("$") else json.loads(value)
-            except json.JSONDecodeError:
-                break
-            offset = match.end()
-        if offset != len(raw):
-            continue
-        args.pop("schema_version", None)
-        try:
-            collected[name] = tools[header[1]].model_validate(args)
-        except ValidationError:
-            continue
+        parsed = _query_fields(line)
+        if parsed and (query := _resolved_query(*parsed, parts, state)) is not None:
+            collected[name] = query
     return collected
 
 
@@ -303,85 +328,44 @@ def _price_bindings(
     parts: dict[str, str], state: dict
 ) -> dict[tuple, tuple[str, str, str]]:
     bindings = {}
-    schema = re.compile(
-        rf'^Query\("technical_analysis_chart",\{{ticker:(\${NAME}),count:(\${NAME}),interval:"(1d|1wk)",schema_version:2(?:,instances:"\[\]")?\}},'
-    )
     for name, line in parts.items():
-        query = schema.match(re.sub(r"\s+", "", line.partition("=")[2]))
-        if query:
-            ticker_ref, count_ref, interval = query.groups()
-            ticker = _state_binding(parts, state, ticker_ref)
-            count = _state_binding(parts, state, count_ref)
-            if isinstance(ticker, str) and str(count).isdigit():
-                key = (ticker.upper(), interval, int(str(count)))
-                bindings.setdefault(key, (name, ticker_ref, count_ref))
+        parsed = _query_fields(line)
+        if not parsed or parsed[0] != "technical_analysis_chart":
+            continue
+        tool, fields = parsed
+        ticker_ref, count_ref = fields.get("ticker", ""), fields.get("count", "")
+        if (
+            not re.fullmatch(rf"\${NAME}", ticker_ref)
+            or not re.fullmatch(rf"\${NAME}", count_ref)
+            or fields.get("schema_version") != "2"
+        ):
+            continue
+        query = _resolved_query(tool, fields, parts, state)
+        if isinstance(query, PriceQuery) and query.instances == "[]":
+            bindings.setdefault((query.ticker, query.interval, query.count), (name, ticker_ref, count_ref))
+
     return bindings
 
 
-def _uses_common_price_period(source: str) -> bool:
-    query = re.match(r"""^Query\((["'])technical_analysis_chart\1,\{""", source)
-    if not query:
-        return False
-    values = {}
-    start = query.end()
-    depth = 0
-    for index, token in enumerate(tokens(source)[start:], start):
-        if not depth and token in ",}":
-            key, _, value = source[start:index].partition(":")
-            values[key.strip("\"'")] = value
-            if token == "}":
-                break
-            start = index + 1
-        elif token in "({[":
-            depth += 1
-        elif token in ")}]":
-            depth -= 1
-    return (
-        values.get("ticker") == "$ticker"
-        and values.get("count") == "$period"
-        and values.get("interval", "").strip("\"'") in ("1d", "1wk")
-    )
-
-
 def _visible_query(
-    query: ResearchCanvasQuery, parts: dict[str, str], state: dict
-) -> ResearchCanvasQuery:
-    params = query.model_dump()
-    if isinstance(query, (SecQuery, PriceQuery)):
-        tool = (
-            "research_canvas_sec"
-            if isinstance(query, SecQuery)
-            else "technical_analysis_chart"
-        )
-        binding = re.compile(
-            rf'Query\("{tool}",\{{ticker:(\${NAME})(?:,count:(\${NAME}))?'
-        )
-        scope = state.get("$researchCanvasPeriod")
-        for line in parts.values():
-            source = re.sub(r"\s+", "", line.partition("=")[2])
-            if isinstance(query, PriceQuery) and scope in ("3m", "1y") and _uses_common_price_period(source):
-                count, interval = (63, "1d") if scope == "3m" else (52, "1wk")
-                params.update(count=count, interval=interval)
-                ticker = _state_binding(parts, state, "$ticker")
-                if isinstance(ticker, str):
-                    params["ticker"] = ticker.upper()
-                break
-            match = binding.match(source)
-            if match is None:
-                continue
-            ticker_ref, count_ref = match.groups()
-            ticker = _state_binding(parts, state, ticker_ref)
-            if isinstance(ticker, str):
-                params["ticker"] = ticker.upper()
-            if isinstance(query, PriceQuery) and count_ref:
-                count = _state_binding(parts, state, count_ref)
-                if str(count).isdigit():
-                    params["count"] = int(str(count))
-            break
-    try:
-        return type(query).model_validate(params)
-    except ValueError:
+    query: ResearchCanvasQuery, parts: dict[str, str], state: dict,
+    evaluated: ResearchCanvasQuery | None = None,
+) -> ResearchCanvasQuery | None:
+    matching = []
+    for line in parts.values():
+        parsed = _query_fields(line)
+        if parsed and _CONNECTOR_TYPES.get(parsed[0]) is type(query):
+            matching.append(_resolved_query(*parsed, parts, state))
+    if not matching:
         return query
+    for candidate in (evaluated, query):
+        if candidate is not None and candidate in matching:
+            return candidate
+    # The renderer evaluates expressions outside the server's scalar resolver.
+    # A current evaluated query is scoped to the same saved declaration by the caller.
+    if evaluated is not None and type(evaluated) is type(query) and None in matching:
+        return evaluated
+    return matching[0] if len(matching) == 1 else None
 
 
 def _draft_bindings(document: dict, ticker: str | None) -> dict:
@@ -456,23 +440,35 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
             ) if key in block},
             **block["layout"],
         })
-        if saved.query:
-            if ticker and block.get("linked") is not False and isinstance(saved.query, (PriceQuery, SecQuery)):
-                saved.query = saved.query.model_copy(update={"ticker": ticker})
-            saved.query = _visible_query(
-                saved.query, reachable_statements(parts, declaration), bindings,
-            )
-            saved.queryIsCurrent = True
         try:
             context = CanvasBlock.model_validate(rendered[block_id])
         except (KeyError, ValidationError):
             context = None
-        if context and (
-            context.statement == saved.statement
-            and context.parentId == saved.parentId
-            and (context.query == saved.query or saved.query is None)
-        ):
-            saved.evidence = context.evidence
+        if context and (context.statement != saved.statement or context.parentId != saved.parentId):
+            context = None
+        original_query = saved.query
+        evaluated = context.query if context and context.queryIsCurrent else None
+        candidate = original_query or evaluated
+        if candidate:
+            if original_query and ticker and block.get("linked") is not False and isinstance(candidate, (PriceQuery, SecQuery)):
+                candidate = candidate.model_copy(update={"ticker": ticker})
+            saved.query = _visible_query(
+                candidate, reachable_statements(parts, declaration), bindings, evaluated,
+            )
+            saved.queryIsCurrent = saved.query is not None
+        if context and (original_query is None or context.query == saved.query):
+            saved.evidence = [
+                item for item in context.evidence
+                if item.tool != "technical_analysis_chart" or (
+                    isinstance(saved.query, PriceQuery)
+                    and saved.query == context.query
+                    and isinstance(item.data.get("symbol"), str)
+                    and item.data["symbol"].upper() == saved.query.ticker.upper()
+                    and item.data.get("interval") == saved.query.interval
+                    and type(item.data.get("barCount")) is int
+                    and 0 < item.data["barCount"] <= saved.query.count
+                )
+            ]
         canvas.append(saved)
     completed = [
         turn for turn in document["conversation"]
@@ -842,13 +838,11 @@ def build_turn_execution(
                     rf"ResearchCanvasRsi\(\w+,(\${NAME})\)",
                     "\n".join(relevant.values()),
                 )
-                if block.query and (not observed or targets_rsi):
+                query = block.query
+                if query and not block.queryIsCurrent:
+                    query = _visible_query(query, relevant, state)
+                if query and (not observed or targets_rsi):
                     try:
-                        query = (
-                            block.query
-                            if getattr(block, "queryIsCurrent", False)
-                            else _visible_query(block.query, relevant, state)
-                        )
                         target["activeQuery"] = _context_summary(
                             CanvasBlock(id=block.id, title=block.title, query=query)
                         )["query"]
@@ -2045,6 +2039,7 @@ def build_turn_execution(
                 "state": related_state(related, request.state or {}),
                 **({"currentRichText": current_text} if current_text is not None else {}),
                 "displayedEvidence": evidence,
+                **({"activeQuery": _context_summary(block)["query"]} if block.query else {}),
             })
         canvas = {
             "newCanvas": not request.program,

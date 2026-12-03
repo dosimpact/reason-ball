@@ -14,6 +14,7 @@
 | 4회차 | [3회차 실패 문항 3개 재검증](reports/rounds/04-2026-12-02-round04-verified.json) |
 | 5회차 | [그리드 변경 후 실모델·실조회·패널 조작 검증](reports/rounds/05-2026-12-03-round05-grafana.json) |
 | 6회차 | [1·2열 템플릿·자동 정렬과 전체 33문항 검증](reports/rounds/06-2026-12-03-round06-verified.json) |
+| 7회차 | [가격·RSI와 조회 설정 2문항, 실모델 연결 작업본 검증](reports/rounds/07-2026-12-04-round07-final.json) |
 
 ## 실행
 

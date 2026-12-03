@@ -81,23 +81,49 @@ def reachable_statements(
     return visited
 
 
+# Positional child arrays exposed by the Host's canvas tree.
+_CHILD_SLOTS = {
+    "Col": (0,), "Row": (0,), "Grid": (0,), "Box": (0,), "Card": (0,),
+    "CanvasItem": (2,), "Form": (0,), "Disclosure": (1,), "QueryPanel": (0, 2),
+}
+
+
+def argument_ranges(source: str, start: int) -> list[tuple[int, int]]:
+    """Locate comma-separated expressions inside a call or object."""
+    ranges = []
+    depth = 0
+    for index, char in enumerate(tokens(source)[start:], start):
+        if not depth and char in ",)}]":
+            if source[start:index].strip():
+                ranges.append((start, index))
+            if char != ",":
+                return ranges
+            start = index + 1
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+    return []
+
+
 def append_children(parts: dict[str, str], children: list[str]) -> str:
     if "root" not in parts:
         return f"root = Col([{','.join(children)}],3)"
     root = parts["root"]
-    masked = tokens(root)
-    start = re.match(r"root\s*=\s*Col\s*\(\s*\[", masked)
-    if not start:
-        raise ValueError("현재 캔버스의 루트에 블록을 추가할 수 없습니다.")
-    depth = 1
-    for index in range(start.end(), len(masked)):
-        char = masked[index]
-        depth += int(char == "[") - int(char == "]")
-        if depth == 0:
-            previous = root[start.end() : index].strip()
-            separator = "," if previous and not previous.endswith(",") else ""
-            return root[:index] + separator + ",".join(children) + root[index:]
-    raise ValueError("캔버스 루트의 블록 목록을 확인할 수 없습니다.")
+    match = re.match(rf"root\s*=\s*({NAME})\s*\(", root)
+    if match:
+        ranges = argument_ranges(root, match.end())
+        for slot in _CHILD_SLOTS.get(match[1], ()):
+            if slot >= len(ranges):
+                continue
+            start, end = ranges[slot]
+            existing = root[start:end].strip()
+            if existing.startswith("[") and existing.endswith("]"):
+                index = start + len(root[start:end].rstrip()) - 1
+                previous = existing[1:-1].strip()
+                separator = "," if previous and not previous.endswith(",") else ""
+                return root[:index] + separator + ",".join(children) + root[index:]
+    raise ValueError("현재 캔버스의 루트에 블록을 추가할 수 없습니다.")
 
 
 def presentation_errors(program: str) -> list[str]:

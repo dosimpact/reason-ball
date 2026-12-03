@@ -1,0 +1,43 @@
+meta {
+  name: RC-LAYOUT-001 AI relative move follows the visible pinned grid
+  type: http
+  seq: 50
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const names = ["a", "b", "c"];
+  const blocks = names.map((declaration, index) => ({
+    id: String(index + 1).padStart(8, "0") + "-1111-4111-8111-111111111111",
+    declaration, title: declaration, pinned: declaration === "c",
+    layout: { x: 0, y: [8, 0, 4][index], w: 24, h: 4 },
+  }));
+  const document = {
+    id: "same-grid-move", title: "고정 슬롯", ticker: "", conversation: [],
+    program: ["root = Col([a, b, c])", ...names.map(name => `${name} = Card([Title("${name}")])`)].join("\n"),
+    blocks,
+  };
+  bru.setVar("sameGridBlocks", blocks);
+  req.setBody({ researchCanvasDraft: {
+    mode: "stage", document, selectedIds: [], edits: [{ kind: "move", blockId: blocks[0].id, direction: "up" }],
+  } });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Moves A up across the fixed slot after a layout-only B, C, A reorder", function () {
+    const [a, b, c] = bru.getVar("sameGridBlocks");
+    const { document } = res.getBody();
+    expect(document.program).to.include("root = Col([a, c, b])");
+    expect(document.blocks.map(block => block.id)).to.deep.equal([a.id, c.id, b.id]);
+    expect(document.blocks[1]).to.deep.equal(c);
+    expect(document.blocks.map(block => block.layout.y)).to.deep.equal([0, 4, 8]);
+  });
+}

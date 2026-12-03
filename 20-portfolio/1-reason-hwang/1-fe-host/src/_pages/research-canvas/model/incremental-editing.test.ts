@@ -13,6 +13,18 @@ const baseProgram = [
 ].join("\n");
 
 describe("Research Canvas incremental editing", () => {
+  it.each([
+    ['Row([first], 8, "start", "between", true)', 'Row([first, added], 8, "start", "between", true)'],
+    ['Card([first])', 'Card([first, added])'],
+    ['Disclosure("Reference", [first])', 'Disclosure("Reference", [first, added])'],
+  ])("appends only within the existing child slot of %s", (before, after) => {
+    const snapshot = indexInlineProgram(`root = ${before}\nfirst = Card([Text("first")])`);
+    const patch = { type: "patch" as const, program: `root = ${after}\nadded = Card([Text("added")])` };
+    expect(mergeCanvasPatch(snapshot, patch, []).blocks.map(block => block.declaration)).toEqual(["first", "added"]);
+    expect(() => mergeCanvasPatch(snapshot, { ...patch, program: patch.program.replace("first, added", "added, first") }, []))
+      .toThrow("기존 캔버스 구성을 유지");
+  });
+
   it("rejects recovered object keys before a generated chart can lose data", () => {
     const invalid =
       'root = Col([Chart("bar", [{EPS:"3달러",주가:3*20,"?":0}], "EPS", ["주가"])])';
@@ -179,6 +191,16 @@ $threshold = 4`);
     const chart = canvas.blocks.find(block => block.declaration === "chart")!;
     const resolved = blockQueryContext(chart, canvas, { $ticker: "NVDA", $localTicker: "MSFT", $localPeriod: { value: "120" } });
     expect(resolved?.query).toMatchObject({ type: "price", ticker: "MSFT", count: 120 });
+  });
+
+  it("uses the price connector default count when the current Query omits a saved count", () => {
+    const canvas = indexInlineProgram([
+      'root = Col([chart])',
+      'chart = FinancialChart(localData)',
+      'localData = Query("technical_analysis_chart", {interval:"1d",ticker:"AAPL"}, {bars:[]})',
+    ].join("\n"));
+    const chart = { ...canvas.blocks[0], query: { type: "price" as const, ticker: "AAPL", count: 60, interval: "1wk" as const, instances: "[]" } };
+    expect(blockQueryContext(chart, canvas, {})?.query).toMatchObject({ ticker: "AAPL", count: 120, interval: "1d" });
   });
 
   it("freezes all current query keys and excludes historical private ticker data", () => {

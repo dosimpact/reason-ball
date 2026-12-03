@@ -3,7 +3,7 @@ import { financialSeriesPromptExamples } from "./components/financial/series-cha
 import { financialPromptExamples } from "./components/financial/prompt-examples";
 import { canvasItemPromptExamples } from "./components/canvas-item/prompt-examples";
 import { actions } from "./actions";
-import { functions } from "./functions";
+import { functions } from "@/shared/lib/openui-functions";
 import "./components/theme.css";
 import "./components/components.css";
 import "./components/map/map.css";

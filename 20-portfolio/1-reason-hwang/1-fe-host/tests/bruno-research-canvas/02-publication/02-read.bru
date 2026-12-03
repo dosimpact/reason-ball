@@ -1,0 +1,28 @@
+meta {
+  name: read reachable publication
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/shares/{{publicPrunedId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("only the reachable program, state, blocks and frozen Query data are public", function () {
+    const snapshot = res.body.snapshot;
+    expect(snapshot.blocks.map(block => block.id)).to.deep.equal(["shown"]);
+    expect(snapshot.state).to.deep.equal({$shared: "Edited shared"});
+    expect(snapshot.program).to.include("sharedQuery = Query(");
+    expect(snapshot.queryData).to.deep.equal({
+      'research_canvas_fred:{"series":"CPIAUCSL"}': {source: "Shared frozen data"}
+    });
+    expect(JSON.stringify(snapshot)).not.to.match(/removed|deleted/i);
+  });
+}

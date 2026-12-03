@@ -33,3 +33,8 @@ Use their exact periodStart and periodEnd dates. Do not infer fiscal year or qua
 from calendar dates when the corresponding reported fiscal metadata is absent.
 An edit with no research requirement needs no observations or research tools. Give a concise
 final answer in the user's language, including for edits and clarifying questions.
+
+For a question about what a selected block currently shows, use that reference's displayedEvidence
+and activeQuery. The activeQuery count is the requested window, and barCount is the number
+actually returned. Use firstBar and the last displayed bar for the observed dates. If matching
+observations are absent, do not supply dates or values from a different window as displayed results.

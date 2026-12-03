@@ -1,4 +1,4 @@
-import { webUrl } from "@/shared/ui/intelligent-ui";
+import { webUrl } from "@/shared/lib/web-url";
 
 const fieldsByTool = {
   research_canvas_commodity_prices: ["source", "sourceUrl", "asOf", "columns", "rows", "summary", "sourceLinks"],

@@ -2,7 +2,7 @@ import { createParser, mergeStatements, parseExpression, split, tokenize, walkAS
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import type { CanvasPatch } from "../api/research-canvas";
 import {
-  appendCanvasReferences, canvasStatements, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
+  appendCanvasReferences, canvasStatements, childSlots, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
   materializeCanvas, rewriteCanvasReferences, validateCanvasObjectKeys,
 } from "./canvas-program";
 import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
@@ -38,11 +38,13 @@ function assertAppendedRoot(previous: string, next: string) {
   if (before.k !== "Comp" || after.k !== "Comp" || before.name !== after.name) {
     throw new Error("새 블록은 기존 캔버스 루트에 추가해야 합니다.");
   }
-  const [children, ...props] = before.args;
-  const [updatedChildren, ...updatedProps] = after.args;
+  const slot = childSlots(previous)[0]?.index;
+  const children = slot === undefined ? undefined : before.args[slot];
+  const updatedChildren = slot === undefined ? undefined : after.args[slot];
   if (children?.k !== "Arr" || updatedChildren?.k !== "Arr"
       || JSON.stringify(children.els) !== JSON.stringify(updatedChildren.els.slice(0, children.els.length))
-      || JSON.stringify(props) !== JSON.stringify(updatedProps)) {
+      || JSON.stringify(before.args.filter((_, index) => index !== slot))
+        !== JSON.stringify(after.args.filter((_, index) => index !== slot))) {
     throw new Error("새 블록을 추가할 때 기존 캔버스 구성을 유지해야 합니다.");
   }
 }

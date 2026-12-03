@@ -1,0 +1,19 @@
+meta {
+  name: revoke reachable publication
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/research-canvas/shares/{{publicPrunedId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{publicPrunedOwner}}
+}
+
+assert {
+  res.status: eq 200
+}

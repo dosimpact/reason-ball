@@ -12,3 +12,9 @@ import { textFunctions } from "./text";
  * and @Now. Bad arguments, or a throw, make a call evaluate to null.
  */
 export const functions = [...listFunctions, ...numberFunctions, ...textFunctions, ...colorFunctions, ...dateFunctions, ...dataFunctions];
+export { colorFunctions } from "./colors";
+export { dataFunctions } from "./data";
+export { dateFunctions } from "./dates";
+export { listFunctions } from "./lists";
+export { numberFunctions } from "./numbers";
+export { textFunctions } from "./text";

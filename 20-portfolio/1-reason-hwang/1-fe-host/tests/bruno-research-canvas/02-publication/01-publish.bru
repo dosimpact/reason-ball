@@ -1,0 +1,40 @@
+meta {
+  name: publish snapshot with unreachable declarations
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/research-canvas/shares
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Reachable publication",
+    "listed": false,
+    "snapshot": {
+      "ticker": "",
+      "program": "root = Col([shown])\nshown = Card([Text($shared), ResearchCanvasData(\"fred\", sharedQuery)])\nremoved = Card([Text($removed), ResearchCanvasData(\"fred\", sharedQuery), ResearchCanvasData(\"fred\", removedQuery)])\n$shared = \"Default shared\"\n$removed = \"Deleted default\"\nsharedQuery = Query(\"research_canvas_fred\", {series: \"CPIAUCSL\"}, {rows: []})\nremovedQuery = Query(\"research_canvas_fred\", {series: \"DELETED\"}, {rows: []})",
+      "blocks": [
+        {"id": "shown", "title": "Shown", "declaration": "shown", "pinned": false, "layout": {"x": 0, "y": 0, "w": 24, "h": 8}},
+        {"id": "removed", "title": "Removed block", "declaration": "removed", "pinned": false, "layout": {"x": 0, "y": 8, "w": 24, "h": 8}}
+      ],
+      "state": {"$shared": "Edited shared", "$removed": "Deleted binding"},
+      "queryData": {
+        "research_canvas_fred:{\"series\":\"CPIAUCSL\"}": {"source": "Shared frozen data"},
+        "research_canvas_fred:{\"series\":\"DELETED\"}": {"source": "Deleted frozen data"}
+      }
+    }
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar("publicPrunedId", res.body.id);
+  bru.setVar("publicPrunedOwner", res.body.ownerToken);
+}

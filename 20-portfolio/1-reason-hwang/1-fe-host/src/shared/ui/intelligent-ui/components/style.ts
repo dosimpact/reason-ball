@@ -7,20 +7,7 @@ import { z } from "zod/v4";
 const UNSAFE_CSS = /(url|image|image-set|cross-fade|element|expression|paint|var|attr|env)\s*\(|@import|[\\;{}<>]/i;
 const isSafeCss = (value: string) => !UNSAFE_CSS.test(value);
 
-function protocolOf(value: string): string | null {
-  try {
-    return new URL(value.trim()).protocol;
-  } catch {
-    return null;
-  }
-}
-
-/** An absolute http(s) URL, or null. Relative URLs would resolve against this app. */
-export function webUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const protocol = protocolOf(value);
-  return protocol === "http:" || protocol === "https:" ? value.trim() : null;
-}
+export { webUrl } from "@/shared/lib/web-url";
 
 // Shared prop schemas
 /** Children slot: any component, or a list of them (from @Each). Printed as `Node[]`. */

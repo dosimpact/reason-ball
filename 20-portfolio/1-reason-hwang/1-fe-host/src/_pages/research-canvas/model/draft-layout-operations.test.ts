@@ -37,6 +37,43 @@ describe("Research Canvas draft layout operations", () => {
     expect(answer).toBe("블록을 옮겼습니다.");
   });
 
+  it("moves by the visible order after a layout-only drag", () => {
+    const snapshot = indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([a, b, c])",
+      ...["a", "b", "c"].map(name => `${name} = Card([Title("${name}")])`),
+    ].join("\n"));
+    const [a, b, c] = snapshot.blocks;
+    a.layout.y = 8;
+    b.layout.y = 0;
+    c.layout.y = 4;
+    const document = { ...snapshot, id: "draft", title: "분석", conversation: [] };
+    expect(commit(document, [], { kind: "move", blockId: a.id, direction: "up" }).result.blocks
+      .map(block => block.id)).toEqual([b.id, a.id, c.id]);
+    expect(commit(document, [], { kind: "move", blockId: a.id, direction: "down" }).result.blocks)
+      .toEqual(snapshot.blocks);
+  });
+
+  it.each([
+    { direction: "down" },
+    { target: "pin", position: "after" },
+    { target: "b", position: "after" },
+  ])("keeps pinned slots through AI movement $direction $target", ({ direction, target, position }) => {
+    const snapshot = indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([a, pin, b])",
+      ...["a", "pin", "b"].map(name => `${name} = Card([Title("${name}")])`),
+    ].join("\n"));
+    const [a, pin, b] = snapshot.blocks;
+    pin.pinned = true;
+    pin.layout = { x: 0, y: 4, w: 24, h: 4 };
+    b.layout.y = 8;
+    const document = { ...snapshot, id: "draft", title: "분석", conversation: [] };
+    const destination = target === "pin" ? pin : b;
+    const move = direction ? { direction } : { targetId: destination.id, position };
+    const { result } = commit(document, [], { kind: "move", blockId: a.id, ...move });
+    expect(result.blocks.map(block => block.id)).toEqual([b.id, pin.id, a.id]);
+    expect(result.blocks[1]).toEqual(pin);
+  });
+
   it("moves a selected block inside an unselected destination", () => {
     const document = draft();
     const [parent, first, second, destination, last] = document.blocks;

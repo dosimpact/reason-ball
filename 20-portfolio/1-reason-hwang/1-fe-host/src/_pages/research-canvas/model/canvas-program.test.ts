@@ -147,6 +147,21 @@ describe("Research Canvas program and layout", () => {
       .toEqual([0, 4]);
   });
 
+  it("appends to the last movable root slot while keeping a pin at the bottom", () => {
+    const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([a, b, pin])",
+      ...["a", "b", "pin"].map(name => `${name} = Card([Title("${name}")])`),
+    ].join("\n"));
+    const [a, b, pin] = canvas.blocks;
+    pin.layout = { x: 0, y: 8, w: 24, h: 4 };
+    pin.pinned = true;
+    b.layout.y = 4;
+    const next = moveCanvasBlock(canvas, a.id, undefined, "inside");
+    expect(canvasStatements(next.program!).get("root")).toBe("Col([b, a, pin])");
+    expect(next.blocks.map(block => block.id)).toEqual([b.id, a.id, pin.id]);
+    expect(next.blocks[2]).toEqual(pin);
+  });
+
   it("promotes a child beside its parent in the visible root order", () => {
     const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, [
       'root = Col([parent, first, second])',

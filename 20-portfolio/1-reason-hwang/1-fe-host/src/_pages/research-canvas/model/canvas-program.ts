@@ -1,6 +1,6 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
 import { MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
-import { orderedCanvasGridIds, packCanvasGrid } from "./canvas-grid";
+import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
 export type CanvasDropPosition = "before" | "after" | "inside";
@@ -88,7 +88,7 @@ export function richTextEditorBinding(expression: string) {
   return /^\$[A-Za-z_]\w*$/.test(binding ?? "") ? binding : undefined;
 }
 
-function childSlots(value: string) {
+export function childSlots(value: string) {
   const call = componentCall(value);
   if (!call) return [];
   const primary = primaryChildSlots[call.name];
@@ -200,15 +200,27 @@ export function validateCanvasBlockStructure(program: string): void {
   locations(declarations);
 }
 
-function programForDeclaration(statements: Map<string, string>, declaration: string): string {
+export function reachableCanvasReferences(statements: Map<string, string>, declaration = "root"): Set<string> {
   const used = new Set<string>();
-  function visit(name: string) {
-    const expression = statements.get(name);
-    if (!expression || used.has(name)) return;
+  const pending = [declaration];
+  while (pending.length) {
+    const name = pending.pop()!;
+    if (used.has(name)) continue;
     used.add(name);
-    for (const dependency of declarationReferences(expression)) visit(dependency);
+    const expression = statements.get(name);
+    if (expression) pending.push(...declarationReferences(expression));
   }
-  visit(declaration);
+  return used;
+}
+
+export function pruneCanvasProgram(program: string): string {
+  const statements = canvasStatements(program);
+  const used = reachableCanvasReferences(statements);
+  return serialize(new Map([...statements].filter(([name]) => used.has(name))));
+}
+
+function programForDeclaration(statements: Map<string, string>, declaration: string): string {
+  const used = reachableCanvasReferences(statements, declaration);
   const selected = new Map([...statements].filter(([name]) => used.has(name)));
   selected.set("root", `Col([${declaration}])`);
   return serialize(selected);
@@ -433,6 +445,12 @@ function orderCanvasRun(statements: Map<string, string>, locations: Location[], 
   statements.set(run.owner, replaceSlot(expression, slot.index, items));
 }
 
+export function visibleCanvasSiblings(snapshot: Snapshot, id: string): string[] {
+  const grid = canvasGridBlocks(snapshot);
+  const source = grid.find(block => block.id === id);
+  return source ? orderedCanvasGridIds(grid.filter(block => block.parentId === source.parentId)) : [];
+}
+
 export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string | undefined, position: CanvasDropPosition): Snapshot {
   const current = materializeCanvas(snapshot);
   const source = current.blocks.find(block => block.id === id);
@@ -457,6 +475,18 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
     ? entries.find(entry => entry.owner === destination && entry.slot === destinationSlot.index
       && entry.declaration === destinationSlot.items.at(-1))
     : to;
+  if (targetRun && from.owner === targetRun.owner && from.slot === targetRun.slot && from.run === targetRun.run) {
+    const grid = canvasGridBlocks(current);
+    const siblings = visibleCanvasSiblings(current, id);
+    const insertion = nesting ? siblings.length : siblings.indexOf(targetId!) + Number(position === "after");
+    const layouts = reorderCanvasGrid(grid, id, insertion - Number(siblings.indexOf(id) < insertion));
+    if (!layouts) return current;
+    const members = new Set(siblings);
+    const reordered = current.blocks.map(block => members.has(block.id) ? { ...block, layout: layouts.get(block.id)! } : block);
+    orderCanvasRun(statements, entries, from, reordered);
+    return indexCanvasProgram({ ...current, blocks: reordered }, serialize(statements));
+  }
+
   orderCanvasRun(statements, entries, from, current.blocks);
   if (targetRun) orderCanvasRun(statements, entries, targetRun, current.blocks);
 
@@ -497,14 +527,9 @@ export function moveCanvasBlockOneStep(snapshot: Snapshot, id: string, direction
   const current = materializeCanvas(snapshot);
   const source = current.blocks.find(block => block.id === id);
   if (!source?.declaration || source.pinned) return current;
-  const entries = locations(canvasStatements(current.program ?? ""));
-  const from = entries.find(entry => entry.declaration === source.declaration);
-  if (!from) return current;
-  const siblings = entries.filter(entry => entry.owner === from.owner && entry.slot === from.slot);
+  const siblings = visibleCanvasSiblings(current, id);
   const offset = direction === "up" ? -1 : 1;
-  const target = siblings[siblings.indexOf(from) + offset];
-  if (!target) return current;
-  const targetId = current.blocks.find(block => block.declaration === target.declaration)?.id;
+  const targetId = siblings[siblings.indexOf(id) + offset];
   return targetId ? moveCanvasBlock(current, id, targetId, direction === "up" ? "before" : "after") : current;
 }
 

@@ -81,7 +81,7 @@
   top: 4px;
 }
 .research-canvas-block-toolbar + .research-canvas-block-header { padding-left: 70px; }
-.research-canvas-block-toolbar .research-canvas-drag { cursor: grab; }
+.research-canvas-block-toolbar .research-canvas-drag { cursor: grab; touch-action: none; }
 .research-canvas-block-toolbar button[aria-pressed="true"] { color: var(--primary); }
 @media (hover: hover) {
   .research-canvas-block > .research-canvas-block-toolbar { opacity: 0; }

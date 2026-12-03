@@ -1,0 +1,27 @@
+meta {
+  name: Append a new note through the connected agent
+  type: http
+  seq: 5
+}
+post {
+  url: {{baseUrl}}/threads/{{compatibleRootThread}}/runs/wait
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id": "research_canvas_agent", "input": {"question": "기존 차트와 참고 메모를 그대로 두고, 캔버스 맨 끝에 ‘검증 메모’라는 제목의 편집 가능한 문서 블록을 추가해 줘. 문서의 본문은 ‘기존 패널 뒤에 추가됨’으로 써 줘.", "expectedRevision": 2, "turnId": "compatible-root-add", "contextMode": "auto"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Commit a new block while preserving Row properties and existing order", function() {
+    const { canvasDocument, canvasRevision } = res.getBody();
+    expect(canvasRevision).to.equal(3);
+    expect(canvasDocument.program).to.match(/^root = Row\(\[chart, note,\s*\w+\], 8, "start", "between", true\)/m);
+    expect(canvasDocument.blocks.slice(0, 2).map(block => block.id)).to.deep.equal(["chart", "note"]);
+    expect(canvasDocument.blocks.some(block => block.title === "검증 메모")).to.equal(true);
+    expect(canvasDocument.program).to.include("RichTextEditor(");
+    expect(canvasDocument.program).to.include("기존 패널 뒤에 추가됨");
+  });
+}

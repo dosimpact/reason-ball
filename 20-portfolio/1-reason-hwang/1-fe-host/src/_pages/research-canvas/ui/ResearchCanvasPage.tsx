@@ -18,11 +18,13 @@ import {
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
-import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, indexCanvasProgram, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
+import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, indexCanvasProgram, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, pruneCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
 import { queryResultMetadata } from "../model/canvas-evidence";
 import { mergeCanvasPatch, pinInlineBlock } from "../model/incremental-editing";
+import { applyCanvasHistory, type CanvasHistoryEntry } from "../model/canvas-history";
+import { pruneCanvasPublication } from "../model/canvas-publication";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
 import { retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
@@ -36,6 +38,34 @@ import { ResearchCanvasWorkbench } from "./ResearchCanvasWorkbench";
 import "./research-canvas.css";
 
 type View = "canvas" | "library" | "published";
+type CanvasStateChanges = Parameters<typeof saveDraft>[2];
+
+function canvasStateChanges(document: ResearchCanvas, state: Record<string, unknown>): CanvasStateChanges | undefined {
+  const materialized = materializeCanvas(snapshotResearchCanvas(document));
+  const settings = canvasPeriodSettings(materialized.state);
+  const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
+    && String(bindingValue(state.$period)) !== String(sharedPanelPeriod(materialized));
+  const nextState = withCanvasPeriodSettings(state, panelPeriodChanged ? { compare: false } : settings);
+  const value = bindingValue(state.$ticker);
+  const ticker = typeof value === "string" && /^[A-Z0-9.^=-]{1,24}$/.test(value) ? value : document.ticker;
+  if (ticker === document.ticker && canvasValueKey(materialized.state) === canvasValueKey(nextState)) return;
+  const { program, blocks } = materialized;
+  return {
+    ...(program === document.program ? {} : { program, blocks }), state: nextState,
+    ...(ticker === document.ticker ? {} : { ticker }),
+  };
+}
+
+function canvasValueKey(value: unknown) {
+  return JSON.stringify(value, (_name, item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)));
+  });
+}
+
+function isRetryableSave(failure: unknown) {
+  return !(failure instanceof CanvasRequestError) || failure.status >= 500 || failure.status === 429;
+}
 
 function queryTicker(block: Block, ticker: string) {
   return block.linked !== false && block.query?.type !== "fred" ? ticker : "";
@@ -137,6 +167,9 @@ export function ResearchCanvasPage() {
   const saving = useRef(false);
   const pendingCanvasState = useRef<Record<string, unknown> | null>(null);
   const canvasStateTask = useRef<Promise<boolean> | null>(null);
+  const acknowledgedCanvasState = useRef<ServerDraft | undefined>(undefined);
+  const ambiguousCanvasWrites = useRef<CanvasStateChanges[]>([]);
+  const [canvasStateFailure, setCanvasStateFailure] = useState<"retry" | "conflict">();
   const [savingState, setSavingState] = useState(false);
   const [rendererVersion, setRendererVersion] = useState(0);
   const canvasesRef = useRef(canvases);
@@ -161,13 +194,13 @@ export function ResearchCanvasPage() {
   const threadStatusRef = useRef(threadStatus);
   const threadRunning = !!threadId && threadStatus?.id === threadId && threadStatus.running;
   const canvasRunning = running || threadRunning;
-  const busy = canvasRunning || syncing || savingState || (!!threadId && threadStatus?.id !== threadId);
+  const busy = canvasRunning || syncing || savingState || !!canvasStateFailure || (!!threadId && threadStatus?.id !== threadId);
   const composerLocked = canvasRunning || syncing || (!!threadId && threadStatus?.id !== threadId);
   const readOnly = !!canvas && draftRevision === undefined;
   const locked = busy || readOnly;
   const execution = useRef<Execution | null>(null);
-  const past = useRef<Snapshot[]>([]);
-  const future = useRef<Snapshot[]>([]);
+  const past = useRef<CanvasHistoryEntry[]>([]);
+  const future = useRef<CanvasHistoryEntry[]>([]);
   const [progress, setProgress] = useState<Snapshot>();
   const [queriesReady, setQueriesReady] = useState(false);
   const [nativeData, setNativeData] = useState<Record<string, unknown>>({});
@@ -190,6 +223,17 @@ export function ResearchCanvasPage() {
   const [tickerInput, setTickerInput] = useState("");
   const [symbolResults, setSymbolResults] = useState<{ query: string; symbols: { ticker: string; name: string }[] }>();
   const symbols = symbolResults?.query === tickerInput.trim() ? symbolResults.symbols : [];
+
+  useEffect(() => {
+    if (!savingState && !canvasStateFailure) return;
+    function preserveUnsavedEdits(event: BeforeUnloadEvent) {
+      if (!pendingCanvasState.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", preserveUnsavedEdits);
+    return () => window.removeEventListener("beforeunload", preserveUnsavedEdits);
+  }, [savingState, canvasStateFailure]);
 
   const observeThread = useCallback((id: string, running: boolean) => {
     if (threadStatusRef.current?.id === id && threadStatusRef.current.running === running) return;
@@ -314,7 +358,7 @@ export function ResearchCanvasPage() {
   }, [tickerInput, busy, tickerOpen]);
 
   function openCanvas(next?: CachedCanvas, thread = next?.threadId) {
-    if (saving.current || execution.current) return;
+    if (saving.current || pendingCanvasState.current || execution.current) return;
     shareRequest.current?.abort();
     followChat.current = true;
     setSelection({ ids: [] });
@@ -349,8 +393,8 @@ export function ResearchCanvasPage() {
     setCanvasLocation(canvasRef.current, requestedThread.current);
   }
 
-  function rememberEdit(baseline: Snapshot) {
-    past.current = [...past.current.slice(-49), baseline];
+  function rememberEdit(before: Snapshot, document: ResearchCanvas) {
+    past.current = [...past.current.slice(-49), { before, after: snapshotResearchCanvas(document) }];
     future.current = [];
   }
 
@@ -372,7 +416,7 @@ export function ResearchCanvasPage() {
       try {
         if (document.hidden || saving.current || execution.current) return;
         const active = await isCanvasThreadRunning(id, controller.signal);
-        if (controller.signal.aborted || saving.current || execution.current) return;
+        if (controller.signal.aborted || saving.current || pendingCanvasState.current || execution.current) return;
         if (!active && threadStatusRef.current?.id === id && threadStatusRef.current.running) {
           const previousRevision = revisionRef.current;
           const draft = await refreshDraft(id, controller.signal);
@@ -406,10 +450,10 @@ export function ResearchCanvasPage() {
     }
   }
 
-  async function persist(next: ResearchCanvas, committed?: () => void) {
+  async function persist(next: ResearchCanvas, committed?: (document: ResearchCanvas) => void) {
     const current = canvasRef.current;
     const revision = revisionRef.current;
-    if (!current?.threadId || revision === undefined || saving.current || execution.current) return;
+    if (!current?.threadId || revision === undefined || saving.current || pendingCanvasState.current || execution.current) return;
     const { id: _id, threadId: _threadId, ...editable } = next;
     void _id;
     void _threadId;
@@ -422,7 +466,7 @@ export function ResearchCanvasPage() {
     setError("");
     try {
       const draft = await saveDraft(current.threadId, revision, changes);
-      committed?.();
+      committed?.(draft.document);
       acceptDraft(draft);
       setSelection(previous => retainCanvasSelection(previous, id => draft.document.blocks.some(block => block.id === id)));
     } catch (failure) {
@@ -445,7 +489,7 @@ export function ResearchCanvasPage() {
     try {
       const result = change(current);
       void persist({ ...current, ticker: result.ticker, blocks: result.blocks, program: result.program, state: result.state, queryData: result.queryData },
-        () => rememberEdit(baseline));
+        document => rememberEdit(baseline, document));
     } catch (failure) { setError(errorMessage(failure)); }
   }
 
@@ -454,12 +498,16 @@ export function ResearchCanvasPage() {
     if (execution.current || saving.current || !current) return;
     const source = reverse ? past : future;
     const destination = reverse ? future : past;
-    const next = source.current.at(-1);
-    if (!next) return;
-    void persist({ ...current, ...next }, () => {
+    const entry = source.current.at(-1);
+    if (!entry) return;
+    void persist({ ...current, ...applyCanvasHistory(current, entry, reverse) }, document => {
       source.current.pop();
-      destination.current.push(snapshotResearchCanvas(current));
+      destination.current.push(entry);
       setSelection({ ids: [] });
+      // The renderer's store keeps removed bindings until it is remounted.
+      if (Object.keys(current.state ?? {}).some(name => !Object.hasOwn(document.state ?? {}, name))) {
+        setRendererVersion(version => version + 1);
+      }
     });
   }
 
@@ -504,65 +552,110 @@ export function ResearchCanvasPage() {
     const entry = current.blocks.find(block => block.id === id);
     if (!entry || Object.entries(change).every(([key, value]) => JSON.stringify(entry[key as keyof Block]) === JSON.stringify(value))) return;
     const blocks = current.blocks.map(block => block.id === id ? { ...block, ...change } : block);
-    void persist({ ...current, blocks }, history ? () => rememberEdit(snapshotResearchCanvas(current)) : undefined);
+    void persist({ ...current, blocks }, history ? document => rememberEdit(snapshotResearchCanvas(current), document) : undefined);
   }
 
-  async function saveCanvasState(initial: ResearchCanvas, revision: number, thread: string) {
-    let latest = { document: initial, revision };
+  async function saveCanvasState(initial: ServerDraft, thread: string) {
+    let latest = initial;
+    let retries = 1;
     try {
-      // The renderer emits a full snapshot for each action step or editor update.
-      // Keep rendering its newest input while older snapshots are being saved.
       while (pendingCanvasState.current) {
         const state = pendingCanvasState.current;
-        pendingCanvasState.current = null;
-        const { document } = latest;
-        const materialized = materializeCanvas(snapshotResearchCanvas(document));
-        const settings = canvasPeriodSettings(materialized.state);
-        const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
-          && String(bindingValue(state.$period)) !== String(sharedPanelPeriod(materialized));
-        const nextState = withCanvasPeriodSettings(state, panelPeriodChanged ? { compare: false } : settings);
-        const value = bindingValue(state.$ticker);
-        const ticker = typeof value === "string" && /^[A-Z0-9.^=-]{1,24}$/.test(value) ? value : document.ticker;
-        if (ticker === document.ticker && JSON.stringify(materialized.state) === JSON.stringify(nextState)) continue;
-        const { program, blocks } = materialized;
-        latest = await saveDraft(thread, latest.revision, {
-          ...(program === document.program ? {} : { program, blocks }), state: nextState,
-          ...(ticker === document.ticker ? {} : { ticker }),
-        });
+        const changes = canvasStateChanges(latest.document, state);
+        if (changes) {
+          try {
+            latest = await saveDraft(thread, latest.revision, changes);
+          } catch (failure) {
+            if (failure instanceof CanvasRequestError && failure.status === 409) {
+              const server = await getDraft(thread);
+              // A response may have been lost after the server accepted a write.
+              // Only recognize that revision as ours if it matches the attempted values.
+              const candidates = [...ambiguousCanvasWrites.current, changes];
+              const acknowledged = server?.revision === latest.revision + 1 && candidates.some(candidate =>
+                Object.entries(candidate).every(([name, value]) =>
+                  canvasValueKey(server.document[name as keyof ResearchCanvas]) === canvasValueKey(value)));
+              if (!acknowledged) {
+                setCanvasStateFailure("conflict");
+                setError("다른 작업과 충돌했습니다. 편집한 내용을 복사한 뒤 서버 작업본을 불러올 수 있습니다.");
+                return false;
+              }
+              latest = server;
+              acknowledgedCanvasState.current = latest;
+              ambiguousCanvasWrites.current = [];
+              continue;
+            }
+            if (!isRetryableSave(failure)) throw failure;
+            ambiguousCanvasWrites.current.push(changes);
+            if (!retries) throw failure;
+            retries--;
+            continue;
+          }
+          acknowledgedCanvasState.current = latest;
+          ambiguousCanvasWrites.current = [];
+        }
+        // A newer renderer snapshot can arrive while this request is in flight.
+        if (pendingCanvasState.current === state) pendingCanvasState.current = null;
       }
-      if (latest.revision !== revision) acceptDraft(latest);
+      if (acknowledgedCanvasState.current) acceptDraft(latest);
+      acknowledgedCanvasState.current = undefined;
+      ambiguousCanvasWrites.current = [];
+      setCanvasStateFailure(undefined);
       return true;
     } catch (failure) {
-      setSyncing(true);
-      setSavingState(false);
-      if (failure instanceof CanvasRequestError && failure.status === 409) {
-        await recoverSaveConflict(thread, latest.document);
-      } else {
-        if (latest.revision !== revision) acceptDraft(latest);
-        setError(errorMessage(failure));
-      }
-      setRendererVersion(version => version + 1);
+      setCanvasStateFailure("retry");
+      setError(errorMessage(failure));
       return false;
     } finally {
-      pendingCanvasState.current = null;
       canvasStateTask.current = null;
       saving.current = false;
       setSavingState(false);
-      setSyncing(false);
     }
   }
 
-  function recordCanvasState(state: Record<string, unknown>) {
-    const current = canvasRef.current;
+  function flushCanvasState() {
+    if (canvasStateTask.current) return canvasStateTask.current;
+    if (!pendingCanvasState.current) return;
+    const document = canvasRef.current;
     const revision = revisionRef.current;
-    if (!current?.threadId || revision === undefined || execution.current || (saving.current && !canvasStateTask.current)) return;
-    pendingCanvasState.current = state;
-    if (canvasStateTask.current) return;
-    const thread = current.threadId;
+    if (!document?.threadId || revision === undefined || canvasStateFailure === "conflict"
+      || execution.current || saving.current) return;
+    const thread = document.threadId;
+    const initial = acknowledgedCanvasState.current ?? { document, revision };
     saving.current = true;
     setSavingState(true);
     setError("");
-    canvasStateTask.current = Promise.resolve().then(() => saveCanvasState(current, revision, thread));
+    canvasStateTask.current = Promise.resolve().then(() => saveCanvasState(initial, thread));
+    return canvasStateTask.current;
+  }
+
+  function recordCanvasState(state: Record<string, unknown>) {
+    if (!canvasRef.current?.threadId || revisionRef.current === undefined
+      || execution.current || (saving.current && !canvasStateTask.current)) return;
+    pendingCanvasState.current = state;
+    void flushCanvasState();
+  }
+
+  async function discardConflictedCanvasState() {
+    const thread = canvasRef.current?.threadId;
+    if (!thread || saving.current) return;
+    saving.current = true;
+    setSyncing(true);
+    try {
+      await refreshDraft(thread);
+      pendingCanvasState.current = null;
+      acknowledgedCanvasState.current = undefined;
+      ambiguousCanvasWrites.current = [];
+      past.current = [];
+      future.current = [];
+      setRendererVersion(version => version + 1);
+      setCanvasStateFailure(undefined);
+      setError("");
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      saving.current = false;
+      setSyncing(false);
+    }
   }
 
   function updatePeriod(period: CanvasPeriod | undefined, compare: boolean) {
@@ -580,8 +673,9 @@ export function ResearchCanvasPage() {
   async function handleRun(question: string, quote?: { id: string; text: string }) {
     const text = question.trim();
     if (!text || composerLocked || readOnly || execution.current || loadRequest.current || loadFailed) return;
-    const stateSave = canvasStateTask.current;
+    const stateSave = flushCanvasState();
     if (stateSave && !await stateSave) return;
+    if (pendingCanvasState.current) return;
     if (execution.current || saving.current || loadRequest.current || threadStatusRef.current?.running) return;
     let current = canvasRef.current;
     let revision = revisionRef.current;
@@ -666,7 +760,7 @@ export function ResearchCanvasPage() {
       }
 
       if (committedTurn?.status === "complete" && draft.revision === revision + 1) {
-        if (JSON.stringify(snapshotResearchCanvas(draft.document)) !== JSON.stringify(baseline)) rememberEdit(baseline);
+        if (JSON.stringify(snapshotResearchCanvas(draft.document)) !== JSON.stringify(baseline)) rememberEdit(baseline, draft.document);
       } else if (draft.revision !== revision) {
         past.current = [];
         future.current = [];
@@ -748,7 +842,8 @@ export function ResearchCanvasPage() {
   }
 
   const materialized = useMemo(() => canvas && materializeCanvas(snapshotResearchCanvas(canvas)), [canvas]);
-  const projection = useMemo(() => materialized && projectCanvasPeriod(materialized), [materialized]);
+  const projection = useMemo(() => materialized?.program
+    ? projectCanvasPeriod({ ...materialized, program: pruneCanvasProgram(materialized.program) }) : undefined, [materialized]);
   const publication = useMemo(() => {
     if (!projection?.snapshot.program) return undefined;
     const state = canvasInitialState(projection.snapshot, false);
@@ -775,7 +870,7 @@ export function ResearchCanvasPage() {
           query: active?.query ?? block.query,
         };
       }) };
-      const response = await publishShare(title, topic, listed, snapshot);
+      const response = await publishShare(title, topic, listed, pruneCanvasPublication(snapshot));
       const owner = { title, topic, listed, imports: 0, updatedAt: new Date().toISOString(), ...response };
       saveOwners([...owners, owner]);
       setCopyStatus("");
@@ -937,7 +1032,7 @@ export function ResearchCanvasPage() {
         <p className="research-canvas-copy-status" role="status">{copyStatus}</p>
       </div>}
       {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked, onTickerChange: updateTicker, search: searchSymbols }}>
-        <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} queryResults={nativeData} busy={locked} savingState={savingState} selected={selected}
+        <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} queryResults={nativeData} busy={locked} savingState={savingState || (!!canvasStateFailure && !syncing && !canvasRunning)} selected={selected}
           onSelect={(id, mode) => {
             if (locked || execution.current) return;
             setSelection(previous => selectCanvasBlock(previous, visible.blocks.map(block => block.id), id, mode));
@@ -1017,6 +1112,8 @@ export function ResearchCanvasPage() {
       </nav>
     </header>
     {error && <p role="alert" className="research-canvas-feedback research-canvas-error">{error}</p>}
+    {view === "canvas" && canvasStateFailure === "retry" && <Button variant="outline" disabled={savingState} onClick={() => void flushCanvasState()}>저장 다시 시도</Button>}
+    {view === "canvas" && canvasStateFailure === "conflict" && <Button variant="outline" disabled={syncing} onClick={() => void discardConflictedCanvasState()}>편집을 버리고 서버 작업본 불러오기</Button>}
     {view === "canvas" && loadFailed && <Button variant="outline" disabled={busy} onClick={() => openCanvas(canvasRef.current, requestedThread.current)}>캔버스 다시 불러오기</Button>}
     {view === "library" && <ResearchCanvasLibrary owners={owners} onOwners={saveOwners} onOpen={openShare} onImport={importPublished} />}
     {view === "published" && (published ? <section className="research-canvas-workspace">
