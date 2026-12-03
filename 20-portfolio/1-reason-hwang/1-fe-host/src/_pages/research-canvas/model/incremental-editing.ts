@@ -77,8 +77,14 @@ export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetI
   const metadata = new Map(patch.blocks?.filter(block => changes.has(block.statement)).map(({ statement, ...block }) => [statement, block]));
   const next = indexCanvasProgram(before, program, metadata);
   assertPreviousBlocks(before, next);
-  if (targets.size && next.blocks.length !== before.blocks.length) {
-    throw new Error("새 블록은 별도의 추가 작업으로 만들어야 합니다.");
+  if (targets.size) {
+    const existingIds = new Set(before.blocks.map(block => block.id));
+    const byId = new Map(next.blocks.map(block => [block.id, block]));
+    for (const block of next.blocks.filter(block => !existingIds.has(block.id))) {
+      let parent = block.parentId ? byId.get(block.parentId) : undefined;
+      while (parent && !targets.has(parent.id)) parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+      if (!parent) throw new Error("새 블록은 별도의 추가 작업으로 만들어야 합니다.");
+    }
   }
 
   return researchCanvasSnapshot.parse({

@@ -18,7 +18,7 @@ import {
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
-import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
+import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, indexCanvasProgram, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
 import { queryResultMetadata } from "../model/canvas-evidence";
@@ -91,6 +91,23 @@ async function initializeDraft(canvas: ResearchCanvas, signal?: AbortSignal): Pr
   }
   const threadId = await createThread(researchCanvasClient(), signal);
   return saveDraft(threadId, 0, { ...canvas, threadId }, signal);
+}
+
+async function normalizeDraftBoundaries(draft: ServerDraft, signal: AbortSignal, retry = true): Promise<ServerDraft> {
+  const { document, revision } = draft;
+  if (!document.program || !document.threadId) return draft;
+  const program = normalizeCanvasProgram(document.program);
+  if (program === document.program) return draft;
+  const indexed = indexCanvasProgram(document, program);
+  try {
+    return await saveDraft(document.threadId, revision, { program: indexed.program, blocks: indexed.blocks }, signal);
+  } catch (failure) {
+    if (retry && failure instanceof CanvasRequestError && failure.status === 409) {
+      const latest = await getDraft(document.threadId, signal);
+      if (latest) return normalizeDraftBoundaries(latest, signal, false);
+    }
+    throw failure;
+  }
 }
 
 function setCanvasLocation(canvas?: ResearchCanvas, thread = canvas?.threadId) {
@@ -210,10 +227,12 @@ export function ResearchCanvasPage() {
     loadRequest.current = controller;
     setSyncing(true);
     try {
-      const draft = (thread && await getDraft(thread, controller.signal))
+      let draft = (thread && await getDraft(thread, controller.signal))
         || (cached && !cached.serverSaved && await initializeDraft(cached, controller.signal));
       if (controller.signal.aborted) return;
       if (!draft) throw new Error("서버에서 캔버스를 찾을 수 없습니다.");
+      draft = await normalizeDraftBoundaries(draft, controller.signal);
+      if (controller.signal.aborted) return;
       acceptDraft(draft);
       requestedThread.current = draft.document.threadId;
       setCanvasLocation(draft.document);

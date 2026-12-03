@@ -1,0 +1,63 @@
+meta {
+  name: RC-LAYOUT-001 Inline visual addition preserves identities and rejects unrelated declarations
+  type: http
+  seq: 39
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const document = bru.getVar("inlineVisualRegressionDocument");
+  if (!document) throw new Error("Run inline visual regression 38 before 39.");
+  const [parent, table, chart] = document.blocks;
+  const addDetails = {
+    kind: "update",
+    patches: [{
+      type: "patch",
+      selectedIds: [parent.id],
+      program: `parent = Card([Title("월별 실적"), ${table.declaration}, ${chart.declaration}, Table(["기준"], [["실제 관측"]])])`,
+    }],
+  };
+  const stage = { mode: "stage", document, selectedIds: [table.id] };
+  const staged = await bru.sendRequest({
+    method: "POST",
+    url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+    data: { researchCanvasDraft: { ...stage, edits: [addDetails] } },
+  });
+  bru.setVar("inlineVisualStaged", staged.data.document);
+  bru.setVar("inlineVisualStageStatus", staged.status);
+  req.setBody({ researchCanvasDraft: { ...stage, edits: [
+    addDetails,
+    { kind: "update", patches: [{
+      type: "patch",
+      selectedIds: [parent.id],
+      program: addDetails.patches[0].program + "\n"
+        + `${chart.declaration} = Chart("bar", [{month:"1월", sales:99}], "month", ["sales"])`,
+    }] },
+  ] } });
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("A parent update can add a visual while retaining all prior child IDs and parent links", function () {
+    const original = bru.getVar("inlineVisualRegressionDocument");
+    expect(bru.getVar("inlineVisualStageStatus")).to.equal(200);
+    const staged = bru.getVar("inlineVisualStaged");
+    expect(staged.blocks).to.have.length(4);
+    expect(staged.blocks.slice(0, 3)).to.deep.equal(original.blocks);
+    const newVisual = staged.blocks[3];
+    expect(newVisual.parentId).to.equal(original.blocks[0].id);
+    expect(staged.program).to.include(`${newVisual.declaration} = Table(["기준"], [["실제 관측"]])`);
+  });
+  test("An unrelated declaration in the same batch rejects the batch rather than returning a partial document", function () {
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("수정 대상으로 지정하지 않은 OpenUI 선언");
+    expect(body).not.to.have.property("document");
+  });
+}

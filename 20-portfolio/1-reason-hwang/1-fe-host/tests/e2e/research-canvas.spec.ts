@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { reloadAndOpenSavedCanvas, mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
+import { canvasStatements } from "../../src/_pages/research-canvas/model/canvas-program";
 import type { CanvasPatch } from "../../src/_pages/research-canvas/api/research-canvas";
 
 const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -17,12 +18,12 @@ const comparisonAnswer = "두 표는 같은 종목의 공시를 서로 다른 �
 const editQuestion = "선택한 표 두 개에 비교 기준을 표시해 줘";
 const titles = ["분기 매출", "공시 비교"];
 const reports = ["firstReport", "secondReport"];
-const section = (edited = false) => `Card([ResearchCanvasData("sec", report)${edited ? ', Text("수정된 비교 기준")' : ""}])`;
+const section = 'Card([ResearchCanvasData("sec", report)])';
 const initialProgram = [
   "root = Col([firstReport, secondReport, controls])",
   '$ticker = "AAPL"',
   'report = Query("research_canvas_sec", {ticker:$ticker}, {rows:[]})',
-  ...reports.map(name => `${name} = ${section()}`),
+  ...reports.map(name => `${name} = ${section}`),
   'controls = Card([SymbolSearch($ticker, [])])',
 ].join("\n");
 
@@ -87,8 +88,13 @@ async function installFixture(page: Page, { pauseFirstRun = false } = {}) {
         : request.input.question === selectedQuestion ? selectedAnswer
         : request.input.question === comparisonQuestion ? comparisonAnswer
         : editing ? "두 표를 수정했습니다." : "공시 표 두 개를 준비했습니다.";
+      const existing = canvasStatements(draft.drafts.get(threadId)?.document.program ?? "");
       const patch: CanvasPatch = editing
-        ? { type: "patch", selectedIds: request.input.selectedIds, program: reports.map(name => `${name} = ${section(true)}`).join("\n") }
+        ? { type: "patch", selectedIds: request.input.selectedIds, program: reports.map(name => {
+          const card = existing.get(name);
+          if (!card?.endsWith("])")) throw new Error(`Missing report Card: ${name}`);
+          return `${name} = ${card.slice(0, -2)}, Text("수정된 비교 기준")])`;
+        }).join("\n") }
         : { type: "patch", program: initialProgram, blocks: [
           ...reports.map((statement, index) => ({ statement, title: titles[index], query: { type: "sec" as const, ticker: "AAPL" } })),
           { statement: "controls", title: "분석 대상" },
@@ -246,7 +252,8 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   const composer = chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
   const send = chat.getByRole("button", { name: "보내기", exact: true });
   const edited = page.getByText("수정된 비교 기준", { exact: true });
-  const pin = page.getByRole("article").filter({ has: first }).getByRole("button", { name: "고정", exact: true });
+  const pin = page.getByRole("group", { name: `${titles[0]} 블록 도구`, exact: true })
+    .getByRole("button", { name: "고정", exact: true });
   await first.hover();
   await pin.click();
   await first.click();
@@ -274,7 +281,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   expect(new Set(asked.selectedIds).size).toBe(2);
   expect(asked.canvas?.filter(block => asked.selectedIds?.includes(block.id)).map(block => block.title)).toEqual(titles);
   await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText(titles);
-  await expect(page.getByRole("region", { name: "분석 캔버스" }).getByRole("article")).toHaveCount(3);
+  await expect(page.getByRole("region", { name: "분석 캔버스" }).getByRole("article")).toHaveCount(5);
   await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
   await expect(edited).toHaveCount(0);
   await expect(first).toHaveAttribute("aria-pressed", "true");

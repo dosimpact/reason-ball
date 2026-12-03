@@ -56,7 +56,8 @@ test("shared period, comparable observations, and connector evidence survive reo
   const period = page.getByRole("combobox", { name: "공통 기간" });
   const compare = page.getByRole("checkbox", { name: "이전 기간 비교" });
   const comparison = page.getByRole("region", { name: "이전 기간 비교" });
-  const price = page.getByRole("article", { name: "가격 차트", exact: true });
+  const price = page.getByRole("article", { name: "가격 차트", exact: true })
+    .filter({ has: page.getByRole("figure", { name: "NVDA candlestick chart", exact: true }) });
   const evidence = price.getByText("데이터 근거", { exact: true });
   await expect(page.getByRole("figure", { name: "NVDA candlestick chart" })).toBeVisible();
   await expect(period).toHaveValue("panel");
@@ -93,7 +94,7 @@ test("shared period, comparable observations, and connector evidence survive reo
   await expect(period).toHaveValue("1y");
   await expect(compare).toBeChecked();
   await expect.poll(() => drafts.get(threadId)?.document.state?.$peer_period).toBe(21);
-  expect(drafts.get(threadId)?.document.program).toBe(program);
+  expect(drafts.get(threadId)?.document.program).toBe(canvas.program);
 
   await reloadAndOpenSavedCanvas(page);
   await expect(period).toHaveValue("1y");

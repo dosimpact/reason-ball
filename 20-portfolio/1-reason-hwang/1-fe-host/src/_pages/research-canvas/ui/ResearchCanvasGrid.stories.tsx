@@ -190,3 +190,29 @@ export const NestedQueryNaturalHeight: Story = {
     });
   },
 };
+
+const inlineTableAndChart = [
+  "root = Col([panel])",
+  'panel = Card([Title("인라인 표와 차트"), Table(["월", "값"], [["1월",10],["2월",12]]), Chart("line", [{month:"1월",value:10},{month:"2월",value:12}], "month")])',
+].join("\n");
+
+export const InlineTableAndChart: Story = {
+  args: {
+    snapshot: indexCanvasProgram({ ticker: "", blocks: [] }, inlineTableAndChart),
+    onLayouts: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const parent = canvas.getByRole("article", { name: "인라인 표와 차트" });
+    const table = within(parent).getByRole("article", { name: /^표$/ });
+    const chart = within(parent).getByRole("article", { name: /^차트$/ });
+    await expect(within(table).getByRole("button", { name: "표 이동" })).toBeEnabled();
+    await expect(within(chart).getByRole("button", { name: "차트 이동" })).toBeEnabled();
+    await expect(within(table).getByRole("table")).toHaveTextContent("2월");
+    await expect(within(chart).getByRole("img", { name: /line chart/ })).toBeVisible();
+    await waitFor(() => {
+      const gap = chart.getBoundingClientRect().top - table.getBoundingClientRect().bottom;
+      return expect(Math.abs(gap - 12)).toBeLessThanOrEqual(1);
+    });
+  },
+};

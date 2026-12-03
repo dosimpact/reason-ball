@@ -83,6 +83,25 @@ describe("Research Canvas incremental editing", () => {
     expect(base.program).toBe(baseProgram);
   });
 
+  it("indexes inline visuals introduced inside an explicit update target while preserving other blocks", () => {
+    const base = indexInlineProgram(baseProgram);
+    const [parent, notice, sibling] = base.blocks;
+    const next = mergeCanvasPatch(base, {
+      type: "patch", selectedIds: [parent.id],
+      program: 'parent = Card([Title("분석"), notice, Table(["값"], [[10]]), Chart("bar", [{label:"A",value:10}], "label")])',
+    }, [parent.id]);
+    expect(next.blocks.filter(block => base.blocks.some(previous => previous.id === block.id))).toEqual(base.blocks);
+    const added = next.blocks.filter(block => !base.blocks.some(previous => previous.id === block.id));
+    expect(added).toHaveLength(2);
+    expect(added.every(block => block.parentId === parent.id)).toBe(true);
+    expect(next.blocks.find(block => block.id === notice.id)).toEqual(notice);
+    expect(next.blocks.find(block => block.id === sibling.id)).toEqual(sibling);
+    expect(() => mergeCanvasPatch(base, {
+      type: "patch", selectedIds: [parent.id],
+      program: 'parent = Card([notice])\nroot = Col([parent, sibling, Table(["値"], [[11]])])',
+    }, [parent.id])).toThrow("수정 대상으로 지정하지 않은");
+  });
+
   it("retains the earlier declarations across incremental creation patches", () => {
     const base = indexInlineProgram(baseProgram);
     const program = 'root = Col([parent, sibling, added])\nadded = Card([Text("새 블록")])';

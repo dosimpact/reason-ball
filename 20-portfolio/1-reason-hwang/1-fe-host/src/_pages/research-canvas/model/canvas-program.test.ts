@@ -1,9 +1,10 @@
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
 import { OpenuiSystemPromptSpec, runtimeOpenuiSchema, savedOpenuiSchema } from "@/shared/config";
+import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 import {
   canvasInitialState, canvasGridBlocks, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
-  moveCanvasBlock, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
+  moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
 
@@ -20,6 +21,70 @@ const program = [
 ].join("\n");
 
 describe("Research Canvas program and layout", () => {
+  it("indexes inline tables and charts through inline containers without copying their shared query", () => {
+    const source = [
+      'root = Col([panel])',
+      'panel = Card([Title("분석"), Box([Table(["값"], [[data.value]]), Chart("bar", data.rows, "label")])])',
+      'data = Query("research_canvas_sec", {ticker:$ticker}, {value:10, rows:[]})',
+      '$ticker = "NVDA"',
+      '_canvas_inline_1 = Text("reserved name; Table() is prose")',
+    ].join("\n");
+    const parent = { id: "existing-parent", title: "분석", declaration: "panel", pinned: true, layout: { x: 0, y: 8, w: 24, h: 10 } };
+    const canvas = indexCanvasProgram({ ticker: "NVDA", blocks: [parent] }, source);
+    const [panel, box, table, chart] = canvas.blocks;
+    expect(panel).toMatchObject(parent);
+    expect(box.declaration).toBe("_canvas_inline_2");
+    expect([box.parentId, table.parentId, chart.parentId]).toEqual([panel.id, box.id, box.id]);
+    expect(canvasStatements(canvas.program!).get(table.declaration!)).toBe('Table(["값"], [[data.value]])');
+    const normalized = normalizeCanvasProgram(source);
+    expect(normalizeCanvasProgram(normalized)).toBe(normalized);
+    expect(indexCanvasProgram(canvas, normalized).blocks).toEqual(canvas.blocks);
+    expect(normalized).toContain('_canvas_inline_1 = Text("reserved name; Table() is prose")');
+    expect(parser.parse(renderCanvasProgram(canvas)).queryStatements.map(query => query.statementId)).toEqual(["data"]);
+    expect(parser.parse(renderCanvasProgram(canvas)).meta.errors).toEqual([]);
+    const moved = moveCanvasBlock(canvas, chart.id, table.id, "before");
+    expect(moved.blocks.map(block => block.id)).toEqual([panel.id, box.id, chart.id, table.id]);
+    expect(parser.parse(renderCanvasProgram(moved)).queryStatements).toHaveLength(1);
+  });
+
+  it("retains readable inline content when existing boundaries reach the block limit", () => {
+    const names = Array.from({ length: 100 }, (_, index) => `panel_${index}`);
+    const source = [`root = Col([${names.join(", ")}])`, ...names.map(name =>
+      `${name} = Card([Table(["값"], [[10]])])`,
+    )].join("\n");
+    expect(normalizeCanvasProgram(source)).toBe(source);
+    const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, source);
+    expect(canvas.blocks).toHaveLength(100);
+    expect(canvas.program!.match(/Table\(/g)).toHaveLength(100);
+    expect(parser.parse(renderCanvasProgram(canvas)).meta.errors).toEqual([]);
+    expect(() => normalizeCanvasProgram('root = Col([panel, panel])\npanel = Card([])')).toThrow("한 번만");
+  });
+
+  it("keeps a valid saved program readable when added declarations would exceed its length limit", () => {
+    const start = 'root = Col([panel])\npanel = Card([Text("';
+    const end = '"), Table(["값"], [[10]])])';
+    const source = start + "x".repeat(MAX_RESEARCH_CANVAS_PROGRAM_LENGTH - 5 - start.length - end.length) + end;
+    expect(normalizeCanvasProgram(source)).toBe(source);
+    expect(indexCanvasProgram({ ticker: "", blocks: [] }, source).blocks).toHaveLength(1);
+  });
+
+  it("keeps old inline ancestors readable when hoisting would expose duplicate or excess named children", () => {
+    const shared = [
+      'root = Col([left, right])',
+      'left = Card([Col([chart])])',
+      'right = Card([chart])',
+      'chart = Chart("bar", [{label:"A", value:10}], "label")',
+    ].join("\n");
+    expect(normalizeCanvasProgram(shared)).toBe(shared);
+    expect(indexCanvasProgram({ ticker: "", blocks: [] }, shared).blocks).toHaveLength(3);
+    const names = Array.from({ length: 99 }, (_, index) => `panel_${index}`);
+    const full = [`root = Col([${names.join(", ")}])`, ...names.map((name, index) =>
+      `${name} = Card([${index === 0 ? "Col([hidden])" : 'Text("메모")'}])`,
+    ), 'hidden = Card([Text("추가 내용")])'].join("\n");
+    expect(normalizeCanvasProgram(full)).toBe(full);
+    expect(indexCanvasProgram({ ticker: "", blocks: [] }, full).blocks).toHaveLength(99);
+  });
+
   it("keeps the single query and state when moving a nested block to another card", () => {
     const canvas = indexCanvasProgram({ ticker: "NVDA", state: { $period: 30 }, blocks: [] }, program);
     const [analysis, chart, note, destination] = canvas.blocks;

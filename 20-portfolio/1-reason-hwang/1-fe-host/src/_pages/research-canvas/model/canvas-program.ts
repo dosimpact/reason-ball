@@ -1,5 +1,5 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
-import { MAX_RESEARCH_CANVAS_BLOCKS, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
+import { MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { packCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
@@ -99,6 +99,42 @@ function replaceSlot(value: string, index: number, items: string[]) {
   if (!call || !childSlots(value).some(slot => slot.index === index)) throw new Error("이 위치에는 블록을 추가할 수 없습니다.");
   call.args[index] = `[${items.join(", ")}]`;
   return `${call.name}(${call.args.join(", ")})`;
+}
+
+/** Give inline editable children stable declarations before indexing or saving them. */
+export function normalizeCanvasProgram(program: string): string {
+  const statements = canvasStatements(program);
+  let available = MAX_RESEARCH_CANVAS_BLOCKS - locations(statements).length;
+  const visited = new Set<string>();
+  let sequence = 0;
+  let changed = false;
+  function walk(owner: string) {
+    if (visited.has(owner)) return;
+    visited.add(owner);
+    let expression = statements.get(owner) ?? "";
+    for (const slot of childSlots(expression)) {
+      const items = slot.items.map(item => {
+        if (identifier.test(item)) { walk(item); return item; }
+        if (!available || !boundaryComponents.has(componentCall(item)?.name ?? "")) return item;
+        let name: string;
+        do { name = `_canvas_inline_${++sequence}`; } while (statements.has(name));
+        statements.set(name, item);
+        available--;
+        changed = true;
+        walk(name);
+        return name;
+      });
+      expression = replaceSlot(expression, slot.index, items);
+    }
+    if (statements.has(owner)) statements.set(owner, expression);
+  }
+  walk("root");
+  // Existing full canvases remain readable; their unindexed inline content still renders.
+  const normalized = changed ? serialize(statements) : program;
+  if (normalized.length > MAX_RESEARCH_CANVAS_PROGRAM_LENGTH) return program;
+  try { locations(statements); }
+  catch { return program; } // An inline ancestor may expose shared or excess named boundaries.
+  return normalized;
 }
 
 type Location = { declaration: string; parent?: string; owner: string; slot: number; component: string; run: number; runLength: number; runIndex: number };
@@ -212,7 +248,7 @@ export function canvasBlockPresentation(snapshot: Snapshot) {
 }
 
 export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata?: Map<string, Partial<Block>>): Snapshot {
-  const statements = canvasStatements(program);
+  const statements = canvasStatements(normalizeCanvasProgram(program));
   const before = canvasStatements(snapshot.program ?? "");
   const prior = new Map(snapshot.blocks.map(block => [block.declaration, block]));
   const ids = new Map<string, string>();
