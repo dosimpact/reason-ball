@@ -27,3 +27,15 @@ export const savedOpenuiSchema = {
   required: [...schema.required, ...savedNames],
   $defs: { ...schema.$defs, ...savedComponents },
 };
+
+// Only the canvas rendering projection may emit this adapter. AI/stored programs
+// are validated with savedOpenuiSchema and cannot author runtime grid wrappers.
+export const runtimeOpenuiSchema = {
+  ...savedOpenuiSchema,
+  properties: { ...savedOpenuiSchema.properties, CanvasGrid: { $ref: "#/$defs/CanvasGrid" } },
+  required: [...savedOpenuiSchema.required, "CanvasGrid"],
+  $defs: { ...savedOpenuiSchema.$defs, CanvasGrid: savedComponent({
+    ids: { type: "array", items: { type: "string" } },
+    children: schema.$defs.CanvasItem.properties.children,
+  }, ["ids", "children"]) },
+};

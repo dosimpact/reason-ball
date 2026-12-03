@@ -45,7 +45,7 @@ export const Editable: Story = {
     }
 
     move.focus();
-    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     await expect(args.onMove).toHaveBeenCalledWith(first.id, second.id, "after");
     await userEvent.click(pin);
     await expect(args.onPatch).toHaveBeenCalledWith(first.id, { pinned: true }, true);

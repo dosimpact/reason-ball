@@ -875,7 +875,9 @@ export function ResearchCanvasPage() {
             if (locked || execution.current) return;
             setSelection(previous => selectCanvasBlock(previous, visible.blocks.map(block => block.id), id, mode));
           }}
-          onPatch={patch} onRemove={id => {
+          onPatch={patch} onLayouts={layouts => edit(current => ({ ...snapshotResearchCanvas(current),
+            blocks: current.blocks.map(block => ({ ...block, layout: layouts.get(block.id) ?? block.layout })),
+          }))} onRemove={id => {
             edit(current => removeCanvasBlock(snapshotResearchCanvas(current), id));
           }}
           onMove={(id, targetId, position) => edit(current => moveCanvasBlock(snapshotResearchCanvas(current), id, targetId, position))}

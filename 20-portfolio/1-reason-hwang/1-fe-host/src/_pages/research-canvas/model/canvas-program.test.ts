@@ -1,13 +1,13 @@
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
-import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
+import { OpenuiSystemPromptSpec, runtimeOpenuiSchema, savedOpenuiSchema } from "@/shared/config";
 import {
-  canvasInitialState, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
+  canvasInitialState, canvasGridBlocks, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
   moveCanvasBlock, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
 
-const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
+const parser = createParser(runtimeOpenuiSchema, OpenuiSystemPromptSpec.root);
 const program = [
   'root = Col([analysis, destination])',
   'analysis = Card([Title("분석"), chart, note])',
@@ -60,6 +60,36 @@ describe("Research Canvas program and layout", () => {
     expect(Object.values(canvasInitialState(materialized, true))).toEqual(["MSFT"]);
     expect(Object.values(canvasInitialState(materialized, false))).toEqual(["MSFT"]);
     expect(parser.parse(renderCanvasProgram(materialized)).meta.errors).toEqual([]);
+  });
+
+  it("projects editable sibling grids without changing stored programs or duplicating shared queries", () => {
+    const canvas = indexCanvasProgram({ ticker: "NVDA", blocks: [] }, program);
+    const projected = renderCanvasProgram(canvas);
+    expect(canvas.blocks.map(block => block.layout.y)).toEqual([0, 0, 10, 10]);
+    expect(canvas.program).not.toContain("CanvasGrid(");
+    expect(projected).toContain("CanvasGrid(");
+    const rendered = parser.parse(projected);
+    expect(rendered.meta.errors).toEqual([]);
+    expect(rendered.queryStatements).toHaveLength(1);
+    expect(new Set(canvas.blocks.map(block => block.id)).size).toBe(4);
+    const storedParser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
+    expect(storedParser.parse(canvas.program!).meta.errors).toEqual([]);
+    expect(storedParser.parse(projected).meta.errors.some(error => error.component === "CanvasGrid")).toBe(true);
+    expect(extractBlockProgram(canvas, canvas.blocks[1].id)).not.toContain("CanvasGrid(");
+  });
+
+  it("assigns separate runs independent coordinates and preserves horizontal layout defaults", () => {
+    const split = indexCanvasProgram({ ticker: "", blocks: [] }, [
+      'root = Col([first, Text("구분"), second])',
+      'first = Card([Text("A")])', 'second = Card([Text("B")])',
+    ].join("\n"));
+    expect(split.blocks.map(block => block.layout.y)).toEqual([0, 0]);
+    expect(new Set(canvasGridBlocks(split).map(block => block.parentId)).size).toBe(2);
+    const row = indexCanvasProgram({ ticker: "", blocks: [] }, split.program!.replace('Col([first, Text("구분"), second])', 'Row([first, second])'));
+    expect(row.blocks.map(block => block.layout)).toEqual([
+      { x: 0, y: 0, w: 12, h: 10 }, { x: 12, y: 0, w: 12, h: 10 },
+    ]);
+    expect(new Set(canvasGridBlocks(row).map(block => block.parentId)).size).toBe(1);
   });
 
   it("renames references without changing object keys, member names or string literals", () => {

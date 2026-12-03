@@ -91,7 +91,12 @@ test("nested handles move the intended subtree and price and RSI share one react
 
   await region.getByRole("button", { name: rsi.title, exact: true }).click();
   const handle = region.getByRole("button", { name: `${rsi.title} 이동`, exact: true });
-  await handle.dragTo(article(destination.id));
+  await handle.press("Alt+ArrowLeft");
+  await expect(article(rsi.id)).not.toHaveAttribute("data-parent-id");
+  await expect(handle).toBeEnabled();
+  await handle.press("Alt+ArrowDown");
+  await expect(handle).toBeEnabled();
+  await handle.press("Alt+ArrowRight");
   await expect(article(rsi.id)).toHaveAttribute("data-parent-id", destination.id);
   await expect(article(price.id)).toHaveAttribute("data-parent-id", parent.id);
   await expect(region.getByRole("button", { name: rsi.title, exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -101,12 +106,11 @@ test("nested handles move the intended subtree and price and RSI share one react
   const rootOrder = () => region.locator("article[data-canvas-block]:not([data-parent-id])").evaluateAll(
     nodes => nodes.map(node => (node as HTMLElement).dataset.canvasBlock),
   );
-  const target = (await article(settings.id).boundingBox())!;
-  await region.getByRole("button", { name: parent.title, exact: true }).hover();
-  await parentHandle.dragTo(article(settings.id), { targetPosition: { x: target.width / 2, y: 5 } });
+  await expect(parentHandle).toBeEnabled();
+  await parentHandle.press("Alt+ArrowUp");
   await expect.poll(rootOrder).toEqual([parent.id, settings.id, destination.id]);
   await expect(parentHandle).toBeEnabled();
-  await parentHandle.press("ArrowDown");
+  await parentHandle.press("Alt+ArrowDown");
   await expect.poll(rootOrder).toEqual([settings.id, parent.id, destination.id]);
   await expect(parentHandle).toBeFocused({ timeout: 3000 });
   await expect(article(price.id)).toHaveAttribute("data-parent-id", parent.id);

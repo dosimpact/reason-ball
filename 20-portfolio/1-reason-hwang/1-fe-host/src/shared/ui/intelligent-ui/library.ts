@@ -14,7 +14,7 @@ import { ResearchCanvasRsi } from "./components/research-canvas/rsi";
 import { SymbolSearch } from "./components/research-canvas/symbol-search";
 import { researchCanvasPromptExamples } from "./research-canvas-examples";
 import { QueryPanel } from "./components/financial/query-panel";
-import { CanvasItem } from "./components/canvas-item/canvas-item";
+import { CanvasGrid, CanvasItem } from "./components/canvas-item/canvas-item";
 import { FinancialSeriesChart } from "./components/financial/series-chart/financial-series-chart";
 import { IndicatorControls } from "./components/financial/indicator-controls";
 import { FinancialChart, FinancialChartPlot, FinancialChartSummary, FinancialChartMetadata } from "./components/financial/financial-chart";
@@ -100,7 +100,7 @@ export const library = createLibrary({
 
 // Saved programs can still render retired constructors. New composition uses the public library.
 export const runtimeLibrary = library.extend({
-  components: { add: [FinancialChart, FinancialChartSummary, FinancialChartMetadata, IndicatorControls] },
+  components: { add: [CanvasGrid, FinancialChart, FinancialChartSummary, FinancialChartMetadata, IndicatorControls] },
 });
 
 /** openui generate discovers this export and passes it to library.prompt(). */

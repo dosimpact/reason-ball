@@ -1,18 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
-import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
+import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
+import { CanvasGridContext, CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
-  canNestCanvasBlock, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
+  canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, renderCanvasProgram, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
 import { declarationsWithQueries } from "../model/canvas-query-context";
 import type { CanvasSelectionMode } from "../model/canvas-selection";
+import { adjustCanvasGrid, gridLayouts } from "../model/canvas-grid";
+import { ResearchCanvasLayout, type CanvasLayouts } from "./ResearchCanvasLayout";
 import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
 
@@ -24,6 +26,7 @@ type Props = {
   selected?: string[];
   onSelect?: (id: string, mode: CanvasSelectionMode) => void;
   onPatch?: (id: string, patch: Partial<Block>, history?: boolean) => void;
+  onLayouts?: (layouts: CanvasLayouts) => void;
   onRemove?: (id: string) => void;
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
   onStateUpdate?: (state: Record<string, unknown>) => void;
@@ -77,7 +80,7 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 }
 
 export function ResearchCanvasGrid({
-  snapshot, queryResults = noResults, busy, frozen = false, selected = [], onSelect, onPatch, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+  snapshot, queryResults = noResults, busy, frozen = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
   const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
   const projection = useMemo(() => projectCanvasPeriod(current), [current]);
@@ -98,15 +101,36 @@ export function ResearchCanvasGrid({
   ), [legacyIds, frozen]);
 
   const [quote, setQuote] = useState<{ id: string; text: string } | null>(null);
-  const [dragging, setDragging] = useState<string>();
-  const [drop, setDrop] = useState<Drop>();
-  const dragId = useRef<string | undefined>(undefined);
   const disabled = !!busy || frozen;
   const root = useRef<HTMLDivElement>(null);
-  const keyboardMoveFocus = useRef<string | undefined>(undefined);
-  const legacyLayout = current.blocks.filter(block => !block.parentId).every(isLegacyCanvasBlock);
-  const [resize, setResize] = useState<{ id: string; layout: Block["layout"] }>();
-  const resizing = useRef<{ id: string; x: number; y: number; widthStep: number; layout: Block["layout"] } | null>(null);
+  const keyboardMoveFocus = useRef<{ id: string; control: "move" | "resize" } | undefined>(undefined);
+  const gridBlocks = useMemo(() => canvasGridBlocks(current), [current]);
+  const layouts = useMemo(() => gridLayouts(gridBlocks), [gridBlocks]);
+  const [fullscreen, setFullscreen] = useState<string>();
+  const [fullscreenError, setFullscreenError] = useState("");
+  useEffect(() => {
+    const changed = () => setFullscreen((document.fullscreenElement as HTMLElement | null)?.dataset.canvasBlock);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  function saveLayouts(next: CanvasLayouts) {
+    if (disabled) return;
+    if (onLayouts) onLayouts(next);
+    else {
+      const changed = current.blocks.find(block => JSON.stringify(next.get(block.id)) !== JSON.stringify(block.layout));
+      if (changed) onPatch?.(changed.id, { layout: next.get(changed.id)! }, true);
+    }
+  }
+
+  async function toggleFullscreen(id: string) {
+    setFullscreenError("");
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await Array.from(root.current?.querySelectorAll<HTMLElement>("[data-canvas-block]") ?? [])
+        .find(element => element.dataset.canvasBlock === id)?.requestFullscreen();
+    } catch { setFullscreenError("전체화면을 열 수 없습니다. 브라우저의 전체화면 권한을 확인해 주세요."); }
+  }
   const report = useRef(onQueryReady);
   report.current = onQueryReady;
   const publishReadiness = useCallback((ready: boolean) => report.current?.(ready), []);
@@ -117,73 +141,29 @@ export function ResearchCanvasGrid({
     onSelect?.(id, mode);
   }
 
-  function finishDrag() {
-    dragId.current = undefined;
-    setDragging(undefined);
-    setDrop(undefined);
-  }
-
   useEffect(() => {
-    function cancel(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      finishDrag();
-      resizing.current = null;
-      setResize(undefined);
-    }
-    document.addEventListener("keydown", cancel);
-    return () => document.removeEventListener("keydown", cancel);
-  }, []);
-
-  useEffect(() => {
-    const id = keyboardMoveFocus.current;
-    if (disabled || !id) return;
+    const pending = keyboardMoveFocus.current;
+    if (disabled || !pending) return;
     keyboardMoveFocus.current = undefined;
     if (document.activeElement !== document.body) return;
-    const handle = Array.from(root.current?.querySelectorAll<HTMLButtonElement>(".research-canvas-drag") ?? [])
-      .find(button => button.closest("article")?.dataset.canvasBlock === id);
+    const selector = pending.control === "resize" ? ".research-canvas-keyboard-resize" : ".research-canvas-drag";
+    const handle = Array.from(root.current?.querySelectorAll<HTMLButtonElement>(selector) ?? [])
+      .find(button => button.closest("article")?.dataset.canvasBlock === pending.id);
     handle?.focus();
   }, [current, disabled]);
 
-  function start(event: DragEvent<HTMLButtonElement>, id: string) {
-    if (disabled) return;
-    event.stopPropagation();
-    dragId.current = id;
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", id);
-    setDragging(id);
-  }
-
-  function position(event: DragEvent<HTMLElement>, id?: string): Drop {
-    if (!id) return { position: "inside" };
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const vertical = (event.clientY - bounds.top) / bounds.height;
-    const horizontal = (event.clientX - bounds.left) / bounds.width;
-    if (horizontal < 0.18 || horizontal > 0.82) return { id, position: horizontal < 0.5 ? "before" : "after" };
-    if (vertical > 0.25 && vertical < 0.75 && canNestCanvasBlock(current, id)) return { id, position: "inside" };
-    return { id, position: vertical < 0.5 ? "before" : "after" };
-  }
-
-  function hover(event: DragEvent<HTMLElement>, id?: string) {
-    if (disabled || !dragId.current) return;
-    event.stopPropagation();
-    if (id === dragId.current) { setDrop(undefined); return; }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    setDrop(position(event, id));
-  }
-
-  function commit(event: DragEvent<HTMLElement>, id?: string) {
-    if (disabled || !dragId.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const target = position(event, id);
-    onMove?.(dragId.current, target.id, target.position);
-    finishDrag();
-  }
-
   function keyboardMove(event: ReactKeyboardEvent<HTMLButtonElement>, block: Block) {
-    if (!onMove || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (disabled || block.pinned || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
+    event.stopPropagation();
+    if (!event.altKey) {
+      const next = adjustCanvasGrid(gridBlocks, block.id, { type: "move",
+        columns: Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft"),
+        rows: Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp") });
+      if (next) { keyboardMoveFocus.current = { id: block.id, control: "move" }; saveLayouts(next); }
+      return;
+    }
+    if (!onMove) return;
     const siblings = current.blocks.filter(item => item.parentId === block.parentId);
     const index = siblings.findIndex(item => item.id === block.id);
     const previous = siblings[index - 1];
@@ -194,36 +174,8 @@ export function ResearchCanvasGrid({
     if (event.key === "ArrowLeft" && block.parentId) target = { id: block.parentId, position: "after" };
     if (event.key === "ArrowRight" && previous && canNestCanvasBlock(current, previous.id)) target = { id: previous.id, position: "inside" };
     if (!target) return;
-    keyboardMoveFocus.current = block.id;
+    keyboardMoveFocus.current = { id: block.id, control: "move" };
     onMove(block.id, target.id, target.position);
-  }
-
-  function startResize(event: PointerEvent<HTMLButtonElement>, block: Block) {
-    const width = root.current?.clientWidth;
-    if (!width) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    resizing.current = { id: block.id, x: event.clientX, y: event.clientY, widthStep: (width + 12) / 24, layout: block.layout };
-  }
-
-  function resizedLayout(event: PointerEvent<HTMLButtonElement>) {
-    const start = resizing.current;
-    if (!start) return;
-    return {
-      id: start.id,
-      layout: {
-        ...start.layout,
-        w: Math.max(4, Math.min(24 - start.layout.x, start.layout.w + Math.round((event.clientX - start.x) / start.widthStep))),
-        h: Math.max(4, Math.min(40, start.layout.h + Math.round((event.clientY - start.y) / 40))),
-      },
-    };
-  }
-
-  function finishResize(event?: PointerEvent<HTMLButtonElement>) {
-    const result = event ? resizedLayout(event) : undefined;
-    if (result) onPatch?.(result.id, { layout: result.layout }, true);
-    resizing.current = null;
-    setResize(undefined);
   }
 
   function boundary(id: string, title: string, children: ReactNode) {
@@ -239,17 +191,12 @@ export function ResearchCanvasGrid({
     const query = block.query ? linkedQuery(block.query, linked ? current.ticker : "") : undefined;
     const queryStatements = legacy && query ? [...canvasStatements(extractBlockProgram(current, id))]
       .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
-    const layout = resize?.id === id ? resize.layout : block.layout;
+
     const pinLabel = block.pinned ? "고정 해제" : "고정";
     const isSelected = selected.includes(id);
     const SelectionIcon = isSelected ? SquareCheck : Square;
-    return <article className="research-canvas-block" aria-label={label} data-compact={compact} data-canvas-block={id} data-parent-id={block.parentId}
-      style={{
-        "--canvas-block-x": layout.x + 1, "--canvas-block-y": layout.y + 1,
-        "--canvas-block-span": layout.w, "--canvas-block-height": layout.h,
-      } as CSSProperties}
-      data-selected={isSelected} data-drop={drop?.id === id ? drop.position : undefined}
-      onDragOver={event => hover(event, id)} onDrop={event => commit(event, id)}
+    return <article className="research-canvas-block" aria-label={label} data-compact={compact} data-frozen={frozen} data-canvas-block={id} data-parent-id={block.parentId}
+      data-selected={isSelected}
       onMouseDown={event => {
         if (!disabled && event.button === 0 && event.shiftKey && isBlockContent(event.target)) event.preventDefault();
       }}
@@ -267,10 +214,17 @@ export function ResearchCanvasGrid({
         selectBlock(event, id);
       }}>
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
+      {!frozen && <div className="research-canvas-block-view-tools">
+        <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
+          aria-label={`${label} ${fullscreen === id ? "전체화면 닫기" : "전체화면으로 보기"}`}
+          title={fullscreen === id ? "전체화면 닫기" : "전체화면으로 보기"} onClick={() => void toggleFullscreen(id)}>
+          {fullscreen === id ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+        </Button>
+      </div>}
       {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
         <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
-          aria-label={`${label} 이동`} title="이동" draggable={!disabled && !block.pinned} disabled={disabled || block.pinned}
-          onDragStart={event => start(event, id)} onDragEnd={finishDrag} onKeyDown={event => keyboardMove(event, block)}>
+          aria-label={`${label} 이동`} title="드래그·방향키로 위치 이동 · Alt+방향키로 순서·그룹 변경" data-grid-parent={block.parentId ?? "root"} draggable={false} disabled={disabled || block.pinned}
+          onKeyDown={event => keyboardMove(event, block)}>
           <GripVertical aria-hidden="true" />
         </Button>
         <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={pinLabel} title={pinLabel}
@@ -324,29 +278,30 @@ export function ResearchCanvasGrid({
         {hasEvidence && <ResearchCanvasBlockEvidence block={block} blocks={current.blocks} hasQuery={hasQuery} frozen={frozen}
           getProgram={() => extractBlockProgram(projected, block.id)} state={initialState} results={results} />}
       </div>
-      {legacyLayout && !block.parentId && !frozen && !block.pinned && <button className="research-canvas-resize" type="button"
-        aria-label={`${title} 크기 조절`} disabled={busy} onPointerDown={event => startResize(event, block)}
-        onPointerMove={event => { const next = resizedLayout(event); if (next) setResize(next); }}
-        onPointerUp={finishResize} onPointerCancel={() => finishResize()}
+      {!frozen && <button className="research-canvas-keyboard-resize" type="button"
+        aria-label={`${label} 크기 조절`} title="방향키로 크기 조절" disabled={busy || block.pinned}
         onKeyDown={event => {
           if (!event.key.startsWith("Arrow")) return;
           event.preventDefault();
-          const w = Math.max(4, Math.min(24 - layout.x, layout.w + Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft")));
-          const h = Math.max(4, Math.min(40, layout.h + Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp")));
-          onPatch?.(id, { layout: { ...layout, w, h } }, true);
+          event.stopPropagation();
+          const next = adjustCanvasGrid(gridBlocks, id, { type: "resize",
+            columns: Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft"),
+            rows: Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp") });
+          if (next) { keyboardMoveFocus.current = { id, control: "resize" }; saveLayouts(next); }
         }}>◢</button>}
     </article>;
   }
 
-  return <div ref={root} className="research-canvas-grid" data-dragging={!!dragging} data-legacy-layout={legacyLayout}
-    onDragOver={event => hover(event)} onDrop={event => commit(event)}>
+  return <div ref={root} className="research-canvas-grid">
+    {fullscreenError && <p role="alert">{fullscreenError}</p>}
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
-    {current.blocks.length > 0 && <CanvasBoundaryContext.Provider value={boundary}>
+    {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
+      layouts={layouts} disabled={disabled} onLayouts={saveLayouts}>{children}</ResearchCanvasLayout>}>
+      <CanvasBoundaryContext.Provider value={boundary}>
       <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}>
         <OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}
           onStateUpdate={state => { if (!disabled) onStateUpdate?.(state); }} />
       </fieldset>
-    </CanvasBoundaryContext.Provider>}
-    {dragging && <div className="research-canvas-root-drop" data-drop={drop && !drop.id ? "inside" : undefined}>최상위에 놓기</div>}
+    </CanvasBoundaryContext.Provider></CanvasGridContext.Provider>}
   </div>;
 }

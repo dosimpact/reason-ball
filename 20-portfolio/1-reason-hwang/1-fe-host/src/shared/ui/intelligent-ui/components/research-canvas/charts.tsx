@@ -78,6 +78,9 @@ export const WaterfallChart = defineComponent({
   props: z.object({ title: z.string(), base: z.number(), changes: z.array(datum).max(30), unit: z.string().optional() }),
   description: "Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios.",
   component: function WaterfallView({ props: { title, base, changes, unit } }) {
+    if (!Number.isFinite(base) || !Array.isArray(changes) || changes.some(item => !item || !Number.isFinite(item.value))) {
+      return <Figure title={title}><p role="status">계산에 필요한 값을 기다리고 있습니다.</p></Figure>;
+    }
     let total = base;
     const steps = changes.map(({ label, value }) => {
       const start = total;

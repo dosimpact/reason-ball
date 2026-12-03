@@ -100,14 +100,21 @@ function replaceSlot(value: string, index: number, items: string[]) {
   return `${call.name}(${call.args.join(", ")})`;
 }
 
-type Location = { declaration: string; parent?: string; owner: string; slot: number; component: string };
+type Location = { declaration: string; parent?: string; owner: string; slot: number; component: string; run: number; runLength: number; runIndex: number };
 
 function locations(statements: Map<string, string>) {
   const seen = new Set<string>(["root"]);
   const result: Location[] = [];
   function walk(owner: string, parent?: string) {
     for (const { index, items } of childSlots(statements.get(owner) ?? "")) {
-      for (const name of items) {
+      let run = -1;
+      let runIndex = 0;
+      const editable = items.map(name => identifier.test(name) && boundaryComponents.has(componentCall(statements.get(name) ?? "")?.name ?? ""));
+      for (const [position, name] of items.entries()) {
+        if (editable[position]) {
+          if (!editable[position - 1]) { run++; runIndex = 0; }
+          else runIndex++;
+        }
         if (!identifier.test(name)) continue;
         const component = componentCall(statements.get(name) ?? "")?.name;
         if (!component) continue;
@@ -117,7 +124,9 @@ function locations(statements: Map<string, string>) {
         seen.add(name);
         if (boundary) {
           if (result.length === MAX_RESEARCH_CANVAS_BLOCKS) throw new Error(RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE);
-          result.push({ declaration: name, parent, owner, slot: index, component });
+          let runLength = runIndex + 1;
+          while (editable[position + runLength - runIndex]) runLength++;
+          result.push({ declaration: name, parent, owner, slot: index, component, run, runLength, runIndex });
         }
         walk(name, boundary ? name : parent);
       }
@@ -190,7 +199,12 @@ export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata
   const before = canvasStatements(snapshot.program ?? "");
   const prior = new Map(snapshot.blocks.map(block => [block.declaration, block]));
   const ids = new Map<string, string>();
-  const blocks = locations(statements).map(({ declaration, parent, component }, index): Block => {
+  const blocks = locations(statements).map(({ declaration, parent, component, owner, runLength, runIndex }): Block => {
+    const container = componentCall(statements.get(owner) ?? "");
+    const columns = container?.name === "Row" ? Math.min(6, runLength)
+      : container?.name === "Grid" ? Math.max(1, Math.min(6, Math.round(Number(container.args[1]) || 2))) : 1;
+    const width = Math.floor(24 / columns);
+    const initialLayout = { x: (runIndex % columns) * width, y: Math.floor(runIndex / columns) * 10, w: width, h: 10 };
     const previous = prior.get(declaration);
     const extra = metadata?.get(declaration);
     const id = previous?.id ?? extra?.id ?? crypto.randomUUID();
@@ -201,7 +215,7 @@ export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata
     const title = extra?.title ?? (changedHeading ? displayedHeading : previous?.title)
       ?? displayedHeading ?? componentTitles[component] ?? component;
     const block: Block = {
-      layout: { x: 0, y: index * 10, w: 24, h: 10 }, pinned: false, ...previous, ...extra,
+      layout: initialLayout, pinned: false, ...previous, ...extra,
       id, title: title.slice(0, 200), declaration, parentId: parent ? ids.get(parent) : undefined,
     };
     delete block.program;
@@ -209,6 +223,13 @@ export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata
     return block;
   });
   return { ...snapshot, program: serialize(statements), blocks };
+}
+
+/** Model-only collision scope mirrors each projected child slot/run, not just parentId. */
+export function canvasGridBlocks(snapshot: Snapshot): Block[] {
+  const entries = locations(canvasStatements(snapshot.program ?? ""));
+  const scopes = new Map(entries.map(entry => [entry.declaration, `${entry.owner}:${entry.slot}:${entry.run}`]));
+  return snapshot.blocks.map(block => ({ ...block, parentId: scopes.get(block.declaration ?? "") ?? block.parentId }));
 }
 
 export const legacyToolPrefix = "canvas_legacy_";
@@ -296,6 +317,27 @@ export function renderCanvasProgram(snapshot: Snapshot): string {
     while (statements.has(view)) view += "_";
     statements.set(view, content);
     statements.set(block.declaration, `${boundary}[${view}])`);
+  }
+  // Project contiguous editable siblings into runtime-only grids. Noneditable headings,
+  // controls and prose remain in their authored layout and outside grid coordinates.
+  const byDeclaration = new Map(snapshot.blocks.map(block => [block.declaration, block.id]));
+  for (const [owner, expression] of [...statements]) {
+    let updated = expression;
+    for (const slot of childSlots(expression)) {
+      const items: string[] = [];
+      for (let index = 0; index < slot.items.length;) {
+        const name = slot.items[index];
+        if (!byDeclaration.has(name)) { items.push(name); index++; continue; }
+        const group: string[] = [];
+        while (index < slot.items.length && byDeclaration.has(slot.items[index])) group.push(slot.items[index++]);
+        let grid = `_canvas_grid_${owner}_${slot.index}_${index}`;
+        while (statements.has(grid)) grid += "_";
+        statements.set(grid, `CanvasGrid(${JSON.stringify(group.map(name => byDeclaration.get(name)))}, [${group.join(", ")}])`);
+        items.push(grid);
+      }
+      updated = replaceSlot(updated, slot.index, items);
+    }
+    statements.set(owner, updated);
   }
   return serialize(statements);
 }

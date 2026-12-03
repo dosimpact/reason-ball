@@ -12,6 +12,7 @@
 | --- | --- |
 | 3회차 | [전체 회귀 수정과 후속 재검증](reports/rounds/03-2026-12-02-issues-verified.json) |
 | 4회차 | [3회차 실패 문항 3개 재검증](reports/rounds/04-2026-12-02-round04-verified.json) |
+| 5회차 | [그리드 변경 후 실모델·실조회·패널 조작 검증](reports/rounds/05-2026-12-03-round05-grafana.json) |
 
 ## 실행
 

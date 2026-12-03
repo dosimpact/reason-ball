@@ -187,3 +187,19 @@ export const CartesianTooltips: StoryObj<typeof meta> = {
     await expect(canvas.getByRole("tooltip")).toHaveTextContent(/2.*Rate.*—/);
   },
 };
+
+export const WaterfallPendingValues: StoryObj = {
+  render: () => <Renderer library={library} initialState={{ $base: undefined }} response={[
+    'root = Col([Button("계산 값 복원", @Set($base, 100)), chart])',
+    'chart = WaterfallChart("복원 중인 계산", $base, [{label:"증가",value:5}], "USD")',
+    '$base = 100',
+  ].join("\n")} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("status")).toHaveTextContent("계산에 필요한 값을 기다리고 있습니다.");
+    await userEvent.click(canvas.getByRole("button", { name: "계산 값 복원" }));
+    await expect(canvas.getByRole("img", { name: "복원 중인 계산" })).toBeVisible();
+    await expect(canvas.getByText("105 USD", { selector: "output" })).toBeVisible();
+    await expect(canvas.queryByText("계산에 필요한 값을 기다리고 있습니다.")).not.toBeInTheDocument();
+  },
+};

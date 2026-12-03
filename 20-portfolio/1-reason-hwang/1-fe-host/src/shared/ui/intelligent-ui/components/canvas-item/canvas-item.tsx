@@ -7,6 +7,20 @@ import { children } from "../style";
 
 export type CanvasAddHandler = (id: string) => void;
 export const CanvasBoundaryContext = createContext<((id: string, title: string, children: ReactNode) => ReactNode) | null>(null);
+export const CanvasGridContext = createContext<((ids: string[], children: ReactNode[]) => ReactNode) | null>(null);
+
+/** Internal runtime adapter. Stored/AI programs keep their ordinary layout declarations. */
+export const CanvasGrid = defineComponent({
+  name: "CanvasGrid",
+  props: z.object({ ids: z.array(z.string()), children }),
+  description: "Internal canvas grid projection.",
+  component: function CanvasGridView({ props, renderNode }) {
+    const grid = useContext(CanvasGridContext);
+    const nodes = props.children.map((child: unknown) => renderNode(child));
+    return grid ? grid(props.ids, nodes) : <>{nodes}</>;
+  },
+});
+
 export const CanvasAddContext = createContext<CanvasAddHandler | null>(null);
 
 export interface CanvasItemFrameProps {
