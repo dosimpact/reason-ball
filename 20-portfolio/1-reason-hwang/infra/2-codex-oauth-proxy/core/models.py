@@ -1,9 +1,16 @@
 """Codex model IDs and compatibility aliases used by the proxy."""
 
-DEFAULT_CODEX_MODEL = "gpt-5.6-luna"
+DEFAULT_CODEX_MODEL = "gpt-6.1-terra"
 
 # Verified against POST https://chatgpt.com/backend-api/codex/responses.
 SUPPORTED_CODEX_MODELS = (
+    "gpt-6.2-sol",
+    "gpt-6.2-astra",
+    DEFAULT_CODEX_MODEL,
+    "gpt-6.1-sol",
+    "gpt-6-astra",
+    "gpt-6-sol",
+    "gpt-6-luna",
     "gpt-5.6-sol",
     "gpt-5.6-terra",
     "gpt-5.6-luna",

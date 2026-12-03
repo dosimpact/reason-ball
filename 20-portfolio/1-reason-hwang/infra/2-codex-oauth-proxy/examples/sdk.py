@@ -14,7 +14,7 @@ from openai import OpenAI
 def main() -> None:
     client = OpenAI()
     resp = client.chat.completions.create(
-        model="gpt-5.6-luna",
+        model="gpt-6.1-terra",
         messages=[{"role": "user", "content": "한 문장으로 인사해줘."}],
     )
     print(resp.choices[0].message.content)

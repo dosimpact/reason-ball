@@ -1,0 +1,13 @@
+meta {
+  name: Research Canvas layout delete-test-thread
+  type: http
+  seq: 9
+}
+delete {
+  url: {{baseUrl}}/threads/{{layoutThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}

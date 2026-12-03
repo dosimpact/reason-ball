@@ -1,0 +1,29 @@
+meta {
+  name: Use default Responses model
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/responses
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "input": "Reply with OK."
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq completed
+  res.body.model: eq gpt-6.1-terra
+}
+
+tests {
+  test("omitting model selects GPT-6.1 Terra", function() {
+    expect(res.getBody().model).to.equal("gpt-6.1-terra");
+  });
+}

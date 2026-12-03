@@ -28,13 +28,14 @@ export function MobileNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="grid grid-cols-3 gap-2 rounded-md border bg-white p-1 md:hidden">
+    <nav aria-label="Remote apps" className="grid grid-cols-3 gap-2 rounded-md border bg-card p-1 md:hidden">
       {items.map((item) => {
         const Icon = item.icon;
         const isActive = pathname === item.href;
 
         return (
           <Link
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex h-10 items-center justify-center gap-2 rounded-sm text-sm font-medium transition-colors",
               isActive

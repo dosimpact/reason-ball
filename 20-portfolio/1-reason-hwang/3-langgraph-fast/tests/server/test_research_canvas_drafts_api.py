@@ -1,0 +1,173 @@
+import asyncio
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+
+from graph.identifiers import (
+    LEGACY_RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_COMMIT_NODE,
+    RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_PREPARE_NODE,
+)
+from graph.primary_graphs.research_canvas_agent import workflow
+from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
+from graph.primary_graphs.research_canvas_agent.state import (
+    ResearchCanvasInput,
+    ResearchCanvasState,
+)
+from server.graph_registry import GraphRegistry
+from server.research_canvas import drafts
+from server.run_manager import RunManager, prepare_canvas_run
+from server.runs.runtime import Runtime
+
+
+@pytest.mark.asyncio
+async def test_concurrent_patches_commit_only_one_revision(monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = asyncio.Barrier(2)
+
+    async def validate(document: dict) -> dict:
+        # Both requests must read revision zero before either can write.
+        await barrier.wait()
+        return document
+
+    runtime = Runtime()
+    saver = InMemorySaver()
+    registry = GraphRegistry(saver, graphs={
+        RESEARCH_CANVAS_GRAPH_ID: workflow.research_canvas_agent.builder.compile(checkpointer=saver),
+    })
+    runtime.manager = RunManager(runtime, registry)
+    thread = await runtime.create_thread_persisted({"graph_id": RESEARCH_CANVAS_GRAPH_ID})
+    monkeypatch.setattr(drafts, "runtime", runtime)
+    monkeypatch.setattr(drafts, "validate_draft_document", validate)
+    app = FastAPI()
+    app.include_router(drafts.router)
+    path = f"/research-canvas/drafts/{thread['thread_id']}"
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://testserver",
+    ) as client:
+        async def patch(title: str) -> httpx.Response:
+            return await client.patch(path, json={
+                "expectedRevision": 0,
+                "changes": {"id": "concurrent-draft", "title": title, "ticker": "", "blocks": [], "conversation": []},
+            })
+
+        responses = await asyncio.wait_for(asyncio.gather(patch("First"), patch("Second")), timeout=5)
+        winner, conflict = sorted(responses, key=lambda response: response.status_code)
+        assert winner.status_code == 200
+        assert winner.json()["revision"] == 1
+        assert conflict.status_code == 409
+        assert conflict.json()["detail"]["code"] == "canvas_revision_conflict"
+        assert conflict.json()["detail"]["revision"] == 1
+        saved = await client.get(path)
+        assert saved.headers["Cache-Control"] == "no-store"
+        assert saved.json() == winner.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_legacy_checkpoint_restores_and_accepts_a_new_turn(monkeypatch, interrupted):
+    async def validate(document):
+        return document
+
+    async def commit(source, patches, selected_ids, turn, *, operation):
+        assert patches == []
+        assert selected_ids == ["note"]
+        assert operation == {"kind": "delete", "blockIds": ["note"]}
+        return {
+            **source,
+            "blocks": [],
+            "program": "",
+            "conversation": [*source["conversation"], turn],
+        }
+
+    saver = InMemorySaver()
+    legacy = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)
+    legacy.add_node("build_desk", lambda _: {})
+    legacy.add_edge(START, "build_desk")
+    legacy.add_edge("build_desk", END)
+    old_graph = legacy.compile(checkpointer=saver)
+    new_graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=saver)
+    runtime = Runtime()
+    registry = GraphRegistry(saver, graphs={LEGACY_RESEARCH_CANVAS_GRAPH_ID: new_graph})
+    runtime.manager = RunManager(runtime, registry)
+    thread = await runtime.create_thread_persisted({"graph_id": LEGACY_RESEARCH_CANVAS_GRAPH_ID})
+    tid = thread["thread_id"]
+    config = {"configurable": {"thread_id": tid}}
+    document = {
+        "id": "legacy-draft", "threadId": tid, "title": "Saved canvas", "ticker": "",
+        "program": 'root = Col([note])\nnote = Card([Text("Saved note")])',
+        "blocks": [{
+            "id": "note", "declaration": "note", "title": "Saved note",
+            "layout": {"x": 0, "y": 0, "w": 24, "h": 4},
+        }],
+        "conversation": [{"id": "earlier", "question": "Earlier question", "status": "complete"}],
+    }
+    await old_graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 4}, as_node="build_desk",
+    )
+    if interrupted:
+        await old_graph.ainvoke({"question": "Interrupted request"}, config, interrupt_before=["build_desk"])
+        assert (await old_graph.aget_state(config)).next == ("build_desk",)
+
+    monkeypatch.setattr(drafts, "runtime", runtime)
+    monkeypatch.setattr(drafts, "validate_draft_document", validate)
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
+    app = FastAPI()
+    app.include_router(drafts.router)
+    path = f"/research-canvas/drafts/{tid}"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver") as client:
+        restored = await client.get(path)
+        assert restored.status_code == 200
+        assert restored.json() == {"document": document, "revision": 4}
+
+        result = await new_graph.ainvoke({
+            "question": "선택한 블록 삭제해줘", "selectedIds": ["note"],
+            "expectedRevision": 4, "turnId": "new-turn",
+        }, config)
+        saved = await client.get(path)
+        assert saved.status_code == 200
+        assert saved.json() == {"document": result["canvasDocument"], "revision": 5}
+        assert [turn["id"] for turn in saved.json()["document"]["conversation"]] == ["earlier", "new-turn"]
+        assert saved.json()["document"]["blocks"] == []
+
+        patched = await client.patch(path, json={"expectedRevision": 5, "changes": {"title": "Retitled"}})
+        assert patched.status_code == 200
+        assert patched.json()["revision"] == 6
+        assert patched.json()["document"]["title"] == "Retitled"
+        assert (await new_graph.aget_state(config)).next == ()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("flag", ["interrupt_before", "interrupt_after"])
+@pytest.mark.parametrize("nodes", [["build_desk"], "build_desk", "*"])
+async def test_legacy_interrupt_flags_keep_the_turn_boundary(monkeypatch, flag, nodes):
+    async def commit(source, patches, selected_ids, turn):
+        return {**source, "conversation": [turn]}
+
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
+    graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "legacy-interrupt"}}
+    document = {"id": "draft", "title": "Saved canvas", "ticker": "", "blocks": [], "conversation": []}
+    await graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 1}, as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    payload = {
+        flag: nodes,
+        "input": {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "turn"},
+    }
+    assert prepare_canvas_run("unrelated_graph", payload, None) == payload
+    run = prepare_canvas_run(RESEARCH_CANVAS_GRAPH_ID, payload, None)
+    await graph.ainvoke(run["input"], config, **{flag: run[flag]})
+    snapshot = await graph.aget_state(config)
+    if flag == "interrupt_before":
+        assert snapshot.next == (RESEARCH_CANVAS_PREPARE_NODE,)
+        assert snapshot.values["canvasRevision"] == 1
+        assert snapshot.values["canvasDocument"] == document
+    else:
+        assert snapshot.next == ()
+        assert snapshot.values["canvasRevision"] == 2
+        assert snapshot.values["canvasDocument"]["conversation"][0]["id"] == "turn"

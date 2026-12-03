@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { mkdir, stat } from 'node:fs/promises';
 import * as path from 'node:path';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Filing, FilingStatus } from '../entity/filing.entity';
 import { Company } from '../entity/company.entity';
@@ -18,6 +18,7 @@ import { CompanyRow, FilingRow, parseBulkSubmission } from '../../lib/sec/sec.ar
 import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { formatCik } from '../../lib/sec/sec.utils';
 import { SubmissionPayload, SecClientService } from '../../lib/sec/sec.client';
+import type { IndexedFiling } from '../../lib/sec/sec.daily-index';
 import { openZip, readZipEntry } from '../../lib/sec/sec.archive';
 
 type ProcessingCounters = {
@@ -110,6 +111,94 @@ export class FilingBackfillService {
     return { companiesProcessed: companies.length, filingsSynced, ...documents };
   }
 
+  async collectIndexedFilings(entries: IndexedFiling[], manager: EntityManager) {
+    const groups = new Map<string, string[]>();
+    for (const { cik, accessionNo } of entries) {
+      const group = groups.get(cik) ?? [];
+      group.push(accessionNo);
+      groups.set(cik, group);
+    }
+    if (!groups.size) return { matchedFilings: 0, collectedFilings: 0 };
+
+    const companies = await manager.getRepository(Company).createQueryBuilder('company')
+      .select(['company.cik'])
+      .where({ cik: In([...groups.keys()]) })
+      .andWhere("NULLIF(BTRIM(company.ticker), '') IS NOT NULL")
+      .getMany();
+
+    const repository = manager.getRepository(Filing);
+    let matchedFilings = 0;
+    let collectedFilings = 0;
+    for (const { cik } of companies) {
+      const accessionNos = groups.get(cik)!;
+      matchedFilings += accessionNos.length;
+      const existing = await repository.createQueryBuilder('filing')
+        .select(['filing.cik', 'filing.accessionNo'])
+        .where({ cik, accessionNo: In(accessionNos) })
+        .andWhere("(filing.document_content IS NOT NULL AND filing.document_content <> '')")
+        .getMany();
+      const complete = new Set(existing.map(filing => filing.accessionNo));
+      const remaining = accessionNos.filter(accession => !complete.has(accession));
+      if (!remaining.length) continue;
+
+      const storedMetadata = await repository.find({
+        select: { cik: true, accessionNo: true, primaryDoc: true },
+        where: { cik, accessionNo: In(remaining) },
+      });
+      const ready = new Set(storedMetadata.filter(filing => filing.primaryDoc).map(filing => filing.accessionNo));
+      const unresolved = new Set(remaining.filter(accession => !ready.has(accession)));
+      if (unresolved.size) await this.storeIndexedMetadata(cik, unresolved, manager);
+
+      for (const accessionNo of remaining) {
+        const result = await this.downloadFiling(cik, accessionNo, () => undefined, repository);
+        if (result.failed) throw new Error(`SEC document download failed for ${cik}/${accessionNo}`);
+        collectedFilings += result.downloaded;
+      }
+    }
+    return { matchedFilings, collectedFilings };
+  }
+
+  private async storeIndexedMetadata(cik: string, unresolved: Set<string>, manager: EntityManager) {
+    const payload = await this.secClient.getJson<SubmissionPayload>(`https://data.sec.gov/submissions/CIK${cik}.json`);
+    const collect = async (submission: SubmissionPayload) => {
+      const rows = parseBulkSubmission(cik, submission, '1994-01-01').filings
+        .filter(row => row.primaryDoc && unresolved.has(row.accessionNo));
+      const resolved = rows.map(row => row.accessionNo);
+      while (rows.length) await this.flushFilings(rows, 'submissions', manager);
+      for (const accessionNo of resolved) unresolved.delete(accessionNo);
+    };
+
+    await collect(payload);
+    for (const file of payload.filings?.files ?? []) {
+      if (!unresolved.size) break;
+      if (!/^CIK\d{10}-submissions-\d+\.json$/.test(file.name)) {
+        throw new Error('Invalid SEC historical submission filename');
+      }
+      await collect(await this.secClient.getJson<SubmissionPayload>(`https://data.sec.gov/submissions/${file.name}`));
+    }
+    if (unresolved.size) throw new Error(`SEC submissions missing primary documents for ${cik}: ${[...unresolved].join(', ')}`);
+  }
+
+  async downloadFiling(cik: string, accessionNo: string, report: ReportProgress, repository = this.filingRepository) {
+    const identity = { cik, accessionNo };
+    let filing = await repository.createQueryBuilder('filing').addSelect('filing.documentContent').where(identity).getOne();
+    if (!filing) throw new NotFoundException('Filing not found; sync its company metadata first.');
+    if (filing.documentContent) {
+      report({ phase: 'documents', skipped: true, cik, accessionNo, status: filing.status });
+      return { accessionNo, downloaded: 0, failed: 0, skipped: true };
+    }
+    await repository.createQueryBuilder().update(Filing).set({ status: 'pending', errorMessage: null })
+      .where('cik = :cik AND accession_no = :accessionNo', identity)
+      .andWhere("(document_content IS NULL OR document_content = '')").execute();
+    filing = await repository.findOneByOrFail(identity);
+    report({ phase: 'documents', downloaded: 0, failed: 0, cik, accessionNo });
+    const status = await this.downloadSingleFiling(filing, repository);
+    const downloaded = status === 'downloaded' ? 1 : 0;
+    const failed = status === 'failed' ? 1 : 0;
+    report({ phase: 'documents', downloaded, failed, cik, accessionNo });
+    return { accessionNo, downloaded, failed };
+  }
+
   private async downloadDocuments(since: string, report: ReportProgress, ciks?: string[]) {
     // Reset failures once per invocation. HTTP retry is bounded in the SEC client.
     const reset = this.filingRepository.createQueryBuilder().update(Filing)
@@ -136,27 +225,27 @@ export class FilingBackfillService {
     return { downloaded, failed };
   }
 
-  private async downloadSingleFiling(filing: Filing): Promise<FilingStatus> {
+  private async downloadSingleFiling(filing: Filing, repository = this.filingRepository): Promise<FilingStatus> {
     const identity = { accessionNo: filing.accessionNo, cik: filing.cik };
     try {
       const document = await this.secClient.downloadDocument(filing.filingUrl);
       // Network IO is complete before the atomic write. A late worker cannot overwrite success.
-      await this.filingRepository.update({ ...identity, status: 'pending' }, {
+      await repository.createQueryBuilder().update(Filing).set({
         ...document,
         documentDownloadedAt: new Date(),
         status: 'downloaded',
         filePath: null,
         errorMessage: null,
-      });
+      }).where('cik = :cik AND accession_no = :accessionNo AND status = :status', { ...identity, status: 'pending' }).andWhere("(document_content IS NULL OR document_content = '')").execute();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await this.filingRepository.createQueryBuilder()
+      await repository.createQueryBuilder()
         .update(Filing)
         .set({ status: 'failed', retryCount: () => 'retry_count + 1', errorMessage: message.slice(0, 1000) })
         .where('accession_no = :accessionNo AND cik = :cik AND status = :status', { ...identity, status: 'pending' })
         .execute();
     }
-    const current = await this.filingRepository.findOneByOrFail(identity);
+    const current = await repository.findOneByOrFail(identity);
     return current.status;
   }
 
@@ -305,7 +394,7 @@ export class FilingBackfillService {
     return rows.length;
   }
 
-  private async flushFilings(batch: FilingRow[], source = 'submissions-bulk'): Promise<number> {
+  private async flushFilings(batch: FilingRow[], source = 'submissions-bulk', queryExecutor: Pick<EntityManager, 'query'> = this.dataSource): Promise<number> {
     if (batch.length === 0) {
       return 0;
     }
@@ -339,7 +428,7 @@ export class FilingBackfillService {
       );
       return `(${Array.from({ length: columns }, (_, index) => `$${offset + index + 1}`).join(',')})`;
     });
-    await this.dataSource.query(
+    await queryExecutor.query(
       `INSERT INTO filings
         (accession_no, cik, form_type, filing_date, report_date, accepted_at,
          primary_doc, primary_doc_description, filing_url, full_submission_url,

@@ -1,0 +1,19 @@
+meta {
+  name: copy
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/research-canvas/shares/{{shareId}}/import
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body.imports).to.equal(1);
+}

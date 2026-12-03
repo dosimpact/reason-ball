@@ -1,0 +1,209 @@
+import { Client } from "@langchain/langgraph-sdk";
+import { z } from "zod/v4";
+import { OpenuiSystemPromptSpec } from "@/shared/config";
+import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
+import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
+import type { CanvasQueryEvidence } from "../model/canvas-evidence";
+import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
+
+import { canvasReasoningSummaryEvent, canvasStatusEvent, canvasTodosEvent, canvasToolEvent, type CanvasActivity } from "../model/run-activity";
+
+const runtime = "/api/fastapi-langgraph";
+const graphId = "research_canvas_agent";
+const supportsExtendedCharts = ["lineSeries", "focusAxis"].every(key =>
+  Object.hasOwn(OpenuiSystemPromptSpec.schema.$defs.Chart.properties, key)
+);
+const shares = "/api/research-canvas/shares";
+export const researchCanvasChartEndpoint = `${runtime}/technical-analysis/chart`;
+export const researchCanvasCatalogEndpoint = `${runtime}/technical-analysis/catalog`;
+export function researchCanvasClient() {
+  return new Client({ apiUrl: new URL(withBase(runtime), window.location.origin).href });
+}
+export async function createThread(client: Client, signal?: AbortSignal) {
+  const thread = await client.threads.create({ graphId, metadata: { graph_id: graphId }, signal });
+  return thread.thread_id;
+}
+
+export type CanvasPatch = z.infer<typeof researchCanvasPatchEvent>;
+const researchCanvasEvent = z.discriminatedUnion("type", [
+  canvasStatusEvent.extend({ activity: canvasToolEvent.omit({ type: true }).optional() }),
+  canvasTodosEvent,
+  canvasReasoningSummaryEvent,
+  researchCanvasPatchEvent,
+  z.object({ type: z.literal("error"), message: z.string() }),
+  z.object({ type: z.literal("answer"), message: z.string(), program: researchCanvasProgram.optional() }),
+  z.object({ type: z.literal("done"), message: z.string().optional(), answer: z.string().optional() }),
+]);
+
+type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
+
+export async function runResearchCanvas({
+  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, signal, onActivity, onRun, onPatch,
+}: {
+  client: Client; threadId: string; question: string; expectedRevision: number; turnId: string;
+  canvas?: CanvasContext[]; selectedIds?: string[];
+  quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
+  onPatch: (patch: CanvasPatch) => void;
+}) {
+  let answer: string | undefined;
+  let inlineChatProgram: string | undefined;
+  let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
+  for await (const event of client.runs.stream(threadId, graphId, {
+    input: {
+      supportsExtendedCharts,
+      question, expectedRevision, turnId, quote, canvas, selectedIds, contextMode: "auto",
+    },
+    streamMode: ["custom"], signal, onDisconnect: "continue",
+  })) {
+    if (event.event === "metadata" && event.data.run_id) onRun(event.data.run_id);
+    if (event.event === "error") {
+      const data = event.data as { message?: string };
+      throw new Error(data.message ?? "리서치 캔버스 실행에 실패했습니다.");
+    }
+    if (event.event !== "custom") continue;
+    const message = researchCanvasEvent.parse(event.data);
+    if (message.type === "status") {
+      onActivity(message.activity ? { type: "tool", ...message.activity } : { type: "status", message: message.message });
+    }
+    if (message.type === "todos" || message.type === "reasoning_summary") onActivity(message);
+    if (message.type === "patch") onPatch(message);
+    if (message.type === "answer") {
+      answer = message.message;
+      inlineChatProgram = message.program;
+    }
+    if (message.type === "done") done = message;
+    if (message.type === "error") throw new Error(message.message);
+  }
+  if (!done) throw new Error("리서치 캔버스 실행이 완료되기 전에 연결이 종료되었습니다.");
+  return { answer: done.answer ?? answer ?? done.message, inlineChatProgram };
+}
+
+export class CanvasRequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+const serverDraft = z.object({ document: researchCanvasDocument, revision: z.number().int().positive() });
+export type ServerDraft = z.infer<typeof serverDraft>;
+type DraftChanges = Partial<Omit<ResearchCanvas, "program" | "state" | "queryData">> & { program?: string | null; state?: Snapshot["state"] | null; queryData?: Snapshot["queryData"] | null };
+
+function draftPath(threadId: string) {
+  return `${runtime}/research-canvas/drafts/${encodeURIComponent(threadId)}`;
+}
+
+export async function getDraft(threadId: string, signal?: AbortSignal) {
+  try { return serverDraft.parse(await request(draftPath(threadId), { signal })); }
+  catch (error) {
+    if (error instanceof CanvasRequestError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+export async function isCanvasThreadRunning(threadId: string, signal: AbortSignal) {
+  const { status } = z.object({ status: z.string() }).parse(await request(
+    `${runtime}/threads/${encodeURIComponent(threadId)}`, { signal }, 4000,
+  ));
+  return status === "busy";
+}
+
+export async function saveDraft(threadId: string, expectedRevision: number, changes: DraftChanges, signal?: AbortSignal) {
+  return serverDraft.parse(await request(draftPath(threadId), { ...json("PATCH", { expectedRevision, changes }), signal }));
+}
+
+async function request(path: string, init?: RequestInit, timeoutMs?: number): Promise<unknown> {
+  return withQueryDeadline(async signal => {
+    const response = await fetch(withBase(path), { cache: "no-store", ...init, signal });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new CanvasRequestError(typeof body?.detail === "string" ? body.detail : `요청에 실패했습니다 (${response.status}).`, response.status);
+    }
+    return response.status === 204 ? null : response.json();
+  }, init?.signal ?? undefined, timeoutMs);
+}
+export async function fetchMetalPositions(metal: unknown) {
+  const value = z.enum(["gold", "silver", "copper"]).parse(metal);
+  return request(`${runtime}/research-canvas/data/positions?metal=${value}`);
+}
+
+const monthlyComparisonRequest = z.strictObject({
+  series_ids: z.array(z.string().regex(/^[A-Z0-9_-]{1,50}$/)).min(1).max(3),
+  months: z.number().int().min(2).max(60).default(24),
+  aggregation: z.enum(["mean", "last"]).default("mean"),
+  transform: z.enum(["levels", "index_100", "year_over_year", "month_over_month"]).default("levels"),
+});
+
+export function fetchFredMonthlyComparison(args: Record<string, unknown>) {
+  const { series_ids, months, aggregation, transform } = monthlyComparisonRequest.parse(args);
+  const params = new URLSearchParams({ months: String(months), aggregation, transform });
+  for (const series of series_ids) params.append("series_ids", series);
+  return request(`${runtime}/research-canvas/data/fred-monthly-comparison?${params}`);
+}
+
+export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal) {
+  if (query.type === "price") {
+    const { type: _type, ...args } = query;
+    void _type;
+    const snapshot = await fetchTechnicalAnalysisChart({ ...args, schema_version: 2 }, signal, researchCanvasChartEndpoint);
+    if (snapshot.error || !snapshot.bars.length) throw new Error(snapshot.error ?? "표시할 가격 데이터가 없습니다.");
+    return snapshot;
+  }
+  const params = query.type === "sec" ? new URLSearchParams({ ticker: query.ticker }) : new URLSearchParams({ series: query.series });
+  const overview = query.type === "sec" && query.overview === true;
+  if (overview) params.set("overview", "true");
+  const parsed = z.object({
+    source: z.string().optional(), asOf: z.string().optional(), status: z.string().optional(),
+    rows: z.array(z.unknown()), annualFinancials: z.array(z.unknown()).optional(), error: z.string().optional(),
+  }).passthrough().parse(await request(`${runtime}/research-canvas/data/${query.type}?${params}`, { signal }));
+  if (parsed.error || (!parsed.rows.length && !(query.type === "sec" && parsed.annualFinancials?.length) && !(overview && parsed.status === "unavailable"))) throw new Error(parsed.error ?? "표시할 데이터가 없습니다.");
+  return parsed;
+}
+export function fetchKospiMdd() {
+  return request(`${runtime}/research-canvas/data/kospi-mdd`);
+}
+
+export async function searchSymbols(q: string, signal: AbortSignal) {
+  const symbols = z.array(z.object({ ticker: z.string(), name: z.string() }));
+  const body = z.union([symbols, z.object({ items: symbols }), z.object({ symbols })])
+    .parse(await request(`${runtime}/research-canvas/data/symbols?${new URLSearchParams({ q })}`, { signal }));
+  return Array.isArray(body) ? body : "items" in body ? body.items : body.symbols;
+}
+
+const listing = z.object({
+  id: z.string(), title: z.string(), topic: z.string(), listed: z.boolean(), imports: z.number(), updatedAt: z.string(),
+});
+const published = listing.extend({ snapshot: researchCanvasSnapshot });
+export type Listing = z.infer<typeof listing>;
+export type Published = z.infer<typeof published>;
+export type Owned = Listing & { ownerToken: string };
+
+function json(method: string, body: unknown, ownerToken?: string): RequestInit {
+  return { method, headers: { "content-type": "application/json", ...(ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {}) }, body: JSON.stringify(body) };
+}
+export async function listShares(q: string, topic: string, sort: string, signal: AbortSignal, kind = "") {
+  return z.object({ items: z.array(listing) }).parse(await request(`${shares}?${new URLSearchParams({ q, topic, sort, kind })}`, { signal })).items;
+}
+export async function getShare(id: string, signal?: AbortSignal) {
+  return published.parse(await request(`${shares}/${encodeURIComponent(id)}`, { signal }));
+}
+export async function importShare(id: string) {
+  return published.parse(await request(`${shares}/${encodeURIComponent(id)}/import`, { method: "POST" }));
+}
+export async function publishShare(title: string, topic: string, listed: boolean, snapshot: Snapshot) {
+  return listing.partial().extend({ id: z.string(), ownerToken: z.string() })
+    .parse(await request(shares, json("POST", { title, topic, listed, snapshot })));
+}
+export async function updateShare(owner: Owned, patch: Pick<Owned, "title" | "topic" | "listed">) {
+  await request(`${shares}/${encodeURIComponent(owner.id)}`, json("PATCH", patch, owner.ownerToken));
+}
+export async function stopShare(owner: Owned) {
+  await request(`${shares}/${encodeURIComponent(owner.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${owner.ownerToken}` } });
+}
+
+export function fetchCommodityPrices(args: Record<string, unknown>) {
+  const { series, count, indexed } = z.object({
+    series: z.string().min(1).max(48),
+    count: z.number().int().min(2).max(120),
+    indexed: z.boolean(),
+  }).parse(args);
+  const params = new URLSearchParams({ series, count: String(count), indexed: String(indexed) });
+  return request(`${runtime}/research-canvas/data/commodity-prices?${params}`);
+}

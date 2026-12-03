@@ -1,0 +1,27 @@
+meta {
+  name: Research Canvas validator rejects malformed bare chart keys
+  type: http
+  seq: 34
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "program": "root = Col([Chart(\"bar\", [{EPS:\"3달러\",주가:3*20},{EPS:\"4달러\",\"?\":80}], \"EPS\", [\"주가\"])])",
+    "researchCanvas": true
+  }
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("The host rejects the recovered bare key despite a separate explicit question-mark key", function () {
+    expect(res.getBody()).to.deep.equal({
+      valid: false,
+      errors: ['Invalid OpenUI object key. Quote object keys that contain non-ASCII characters, e.g. {"주가": 60}.'],
+    });
+  });
+}

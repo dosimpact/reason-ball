@@ -4,14 +4,27 @@ const calculationSpec = /index-dcf-calculation\.spec\.ts$/;
 const visualizerSpec = /index-dcf-visualizer\.spec\.ts$/;
 const secSpec = /sec-(intelligent-ui|conversation)\.spec\.ts$/;
 const secLiveUrl = process.env.SEC_LIVE_BASE_URL;
+const llmLiveUrl = process.env.LLM_E2E_BASE_URL;
+const llmRunId = process.env.LLM_E2E_RUN_ID;
+
+if (llmLiveUrl && (!llmRunId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(llmRunId))) {
+  throw new Error('Set LLM_E2E_RUN_ID to a unique run identifier using letters, digits, hyphens or underscores.');
+}
+const llmOutput = `llm-e2e/reports/runs/${llmRunId}`;
 
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 30_000,
+  workers: llmLiveUrl ? 1 : undefined,
   expect: {
     timeout: 10_000,
   },
-  reporter: [
+  outputDir: llmLiveUrl ? `${llmOutput}/cases` : undefined,
+  reporter: llmLiveUrl ? [
+    ['list'],
+    ['html', { open: 'never', outputFolder: `${llmOutput}/playwright-report` }],
+    ['json', { outputFile: `${llmOutput}/playwright.json` }],
+  ] : [
     ['list'],
     ['html', { open: 'never' }],
     ['json', { outputFile: 'test-results/sec-chat-report.json' }],
@@ -21,13 +34,20 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
-  webServer: secLiveUrl ? undefined : {
+  webServer: llmLiveUrl || secLiveUrl ? undefined : {
     command: 'pnpm dev',
     url: 'http://127.0.0.1:2800',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
-  projects: [
+  projects: llmLiveUrl ? [{
+    name: 'llm-e2e',
+    testDir: './llm-e2e/test-assets',
+    testMatch: 'research-canvas.spec.ts',
+    fullyParallel: true,
+    retries: 0,
+    use: { ...devices['Desktop Chrome'], viewport: { width: 1580, height: 960 }, baseURL: llmLiveUrl, trace: 'off' },
+  }] : [
     { name: 'sec-live', testMatch: secSpec, use: { ...devices['Desktop Chrome'] } },
     {
       name: 'calculation',

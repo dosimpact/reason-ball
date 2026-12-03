@@ -1,0 +1,24 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT initialize
+  type: http
+  seq: 4
+}
+patch {
+  url: {{baseUrl}}/research-canvas/drafts/{{draftThread}}
+  body: json
+  auth: none
+}
+body:json {
+  {"expectedRevision":0,"changes":{"id":"draft-api-document","title":"Draft","ticker":"","blocks":[],"conversation":[],"state":{"userInput":5},"threadId":"ignored"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("initialize", function() {
+    const {document, revision} = res.getBody();
+    expect(revision).to.equal(1);
+    expect(document.threadId).to.equal(bru.getVar("draftThread"));
+    expect(document.state).to.deep.equal({userInput: 5});
+  });
+}

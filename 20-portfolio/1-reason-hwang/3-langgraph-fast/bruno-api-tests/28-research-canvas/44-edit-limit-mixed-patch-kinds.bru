@@ -1,0 +1,45 @@
+meta {
+  name: RC-EDIT-RELIABILITY-001 Creation and update patches require separate operations
+  type: http
+  seq: 44
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const document = {
+    id: "mixed-fixture", title: "Mixed edit", ticker: "", conversation: [],
+    program: 'root = Col([annual])\nannual = Card([Text("Annual")])',
+    blocks: [{ id: "annual", declaration: "annual", title: "Annual", pinned: false, layout: { x: 0, y: 0, w: 24, h: 4 } }],
+  };
+  const addition = { type: "patch", program: 'root = Col([annual, quarterly])\nquarterly = Card([Text("Quarterly")])' };
+  const update = { type: "patch", selectedIds: ["annual"], program: 'annual = Card([Text("Updated")])' };
+  const prefix = { mode: "stage", document, selectedIds: [] };
+  const updateFirst = await bru.sendRequest({
+    method: "POST", url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+    data: { researchCanvasDraft: { ...prefix, edits: [{ kind: "update", patches: [update, addition] }] } },
+  }).catch(error => {
+    if (!error.response) throw error;
+    return error.response;
+  });
+  bru.setVar("editMixedUpdateFirst", { status: updateFirst.status, body: updateFirst.data });
+  req.setBody({ researchCanvasDraft: { ...prefix, edits: [{ kind: "create", patches: [addition, update] }] } });
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("Both mixed-patch orderings reject the entire edit", function () {
+    const reverse = bru.getVar("editMixedUpdateFirst");
+    expect(reverse.status).to.equal(422);
+    for (const body of [res.getBody(), reverse.body]) {
+      expect(body.errors.join(" ")).to.include("추가·수정 작업과 편집 대상");
+      expect(body).not.to.have.property("document");
+    }
+  });
+}

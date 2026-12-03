@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
+import '@openuidev/react-ui/styles/index.css';
+import '@/shared/ui/intelligent-ui/components/theme.css';
 
 const meta = {
   title: 'UI/Typography',
@@ -7,6 +10,42 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const Pretendard: Story = {
+  render: () => (
+    <section className="max-w-xl space-y-4" aria-label="Pretendard 폰트 예시">
+      <h1 className="text-2xl font-bold">Pretendard · 한글과 English 0123456789</h1>
+      {[100, 400, 600, 700, 900].map((weight) => (
+        <p key={weight} style={{ fontWeight: weight }}>
+          {weight} · 리서치 캔버스 Research Canvas ₩1,234.56
+        </p>
+      ))}
+      <label className="block">질문<input className="block border p-2" defaultValue="한글과 English 입력" /></label>
+      <label className="block">메모<textarea className="block border p-2" defaultValue="Pretendard 본문" /></label>
+      <button className="rounded border px-4 py-2">보내기 Send</button>
+      <p style={{ fontFamily: 'var(--iui-font)' }}>OpenUI · 리서치 캔버스</p>
+      <p style={{ fontFamily: 'var(--openui-font-body)' }}>SDK · 한글 본문</p>
+      <code className="font-mono">const total = 1234;</code>
+    </section>
+  ),
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument;
+    const view = doc.defaultView!;
+    await doc.fonts.load('400 16px "Pretendard Variable"', '한글 English');
+    await expect(doc.fonts.check('700 16px "Pretendard Variable"', '한글 English')).toBe(true);
+    const canvas = within(canvasElement);
+    for (const element of [
+      doc.body,
+      canvas.getByRole('heading'),
+      ...canvas.getAllByRole('paragraph'),
+      ...canvas.getAllByRole('textbox'),
+      canvas.getByRole('button'),
+    ]) {
+      await expect(view.getComputedStyle(element).fontFamily).toContain('Pretendard Variable');
+    }
+    await expect(view.getComputedStyle(canvasElement.querySelector('code')!).fontFamily).not.toContain('Pretendard');
+  },
+};
 
 export const Editorial: Story = {
   render: () => (

@@ -1,0 +1,18 @@
+meta {
+  name: The saved OpenUI FRED endpoint still works
+  type: http
+  seq: 15
+}
+get {
+  url: {{baseUrl}}/desk/data/fred?series=FEDFUNDS
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("legacy FRED path serves the same source", function() {
+    expect(res.getBody().series).to.equal("FEDFUNDS");
+  });
+}

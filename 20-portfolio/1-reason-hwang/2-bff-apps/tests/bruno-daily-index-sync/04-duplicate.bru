@@ -1,0 +1,21 @@
+meta {
+  name: duplicate
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/daily-index-sync
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 202
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 duplicate", function() {
+    expect(res.getBody()).to.deep.equal({ accepted: false });
+  });
+}

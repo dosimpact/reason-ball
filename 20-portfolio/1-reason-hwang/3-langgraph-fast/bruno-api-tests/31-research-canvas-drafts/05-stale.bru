@@ -1,0 +1,22 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT stale
+  type: http
+  seq: 5
+}
+patch {
+  url: {{baseUrl}}/research-canvas/drafts/{{draftThread}}
+  body: json
+  auth: none
+}
+body:json {
+  {"expectedRevision":0,"changes":{"title":"Stale title"}}
+}
+assert {
+  res.status: eq 409
+}
+tests {
+  test("stale", function() {
+    expect(res.getBody().detail.code).to.equal("canvas_revision_conflict");
+    expect(res.getBody().detail.revision).to.equal(1);
+  });
+}

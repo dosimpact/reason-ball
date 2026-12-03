@@ -13,7 +13,7 @@ ChatGPT OAuth 인증으로 Codex 응답 API를 호출하고 로컬에 OpenAI 호
 | `POST` | `/v1/responses` | OpenAI Responses 형식 전달, `stream=true` SSE 지원 |
 | `POST` | `/v1/chat/completions` | Chat Completions 요청을 Responses 형식으로 변환 후 반환 |
 
-기본 모델은 `gpt-5.6-luna`입니다. 지원 모델과 호환 alias의 기준은 `core/models.py`입니다.
+기본 모델은 `gpt-6.1-terra`입니다. 모델 목록은 `GET /v1/models`로 확인하고 요청의 `model`로 선택합니다. 지원 모델과 호환 alias의 기준은 `core/models.py`입니다.
 
 ## 요구 사항
 
@@ -105,7 +105,7 @@ curl -s http://127.0.0.1:2890/v1/responses \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer chatgpt-oauth-placeholder' \
   -d '{
-    "model": "gpt-5.6-luna",
+    "model": "gpt-6.1-terra",
     "input": "한 문장으로 인사해줘.",
     "stream": false
   }'
@@ -118,7 +118,7 @@ curl -s http://127.0.0.1:2890/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer chatgpt-oauth-placeholder' \
   -d '{
-    "model": "gpt-5.6-luna",
+    "model": "gpt-6.1-terra",
     "messages": [
       {"role": "user", "content": "한 문장으로 인사해줘."}
     ],
@@ -194,3 +194,16 @@ pnpm health-check:langgraph
 - Bruno 컬렉션에는 실제 OAuth 토큰 대신 placeholder Authorization 헤더만 둡니다.
 
 구체적인 API 형식과 내부 동작은 [`docs/Design.md`](docs/Design.md), API 테스트 구조는 [`api-test/README.md`](api-test/README.md)를 참고하세요.
+
+## OAUTH-RELOAD-001: 실행 중 재로그인 반영
+
+`TokenManager`는 토큰 및 account ID 조회 시 lock 안에서 인증 파일을 다시 읽는다.
+호스트의 `pnpm oauth --force`로 파일이 교체되면 다음 인증 조회부터 적용되며,
+컨테이너 재시작은 필요 없다. 파일 감시 데몬이나 서버 자동 재시작은 사용하지 않는다.
+인증 파일 누락·파싱 실패·필수 토큰 누락은 이전 캐시를 사용하지 않고 실패한다.
+refresh HTTP 응답을 기다리는 동안 파일 내용이 바뀌면 새 파일을 우선 사용한다.
+마지막 파일 확인과 저장 사이의 다른 프로세스 쓰기까지 원자적으로 잠그지는 않는다.
+이 기능을 처음 배포할 때는 `docker compose up -d --build`로 새 코드를 적용한다.
+
+검증: `pnpm test:unit`, `PYTHONPATH=. uv run python api-test/check-auth-reload.py`.
+후자는 Bruno CLI가 필요하며 임시 인증 파일과 소유한 HTTP 서버만 사용한다.

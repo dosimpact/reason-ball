@@ -18,10 +18,11 @@ export default defineConfig({
     projects: [
       {
         resolve: { alias: { '@': path.resolve(dirname, 'src') } },
+        oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'generative-ui',
           environment: 'node',
-          include: ['src/_pages/generative-ui/**/*.test.ts'],
+          include: ['src/_pages/generative-ui/**/*.test.ts', 'src/_pages/research-canvas/**/*.test.ts', 'src/shared/ui/intelligent-ui/**/*.test.ts'],
         },
       },
       {

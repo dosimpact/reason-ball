@@ -1,0 +1,104 @@
+meta {
+  name: RC-AGENT-001 run lookup and canvas edit tools on the same thread
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const baseUrl = req.getUrl().split("/assistants/")[0];
+  const graphId = "research_canvas_agent";
+
+  async function exercise() {
+    const thread = await bru.sendRequest({
+      method: "POST", url: baseUrl + "/threads", data: { metadata: { graph_id: graphId } },
+    });
+    const id = thread.data.thread_id;
+    const threadUrl = baseUrl + "/threads/" + id;
+    const draftUrl = baseUrl + "/research-canvas/drafts/" + id;
+    try {
+      const initial = await bru.sendRequest({
+        method: "PATCH", url: draftUrl,
+        data: { expectedRevision: 0, changes: {
+          id: "tool-loop", title: "기준 캔버스", ticker: "", blocks: [], conversation: [],
+          program: 'root = Col([reference, neighbor])\nreference = Card([Title("참고 카드"),Text("원래 설명")])\nneighbor = Card([Title("비교 카드"),Text("비교 설명")])',
+        } },
+      });
+
+      async function turn(previous, question, selectedIds = []) {
+        const response = await bru.sendRequest({
+          method: "POST", url: threadUrl + "/runs/stream",
+          data: { assistant_id: graphId, stream_mode: ["custom"], input: {
+            question, selectedIds, contextMode: "auto", expectedRevision: previous.revision,
+            turnId: "tool-loop-" + previous.revision,
+          } },
+        });
+        const events = response.data.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+        const saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+        return { response, events, saved: saved.data };
+      }
+
+      const reference = initial.data.document.blocks.find(block => block.declaration === "reference").id;
+      const lookup = await turn(initial.data, "미국 10년 국채금리 최신 값만 채팅에 알려줘.");
+      const move = await turn(lookup.saved, "선택한 블록을 한 칸 아래로 옮겨 줘.", [reference]);
+      const edit = await turn(move.saved, "선택한 블록의 제목을 수정된 참고 카드로 바꿔 줘.", [reference]);
+      const rollback = await turn(edit.saved, "조회 후 표를 만들어 선택한 블록을 대체해 줘. 대체 실패 검증.", [reference]);
+      const replacement = await turn(rollback.saved, "조회 후 표를 만들어 선택한 블록을 대체해 줘.", [reference]);
+
+      return { initial, lookup, move, edit, rollback, replacement, reference };
+    } finally {
+      await bru.sendRequest({ method: "DELETE", url: threadUrl });
+    }
+  }
+
+  const result = await exercise();
+  const { initial, lookup, move, edit, rollback, replacement, reference } = result;
+  function activity(events, name) {
+    return events.filter(event => event.activity?.name === name).map(event => event.activity.status);
+  }
+
+  test("lookup is observable and leaves the OpenUI program unchanged", function () {
+    expect(lookup.response.status).to.equal(200);
+    expect(lookup.saved.revision).to.equal(2);
+    expect(activity(lookup.events, "read_fred_series")).to.deep.equal(["running", "success"]);
+    expect(activity(lookup.events, "edit_canvas")).to.deep.equal([]);
+    expect(lookup.saved.document.program).to.equal(initial.data.document.program);
+  });
+
+  test("move and update use the edit tool and preserve block identity", function () {
+    expect(activity(move.events, "edit_canvas")).to.deep.equal(["running", "success"]);
+    expect(move.saved.document.blocks.filter(block => !block.parentId).map(block => block.declaration))
+      .to.deep.equal(["neighbor", "reference"]);
+    expect(activity(edit.events, "edit_canvas")).to.deep.equal(["running", "success"]);
+    expect(edit.saved.document.blocks.find(block => block.id === reference).title).to.equal("수정된 참고 카드");
+  });
+
+  test("a rejected edit list discards the already validated first operation", function () {
+    expect(activity(rollback.events, "edit_canvas")).to.deep.equal(["running", "error"]);
+    expect(rollback.saved.document.program).to.equal(edit.saved.document.program);
+    expect(rollback.saved.document.blocks).to.deep.equal(edit.saved.document.blocks);
+    expect(rollback.saved.document.conversation.at(-1).answer).to.include("적용하지 못했습니다");
+  });
+
+  test("replacement saves both edits once and persists the actual Todo snapshot", function () {
+    expect(replacement.saved.revision).to.equal(rollback.saved.revision + 1);
+    expect(activity(replacement.events, "read_fred_series")).to.deep.equal(["running", "success"]);
+    expect(activity(replacement.events, "edit_canvas")).to.deep.equal(["running", "success"]);
+    expect(replacement.events.filter(event => event.type === "todos").map(event => event.todos[0].status))
+      .to.deep.equal(["in_progress", "completed"]);
+    const turn = replacement.saved.document.conversation.at(-1);
+    expect(turn.activities.filter(item => item.type === "todos")).to.have.length(1);
+    expect(turn.activities.find(item => item.type === "todos").todos.map(item => item.status))
+      .to.deep.equal(["completed", "completed"]);
+    expect(replacement.saved.document.blocks.some(block => block.id === reference)).to.equal(false);
+    expect(replacement.saved.document.blocks.some(block => block.title === "미국 10년물 금리 표")).to.equal(true);
+    expect(replacement.saved.document.blocks.filter(block => !block.parentId).map(block => block.title))
+      .to.deep.equal(["비교 카드", "미국 10년물 금리 표"]);
+  });
+}

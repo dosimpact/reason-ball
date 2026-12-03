@@ -1,0 +1,107 @@
+import { expect, test } from "@playwright/test";
+
+const listing = {
+  id: "example",
+  title: "공유 테스트 캔버스",
+  topic: "시장 분석",
+  listed: true,
+  imports: 0,
+  updatedAt: "2026-12-03T00:00:00Z",
+};
+
+test("library hides stale results and clears a search failure after recovery", async ({ page }) => {
+  let releaseFailure!: () => void;
+  const pendingFailure = new Promise<void>(resolve => { releaseFailure = resolve; });
+  await page.route("**/api/research-canvas/shares?**", async route => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    if (query === "temporary failure") {
+      await pendingFailure;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.fulfill({ json: { items: query ? [] : [listing] } });
+  });
+  await page.goto("/research-canvas");
+  await page.getByRole("navigation", { name: "리서치 캔버스 메뉴" }).getByRole("button", { name: "라이브러리" }).click();
+  const library = page.getByRole("region", { name: "캔버스 라이브러리" });
+  const result = library.getByRole("heading", { name: listing.title });
+  const query = library.getByRole("textbox", { name: "제목 검색" });
+  try {
+    await expect(result).toBeVisible();
+    await query.fill("temporary failure");
+    await expect(library.getByRole("status")).toHaveText("캔버스를 찾고 있습니다…");
+    await expect(result).toBeHidden();
+    await expect(library.getByRole("button", { name: "내 캔버스로 가져오기" })).toBeHidden();
+  } finally {
+    releaseFailure();
+  }
+  await expect(library.getByRole("alert")).toContainText("503");
+  await expect(result).toBeHidden();
+  await expect(library.getByText("검색 조건에 맞는 캔버스가 없습니다.")).toBeHidden();
+
+  await query.fill("no matches");
+  await expect(library.getByText("검색 조건에 맞는 캔버스가 없습니다.")).toBeVisible();
+  await expect(library.getByRole("alert")).toBeHidden();
+  await query.clear();
+  await expect(result).toBeVisible();
+});
+
+test("the share editor closes when leaving the owned library view", async ({ page }) => {
+  await page.route("**/api/research-canvas/shares?**", route => route.fulfill({ json: { items: [] } }));
+  await page.addInitScript(item => {
+    localStorage.setItem("research-canvas-owners-v1", JSON.stringify([{ ...item, ownerToken: "test-token" }]));
+  }, listing);
+  await page.goto("/research-canvas");
+  await page.getByRole("navigation", { name: "리서치 캔버스 메뉴" }).getByRole("button", { name: "라이브러리" }).click();
+  const library = page.getByRole("region", { name: "캔버스 라이브러리" });
+  const ownedTab = library.getByRole("button", { name: "공유중" });
+  await ownedTab.click();
+  await expect(ownedTab).toHaveAttribute("aria-pressed", "true");
+  await library.getByRole("button", { name: "관리" }).click();
+  const editor = library.getByRole("heading", { name: "공유 설정" });
+  await expect(editor).toBeVisible();
+  await library.getByRole("button", { name: "라이브러리" }).click();
+  await expect(editor).toBeHidden();
+  await ownedTab.click();
+  await expect(editor).toBeHidden();
+  await expect(library.getByRole("button", { name: "관리" })).toBeVisible();
+});
+
+test("long library titles wrap without widening a mobile page", async ({ page }) => {
+  const title = "W".repeat(120);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.route("**/api/research-canvas/shares?**", route => route.fulfill({ json: { items: [{ ...listing, title }] } }));
+  await page.goto("/research-canvas");
+  await page.getByRole("navigation", { name: "리서치 캔버스 메뉴" }).getByRole("button", { name: "라이브러리" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect(page.getByRole("button", { name: "미리 보기" })).toBeInViewport();
+});
+
+test("returning to the workspace cancels a pending library preview", async ({ page }) => {
+  const { promise: pending, resolve: release } = Promise.withResolvers<void>();
+  const { promise: replied, resolve: finish } = Promise.withResolvers<void>();
+  await page.route("**/api/research-canvas/shares?**", route => route.fulfill({ json: { items: [listing] } }));
+  await page.route(`**/api/research-canvas/shares/${listing.id}`, async route => {
+    await pending;
+    try { await route.fulfill({ json: { ...listing, snapshot: { ticker: "", blocks: [] } } }); }
+    finally { finish(); }
+  });
+  await page.goto("/research-canvas");
+  const nav = page.getByRole("navigation", { name: "리서치 캔버스 메뉴" });
+  await nav.getByRole("button", { name: "라이브러리" }).click();
+  const request = page.waitForRequest(req => new URL(req.url()).pathname.endsWith(`/shares/${listing.id}`));
+  const cancelled = page.waitForEvent("requestfailed", {
+    predicate: req => new URL(req.url()).pathname.endsWith(`/shares/${listing.id}`), timeout: 5000,
+  });
+  try {
+    await page.getByRole("button", { name: "미리 보기" }).click();
+    await request;
+    await nav.getByRole("button", { name: "내 캔버스" }).click();
+    await cancelled;
+  } finally {
+    release();
+  }
+  await replied;
+  await expect(page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" })).toBeVisible();
+  await expect(page).not.toHaveURL(/share=/);
+});

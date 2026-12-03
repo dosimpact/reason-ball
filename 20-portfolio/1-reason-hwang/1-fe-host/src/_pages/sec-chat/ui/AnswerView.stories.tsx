@@ -39,13 +39,38 @@ export const FreeComposition: Story = {
   },
 };
 
-const prose = "### 일회성 수익 찾기\n\n- **gain on sale/disposal**: 매각이익\n- `debt maturity`: 부채 만기\n\n| 항목 | 확인 |\n| --- | --- |\n| 만기 | 연도별 금액 |";
+const prose = [
+  "### 일회성 수익 찾기",
+  "",
+  "- **gain on sale/disposal**: 매각이익",
+  "  - 주석에서 매각 내역 확인",
+  "- `debt maturity`: 부채 만기",
+  "",
+  "3. 연도별 만기 비교",
+  "   1. 만기일 기준 정렬",
+  "",
+  "4. 공시 원문 확인",
+  "",
+  "| 항목 | 확인 |",
+  "| --- | --- |",
+  "| 만기 | 연도별 금액 |",
+].join("\n");
 export const MarkdownProse: Story = {
   args: { program: `root = Col([Markdown(${JSON.stringify(prose)})])`, onError: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "일회성 수익 찾기" })).toBeVisible();
-    await expect(canvas.getAllByRole("listitem")).toHaveLength(2);
+    const [bullets, nestedBullets, numbers, nestedNumbers] = canvas.getAllByRole("list");
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(6);
+    await expect(within(bullets).getByRole("list")).toBe(nestedBullets);
+    await expect(within(numbers).getByRole("list")).toBe(nestedNumbers);
+    await expect(numbers).toHaveAttribute("start", "3");
+    await expect(getComputedStyle(bullets).listStyleType).toBe("disc");
+    await expect(getComputedStyle(nestedBullets).listStyleType).toBe("circle");
+    await expect(getComputedStyle(numbers).listStyleType).toBe("decimal");
+    for (const item of canvas.getAllByRole("listitem")) {
+      await expect(getComputedStyle(item).display).toBe("list-item");
+    }
     await expect(canvas.getByText("gain on sale/disposal").tagName).toBe("STRONG");
     await expect(canvas.getByRole("table")).toBeVisible();
     await expect(args.onError).not.toHaveBeenCalled();

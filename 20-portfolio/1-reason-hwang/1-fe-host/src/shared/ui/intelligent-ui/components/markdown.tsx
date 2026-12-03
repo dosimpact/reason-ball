@@ -43,16 +43,70 @@ export function inline(text: string, key = "i"): ReactNode {
   return out.length === 1 ? out[0] : out;
 }
 
+type ListBlock = {
+  kind: "list";
+  ordered: boolean;
+  start: number;
+  items: { text: string; children: ListBlock[] }[];
+};
+
 type Block =
   | { kind: "p" | "quote"; text: string }
   | { kind: "h"; level: number; text: string }
-  | { kind: "list"; ordered: boolean; start: number; items: string[] }
+  | ListBlock
   | { kind: "code"; text: string }
   | { kind: "hr" }
   | { kind: "table"; head: string[]; rows: string[][] };
 
-const LIST_ITEM = /^\s{0,3}([-*+]|(\d+)[.)])\s+(.*)$/;
+const LIST_ITEM = /^([ \t]*)(?:[-*+]|(\d+)[.)])[ \t]+(.*)$/;
+const HORIZONTAL_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+
+function listMarker(line: string) {
+  const match = LIST_ITEM.exec(line);
+  if (!match || HORIZONTAL_RULE.test(line)) return;
+  const [, spacing, ordinal, text] = match;
+  return { indent: indentWidth(spacing), ordinal, text };
+}
+
+function indentWidth(spacing: string) {
+  return spacing.replaceAll("\t", "    ").length;
+}
+
+function rootListMarker(line: string) {
+  const marker = listMarker(line);
+  return marker && marker.indent <= 3 ? marker : undefined;
+}
+
+function parseList(lines: string[], index: number, first: NonNullable<ReturnType<typeof listMarker>>): { block: ListBlock; next: number } {
+  const items: ListBlock["items"] = [{ text: first.text, children: [] }];
+  const ordered = first.ordinal !== undefined;
+  let next = index + 1;
+  while (next < lines.length) {
+    let current = next;
+    while (current < lines.length && !lines[current].trim()) current++;
+    if (current === lines.length) break;
+    const line = lines[current];
+    const marker = listMarker(line);
+    const last = items[items.length - 1];
+    if (marker && marker.indent > first.indent) {
+      const nested = parseList(lines, current, marker);
+      last.children.push(nested.block);
+      next = nested.next;
+    } else if (marker && marker.indent === first.indent && (marker.ordinal !== undefined) === ordered) {
+      items.push({ text: marker.text, children: [] });
+      next = current + 1;
+    } else if (!marker && current === next && indentWidth(/^[ \t]*/.exec(line)![0]) >= first.indent + 2
+      && !HORIZONTAL_RULE.test(line) && !last.children.length) {
+      last.text += ` ${line.trim()}`;
+      next++;
+    } else {
+      break;
+    }
+  }
+  const block: ListBlock = { kind: "list", ordered, start: Number(first.ordinal ?? 1), items };
+  return { block, next };
+}
 
 function blocks(source: string): Block[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
@@ -77,7 +131,7 @@ function blocks(source: string): Block[] {
       i++;
       continue;
     }
-    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+    if (HORIZONTAL_RULE.test(line)) {
       out.push({ kind: "hr" });
       i++;
       continue;
@@ -95,24 +149,33 @@ function blocks(source: string): Block[] {
       out.push({ kind: "quote", text: body.join(" ") });
       continue;
     }
-    const item = LIST_ITEM.exec(line);
+    const item = rootListMarker(line);
     if (item) {
-      const ordered = !!item[2];
-      const items: string[] = [];
-      for (; i < lines.length; i++) {
-        const next = LIST_ITEM.exec(lines[i]);
-        if (next && !!next[2] === ordered) items.push(next[3]);
-        else if (lines[i].trim() && /^\s{2,}/.test(lines[i]) && items.length) items[items.length - 1] += ` ${lines[i].trim()}`;
-        else break;
-      }
-      out.push({ kind: "list", ordered, start: ordered ? Number(item[2]) : 1, items });
+      const list = parseList(lines, i, item);
+      out.push(list.block);
+      i = list.next;
       continue;
     }
     const body: string[] = [];
-    for (; i < lines.length && lines[i].trim() && !LIST_ITEM.test(lines[i]) && !/^(#{1,4})\s|^\s*```|^\s*>/.test(lines[i]); i++) body.push(lines[i].trim());
+    for (; i < lines.length && lines[i].trim() && !rootListMarker(lines[i])
+      && !HORIZONTAL_RULE.test(lines[i]) && !/^(#{1,4})\s|^\s*```|^\s*>/.test(lines[i]); i++) body.push(lines[i].trim());
     out.push({ kind: "p", text: body.join(" ") });
   }
   return out;
+}
+
+function MarkdownList({ block }: { block: ListBlock }) {
+  const Tag = block.ordered ? "ol" : "ul";
+  return (
+    <Tag start={block.ordered ? block.start : undefined}>
+      {block.items.map(({ text, children }, index) => (
+        <li key={index}>
+          {inline(text)}
+          {children.map((child, childIndex) => <MarkdownList key={childIndex} block={child} />)}
+        </li>
+      ))}
+    </Tag>
+  );
 }
 
 export function MarkdownBlocks({ text }: { text: string }) {
@@ -139,16 +202,8 @@ export function MarkdownBlocks({ text }: { text: string }) {
             );
           case "hr":
             return <hr key={k} className="iui-divider" />;
-          case "list": {
-            const items = b.items.map((t, j) => <li key={j}>{inline(t, `${k}-${j}`)}</li>);
-            return b.ordered ? (
-              <ol key={k} start={b.start}>
-                {items}
-              </ol>
-            ) : (
-              <ul key={k}>{items}</ul>
-            );
-          }
+          case "list":
+            return <MarkdownList key={k} block={b} />;
           case "table":
             return (
               <div key={k} className="iui-table-scroll">

@@ -9,7 +9,7 @@ from openai import OpenAI
 
 DEFAULT_BASE_URL = "http://127.0.0.1:2890/v1"
 DEFAULT_API_KEY = "chatgpt-oauth-placeholder"
-DEFAULT_MODEL = "gpt-5.6-luna"
+DEFAULT_MODEL = "gpt-6.1-terra"
 DEFAULT_TIMEOUT_SECONDS = 10.0
 
 

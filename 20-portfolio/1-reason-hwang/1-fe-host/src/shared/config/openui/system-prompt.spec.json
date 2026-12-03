@@ -37,6 +37,10 @@
       "signature": "Spacer()",
       "description": "Fills the free space in a Row."
     },
+    "CanvasItem": {
+      "signature": "CanvasItem(id: string, title: string, children: Node[])",
+      "description": "A selectable inline result. Canvas users can pin this child UI by clicking Add to Canvas; id must be stable and unique within the response. Keep controls, chart, and explanatory content needed by this item together in children."
+    },
     "Title": {
       "signature": "Title(text: string, size?: \"sm\" | \"md\" | \"lg\" | \"xl\" | \"2xl\" | \"3xl\", color?: Color)",
       "description": "Heading; md for a card title, lg for a section, 2xl for a big number."
@@ -54,8 +58,8 @@
       "description": "Field or group label."
     },
     "Badge": {
-      "signature": "Badge(text: string, color?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"purple\" | \"pink\", icon?: string)",
-      "description": "Pill tag; icon is an optional leading lucide name."
+      "signature": "Badge(text: string, color?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"purple\" | \"pink\", icon?: string, variant?: \"default\" | \"secondary\" | \"destructive\" | \"outline\" | \"ghost\" | \"link\")",
+      "description": "Pill tag; icon is an optional leading lucide name. variant uses canonical shadcn variants; color is an optional semantic extension."
     },
     "Link": {
       "signature": "Link(text: string, url: string)",
@@ -86,12 +90,12 @@
       "description": "LaTeX formula, e.g. Math(\"E = mc^2\"); inline true to sit in a Text list."
     },
     "Button": {
-      "signature": "Button(label: string, action?: ActionExpression, variant?: \"solid\" | \"outline\" | \"soft\" | \"ghost\", color?: \"primary\" | \"danger\" | \"success\", size?: \"sm\" | \"md\" | \"lg\", icon?: string, disabled?: boolean, block?: boolean)",
+      "signature": "Button(label: string, action?: ActionExpression, variant?: \"default\" | \"secondary\" | \"destructive\" | \"outline\" | \"ghost\" | \"link\" | \"solid\" | \"soft\", color?: \"primary\" | \"danger\" | \"success\", size?: \"default\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"icon\" | \"icon-xs\" | \"icon-sm\" | \"icon-lg\", icon?: string, disabled?: boolean, block?: boolean)",
       "description": "icon is a lucide name."
     },
     "IconButton": {
-      "signature": "IconButton(icon: string, action?: ActionExpression, label?: string, variant?: \"outline\" | \"ghost\" | \"solid\")",
-      "description": "Round icon-only button; label is read aloud."
+      "signature": "IconButton(icon: string, action?: ActionExpression, label?: string, variant?: \"default\" | \"secondary\" | \"destructive\" | \"outline\" | \"ghost\" | \"link\" | \"solid\" | \"soft\", size?: \"icon\" | \"icon-xs\" | \"icon-sm\" | \"icon-lg\")",
+      "description": "shadcn icon-size button; label is read aloud."
     },
     "Pressable": {
       "signature": "Pressable(children: Node[], action?: ActionExpression, selected?: boolean, padding?: number, background?: Color, radius?: Radius)",
@@ -105,9 +109,13 @@
       "signature": "TextArea(value: $binding<string>, label?: string, placeholder?: string, rows?: number)",
       "description": ""
     },
+    "RichTextEditor": {
+      "signature": "RichTextEditor(value: $binding<RichTextDocument>, label?: string)",
+      "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}]."
+    },
     "Select": {
       "signature": "Select(value: $binding<string>, options: (string | {value: string, label: string})[], label?: string, placeholder?: string)",
-      "description": "Dropdown, for long option lists."
+      "description": "shadcn Base UI popup select. Options may be strings or value/label pairs; the bound value is always the option value."
     },
     "SegmentedControl": {
       "signature": "SegmentedControl(value: $binding<string>, options: (string | {value: string, label: string})[], block?: boolean)",
@@ -127,7 +135,7 @@
     },
     "DatePicker": {
       "signature": "DatePicker(value: $binding<string>, label?: string, min?: string, max?: string)",
-      "description": "Dates are \"YYYY-MM-DD\"."
+      "description": "shadcn Calendar + Popover date picker. Bound value and inclusive min/max are \"YYYY-MM-DD\" strings; clearing sets an empty string."
     },
     "Timer": {
       "signature": "Timer(seconds: $binding<number>, label?: string)",
@@ -154,8 +162,20 @@
       "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
     },
     "Chart": {
-      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number)",
-      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\"."
+      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number | any>[], x?: string, series?: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string, stacked?: boolean, height?: number, lineSeries?: string[], focusAxis?: boolean, secondaryAxis?: {series: string[], format?: \"number\" | \"currency\" | \"percent\", currency?: string})",
+      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values. For bar, line and area charts, secondaryAxis can assign selected series to the right scale and format. Use null for missing values."
+    },
+    "FinancialSeriesChart": {
+      "signature": "FinancialSeriesChart(config: {title?: string, height?: number, series: {id: string, title?: string, type: \"candlestick\" | \"line\" | \"area\" | \"baseline\" | \"histogram\", priceScaleId?: \"left\" | \"right\", color?: string, baseValue?: number, data: ({time: string, open: number, high: number, low: number, close: number} | {time: string, value: number} | {time: string})[], markers?: {time: string, position: \"aboveBar\" | \"belowBar\" | \"inBar\", shape: \"circle\" | \"square\" | \"arrowUp\" | \"arrowDown\", color: string, text?: string}[], priceLines?: {price: number, color: string, title?: string, lineStyle?: \"solid\" | \"dashed\" | \"dotted\"}[]}[]})",
+      "description": "TradingView for complex series with at least 10 distinct dates that have actual values. Use for OHLC, baselines, mixed chart types, independent scales, events or reference lines. Config accepts sorted ISO dates, optional whitespace, markers and priceLines. For short or simple comparisons use Chart; this component renders them with the ordinary Chart engine."
+    },
+    "FinancialChartPlot": {
+      "signature": "FinancialChartPlot(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: \"price\" | \"oscillator\", status: \"success\" | \"error\", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, visibilityKey?: string, style?: \"line\" | \"candle\", scale?: \"linear\" | \"log\")",
+      "description": "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators."
+    },
+    "QueryPanel": {
+      "signature": "QueryPanel(children: Node[], refreshAction: ActionExpression, controls?: Node[], instanceValue?: $binding<string>, indicatorCatalog?: {schemaVersion: 2, catalogVersion: string, maxInstances: number, maxVisiblePanels: number, defaultInstances: {name: string, parameters?: Record<string, number>, showSignal?: boolean}[], indicators: {name: string, label: string, defaults: Record<string, number>, parameters: Record<string, {default: number, min: number, max: number, type: \"integer\" | \"number\"}>, supportsSignal: boolean, panel: \"price\" | \"oscillator\", series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string}[]}[]})",
+      "description": "Query panel with visible data and a refresh button. Pass Action([@Run(queryStatement)]) as refreshAction and labelled Query argument fields as optional third controls argument. For technical analysis only, pass the same reactive instances JSON binding used by the chart Query as fourth argument and the technical_analysis_catalog Query result as fifth to enable the built-in indicator editor. Keep both optional arguments absent for other queries. Settings start collapsed."
     },
     "Map": {
       "signature": "Map(markers: MapMarker[], route?: boolean, selected?: $binding<string>, height?: number)",
@@ -168,6 +188,46 @@
     "YouTube": {
       "signature": "YouTube(video: string, title?: string)",
       "description": "Embedded YouTube video by id or URL. Only a video you know exists."
+    },
+    "Disclosure": {
+      "signature": "Disclosure(title: string, children: Node[])",
+      "description": "Initially collapsed section; use for evidence, excerpts and other optional detail."
+    },
+    "RadarChart": {
+      "signature": "RadarChart(title: string, axes: string[], series: {name: string, values: number[]}[], maximum: number)",
+      "description": "Compare 3–12 normalized axes against a common maximum; one value per axis in each series."
+    },
+    "WaterfallChart": {
+      "signature": "WaterfallChart(title: string, base: number, changes: {label: string, value: number}[], unit?: string)",
+      "description": "Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios."
+    },
+    "SankeyDiagram": {
+      "signature": "SankeyDiagram(title: string, links: {source: string, target: string, value: number}[], unit?: string)",
+      "description": "Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow."
+    },
+    "Heatmap": {
+      "signature": "Heatmap(title: string, columns: string[], rows: {label: string, values: number[]}[], unit?: string)",
+      "description": "Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values."
+    },
+    "Treemap": {
+      "signature": "Treemap(title: string, items: {label: string, value: number}[], unit?: string)",
+      "description": "Compare composition using the area of rectangles; areas are proportional to positive values."
+    },
+    "SymbolSearch": {
+      "signature": "SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string)",
+      "description": "Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+    },
+    "ResearchCanvasData": {
+      "signature": "ResearchCanvasData(kind: \"sec\" | \"fred\", result: any)",
+      "description": "Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred."
+    },
+    "ResearchCanvasRsi": {
+      "signature": "ResearchCanvasRsi(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: \"price\" | \"oscillator\", status: \"success\" | \"error\", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, period: number)",
+      "description": "Wilder RSI line from the same price Query bars as FinancialChartPlot; period may be a separate Slider binding. Requires more completed bars than period."
+    },
+    "DeskData": {
+      "signature": "DeskData(kind: \"sec\" | \"fred\", result: any)",
+      "description": "Compatibility alias for saved programs. Use ResearchCanvasData in new programs."
     },
     "Flashcard": {
       "signature": "Flashcard(front: string | Node[], back: string | Node[], hint?: string)",
@@ -266,6 +326,7 @@
         "Pressable",
         "Input",
         "TextArea",
+        "RichTextEditor",
         "Select",
         "SegmentedControl",
         "Slider",
@@ -277,6 +338,7 @@
       ],
       "notes": [
         "- An input's first argument is its value, usually a $variable that other statements read.",
+        "- Use RichTextEditor for directly editable documents. Declare a dedicated $binding with a native object, for example $report = {type: \"doc\", content: [{type: \"heading\", attrs: {level: 3}, content: [{type: \"text\", text: \"Summary\"}]}, {type: \"paragraph\", content: [{type: \"text\", text: \"Key result\", marks: [{type: \"bold\"}]}]}]}; then report = RichTextEditor($report, \"Report\"). For narrative blocks in the Research Canvas use RichTextEditor so the user can edit the document. Use Markdown for static or chat prose.",
         "- Every input either changes something shown on the page, or sits in a Form whose submit Button sends a short first-person @ToAssistant (\"Help me choose a bike\"); the form values go with it. No dead inputs."
       ]
     },
@@ -291,6 +353,38 @@
         "Map",
         "MapMarker",
         "YouTube"
+      ],
+      "notes": [
+        "- Use Chart for ordinary comparisons and trends, including single-metric bars and short mixed charts. On a bar chart, configure lineSeries for overlays and secondaryAxis if the series use different units. Null marks a missing value."
+      ]
+    },
+    {
+      "name": "Canvas",
+      "components": [
+        "CanvasItem",
+        "FinancialSeriesChart",
+        "FinancialChartPlot",
+        "QueryPanel",
+        "Disclosure",
+        "RadarChart",
+        "WaterfallChart",
+        "SankeyDiagram",
+        "Heatmap",
+        "Treemap",
+        "SymbolSearch",
+        "ResearchCanvasData",
+        "ResearchCanvasRsi"
+      ],
+      "notes": [
+        "- Use FinancialSeriesChart only for complex series with at least 10 distinct dates with verified values. OHLC, mixed chart types, different axes, baselines, markers or reference lines qualify as complex. Use Chart for simple trends or fewer than 10 observed dates. Whitespace, duplicated dates across series and invented values do not increase the count.",
+        "- FinancialChartPlot draws a verified technical analysis snapshot with price, volume and indicator panes. Fetch it with data = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, indicators: \"SMA,RSI,MACD\"}, {bars: [], status: \"loading\"}). The Host uses ordinary charts if fewer than 10 completed bars are available.",
+        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each CanvasItem.",
+        "- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.",
+        "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.",
+        "- Use ResearchCanvasData(\"sec\", result) or ResearchCanvasData(\"fred\", result) with verified connector observations from Query(\"research_canvas_sec\", ...) or Query(\"research_canvas_fred\", ...). Preserve source, as-of date and units.",
+        "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
+        "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
+        "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available."
       ]
     },
     {
@@ -596,6 +690,9 @@
       "Spacer": {
         "$ref": "#/$defs/Spacer"
       },
+      "CanvasItem": {
+        "$ref": "#/$defs/CanvasItem"
+      },
       "Title": {
         "$ref": "#/$defs/Title"
       },
@@ -647,6 +744,9 @@
       "TextArea": {
         "$ref": "#/$defs/TextArea"
       },
+      "RichTextEditor": {
+        "$ref": "#/$defs/RichTextEditor"
+      },
       "Select": {
         "$ref": "#/$defs/Select"
       },
@@ -686,6 +786,15 @@
       "Chart": {
         "$ref": "#/$defs/Chart"
       },
+      "FinancialSeriesChart": {
+        "$ref": "#/$defs/FinancialSeriesChart"
+      },
+      "FinancialChartPlot": {
+        "$ref": "#/$defs/FinancialChartPlot"
+      },
+      "QueryPanel": {
+        "$ref": "#/$defs/QueryPanel"
+      },
       "Map": {
         "$ref": "#/$defs/Map"
       },
@@ -694,6 +803,36 @@
       },
       "YouTube": {
         "$ref": "#/$defs/YouTube"
+      },
+      "Disclosure": {
+        "$ref": "#/$defs/Disclosure"
+      },
+      "RadarChart": {
+        "$ref": "#/$defs/RadarChart"
+      },
+      "WaterfallChart": {
+        "$ref": "#/$defs/WaterfallChart"
+      },
+      "SankeyDiagram": {
+        "$ref": "#/$defs/SankeyDiagram"
+      },
+      "Heatmap": {
+        "$ref": "#/$defs/Heatmap"
+      },
+      "Treemap": {
+        "$ref": "#/$defs/Treemap"
+      },
+      "SymbolSearch": {
+        "$ref": "#/$defs/SymbolSearch"
+      },
+      "ResearchCanvasData": {
+        "$ref": "#/$defs/ResearchCanvasData"
+      },
+      "ResearchCanvasRsi": {
+        "$ref": "#/$defs/ResearchCanvasRsi"
+      },
+      "DeskData": {
+        "$ref": "#/$defs/DeskData"
       },
       "Flashcard": {
         "$ref": "#/$defs/Flashcard"
@@ -745,6 +884,7 @@
       "Popover",
       "Divider",
       "Spacer",
+      "CanvasItem",
       "Title",
       "Text",
       "Caption",
@@ -762,6 +902,7 @@
       "Pressable",
       "Input",
       "TextArea",
+      "RichTextEditor",
       "Select",
       "SegmentedControl",
       "Slider",
@@ -775,9 +916,22 @@
       "Icon",
       "Table",
       "Chart",
+      "FinancialSeriesChart",
+      "FinancialChartPlot",
+      "QueryPanel",
       "Map",
       "MapMarker",
       "YouTube",
+      "Disclosure",
+      "RadarChart",
+      "WaterfallChart",
+      "SankeyDiagram",
+      "Heatmap",
+      "Treemap",
+      "SymbolSearch",
+      "ResearchCanvasData",
+      "ResearchCanvasRsi",
+      "DeskData",
       "Flashcard",
       "Celebration",
       "Svg",
@@ -1063,6 +1217,30 @@
         "additionalProperties": false,
         "description": "Fills the free space in a Row."
       },
+      "CanvasItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "children": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "A selectable inline result. Canvas users can pin this child UI by clicking Add to Canvas; id must be stable and unique within the response. Keep controls, chart, and explanatory content needed by this item together in children."
+      },
       "Title": {
         "type": "object",
         "properties": {
@@ -1192,13 +1370,24 @@
           },
           "icon": {
             "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "default",
+              "secondary",
+              "destructive",
+              "outline",
+              "ghost",
+              "link"
+            ]
           }
         },
         "required": [
           "text"
         ],
         "additionalProperties": false,
-        "description": "Pill tag; icon is an optional leading lucide name."
+        "description": "Pill tag; icon is an optional leading lucide name. variant uses canonical shadcn variants; color is an optional semantic extension."
       },
       "Link": {
         "type": "object",
@@ -1347,10 +1536,14 @@
           "variant": {
             "type": "string",
             "enum": [
-              "solid",
+              "default",
+              "secondary",
+              "destructive",
               "outline",
-              "soft",
-              "ghost"
+              "ghost",
+              "link",
+              "solid",
+              "soft"
             ]
           },
           "color": {
@@ -1364,9 +1557,15 @@
           "size": {
             "type": "string",
             "enum": [
+              "default",
+              "xs",
               "sm",
               "md",
-              "lg"
+              "lg",
+              "icon",
+              "icon-xs",
+              "icon-sm",
+              "icon-lg"
             ]
           },
           "icon": {
@@ -1456,9 +1655,23 @@
           "variant": {
             "type": "string",
             "enum": [
+              "default",
+              "secondary",
+              "destructive",
               "outline",
               "ghost",
-              "solid"
+              "link",
+              "solid",
+              "soft"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "icon",
+              "icon-xs",
+              "icon-sm",
+              "icon-lg"
             ]
           }
         },
@@ -1466,7 +1679,7 @@
           "icon"
         ],
         "additionalProperties": false,
-        "description": "Round icon-only button; label is read aloud."
+        "description": "shadcn icon-size button; label is read aloud."
       },
       "Pressable": {
         "type": "object",
@@ -1565,6 +1778,153 @@
         ],
         "additionalProperties": false
       },
+      "RichTextEditor": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "doc"
+              },
+              "content": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "heading"
+                        },
+                        "attrs": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "number",
+                              "const": 3
+                            }
+                          },
+                          "required": [
+                            "level"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "text"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "bold"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "attrs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "paragraph"
+                        },
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "text"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "bold"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}]."
+      },
       "Select": {
         "type": "object",
         "properties": {
@@ -1609,7 +1969,7 @@
           "options"
         ],
         "additionalProperties": false,
-        "description": "Dropdown, for long option lists."
+        "description": "shadcn Base UI popup select. Options may be strings or value/label pairs; the bound value is always the option value."
       },
       "SegmentedControl": {
         "type": "object",
@@ -1797,7 +2157,7 @@
           "value"
         ],
         "additionalProperties": false,
-        "description": "Dates are \"YYYY-MM-DD\"."
+        "description": "shadcn Calendar + Popover date picker. Bound value and inclusive min/max are \"YYYY-MM-DD\" strings; clearing sets an empty string."
       },
       "Timer": {
         "type": "object",
@@ -1990,6 +2350,9 @@
                   },
                   {
                     "type": "number"
+                  },
+                  {
+                    "type": "null"
                   }
                 ]
               }
@@ -2020,6 +2383,41 @@
           },
           "height": {
             "type": "number"
+          },
+          "lineSeries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "focusAxis": {
+            "type": "boolean"
+          },
+          "secondaryAxis": {
+            "type": "object",
+            "properties": {
+              "series": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "number",
+                  "currency",
+                  "percent"
+                ]
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "series"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -2027,7 +2425,920 @@
           "data"
         ],
         "additionalProperties": false,
-        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\"."
+        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like \"EUR\". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values. For bar, line and area charts, secondaryAxis can assign selected series to the right scale and format. Use null for missing values."
+      },
+      "FinancialSeriesChart": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 160,
+                "maximum": 1200
+              },
+              "series": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "candlestick",
+                        "line",
+                        "area",
+                        "baseline",
+                        "histogram"
+                      ]
+                    },
+                    "priceScaleId": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "baseValue": {
+                      "type": "number"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "time": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "open": {
+                                "type": "number"
+                              },
+                              "high": {
+                                "type": "number"
+                              },
+                              "low": {
+                                "type": "number"
+                              },
+                              "close": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "time",
+                              "open",
+                              "high",
+                              "low",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "time": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "value": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "time",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "time": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              }
+                            },
+                            "required": [
+                              "time"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "markers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "time": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "position": {
+                            "type": "string",
+                            "enum": [
+                              "aboveBar",
+                              "belowBar",
+                              "inBar"
+                            ]
+                          },
+                          "shape": {
+                            "type": "string",
+                            "enum": [
+                              "circle",
+                              "square",
+                              "arrowUp",
+                              "arrowDown"
+                            ]
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "time",
+                          "position",
+                          "shape",
+                          "color"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "priceLines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "price": {
+                            "type": "number"
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "lineStyle": {
+                            "type": "string",
+                            "enum": [
+                              "solid",
+                              "dashed",
+                              "dotted"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "price",
+                          "color"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "series"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "additionalProperties": false,
+        "description": "TradingView for complex series with at least 10 distinct dates that have actual values. Use for OHLC, baselines, mixed chart types, independent scales, events or reference lines. Config accepts sorted ISO dates, optional whitespace, markers and priceLines. For short or simple comparisons use Chart; this component renders them with the ordinary Chart engine."
+      },
+      "FinancialChartPlot": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "interval": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "as_of": {
+                    "type": "string"
+                  },
+                  "fetched_at": {
+                    "type": "string"
+                  },
+                  "auto_adjust": {
+                    "type": "boolean"
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "bars": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "time": {
+                          "type": "string"
+                        },
+                        "open": {
+                          "type": "number"
+                        },
+                        "high": {
+                          "type": "number"
+                        },
+                        "low": {
+                          "type": "number"
+                        },
+                        "close": {
+                          "type": "number"
+                        },
+                        "volume": {
+                          "type": "number"
+                        },
+                        "sma": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rsi": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "macd": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signal": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "histogram": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "time",
+                        "open",
+                        "high",
+                        "low",
+                        "close",
+                        "volume"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 2
+                  },
+                  "catalogVersion": {
+                    "type": "string"
+                  },
+                  "indicators": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "instanceId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "panel": {
+                          "type": "string",
+                          "enum": [
+                            "price",
+                            "oscillator"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "success",
+                            "error"
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "errorCode": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signal": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string"
+                            },
+                            "cross": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state"
+                          ],
+                          "additionalProperties": {}
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "display": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "histogram",
+                                  "markers"
+                                ]
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "upper",
+                                  "middle",
+                                  "lower"
+                                ]
+                              },
+                              "bandGroup": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "unit",
+                              "display",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "instanceId",
+                        "name",
+                        "label",
+                        "parameters",
+                        "panel",
+                        "status",
+                        "series"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "origin": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "availableHistory": {
+                        "type": "number"
+                      },
+                      "policy": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "availableHistory",
+                      "policy"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "bars",
+                  "schemaVersion",
+                  "catalogVersion",
+                  "indicators"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "interval": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "as_of": {
+                    "type": "string"
+                  },
+                  "fetched_at": {
+                    "type": "string"
+                  },
+                  "auto_adjust": {
+                    "type": "boolean"
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "bars": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "time": {
+                          "type": "string"
+                        },
+                        "open": {
+                          "type": "number"
+                        },
+                        "high": {
+                          "type": "number"
+                        },
+                        "low": {
+                          "type": "number"
+                        },
+                        "close": {
+                          "type": "number"
+                        },
+                        "volume": {
+                          "type": "number"
+                        },
+                        "sma": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rsi": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "macd": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signal": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "histogram": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "time",
+                        "open",
+                        "high",
+                        "low",
+                        "close",
+                        "volume"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 1
+                  },
+                  "indicators": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "bars"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "visibilityKey": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "line",
+              "candle"
+            ]
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "linear",
+              "log"
+            ]
+          }
+        },
+        "required": [
+          "snapshot"
+        ],
+        "additionalProperties": false,
+        "description": "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators."
+      },
+      "QueryPanel": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {}
+          },
+          "refreshAction": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "controls": {
+            "type": "array",
+            "items": {}
+          },
+          "instanceValue": {
+            "type": "string"
+          },
+          "indicatorCatalog": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 2
+                  },
+                  "catalogVersion": {
+                    "type": "string"
+                  },
+                  "maxInstances": {
+                    "type": "number"
+                  },
+                  "maxVisiblePanels": {
+                    "type": "number"
+                  },
+                  "defaultInstances": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "showSignal": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "indicators": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "defaults": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "default": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "integer",
+                                  "number"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "default",
+                              "min",
+                              "max",
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "supportsSignal": {
+                          "type": "boolean"
+                        },
+                        "panel": {
+                          "type": "string",
+                          "enum": [
+                            "price",
+                            "oscillator"
+                          ]
+                        },
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "display": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "histogram",
+                                  "markers"
+                                ]
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "upper",
+                                  "middle",
+                                  "lower"
+                                ]
+                              },
+                              "bandGroup": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "unit",
+                              "display"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "label",
+                        "defaults",
+                        "parameters",
+                        "supportsSignal",
+                        "panel",
+                        "series"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "schemaVersion",
+                  "catalogVersion",
+                  "maxInstances",
+                  "maxVisiblePanels",
+                  "defaultInstances",
+                  "indicators"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "children",
+          "refreshAction"
+        ],
+        "additionalProperties": false,
+        "description": "Query panel with visible data and a refresh button. Pass Action([@Run(queryStatement)]) as refreshAction and labelled Query argument fields as optional third controls argument. For technical analysis only, pass the same reactive instances JSON binding used by the chart Query as fourth argument and the technical_analysis_catalog Query result as fifth to enable the built-in indicator editor. Keep both optional arguments absent for other queries. Settings start collapsed."
       },
       "Map": {
         "type": "object",
@@ -2096,6 +3407,821 @@
         ],
         "additionalProperties": false,
         "description": "Embedded YouTube video by id or URL. Only a video you know exists."
+      },
+      "Disclosure": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Initially collapsed section; use for evidence, excerpts and other optional detail."
+      },
+      "RadarChart": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "axes": {
+            "minItems": 3,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "values": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "maximum": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "title",
+          "axes",
+          "series",
+          "maximum"
+        ],
+        "additionalProperties": false,
+        "description": "Compare 3–12 normalized axes against a common maximum; one value per axis in each series."
+      },
+      "WaterfallChart": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "base": {
+            "type": "number"
+          },
+          "changes": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "base",
+          "changes"
+        ],
+        "additionalProperties": false,
+        "description": "Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios."
+      },
+      "SankeyDiagram": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "links": {
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "source",
+                "target",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "links"
+        ],
+        "additionalProperties": false,
+        "description": "Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow."
+      },
+      "Heatmap": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "values": {
+                  "maxItems": 30,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "label",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values."
+      },
+      "Treemap": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "maxItems": 80,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Compare composition using the area of rectangles; areas are proportional to positive values."
+      },
+      "SymbolSearch": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "symbols": {
+            "maxItems": 150,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticker": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "ticker",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "symbols"
+        ],
+        "additionalProperties": false,
+        "description": "Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
+      },
+      "ResearchCanvasData": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sec",
+              "fred"
+            ]
+          },
+          "result": {}
+        },
+        "required": [
+          "kind",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred."
+      },
+      "ResearchCanvasRsi": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "interval": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "as_of": {
+                    "type": "string"
+                  },
+                  "fetched_at": {
+                    "type": "string"
+                  },
+                  "auto_adjust": {
+                    "type": "boolean"
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "bars": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "time": {
+                          "type": "string"
+                        },
+                        "open": {
+                          "type": "number"
+                        },
+                        "high": {
+                          "type": "number"
+                        },
+                        "low": {
+                          "type": "number"
+                        },
+                        "close": {
+                          "type": "number"
+                        },
+                        "volume": {
+                          "type": "number"
+                        },
+                        "sma": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rsi": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "macd": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signal": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "histogram": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "time",
+                        "open",
+                        "high",
+                        "low",
+                        "close",
+                        "volume"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 2
+                  },
+                  "catalogVersion": {
+                    "type": "string"
+                  },
+                  "indicators": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "instanceId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "panel": {
+                          "type": "string",
+                          "enum": [
+                            "price",
+                            "oscillator"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "success",
+                            "error"
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "errorCode": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signal": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string"
+                            },
+                            "cross": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state"
+                          ],
+                          "additionalProperties": {}
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "display": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "histogram",
+                                  "markers"
+                                ]
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "upper",
+                                  "middle",
+                                  "lower"
+                                ]
+                              },
+                              "bandGroup": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "unit",
+                              "display",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "instanceId",
+                        "name",
+                        "label",
+                        "parameters",
+                        "panel",
+                        "status",
+                        "series"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "origin": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "availableHistory": {
+                        "type": "number"
+                      },
+                      "policy": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "availableHistory",
+                      "policy"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "bars",
+                  "schemaVersion",
+                  "catalogVersion",
+                  "indicators"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "interval": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "as_of": {
+                    "type": "string"
+                  },
+                  "fetched_at": {
+                    "type": "string"
+                  },
+                  "auto_adjust": {
+                    "type": "boolean"
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "bars": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "time": {
+                          "type": "string"
+                        },
+                        "open": {
+                          "type": "number"
+                        },
+                        "high": {
+                          "type": "number"
+                        },
+                        "low": {
+                          "type": "number"
+                        },
+                        "close": {
+                          "type": "number"
+                        },
+                        "volume": {
+                          "type": "number"
+                        },
+                        "sma": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rsi": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "macd": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signal": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "histogram": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "time",
+                        "open",
+                        "high",
+                        "low",
+                        "close",
+                        "volume"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 1
+                  },
+                  "indicators": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "bars"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "period": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "snapshot",
+          "period"
+        ],
+        "additionalProperties": false,
+        "description": "Wilder RSI line from the same price Query bars as FinancialChartPlot; period may be a separate Slider binding. Requires more completed bars than period."
+      },
+      "DeskData": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sec",
+              "fred"
+            ]
+          },
+          "result": {}
+        },
+        "required": [
+          "kind",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "Compatibility alias for saved programs. Use ResearchCanvasData in new programs."
       },
       "Flashcard": {
         "type": "object",

@@ -1,0 +1,13 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT delete-thread
+  type: http
+  seq: 11
+}
+delete {
+  url: {{baseUrl}}/threads/{{draftThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}

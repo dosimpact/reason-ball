@@ -1,0 +1,29 @@
+meta {
+  name: collected-filings
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/filings?cik=1&includeContent=true
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 collected-filings", function() {
+    const filings = res.getBody().items;
+    expect(filings.map(filing => filing.accessionNo)).to.have.members([
+      '0000000001-25-000001', '0000000001-25-000002'
+    ]);
+    expect(filings).to.have.length(2);
+    for (const filing of filings) {
+      expect(filing.status).to.equal('downloaded');
+      expect(filing.content).to.equal('<html>Fixture report</html>');
+    }
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Research Canvas layout initialize
+  type: http
+  seq: 2
+}
+patch {
+  url: {{baseUrl}}/research-canvas/drafts/{{layoutThread}}
+  body: json
+  auth: none
+}
+body:json {
+  {"expectedRevision": 0, "changes": {"id": "layout-api-document", "title": "Shared data panels", "ticker": "", "program": "root = Col([first, second])\nfirst = Card([Title(\"첫 번째\"), Text(shared.label)])\nsecond = Card([Title(\"두 번째\"), Text(shared.label)])\n$series = \"FEDFUNDS\"\nshared = Query(\"research_canvas_fred\", {series:$series}, {label:\"금리\"})", "state": {"$series": "FEDFUNDS"}, "blocks": [{"id": "first", "declaration": "first", "title": "첫 번째", "pinned": false, "layout": {"x": 0, "y": 0, "w": 24, "h": 8}}, {"id": "second", "declaration": "second", "title": "두 번째", "pinned": false, "layout": {"x": 0, "y": 8, "w": 24, "h": 8}}], "conversation": []}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("initialize", function() {
+    expect(res.getBody().revision).to.equal(1);
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Create isolated selected evidence thread
+  type: http
+  seq: 18
+}
+post {
+  url: {{baseUrl}}/threads
+  body: json
+  auth: none
+}
+body:json {
+  {"metadata":{"graph_id":"research_canvas_agent","source":"selected-evidence-validation"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Record isolated thread ID", function() {
+    bru.setVar("evidenceThread", res.getBody().thread_id);
+  });
+}

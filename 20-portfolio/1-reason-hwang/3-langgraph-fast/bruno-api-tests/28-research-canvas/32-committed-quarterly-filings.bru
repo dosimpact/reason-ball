@@ -1,0 +1,72 @@
+meta {
+  name: RC-LLM-003 commits SEC quarterly net income and TTM PER
+  type: http
+  seq: 32
+}
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const base = req.getUrl().split("/assistants/")[0];
+  const graphId = "research_canvas_agent";
+
+  async function committedCanvas(question) {
+    const thread = await bru.sendRequest({
+      method: "POST", url: base + "/threads",
+      data: { metadata: { graph_id: graphId } },
+    });
+    const id = thread.data.thread_id;
+    expect(id).to.be.a("string");
+    const threadUrl = base + "/threads/" + id;
+    const draftUrl = base + "/research-canvas/drafts/" + id;
+    try {
+      const initial = await bru.sendRequest({
+        method: "PATCH", url: draftUrl,
+        data: { expectedRevision: 0, changes: { id, title: question, ticker: "", blocks: [], conversation: [] } },
+      });
+      expect(initial.status).to.equal(200);
+      const run = await bru.sendRequest({
+        method: "POST", url: threadUrl + "/runs/stream",
+        data: { assistant_id: graphId, stream_mode: ["custom"], input: {
+          question, contextMode: "auto", expectedRevision: initial.data.revision, turnId: "quarterly-filings",
+        } },
+      });
+      expect(run.status).to.equal(200);
+      expect(run.data).not.to.include("event: error");
+      const events = run.data.split("\n").filter(line => line.startsWith("data: "))
+        .map(line => JSON.parse(line.slice(6)));
+      expect(events.some(event => event.type === "done")).to.equal(true);
+      const saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+      expect(saved.status).to.equal(200);
+      expect(saved.data.revision).to.equal(initial.data.revision + 1);
+      expect(saved.data.document.conversation[0].status).to.equal("complete");
+      return saved.data.document;
+    } finally {
+      const deletion = await bru.sendRequest({ method: "DELETE", url: threadUrl });
+      expect(deletion.status).to.equal(204);
+    }
+  }
+
+  const income = await committedCanvas("AAPL의 최근 4개 공시 분기 순이익을 SEC 자료로 표에 정리하고 분기 말과 공시 링크를 보여줘.");
+  const valuation = await committedCanvas("AAPL의 최근 완료 종가와 SEC에 보고된 최근 4개 연속 분기 희석 EPS를 사용해 TTM PER을 보여줘.");
+
+  test("Net income includes four reported quarters with SEC evidence", function () {
+    expect(income.blocks[0].title).to.equal("AAPL 분기 연결 순이익");
+    expect(income.program).to.include("순이익 (십억 USD)").and.to.include("순이익 4개 확인");
+    expect(income.program.match(/Link\("SEC[^"]*",\s*"https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//g)).to.have.lengthOf(4);
+  });
+
+  test("TTM PER uses four SEC diluted EPS quarters and the most recent completed close", function () {
+    expect(valuation.program).to.include("희석 EPS (USD/주)").and.not.to.include("산출 불가");
+    expect(valuation.program).to.include("Yahoo Finance 일봉").and.not.to.include("조정 종가");
+    expect(valuation.program.match(/Link\("SEC[^"]*",\s*"https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//g)).to.have.lengthOf(4);
+    const result = valuation.program.match(/TTM PER ([\d.]+)배 = 종가 ([\d,.]+) USD ÷ 최근 4개 분기 희석 EPS 합계 ([\d.]+) USD\/주/);
+    expect(result).not.to.equal(null);
+    expect(Number(result[1])).to.be.closeTo(Number(result[2].replaceAll(",", "")) / Number(result[3]), 0.01);
+  });
+}

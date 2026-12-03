@@ -20,7 +20,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "build/**", "release/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", "build/**", "release/**", ".next-production/**", "!.next-production/cache/**"]
     },
     "dev": {
       "cache": false,

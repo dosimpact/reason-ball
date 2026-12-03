@@ -1,22 +1,41 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
+import { ArrowUpRight, Moon, Search, Sun, X } from "lucide-react";
+import { useHostTheme } from "@/shared/lib/theme";
+import { Alert } from "@/shared/ui/alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { runLibraryAction, webUrl, Col, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
-import { useCallback, useEffect, useState } from "react";
+import { canvasBlockExamples } from "../canvas-block-examples";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import libraryStories from "./stories.json";
+import { financialQueryStory } from "../financial-examples";
+import { financialSeriesStory } from "./financial-series-stories";
 import builtinStories from "./builtins.json";
 import { createBuiltinDemoTools } from "./builtin-tools";
 import "./lib-story.css";
 
-const stories = [...libraryStories, ...builtinStories];
+const researchCanvasStories = canvasBlockExamples.map(example => ({
+  id: example.id, name: example.title, category: "canvas", signature: example.signature,
+  description: example.note, note: "화면 확인용 가상 데이터입니다.",
+  examples: [{ title: example.title, code: example.code }],
+}));
+const stories = [...libraryStories, ...builtinStories, financialQueryStory, financialSeriesStory, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
-const categories = ["components", "functions", "actions", "builtins"];
+const categories = ["components", "canvas", "functions", "actions", "builtins"];
 const componentGroupLabels: Record<string, string> = {
   Layout: "레이아웃", Text: "텍스트·문서", Inputs: "입력·폼",
   "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형·HTML",
 };
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
+  canvas: [
+    { label: "Canvas 컴포넌트", names: ["CanvasItem", "FinancialSeriesChart", "QueryPanel", "FinancialChartPlot"] },
+    { label: "리서치 캔버스 블록", names: researchCanvasStories.map(story => story.name) },
+  ],
   functions: [
     { label: "목록", names: listFunctions.map(fn => fn.name) },
     { label: "수치 계산", names: numberFunctions.map(fn => fn.name) },
@@ -39,33 +58,58 @@ function StoryRenderer({ code, isolated, onAction, onError }: {
   const [tools] = useState(createBuiltinDemoTools);
   return <Renderer response={code} library={isolated ? colOnlyLibrary : library} isStreaming={false} onAction={onAction} onError={onError} toolProvider={tools} />;
 }
-function StoryExample({ example, name, isolated, onAction }: {
-  example: Story["examples"][number]; name: string; isolated: boolean; onAction: (event: ActionEvent) => void;
+function StoryExample({ example, item, onAction }: {
+  example: Story["examples"][number]; item: Story; onAction: (event: ActionEvent) => void;
 }) {
+  const id = useId();
   const [draft, setDraft] = useState(example.code);
   const [code, setCode] = useState(example.code);
   const [revision, setRevision] = useState(0);
   const [errors, setErrors] = useState<OpenUIError[]>([]);
   const onError = useCallback((next: OpenUIError[]) => setErrors(next), []);
-  return <section className="story-example">
-    <header><h3>{example.title}</h3><span>OpenUI Lang → React</span></header>
-    <div className="story-example-grid">
-      <div className="story-code"><label>{name} · OpenUI Lang
-        <textarea aria-label={`${name} ${example.title} 코드`} spellCheck={false} value={draft} onChange={event => setDraft(event.target.value)} />
-      </label><div className="story-code-actions">
-        <button type="button" onClick={() => { setCode(draft); setErrors([]); setRevision(value => value + 1); }}>코드 적용</button>
-        <button type="button" onClick={() => { setDraft(example.code); setCode(example.code); setErrors([]); setRevision(value => value + 1); }}>초기화</button>
-      </div></div>
-      <div className="story-render"><span className="story-render-label">렌더링 결과</span>
-        <StoryRenderer key={revision} code={code} isolated={isolated} onAction={onAction} onError={onError} />
-        {errors.length > 0 && <ul className="story-errors" role="alert">{errors.map((error, index) => <li key={index}>{error.message}</li>)}</ul>}
+  const widePreview = item.category === "canvas" || item.name === "Chart";
+
+  function apply(next: string) {
+    setCode(next);
+    setErrors([]);
+    setRevision(value => value + 1);
+  }
+
+  return <section className="story-example" aria-labelledby={`${id}-title`}>
+    <header className="story-example-header">
+      <h3 id={`${id}-title`}>{example.title}</h3>
+      {"description" in example && typeof example.description === "string" && <p>{example.description}</p>}
+    </header>
+    <div className="story-example-grid" data-wide-preview={widePreview || undefined}>
+      <div className="story-render">
+        <p className="story-pane-label" id={`${id}-preview`}>렌더링 결과</p>
+        <div className="story-preview" role="group" aria-labelledby={`${id}-preview`}>
+          <StoryRenderer key={revision} code={code} isolated={item.name === "Col" && item.category === "components"} onAction={onAction} onError={onError} />
+          {errors.length > 0 && <Alert variant="destructive" className="mt-3 wrap-anywhere">
+            <ul className="list-disc ps-4">{errors.map((error, index) => <li key={index}>{error.message}</li>)}</ul>
+          </Alert>}
+        </div>
+      </div>
+      <div className="story-code">
+        <Label htmlFor={`${id}-source`} className="story-pane-label">OpenUI Lang</Label>
+        <Textarea id={`${id}-source`} aria-label={`${item.name} ${example.title} 코드`} spellCheck={false} rows={8}
+          className="story-code-editor" value={draft} onChange={event => setDraft(event.target.value)} />
+        <div className="story-code-actions">
+          <Button type="button" size="lg" onClick={() => apply(draft)}>코드 적용</Button>
+          <Button type="button" size="lg" variant="outline" onClick={() => { setDraft(example.code); apply(example.code); }}>초기화</Button>
+        </div>
       </div>
     </div>
   </section>;
 }
-export function LibStory({ theme }: { theme: "light" | "dark" }) {
-  const [selectedId, setSelectedId] = useState(stories[0].id);
+export function LibStory({ theme }: { theme?: "light" | "dark" }) {
+  const { mode } = useHostTheme();
+  const effectiveTheme = theme ?? mode;
+  const nextTheme = effectiveTheme === "light" ? "dark" : "light";
+  const ThemeIcon = nextTheme === "dark" ? Moon : Sun;
+  const [selectedId, setSelectedId] = useState("components-col");
   const [query, setQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState("components");
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -77,7 +121,8 @@ export function LibStory({ theme }: { theme: "light" | "dark" }) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const selected = stories.find(story => story.id === selectedId) ?? stories[0];
-  const filtered = stories.filter(story => story.category === category && `${story.name} ${story.description}`.toLowerCase().includes(query.toLowerCase()));
+  const searchTerm = query.trim().toLowerCase();
+  const filtered = stories.filter(story => story.category === category && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm));
   const configuredGroups = navigationGroups[category] ?? [];
   const groupedNames = new Set(configuredGroups.flatMap(group => group.names));
   const groups = [...configuredGroups, { label: "기타", names: filtered.filter(story => !groupedNames.has(story.name)).map(story => story.name) }]
@@ -93,26 +138,55 @@ export function LibStory({ theme }: { theme: "light" | "dark" }) {
     }
     setNotice(`이벤트: ${event.type} · ${event.humanFriendlyMessage || ""} · 맥락 ${JSON.stringify(event.params?.context ?? null)} · 폼 ${JSON.stringify(event.formState ?? {})} (모델 호출 없음)`);
   }, []);
-  return <div className="lib-story" data-theme={theme} data-openui-theme={theme}>
-    <header className="story-top"><a href={"/a2ui/catalog"}>OpenUI <strong>Lib Story</strong></a>
-      <nav aria-label="페이지와 테마"><a href={"/a2ui"}>Generative UI ↗</a><a href={`?theme=${theme === "light" ? "dark" : "light"}#${selected.id}`}>{theme === "light" ? "Dark" : "Light"}</a></nav>
+  return <div className={`lib-story ${theme ?? ""}`} data-theme={theme} data-openui-theme={theme}>
+    <header className="story-top">
+      <a className="story-brand" href="/open-ui/catalog">OpenUI Lib Story</a>
+      <nav aria-label="페이지와 테마">
+        <Button variant="ghost" size="lg" nativeButton={false} render={<a href="/open-ui" />}>Generative UI <ArrowUpRight aria-hidden="true" /></Button>
+        <Button variant="outline" size="icon-lg" nativeButton={false}
+          aria-label={`카탈로그 ${nextTheme === "dark" ? "어두운" : "밝은"} 테마`}
+          render={<a href={`?theme=${nextTheme}#${selected.id}`} />}><ThemeIcon aria-hidden="true" /></Button>
+      </nav>
     </header>
     <div className="story-layout"><aside className="story-sidebar">
-      <p className="story-eyebrow">LIBRARY EXPLORER</p><h1>하나씩, 직접 실행하기</h1>
-      <p className="story-summary">{libraryStories.filter(item => item.category === "components").length}개 컴포넌트 · {libraryStories.filter(item => item.category === "functions").length}개 함수 · {libraryStories.filter(item => item.category === "actions").length}개 액션<br />내장 기능 {builtinStories.length}개 · 모델 호출 없이 직접 실행</p>
-      <label className="story-search">항목 검색<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Col, Percent, Copy…" /></label>
-      <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => { setCategory(id); setQuery(""); }}>{id === "builtins" ? "builtins · 내장" : id} <small>{stories.filter(story => story.category === id).length}</small></button>)}</div>
+      <h1>Library Explorer</h1>
+      <div className="story-search">
+        <Label htmlFor="catalog-search">항목 검색</Label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input id="catalog-search" ref={searchInput} type="search" className="h-9 ps-8" value={query}
+            onChange={event => setQuery(event.target.value)} placeholder="선택한 종류에서 검색" />
+        </div>
+      </div>
+      <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <Button key={id} type="button" size="lg"
+        variant={category === id ? "secondary" : "ghost"} aria-pressed={category === id}
+        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-canvasitem"; }}>
+        {id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{stories.filter(story => story.category === id).length}</small>
+      </Button>)}</div>
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
-        <h2 className="story-nav-heading">{group.label} <small>{group.items.length}</small></h2>
-        <div className="story-nav-items">{group.items.map(story => <a key={story.id} href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>◇ <span>{story.name}</span><small>{story.examples.length}</small></a>)}</div>
+        <h2 className="story-nav-heading">{group.label}</h2>
+        <ul className="story-nav-items">{group.items.map(story => <li key={story.id}><a href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>
+          <span>{story.name}</span><small>{story.examples.length}</small>
+        </a></li>)}</ul>
       </section>)}</nav>
-      {filtered.length === 0 && <p>일치하는 항목이 없습니다.</p>}
+      {filtered.length === 0 && <div className="story-empty">
+        <p role="status">선택한 종류에 일치하는 항목이 없습니다.</p>
+        <Button type="button" variant="outline" size="lg" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>검색어 지우기</Button>
+      </div>}
     </aside><main className="story-main" id={selected.id}>
-      <div className="story-heading"><span className="story-eyebrow">{selected.category} / {selected.name}</span><h2>{selected.name}</h2><p>{selected.description || "등록된 UI 컴포넌트의 개별 사용 예시입니다."}</p><code>{selected.signature}</code><p className="story-note">{selected.note}</p></div>
+      <div className="story-heading">
+        <h2>{selected.name}</h2>
+        <p>{selected.description || "등록된 UI 컴포넌트의 개별 사용 예시입니다."}</p>
+        <code>{selected.signature}</code>
+        {selected.note && <p className="story-note">{selected.note}</p>}
+      </div>
       {(selected.category === "functions" || selected.category === "builtins") && <nav className="story-related" aria-label="관련 내장 기능">내장 기능 바로가기: <a href="#builtins-set">Set · 상태 변경</a> · <a href="#builtins-reset">Reset · 초기화</a> · <a href="#builtins-action">Action · 순서 실행</a> · <a href="#builtins-each">Each · 반복</a></nav>}
       {"expected" in selected && typeof selected.expected === "string" && <p className="story-note">기대 결과: {selected.expected}</p>}
-      <div key={selected.id}>{selected.examples.map((example, index) => <StoryExample key={index} example={example} name={selected.name} isolated={selected.name === "Col" && selected.category === "components"} onAction={onAction} />)}</div>
+      <div className="story-examples" key={selected.id}>{selected.examples.map((example, index) => <StoryExample key={index} example={example} item={selected} onAction={onAction} />)}</div>
     </main></div>
-    {notice && <div className="story-notice" role="status">{notice}<button type="button" aria-label="알림 닫기" onClick={() => setNotice("")}>×</button></div>}
+    {notice && <Alert role="status" className="story-notice">
+      <p>{notice}</p>
+      <Button type="button" variant="ghost" size="icon" aria-label="알림 닫기" onClick={() => setNotice("")}><X aria-hidden="true" /></Button>
+    </Alert>}
   </div>;
 }

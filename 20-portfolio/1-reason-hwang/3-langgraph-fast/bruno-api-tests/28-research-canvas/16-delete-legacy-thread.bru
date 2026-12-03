@@ -1,0 +1,18 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 delete-thread
+  type: http
+  seq: 16
+}
+delete {
+  url: {{baseUrl}}/threads/{{legacyResearchCanvasThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}
+tests {
+  test("delete-thread", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

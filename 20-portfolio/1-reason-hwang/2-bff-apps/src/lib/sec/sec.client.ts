@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { AppConfigService } from '../../shared/config.service';
 import { documentFromBytes } from './sec.utils';
 
-class HttpStatusError extends Error {
+export class HttpStatusError extends Error {
   constructor(
     message: string,
     public readonly status: number,
@@ -32,8 +32,16 @@ export class SecClientService {
 
   async downloadDocument(url: string) {
     const response = await this.request(url);
+    return documentFromBytes(await this.readBytes(response, this.config.secDocumentMaxBytes), response.headers.get('content-type'));
+  }
+
+  async getText(url: string, maxBytes = 16 * 1024 * 1024): Promise<string> {
+    const response = await this.request(url);
+    return (await this.readBytes(response, maxBytes)).toString('latin1');
+  }
+
+  private async readBytes(response: Response, limit: number): Promise<Buffer> {
     if (!response.body) throw new Error('SEC_DOCUMENT_EMPTY');
-    const limit = this.config.secDocumentMaxBytes;
     const reader = response.body.getReader();
     const chunks: Buffer[] = [];
     let size = 0;
@@ -48,7 +56,7 @@ export class SecClientService {
         if (size > limit) throw new Error('SEC_DOCUMENT_TOO_LARGE');
         chunks.push(Buffer.from(value));
       }
-      return documentFromBytes(Buffer.concat(chunks, size), response.headers.get('content-type'));
+      return Buffer.concat(chunks, size);
     } catch (error) {
       await reader.cancel().catch(() => undefined);
       throw error;

@@ -1,0 +1,22 @@
+meta {
+  name: unavailable optional company financials
+  type: http
+  seq: 30
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/sec?ticker=000000.KS&overview=true
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("missing regional coverage returns empty evidence with a reason", function() {
+    const result = res.getBody();
+    expect(result.status).to.equal("unavailable");
+    expect(result.message).to.be.a("string").and.not.be.empty;
+    expect(result.latestResults).to.deep.equal([]);
+    expect(result.annualFinancials).to.deep.equal([]);
+  });
+}

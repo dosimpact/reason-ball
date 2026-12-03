@@ -29,7 +29,7 @@ class State(TypedDict):
     answer: str
 
 
-llm = ChatOpenAI(model="gpt-5.6-luna")
+llm = ChatOpenAI(model="gpt-6.1-terra")
 
 
 def ask_model(state: State) -> State:

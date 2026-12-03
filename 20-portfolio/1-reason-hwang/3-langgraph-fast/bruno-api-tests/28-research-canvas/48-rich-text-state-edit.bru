@@ -1,0 +1,51 @@
+meta {
+  name: RC-RICH-TEXT-001 rich-text-state-edit
+  type: http
+  seq: 48
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const editor = 'memo = RichTextEditor($memo, "Memo")';
+  const program = [
+    "root = Col([memo, other])",
+    '$memo = {type:"doc",content:[{type:"paragraph"}]}',
+    '$keep = "Initial value"',
+    editor,
+    "other = Card([Text($keep)])",
+  ].join("\n");
+  const document = {
+    id: "rich-text-fixture", title: "Memo", ticker: "", program, conversation: [],
+    state: { $keep: "Keep this value" },
+    blocks: ["memo", "other"].map((declaration, index) => ({
+      id: declaration, declaration, title: declaration, pinned: false,
+      layout: { x: 0, y: index * 4, w: 24, h: 4 },
+    })),
+  };
+  const patch = {
+    type: "patch", selectedIds: ["memo"], program: editor,
+    state: { $memo: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Updated text" }] }] } },
+  };
+  bru.setVar("memoProgram", program);
+  req.setBody({ researchCanvasDraft: { mode: "stage", document, selectedIds: ["memo"], edits: [
+    { kind: "update", patches: [patch] },
+  ] } });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("State-only edit saves the new document and preserves program, identity and unrelated state", function () {
+    const output = res.getBody().document;
+    expect(output.program).to.equal(bru.getVar("memoProgram"));
+    expect(output.blocks[0].id).to.equal("memo");
+    expect(output.state.$memo.content[0].content[0].text).to.equal("Updated text");
+    expect(output.state.$keep).to.equal("Keep this value");
+  });
+}

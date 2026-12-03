@@ -1,0 +1,29 @@
+meta {
+  name: RESEARCH-CANVAS-API-009 100 blocks accepted
+  type: http
+  seq: 22
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const names = Array.from({ length: 100 }, (_, index) => "panel_" + index);
+  const program = [
+    "root = Col([" + names.join(", ") + "])",
+    ...names.map(name => name + ' = Card([Text("' + "sample ".repeat(100) + '")])'),
+  ].join("\n");
+  req.setBody({ program, researchCanvas: true });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("The host identifies the correct Research Canvas block boundary", function () {
+    expect(res.getBody()).to.deep.equal({ valid: true, errors: [] });
+  });
+}

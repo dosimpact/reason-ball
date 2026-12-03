@@ -1,0 +1,35 @@
+meta {
+  name: Monthly FRED comparison aligns completed months and preserves sources
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/fred-monthly-comparison?series_ids=DGS10&series_ids=FEDFUNDS&months=6&aggregation=last&transform=index_100
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+  res.body.status: eq ready
+}
+tests {
+  test("returns the same completed months, provenance and index basis for both series", function() {
+    const result = res.getBody();
+    expect(result.rows).to.have.length.within(2, 6);
+    expect(result.asOf).to.equal(result.rows.at(-1).date);
+    expect(result.unit).to.equal("기준월=100");
+    expect(result.fieldUnits).to.deep.equal({ DGS10: "기준월=100", FEDFUNDS: "기준월=100" });
+    expect(result.rows[0].DGS10).to.equal(100);
+    expect(result.rows[0].FEDFUNDS).to.equal(100);
+    expect(result.sources).to.deep.equal([
+      { id: "DGS10", url: "https://fred.stlouisfed.org/series/DGS10" },
+      { id: "FEDFUNDS", url: "https://fred.stlouisfed.org/series/FEDFUNDS" },
+    ]);
+    expect(result.changes.map(row => row.date)).to.deep.equal(result.rows.map(row => row.date));
+    for (const row of result.changes) {
+      expect(row["DGS10 마지막 관측일"]).to.match(new RegExp("^" + row.date));
+      expect(row["FEDFUNDS 마지막 관측일"]).to.match(new RegExp("^" + row.date));
+    }
+    expect(res.getHeader("cache-control")).to.equal("no-store");
+  });
+}

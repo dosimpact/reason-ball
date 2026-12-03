@@ -1,0 +1,25 @@
+meta {
+  name: company overview AAPL
+  type: http
+  seq: 29
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/sec?ticker=AAPL&overview=true
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("consolidated annual and most recent reported results have currency and original filing links", function() {
+    const result = res.getBody();
+    expect(result.status).to.equal("ready");
+    expect(result.ticker).to.equal("AAPL");
+    expect(result.currency).to.equal("USD");
+    expect(result.annualFinancials.length).to.be.within(1, 3);
+    expect(result.annualFinancials.every(row => row.revenue > 0 && row.filingUrl.startsWith("https://www.sec.gov/"))).to.equal(true);
+    expect(result.latestResults.map(row => row.metric)).to.have.members(["revenue", "operatingIncome"]);
+    expect(result.latestResults.every(row => row.unit === "USD" && row.periodEnd === result.asOf && row.filingUrl.startsWith("https://www.sec.gov/"))).to.equal(true);
+  });
+}

@@ -1,5 +1,5 @@
 """SEC metadata and compatibility entrypoint for the shared output graph."""
-from graph.subgraphs.openui_output.workflow import GeneratedUI, build_output_graph, validate_program
+from graph.subgraph.openui_output.workflow import GeneratedUI, build_output_graph, validate_program
 
 
 async def compose_ui(question: str, answer: dict, model, *, evidence: dict | None = None, validator=None, host_evidence: bool = True) -> str:

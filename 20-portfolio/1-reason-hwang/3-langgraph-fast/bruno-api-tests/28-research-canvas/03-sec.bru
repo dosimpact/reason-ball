@@ -1,0 +1,21 @@
+meta {
+  name: RESEARCH-CANVAS-API-001 sec
+  type: http
+  seq: 3
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/sec?ticker=NVDA
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("sec", function() {
+    const result = res.getBody(); expect(result.status).to.equal("ready"); expect(result.rows.length).to.be.greaterThan(0); expect(result.asOf).to.match(/^\d{4}-\d{2}-\d{2}$/); expect(result.rows[0].filingUrl).to.include("/Archives/edgar/data/");
+    expect(result.annualFinancials.length).to.be.at.least(3);
+    expect(result.annualFinancials[0].filingUrl).to.include("/Archives/edgar/data/");
+    expect(result.annualFinancials.every(row => row.revenue > 0 && Number.isFinite(row.operatingMarginPct))).to.equal(true);
+  });
+}

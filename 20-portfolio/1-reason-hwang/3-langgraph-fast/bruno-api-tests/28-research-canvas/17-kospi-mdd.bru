@@ -1,0 +1,41 @@
+meta {
+  name: RESEARCH-CANVAS-MDD-001 annual KOSPI drawdown and coverage
+  type: http
+  seq: 17
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/kospi-mdd
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Verified days, point ranges and unavailable early history", function() {
+    const result = res.getBody();
+    expect(result.status).to.equal("ready");
+    expect(result.firstDate).to.equal("1990-01-04");
+    expect(result.asOf < result.fetchedAt.slice(0, 10)).to.equal(true);
+    expect(result.unavailableYears).to.include.members([1988, 1989]);
+    const known = result.rows.find(row => row.year === 1997);
+    expect(known.peakDate).to.equal("1997-06-18");
+    expect(known.troughDate).to.equal("1997-12-13");
+    expect(known.drawdownPct).to.equal(-57.61);
+    expect(known.sessions).to.equal(147);
+    expect(known.event).to.include("IMF");
+    for (const row of result.rows) {
+      expect(row.peakDate < row.troughDate).to.equal(true);
+      expect(row.peakDate.slice(0, 4)).to.equal(String(row.year));
+      expect(row.troughDate.slice(0, 4)).to.equal(String(row.year));
+    }
+  });
+
+  test("Top ten ranks use the same rows and compare loss magnitude", function() {
+    const result = res.getBody();
+    const ranking = [...result.rows].sort((a, b) =>
+      a.troughLow / a.peakHigh - b.troughLow / b.peakHigh || a.year - b.year
+    );
+    expect(result.top).to.deep.equal(ranking.slice(0, 10));
+  });
+}

@@ -1,0 +1,97 @@
+meta {
+  name: RC-REASONING-001 streams and restores official Responses reasoning summaries
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const base = req.getUrl().split("/assistants/")[0];
+  const graphId = "research_canvas_agent";
+  const init = await bru.sendRequest({ method: "POST", url: base + "/threads",
+    data: { metadata: { graph_id: graphId } } });
+  const id = init.data.thread_id;
+  const threadUrl = base + "/threads/" + id;
+  const draftUrl = base + "/research-canvas/drafts/" + id;
+  const first = "실행 요청에서 비교할 기간을 확인했습니다.";
+  const full = first + " 작업본에 답변을 기록하기 전에 확인 범위를 정리했습니다.";
+
+  async function run(question, revision) {
+    const stream = await bru.sendRequest({ method: "POST", url: threadUrl + "/runs/stream",
+      data: { assistant_id: graphId, stream_mode: ["custom"], input: {
+        question, contextMode: "auto", turnId: "summary-" + revision, expectedRevision: revision,
+      } } });
+    expect(stream.status).to.equal(200);
+    expect(stream.data).not.to.include("event: error");
+    expect(stream.data).not.to.include("RAW_REASONING_MUST_NOT_BE_DISPLAYED");
+    return stream.data.split("\n").filter(line => line.startsWith("data: "))
+      .map(line => JSON.parse(line.slice(6)));
+  }
+
+  try {
+    const initial = await bru.sendRequest({ method: "PATCH", url: draftUrl,
+      data: { expectedRevision: 0, changes: { id, title: "요약 검증", ticker: "", blocks: [], conversation: [] } } });
+    expect(initial.status).to.equal(200);
+    const events = await run("질문을 해석한 결과를 채팅으로 알려줘.", initial.data.revision);
+    const absent = await run("요약 미제공 검증", initial.data.revision + 1);
+    const completedOnly = await run("요약 완료 이벤트만 검증", initial.data.revision + 2);
+    const interleaved = await run("도구 사이 추론 순서 검증", initial.data.revision + 3);
+    const saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+    expect(saved.status).to.equal(200);
+
+    test("streams only progressively accumulated Responses summary snapshots", function () {
+      expect(events.filter(e => e.type === "reasoning_summary")).to.deep.equal([
+        { type: "reasoning_summary", id: "reasoning-1", summary: first },
+        { type: "reasoning_summary", id: "reasoning-1", summary: full },
+      ]);
+      expect(events.findIndex(e => e.type === "reasoning_summary")).to.be.lessThan(events.findIndex(e => e.type === "answer"));
+      expect(events.find(e => e.type === "answer").message).to.equal("검증용 답변입니다.");
+    });
+
+    test("restores the summary as an activity of the completed turn and omits unavailable summaries", function () {
+      expect(saved.data.revision).to.equal(initial.data.revision + 4);
+      const [withSummary, withoutSummary] = saved.data.document.conversation;
+      expect(withSummary).not.to.have.property("reasoningSummary");
+      expect(withSummary.activities.filter(e => e.type === "reasoning_summary")).to.deep.equal([
+        { type: "reasoning_summary", id: "reasoning-1", summary: full },
+      ]);
+      expect(withoutSummary).not.to.have.property("reasoningSummary");
+      expect(withoutSummary.activities.some(e => e.type === "reasoning_summary")).to.equal(false);
+      expect(absent.some(e => e.type === "reasoning_summary")).to.equal(false);
+      expect(JSON.stringify(saved.data)).not.to.include("RAW_REASONING_MUST_NOT_BE_DISPLAYED");
+    });
+
+    test("reads summary_text from the completed Responses item without deltas", function () {
+      expect(completedOnly.filter(e => e.type === "reasoning_summary").map(e => e.summary)).to.deep.equal([full]);
+      expect(saved.data.document.conversation[2].activities.filter(e => e.type === "reasoning_summary")).to.deep.equal([
+        { type: "reasoning_summary", id: "reasoning-1", summary: full },
+      ]);
+    });
+
+    test("keeps both Responses summaries in order around the tool activity", function () {
+      const beforeTool = { type: "reasoning_summary", id: "reasoning-1", summary: full };
+      const afterTool = { type: "reasoning_summary", id: "reasoning-2",
+        summary: "도구 결과에서 확인한 항목을 답변에 반영했습니다." };
+      const timeline = interleaved.filter(e => e.type === "reasoning_summary" || e.activity);
+      expect(timeline[0]).to.deep.equal({ ...beforeTool, summary: first });
+      expect(timeline[1]).to.deep.equal(beforeTool);
+      expect(timeline.slice(2, -1).map(e => e.activity.status)).to.deep.equal(["running", "success"]);
+      expect(timeline[timeline.length - 1]).to.deep.equal(afterTool);
+      expect(saved.data.document.conversation[3].activities
+        .filter(e => e.type === "reasoning_summary" || e.type === "tool")).to.deep.equal([
+        beforeTool,
+        { type: "tool", id: "call_fixture", name: "list_fred_series", status: "success" },
+        afterTool,
+      ]);
+    });
+  } finally {
+    const deletion = await bru.sendRequest({ method: "DELETE", url: threadUrl });
+    expect(deletion.status).to.equal(204);
+  }
+}

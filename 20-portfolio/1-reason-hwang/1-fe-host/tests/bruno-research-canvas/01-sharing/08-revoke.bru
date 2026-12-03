@@ -1,0 +1,19 @@
+meta {
+  name: revoke
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/api/research-canvas/shares/{{shareId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{owner}}
+}
+
+assert {
+  res.status: eq 200
+}

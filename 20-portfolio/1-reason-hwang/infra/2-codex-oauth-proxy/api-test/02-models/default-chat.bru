@@ -1,0 +1,33 @@
+meta {
+  name: Use default Chat Completions model
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/chat/completions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with OK."
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.model: eq gpt-6.1-terra
+}
+
+tests {
+  test("omitting model selects GPT-6.1 Terra", function() {
+    expect(res.getBody().choices[0].message.content).to.be.a("string").and.not.empty;
+  });
+}

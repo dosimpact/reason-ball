@@ -1,0 +1,30 @@
+meta {
+  name: Research Canvas COMEX gold and silver normalized closes
+  type: http
+  seq: 25
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/commodity-prices?series=GC%3DF%2CSI%3DF&count=20&indexed=true
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("two price lines start at 100 on the same date and retain original closes", function () {
+    const { rows, summary, chart, sourceLinks } = res.getBody();
+    expect(rows.length).to.equal(20);
+    expect(chart.series.map(series => series.id)).to.deep.equal(["GC=F", "SI=F"]);
+    expect(rows.map(row => row[0])).to.deep.equal(rows.map(row => row[0]).sort());
+    for (const [i, series] of chart.series.entries()) {
+      expect(series.data.map(point => point.time)).to.deep.equal(rows.map(row => row[0]));
+      expect(series.data[0].value).to.equal(100);
+      expect(series.data[19].value).to.be.closeTo(rows[19][i + 1] / rows[0][i + 1] * 100, 0.0001);
+      expect(summary[i][1]).to.equal("USD/트로이온스");
+      expect(summary[i].slice(4, 6)).to.deep.equal([rows[19][0], rows[19][i + 1]]);
+    }
+    expect(sourceLinks).to.contain("GC%3DF");
+    expect(sourceLinks).to.contain("SI%3DF");
+  });
+}

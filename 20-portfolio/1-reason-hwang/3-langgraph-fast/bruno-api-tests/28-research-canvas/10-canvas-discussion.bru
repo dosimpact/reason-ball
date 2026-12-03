@@ -1,0 +1,39 @@
+meta {
+  name: Explain the selected NVIDIA chart in chat
+  type: http
+  seq: 10
+}
+post {
+  url: {{baseUrl}}/threads/{{researchCanvasThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "assistant_id":"research_canvas_agent",
+    "stream_mode":["custom"],
+    "input":{
+      "question":"이거 데이터 이해 좀 할래. 막대와 선을 설명하고 2026 회계연도 매출과 영업이익률도 알려줘.",
+      "program":{{researchCanvasProgram}},
+      "canvas":[{{researchCanvasTrend}}],
+      "selectedIds":["trend-block"],
+      "state":{"ticker":"NVDA","period":"120"}
+    }
+  }
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("chat explains the sourced chart with a named pinnable answer and no canvas patch", function() {
+    const output = res.getBody();
+    expect(output).not.to.include("event: error");
+    const events = output.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+    expect(events.some(event => event.type === "patch")).to.equal(false);
+    const answer = events.find(event => event.type === "answer");
+    expect(answer.message).to.include("매출").and.to.include("영업이익률").and.to.match(/60[.,](?:4|38)/);
+    expect(answer.message).to.match(/(?:215[.,]9|2,?159|215[,.]938)/);
+    expect(answer.program).to.include("root = Col([explanation]").and.to.include("explanation = Card(");
+    expect(events.some(event => event.type === "done")).to.equal(true);
+  });
+}

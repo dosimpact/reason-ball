@@ -1,0 +1,32 @@
+meta {
+  name: recovered
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/daily-index-sync
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("SEC-DAILY-INDEX-001 recovered", function() {
+    const payload = res.getBody();
+    expect(payload.running).to.equal(false);
+    expect(payload.nextIndexDate).to.equal(null);
+    expect(payload.recentRuns).to.have.length(3);
+    const successes = payload.recentRuns.filter(run => run.status === 'SUCCEEDED');
+    expect(successes.map(run => run.indexDate)).to.have.members(['2025-01-03', '2025-01-07']);
+    const failures = payload.recentRuns.filter(run => run.status === 'FAILED');
+    expect(failures.map(run => run.indexDate)).to.deep.equal(['2025-01-07']);
+    for (const run of successes) {
+      expect(run.counts.matchedFilings).to.equal(1);
+      expect(run.counts.collectedFilings).to.equal(1);
+    }
+  });
+}

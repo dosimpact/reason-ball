@@ -1,0 +1,25 @@
+meta {
+  name: Research Canvas COMEX copper daily closes
+  type: http
+  seq: 26
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/commodity-prices?series=HG%3DF&count=12&indexed=false
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("12 completed daily closes match the copper series and quoted precision", function () {
+    const { rows, asOf, chart, summary, displaySummary, sourceLinks } = res.getBody();
+    expect(rows.length).to.equal(12);
+    expect(asOf).to.equal(rows[11][0]);
+    expect(chart.series[0].id).to.equal("HG=F");
+    expect(chart.series[0].data).to.deep.equal(rows.map(([time, value]) => ({ time, value })));
+    expect(summary[0][1]).to.equal("USD/파운드");
+    expect(displaySummary[0][5]).to.equal(rows[11][1].toFixed(4));
+    expect(sourceLinks).to.contain("HG%3DF");
+  });
+}

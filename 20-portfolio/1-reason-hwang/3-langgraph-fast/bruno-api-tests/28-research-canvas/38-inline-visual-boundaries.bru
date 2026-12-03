@@ -1,0 +1,52 @@
+meta {
+  name: RC-LAYOUT-001 Inline table and chart are indexed as separate children
+  type: http
+  seq: 38
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "researchCanvasDraft": {
+      "mode": "validate",
+      "document": {
+        "id": "inline-visual-regression",
+        "title": "인라인 시각화 검증",
+        "ticker": "",
+        "program": "root = Col([parent])\nparent = Card([Title(\"월별 실적\"), Table([\"월\", \"실적\"], [[\"1월\", 20], [\"2월\", 30]]), Chart(\"bar\", [{month:\"1월\", sales:20}, {month:\"2월\", sales:30}], \"month\", [\"sales\"])])",
+        "blocks": [
+          {
+            "id": "88888888-1111-4111-8111-111111111111",
+            "declaration": "parent",
+            "title": "월별 실적",
+            "pinned": false,
+            "layout": { "x": 0, "y": 0, "w": 24, "h": 4 }
+          }
+        ],
+        "conversation": []
+      }
+    }
+  }
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("The existing parent keeps its ID and each visual has a distinct declaration and child ID", function () {
+    const document = res.getBody().document;
+    expect(document.blocks).to.have.length(3);
+    const [parent, table, chart] = document.blocks;
+    expect(parent.id).to.equal("88888888-1111-4111-8111-111111111111");
+    expect(parent.declaration).to.equal("parent");
+    expect([table.parentId, chart.parentId]).to.deep.equal([parent.id, parent.id]);
+    expect(new Set(document.blocks.map(block => block.id)).size).to.equal(3);
+    expect(new Set(document.blocks.map(block => block.declaration)).size).to.equal(3);
+    expect(document.program).to.include(`parent = Card([Title("월별 실적"), ${table.declaration}, ${chart.declaration}])`);
+    expect(document.program).to.include(`${table.declaration} = Table(["월", "실적"], [["1월", 20], ["2월", 30]])`);
+    expect(document.program).to.include(`${chart.declaration} = Chart("bar", [{month:"1월", sales:20}, {month:"2월", sales:30}], "month", ["sales"])`);
+    bru.setVar("inlineVisualRegressionDocument", document);
+  });
+}
