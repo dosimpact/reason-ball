@@ -58,6 +58,16 @@ scripts remain available and require their normal prerequisites.
 `scripts/dev.mjs` is not invoked; existing port listeners are not automatically stopped.
 
 
+### DEV-OUTPUT-001: Host 개발·프로덕션 출력 분리
+
+Host의 기본 개발 출력은 `.next`, 프로덕션 `build`와 `start` 출력은 `.next-production`이다. `next.config.ts`가 Next 실행 단계별로 경로를 선택하고 Turbo는 `.next-production/**`만 캐시한다. 실행 중인 개발 서버의 `.next`에 프로덕션 빌드를 덮어쓰지 않는다. 프런트 개발 서버가 살아 있어도 같은 출력 경로를 빌드로 교체하면 매니페스트 누락으로 HTTP 500이 발생할 수 있다.
+
+`NEXT_DIST_DIR`를 명시하면 해당 경로가 우선한다. 별도 검증·동시 프로덕션 빌드에는 고유 경로를 지정하고 패키지의 `pnpm -C 1-fe-host build`를 직접 사용한다. 동일 프로덕션 출력을 두 빌드가 동시에 쓰지 않으며, 커스텀 출력으로 실행할 때는 `build`와 `start`에 같은 값을 전달한다. `pnpm -C 1-fe-host test:next-output-dir`가 기본 경로의 분리와 명시적 경로 우선을 검증한다.
+
+Next는 실행 단계에 따라 `next-env.d.ts`의 생성 타입 참조를 바꾸며, `tsconfig.json`은 개발·프로덕션 타입 경로를 모두 포함한다. 검증용 경로가 추가되면 해당 작업이 만든 설정 변경만 복원한다. 데이터·환경 설정을 지우지 않고, 대상 서버를 종료한 뒤 손상된 빌드 출력만 격리하고 기존 포트에서 다시 기동한다.
+
+DEV-OUTPUT-001 검증은 `pnpm -C 1-fe-host test:next-output-dir`의 2건, 기본 `build`, 별도 포트의 기본 `start`, 타입·변경 파일 ESLint와 Turbo dry-run으로 수행했다. 빌드 중 기존 2983 `/research-canvas`에 대한 31회 조회가 모두 HTTP 200이었고 개발 매니페스트 해시도 유지됐다. 복구된 서비스에서 그리드 Chromium E2E 6건이 통과했으며 Playwright MCP에서 실제 화면의 주제 버튼 7개와 브라우저 예외 0건을 확인했다. 검증용 프로덕션 서버와 격리 MCP·브라우저는 종료하고 32997·32994 포트 해제를 확인했다. 요청받은 실제 Host 2983과 기존 BFF·FastAPI는 유지한다. 손상된 이전 캐시는 `.tmp/service-redeploy-20261203/next-broken`에 격리했고 복구 로그·사진·연속 응답 증거도 같은 로컬 디렉터리에 보관한다.
+
 Python packages use `uv`. Run `uv sync` in `3-langgraph-fast` or `infra/2-codex-oauth-proxy` when installing their Python dependencies.
 
 ## Configured application endpoints and infrastructure defaults

@@ -46,6 +46,14 @@ Browser
 
 Host 앱은 `1-fe-host`에 위치한다.
 
+### HOST-FONT-001: Pretendard 공통 폰트
+
+Host 본문·제목·입력·버튼은 `src/_app/styles/globals.css`의 `--font-sans`로 Pretendard Variable을 사용한다. `--openui-font-body`도 같은 토큰을 참조해 OpenUI와 Gallery에 적용한다. 코드용 `font-mono`는 기존 고정폭 폰트를 유지한다. `.theme`에서 `--font-sans`를 자기 참조하지 않는다.
+
+[공식 Pretendard v1.3.9](https://github.com/orioncactus/pretendard/tree/v1.3.9)의 한국어·영문 가변 WOFF2 파일과 SIL OFL 라이선스는 `src/_app/styles/fonts/`에 보관한다. 공통 CSS의 `@font-face`가 45–920 굵기와 `font-display: swap`을 선언하며 Next.js와 Storybook 모두 로컬 파일을 번들링한다. 전체 글리프 파일은 약 2 MB이고 첫 로드 후 정적 자산 캐시를 사용한다.
+
+검증은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 typography.stories`의 `UI/Typography/Pretendard`, `Editorial` 2개 시나리오로 수행했다. 한글·영문·숫자와 여러 굵기, 입력·버튼의 계산된 폰트와 실제 폰트 로드, 고정폭 코드 분리를 확인했다. 소유한 Host 검증 서버의 Chromium에서 Research Canvas 1440px·390px 및 OpenUI Gallery의 폰트·가로 넘침을 확인했다. 타입 검사·변경 파일 ESLint는 통과했으며 전체 lint는 기존 임시 빌드 파일 및 별도 스크립트 오류로 실패했고 FSD 검사는 기존 canvas-monthly-comparison.test.ts의 public API 우회 import 2건으로 실패했다. 작업용 서버·브라우저를 종료하고 생성한 빌드 출력과 설정 변경을 정리했으며 소유 포트가 닫힌 것을 확인했다.
+
 기술 스택은 다음과 같다.
 
 - Next.js App Router
