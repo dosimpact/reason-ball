@@ -69,14 +69,24 @@ def business_cycle():
                 '$month = "최신월"',
                 'chosenMonth = $month == "최신월" ? latest.date : $month',
                 'chosen = @Find(months,"date",chosenMonth)',
-                'save = Button("이 달의 평가 저장",Action([@Set($history,@Append(@Filter($history,"month","!=",chosenMonth),{month:chosenMonth,score:score,cli:@Round(chosen.value,2)}))]),"default","primary","sm",null,(filled == false || @Count(months) == 0))',
-                'historyTable = Table(["관측월","개선 항목 (3개 중)","OECD CLI"],@Each(@Sort($history,"month"),"m",[m.month,m.score,m.cli]))',
+                'assessment = {month:chosenMonth,demand:$demand,credit:$credit,jobs:$jobs,'
+                'rationale:@Trim($rationale),score:score,cli:@Round(chosen.value,2)}',
+                'save = Button("이 달의 평가 저장",Action([@Set($history,@Append(@Filter($history,"month","!=",chosenMonth),'
+                'assessment))]),"default","primary","sm",null,(filled == false || @Count(months) == 0))',
+                'historyTable = Table(["관측월","주문·수요","신용 여건","고용","판단 근거","개선 항목 (3개 중)","OECD CLI"],'
+                '@Each(@Sort($history,"month"),"m",[m.month,m.demand,m.credit,m.jobs,m.rationale,m.score,m.cli]))',
                 '$demand = "미입력"',
                 '$credit = "미입력"',
                 '$jobs = "미입력"',
+                '$rationale = ""',
                 'filled = $demand != "미입력" && $credit != "미입력" && $jobs != "미입력"',
                 'score = ($demand == "개선" ? 1 : 0) + ($credit == "개선" ? 1 : 0) + ($jobs == "개선" ? 1 : 0)',
-                'checklist = Card([Title("나의 경기 판단"),Caption("이 캔버스에서 세 항목을 평가하면 개선 항목 수와 CLI 국면을 함께 확인할 수 있습니다."),Select($month,@Concat(["최신월"],@Each(months,"m",m.date)),"평가 관측월"),Select($demand,["미입력","개선","악화"],"주문·수요"),Select($credit,["미입력","개선","악화"],"신용 여건"),Select($jobs,["미입력","개선","악화"],"고용"),Text(filled ? ("개선 " + score + " / 3 · 평가 관측월 " + chosenMonth) : "입력 완료 대기"),save,historyTable])',
+                'checklist = Card([Title("나의 경기 판단"),Caption("세 항목의 판단과 근거를 같은 달의 CLI와 비교할 수 있습니다."),'
+                'Select($month,@Concat(["최신월"],@Each(months,"m",m.date)),"평가 관측월"),'
+                'Select($demand,["미입력","개선","악화"],"주문·수요"),'
+                'Select($credit,["미입력","개선","악화"],"신용 여건"),'
+                'Select($jobs,["미입력","개선","악화"],"고용"),TextArea($rationale,"판단 근거","세 항목을 판단한 이유를 입력하세요"),'
+                'Text(filled ? ("개선 " + score + " / 3 · 평가 관측월 " + chosenMonth) : "입력 완료 대기"),save,historyTable])',
                 'source = Markdown("[OECD · FRED 월별 관측값](https://fred.stlouisfed.org/series/USALOLITOAASTSAM) · 국면은 지수의 100 상하와 전월 방향을 조합한 분류입니다. 체크리스트는 사용자 판단으로 저장됩니다.")',
             ],
         )

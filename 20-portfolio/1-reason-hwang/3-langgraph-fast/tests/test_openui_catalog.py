@@ -64,6 +64,8 @@ async def test_actual_model_prompt_contains_catalog_and_rereads_updates(tmp_path
     for prompt in (first,last):
         assert 'FinancialChartPlot(' in prompt and 'technical_analysis_catalog' in prompt
         assert 'Grid(children: Node[], columns?: number, minChildWidth?: number, gap?: number)' in prompt
+        assert 'Double-quote object keys with non-ASCII characters' in prompt
+        assert 'Chart x and series fields must exactly match the keys in the data rows' in prompt
     if canvas:
         import json
         payload = json.loads(spy.calls[-1][1].content)

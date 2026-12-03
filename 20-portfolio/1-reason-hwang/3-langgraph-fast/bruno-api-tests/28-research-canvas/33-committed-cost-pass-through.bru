@@ -47,7 +47,8 @@ tests {
     for (const code of series) {
       expect(program).to.include(code);
     }
-    expect(program.match(/FinancialSeriesChart\(/g)).to.have.lengthOf(7);
+    expect(program.match(/Chart\("line",/g) ?? []).to.have.lengthOf(7);
+    expect(program.match(/Caption\("단위 " \+/g) ?? []).to.have.lengthOf(7);
   });
 
   test("The stored interpretation uses a common month and qualifies causal claims", function () {

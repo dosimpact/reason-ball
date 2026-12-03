@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
+import { captureCanvas } from "./capture-canvas";
 import { cases, commonCriteria } from "./cases";
 
 const runtime = "/api/fastapi-langgraph";
@@ -111,10 +112,7 @@ for (const scenario of cases) {
       }
 
       const screenshot = info.outputPath("canvas.png");
-      await page.screenshot({
-        path: screenshot, fullPage: true, animations: "disabled", timeout: 15_000,
-        style: ".research-canvas-shell-active { height: auto !important; overflow: visible !important; } .research-canvas-pane, .research-canvas-chat-log { overflow: visible !important; max-height: none !important; }",
-      });
+      await captureCanvas(page, screenshot);
       await info.attach("캔버스 및 대화", { path: screenshot, contentType: "image/png" });
     } finally {
       await cleanupOwnedThreads(page, request, threadResponses, ownedThreads);

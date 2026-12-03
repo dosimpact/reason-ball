@@ -1,0 +1,24 @@
+meta {
+  name: Research Canvas validator accepts quoted chart keys and arithmetic
+  type: http
+  seq: 35
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "program": "root = Col([Chart(\"bar\", [{EPS:\"3달러\",\"주가\":3*20},{EPS:\"4달러\",\"주가\":4*20,\"?\":0}], \"EPS\", [\"주가\"])])",
+    "researchCanvas": true
+  }
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("The host accepts quoted Korean series keys, numeric expressions, and an explicit question-mark key", function () {
+    expect(res.getBody()).to.deep.equal({ valid: true, errors: [] });
+  });
+}

@@ -36,7 +36,10 @@ test("moves focus between panes on mobile and follows the latest chat after resi
   await back.press("Enter");
   await expect(page.getByRole("region", { name: "분석 캔버스" })).toBeFocused();
 
-  await log.evaluate(log => { log.scrollTop = 0; });
+  const firstQuestion = log.getByText("질문 이전 질문 1", { exact: true });
+  await log.hover();
+  await page.mouse.wheel(0, -10_000);
+  await expect(firstQuestion).toBeInViewport();
   await expect.poll(distanceFromBottom).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 640 });
   await expect.poll(() => log.evaluate(log => log.scrollTop)).toBe(0);

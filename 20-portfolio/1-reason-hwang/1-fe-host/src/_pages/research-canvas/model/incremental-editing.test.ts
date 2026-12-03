@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { blockEvidence, blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
-import { canvasStatements, extractBlockProgram, renderCanvasProgram } from "./canvas-program";
+import { canvasStatements, extractBlockProgram, renderCanvasProgram, validateCanvasBlockStructure } from "./canvas-program";
 import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
-import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock } from "./incremental-editing";
+import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock, validateCanvasProgram } from "./incremental-editing";
 
 const baseProgram = [
   "root = Col([parent, sibling])",
@@ -13,6 +13,27 @@ const baseProgram = [
 ].join("\n");
 
 describe("Research Canvas incremental editing", () => {
+  it("rejects recovered object keys before a generated chart can lose data", () => {
+    const invalid =
+      'root = Col([Chart("bar", [{EPS:"3달러",주가:3*20,"?":0}], "EPS", ["주가"])])';
+    const quoted = invalid.replace("주가:3*20", '"주가":3*20');
+
+    expect(() => validateCanvasProgram(invalid)).toThrow("Quote object keys");
+    expect(() => validateCanvasBlockStructure(invalid)).toThrow("Quote object keys");
+    expect(() => validateCanvasBlockStructure(quoted)).not.toThrow();
+    const { root } = validateCanvasProgram(quoted);
+    expect(root).toMatchObject({
+      props: {
+        children: [{
+          props: {
+            data: [{ EPS: "3달러", "주가": { k: "BinOp", op: "*" }, "?": 0 }],
+            series: ["주가"],
+          },
+        }],
+      },
+    });
+  });
+
   it("merges up to 100 blocks and preserves the current snapshot when a patch would exceed the limit", () => {
     const names = Array.from({ length: 101 }, (_, index) => `panel_${index}`);
     const root = (count: number) => `root = Col([${names.slice(0, count).join(", ")}])`;

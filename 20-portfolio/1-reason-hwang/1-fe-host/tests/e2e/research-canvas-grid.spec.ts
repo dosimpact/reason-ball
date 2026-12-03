@@ -6,12 +6,12 @@ const gridProgram = [
   "root = Col([analysis, notes])",
   'analysis = Card([Title("분석"), first, second, third])',
   'first = Card([Title("첫 근거"), Text("첫 값")])',
-  'second = Card([Title("둘째 근거"), Text("둘째 값")])',
+  'second = Card([Title("둘째 근거"), Text("거래량 추이"), Text("주가 변동"), Text("분기 공시"), Text("주요 위험"), Text("둘째 패널 마지막 내용")])',
   'third = Card([Title("셋째 근거"), Text("셋째 값")])',
   'notes = Card([Title("메모"), Text("검토 필요")])',
 ].join("\n");
 
-async function openGrid(page: Page, program = gridProgram) {
+async function openGrid(page: Page, program = gridProgram, width = 1600) {
   const snapshot = indexCanvasProgram({ ticker: "NVDA", blocks: [] }, program);
   const document = {
     ...snapshot, id: "grid-draft", threadId: "grid-draft-thread", title: "그리드 검증", conversation: [],
@@ -21,13 +21,14 @@ async function openGrid(page: Page, program = gridProgram) {
   };
   const fixture = await mockCanvasDrafts(page, { initial: document });
   await page.route(`**/api/fastapi-langgraph/threads/${document.threadId}`, route => route.fulfill({ json: { status: "idle" } }));
-  await page.setViewportSize({ width: 1600, height: 1550 });
+  await page.setViewportSize({ width, height: 1150 });
   await page.goto(`/research-canvas?thread=${document.threadId}`);
   const region = page.getByRole("region", { name: "분석 캔버스" });
   const actions = region.getByRole("button", { name: "캔버스 작업", exact: true });
   await expect(actions).toBeEnabled();
   return {
     region, actions, fixture,
+    savedDocument: () => fixture.drafts.get(document.threadId)?.document,
     stored: (declaration: string) => fixture.drafts.get(document.threadId)?.document.blocks.find(block => block.declaration === declaration),
   };
 }
@@ -45,170 +46,177 @@ async function drag(page: Page, handle: Locator, dx: number, dy: number, cancel 
   await page.mouse.up();
 }
 
-test("resizes and moves a nested panel, then restores its saved geometry and pin", async ({ page }) => {
+async function bounds(locator: Locator) {
+  await locator.waitFor({ state: "visible" });
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("The grid panel must be visible");
+  return box;
+}
+
+const adjacent = (top: { y: number; height: number }, bottom: { y: number }) =>
+  Math.abs(bottom.y - top.y - top.height);
+
+test("uses natural panel heights and switches every group between one and two columns", async ({ page }) => {
+  const { region, actions, savedDocument } = await openGrid(page, gridProgram, 2400);
+  const article = (name: string) => region.getByRole("article", { name, exact: true });
+  const analysis = article("분석");
+  const first = article("첫 근거");
+  const second = article("둘째 근거");
+  const third = article("셋째 근거");
+  const notes = article("메모");
+  const template = page.getByLabel("그리드 템플릿", { exact: true });
+
+  async function expectSingleColumn() {
+    await expect.poll(async () => {
+      const [a, b, c] = await Promise.all([bounds(first), bounds(second), bounds(third)]);
+      return Math.max(Math.abs(a.x - b.x), Math.abs(b.x - c.x), adjacent(a, b), adjacent(b, c));
+    }).toBeLessThan(2);
+    await expect.poll(async () => adjacent(await bounds(analysis), await bounds(notes))).toBeLessThan(2);
+  }
+
+  async function expectTwoColumns() {
+    await expect.poll(async () => {
+      const [a, b, c] = await Promise.all([bounds(first), bounds(second), bounds(third)]);
+      return Math.max(Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x), Math.abs(c.x - a.x), adjacent(a, c));
+    }).toBeLessThan(2);
+    await expect.poll(async () => {
+      const [a, b] = await Promise.all([bounds(analysis), bounds(notes)]);
+      return Math.max(Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x));
+    }).toBeLessThan(2);
+  }
+
+  await expectSingleColumn();
+  expect((await bounds(second)).height).toBeGreaterThan((await bounds(first)).height);
+  await expect(region.getByRole("button", { name: /크기 조절/ })).toHaveCount(0);
+  await expect(region.locator(".react-resizable-handle")).toHaveCount(0);
+  const contents = region.locator(".research-canvas-block-content");
+  await expect.poll(() => contents.evaluateAll(nodes => nodes.every(node =>
+    node.scrollHeight <= node.clientHeight + 1
+      && !["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(node).overflowY),
+  ))).toBe(true);
+  const endOfContent = await bounds(second.getByText("둘째 패널 마지막 내용"));
+  const secondPanel = await bounds(second);
+  const endGap = secondPanel.y + secondPanel.height - endOfContent.y - endOfContent.height;
+  expect(endGap).toBeGreaterThanOrEqual(-1);
+  expect(endGap).toBeLessThan(32);
+
+  await template.selectOption({ label: "1행 2개" });
+  await expect.poll(() => savedDocument()?.state?.$researchCanvasColumns).toBe(2);
+  await expect(actions).toBeEnabled();
+  await expectTwoColumns();
+
+  await page.reload();
+  await expect(actions).toBeEnabled();
+  await expectTwoColumns();
+  await template.selectOption({ label: "1행 1개" });
+  await expect.poll(() => savedDocument()?.state?.$researchCanvasColumns).toBe(1);
+  await expectSingleColumn();
+});
+
+test("reorders and compacts nested panels, persists order, and keeps the pinned slot", async ({ page }) => {
   const { region, actions, fixture, stored } = await openGrid(page);
   const first = region.getByRole("article", { name: "첫 근거", exact: true });
-  const handle = first.getByRole("button", { name: "첫 근거 이동", exact: true });
-  const resize = first.locator("..").locator(":scope > .react-resizable-handle-se");
-  const original = stored("first")!.layout;
+  const second = region.getByRole("article", { name: "둘째 근거", exact: true });
+  const third = region.getByRole("article", { name: "셋째 근거", exact: true });
+  const firstHandle = first.getByRole("button", { name: "첫 근거 이동", exact: true });
+  const secondHandle = second.getByRole("button", { name: "둘째 근거 이동", exact: true });
 
-  await first.hover();
-  await drag(page, resize, 90, 40);
-  await expect.poll(() => stored("first")?.layout.w).toBeGreaterThan(original.w);
-  const resized = stored("first")!.layout;
-  expect(resized.h).toBe(original.h + 1);
+  async function expectOrder(...panels: Locator[]) {
+    await expect.poll(async () => {
+      const boxes = await Promise.all(panels.map(bounds));
+      return Math.max(...boxes.slice(1).map((box, i) => adjacent(boxes[i], box)));
+    }).toBeLessThan(2);
+  }
+
+  await expectOrder(first, second, third);
+  await drag(page, secondHandle, 0, -(await bounds(first)).height);
+  await expectOrder(second, first, third);
   await expect(actions).toBeEnabled();
-  await first.hover();
-  await drag(page, handle, 90, 40);
-  await expect.poll(() => stored("first")?.layout.x).toBeGreaterThan(resized.x);
-  const moved = stored("first")!;
-  expect(moved.layout.y).toBe(resized.y + 1);
-  expect(moved.parentId).toBe(stored("analysis")?.id);
-  expect(stored("analysis")?.layout).toEqual({ x: 0, y: 0, w: 24, h: 10 });
-  await expect(actions).toBeEnabled();
-  expect(fixture.writes).toHaveLength(2);
+  expect(fixture.writes).toHaveLength(1);
+  expect(stored("second")?.parentId).toBe(stored("analysis")?.id);
+  expect(stored("second")?.layout).toEqual({ x: 0, y: 0, w: 24, h: 4 });
 
   await actions.click();
   await page.getByRole("menuitem", { name: "되돌리기", exact: true }).click();
-  await expect.poll(() => stored("first")?.layout).toEqual(resized);
+  await expectOrder(first, second, third);
   await expect(actions).toBeEnabled();
   await actions.click();
   await page.getByRole("menuitem", { name: "다시 실행", exact: true }).click();
-  await expect.poll(() => stored("first")?.layout).toEqual(moved.layout);
+  await expectOrder(second, first, third);
   await expect(actions).toBeEnabled();
 
-  const writesBeforeCancel = fixture.writes.length;
-  await first.hover();
-  await handle.focus();
-  await drag(page, handle, -90, -40, true);
-  expect(fixture.writes).toHaveLength(writesBeforeCancel);
-  expect(stored("first")?.layout).toEqual(moved.layout);
+  const beforeCancel = fixture.writes.length;
+  await secondHandle.focus();
+  await drag(page, secondHandle, 0, (await bounds(second)).height, true);
+  await expectOrder(second, first, third);
+  expect(fixture.writes).toHaveLength(beforeCancel);
 
-  const toolbar = first.getByRole("group", { name: "첫 근거 블록 도구", exact: true });
   await first.hover();
-  await toolbar.getByRole("button", { name: "고정", exact: true }).click();
+  await first.getByRole("button", { name: "고정", exact: true }).click();
   await expect.poll(() => stored("first")?.pinned).toBe(true);
   await expect(actions).toBeEnabled();
-  const saveCount = fixture.writes.length;
-  await expect(handle).toBeDisabled();
-  await expect(first.getByRole("button", { name: "첫 근거 크기 조절", exact: true })).toBeDisabled();
-  const before = await first.boundingBox();
-  if (await resize.isVisible()) await drag(page, resize, -90, -40);
-  await drag(page, handle, -90, -40);
-  expect(await first.boundingBox()).toEqual(before);
-  expect(fixture.writes).toHaveLength(saveCount);
+  await expect(firstHandle).toBeDisabled();
+  const beforePinDrag = fixture.writes.length;
+  await drag(page, firstHandle, 0, -(await bounds(second)).height);
+  await expectOrder(second, first, third);
+  expect(fixture.writes).toHaveLength(beforePinDrag);
+
+  const thirdHandle = third.getByRole("button", { name: "셋째 근거 이동", exact: true });
+  await drag(page, thirdHandle, 0, -(await bounds(second)).height - (await bounds(first)).height);
+  await expectOrder(third, first, second);
+  await expect(actions).toBeEnabled();
+  expect(fixture.writes).toHaveLength(beforePinDrag + 1);
 
   await page.reload();
-  await expect(first).toBeVisible();
-  await expect(handle).toBeDisabled();
-  await expect.poll(async () => {
-    const reopened = await first.boundingBox();
-    if (!before || !reopened) return Infinity;
-    return Math.max(Math.abs(reopened.x - before.x), Math.abs(reopened.width - before.width), Math.abs(reopened.height - before.height));
-  }).toBeLessThan(1);
-  expect(stored("first")?.layout).toEqual(moved.layout);
+  await expect(actions).toBeEnabled();
+  await expectOrder(third, first, second);
+  await expect(firstHandle).toBeDisabled();
+  expect(stored("first")?.layout.y).toBe(4);
 });
 
-test("pointer resize pushes movable siblings in one save and rejects a pinned collision", async ({ page }) => {
+test("keeps keyboard focus through consecutive sibling moves and preserves independent grid groups", async ({ page }) => {
   const program = [
-    "root = Col([first, second])",
+    'root = Col([first, second, third, Text("그리드 구분"), notes])',
     'first = Card([Title("첫 근거"), Text("첫 값")])',
     'second = Card([Title("둘째 근거"), Text("둘째 값")])',
-  ].join("\n");
-  const { region, actions, fixture, stored } = await openGrid(page, program);
-  const first = region.getByRole("article", { name: "첫 근거", exact: true });
-  const second = region.getByRole("article", { name: "둘째 근거", exact: true });
-  const resize = first.locator("..").locator(":scope > .react-resizable-handle-se");
-  const firstLayout = stored("first")!.layout;
-  const secondLayout = stored("second")!.layout;
-
-  await drag(page, resize, 0, 240);
-  await expect.poll(() => stored("first")?.layout.h).toBe(firstLayout.h + 6);
-  expect(stored("second")?.layout.y).toBe(firstLayout.y + firstLayout.h + 6);
-  await expect.poll(async () => {
-    const [top, bottom] = await Promise.all([first.boundingBox(), second.boundingBox()]);
-    return top && bottom ? bottom.y - (top.y + top.height) : -1;
-  }).toBeGreaterThanOrEqual(0);
-  expect(fixture.writes).toHaveLength(1);
-  await expect(actions).toBeEnabled();
-
-  await actions.click();
-  await page.getByRole("menuitem", { name: "되돌리기", exact: true }).click();
-  await expect.poll(() => stored("first")?.layout).toEqual(firstLayout);
-  expect(stored("second")?.layout).toEqual(secondLayout);
-  await expect(actions).toBeEnabled();
-  await second.hover();
-  await second.getByRole("button", { name: "고정", exact: true }).click();
-  await expect.poll(() => stored("second")?.pinned).toBe(true);
-  await expect(actions).toBeEnabled();
-
-  const writes = fixture.writes.length;
-  const height = (await first.boundingBox())!.height;
-  await drag(page, resize, 0, 240);
-  await expect.poll(async () => (await first.boundingBox())?.height).toBeCloseTo(height, 0);
-  expect(stored("first")?.layout).toEqual(firstLayout);
-  expect(stored("second")?.layout).toEqual(secondLayout);
-  expect(fixture.writes).toHaveLength(writes);
-});
-
-test("keeps separate grid groups at row zero and preserves focus through consecutive keyboard edits", async ({ page }) => {
-  const program = [
-    'root = Col([first, Text("그리드 구분"), notes])',
-    'first = Card([Title("첫 근거"), Text("첫 값")])',
+    'third = Card([Title("셋째 근거"), Text("셋째 값")])',
     'notes = Card([Title("메모"), Text("별도 그리드")])',
   ].join("\n");
   const { region, actions, stored } = await openGrid(page, program);
   const first = region.getByRole("article", { name: "첫 근거", exact: true });
   const notes = region.getByRole("article", { name: "메모", exact: true });
   const move = first.getByRole("button", { name: "첫 근거 이동", exact: true });
-  const resize = first.getByRole("button", { name: "첫 근거 크기 조절", exact: true });
-  expect(stored("first")?.layout.y).toBe(0);
   expect(stored("notes")?.layout.y).toBe(0);
   await expect(notes).toBeVisible();
 
   await move.focus();
-  for (const x of [1, 2]) {
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => stored("first")?.layout.x).toBe(x);
+  for (const y of [4, 8]) {
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => stored("first")?.layout.y).toBe(y);
     await expect(actions).toBeEnabled();
     await expect(move).toBeFocused();
   }
-  await resize.focus();
-  for (const w of [11, 12]) {
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => stored("first")?.layout.w).toBe(w);
-    await expect(actions).toBeEnabled();
-    await expect(resize).toBeFocused();
-  }
-  expect(stored("notes")?.layout.y).toBe(0);
-
-  await page.reload();
-  await expect(first).toBeVisible();
-  await expect(notes).toBeVisible();
-  expect(stored("first")?.layout).toEqual({ x: 2, y: 0, w: 12, h: 5 });
   expect(stored("notes")?.layout.y).toBe(0);
 });
 
-test("preserves the authored columns and full width of an OpenUI Grid", async ({ page }) => {
+test("applies the canvas template to authored OpenUI Grid boundary groups", async ({ page }) => {
   const program = [
     "root = Col([comparison])",
     "comparison = Grid([left, right], 2)",
     'left = Card([Title("왼쪽 패널"), Text("좌측 데이터")])',
     'right = Card([Title("오른쪽 패널"), Text("우측 데이터")])',
   ].join("\n");
-  const { region, stored } = await openGrid(page, program);
+  const { region } = await openGrid(page, program);
   const grid = region.getByRole("article", { name: "그리드", exact: true });
   const left = grid.getByRole("article", { name: "왼쪽 패널", exact: true });
   const right = grid.getByRole("article", { name: "오른쪽 패널", exact: true });
-  await expect(left).toBeVisible();
-  await expect(right).toBeVisible();
-  expect(stored("left")?.layout).toEqual({ x: 0, y: 0, w: 12, h: 10 });
-  expect(stored("right")?.layout).toEqual({ x: 12, y: 0, w: 12, h: 10 });
+  await expect.poll(async () => adjacent(await bounds(left), await bounds(right))).toBeLessThan(2);
+  await page.getByLabel("그리드 템플릿", { exact: true }).selectOption({ label: "1행 2개" });
+  await expect.poll(async () => (await bounds(grid)).width / (await bounds(region)).width).toBeGreaterThan(0.85);
   await expect.poll(async () => {
-    const [container, first, second] = await Promise.all([grid.boundingBox(), left.boundingBox(), right.boundingBox()]);
-    return !!(container && first && second && Math.abs(first.y - second.y) < 1
-      && second.x >= first.x + first.width && first.width + second.width > container.width * 0.8);
-  }).toBe(true);
+    const [a, b] = await Promise.all([bounds(left), bounds(right)]);
+    return Math.max(Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x));
+  }).toBeLessThan(2);
 });
 
 test("selects sibling references, displays evidence, and freezes controls during a draft save", async ({ page }) => {
@@ -244,7 +252,6 @@ test("selects sibling references, displays evidence, and freezes controls during
     await arrived;
     await expect(actions).toBeDisabled();
     await expect(first.getByRole("button", { name: "첫 근거 이동", exact: true })).toBeDisabled();
-    await expect(first.getByRole("button", { name: "첫 근거 크기 조절", exact: true })).toBeDisabled();
     await expect(first.getByRole("button", { name: "첫 근거 전체화면으로 보기", exact: true })).toBeDisabled();
   } finally {
     resolve();

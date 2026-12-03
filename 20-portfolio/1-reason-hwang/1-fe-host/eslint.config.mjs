@@ -6,8 +6,13 @@ import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default [{
-  ignores: [".next/**", ".next-*/**", "storybook-static/**", "node_modules/**", "next-env.d.ts"],
+  ignores: [".next/**", ".next-*/**", "storybook-static/**", "node_modules/**", "next-env.d.ts", "llm-e2e/reports/runs/**"],
 }, eslint.configs.recommended, ...tseslint.configs.recommended, {
+  files: ["scripts/**/*.mjs"],
+  languageOptions: {
+    globals: Object.fromEntries(["process", "URL", "setTimeout", "fetch", "AbortSignal", "console"].map(name => [name, "readonly"])),
+  },
+}, {
   files: ["**/*.{ts,tsx}"],
   languageOptions: {
     globals: {

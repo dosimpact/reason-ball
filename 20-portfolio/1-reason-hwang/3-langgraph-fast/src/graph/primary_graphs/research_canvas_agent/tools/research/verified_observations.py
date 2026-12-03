@@ -125,7 +125,7 @@ def _cost_pass_through_summary(snapshots):
                 findings.append(f"{title} 전년 동월·전월 비교 자료 없음")
         lead = f"{latest} 공통 관측월 기준으로 " + ", ".join(findings) + "입니다."
     if missing:
-        lead += " 조회하지 못한 계열: " + ", ".join(missing) + "."
+        lead += " 답변 생성 시점에 조회하지 못한 계열: " + ", ".join(missing) + "."
     lead += (
         " 일별 WTI는 월 관측일 평균, 지역 제조업 설문은 0 기준 확산지수입니다. "
         "월별 물가·임금의 전년동월비와 결측 시 표시한 전월비는 기준 기간이 달라 크기를 직접 비교할 수 없습니다."
@@ -147,7 +147,7 @@ def verified_fred_summary(kind, snapshots):
     for series, title in FRED_CHART_SERIES[kind].items():
         rows = snapshots[series].get("rows") or []
         if not rows:
-            findings.append(f"{title}({series}) 관측값을 불러오지 못했습니다.")
+            findings.append(f"답변 생성 시점에 {title}({series}) 관측값을 불러오지 못했습니다.")
             continue
         latest = rows[-1]
         if series == "FEDFUNDS":

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { indexCanvasProgram } from "../model/canvas-program";
 import type { Block } from "../model/research-canvas";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
@@ -35,9 +35,9 @@ export const Editable: Story = {
     const title = block.getByRole("button", { name: new RegExp(`^${first.title}$`) });
 
     const toolbar = block.getByRole("group", { name: `${first.title} 블록 도구` });
-    await expect(article).toHaveStyle({ borderTopWidth: "0px" });
-    await expect(toolbar.getBoundingClientRect().left).toBeLessThan(article.getBoundingClientRect().left);
-    await expect(move.getBoundingClientRect().left).toBeLessThan(article.getBoundingClientRect().left);
+    await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid" });
+    await expect(toolbar.getBoundingClientRect().left).toBeGreaterThanOrEqual(article.getBoundingClientRect().left);
+    await expect(move.getBoundingClientRect().right).toBeLessThan(article.getBoundingClientRect().right);
     await expect(title).toHaveAttribute("aria-pressed", "true");
     await expect(pin).toHaveAttribute("aria-pressed", "false");
     for (const button of [move, pin, remove]) {
@@ -119,5 +119,63 @@ export const CompactAction: Story = {
     await expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(control.getBoundingClientRect().top);
     await userEvent.click(control);
     await expect(actions.getByText("갱신됨")).toBeVisible();
+  },
+};
+
+const naturalHeight = indexCanvasProgram({ ticker: "", blocks: [] }, [
+  "root = Col([short, tall])",
+  'short = Card([Title("요약"), Text("짧은 분석 메모")])',
+  'tall = Card([Title("자세한 분석"), Text("가격 및 거래량"), Text("공시 자료"), Text("메모 마지막 줄")])',
+].join("\n"));
+
+export const NaturalHeight: Story = {
+  args: { snapshot: naturalHeight },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const short = canvas.getByRole("article", { name: /^요약$/ });
+    const tall = canvas.getByRole("article", { name: /^자세한 분석$/ });
+    const lastLine = within(tall).getByText("메모 마지막 줄");
+    await expect(lastLine).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /크기 조절/ })).not.toBeInTheDocument();
+    for (const article of [short, tall]) {
+      const framedCard = article.querySelector(":scope > .research-canvas-block-content > [data-slot=card]");
+      await expect(article).toHaveStyle({ borderTopWidth: "1px", borderBottomWidth: "1px", borderTopStyle: "solid" });
+      await expect(framedCard).toHaveStyle({ borderTopWidth: "0px", borderRadius: "0px", boxShadow: "none" });
+      const toolbar = within(article).getByRole("group", { name: /블록 도구/ });
+      await expect(toolbar.getBoundingClientRect().top).toBeGreaterThan(article.getBoundingClientRect().top);
+      await expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(framedCard!.getBoundingClientRect().top);
+    }
+
+    await waitFor(async () => {
+      const compact = short.getBoundingClientRect();
+      const expanded = tall.getBoundingClientRect();
+      await expect(expanded.height).toBeGreaterThan(compact.height);
+      await expect(Math.abs(expanded.top - compact.bottom)).toBeLessThan(2);
+      await expect(lastLine.getBoundingClientRect().bottom).toBeLessThanOrEqual(expanded.bottom);
+    });
+  },
+};
+
+const nestedQuery = indexCanvasProgram({ ticker: "", blocks: [] }, [
+  'root = Col([panel])',
+  'panel = Card([Title("중첩 조회"), query])',
+  'query = QueryPanel([contents], Action([]))',
+  'contents = Col([Caption("실제 콘텐츠 높이"), plot, table])',
+  'plot = Chart("line", [{date:"2026-01",value:10},{date:"2026-02",value:12}], "date")',
+  'table = Table(["월", "값"], [["2026-01",10],["2026-02",12]])',
+].join("\n"));
+
+export const NestedQueryNaturalHeight: Story = {
+  args: { snapshot: nestedQuery },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "데이터 새로고침" })).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector("svg[role=img]")?.getBoundingClientRect().width ?? 0).toBeGreaterThan(200));
+    for (const item of canvasElement.querySelectorAll<HTMLElement>(".react-grid-item.cssTransforms")) {
+      await expect(getComputedStyle(item).transitionDuration).toBe("0s");
+    }
+    const data = canvas.getByRole("table");
+    await expect(data).toHaveTextContent("2026-02");
+    await expect(data.getBoundingClientRect().width).toBeGreaterThan(200);
   },
 };

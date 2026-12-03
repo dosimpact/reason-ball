@@ -3,7 +3,7 @@ import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import type { CanvasPatch } from "../api/research-canvas";
 import {
   appendCanvasReferences, canvasStatements, extractBlockProgram, indexCanvasProgram,
-  materializeCanvas, rewriteCanvasReferences,
+  materializeCanvas, rewriteCanvasReferences, validateCanvasObjectKeys,
 } from "./canvas-program";
 import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
 
@@ -11,9 +11,11 @@ const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
 const emptyProgram = "root = Col([])";
 
 export function validateCanvasProgram(program: string) {
+  const declarations = canvasStatements(program);
+  validateCanvasObjectKeys(declarations.values());
   const parsed = parser.parse(program);
   if (!parsed.root || parsed.meta.incomplete || parsed.meta.unresolved.length || parsed.meta.errors.length
-      || parsed.mutationStatements.length || parsed.meta.statementCount !== canvasStatements(program).size) {
+      || parsed.mutationStatements.length || parsed.meta.statementCount !== declarations.size) {
     throw new Error("OpenUI 화면 형식 검증에 실패했습니다.");
   }
   return parsed;

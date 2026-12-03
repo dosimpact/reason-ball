@@ -36,6 +36,12 @@ describe("Research Canvas program and layout", () => {
 
     const promoted = moveCanvasBlock(moved, destination.id, analysis.id, "before");
     expect(promoted.blocks.map(block => block.id)).toEqual([destination.id, chart.id, analysis.id, note.id]);
+    expect(promoted.blocks.filter(block => !block.parentId).map(block => block.layout)).toEqual([
+      { x: 0, y: 0, w: 24, h: 4 }, { x: 0, y: 4, w: 24, h: 4 },
+    ]);
+    expect(promoted.blocks.find(block => block.id === chart.id)?.layout).toEqual(
+      moved.blocks.find(block => block.id === chart.id)?.layout,
+    );
     expect(moveCanvasBlock(promoted, destination.id, chart.id, "inside")).toBe(promoted);
     expect(removeCanvasBlock(promoted, destination.id).blocks.map(block => block.id)).toEqual([analysis.id, note.id]);
   });

@@ -540,6 +540,55 @@ async def test_visual_chart_retries_when_query_reference_is_unreachable():
 
 
 @pytest.mark.asyncio
+async def test_visual_chart_passes_invalid_object_key_feedback_to_repair():
+    broken = 'root = Col([content])\ncontent = Chart("bar",[{EPS:"3달러",주가:3*20}],"EPS",["주가"])'
+    repaired = broken.replace("주가:", '"주가":')
+    feedback = 'Invalid OpenUI object key. Quote object keys that contain non-ASCII characters, e.g. {"주가": 60}.'
+    model = ResearchCanvasModel({}, [broken, repaired])
+    checked = []
+
+    async def validate(program):
+        checked.append(program)
+        return [feedback] if program == broken else []
+
+    lines = await _visual_program(
+        "panel", PanelPlan(title="가상 적정 주가", type="visual"), "EPS별 적정 주가를 보여줘",
+        None, "", [], {}, model=model, check=validate,
+    )
+    assert checked == [broken, repaired]
+    assert model.edits[1]["parserErrors"] == [feedback]
+    assert model.edits[1]["invalidProgram"] == broken
+    assert lines == [
+        "panel_content = Col([panel_nested_content])",
+        'panel_nested_content = Chart("bar",[{EPS:"3달러","주가":3*20}],"EPS",["주가"])',
+    ]
+
+
+@pytest.mark.asyncio
+async def test_scenario_panel_title_describes_the_actual_sensitivity_table():
+    proposed_title = "가상 민감도 표: EPS 3~7달러와 PER 10~30배"
+    title = "가상 적정 주가 민감도 · 기준 EPS ±20%"
+    model = ResearchCanvasModel({"panels": [{
+        "type": "earnings_scenario", "title": proposed_title,
+        "scenario_view": "sensitivity", "baseline_eps": 5, "baseline_multiple": 20,
+        "scenario_multiples": [10, 15, 20, 25, 30], "sensitivity_pct": 20, "scenario_currency": "USD",
+    }]})
+    events = await custom(
+        build_research_canvas_agent(model=model, validator=valid),
+        question="가상의 EPS와 목표 PER을 바꿔 적정 주가 민감도를 비교해줘.",
+    )
+    patch, = [event for event in events if event["type"] == "patch"]
+    program = patch["program"]
+    block, = patch["blocks"]
+    assert block["title"] == title
+    assert f'{block["statement"]} = Card([Title("{title}")' in program
+    assert '"-20%"' in program and '"+20%"' in program
+    assert '["EPS 가정", "10배", "15배", "20배", "25배", "30배"]' in program
+    assert "* 0.8 * 20.0" in program and "* 1.2 * 20.0" in program
+    assert proposed_title not in json.dumps(events, ensure_ascii=False)
+
+
+@pytest.mark.asyncio
 async def test_selected_current_query_and_linked_literals_do_not_share_sibling_evidence():
     model = ResearchCanvasModel({})
     graph = build_research_canvas_agent(model=model, validator=valid)
@@ -784,6 +833,96 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
 
 
 @pytest.mark.asyncio
+async def test_global_liquidity_synthesis_uses_observation_panels_as_well_as_live_reads():
+    series = ["WALCL", "ECBASSETSW", "JPNASSETS"]
+    base = {"date": "2025-01", **dict.fromkeys(series, 100)}
+    latest = {"date": "2025-12", "WALCL": 97.765, "ECBASSETSW": 93.082, "JPNASSETS": 83.886}
+    horizon = {"기간": "13주", "시작일": "2025-09-03", "종료일": "2025-12-03", "TGA 기여": 35.872}
+    fred_sources = [
+        {"id": code, "url": f"https://fred.stlouisfed.org/series/{code}"}
+        for code in series
+    ]
+    model = ResearchCanvasModel({
+        "synthesize_evidence": True,
+        "panels": [
+            {"type": "fred", "title": "미국 M2", "series": "M2SL"},
+            {"type": "observation", "title": "연준 순유동성 누적 기여", "observation_id": "us",
+             "dataset": "horizons", "category": "기간", "value_fields": ["TGA 기여"]},
+            {"type": "observation", "title": "중앙은행 자산의 월별 기준화 비교", "observation_id": "central_banks",
+             "category": "date", "value_fields": series, "plot": "line"},
+            {"type": "comparison", "title": "단기자금 금리", "observation_ids": ["SOFR", "IORB"],
+             "category": "date", "value_fields": ["value"], "plot": "line"},
+        ],
+    })
+
+    async def investigate(*_args):
+        return SimpleNamespace(brief="", observations={
+            "us": {
+                "tool": "calculate_usd_net_liquidity", "args": {},
+                "payload": {"status": "ready", "unit": "Billions of USD", "asOf": "2025-12-03",
+                            "horizons": [horizon], "sources": fred_sources[:1]},
+            },
+            "central_banks": {
+                "tool": "compare_monthly_series",
+                "args": {"series_ids": series, "months": 12, "aggregation": "last", "transform": "index_100"},
+                "payload": {
+                    "status": "ready", "asOf": "2025-12", "unit": "기준월=100",
+                    "fieldUnits": dict.fromkeys(series, "기준월=100"), "sources": fred_sources,
+                    "scopeNote": "첫 공통 월을 100으로 환산",
+                    "rows": [base, *[{"date": f"2025-{month:02d}", **dict.fromkeys(series, 99)}
+                                    for month in range(2, 12)], latest],
+                },
+            },
+            **{
+                code: {
+                    "tool": "read_fred_series", "args": {"series": code},
+                    "payload": {"status": "ready", "title": code, "unit": "Percent", "asOf": "2025-12-01",
+                                "rows": [{"date": "2025-12-01", "value": value}],
+                                "sources": [{"id": code, "url": f"https://fred.stlouisfed.org/series/{code}"}]},
+                }
+                for code, value in [("SOFR", 4.22), ("IORB", 4.15)]
+            },
+        })
+
+    async def reader(query):
+        assert query.series == "M2SL"
+        return {"source": "FRED", "sourceUrl": "https://fred.stlouisfed.org/series/M2SL",
+                "unit": "Billions of USD", "rows": [{"date": "2025-12-01", "value": 22000}]}
+
+    async def synthesize(messages):
+        payload = json.loads(messages[-1].content)
+        panels = {panel["title"]: panel for panel in payload["panels"]}
+        if "중앙은행 자산의 월별 기준화 비교" not in panels:
+            return AIMessage(content="유럽과 일본은 관측값이 없습니다.")
+        monthly = panels["중앙은행 자산의 월별 기준화 비교"]["observationSample"]
+        assert monthly["asOf"] == "2025-12"
+        assert monthly["observationCount"] == 12 and len(monthly["lastRows"]) == 8
+        assert monthly["firstRow"] == base and monthly["lastRows"][-1] == latest
+        assert monthly["fieldUnits"] == dict.fromkeys(series, "기준월=100")
+        assert monthly["sources"] == fred_sources
+        assert monthly["scopeNote"] == "첫 공통 월을 100으로 환산"
+        us = panels["연준 순유동성 누적 기여"]["observationSample"]
+        assert us["dataset"] == "horizons" and us["lastRows"] == [horizon]
+        assert us["asOf"] == "2025-12-03" and us["unit"] == "Billions of USD"
+        assert panels["미국 M2"]["observationSample"]["recentRows"][-1]["value"] == 22000
+        rates = panels["단기자금 금리"]["observationVariants"]
+        assert [(rate["sources"][0]["id"], rate["lastRows"][0]["value"]) for rate in rates] == [
+            ("SOFR", 4.22), ("IORB", 4.15),
+        ]
+        return AIMessage(content="2025-12 유로시스템 93.082와 일본은행 83.886 (기준월=100).")
+
+    model.ainvoke = synthesize
+    events = await custom(
+        build_research_canvas_agent(model=model, researcher=investigate, reader=reader, validator=valid),
+        question="글로벌 유동성 대시보드 만들어줘",
+    )
+    synthesis, = [event["program"] for event in events if event["type"] == "patch"
+                  and 'researchSummary = Card([Title("근거 및 해석")' in event["program"]]
+    assert "유로시스템 93.082와 일본은행 83.886" in synthesis
+    assert "관측값이 없습니다" not in synthesis
+
+
+@pytest.mark.asyncio
 async def test_quarterly_revenue_uses_the_same_sec_facts_in_three_cards():
     async def reader(query):
         assert query.ticker == "AAPL"
@@ -861,7 +1000,7 @@ async def test_quarterly_metric_canvas_displays_only_verified_values_and_gaps(qu
 
     events = await custom(build_research_canvas_agent(reader=reader, validator=valid), question=question)
     (program,) = [event["program"] for event in events if event["type"] == "patch"]
-    assert "Table(" in program and expected in program and "987" not in program
+    assert "Table(" in program and expected in program and ",987," not in program
     assert '"2026-09-30","미확보","—", "—"' in program
     assert '"2026-06-30"' in program and '"2026-07-30"' in program and "/320193/april" in program
     if metric == "dilutedEps":

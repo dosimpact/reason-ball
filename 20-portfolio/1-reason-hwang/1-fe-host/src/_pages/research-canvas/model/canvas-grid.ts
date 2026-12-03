@@ -1,88 +1,75 @@
 import type { Block } from "./research-canvas";
 
-export const CANVAS_GRID_COLUMNS = 24;
-export const CANVAS_GRID_ROW_HEIGHT = 28;
-export const CANVAS_GRID_GAP = 12;
+export type CanvasGridColumns = 1 | 2;
 
-const minSize = 4;
-const maxHeight = 40;
-const maxRow = 10_000;
+const persistedColumns = 24;
+const slotHeight = 4;
 
 type Layout = Block["layout"];
 type GridBlock = Pick<Block, "id" | "parentId" | "layout" | "pinned">;
-type GridAdjustment = { type: "move" | "resize"; columns: number; rows: number };
 
-function overlaps(first: Layout, second: Layout): boolean {
-  return first.x < second.x + second.w && first.x + first.w > second.x
-    && first.y < second.y + second.h && first.y + first.h > second.y;
+export function canvasGridColumns(state: Readonly<Record<string, unknown>> | undefined): CanvasGridColumns {
+  return state?.$researchCanvasColumns === 2 ? 2 : 1;
 }
 
-function placeBelow(layout: Layout, placed: readonly Layout[]): Layout {
-  let position = layout;
-  let collision = placed.find(previous => overlaps(position, previous));
-  while (collision) {
-    position = { ...layout, y: collision.y + collision.h };
-    collision = placed.find(previous => overlaps(position, previous));
+function orderBlocks(blocks: readonly GridBlock[]): GridBlock[] {
+  return [...blocks].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+}
+
+export function orderedCanvasGridIds(blocks: readonly GridBlock[]): string[] {
+  return orderBlocks(blocks).map(block => block.id);
+}
+
+function packSiblings(siblings: readonly GridBlock[], columns: CanvasGridColumns, layouts: Map<string, Layout>) {
+  const width = persistedColumns / columns;
+  siblings.forEach(({ id }, index) => {
+    layouts.set(id, {
+      x: (index % columns) * width,
+      y: Math.floor(index / columns) * slotHeight,
+      w: width,
+      h: slotHeight,
+    });
+  });
+}
+
+export function packCanvasGrid(blocks: readonly GridBlock[], columns: CanvasGridColumns): Map<string, Layout> {
+  const groups = new Map<GridBlock["parentId"], GridBlock[]>();
+  for (const block of blocks) {
+    const group = groups.get(block.parentId) ?? [];
+    group.push(block);
+    groups.set(block.parentId, group);
   }
-  return position;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-/** Restore each boundary's sibling grid while preserving valid saved positions. */
-export function gridLayouts(blocks: readonly GridBlock[]): Map<string, Layout> {
   const layouts = new Map<string, Layout>();
-  const siblings = new Map<string | undefined, Layout[]>();
-  const ordered = [...blocks].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.layout.y - b.layout.y);
-  for (const block of ordered) {
-    const placed = siblings.get(block.parentId) ?? [];
-    const preferred = placeBelow(block.layout, placed);
-    // Old overlaps at the end of the grid can use open space above.
-    const layout = preferred.y <= maxRow ? preferred : placeBelow({ ...block.layout, y: 0 }, placed);
-    placed.push(layout);
-    siblings.set(block.parentId, placed);
-    layouts.set(block.id, layout);
-  }
+  for (const group of groups.values()) packSiblings(orderBlocks(group), columns, layouts);
   return layouts;
 }
 
-export function adjustCanvasGrid(
+export function reorderCanvasGrid(
   blocks: readonly GridBlock[],
   id: string,
-  { type, columns, rows }: GridAdjustment,
+  targetIndex: number,
+  columns: CanvasGridColumns,
 ): Map<string, Layout> | undefined {
   const target = blocks.find(block => block.id === id);
-  if (!target || target.pinned || !Number.isFinite(columns) || !Number.isFinite(rows)) return;
+  if (!target || target.pinned || !Number.isInteger(targetIndex)) return;
+  const siblings = orderBlocks(blocks.filter(block => block.parentId === target.parentId));
+  const originalIndex = siblings.findIndex(block => block.id === id);
+  const movable = siblings.filter(block => !block.pinned);
+  const original = movable.findIndex(block => block.id === id);
+  const position = Math.max(0, Math.min(targetIndex, siblings.length - 1));
+  const preceding = siblings.slice(0, position).filter(block => !block.pinned).length;
+  // A drop on a pinned slot continues in the drag direction to a movable slot.
+  const next = Math.max(0, Math.min(
+    movable.length - 1,
+    preceding - Number(siblings[position].pinned && position < originalIndex),
+  ));
+  if (next === original) return;
 
-  const layouts = gridLayouts(blocks);
-  const original = layouts.get(id)!;
-  const dx = Math.round(columns);
-  const dy = Math.round(rows);
-  const proposed: Layout = type === "move" ? {
-    ...original,
-    x: clamp(original.x + dx, 0, CANVAS_GRID_COLUMNS - original.w),
-    y: clamp(original.y + dy, 0, maxRow),
-  } : {
-    ...original,
-    w: clamp(original.w + dx, minSize, CANVAS_GRID_COLUMNS - original.x),
-    h: clamp(original.h + dy, minSize, maxHeight),
-  };
-  if (proposed.x === original.x && proposed.y === original.y && proposed.w === original.w && proposed.h === original.h) return;
-
-  const siblings = blocks.filter(block => block.id !== id && block.parentId === target.parentId);
-  const pinned = siblings.filter(block => block.pinned).map(block => layouts.get(block.id)!);
-  if (pinned.some(layout => overlaps(layout, proposed))) return;
-
-  const placed = [...pinned, proposed];
-  const movable = siblings.filter(block => !block.pinned).sort((a, b) => layouts.get(a.id)!.y - layouts.get(b.id)!.y);
-  layouts.set(id, proposed);
-  for (const block of movable) {
-    const layout = placeBelow(layouts.get(block.id)!, placed);
-    if (layout.y > maxRow) return;
-    layouts.set(block.id, layout);
-    placed.push(layout);
-  }
+  movable.splice(original, 1);
+  movable.splice(next, 0, target);
+  let movableIndex = 0;
+  const reordered = siblings.map(block => block.pinned ? block : movable[movableIndex++]);
+  const layouts = packCanvasGrid(blocks, columns);
+  packSiblings(reordered, columns, layouts);
   return layouts;
 }

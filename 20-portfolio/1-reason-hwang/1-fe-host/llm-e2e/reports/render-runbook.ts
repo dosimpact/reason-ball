@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { researchCanvasStarterGroups } from "../../src/_pages/research-canvas/model/starter-groups";
 import { cases, commonCriteria } from "../test-assets/cases";
-import { reviewCases, type Assessment, type Outcome, type Review } from "./review";
+import { escapeHtml as escape, isRunId, readIntegrationSummary, renderIntegrationHtml, reviewCases, type Assessment, type Outcome, type Review } from "./review";
 
 const reports = fileURLToPath(new URL("./", import.meta.url));
 const runbook = fileURLToPath(new URL("../../../docs/human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html", import.meta.url));
@@ -18,10 +18,8 @@ const descriptions: Record<string, string> = {
   "03": "전체 회귀 수정과 후속 재검증",
   "04": "3회차 실패 문항 재검증",
   "05": "Grafana 방식 그리드 · 생성·실조회·패널 조작 회귀",
+  "06": "1·2열 그리드 템플릿과 자동 압축 · 전체 회귀",
 };
-function escape(text: string) {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
 
 function badge(status: Outcome) {
   if (!Object.hasOwn(glyphs, status)) throw new Error(`Invalid verdict: ${status}`);
@@ -36,6 +34,7 @@ function rubric(criteria: readonly string[], statuses?: readonly Outcome[]) {
 }
 
 function readEvidence(runId: string) {
+  if (!isRunId(runId)) throw new Error("Invalid review run ID.");
   const folder = path.join(reports, "runs", runId, "cases");
   const evidence = new Map<string, Evidence>();
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -90,7 +89,7 @@ ${groupCases.map(render).join("\n")}
   }).join("\n");
 }
 
-function renderGridE2E(round: Review) {
+function renderLegacyGridE2E(round: Review) {
   if (round.runId !== "2026-12-03-round05-grafana") return "";
   const base = "../../../../1-fe-host/llm-e2e/reports/runs/2026-12-03-grid-acceptance";
   const original = JSON.parse(readFileSync(path.join(reports, "runs", "2026-12-03-grid-acceptance", "e2e-full.json"), "utf8"));
@@ -123,6 +122,10 @@ function renderRound(number: string, round: Review, latest: boolean) {
     if (previous) return previous[0].replace('<span id="llm-regression-latest-evidence"></span>', "");
   }
   const evidence = readEvidence(round.runId);
+  const integration = readIntegrationSummary(path.join(reports, "runs"), round.integrationRunId);
+  const integrationHtml = integration
+    ? renderIntegrationHtml(integration, `../../../../1-fe-host/llm-e2e/reports/runs/${round.integrationRunId}`, `${id}-integration-title`)
+    : renderLegacyGridE2E(round);
   const scenarios = reviewCases(round);
   const counts = new Map<Outcome, number>();
   const groups = renderGroups(scenarios, scenario => {
@@ -144,7 +147,7 @@ ${latest ? '<span id="llm-regression-latest-evidence"></span>' : ""}
 <p class="llm-round-totals">${totals}</p>
 <details class="source-reference llm-round-notes"><summary>실행 환경과 주요 결과</summary>
 <div class="llm-case-body"><p>${escape(round.environment)}</p><ul>${findings}</ul></div></details>
-${renderGridE2E(round)}
+${integrationHtml}
 ${groups}
 </article>`;
 }

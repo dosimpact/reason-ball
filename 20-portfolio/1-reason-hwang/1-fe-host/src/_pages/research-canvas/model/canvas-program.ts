@@ -1,5 +1,6 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
 import { MAX_RESEARCH_CANVAS_BLOCKS, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
+import { canvasGridColumns, packCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
 export type CanvasDropPosition = "before" | "after" | "inside";
@@ -136,8 +137,24 @@ function locations(statements: Map<string, string>) {
   return result;
 }
 
+export function validateCanvasObjectKeys(expressions: Iterable<string>): void {
+  for (const expression of expressions) {
+    if (!expression.includes("{")) continue;
+    // The SDK recovers an unreadable key as "?". Rename explicit "?" string
+    // tokens in this validation-only parse so valid literal keys remain allowed.
+    const tokens = tokenize(expression).map(token => token.v === "?" ? { ...token, v: "quotedQuestionMark" } : token);
+    walkAST(parseExpression(tokens), node => {
+      if (node.k === "Obj" && node.entries.some(([key]) => key === "?")) {
+        throw new Error('Invalid OpenUI object key. Quote object keys that contain non-ASCII characters, e.g. {"주가": 60}.');
+      }
+    });
+  }
+}
+
 export function validateCanvasBlockStructure(program: string): void {
-  locations(canvasStatements(program));
+  const declarations = canvasStatements(program);
+  validateCanvasObjectKeys(declarations.values());
+  locations(declarations);
 }
 
 function programForDeclaration(statements: Map<string, string>, declaration: string): string {
@@ -390,29 +407,23 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
   }
   statements.set(destination, replaceSlot(value, slot.index, items));
   const next = indexCanvasProgram(current, serialize(statements));
-  const root = next.blocks.filter(block => !block.parentId);
-  if (!root.every(isLegacyCanvasBlock)) return next;
-  let x = 0;
-  let y = 0;
-  const positions = new Map(root.filter(block => block.pinned).map(block => [block.id, block.layout]));
-  for (const block of root) {
-    if (block.pinned) continue;
-    const { w, h } = block.layout;
-    let collision: Block["layout"] | undefined;
-    do {
-      if (x + w > 24) {
-        y++;
-        x = 0;
-      }
-      collision = [...positions.values()].find(layout => (
-        layout.x < x + w && layout.x + layout.w > x && layout.y < y + h && layout.y + layout.h > y
-      ));
-      if (collision) x = collision.x + collision.w;
-    } while (collision);
-    positions.set(block.id, { x, y, w, h });
-    x += w;
+  const previousGrid = canvasGridBlocks(current);
+  const nextGrid = canvasGridBlocks(next);
+  const originalScope = new Map(previousGrid.map(block => [block.id, block.parentId]));
+  const sourceScope = originalScope.get(id);
+  const destinationScope = nextGrid.find(block => block.id === id)?.parentId;
+  const affectedScopes = new Set([destinationScope]);
+  for (const block of nextGrid) {
+    if (originalScope.get(block.id) === sourceScope) affectedScopes.add(block.parentId);
   }
-  return { ...next, blocks: next.blocks.map(block => ({ ...block, layout: positions.get(block.id) ?? block.layout })) };
+  const modified = nextGrid.filter(block => affectedScopes.has(block.parentId));
+  const positions = packCanvasGrid(modified.map((block, index) => ({
+    ...block, layout: { ...block.layout, x: 0, y: index * 4 },
+  })), canvasGridColumns(next.state));
+  return { ...next, blocks: next.blocks.map(block => {
+    const layout = positions.get(block.id);
+    return layout ? { ...block, layout } : block;
+  }) };
 }
 
 export function moveCanvasBlockOneStep(snapshot: Snapshot, id: string, direction: "up" | "down"): Snapshot {

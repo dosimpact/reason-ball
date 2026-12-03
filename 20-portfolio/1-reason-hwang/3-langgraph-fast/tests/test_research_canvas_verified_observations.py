@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from domains.research_canvas.data import ResearchCanvasDataError
 from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
 from graph.primary_graphs.research_canvas_agent.tools.research import (
     verified_observations,
@@ -145,8 +146,15 @@ async def test_fred_us_policy_rate_uses_observed_monthly_effective_rate():
 
 
 @pytest.mark.asyncio
-async def test_inflation_expectations_have_separate_rates_and_probability_series():
+@pytest.mark.parametrize("first_probability_error", [None, 503])
+async def test_inflation_expectations_have_separate_rates_and_probability_series(first_probability_error):
+    reads = []
+
     async def read(query):
+        if query.series == "STLPPM" and first_probability_error and query.series not in reads:
+            reads.append(query.series)
+            raise ResearchCanvasDataError("일시적인 조회 실패", first_probability_error)
+        reads.append(query.series)
         values = [0.991, 0.99999999] if query.series == "STLPPM" else [2.1, 2.2]
         return {
             "series": query.series, "source": "FRED",
@@ -165,6 +173,34 @@ async def test_inflation_expectations_have_separate_rates_and_probability_series
     assert "2025-05-01 2.20%" in answer
     assert "2025-05-01 0.99999999 (0–1)" in answer
     assert "향후 12개월" in answer
+    assert reads.count("T10YIE") == 1
+    assert reads.count("STLPPM") == (2 if first_probability_error else 1)
+    assert "불러오지 못" not in answer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("status", "attempts"), [(404, 1), (503, 2)])
+async def test_inflation_expectations_describe_failed_probability_read_as_turn_time(status, attempts):
+    probability_attempts = 0
+
+    async def read(query):
+        nonlocal probability_attempts
+        if query.series == "STLPPM":
+            probability_attempts += 1
+            raise ResearchCanvasDataError("확률 계열 조회 실패", status)
+        return {"rows": [{"date": "2025-05-01", "value": 2.2}]}
+
+    graph = build_research_canvas_agent(reader=read, validator=valid)
+    question = "시장이 보는 기대인플레이션과 앞으로 PCE 상승률이 2.5%를 넘을 확률은 최근 어떻게 움직였어?"
+    events = [event async for event in graph.astream({"question": question}, stream_mode="custom")]
+    assert probability_attempts == attempts
+    answer = next(event["message"] for event in events if event["type"] == "answer")
+    assert "2025-05-01 2.20%" in answer
+    assert "답변 생성 시점에 향후 12개월 PCE 상승률 2.5% 초과 확률(STLPPM) 관측값을 불러오지 못했습니다." in answer
+    assert "답변 생성 시점에는 자료를 불러오지 못했어요. 해당 패널에서 다시 조회할 수 있어요." in answer
+    assert "현재 자료를 불러오지 못했어요" not in answer
+    assert any('Query("research_canvas_fred"' in event["program"] and "STLPPM" in event["program"]
+               for event in events if event["type"] == "patch")
 
 
 @pytest.mark.asyncio

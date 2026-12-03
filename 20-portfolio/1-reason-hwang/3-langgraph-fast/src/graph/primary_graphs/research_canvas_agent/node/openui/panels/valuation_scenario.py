@@ -3,6 +3,16 @@
 from ..program import literal
 
 
+def scenario_title(panel):
+    if panel.scenario_view == "sensitivity" and panel.scenario_multiples:
+        return f"가상 적정 주가 민감도 · 기준 EPS ±{panel.sensitivity_pct:g}%"
+    if panel.scenario_view == "waterfall":
+        return "가상 적정 주가 변화 · EPS와 목표 PER 기여"
+    if panel.scenario_view == "scenarios":
+        return "가상 적정 주가 · 보수와 낙관 시나리오"
+    return "가상 적정 주가 계산기 · EPS × 목표 PER"
+
+
 def scenario_view(name, panel):
     eps, multiple = f"${name}_eps", f"${name}_multiple"
     next_eps, next_multiple = f"${name}_nextEps", f"${name}_nextMultiple"

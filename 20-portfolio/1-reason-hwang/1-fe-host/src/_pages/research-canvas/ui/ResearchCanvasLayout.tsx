@@ -1,37 +1,62 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import ReactGridLayout, { noCompactor, useContainerWidth, type Layout, type LayoutItem } from "react-grid-layout";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import ReactGridLayout, { verticalCompactor, useContainerWidth, type LayoutItem } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
-import { adjustCanvasGrid, CANVAS_GRID_COLUMNS, CANVAS_GRID_GAP, CANVAS_GRID_ROW_HEIGHT } from "../model/canvas-grid";
+import { orderedCanvasGridIds, reorderCanvasGrid, type CanvasGridColumns } from "../model/canvas-grid";
 import type { Block } from "../model/research-canvas";
 
 export type CanvasLayouts = Map<string, Block["layout"]>;
-
-// Keep the pointer's proposed coordinates so the canvas model can resolve the collision.
-const previewCompactor = { ...noCompactor, allowOverlap: true };
 
 type Props = {
   ids: string[];
   children: ReactNode[];
   blocks: Block[];
   layouts: CanvasLayouts;
+  columns: CanvasGridColumns;
   disabled: boolean;
   onLayouts?: (layouts: CanvasLayouts) => void;
 };
 
-/** The grid stays inside the one Renderer, including nested panels and shared Queries. */
-export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled, onLayouts }: Props) {
+function NaturalPanel({ id, onHeight, children }: { id: string; onHeight: (id: string, height: number) => void; children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    function measure() {
+      if (document.fullscreenElement && element!.contains(document.fullscreenElement)) return;
+      onHeight(id, Math.max(1, Math.ceil(element!.getBoundingClientRect().height)));
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    document.addEventListener("fullscreenchange", measure);
+    measure();
+    return () => { observer.disconnect(); document.removeEventListener("fullscreenchange", measure); };
+  }, [id, onHeight]);
+  return <div ref={content} className="research-canvas-natural-panel">{children}</div>;
+}
+
+/** RGL handles drag previews; saved slots express order, while heights follow content. */
+export function ResearchCanvasLayout({ ids, children, blocks, layouts, columns, disabled, onLayouts }: Props) {
   const { width, containerRef, mounted } = useContainerWidth();
-  const narrow = width < 360;
+  const effectiveColumns = width < 600 || ids.length < 2 ? 1 : columns;
   const active = useRef(false);
   const [gesture, setGesture] = useState(0);
+  const [heights, setHeights] = useState<Record<string, number>>({});
   const owner = blocks.find(block => block.id === ids[0])?.parentId ?? "root";
-  const layout = ids.map(id => {
-    const block = blocks.find(block => block.id === id)!;
-    return { i: id, ...layouts.get(id)!, static: block.pinned, minW: 4, minH: 4, maxH: 40 };
+  const siblings = blocks.filter(block => ids.includes(block.id)).map(block => ({ ...block, layout: layouts.get(block.id)! }));
+  const ordered = orderedCanvasGridIds(siblings);
+  const bottoms = [0, 0];
+  const layout = ordered.map((id, index) => {
+    const x = index % effectiveColumns;
+    const y = bottoms[x];
+    const h = heights[id] ?? 1;
+    bottoms[x] += h;
+    return { i: id, x, y, w: 1, h, static: !!blocks.find(block => block.id === id)?.pinned, isResizable: false };
   });
+  const reportHeight = useCallback((id: string, height: number) => {
+    setHeights(previous => previous[id] === height ? previous : { ...previous, [id]: height });
+  }, []);
 
   useEffect(() => {
     function cancel(event: KeyboardEvent) {
@@ -43,40 +68,31 @@ export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled,
     return () => document.removeEventListener("keydown", cancel, true);
   }, []);
 
-  function finish(type: "move" | "resize", value: Layout, item: LayoutItem | null) {
+  function finish(item: LayoutItem | null) {
     if (!active.current) return;
     active.current = false;
-    if (!item) return;
-    const before = layouts.get(item.i);
-    if (!before) return;
-    const siblings = blocks.filter(block => ids.includes(block.id))
-      .map(block => ({ ...block, layout: layouts.get(block.id)! }));
-    const changed = !disabled && adjustCanvasGrid(siblings, item.i, {
-      type,
-      columns: type === "move" ? item.x - before.x : item.w - before.w,
-      rows: type === "move" ? item.y - before.y : item.h - before.h,
-    });
-    if (changed && onLayouts) {
-      onLayouts(new Map([...layouts, ...changed]));
-    } else if (value.some(({ i, x, y, w, h }) => {
-      const original = layouts.get(i);
-      return original && (original.x !== x || original.y !== y || original.w !== w || original.h !== h);
-    })) {
-      setGesture(previous => previous + 1);
-    }
+    if (!item || disabled) return;
+    const candidates = layout.filter(candidate => candidate.i !== item.i);
+    const sameColumn = candidates.filter(candidate => candidate.x === item.x);
+    const targets = sameColumn.length ? sameColumn : candidates;
+    const nearest = [...targets].sort((a, b) => Math.abs(a.y - item.y) - Math.abs(b.y - item.y))[0];
+    const targetIndex = nearest ? ordered.indexOf(nearest.i) : 0;
+    const changed = reorderCanvasGrid(siblings, item.i, targetIndex, columns);
+    if (changed && onLayouts) onLayouts(new Map([...layouts, ...changed]));
+    // Reset RGL's transient position even if a pinned slot prevented the reorder.
+    setGesture(previous => previous + 1);
   }
 
-  return <div ref={containerRef} className="research-canvas-layout" data-grid-owner={owner}>
-    {mounted && (narrow ? <div className="research-canvas-grid-stack">{children}</div> : <ReactGridLayout
-      key={gesture} width={width} layout={layout} compactor={previewCompactor}
-      gridConfig={{ cols: CANVAS_GRID_COLUMNS, rowHeight: CANVAS_GRID_ROW_HEIGHT,
-        margin: [CANVAS_GRID_GAP, CANVAS_GRID_GAP], containerPadding: [0, 0] }}
+  return <div ref={containerRef} className="research-canvas-layout" data-grid-owner={owner} data-grid-columns={effectiveColumns}>
+    {mounted && <ReactGridLayout key={gesture} width={width} layout={layout} compactor={verticalCompactor}
+      gridConfig={{ cols: effectiveColumns, rowHeight: 1, margin: [0, 0], containerPadding: [0, 0] }}
       dragConfig={{ enabled: !disabled, handle: `.research-canvas-drag[data-grid-parent="${owner}"]` }}
-      resizeConfig={{ enabled: !disabled, handles: ["se"] }}
-      onDragStart={() => { active.current = true; }} onResizeStart={() => { active.current = true; }}
-      onDragStop={(value, _old, item) => finish("move", value, item)}
-      onResizeStop={(value, _old, item) => finish("resize", value, item)}>
-      {ids.map((id, index) => <div key={id} className="research-canvas-grid-panel">{children[index]}</div>)}
-    </ReactGridLayout>)}
+      resizeConfig={{ enabled: false, handles: [] }}
+      onDragStart={() => { active.current = true; }}
+      onDragStop={(_value, _old, item) => finish(item)}>
+      {ordered.map(id => <div key={id} className="research-canvas-grid-panel">
+        <NaturalPanel id={id} onHeight={reportHeight}>{children[ids.indexOf(id)]}</NaturalPanel>
+      </div>)}
+    </ReactGridLayout>}
   </div>;
 }

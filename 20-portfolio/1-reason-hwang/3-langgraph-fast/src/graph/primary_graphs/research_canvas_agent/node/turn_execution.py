@@ -101,6 +101,7 @@ from .openui.panels.switchable_observation import switchable_observation
 from .openui.panels.valuation_scenario import (
     eps_coverage,
     implied_eps_view,
+    scenario_title,
     scenario_view,
 )
 from .openui.panels.volume_panel import volume_panel
@@ -524,6 +525,17 @@ async def _data_reader(query: ResearchCanvasQuery) -> dict:
     return await asyncio.to_thread(read_fred, query.series)
 
 
+async def _read_verified_fred(
+    reader: Callable[[ResearchCanvasQuery], Awaitable[dict]], query: FredQuery,
+) -> dict:
+    try:
+        return await reader(query)
+    except ResearchCanvasDataError as error:
+        if error.status not in {429, 502, 503, 504}:
+            raise
+    return await reader(query)
+
+
 def _source_metadata(snapshot: dict) -> dict:
     return {
         key: value
@@ -542,6 +554,8 @@ def _panel_completion(
     program: str,
     query: ResearchCanvasQuery | None,
     snapshot: dict,
+    *,
+    verified_fred: bool = False,
 ) -> str:
     display = tokens(program)
     has_table = bool(re.search(r"\b(?:Table|ResearchCanvasData)\s*\(", display))
@@ -562,6 +576,8 @@ def _panel_completion(
     if query is None:
         return message
     if snapshot.get("error") or snapshot.get("status") == "unavailable":
+        if verified_fred and isinstance(query, FredQuery):
+            return message + " 답변 생성 시점에는 자료를 불러오지 못했어요. 해당 패널에서 다시 조회할 수 있어요."
         return message + " 현재 자료를 불러오지 못했어요. 해당 패널에서 다시 조회할 수 있어요."
     if isinstance(query, PriceQuery) and snapshot.get("bars"):
         unit = "주봉" if query.interval == "1wk" else "일봉"
@@ -600,6 +616,38 @@ def _synthesis_evidence(snapshot: dict) -> dict:
         "firstObservation": rows[0] if snapshot.get("series") and rows else None,
         "recentRows": rows[-8:] if snapshot.get("series") else rows[:12],
         "annualFinancials": snapshot.get("annualFinancials", [])[-3:],
+    }
+
+
+def _synthesis_observation(observation: dict, dataset: str) -> dict:
+    payload = observation.get("payload", {})
+    rows = payload.get(dataset) or []
+
+    def sample(row: dict) -> dict:
+        return {
+            key: value[:240] if isinstance(value, str) else value
+            for key, value in list(row.items())[:16]
+            if value is None or isinstance(value, (str, int, float, bool))
+        }
+
+    sources = [
+        {key: item[key][:360] for key in ("id", "url") if isinstance(item.get(key), str)}
+        for item in (payload.get("sources") or [])[:16] if isinstance(item, dict)
+    ]
+    return {
+        **_source_metadata(payload),
+        "asOf": payload.get("asOf") or payload.get("periodEnd"),
+        "tool": observation.get("tool"),
+        "dataset": dataset,
+        "status": payload.get("status"),
+        "unit": payload.get("unit"),
+        "frequency": payload.get("frequency"),
+        "fieldUnits": dict(list((payload.get("fieldUnits") or {}).items())[:16]),
+        "sources": sources,
+        "scopeNote": (payload.get("scopeNote") or "")[:800],
+        "observationCount": len(rows),
+        "firstRow": sample(rows[0]) if rows else None,
+        "lastRows": [sample(row) for row in rows[-8:]],
     }
 
 
@@ -661,7 +709,7 @@ def build_turn_execution(
         consulted: list[ResearchCanvasQuery] = []
         patches = []
 
-        async def read(query: ResearchCanvasQuery) -> dict:
+        async def read(query: ResearchCanvasQuery, *, verified_fred: bool = False) -> dict:
             key = (type(query), query.model_dump_json())
             if key not in read_cache:
                 consulted.append(query)
@@ -674,6 +722,8 @@ def build_turn_execution(
                 try:
                     if cached_reader is not None:
                         read_cache[key] = await cached_reader(query)
+                    elif verified_fred and isinstance(query, FredQuery):
+                        read_cache[key] = await read_tool(name, lambda: _read_verified_fred(reader, query))
                     else:
                         read_cache[key] = await read_tool(name, lambda: reader(query))
                 except (ResearchCanvasDataError, PriceProviderError) as error:
@@ -1034,7 +1084,7 @@ def build_turn_execution(
             plan.add_to_canvas = not plan.inline
         elif verified_request in FRED_CHART_SERIES:
             series = FRED_CHART_SERIES[verified_request]
-            snapshots = await asyncio.gather(*(read(FredQuery(series=code)) for code in series))
+            snapshots = await asyncio.gather(*(read(FredQuery(series=code), verified_fred=True) for code in series))
             brief = verified_fred_summary(verified_request, dict(zip(series, snapshots, strict=True)))
             plan = Plan(
                 panels=[
@@ -1173,7 +1223,8 @@ def build_turn_execution(
                 live_ticker if isinstance(live_ticker, str) else None
             )
             async for name, panel, visual_lines in prepare_views():
-                status(f"{panel.title} 준비 중")
+                panel_title = scenario_title(panel) if panel.type == "earnings_scenario" else panel.title
+                status(f"{panel_title} 준비 중")
                 query = panel.query(default_ticker)
                 sec_fiscal = requested_fiscal_view(request.question, panel.fiscal_view) if isinstance(query, SecQuery) else None
                 price_detail = panel.price_detail if isinstance(query, PriceQuery) else None
@@ -1196,7 +1247,6 @@ def build_turn_execution(
                             "observationSample": _synthesis_evidence(snapshot),
                         }
                     )
-                panel_title = panel.title
                 if panel.type == "fred" and isinstance(query, FredQuery):
                     catalog_entry = FRED_CATALOG.get(query.series)
                     if catalog_entry:
@@ -1280,6 +1330,15 @@ def build_turn_execution(
                     lines.extend(switchable_observation(name, observations, panel))
                     content = f"{name}_comparison"
                     metadata["analysisAt"] = datetime.now(UTC).isoformat()
+                    if plan.synthesize_evidence:
+                        evidence.append({
+                            "title": panel.title,
+                            "observationVariants": [
+                                _synthesis_observation(observations[observation_id], panel.dataset)
+                                for observation_id in dict.fromkeys(panel.observation_ids)
+                                if observation_id in observations
+                            ],
+                        })
                 elif panel.type == "volume_profile":
                     observed = observations.get(panel.observation_id, {})
                     if observed.get("tool") != "calculate_volume_profile" and ticker:
@@ -1296,6 +1355,11 @@ def build_turn_execution(
                 elif panel.type == "observation":
                     observed = observations.get(panel.observation_id, {})
                     payload = observed.get("payload", {})
+                    if plan.synthesize_evidence and observed:
+                        evidence.append({
+                            "title": panel.title,
+                            "observationSample": _synthesis_observation(observed, panel.dataset),
+                        })
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
                     if observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
                         lines.extend(index_change_panel(name, payload, panel.dataset))
@@ -1496,7 +1560,10 @@ def build_turn_execution(
                         reachable_statements(parts, name).values()
                     )
                     panel_notes.append(
-                        _panel_completion(panel_title, panel, panel_program, None if sec_fiscal or price_detail else query, snapshot)
+                        _panel_completion(
+                            panel_title, panel, panel_program, None if sec_fiscal or price_detail else query,
+                            snapshot, verified_fred=verified_request in FRED_CHART_SERIES,
+                        )
                     )
             return evidence
 

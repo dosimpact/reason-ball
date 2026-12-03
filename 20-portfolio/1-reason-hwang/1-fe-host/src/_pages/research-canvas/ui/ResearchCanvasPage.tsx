@@ -18,7 +18,7 @@ import {
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
-import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
+import { canNestCanvasBlock, canvasGridBlocks, canvasInitialState, extractBlockProgram, materializeCanvas, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
 import { queryResultMetadata } from "../model/canvas-evidence";
@@ -27,6 +27,7 @@ import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity
 import { retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
+import { canvasGridColumns, packCanvasGrid } from "../model/canvas-grid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
@@ -131,6 +132,7 @@ export function ResearchCanvasPage() {
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const chatLog = useRef<HTMLDivElement>(null);
   const followChat = useRef(true);
+  const chatSize = useRef<{ width: number; height: number } | undefined>(undefined);
   const [activity, setActivity] = useState<{ turnId: string; initialStatus: string; items: CanvasActivity[]; latest?: CanvasActivity }>();
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -265,11 +267,13 @@ export function ResearchCanvasPage() {
   useEffect(() => {
     const log = chatLog.current;
     if (!canvas?.id || view !== "canvas" || !log) return;
+    chatSize.current = { width: log.clientWidth, height: log.clientHeight };
     const observer = new ResizeObserver(() => {
       if (followChat.current) log.scrollTop = log.scrollHeight;
+      chatSize.current = { width: log.clientWidth, height: log.clientHeight };
     });
     observer.observe(log);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); chatSize.current = undefined; };
   }, [canvas?.id, view]);
 
   useEffect(() => {
@@ -487,7 +491,11 @@ export function ResearchCanvasPage() {
       const update = pendingCanvasState.current;
       pendingCanvasState.current = null;
       if (!update || update.document !== canvasRef.current || execution.current || saving.current) return;
-      const { document, state } = update;
+      const { document } = update;
+      const state: Record<string, unknown> = { ...update.state };
+      if (Object.hasOwn(document.state ?? {}, "$researchCanvasColumns")) {
+        state.$researchCanvasColumns = canvasGridColumns(document.state);
+      }
       const materialized = materializeCanvas(snapshotResearchCanvas(document));
       const settings = canvasPeriodSettings(materialized.state);
       const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
@@ -875,6 +883,13 @@ export function ResearchCanvasPage() {
             if (locked || execution.current) return;
             setSelection(previous => selectCanvasBlock(previous, visible.blocks.map(block => block.id), id, mode));
           }}
+          onColumnsChange={columns => edit(current => {
+            const snapshot = materializeCanvas(snapshotResearchCanvas(current));
+            const layouts = packCanvasGrid(canvasGridBlocks(snapshot), columns);
+            return { ...snapshot, state: { ...snapshot.state, $researchCanvasColumns: columns },
+              blocks: snapshot.blocks.map(block => ({ ...block, layout: layouts.get(block.id)! })),
+            };
+          })}
           onPatch={patch} onLayouts={layouts => edit(current => ({ ...snapshotResearchCanvas(current),
             blocks: current.blocks.map(block => ({ ...block, layout: layouts.get(block.id) ?? block.layout })),
           }))} onRemove={id => {
@@ -904,8 +919,12 @@ export function ResearchCanvasPage() {
           <a className="research-canvas-mobile-jump" href="#research-canvas-workspace-pane">캔버스로 이동</a>
         </header>
         <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}
-          onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
-            followChat.current = scrollHeight - scrollTop - clientHeight <= 1;
+          onScroll={({ currentTarget: log }) => {
+            const previous = chatSize.current;
+            const resized = previous && (previous.width !== log.clientWidth || previous.height !== log.clientHeight);
+            // Layout can clamp scrollTop before ResizeObserver delivers its new size.
+            if (resized && followChat.current) log.scrollTop = log.scrollHeight;
+            else followChat.current = log.scrollHeight - log.scrollTop - log.clientHeight <= 1;
           }}>
           {conversation.length ? conversation.map((turn, index) => <div className="research-canvas-chat-turn" key={turn.id ?? index}>
             <div className="research-canvas-chat-question">
