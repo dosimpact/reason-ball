@@ -22,15 +22,11 @@ function NaturalPanel({ id, onHeight, children }: { id: string; onHeight: (id: s
   useLayoutEffect(() => {
     const element = content.current;
     if (!element) return;
-    function measure() {
-      if (document.fullscreenElement && element!.contains(document.fullscreenElement)) return;
-      onHeight(id, Math.max(1, Math.ceil(element!.getBoundingClientRect().height)));
-    }
+    const measure = () => onHeight(id, Math.max(1, Math.ceil(element.getBoundingClientRect().height)));
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    document.addEventListener("fullscreenchange", measure);
     measure();
-    return () => { observer.disconnect(); document.removeEventListener("fullscreenchange", measure); };
+    return () => observer.disconnect();
   }, [id, onHeight]);
   return <div ref={content} className="research-canvas-natural-panel">{children}</div>;
 }

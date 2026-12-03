@@ -219,7 +219,7 @@ test("keeps authored OpenUI Grid boundary groups in the same full-width column",
   }).toBeLessThan(2);
 });
 
-test("selects sibling references, displays evidence, and freezes controls during a draft save", async ({ page }) => {
+test("selects sibling references, displays the source link, and freezes controls during a draft save", async ({ page }) => {
   const { region, actions } = await openGrid(page);
   const article = (title: string) => region.getByRole("article", { name: title, exact: true });
   const select = (title: string) => article(title).getByRole("button", { name: title, exact: true });
@@ -234,8 +234,8 @@ test("selects sibling references, displays evidence, and freezes controls during
   }
 
   const first = article("첫 근거");
-  await first.getByText("데이터 근거", { exact: true }).click();
-  await expect(first.locator("details").getByRole("link", { name: "공개 데이터" })).toHaveAttribute("href", "https://example.com/data");
+  await expect(first.getByText("데이터 근거", { exact: true })).toBeHidden();
+  await expect(first.getByRole("link", { name: "공개 데이터" })).toHaveAttribute("href", "https://example.com/data");
 
   const { promise: release, resolve } = Promise.withResolvers<void>();
   const { promise: arrived, resolve: receive } = Promise.withResolvers<void>();
@@ -252,7 +252,6 @@ test("selects sibling references, displays evidence, and freezes controls during
     await arrived;
     await expect(actions).toBeDisabled();
     await expect(first.getByRole("button", { name: "첫 근거 이동", exact: true })).toBeDisabled();
-    await expect(first.getByRole("button", { name: "첫 근거 전체화면으로 보기", exact: true })).toBeDisabled();
   } finally {
     resolve();
   }
@@ -260,7 +259,7 @@ test("selects sibling references, displays evidence, and freezes controls during
   await expect(first.getByRole("button", { name: "첫 근거 이동", exact: true })).toBeEnabled();
 });
 
-test("opens the existing chart fullscreen without rerunning its shared query or resetting state", async ({ page }) => {
+test("keeps chart editing controls on hover and updates RSI without rerunning the shared query", async ({ page }) => {
   const program = [
     "root = Col([settings, price, rsi])",
     'settings = Card([Title("조회 설정"), Slider($period, 5, 20, 1, "RSI 기간")])',
@@ -289,11 +288,12 @@ test("opens the existing chart fullscreen without rerunning its shared query or 
   await expect(actions).toBeEnabled();
 
   await panel.hover();
-  await panel.getByRole("button", { name: "가격 차트 전체화면으로 보기", exact: true }).click();
-  await expect.poll(() => panel.evaluate(element => document.fullscreenElement === element)).toBe(true);
-  await expect(chart).toBeVisible();
-  await panel.getByRole("button", { name: "가격 차트 전체화면 닫기", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  const toolbar = panel.getByRole("group", { name: "가격 차트 블록 도구" });
+  for (const name of ["가격 차트 이동", "고정", "가격 차트 삭제"]) {
+    await expect(toolbar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await expect(panel.getByRole("button", { name: "가격 차트", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /전체화면/ })).toHaveCount(0);
   await expect(chart).toBeVisible();
   await expect(region.getByText("NVDA RSI (15봉)", { exact: true })).toBeVisible();
   expect(requests).toHaveLength(1);

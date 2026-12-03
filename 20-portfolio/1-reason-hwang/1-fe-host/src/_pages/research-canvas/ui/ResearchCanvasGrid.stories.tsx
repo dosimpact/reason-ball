@@ -24,7 +24,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Editable: Story = {
-  args: { selected: [first.id], onSelect: fn(), onPatch: fn(), onRemove: fn(), onMove: fn() },
+  args: {
+    snapshot: { ...snapshot, blocks: [{ ...first, source: "SEC EDGAR", sourceUrl: "https://www.sec.gov/" }, second] },
+    selected: [first.id], onSelect: fn(), onPatch: fn(), onRemove: fn(), onMove: fn(),
+  },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const [article] = canvas.getAllByRole("article");
@@ -35,6 +38,9 @@ export const Editable: Story = {
     const title = block.getByRole("button", { name: new RegExp(`^${first.title}$`) });
 
     const toolbar = block.getByRole("group", { name: `${first.title} 블록 도구` });
+    await expect(block.getByText("데이터 근거", { exact: true })).not.toBeVisible();
+    await expect(block.getByRole("link", { name: "SEC EDGAR" })).toBeVisible();
+    await expect(block.queryByRole("button", { name: /전체화면/ })).not.toBeInTheDocument();
     await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid" });
     await expect(toolbar.getBoundingClientRect().left).toBeGreaterThanOrEqual(article.getBoundingClientRect().left);
     await expect(move.getBoundingClientRect().right).toBeLessThan(article.getBoundingClientRect().right);
@@ -67,6 +73,7 @@ export const ReadOnly: Story = {
     await expect(canvas.getAllByRole("article")).toHaveLength(2);
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
     await expect(canvas.getByText("SEC EDGAR · 기준일 2026-06-27")).toBeVisible();
+    await expect(canvas.getByText("데이터 근거", { exact: true })).not.toBeVisible();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
     for (const article of canvas.getAllByRole("article")) {
       await expect(getComputedStyle(article).borderTopColor).not.toBe("rgb(37, 99, 235)");

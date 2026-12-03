@@ -43,7 +43,7 @@ export function ResearchCanvasBlockEvidence({ block, blocks, getProgram, state, 
     });
   }, [getProgram, hasQuery, open, results, state]);
 
-  return <details className="research-canvas-block-evidence" onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details hidden className="research-canvas-block-evidence" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>데이터 근거</summary>
     {open && (hasQuery ? queries.length ? queries.map(query => {
       const legacyBlock = blocks.find(candidate => legacyToolPrefix + candidate.id === query.tool);

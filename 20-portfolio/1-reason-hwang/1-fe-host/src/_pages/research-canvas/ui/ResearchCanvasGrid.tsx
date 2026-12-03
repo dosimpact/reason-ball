@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
-import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2, Maximize2, Minimize2 } from "lucide-react";
+import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { CanvasGridContext, CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
@@ -108,13 +108,6 @@ export function ResearchCanvasGrid({
   const keyboardMoveFocus = useRef<{ id: string; control: "move" } | undefined>(undefined);
   const gridBlocks = useMemo(() => canvasGridBlocks(current), [current]);
   const layouts = useMemo(() => packCanvasGrid(gridBlocks), [gridBlocks]);
-  const [fullscreen, setFullscreen] = useState<string>();
-  const [fullscreenError, setFullscreenError] = useState("");
-  useEffect(() => {
-    const changed = () => setFullscreen((document.fullscreenElement as HTMLElement | null)?.dataset.canvasBlock);
-    document.addEventListener("fullscreenchange", changed);
-    return () => document.removeEventListener("fullscreenchange", changed);
-  }, []);
 
   function saveLayouts(next: CanvasLayouts) {
     if (disabled) return;
@@ -132,14 +125,6 @@ export function ResearchCanvasGrid({
     ? `${landingTitle} ${landing.position === "inside" ? "안으로" : landing.position === "before" ? "앞으로" : "뒤로"} 이동`
     : "캔버스 맨 아래로 이동" : "놓을 위치를 선택하세요. Escape로 취소합니다.";
 
-  async function toggleFullscreen(id: string) {
-    setFullscreenError("");
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await Array.from(root.current?.querySelectorAll<HTMLElement>("[data-canvas-block]") ?? [])
-        .find(element => element.dataset.canvasBlock === id)?.requestFullscreen();
-    } catch { setFullscreenError("전체화면을 열 수 없습니다. 브라우저의 전체화면 권한을 확인해 주세요."); }
-  }
   const report = useRef(onQueryReady);
   report.current = onQueryReady;
   const publishReadiness = useCallback((ready: boolean) => report.current?.(ready), []);
@@ -227,13 +212,6 @@ export function ResearchCanvasGrid({
       }}>
       {landing?.id === id && <span className="research-canvas-drop-label" aria-hidden="true">{landingText}</span>}
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
-      {!frozen && <div className="research-canvas-block-view-tools">
-        <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
-          aria-label={`${label} ${fullscreen === id ? "전체화면 닫기" : "전체화면으로 보기"}`}
-          title={fullscreen === id ? "전체화면 닫기" : "전체화면으로 보기"} onClick={() => void toggleFullscreen(id)}>
-          {fullscreen === id ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-        </Button>
-      </div>}
       {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
         <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
           aria-label={`${label} 이동`} title="드래그·방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" data-grid-parent={block.parentId ?? "root"} draggable={false} disabled={disabled || block.pinned}
@@ -300,7 +278,6 @@ export function ResearchCanvasGrid({
       aria-hidden="true" style={{ left: drag.markerRect.left, top: drag.markerRect.top, width: drag.markerRect.width, height: drag.markerRect.height }}>
       <span>{landingText}</span>
     </div>, document.body)}
-    {fullscreenError && <p role="alert">{fullscreenError}</p>}
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
       layouts={layouts} disabled={disabled} drag={drag}>{children}</ResearchCanvasLayout>}>

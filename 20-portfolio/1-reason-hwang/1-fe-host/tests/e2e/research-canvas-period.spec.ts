@@ -79,13 +79,7 @@ test("shared period, comparable observations, and connector evidence survive reo
   expect(requests.filter(request => request === "NVDA:1wk:104")).toHaveLength(1);
   expect(requests.filter(request => request === "AAPL:1d:20")).toHaveLength(1);
 
-  await evidence.click();
-  await expect(price.getByText("count = 52", { exact: true })).toBeVisible();
-  await expect(price.getByText("interval = 1wk", { exact: true })).toBeVisible();
-  await expect(price.getByText(fetchedAt, { exact: true })).toBeVisible();
-  await expect(price.getByText("응답 수신 시각", { exact: true })).toBeVisible();
-  await expect(price.getByText("관측 기준일", { exact: true })).toBeVisible();
-  await expect(price.getByRole("link", { name: "Yahoo Finance", exact: true })).toHaveAttribute("href", "https://finance.yahoo.com/quote/NVDA/");
+  await expect(evidence).toBeHidden();
 
   const localPeriod = page.getByRole("slider", { name: "독립 조회 기간" });
   await expect(localPeriod).toBeEnabled();
@@ -115,13 +109,18 @@ test("shared period, comparable observations, and connector evidence survive reo
   await page.getByRole("menuitem", { name: "공유", exact: true }).click();
   await page.getByRole("button", { name: "발행", exact: true }).click();
   await expect(page.getByRole("link", { name: "공유 캔버스 열기" })).toBeVisible();
+  expect(Object.values(published?.queryData ?? {})).toContainEqual(expect.objectContaining({
+    source: "Yahoo Finance",
+    source_url: "https://finance.yahoo.com/quote/NVDA/",
+    as_of: asOf,
+    fetched_at: fetchedAt,
+  }));
   const requestCount = requests.length;
 
   await page.goto(`/research-canvas?share=${shareId}`);
   await expect(comparison.getByRole("table")).toBeVisible();
   await expect(period).toBeHidden();
-  await evidence.click();
-  await expect(price.getByText(fetchedAt, { exact: true })).toBeVisible();
+  await expect(evidence).toBeHidden();
   expect(requests).toHaveLength(requestCount);
   expect(runs).toBe(0);
 });

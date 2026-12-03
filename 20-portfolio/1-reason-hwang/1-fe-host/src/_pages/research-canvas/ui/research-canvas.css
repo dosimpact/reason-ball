@@ -118,15 +118,9 @@
 .research-canvas-drop-preview[data-drop-preview="after"] > span { top: auto; bottom: -28px; }
 .research-canvas-root-drop { margin-top: 12px; padding: 12px; text-align: center; border: 1px dashed #2563eb; border-radius: 8px; color: #2563eb; font-size: .8rem; }
 .research-canvas-root-drop[data-drop-position] { background: #2563eb0d; }
-.research-canvas-block-view-tools { position: absolute; right: 4px; top: 4px; z-index: 3; background: var(--card); border-radius: 6px; }
-.research-canvas-block:fullscreen { width: 100vw; height: 100dvh; padding: 48px 24px 24px; border-radius: 0; overflow: auto; }
-.research-canvas-block:fullscreen > .research-canvas-block-content { overflow: auto; }
-.research-canvas-block:fullscreen > .research-canvas-block-toolbar { left: 4px; }
-.research-canvas-block:fullscreen > .research-canvas-block-toolbar .research-canvas-drag { display: none; }
 @media print {
   .research-canvas-layout .react-grid-layout { height: auto !important; }
   .research-canvas-layout .react-grid-item { position: static !important; transform: none !important; width: 100% !important; height: auto !important; }
-  .research-canvas-block-view-tools { display: none !important; }
 }
 .research-canvas-data-actions, .research-canvas-quote, .research-canvas-source { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 5px; font-size: .78rem; color: var(--muted-foreground); }
 .research-canvas-quote, .research-canvas-source { padding: 3px 10px; }
