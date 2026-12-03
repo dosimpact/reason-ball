@@ -151,7 +151,7 @@ export const NaturalHeight: Story = {
       const compact = short.getBoundingClientRect();
       const expanded = tall.getBoundingClientRect();
       await expect(expanded.height).toBeGreaterThan(compact.height);
-      await expect(Math.abs(expanded.top - compact.bottom)).toBeLessThan(2);
+      await expect(Math.abs(expanded.top - compact.bottom - 12)).toBeLessThanOrEqual(1);
       await expect(lastLine.getBoundingClientRect().bottom).toBeLessThanOrEqual(expanded.bottom);
     });
   },
@@ -161,7 +161,9 @@ const nestedQuery = indexCanvasProgram({ ticker: "", blocks: [] }, [
   'root = Col([panel])',
   'panel = Card([Title("중첩 조회"), query])',
   'query = QueryPanel([contents], Action([]))',
-  'contents = Col([Caption("실제 콘텐츠 높이"), plot, table])',
+  'contents = Col([Caption("실제 콘텐츠 높이"), plotPanel, tablePanel])',
+  'plotPanel = Card([Title("조회 차트"), plot])',
+  'tablePanel = Card([Title("조회 표"), table])',
   'plot = Chart("line", [{date:"2026-01",value:10},{date:"2026-02",value:12}], "date")',
   'table = Table(["월", "값"], [["2026-01",10],["2026-02",12]])',
 ].join("\n"));
@@ -178,5 +180,13 @@ export const NestedQueryNaturalHeight: Story = {
     const data = canvas.getByRole("table");
     await expect(data).toHaveTextContent("2026-02");
     await expect(data.getBoundingClientRect().width).toBeGreaterThan(200);
+    const plotPanel = canvas.getByRole("article", { name: "조회 차트" });
+    const tablePanel = canvas.getByRole("article", { name: "조회 표" });
+    await waitFor(async () => {
+      const plot = plotPanel.getBoundingClientRect();
+      const table = tablePanel.getBoundingClientRect();
+      await expect(Math.abs(table.top - plot.bottom - 12)).toBeLessThanOrEqual(1);
+      await expect(data.getBoundingClientRect().bottom).toBeLessThanOrEqual(table.bottom);
+    });
   },
 };

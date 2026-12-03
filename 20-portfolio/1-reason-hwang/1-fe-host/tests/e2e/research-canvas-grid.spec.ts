@@ -60,8 +60,8 @@ async function bounds(locator: Locator) {
   return box;
 }
 
-const adjacent = (top: { y: number; height: number }, bottom: { y: number }) =>
-  Math.abs(bottom.y - top.y - top.height);
+const gapError = (top: { y: number; height: number }, bottom: { y: number }) =>
+  Math.abs(bottom.y - top.y - top.height - 12);
 
 test("uses one column and natural heights for every group in an older two-column draft", async ({ page }) => {
   const { region, actions } = await openGrid(page, gridProgram, 2400);
@@ -76,9 +76,9 @@ test("uses one column and natural heights for every group in an older two-column
   async function expectSingleColumn() {
     await expect.poll(async () => {
       const [a, b, c] = await Promise.all([bounds(first), bounds(second), bounds(third)]);
-      return Math.max(Math.abs(a.x - b.x), Math.abs(b.x - c.x), adjacent(a, b), adjacent(b, c));
-    }).toBeLessThan(2);
-    await expect.poll(async () => adjacent(await bounds(analysis), await bounds(notes))).toBeLessThan(2);
+      return Math.max(Math.abs(a.x - b.x), Math.abs(b.x - c.x), gapError(a, b), gapError(b, c));
+    }).toBeLessThanOrEqual(1);
+    await expect.poll(async () => gapError(await bounds(analysis), await bounds(notes))).toBeLessThanOrEqual(1);
   }
 
   await expectSingleColumn();
@@ -112,8 +112,8 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   async function expectOrder(...panels: Locator[]) {
     await expect.poll(async () => {
       const boxes = await Promise.all(panels.map(bounds));
-      return Math.max(...boxes.slice(1).map((box, i) => adjacent(boxes[i], box)));
-    }).toBeLessThan(2);
+      return Math.max(...boxes.slice(1).map((box, i) => gapError(boxes[i], box)));
+    }).toBeLessThanOrEqual(1);
   }
 
   await expectOrder(first, second, third);
@@ -206,7 +206,7 @@ test("keeps authored OpenUI Grid boundary groups in the same full-width column",
   const grid = region.getByRole("article", { name: "그리드", exact: true });
   const left = grid.getByRole("article", { name: "왼쪽 패널", exact: true });
   const right = grid.getByRole("article", { name: "오른쪽 패널", exact: true });
-  await expect.poll(async () => adjacent(await bounds(left), await bounds(right))).toBeLessThan(2);
+  await expect.poll(async () => gapError(await bounds(left), await bounds(right))).toBeLessThanOrEqual(1);
   await expect.poll(async () => (await bounds(grid)).width / (await bounds(region)).width).toBeGreaterThan(0.85);
   await expect.poll(async () => {
     const [a, b] = await Promise.all([bounds(left), bounds(right)]);

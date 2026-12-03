@@ -37,6 +37,8 @@ function NaturalPanel({ id, onHeight, children }: { id: string; onHeight: (id: s
 
 // During drag the live item can move over occupied slots. The persisted order packs the stack on release.
 const dragCompactor = { ...noCompactor, allowOverlap: true };
+const panelGap = 12;
+const rowHeight = 1;
 
 export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled, onLayouts }: Props) {
   const { width, containerRef, mounted } = useContainerWidth();
@@ -49,7 +51,8 @@ export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled,
   let bottom = 0;
   const layout = ordered.map(id => {
     const y = bottom;
-    const h = heights[id] ?? 1;
+    // RGL height is h * rowHeight + (h - 1) * marginY. Keep the measured content height.
+    const h = ((heights[id] ?? 1) + panelGap) / (rowHeight + panelGap);
     bottom += h;
     return { i: id, x: 0, y, w: 1, h, static: !!blocks.find(block => block.id === id)?.pinned, isResizable: false };
   });
@@ -81,7 +84,7 @@ export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled,
 
   return <div ref={containerRef} className="research-canvas-layout" data-grid-owner={owner}>
     {mounted && <ReactGridLayout key={gesture} width={width} layout={layout} compactor={dragCompactor}
-      gridConfig={{ cols: 1, rowHeight: 1, margin: [0, 0], containerPadding: [0, 0] }}
+      gridConfig={{ cols: 1, rowHeight, margin: [panelGap, panelGap], containerPadding: [0, 0] }}
       dragConfig={{ enabled: !disabled, handle: `.research-canvas-drag[data-grid-parent="${owner}"]` }}
       resizeConfig={{ enabled: false, handles: [] }}
       onDragStart={() => { active.current = true; }}
