@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import { nextOutputDirectory } from "./scripts/next-output-dir.mjs";
 
 const workspaceRoot = path.resolve(__dirname, "..");
 // react-lang auto-mounts a CDN-backed Inspect/deployment widget in development.
@@ -17,8 +18,6 @@ const nextConfig: NextConfig = {
     }
     return config;
   },
-  // An owned validation server can build without replacing the user's live build.
-  distDir: process.env.NEXT_DIST_DIR || ".next",
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -31,4 +30,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function configureNext(phase: string): NextConfig {
+  return { ...nextConfig, distDir: nextOutputDirectory(phase, process.env.NEXT_DIST_DIR) };
+}

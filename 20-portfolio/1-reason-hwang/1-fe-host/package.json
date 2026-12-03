@@ -14,6 +14,7 @@
     "build-storybook": "storybook build",
     "sec-ui:generate": "openui generate src/shared/ui/intelligent-ui/library.ts --out src/shared/config/openui/system-prompt.txt && node scripts/sync-sec-ui.mjs",
     "openui:check": "node scripts/check-openui-sync.mjs",
+    "test:next-output-dir": "node --test tests/next-output-dir.test.mjs",
     "test:openui-sync": "node --test tests/openui-sync.test.mjs",
     "lint:fsd": "steiger src --fail-on-warnings"
   },

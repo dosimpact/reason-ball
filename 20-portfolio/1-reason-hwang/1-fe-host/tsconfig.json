@@ -42,6 +42,7 @@
     ".next-ta-refresh-validation/types/**/*.ts",
     ".next-ta-split-validation/types/**/*.ts",
     ".next/types/**/*.ts",
+    ".next-production/types/**/*.ts",
     "next-env.d.ts"
   ],
   "exclude": [
