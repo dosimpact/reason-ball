@@ -13,6 +13,7 @@
 | 3회차 | [전체 회귀 수정과 후속 재검증](reports/rounds/03-2026-12-02-issues-verified.json) |
 | 4회차 | [3회차 실패 문항 3개 재검증](reports/rounds/04-2026-12-02-round04-verified.json) |
 | 5회차 | [그리드 변경 후 실모델·실조회·패널 조작 검증](reports/rounds/05-2026-12-03-round05-grafana.json) |
+| 6회차 | [1·2열 템플릿·자동 정렬과 전체 33문항 검증](reports/rounds/06-2026-12-03-round06-verified.json) |
 
 ## 실행
 
@@ -72,7 +73,9 @@ run_id=2026-12-02-round04-verified
 pnpm -C 1-fe-host exec tsx llm-e2e/reports/render-report.ts "$run_id" "llm-e2e/reports/rounds/04-$run_id.json"
 ```
 
-보고서는 `reports/runs/<run-id>/REPORT.md`에 생성된다. 회차를 확정하면 수동 판정 JSON을 `reports/rounds/`에 회차 번호와 실행 ID로 저장하고 같은 실행의 증거와 함께 렌더링한다. 문항을 바꿀 때는 `test-assets/cases.md`의 해당 제목 아래 `> 사용자 입력` 한 줄과 `- 평가 기준` 목록을 갱신한다. Playwright 목록을 실행해 시작 질문과 입력이 일치하는지 확인한다. 이전 보고서의 결과를 새 실행의 판정으로 재사용하지 않는다. 동작을 비교할 때 질문, 평가 기준, 모델과 데이터 범위의 변경 여부를 함께 기록한다. 캡처, 저장 응답, 로컬 실행 로그는 Git에서 제외된다.
+보고서는 `reports/runs/<run-id>/REPORT.md`와 독립적으로 열 수 있는 `REPORT.html`에 생성된다. 회차를 확정하면 수동 판정 JSON을 `reports/rounds/`에 회차 번호와 실행 ID로 저장하고 같은 실행의 증거와 함께 렌더링한다. 문항을 바꿀 때는 `test-assets/cases.md`의 해당 제목 아래 `> 사용자 입력` 한 줄과 `- 평가 기준` 목록을 갱신한다. Playwright 목록을 실행해 시작 질문과 입력이 일치하는지 확인한다. 이전 보고서의 결과를 새 실행의 판정으로 재사용하지 않는다. 동작을 비교할 때 질문, 평가 기준, 모델과 데이터 범위의 변경 여부를 함께 기록한다. 캡처, 저장 응답, 로컬 실행 로그는 Git에서 제외된다.
+
+통합 E2E를 함께 공개하려면 판정 JSON의 `integrationRunId`에 별도 실행 ID를 지정한다. 해당 실행 폴더의 `summary.json`에는 `title`, `sourceCommit`, `checks`(`name`, `result`, `scope`), `findings` 문자열 배열, `links`(`label`, `path`)를 둔다. 링크는 그 폴더 안에 실제 존재하는 파일만 허용한다. 보고서와 런북은 이 요약을 함께 표시하되 LLM 품질 판정과 합산하지 않는다.
 
 일부 문항만 재검증할 때는 Playwright의 `--grep`에 문항 ID를 전달하고 판정 JSON에 `caseIds` 배열로 같은 범위를 명시한다. Markdown과 공개 런북은 지정 문항만 집계한다. 이전 회차와 비교할 때는 해당 회차와 재실행 문항 ID를 기록한다.
 
