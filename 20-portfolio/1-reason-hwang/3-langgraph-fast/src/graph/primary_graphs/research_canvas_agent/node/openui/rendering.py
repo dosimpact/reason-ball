@@ -17,6 +17,11 @@ from .program import NAME, presentation_errors, reachable_statements, statements
 from .program import literal as _literal
 
 
+def quarterly_segment_request(question: str) -> bool:
+    return bool(re.search(r"사업부|부문|segment", question, re.IGNORECASE)
+                and re.search(r"분기|quarter", question, re.IGNORECASE))
+
+
 def _fred_plot(data_name: str) -> str:
     return f'Chart("line",{data_name}.rows,"date",["value"],"number","",false,240,[],true)'
 
@@ -60,6 +65,9 @@ def _indicator_plot(data_name: str, indicator: AgentIndicator) -> str:
 async def _visual_program(
     name, panel, question, query, data_name, data_lines, evidence, *, model, check
 ):
+    quarterly_segments = isinstance(query, SecQuery) and quarterly_segment_request(
+        " ".join((question, panel.title, panel.visualization or ""))
+    )
     instruction = (
         "Use a single root = Col([content]) with the named statement content. "
         "Use only display components and safe built-ins. Never author CanvasItem, Query, "
@@ -111,6 +119,13 @@ async def _visual_program(
             "metric. Use annualSegments for segment observations when supplied. Preserve the exact "
             "calendar period end and public filing date. Use a fiscal year label only when "
             "fiscalYear is reported, never from the calendar year of periodEnd."
+            f" For single-quarter business-segment comparisons use {data_name}.quarterlySegments. "
+            "Those rows have axis, member, label, value in USD, periodStart, periodEnd, periodRole "
+            "(reported or comparative), filed and filingUrl. Preserve the two exact quarter periods "
+            "and business members. segments contains latest-only mixed reporting axes and cannot "
+            "provide prior-year business-segment comparisons; annualSegments is annual only. "
+            "Never substitute product or geographic figures for business segments. If the required "
+            "quarterly rows are empty, explicitly explain that coverage limitation rather than claiming a comparison."
         )
 
     async def validate_visual(program: str) -> list[str]:
@@ -122,6 +137,8 @@ async def _visual_program(
         reachable = "\n".join(reachable_statements(parts, "root").values())
         if query and not re.search(rf"\b{data_name}\b", tokens(reachable)):
             errors.append(f"Bind displayed content to {data_name} through root.")
+        if quarterly_segments and ".quarterlySegments" not in tokens(reachable):
+            errors.append(f"Bind single-quarter business-segment values to {data_name}.quarterlySegments, not annualSegments or latest-only segments.")
         owned = set(statements("\n".join(data_lines))) if data_lines else set()
         if parts.keys() & owned:
             errors.append("Do not overwrite query statements or reactive variables.")
@@ -141,6 +158,10 @@ async def _visual_program(
         # Keep usable evidence when the generated layout fails the OpenUI validator.
         if isinstance(query, PriceQuery):
             fallback = f"Col([FinancialChartPlot({data_name}),{price_provenance(data_name)}])"
+        elif quarterly_segments:
+            rows = f'@Each({data_name}.quarterlySegments,"row",[row.periodStart,row.periodEnd,row.label,row.value / 1000000000,Markdown("[공시](" + row.filingUrl + ")")])'
+            fallback = ('Col([Caption("시각화 형식을 구성하지 못해 확인된 분기 사업부 관측값을 표로 표시합니다."),'
+                        f'Table(["기간 시작","기간 종료","사업부","십억 USD","공시"],{rows})])')
         elif query:
             fallback = f'ResearchCanvasData("{query.type}",{data_name})'
         else:

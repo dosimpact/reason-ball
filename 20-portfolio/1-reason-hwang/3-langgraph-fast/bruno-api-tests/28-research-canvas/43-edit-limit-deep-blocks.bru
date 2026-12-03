@@ -1,0 +1,42 @@
+meta {
+  name: RC-EDIT-RELIABILITY-001 Deep 100-block canvas and 101st named block
+  type: http
+  seq: 43
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const names = Array.from({ length: 100 }, (_, index) => `depth_${index}`);
+  const program = [
+    "root = Col([depth_0])",
+    ...names.map((name, index) => `${name} = Card([${names[index + 1] ?? 'Text("Last")'}])`),
+  ].join("\n");
+  const document = { id: "deep-fixture", title: "Deep canvas", ticker: "", conversation: [], blocks: [], program };
+  const accepted = await bru.sendRequest({
+    method: "POST", url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+    data: { researchCanvasDraft: { mode: "validate", document } },
+  });
+  const deep = accepted.data.document;
+  bru.setVar("editDeepLimitAccepted", { status: accepted.status, blocks: deep.blocks.length, leafParentIsPrevious: deep.blocks[99].parentId === deep.blocks[98].id });
+  req.setBody({ researchCanvasDraft: {
+    mode: "stage", document: deep, selectedIds: [],
+    edits: [{ kind: "create", patches: [{ type: "patch", program: 'root = Col([depth_0, extra])\nextra = Card([Text("Overflow")])' }] }],
+  } });
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("100 deep boundaries validate and adding a 101st boundary rejects the complete candidate", function () {
+    expect(bru.getVar("editDeepLimitAccepted")).to.deep.equal({ status: 200, blocks: 100, leafParentIsPrevious: true });
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("블록을 100개까지");
+    expect(body).not.to.have.property("document");
+  });
+}

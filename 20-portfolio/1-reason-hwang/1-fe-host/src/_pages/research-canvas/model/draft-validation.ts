@@ -102,8 +102,8 @@ function applyStagedEdit(snapshot: Snapshot, edit: z.infer<typeof draftEdit>): S
     return validateSnapshot(result.snapshot);
   }
 
-  const hasTargets = !!edit.patches[0].selectedIds?.length;
-  if (hasTargets !== (edit.kind === "update")) {
+  const requiresTargets = edit.kind === "update";
+  if (edit.patches.some(patch => Boolean(patch.selectedIds?.length) !== requiresTargets)) {
     throw new Error("추가·수정 작업과 편집 대상이 일치하지 않습니다.");
   }
   const next = applyCanvasPatches(snapshot, edit.patches);

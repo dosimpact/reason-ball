@@ -185,11 +185,12 @@ class PanelPlan(BaseModel):
     rank_by_absolute: bool = False
     show_item_details: bool = False
     limit: int | None = Field(default=None, ge=1, le=100)
-    dataset: Literal["rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes"] = "rows"
+    dataset: Literal["rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes", "quarterlySegments"] = "rows"
     plot: Literal["line", "bar", "table", "ranking", "composition", "relationship", "contribution", "selection", "heatmap"] = "table"
     category: str | None = Field(default=None, max_length=100)
     value_fields: list[str] = Field(default_factory=list, max_length=8)
     data_source: Literal["price", "sec", "fred"] | None = None
+    query_ref: Annotated[str | None, BeforeValidator(_blank_identifier)] = Field(default=None, pattern=rf"^{NAME}$", max_length=500)
     interval: Literal["1d", "1wk"] = "1d"
     count: int = Field(default=120, ge=2, le=200)
     indicators: list[AgentIndicator] = Field(default_factory=list, max_length=8)

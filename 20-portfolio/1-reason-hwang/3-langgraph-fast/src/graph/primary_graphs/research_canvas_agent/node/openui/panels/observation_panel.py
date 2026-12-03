@@ -1,10 +1,18 @@
 """Translate a planner's field selections to a dated, read-only observation panel."""
 
+from collections import Counter, defaultdict
+from datetime import date
 from math import isfinite
+from urllib.parse import urlparse
 
 from ..program import literal
 
 _TREEMAP_MAX_ITEMS = 80
+_BUSINESS_SEGMENT_AXIS = "StatementBusinessSegmentsAxis"
+_SEGMENT_LABELS = {
+    "ComputeAndNetworkingSegmentMember": "Compute & Networking",
+    "GraphicsSegmentMember": "Graphics",
+}
 
 
 def observation_catalog(observations: dict) -> dict:
@@ -24,7 +32,7 @@ def observation_catalog(observations: dict) -> dict:
             "fieldUnits": payload.get("fieldUnits", {}),
             "fields": {
                 name: list(dict.fromkeys(key for row in records for key in row if isinstance(row, dict)))
-                for name in ("rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes")
+                for name in ("rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes", "quarterlySegments")
                 if (records := payload.get(name)) and isinstance(records[0], dict)
             },
         }
@@ -57,6 +65,92 @@ def _chart(plot, rows, category, values, unit=None):
     elif unit == "USD":
         arguments.extend(("currency", unit))
     return "Chart(" + ",".join(map(literal, arguments)) + ")"
+
+
+def _quarterly_segment_rows(rows):
+    eligible = []
+    for row in rows:
+        if not isinstance(row, dict) or (
+            row.get("axis") != _BUSINESS_SEGMENT_AXIS or row.get("unit") != "USD"
+            or not isinstance(row.get("member"), str) or not row["member"].strip()
+            or not _number(row.get("value"))
+        ):
+            continue
+        try:
+            start = date.fromisoformat(row.get("periodStart"))
+            end = date.fromisoformat(row.get("periodEnd"))
+        except (TypeError, ValueError):
+            continue
+        if not 70 <= (end - start).days <= 110:
+            continue
+        eligible.append({**row, "periodStart": start.isoformat(), "periodEnd": end.isoformat()})
+    return sorted(eligible, key=lambda row: (row["periodEnd"], row["periodStart"], row["member"]))
+
+
+def _quarterly_segment_table(rows, labels):
+    cells = []
+    for row in rows:
+        fields = [row["periodStart"], row["periodEnd"], labels[row["member"]], row["value"]]
+        url = row.get("filingUrl")
+        try:
+            parsed_url = urlparse(url) if isinstance(url, str) else None
+        except ValueError:
+            parsed_url = None
+        if (
+            parsed_url and parsed_url.scheme == "https" and parsed_url.netloc == "www.sec.gov"
+            and parsed_url.path.startswith("/Archives/edgar/data/")
+        ):
+            report = row.get("form") if row.get("form") in {"10-Q", "10-Q/A"} else "SEC 공시"
+            filed = row.get("filed")
+            link_text = f"{report} · {filed}" if isinstance(filed, str) and filed else report
+            fields_source = f'Link({literal(link_text)},{literal(url)})'
+        else:
+            fields_source = literal("공시 링크 없음")
+        cells.append("[" + ",".join([*map(literal, fields), fields_source]) + "]")
+    headers = ["분기 시작일", "분기 종료일", "사업부", "매출 (USD)", "SEC 공시"]
+    return f"Table({literal(headers)},[{','.join(cells)}])"
+
+
+def _quarterly_segment_view(rows, plot):
+    rows = _quarterly_segment_rows(rows)
+    if not rows:
+        return 'Text("확인된 단일 분기 사업부 매출이 없습니다.")'
+
+    members = sorted({row["member"] for row in rows})
+    labels = {}
+    for row in rows:
+        member = row["member"]
+        label = _SEGMENT_LABELS.get(member) or row.get("label")
+        labels.setdefault(member, label if isinstance(label, str) and label.strip() else member)
+    # Distinct filing members remain distinct even if descriptive labels collide.
+    duplicates = Counter(labels.values())
+    for member in members:
+        if duplicates[labels[member]] > 1:
+            labels[member] = f"{labels[member]} ({member})"
+
+    children = ['Caption("SEC EDGAR · 공시의 단일 분기 사업부 매출")']
+    if plot in ("line", "bar"):
+        observations = defaultdict(set)
+        for row in rows:
+            observations[row["periodEnd"], row["member"]].add((row["periodStart"], row["value"]))
+        periods = sorted({row["periodEnd"] for row in rows})
+        series = {member: f"{labels[member]} (십억 USD)" for member in members}
+        points = []
+        for period in periods:
+            point = {"periodEnd": period}
+            for member in members:
+                values = observations.get((period, member), set())
+                # A missing or conflicting observation is a gap, not a zero.
+                point[series[member]] = next(iter(values))[1] / 10**9 if len(values) == 1 else None
+            points.append(point)
+        children.extend([
+            'Caption("사업부별 분기 매출 · 십억 USD · 분기 종료일 기준")',
+            _chart(plot, points, "periodEnd", list(series.values())),
+        ])
+        if any(len(values) > 1 for values in observations.values()):
+            children.append('Caption("같은 사업부·종료일에 서로 다른 관측값이 있어 해당 차트 값은 표시하지 않습니다.")')
+    children.append(_quarterly_segment_table(rows, labels))
+    return "Col([" + ",".join(children) + "])"
 
 
 def _ranking(rows, category, value, columns, panel, unit):
@@ -126,6 +220,8 @@ def observation_panel(observations, panel, *, extended_charts=False):
         return 'Text("요청한 조사 자료를 확인할 수 없습니다.")'
     payload = observation["payload"]
     rows = payload.get(panel.dataset) or []
+    if panel.dataset == "quarterlySegments":
+        return _quarterly_segment_view(rows, panel.plot)
     fields = list(dict.fromkeys(
         key for row in rows for key, value in row.items() if _category(value)
     ))

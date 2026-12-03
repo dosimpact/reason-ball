@@ -1,0 +1,45 @@
+meta {
+  name: RC-EDIT-RELIABILITY-001 NVDA single-quarter business segments from 10-Q Note 13
+  type: http
+  seq: 46
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/sec?ticker=NVDA
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("The downloaded 2026-07-26 report returns the four single-quarter Note 13 figures in USD", function () {
+    const body = res.getBody();
+    expect(body.status).to.equal("ready");
+    expect(body.ticker).to.equal("NVDA");
+    expect(body.quarterlySegments).to.be.an("array");
+    const rows = body.quarterlySegments.filter(row => row.reportDate === "2026-07-26");
+    const filingUrl = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/0001045810-26-000075-index.htm";
+    expect(rows).to.have.length(4);
+    for (const row of rows) {
+      expect(row).to.include({
+        tag: "Revenues", axis: "StatementBusinessSegmentsAxis", unit: "USD",
+        filed: "2026-08-26", filingUrl, form: "10-Q",
+      });
+    }
+    expect(rows.map(row => [row.periodStart, row.periodEnd, row.periodRole, row.member, row.value]))
+      .to.have.deep.members([
+        ["2025-04-28", "2025-07-27", "comparative", "ComputeAndNetworkingSegmentMember", 41331000000],
+        ["2025-04-28", "2025-07-27", "comparative", "GraphicsSegmentMember", 5412000000],
+        ["2026-04-27", "2026-07-26", "reported", "ComputeAndNetworkingSegmentMember", 88299000000],
+        ["2026-04-27", "2026-07-26", "reported", "GraphicsSegmentMember", 7922000000],
+      ]);
+  });
+  test("Every returned observation is a single quarter; the six-month 181-day rows are excluded", function () {
+    const rows = res.getBody().quarterlySegments;
+    expect(rows.length).to.be.at.least(4);
+    for (const row of rows) {
+      const days = (Date.parse(row.periodEnd) - Date.parse(row.periodStart)) / 86400000;
+      expect(days).to.be.within(70, 110);
+    }
+  });
+}

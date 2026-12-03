@@ -6,6 +6,7 @@ import asyncio
 import json
 import math
 import re
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date
@@ -26,6 +27,7 @@ from ..diagnostics import log_failure, tool_call_id
 from ..prompts.compose import PromptSelection, compose_prompt, select_prompt_profiles
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
+from .openui.edit_validation import edit_deadline
 
 if TYPE_CHECKING:
     from ..schemas import ResearchCanvasQuery
@@ -170,13 +172,22 @@ def _sec_rows(snapshot: dict) -> dict:
                     "form": "annual",
                     "filingUrl": _url(row.get("filingUrl")),
                 })
-    if not rows:
+    quarters = [
+        {key: row.get(key) for key in ("tag", "axis", "member", "label", "value", "unit", "periodStart", "periodEnd", "filed", "filingUrl", "reportDate", "form", "periodRole")}
+        for row in _rows(snapshot, "quarterlySegments")
+        if row.get("axis") == "StatementBusinessSegmentsAxis" and row.get("unit") == "USD"
+        and _number(row.get("value")) and _iso_day(row.get("periodStart"))
+        and _iso_day(row.get("periodEnd")) and _url(row.get("filingUrl"))
+    ]
+    quarters.sort(key=lambda row: (row["periodEnd"], row.get("member") or ""), reverse=True)
+    if not rows and not quarters:
         return {"status": "no_data", "reason": "No dated reported figures with confirmed units."}
     rows.sort(key=lambda row: row["periodEnd"], reverse=True)
     segments = [row for row in _rows(snapshot, "annualSegments")
                 if _iso_day(row.get("periodEnd")) and _number(row.get("value")) and _url(row.get("filingUrl"))]
     latest_periods = sorted({row["periodEnd"] for row in segments}, reverse=True)[:2]
-    return {"status": "ready", "asOf": rows[0]["periodEnd"], "rows": rows[:24],
+    return {"status": "ready", "asOf": max(row["periodEnd"] for row in [*rows, *quarters]), "rows": rows[:24],
+            "quarterlySegments": quarters[:32],
             "annualSegments": [{key: row.get(key) for key in ("periodEnd", "member", "segment", "value", "unit", "filingUrl")}
                                for row in segments if row["periodEnd"] in latest_periods][:32],
             "coverage": "Latest period in the service snapshot. A filing feed check is required before claiming it is the issuer's latest public filing."}
@@ -218,7 +229,8 @@ class _ResearchTools:
                  if isinstance(message, ToolMessage) and message.name == "edit_canvas"),
                 None,
             )
-            if self._read_tool_result(last_edit).get("status") == "staged":
+            last = self._read_tool_result(last_edit)
+            if last.get("status") == "staged" or (last.get("status") == "rejected" and last.get("retryable") is False):
                 self.finalizing = True
                 if any(todo["status"] != "completed" for todo in todos):
                     self.finalization_tools.add("write_todos")
@@ -282,6 +294,10 @@ class _ResearchTools:
         if editing and isinstance(result, ToolMessage) and result.status == "error":
             log_failure("edit_canvas_failed", stage="tool_execution", reason="tool_error", tool_call_id=call_id)
         evidence = self._read_tool_result(result)
+        if editing and (evidence.get("status") == "staged" or (evidence.get("status") == "rejected" and evidence.get("retryable") is False)):
+            self.finalizing = True
+            if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
+                self.finalization_tools.add("write_todos")
         if isinstance(result, ToolMessage) and (
             result.status == "error"
             or evidence.get("status") in (
@@ -319,7 +335,7 @@ class _ResearchTools:
             result.status != "success"
             or evidence.get("status") != "ready"
             or not (
-                evidence.get("rows")
+                evidence.get("rows") or evidence.get("quarterlySegments")
                 or (name == "read_filing_report" and evidence.get("filing"))
                 or (name == "calculate_monthly_index_changes" and evidence.get("changes"))
             )
@@ -559,6 +575,7 @@ async def research_brief(
     if connected:
         context["canvas"] = canvas
     deadline = asyncio.timeout(_RESEARCH_TIMEOUT_SECONDS)
+    budget_token = edit_deadline.set(time.monotonic() + _RESEARCH_TIMEOUT_SECONDS)
     try:
         async with deadline:
             base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
@@ -582,6 +599,8 @@ async def research_brief(
         return ResearchResult(
             "\n\n".join([*notes[:3], message])[:2400], guard.observations, completed=False
         )
+    finally:
+        edit_deadline.reset(budget_token)
     completed = isinstance(final, AIMessage) and not final.tool_calls and bool(final.text.strip())
     if (connected or guard.has_evidence) and completed:
         brief = final.text.strip()[:2400]

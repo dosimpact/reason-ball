@@ -65,6 +65,10 @@ Use one panel per analytical purpose. Prefer a line for a trend, bars for compar
 a table for exact values and filings, and a diagram for a qualitative process or relationship.
 Use multiple views only when each adds information. A focused request for one chart, table
 or indicator gets the requested view and its source context, without unrelated panels.
+For a new view reusing a saved Query, use type="visual" and set query_ref to the exact
+declaration name from existingQueries. These declarations are read-only. Keep the requested
+plot type and set limit to the requested number of observations, such as 3 for the latest
+three months. Do not create another Query or substitute a prose-only panel for a table.
 For broad research with connector-backed panels, set synthesize_evidence and leave answer empty;
 the canvas will interpret observations and cover limitations after lookup. Do not plan a separate
 visual panel that only repeats that interpretation. Planning text cannot state findings.

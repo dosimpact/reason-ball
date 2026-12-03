@@ -42,6 +42,7 @@ from ..prompts.compose import select_prompt_profiles
 from ..prompts.turn import ANSWER_PROMPT, EDIT_PROMPT, SYNTHESIS_PROMPT
 from ..schemas import (
     BLOCK_LIMIT_MESSAGE,
+    MAX_CANVAS_PROGRAM_LENGTH,
     Block,
     CanvasBlock,
     CanvasBlockLimitError,
@@ -71,6 +72,12 @@ from .openui.answer_evidence import (
     displayed_evidence,
     related_state,
     source_links,
+)
+from .openui.edit_validation import (
+    CanvasProgramValidationError,
+    ensure_edit_budget,
+    repair_additions,
+    validation_failure,
 )
 from .openui.panels.checklist_panel import monthly_checklist
 from .openui.panels.commodity_programs import commodity_completion, commodity_prices
@@ -121,6 +128,7 @@ from .openui.rendering import (
     _fred_plot,
     _indicator_plot,
     _visual_program,
+    quarterly_segment_request,
 )
 from .openui.starter_examples import STARTER_EXAMPLES, sample_valuation_panel
 from .plan_views import reconcile_views, sec_metric_view
@@ -240,6 +248,47 @@ def _state_binding(parts: dict[str, str], state: dict, ref: str):
         return json.loads(line.partition("=")[2])
     except ValueError:
         return None
+
+
+def _existing_queries(parts: dict[str, str], state: dict) -> dict[str, ResearchCanvasQuery]:
+    """Resolve reusable connector calls with literal arguments or current state bindings."""
+    tools = {
+        "research_canvas_fred": FredQuery,
+        "research_canvas_sec": SecQuery,
+        "technical_analysis_chart": PriceQuery,
+    }
+    scalar = rf'"(?:\\.|[^"\\])*"|\${NAME}|true|false|null|\d+'
+    field = re.compile(rf'\s*"?({NAME})"?\s*:\s*({scalar})\s*(,|$)')
+    collected = {}
+    for name, line in reachable_statements(parts, "root").items():
+        source = line.partition("=")[2].strip()
+        header = re.match(r'^Query\s*\(\s*"([a-z_]+)"\s*,\s*\{', source)
+        if not header or header[1] not in tools:
+            continue
+        end = tokens(source).find("}", header.end())
+        if end < 0:
+            continue
+        raw = source[header.end():end].strip()
+        args = {}
+        offset = 0
+        while offset < len(raw):
+            match = field.match(raw, offset)
+            if not match or match[1] in args:
+                break
+            value = match[2]
+            try:
+                args[match[1]] = _state_binding(parts, state, value) if value.startswith("$") else json.loads(value)
+            except json.JSONDecodeError:
+                break
+            offset = match.end()
+        if offset != len(raw):
+            continue
+        args.pop("schema_version", None)
+        try:
+            collected[name] = tools[header[1]].model_validate(args)
+        except ValidationError:
+            continue
+    return collected
 
 
 def _price_bindings(
@@ -499,6 +548,7 @@ def _bounded_evidence(snapshot: dict) -> dict:
             "rows": snapshot.get("rows", [])[-40:],
             "annualFinancials": snapshot.get("annualFinancials", [])[-3:],
             "annualSegments": snapshot.get("annualSegments", [])[-24:],
+            "quarterlySegments": snapshot.get("quarterlySegments", [])[-32:],
         }
     bars = snapshot["bars"]
     return {
@@ -698,6 +748,7 @@ def build_turn_execution(
 
         status("리서치 캔버스의 조회 조건과 패널을 준비하고 있습니다.")
         current = statements(request.program) if request.program else {}
+        existing_queries = _existing_queries(current, request.state or {}) if prepared_edit == "create" else {}
         canvas = {block.id: block for block in request.canvas or []}
         context = {**{block.id: block for block in request.blocks or []}, **canvas}
         normalized = request.model_dump(
@@ -857,22 +908,31 @@ def build_turn_execution(
             return response.text
 
         async def validate(parts: dict[str, str]):
-            errors = await check(render(parts))
+            program = render(parts)
+            if len(program.encode("utf-16-le", errors="surrogatepass")) // 2 > MAX_CANVAS_PROGRAM_LENGTH:
+                raise validation_failure(program, [])
+            errors = await check(program)
             if BLOCK_LIMIT_MESSAGE in errors:
                 raise CanvasBlockLimitError(BLOCK_LIMIT_MESSAGE)
             if errors:
-                log_failure("openui_validation_failed", error_count=len(errors))
-                raise ValueError("리서치 캔버스 OpenUI 검증에 실패했습니다.")
+                raise validation_failure(program, errors)
 
         async def stage(
-            parts: dict[str, str], children: list[str], lines: list[str]
+            parts: dict[str, str], children: list[str], lines: list[str], *, allow_repair: bool = False,
         ) -> str:
             delta = append_children(parts, children) + "\n" + "\n".join(lines)
             additions = statements(delta)
             if (set(additions) - {"root"}) & set(parts):
                 raise ValueError("기존 리서치 캔버스 선언과 이름이 충돌합니다.")
             next_program = {**parts, **additions}
-            await validate(next_program)
+            try:
+                await validate(next_program)
+            except CanvasProgramValidationError as error:
+                if not allow_repair or not error.retryable:
+                    raise
+                status("추가할 화면의 형식을 확인해 한 번 수정하고 있습니다.")
+                additions = await repair_additions(parts, additions, error, active_model, check)
+                delta = render(additions)
             parts.update(additions)
             return delta
 
@@ -929,7 +989,9 @@ def build_turn_execution(
                     )
                 ),
             ]
+            last_error = None
             for _ in range(2):
+                ensure_edit_budget()
                 response = await active_model.with_structured_output(
                     GeneratedUI, method="function_calling", strict=False
                 ).ainvoke(messages)
@@ -938,12 +1000,19 @@ def build_turn_execution(
                     patch = scoped_patch(proposal, current, targets, protected)
                     await validate({**current, **patch})
                 except ValueError as error:
+                    if isinstance(error, CanvasBlockLimitError) or (
+                        isinstance(error, CanvasProgramValidationError) and not error.retryable
+                    ):
+                        raise
+                    last_error = error
                     messages.append(
                         HumanMessage(
                             content=_literal(
                                 {
                                     "task": "Repair the patch with exactly the target declaration names. Keep existing named children.",
                                     "error": str(error),
+                                    "invalidPatch": proposal,
+                                    **(error.model_payload() if isinstance(error, CanvasProgramValidationError) else {}),
                                 }
                             )
                         )
@@ -951,6 +1020,8 @@ def build_turn_execution(
                     continue
                 emit_patch("\n".join(patch.values()), selected_ids=target_ids)
                 return
+            if isinstance(last_error, CanvasProgramValidationError):
+                raise last_error
             raise ValueError("대상 선언의 수정안을 검증하지 못했습니다.")
 
         selected_ids = request.selectedIds or []
@@ -1084,9 +1155,26 @@ def build_turn_execution(
         elif prepared_edit:
             observations = observed or {}
             normalized["availableObservations"] = observation_catalog(observations)
+            if existing_queries:
+                normalized["existingQueries"] = {
+                    name: query.model_dump(exclude_none=True) for name, query in existing_queries.items()
+                }
             plan = await _plan_turn(
                 active_model, normalized, observations, panel_destination="inline" if prepared_edit == "inline" else "canvas",
             )
+            if prepared_edit == "create" and len(plan.panels) == 1:
+                panel = plan.panels[0]
+                intent = f"{request.question} {original_question or ''}"
+                references = set(re.findall(rf"(?<![\w$]){NAME}(?!\w)", intent)) & existing_queries.keys()
+                reference = panel.query_ref or (next(iter(references)) if len(references) == 1 else None)
+                if reference:
+                    updates = {"type": "visual", "query_ref": reference}
+                    if re.search(r"표|\btable\b", intent, re.IGNORECASE):
+                        updates["plot"] = "table"
+                        recent = re.search(r"(?:최근|최신|latest|last)\s*(\d{1,3})", intent, re.IGNORECASE)
+                        if recent and 1 <= int(recent[1]) <= 100:
+                            updates["limit"] = int(recent[1])
+                    plan.panels[0] = panel.model_copy(update=updates)
             plan.edit_selected = plan.explain_canvas = False
             plan.inline = prepared_edit == "inline"
             plan.add_to_canvas = not plan.inline
@@ -1199,14 +1287,14 @@ def build_turn_execution(
             start = 0
             while start < len(plan.panels):
                 panel = plan.panels[start]
-                if panel.type != "visual" or panel.data_source:
+                if panel.type != "visual" or panel.data_source or panel.query_ref:
                     yield f"panel_{uuid4().hex[:10]}", panel, None
                     start += 1
                     continue
                 pending = []
                 async with asyncio.TaskGroup() as group:
                     for panel in plan.panels[start:start + 3]:
-                        if panel.type != "visual" or panel.data_source:
+                        if panel.type != "visual" or panel.data_source or panel.query_ref:
                             break
                         name = f"panel_{uuid4().hex[:10]}"
                         status(f"{panel.title} 구성 중")
@@ -1231,9 +1319,12 @@ def build_turn_execution(
             async for name, panel, visual_lines in prepare_views():
                 panel_title = scenario_title(panel) if panel.type == "earnings_scenario" else panel.title
                 status(f"{panel_title} 준비 중")
-                query = panel.query(default_ticker)
-                sec_fiscal = requested_fiscal_view(request.question, panel.fiscal_view) if isinstance(query, SecQuery) else None
-                price_detail = panel.price_detail if isinstance(query, PriceQuery) else None
+                reused = panel.query_ref
+                if reused and (reused not in existing_queries or not emit or panel.type != "visual"):
+                    raise CanvasProgramValidationError("invalid_query_reference")
+                query = existing_queries[reused] if reused else panel.query(default_ticker)
+                sec_fiscal = requested_fiscal_view(request.question, panel.fiscal_view) if isinstance(query, SecQuery) and not reused else None
+                price_detail = panel.price_detail if isinstance(query, PriceQuery) and not reused else None
                 if price_detail and panel.price_months is not None and query.interval == "1d":
                     query = query.model_copy(update={"count": max(query.count, panel.price_months * 23 + 1)})
                 rsi_period = _explicit_rsi(query) if panel.type == "price" and not price_detail else None
@@ -1281,8 +1372,8 @@ def build_turn_execution(
                 count_ref = (
                     _literal(str(query.count)) if isinstance(query, PriceQuery) else ""
                 )
-                data_name = f"{name}_data"
-                if isinstance(query, PriceQuery) and not price_detail and (
+                data_name = reused or f"{name}_data"
+                if not reused and isinstance(query, PriceQuery) and not price_detail and (
                     query.instances == "[]" or rsi_period is not None
                 ):
                     key = (query.ticker, query.interval, query.count)
@@ -1309,17 +1400,20 @@ def build_turn_execution(
                                 ),
                             ]
                         )
-                elif query and not (sec_fiscal or price_detail):
+                elif not reused and query and not (sec_fiscal or price_detail):
                     if isinstance(query, PriceQuery):
                         binding = bindings.get(
                             (query.ticker, query.interval, query.count)
                         )
                         if binding:
                             _, ticker_ref, count_ref = binding
-                    if isinstance(query, (PriceQuery, SecQuery)):
+                    if isinstance(query, PriceQuery):
                         ticker_ref = _ticker_binding(
                             parts, state, query.ticker, name, lines
                         )
+                    elif isinstance(query, SecQuery):
+                        # An issuer-bound filing must not follow the price panel's $ticker control.
+                        ticker_ref = "$issuer" if _state_binding(parts, state, "$issuer") == query.ticker else _literal(query.ticker)
                     lines.append(
                         _query_line(
                             data_name, query, ticker_ref=ticker_ref, count_ref=count_ref
@@ -1433,20 +1527,34 @@ def build_turn_execution(
                     metadata["title"] = fiscal_title
                     content = f"Col([{','.join(items)}])"
                 elif panel.type == "visual":
-                    lines.extend(
-                        visual_lines or await _visual_program(
-                            name,
-                            panel,
-                            request.question,
-                            query,
-                            data_name,
-                            lines or ([parts[data_name]] if data_name in parts else []),
-                            (_bounded_evidence(snapshot) if "error" not in snapshot else snapshot)
-                            if query or not brief else {"researchBrief": brief},
-                            model=active_model,
-                            check=check,
+                    if isinstance(query, SecQuery) and quarterly_segment_request(" ".join((request.question, panel.title, panel.visualization or ""))) and not snapshot.get("quarterlySegments"):
+                        raise validation_failure(render(parts) if parts else "root = Col([])",
+                                                 ["요청한 단일 분기 사업부 관측값을 확보하지 못했습니다. 공시 기간과 자료 범위를 확인해 주세요."],
+                                                 code="data_unavailable")
+                    if reused and isinstance(query, FredQuery) and panel.plot == "table":
+                        limit = panel.limit or 12
+                        rows = f'@Each(@Take(@Sort({data_name}.rows,"date"),-{limit}),"row",[row.date,row.value])'
+                        lines.append(
+                            f'{name}_content = {data_name}.status == "loading" ? Text("지표를 조회 중입니다.") : '
+                            f'{data_name}.error ? Text({data_name}.error) : @Count({data_name}.rows) > 0 ? '
+                            f'Col([Caption({data_name}.unit),Table(["관측일","값"],{rows})]) : Text("표시할 관측값이 없습니다.")'
                         )
-                    )
+                    else:
+                        lines.extend(
+                            visual_lines or await _visual_program(
+                                name,
+                                panel,
+                                request.question,
+                                query,
+                                data_name,
+                                list(reachable_statements(parts, reused).values()) if reused
+                                else lines or ([parts[data_name]] if data_name in parts else []),
+                                (_bounded_evidence(snapshot) if "error" not in snapshot else snapshot)
+                                if query or not brief else {"researchBrief": brief},
+                                model=active_model,
+                                check=check,
+                            )
+                        )
                     content = f"{name}_content"
                     metadata["analysisAt"] = datetime.now(UTC).isoformat()
                 elif rsi_period is not None:
@@ -1520,7 +1628,7 @@ def build_turn_execution(
                 if query and not (sec_fiscal or price_detail):
                     metadata["query"] = query.model_dump(exclude_none=True)
                     controls = ""
-                    if isinstance(query, PriceQuery) and rsi_period is None:
+                    if isinstance(query, PriceQuery) and rsi_period is None and not reused:
                         inputs = [f'SymbolSearch({ticker_ref},[],"종목")']
                         if count_ref.startswith("$"):
                             counts = sorted({60, 120, 200, query.count})
@@ -1535,8 +1643,10 @@ def build_turn_execution(
                     content = query_panel
                 lines.append(f"{name} = Card([{title},{content}])")
                 try:
-                    delta = await stage(parts, [name], lines)
+                    delta = await stage(parts, [name], lines, allow_repair=panel.type == "visual")
                 except CanvasBlockLimitError:
+                    raise
+                except CanvasProgramValidationError:
                     raise
                 except ValueError:
                     if not brief or panel.type != "visual":
@@ -1733,6 +1843,8 @@ def build_turn_execution(
         applied: list[dict] = []
         preview: list[dict] = []
         last_rejection = None
+        staged_operations = None
+        preserved_rejection = False
         reference_ids = request.reference_ids
         lock = asyncio.Lock()
         responses = {}
@@ -1747,15 +1859,19 @@ def build_turn_execution(
             return responses[key]
 
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
-            nonlocal staged, inline_program, applied, preview, last_rejection
+            nonlocal staged, inline_program, applied, preview, last_rejection, staged_operations, preserved_rejection
             async with lock:
                 stage = "check_edit_batch"
                 operation_index = None
                 kind = None
                 try:
                     if applied or inline_program:
-                        staged, inline_program, applied, preview = document, None, [], []
-                        raise ValueError("한 대화의 편집은 하나의 도구 호출에 묶어 주세요.")
+                        if operations == staged_operations:
+                            return {"status": "staged", "operations": applied, "alreadyStaged": True}
+                        preserved_rejection = True
+                        return {"status": "rejected", "code": "edit_already_staged", "retryable": False,
+                                "preservedStaged": True, "message": "먼저 검증한 편집을 유지했습니다. 이후의 별도 편집은 적용하지 않았습니다."}
+                    ensure_edit_budget()
                     candidate = document
                     completed = []
                     patches = []
@@ -1796,6 +1912,7 @@ def build_turn_execution(
                                 if not output["inlineChatProgram"]:
                                     raise ValueError("채팅에 표시할 OpenUI를 만들지 못했습니다.")
                                 inline_program = output["inlineChatProgram"]
+                                staged_operations = operations
                                 return {"status": "staged", "destination": "inline"}
                             if not output["patches"]:
                                 raise ValueError("검증할 OpenUI 변경분을 만들지 못했습니다.")
@@ -1815,6 +1932,7 @@ def build_turn_execution(
                         })
                     staged = candidate
                     applied = completed
+                    staged_operations = operations
                     if len(operations) == 1 and operations[0]["kind"] in ("create", "update") and not operations[0].get("placement"):
                         preview = patches
                     last_rejection = None
@@ -1828,12 +1946,19 @@ def build_turn_execution(
                         reason = "exception"
                     log_failure(
                         "edit_canvas_failed", stage=stage, reason=reason, error_type=type(error).__name__,
+                        code=getattr(error, "code", None),
                         operation=kind, operation_index=operation_index, turn_id=state.get("turnId"),
                     )
                     if not isinstance(error, ValueError):
                         raise
                     last_rejection = str(error)
-                    return {"status": "rejected", "message": last_rejection}
+                    if isinstance(error, CanvasProgramValidationError):
+                        return {"status": "rejected", "message": last_rejection,
+                                "code": error.code, "retryable": error.retryable,
+                                "diagnostics": error.model_payload()}
+                    return {"status": "rejected", "message": last_rejection,
+                            "code": "block_limit" if isinstance(error, CanvasBlockLimitError) else "edit_rejected",
+                            "retryable": False}
 
         declarations = statements(request.program) if request.program else {}
         references = []
@@ -1867,6 +1992,8 @@ def build_turn_execution(
         answer = result.brief or "요청을 완료했습니다."
         if last_rejection and not applied and not inline_program:
             answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
+        elif preserved_rejection:
+            answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
         for patch in preview:
             writer(patch)
         event = {"type": "answer", "message": answer}

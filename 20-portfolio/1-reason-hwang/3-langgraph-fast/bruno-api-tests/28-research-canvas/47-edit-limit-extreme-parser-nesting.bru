@@ -1,0 +1,41 @@
+meta {
+  name: RC-EDIT-RELIABILITY-001 Extreme nesting returns controlled parser error and next request succeeds
+  type: http
+  seq: 47
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "program": "root = Col([Text(\"정상 확인\")])",
+    "researchCanvas": true
+  }
+}
+script:pre-request {
+  // This is an empirical parser stress sample, not a promised depth limit.
+  const depth = 10000;
+  const program = "root = " + "Col([".repeat(depth) + 'Text("sample")' + "])".repeat(depth);
+  const extreme = await bru.sendRequest({
+    method: "POST",
+    url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+    data: { program, researchCanvas: true },
+  });
+  bru.setVar("editExtremeNesting", { status: extreme.status, body: extreme.data, length: program.length });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("A 70021-character stress sample receives a controlled JSON parser error", function () {
+    const extreme = bru.getVar("editExtremeNesting");
+    expect(extreme.length).to.equal(70021);
+    expect(extreme.status).to.equal(200);
+    expect(extreme.body).to.deep.equal({ valid: false, errors: ["Unable to parse OpenUI program"] });
+  });
+  test("The next ordinary program is accepted by the same validator", function () {
+    expect(res.getBody()).to.deep.equal({ valid: true, errors: [] });
+  });
+}

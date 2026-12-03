@@ -91,6 +91,17 @@ pnpm -C 1-fe-host exec tsx llm-e2e/reports/render-runbook.ts
 
 스크립트는 런북에서 지정된 회귀 블록만 교체한다. 공개 페이지에서 그룹·질문이 접힌 상태에서도 보이는지, 질문을 펼쳤을 때 기준별 판정과 사진이 나오는지, 새 회차로 바로 이동할 수 있는지 확인한다.
 
+## 증분 편집 한계 검증
+
+[편집 시나리오와 사전 기준](test-assets/edit-reliability-criteria.md)은 시작 질문 33문항과 별도로 평가한다. NVDA 분기 공시 추가, 기존 FRED Query를 공유하는 중첩 편집, 미선택 대상의 복합 수정과 안전한 거절을 실제 모델로 수집한다. 전용 Host·FastAPI를 준비한 뒤 새 실행 ID를 사용한다.
+
+```sh
+LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=edit-limits-live \
+  pnpm -C 1-fe-host test:llm:edit-reliability a b c d-ambiguous d-unavailable d-capacity
+```
+
+실행 전에 기준을 동결하고, 수집한 화면·SSE·저장본·조회 응답을 직접 대조해 실행 폴더의 `review.json`을 작성한다. 같은 환경 변수로 `test:llm:edit-reliability --verify-review`를 실행하면 누락·미충족을 검출한다. 수집 성공은 품질 통과가 아니다. 실행기는 소유 스레드와 브라우저를 정리하며 별도로 시작한 서버는 호출자가 종료한다. 장애 유형과 현재 계약은 [편집 신뢰성 설계](../../docs/stock/research-canvas/edit-reliability/INDEX.md)에서 확인한다.
+
 ## 기존 검증 참고
 
 - 시작 질문과 자유 입력을 별도로 확인한 검증 4와 표/차트·자료 조회·조작 증거. [Deep Agents 검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-4/deep-agents/INDEX.md)

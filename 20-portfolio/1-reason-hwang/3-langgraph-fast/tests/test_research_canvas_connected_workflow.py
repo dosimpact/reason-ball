@@ -50,10 +50,14 @@ async def test_connected_agent_commits_only_a_completed_edit_batch(monkeypatch, 
 
     async def orchestrate(model, question, ticker, read, status, *, canvas, stage_canvas_edit, writer):
         assert "회의의 결론은 투자 보류" in canvas["references"][0]["program"]
-        assert (await stage_canvas_edit([move], {}))["status"] == "staged"
+        initial = await stage_canvas_edit([move], {})
+        assert initial["status"] == "staged"
         result = ResearchResult("참고 메모를 옮겼습니다.", {})
         if outcome == "split":
-            assert (await stage_canvas_edit([move], {}))["status"] == "rejected"
+            repeated = await stage_canvas_edit([move], {})
+            assert repeated["status"] == "staged"
+            assert repeated["alreadyStaged"] is True
+            assert repeated["operations"] == initial["operations"]
         writer({"type": "todos", "todos": [{"content": "메모 이동", "status": "in_progress"}]})
         writer({"type": "todos", "todos": [{"content": "메모 이동", "status": "completed"}]})
         return replace(result, completed=False) if outcome == "interrupted" else result
@@ -80,9 +84,8 @@ async def test_connected_agent_commits_only_a_completed_edit_batch(monkeypatch, 
     else:
         output = await graph.ainvoke(payload, config)
         assert output["canvasRevision"] == 2
-        assert commits == [candidate if outcome == "complete" else document]
-        if outcome == "split":
-            assert "적용하지 못했습니다" in output["canvasDocument"]["conversation"][0]["answer"]
+        assert commits == [candidate]
+        assert output["canvasDocument"]["conversation"][0]["answer"] == "참고 메모를 옮겼습니다."
 
 
 @pytest.mark.asyncio

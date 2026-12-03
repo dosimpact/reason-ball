@@ -288,6 +288,7 @@ async def read_sec(ticker: str, *, overview: bool = False) -> dict:
             "rows": [],
             "annualFinancials": [],
             "annualSegments": [],
+            "quarterlySegments": [],
             "latestResults": [],
             "segmentTimeline": {"names": [], "rows": []},
             "status": "unavailable",
@@ -488,6 +489,7 @@ async def _read_dart_overview(ticker: str) -> dict:
         "rows": rows,
         "annualFinancials": list(reversed(annual)),
         "annualSegments": [],
+        "quarterlySegments": [],
         "latestResults": rows,
         "segmentTimeline": {"names": [], "rows": []},
         "status": "ready",
@@ -515,6 +517,7 @@ async def _local_sec(ticker: str, client: SecClient) -> dict | None:
     facts_by_tag: dict = {}
     segments: list[dict] = []
     annual_segments: dict[tuple[str, str], dict] = {}
+    quarterly_reports: dict[tuple[str, str], tuple[tuple[str, str, str], list[dict]]] = {}
     recent = filings[:5]
     annual_filing = next((f for f in filings if f["formType"].startswith("10-K")), None)
     if annual_filing is None:
@@ -533,11 +536,13 @@ async def _local_sec(ticker: str, client: SecClient) -> dict | None:
             )
         except (ValueError, TypeError):
             continue
-        _collect_local_facts(facts_by_tag, snapshot["facts"], filing)
-        segments.extend(_segment_revenue(snapshot["facts"], filing, cik))
+        facts = snapshot["facts"]
+        _collect_local_facts(facts_by_tag, facts, filing)
+        segments.extend(_segment_revenue(facts, filing, cik))
+        _keep_quarterly_segment_reports(quarterly_reports, facts, filing, cik)
         if filing["formType"].startswith("10-K"):
             for segment in _segment_revenue(
-                snapshot["facts"], filing, cik, annual=True
+                facts, filing, cik, annual=True
             ):
                 key = (segment["periodEnd"], segment["member"])
                 if (
@@ -562,6 +567,9 @@ async def _local_sec(ticker: str, client: SecClient) -> dict | None:
         and item["filingUrl"] == result["sourceUrl"]
     ]
     result["segments"] = latest_segments[:40]
+    result["quarterlySegments"] = [
+        row for period in sorted(quarterly_reports) for row in quarterly_reports[period][1]
+    ]
     return result
 
 
@@ -576,13 +584,59 @@ def _qname_local(value: str | None) -> str:
     return (value or "").rsplit("}", 1)[-1]
 
 
+_BUSINESS_SEGMENT_AXIS = "StatementBusinessSegmentsAxis"
+_US_GAAP = "{http://fasb.org/us-gaap/"
+_CONSOLIDATION_ITEMS_AXIS = re.compile(r"\{http://fasb\.org/(?:us-gaap|srt)/\d{4}\}ConsolidationItemsAxis")
+_OPERATING_SEGMENTS_MEMBER = re.compile(r"\{http://fasb\.org/us-gaap/\d{4}\}OperatingSegmentsMember")
+
+
+def _operating_segments_qualifier(dimension: dict) -> bool:
+    axis, member = dimension.get("dimension") or "", dimension.get("member") or ""
+    return (
+        dimension.get("kind") == "explicit"
+        and _CONSOLIDATION_ITEMS_AXIS.fullmatch(axis) is not None
+        and _OPERATING_SEGMENTS_MEMBER.fullmatch(member) is not None
+    )
+
+
+def _keep_quarterly_segment_reports(
+    reports: dict[tuple[str, str], tuple[tuple[str, str, str], list[dict]]],
+    facts: list[dict], filing: dict, cik: str,
+) -> None:
+    form = filing.get("formType")
+    filed, report_date, accession = (filing.get(key) for key in ("filingDate", "reportDate", "accessionNo"))
+    if form not in {"10-Q", "10-Q/A"} or not _filing_url(cik, accession):
+        return
+    try:
+        date.fromisoformat(filed)
+    except (TypeError, ValueError):
+        return
+
+    by_period: dict[tuple[str, str], list[dict]] = {}
+    for row in _segment_revenue(facts, filing, cik, comparative_quarters=True):
+        by_period.setdefault((row["periodStart"], row["periodEnd"]), []).append({
+            **row, "reportDate": report_date, "form": form,
+            "periodRole": "reported" if row["periodEnd"] == report_date else "comparative",
+        })
+
+    # Choose one source for an entire period to avoid combining incompatible segment disclosures.
+    source = (filed, report_date, accession)
+    for period, rows in by_period.items():
+        if period not in reports or source > reports[period][0]:
+            reports[period] = (source, sorted(rows, key=lambda row: row["member"]))
+
+
 def _segment_revenue(
     facts: list[dict], filing: dict, cik: str, *, annual: bool = False,
-    axes: frozenset[str] | None = None,
+    axes: frozenset[str] | None = None, comparative_quarters: bool = False,
 ) -> list[dict]:
     """Preserve explicit reporting axes; never treat different axes as additive."""
     if axes is None:
-        axes = frozenset({"StatementBusinessSegmentsAxis"} if annual else _SEGMENT_AXES)
+        axes = frozenset({_BUSINESS_SEGMENT_AXIS} if annual or comparative_quarters else _SEGMENT_AXES)
+    try:
+        comparison_end = date.fromisoformat(filing["reportDate"]) if comparative_quarters else None
+    except (KeyError, TypeError, ValueError):
+        return []
     groups: dict[tuple, dict] = {}
     conflicts = set()
     for item in facts:
@@ -599,6 +653,8 @@ def _segment_revenue(
                     and _qname_local(d.get("member")) == "OperatingSegmentsMember"
                 )
             ]
+        elif comparative_quarters:
+            dimensions = [dimension for dimension in dimensions if not _operating_segments_qualifier(dimension)]
         period = item.get("period") or {}
         unit = item.get("unit") or {}
         if (
@@ -610,7 +666,7 @@ def _segment_revenue(
             )
             or unit.get("numerator") != ["{http://www.xbrl.org/2003/iso4217}USD"]
             or unit.get("denominator") != []
-            or (not annual and period.get("endDate") != filing.get("reportDate"))
+            or (not (annual or comparative_quarters) and period.get("endDate") != filing.get("reportDate"))
         ):
             continue
         dimension = dimensions[0]
@@ -618,6 +674,7 @@ def _segment_revenue(
         member = _qname_local(dimension.get("member"))
         if (
             axis not in axes
+            or (comparative_quarters and not (dimension.get("dimension") or "").startswith(_US_GAAP))
             or not member
             or dimension.get("kind") != "explicit"
         ):
@@ -630,6 +687,8 @@ def _segment_revenue(
         except (KeyError, ValueError, TypeError):
             continue
         if not _duration_matches(start, end, annual) or not math.isfinite(value):
+            continue
+        if comparison_end is not None and end != comparison_end and not _duration_matches(end, comparison_end, annual=True):
             continue
         key = (tag, axis, member, start, end)
         if key in groups and groups[key]["value"] != value:
@@ -749,6 +808,7 @@ def _sec_payload(
         "asOf": latest["periodEnd"],
         "annualFinancials": annual,
         "annualSegments": [],
+        "quarterlySegments": [],
         "status": "ready",
         "rows": rows,
     }

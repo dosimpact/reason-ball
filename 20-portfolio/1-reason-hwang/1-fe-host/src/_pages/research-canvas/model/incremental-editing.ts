@@ -9,6 +9,7 @@ import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
 
 const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
 const emptyProgram = "root = Col([])";
+const blockPlacementChanged = "이 요청의 범위를 벗어난 블록 배치 변경이 감지되었습니다.";
 
 export function validateCanvasProgram(program: string) {
   const declarations = canvasStatements(program);
@@ -27,7 +28,7 @@ function assertPreviousBlocks(before: Snapshot, after: Snapshot) {
   if (before.blocks.length !== positions.length || before.blocks.some((block, index) => {
     return block.id !== positions[index].id || block.parentId !== positions[index].parentId;
   })) {
-    throw new Error("이 요청의 범위를 벗어난 블록 배치 변경이 감지되었습니다.");
+    throw new Error(blockPlacementChanged);
   }
 }
 
@@ -73,6 +74,11 @@ export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetI
   const merged = canvasStatements(program);
   for (const [name, expression] of changes) {
     if (merged.get(name) !== expression) throw new Error("수정 결과에 연결되지 않은 OpenUI 선언이 있습니다.");
+  }
+  // The inline normalizer can reuse a name pruned by the merge. Reject the removed
+  // declaration before indexing so a new inline child cannot inherit the old ID.
+  if (before.blocks.some(block => block.declaration && !merged.has(block.declaration))) {
+    throw new Error(blockPlacementChanged);
   }
   const metadata = new Map(patch.blocks?.filter(block => changes.has(block.statement)).map(({ statement, ...block }) => [statement, block]));
   const next = indexCanvasProgram(before, program, metadata);

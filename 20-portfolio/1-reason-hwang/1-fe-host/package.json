@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:e2e:calculation": "playwright test --project=calculation",
+    "test:llm:edit-reliability": "tsx llm-e2e/test-assets/edit-reliability.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "sec-ui:generate": "openui generate src/shared/ui/intelligent-ui/library.ts --out src/shared/config/openui/system-prompt.txt && node scripts/sync-sec-ui.mjs",

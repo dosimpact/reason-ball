@@ -1,3 +1,4 @@
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -149,3 +150,75 @@ def test_live_kospi_ranking_refresh_keeps_requested_order_and_fields(direction, 
     assert "YTD" in view
     assert "row.eventDate" in view and "row.eventUrl" in view
     assert "Action([@Run(block1_kospi_data)])" in view
+
+
+
+def _quarterly_row(start, end, member, value, **extras):
+    return {
+        "periodStart": start, "periodEnd": end, "axis": "StatementBusinessSegmentsAxis",
+        "member": member, "tag": "Revenues", "unit": "USD", "value": value, "form": "10-Q",
+        "filed": "2026-08-26",
+        "filingUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/0001045810-26-000075-index.htm",
+        **extras,
+    }
+
+
+def test_quarterly_chart_pivots_members_and_scales_values_but_table_preserves_exact_usd():
+    compute = "ComputeAndNetworkingSegmentMember"
+    graphics = "GraphicsSegmentMember"
+    current = ("2026-04-27", "2026-07-26")
+    prior = ("2025-04-28", "2025-07-27")
+    rows = [
+        _quarterly_row(*current, graphics, 7_922_000_000),
+        _quarterly_row(*current, compute, 88_299_000_000),
+        _quarterly_row(*prior, graphics, 5_412_000_000),
+        _quarterly_row(*prior, compute, 41_331_000_000),
+        _quarterly_row("2026-01-26", "2026-04-26", compute, 74_550_000_000),
+        _quarterly_row("2026-01-26", current[1], compute, 162_850_000_000),
+        _quarterly_row(*current, "DataCenter", 55_000_000_000, axis="ProductOrServiceAxis"),
+        _quarterly_row(*current, "EuroSegment", 11_000_000_000, unit="EUR"),
+    ]
+    output = render_panel({"quarterlySegments": rows}, dataset="quarterlySegments", plot="line")
+    chart = output.split("Chart(", 1)[1].split("),", 1)[0]
+    compute_label = "Compute & Networking (십억 USD)"
+    graphics_label = "Graphics (십억 USD)"
+    assert json.loads(f"[{chart}]") == [
+        "line", [
+            {"periodEnd": prior[1], compute_label: 41.331, graphics_label: 5.412},
+            {"periodEnd": "2026-04-26", compute_label: 74.55, graphics_label: None},
+            {"periodEnd": current[1], compute_label: 88.299, graphics_label: 7.922},
+        ],
+        "periodEnd", [compute_label, graphics_label],
+    ]
+    assert 'Caption("사업부별 분기 매출 · 십억 USD · 분기 종료일 기준")' in output
+    assert 'Table(["분기 시작일", "분기 종료일", "사업부", "매출 (USD)", "SEC 공시"]' in output
+    for row in rows[:5]:
+        assert str(row["value"]) in output
+    assert output.count('Link("10-Q · 2026-08-26","https://www.sec.gov/') == 5
+    for excluded in (162_850_000_000, 55_000_000_000, 11_000_000_000):
+        assert str(excluded) not in output
+
+
+def test_quarterly_conflicts_remain_in_source_table_without_an_invented_chart_value():
+    member = "GraphicsSegmentMember"
+    start, end = "2026-04-27", "2026-07-26"
+    rows = [
+        _quarterly_row(start, end, member, 7_922_000_000),
+        _quarterly_row(start, end, member, 7_933_000_000, filingUrl="https://example.com/not-a-sec-filing"),
+    ]
+    output = render_panel({"quarterlySegments": rows}, dataset="quarterlySegments", plot="bar")
+    chart = output.split("Chart(", 1)[1].split("),", 1)[0]
+    assert json.loads(f"[{chart}]")[1] == [{"periodEnd": end, "Graphics (십억 USD)": None}]
+    assert "7922000000" in output and "7933000000" in output
+    assert "서로 다른 관측값" in output and "공시 링크 없음" in output
+    assert "example.com" not in output
+
+
+def test_quarterly_table_only_keeps_raw_values_and_empty_data_displays_explicitly():
+    rows = [_quarterly_row("2026-04-27", "2026-07-26", "GraphicsSegmentMember", 7_922_000_000)]
+    output = render_panel({"quarterlySegments": rows}, dataset="quarterlySegments", plot="table")
+    assert "Chart(" not in output and "7922000000" in output
+    no_rows = [{"axis": "ProductOrServiceAxis", "unit": "USD", "value": 0}]
+    assert render_panel({"quarterlySegments": no_rows}, dataset="quarterlySegments", plot="line") == (
+        'Text("확인된 단일 분기 사업부 매출이 없습니다.")'
+    )

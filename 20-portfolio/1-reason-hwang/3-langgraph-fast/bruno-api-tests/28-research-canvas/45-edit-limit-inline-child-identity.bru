@@ -1,0 +1,43 @@
+meta {
+  name: RC-EDIT-RELIABILITY-001 Reject recycling a removed inline child ID
+  type: http
+  seq: 45
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "researchCanvasDraft": {
+      "mode": "stage",
+      "document": {
+        "id": "inline-child-fixture",
+        "title": "Inline child identity",
+        "ticker": "",
+        "conversation": [],
+        "program": "root = Col([annual])\nannual = Card([_canvas_inline_1])\n_canvas_inline_1 = Table([\"Annual\"], [[2026]])",
+        "blocks": [
+          { "id": "annual", "declaration": "annual", "title": "Annual", "pinned": false, "layout": { "x": 0, "y": 0, "w": 24, "h": 4 } },
+          { "id": "existing-table", "declaration": "_canvas_inline_1", "parentId": "annual", "title": "표", "pinned": false, "layout": { "x": 0, "y": 0, "w": 24, "h": 4 } }
+        ]
+      },
+      "selectedIds": [],
+      "edits": [{
+        "kind": "update",
+        "patches": [{ "type": "patch", "selectedIds": ["annual"], "program": "annual = Card([Table([\"Quarterly\"], [[1]])])" }]
+      }]
+    }
+  }
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("Updating a parent cannot discard the old child and recycle its ID", function () {
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("블록 배치 변경");
+    expect(body).not.to.have.property("document");
+  });
+}

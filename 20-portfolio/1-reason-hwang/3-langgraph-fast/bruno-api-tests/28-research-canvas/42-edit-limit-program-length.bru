@@ -1,0 +1,42 @@
+meta {
+  name: RC-EDIT-RELIABILITY-001 Merged program length limit
+  type: http
+  seq: 42
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const document = {
+    id: "length-fixture", title: "Length limit", ticker: "", conversation: [], blocks: [],
+    program: 'root = Col([annual])\nannual = Card([Text("Annual")])',
+  };
+  const root = 'root = Col([annual, quarterly])';
+  const quarterly = count => `quarterly = Card([Text("${"x".repeat(count)}")])`;
+  const padding = 256000 - [root, 'annual = Card([Text("Annual")])', quarterly(0)].join("\n").length;
+  const payload = extra => ({ researchCanvasDraft: {
+    mode: "stage", document, selectedIds: [],
+    edits: [{ kind: "create", patches: [{ type: "patch", program: [root, quarterly(padding + extra)].join("\n") }] }],
+  } });
+  const accepted = await bru.sendRequest({
+    method: "POST", url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate", data: payload(0),
+  });
+  bru.setVar("editProgramLimitAccepted", { status: accepted.status, length: accepted.data.document?.program?.length });
+  req.setBody(payload(1));
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("256000 merged characters pass and 256001 reject without returning a document", function () {
+    expect(bru.getVar("editProgramLimitAccepted")).to.deep.equal({ status: 200, length: 256000 });
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("256000");
+    expect(body).not.to.have.property("document");
+  });
+}
