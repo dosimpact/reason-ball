@@ -209,8 +209,20 @@ export const InlineTableAndChart: Story = {
     const parent = canvas.getByRole("article", { name: "인라인 표와 차트" });
     const table = within(parent).getByRole("article", { name: /^표$/ });
     const chart = within(parent).getByRole("article", { name: /^차트$/ });
+    const restingBorder = getComputedStyle(canvasElement).getPropertyValue("--border").trim();
     for (const article of [parent, table, chart]) {
-      await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(37, 99, 235)" });
+      await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: restingBorder });
+    }
+    await userEvent.click(within(table).getByRole("table"));
+    await expect(table).toHaveFocus();
+    await expect(table).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)" });
+    await expect(parent).toHaveStyle({ borderTopColor: restingBorder });
+    within(chart).getByRole("button", { name: "차트 이동" }).focus();
+    await expect(chart).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)" });
+    await expect(table).toHaveStyle({ borderTopColor: restingBorder });
+    await userEvent.click(canvasElement);
+    for (const article of [parent, table, chart]) {
+      await expect(article).toHaveStyle({ borderTopColor: restingBorder });
     }
     await expect(within(table).getByRole("button", { name: "표 이동" })).toBeEnabled();
     await expect(within(chart).getByRole("button", { name: "차트 이동" })).toBeEnabled();

@@ -205,7 +205,7 @@ export function ResearchCanvasGrid({
     const pinLabel = block.pinned ? "고정 해제" : "고정";
     const isSelected = selected.includes(id);
     const SelectionIcon = isSelected ? SquareCheck : Square;
-    return <article className="research-canvas-block" aria-label={label} data-card={card || undefined} data-compact={compact} data-frozen={frozen} data-canvas-block={id} data-parent-id={block.parentId}
+    return <article className="research-canvas-block" aria-label={label} tabIndex={frozen ? undefined : -1} data-card={card || undefined} data-compact={compact} data-frozen={frozen} data-canvas-block={id} data-parent-id={block.parentId}
       data-canvas-dragging={drag.sourceId === id || undefined}
       data-drop-position={landing?.id === id ? landing.position : undefined}
       data-selected={isSelected}

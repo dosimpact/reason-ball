@@ -50,7 +50,8 @@
 .research-canvas-block { background: var(--card); color: var(--card-foreground); border-radius: 12px; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .research-canvas-block:not([data-frozen="true"]) { padding-top: 28px; }
 .research-canvas-block[data-card="true"] { border: 1px solid var(--border); }
-.research-canvas-block:not([data-frozen="true"]) { border: 1px solid var(--research-canvas-boundary); }
+.research-canvas-block:not([data-frozen="true"]) { border: 1px solid var(--border); }
+.research-canvas-block:not([data-frozen="true"]):focus-within:not(:has(.research-canvas-block:focus-within)) { border-color: var(--research-canvas-boundary); }
 .research-canvas-block[data-card="true"] > .research-canvas-block-content > :is([data-slot="card"], .iui-card) {
   border: 0;
   border-radius: 0;
