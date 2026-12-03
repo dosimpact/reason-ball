@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import ReactGridLayout, { noCompactor, useContainerWidth, type LayoutItem } from "react-grid-layout";
+import ReactGridLayout, { noCompactor, useContainerWidth } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
-import { orderedCanvasGridIds, reorderCanvasGrid } from "../model/canvas-grid";
+import { orderedCanvasGridIds } from "../model/canvas-grid";
 import type { Block } from "../model/research-canvas";
 
 export type CanvasLayouts = Map<string, Block["layout"]>;
@@ -14,7 +14,7 @@ type Props = {
   blocks: Block[];
   layouts: CanvasLayouts;
   disabled: boolean;
-  onLayouts?: (layouts: CanvasLayouts) => void;
+  drag: { start: (id: string, event: Event) => void; move: (event: Event) => void; stop: (event: Event) => void; reset: number };
 };
 
 function NaturalPanel({ id, onHeight, children }: { id: string; onHeight: (id: string, height: number) => void; children: ReactNode }) {
@@ -40,7 +40,7 @@ const dragCompactor = { ...noCompactor, allowOverlap: true };
 const panelGap = 12;
 const rowHeight = 1;
 
-export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled, onLayouts }: Props) {
+export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled, drag }: Props) {
   const { width, containerRef, mounted } = useContainerWidth();
   const active = useRef(false);
   const [gesture, setGesture] = useState(0);
@@ -61,34 +61,28 @@ export function ResearchCanvasLayout({ ids, children, blocks, layouts, disabled,
   }, []);
 
   useEffect(() => {
-    function cancel(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !active.current) return;
+    if (active.current) {
       active.current = false;
       setGesture(value => value + 1);
     }
-    document.addEventListener("keydown", cancel, true);
-    return () => document.removeEventListener("keydown", cancel, true);
-  }, []);
-
-  function finish(item: LayoutItem | null) {
-    if (!active.current) return;
-    active.current = false;
-    if (!item || disabled) return;
-    const nearest = layout.reduce((best, candidate) =>
-      Math.abs(candidate.y - item.y) < Math.abs(best.y - item.y) ? candidate : best);
-    const changed = reorderCanvasGrid(siblings, item.i, ordered.indexOf(nearest.i));
-    if (changed && onLayouts) onLayouts(new Map([...layouts, ...changed]));
-    // Reset RGL's transient position even if a pinned slot prevented the reorder.
-    setGesture(previous => previous + 1);
-  }
+  }, [drag.reset]);
 
   return <div ref={containerRef} className="research-canvas-layout" data-grid-owner={owner}>
     {mounted && <ReactGridLayout key={gesture} width={width} layout={layout} compactor={dragCompactor}
+      autoSize={false} style={{ height: Math.max(0, bottom * (rowHeight + panelGap) - panelGap) }}
       gridConfig={{ cols: 1, rowHeight, margin: [panelGap, panelGap], containerPadding: [0, 0] }}
-      dragConfig={{ enabled: !disabled, handle: `.research-canvas-drag[data-grid-parent="${owner}"]` }}
+      dragConfig={{ enabled: !disabled, handle: `.research-canvas-drag[data-grid-parent="${owner}"]`, threshold: 4 }}
       resizeConfig={{ enabled: false, handles: [] }}
-      onDragStart={() => { active.current = true; }}
-      onDragStop={(_value, _old, item) => finish(item)}>
+      onDragStart={(_value, _old, item, _placeholder, event) => {
+        if (item) { active.current = true; drag.start(item.i, event); }
+      }}
+      onDrag={(_value, _old, _item, _placeholder, event) => { if (active.current) drag.move(event); }}
+      onDragStop={(_value, _old, _item, _placeholder, event) => {
+        if (!active.current) return;
+        active.current = false;
+        drag.stop(event);
+        setGesture(value => value + 1);
+      }}>
       {ordered.map(id => <div key={id} className="research-canvas-grid-panel">
         <NaturalPanel id={id} onHeight={reportHeight}>{children[ids.indexOf(id)]}</NaturalPanel>
       </div>)}

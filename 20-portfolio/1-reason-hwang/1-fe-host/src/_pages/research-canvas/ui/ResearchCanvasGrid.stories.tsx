@@ -68,6 +68,9 @@ export const ReadOnly: Story = {
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
     await expect(canvas.getByText("SEC EDGAR · 기준일 2026-06-27")).toBeVisible();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
+    for (const article of canvas.getAllByRole("article")) {
+      await expect(getComputedStyle(article).borderTopColor).not.toBe("rgb(37, 99, 235)");
+    }
   },
 };
 
@@ -206,6 +209,9 @@ export const InlineTableAndChart: Story = {
     const parent = canvas.getByRole("article", { name: "인라인 표와 차트" });
     const table = within(parent).getByRole("article", { name: /^표$/ });
     const chart = within(parent).getByRole("article", { name: /^차트$/ });
+    for (const article of [parent, table, chart]) {
+      await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(37, 99, 235)" });
+    }
     await expect(within(table).getByRole("button", { name: "표 이동" })).toBeEnabled();
     await expect(within(chart).getByRole("button", { name: "차트 이동" })).toBeEnabled();
     await expect(within(table).getByRole("table")).toHaveTextContent("2월");

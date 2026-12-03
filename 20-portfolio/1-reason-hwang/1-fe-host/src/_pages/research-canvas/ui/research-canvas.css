@@ -1,6 +1,6 @@
 @import "./research-canvas-home.css";
 
-.research-canvas-shell { --research-canvas-accent: color-mix(in srgb, var(--primary) 11%, var(--background)); min-height: 100svh; background: var(--background); color: var(--foreground); }
+.research-canvas-shell { --research-canvas-accent: color-mix(in srgb, var(--primary) 11%, var(--background)); --research-canvas-boundary: #2563eb; min-height: 100svh; background: var(--background); color: var(--foreground); }
 .research-canvas-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px clamp(18px, 4vw, 48px); border-bottom: 1px solid var(--border); }
 .research-canvas-brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 700; white-space: nowrap; }
 .research-canvas-view-tabs, .research-canvas-block-actions, .research-canvas-composer-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -50,6 +50,7 @@
 .research-canvas-block { background: var(--card); color: var(--card-foreground); border-radius: 12px; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .research-canvas-block:not([data-frozen="true"]) { padding-top: 28px; }
 .research-canvas-block[data-card="true"] { border: 1px solid var(--border); }
+.research-canvas-block:not([data-frozen="true"]) { border: 1px solid var(--research-canvas-boundary); }
 .research-canvas-block[data-card="true"] > .research-canvas-block-content > :is([data-slot="card"], .iui-card) {
   border: 0;
   border-radius: 0;
@@ -97,7 +98,25 @@
 .research-canvas-natural-panel { min-width: 0; display: flow-root; }
 .research-canvas-layout .research-canvas-block-content { overflow: visible; flex: none; }
 .research-canvas-layout .research-canvas-block-content [role="region"][class*="max-h-"] { max-height: none; overflow-y: visible; }
-.research-canvas-layout .react-grid-placeholder { background: var(--primary); opacity: .12; border-radius: 0; }
+.research-canvas-layout .react-grid-placeholder { display: none; }
+.research-canvas-grid-panel:has([data-canvas-dragging="true"]) { z-index: 100 !important; }
+.research-canvas-grid-panel:has(> .research-canvas-natural-panel > [data-canvas-dragging="true"]) { pointer-events: none !important; }
+.research-canvas-block[data-canvas-dragging="true"] { opacity: .85; box-shadow: 0 8px 28px #2563eb30; }
+.research-canvas-block[data-canvas-dragging="true"], .research-canvas-block[data-canvas-dragging="true"] * { pointer-events: none !important; }
+.research-canvas-block[data-drop-position="inside"] { outline: 3px solid var(--research-canvas-boundary); outline-offset: 2px; }
+.research-canvas-drop-label { display: none; }
+.research-canvas-drag-status { position: fixed; z-index: 10001; inset: auto 20px 20px auto; max-width: min(320px, calc(100vw - 40px)); padding: 8px 12px; border-radius: 8px; color: #fff; background: #2563eb; font-size: .8rem; pointer-events: none; }
+.research-canvas-drop-preview { position: fixed; z-index: 10000; pointer-events: none; color: #2563eb; }
+.research-canvas-drop-preview[data-drop-preview="inside"] { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 12px; background: #2563eb08; }
+.research-canvas-drop-preview[data-drop-preview="before"]::before,
+.research-canvas-drop-preview[data-drop-preview="after"]::before { content: ""; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: currentColor; }
+.research-canvas-drop-preview[data-drop-preview="before"]::before { top: -7px; }
+.research-canvas-drop-preview[data-drop-preview="after"]::before { bottom: -7px; }
+.research-canvas-drop-preview > span { position: absolute; top: 6px; left: 12px; padding: 3px 7px; border-radius: 4px; background: #2563eb; color: #fff; font-size: .75rem; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.research-canvas-drop-preview[data-drop-preview="before"] > span { top: -28px; }
+.research-canvas-drop-preview[data-drop-preview="after"] > span { top: auto; bottom: -28px; }
+.research-canvas-root-drop { margin-top: 12px; padding: 12px; text-align: center; border: 1px dashed #2563eb; border-radius: 8px; color: #2563eb; font-size: .8rem; }
+.research-canvas-root-drop[data-drop-position] { background: #2563eb0d; }
 .research-canvas-block-view-tools { position: absolute; right: 4px; top: 4px; z-index: 3; background: var(--card); border-radius: 6px; }
 .research-canvas-block:fullscreen { width: 100vw; height: 100dvh; padding: 48px 24px 24px; border-radius: 0; overflow: auto; }
 .research-canvas-block:fullscreen > .research-canvas-block-content { overflow: auto; }

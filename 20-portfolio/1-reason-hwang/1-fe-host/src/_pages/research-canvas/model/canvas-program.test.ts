@@ -111,6 +111,61 @@ describe("Research Canvas program and layout", () => {
     expect(removeCanvasBlock(promoted, destination.id).blocks.map(block => block.id)).toEqual([analysis.id, note.id]);
   });
 
+  it.each([
+    { target: "c", position: "before", destination: 'Card([d, moving, c, Text("구분"), e, f])' },
+    { target: "c", position: "after", destination: 'Card([d, c, moving, Text("구분"), e, f])' },
+    { target: "destination", position: "inside", destination: 'Card([c, d, Text("구분"), f, e, moving])' },
+  ] as const)("keeps visible run order on a cross-parent $position drop", ({ target, position, destination }) => {
+    const source = [
+      'root = Col([source, destination])',
+      'source = Card([a, b, moving, Text("유지"), extraFirst, extraLast])',
+      'destination = Card([c, d, Text("구분"), e, f])',
+      'moving = Card([detail])',
+      ...["a", "b", "c", "d", "e", "f", "extraFirst", "extraLast", "detail"]
+        .map(name => `${name} = Card([Text("${name}")])`),
+    ].join("\n");
+    const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, source);
+    const visualOrder: Record<string, number> = { a: 8, b: 0, moving: 4, c: 4, d: 0, e: 4, f: 0, extraFirst: 4, extraLast: 0 };
+    canvas.blocks = canvas.blocks.map(block => {
+      const y = visualOrder[block.declaration ?? ""];
+      return y === undefined ? block : { ...block, layout: { ...block.layout, y } };
+    });
+    const byName = new Map(canvas.blocks.map(block => [block.declaration, block]));
+    const moving = byName.get("moving")!;
+    const next = moveCanvasBlock(canvas, moving.id, byName.get(target)!.id, position);
+    const declarations = canvasStatements(next.program!);
+    expect(declarations.get("source")).toBe('Card([b, a, Text("유지"), extraFirst, extraLast])');
+    expect(declarations.get("destination")).toBe(destination);
+    expect(declarations.get("moving")).toBe('Card([detail])');
+    expect(new Set(next.blocks.map(block => block.id))).toEqual(new Set(canvas.blocks.map(block => block.id)));
+    expect(next.blocks.find(block => block.id === moving.id)?.parentId).toBe(byName.get("destination")!.id);
+    expect(next.blocks.find(block => block.declaration === "detail")).toEqual(byName.get("detail"));
+    for (const name of ["extraFirst", "extraLast", ...(position === "inside" ? ["c", "d"] : ["e", "f"])]) {
+      expect(next.blocks.find(block => block.declaration === name)).toEqual(byName.get(name));
+    }
+    expect(next.blocks.filter(block => ["b", "a"].includes(block.declaration ?? "")).map(block => block.layout.y))
+      .toEqual([0, 4]);
+  });
+
+  it("promotes a child beside its parent in the visible root order", () => {
+    const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, [
+      'root = Col([parent, first, second])',
+      'parent = Card([moving, Title("그룹")])',
+      'moving = Card([Text("자식")])',
+      'first = Card([Text("첫째")])',
+      'second = Card([Text("둘째")])',
+    ].join("\n"));
+    const [parent, moving, first, second] = canvas.blocks;
+    parent.layout.y = 8;
+    first.layout.y = 4;
+    second.layout.y = 0;
+
+    const next = moveCanvasBlock(canvas, moving.id, parent.id, "before");
+    expect(canvasStatements(next.program!).get("root")).toBe("Col([second, first, moving, parent])");
+    expect(next.blocks.map(block => block.id)).toEqual([second.id, first.id, moving.id, parent.id]);
+    expect(next.blocks.find(block => block.id === moving.id)?.parentId).toBeUndefined();
+  });
+
   it("migrates old block state, query tools and layout into a single program", () => {
     const snapshot: Snapshot = {
       ticker: "MSFT",

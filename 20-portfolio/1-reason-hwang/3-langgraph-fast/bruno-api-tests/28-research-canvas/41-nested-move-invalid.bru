@@ -1,0 +1,46 @@
+meta {
+  name: RC-LAYOUT-001 Nested move batch rejects cycles and pinned sources
+  type: http
+  seq: 41
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const fixture = bru.getVar("nestedMoveFixture");
+  if (!fixture) throw new Error("Run nested move regression 40 before 41.");
+  const { stage, ids, inside } = fixture;
+  const pinAttempt = { kind: "move", blockId: ids.fixed, targetId: ids.destination, position: "inside" };
+  const pinned = await bru.sendRequest({
+    method: "POST",
+    url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+    data: { researchCanvasDraft: { ...stage, edits: [inside, pinAttempt] } },
+  }).catch(error => {
+    if (!error.response) throw error;
+    return error.response;
+  });
+  bru.setVar("nestedMovePinnedResult", { status: pinned.status, body: pinned.data });
+  const cycleAttempt = { kind: "move", blockId: ids.destination, targetId: ids.leaf, position: "inside" };
+  req.setBody({ researchCanvasDraft: { ...stage, edits: [inside, cycleAttempt] } });
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("A later move under a descendant rejects the full batch without a partial document", function () {
+    const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("이 위치에서는 블록을 옮길 수 없습니다.");
+    expect(body).not.to.have.property("document");
+  });
+  test("A later pinned-source move rejects the full batch without a partial document", function () {
+    const { status, body } = bru.getVar("nestedMovePinnedResult");
+    expect(status).to.equal(422);
+    expect(body.errors.join(" ")).to.include("고정된 블록을 옮기려면 먼저 고정을 해제해 주세요.");
+    expect(body).not.to.have.property("document");
+  });
+}

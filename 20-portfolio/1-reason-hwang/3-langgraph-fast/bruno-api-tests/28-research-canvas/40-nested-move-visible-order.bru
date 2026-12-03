@@ -1,0 +1,85 @@
+meta {
+  name: RC-LAYOUT-001 Nested move keeps previously dragged sibling order
+  type: http
+  seq: 40
+}
+post {
+  url: {{uiBaseUrl}}/api/sec-ui/validate
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  const definitions = [
+    ["source", null, 0],
+    ["a", "source", 8],
+    ["b", "source", 0],
+    ["moving", "source", 4],
+    ["leaf", "moving", 0],
+    ["fixed", "source", 12],
+    ["destination", null, 4],
+    ["c", "destination", 4],
+    ["d", "destination", 0],
+    ["e", "destination", 4],
+    ["f", "destination", 0],
+  ];
+  const ids = Object.fromEntries(definitions.map(([name], index) => [
+    name, String(index + 1).padStart(8, "0") + "-1111-4111-8111-111111111111",
+  ]));
+  const document = {
+    id: "nested-move-order", title: "보이는 순서 검증", ticker: "", conversation: [],
+    program: [
+      "root = Col([source, destination])",
+      'source = Card([a, b, moving, Text("유지"), fixed])',
+      "moving = Card([leaf])",
+      'destination = Card([c, d, Text("구분"), e, f])',
+      ...["a", "b", "leaf", "fixed", "c", "d", "e", "f"].map(name => `${name} = Card([Text("${name}")])`),
+    ].join("\n"),
+    blocks: definitions.map(([declaration, parent, y]) => ({
+      id: ids[declaration], declaration, title: declaration, pinned: declaration === "fixed",
+      layout: { x: 0, y, w: 24, h: 4 }, ...(parent ? { parentId: ids[parent] } : {}),
+    })),
+  };
+  const stage = { mode: "stage", document, selectedIds: [ids.fixed] };
+  const inside = { kind: "move", blockId: ids.moving, targetId: ids.destination, position: "inside" };
+  bru.setVar("nestedMoveFixture", { stage, ids, inside });
+  for (const position of ["before", "after"]) {
+    const result = await bru.sendRequest({
+      method: "POST",
+      url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+      data: { researchCanvasDraft: { ...stage, edits: [{ ...inside, position, targetId: ids.c }] } },
+    });
+    bru.setVar("nestedMove-" + position, { status: result.status, document: result.data.document });
+  }
+  req.setBody({ researchCanvasDraft: { ...stage, edits: [inside] } });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const { stage, ids } = bru.getVar("nestedMoveFixture");
+  const expected = {
+    before: 'destination = Card([d, moving, c, Text("구분"), e, f])',
+    after: 'destination = Card([d, c, moving, Text("구분"), e, f])',
+    inside: 'destination = Card([c, d, Text("구분"), f, e, moving])',
+  };
+  for (const [position, destination] of Object.entries(expected)) {
+    test(`Moving ${position} retains visible order, separators, and existing ownership IDs`, function () {
+      const result = position === "inside" ? { status: res.getStatus(), document: res.getBody().document }
+        : bru.getVar("nestedMove-" + position);
+      expect(result.status).to.equal(200);
+      const document = result.document;
+      const blocks = Object.fromEntries(document.blocks.map(block => [block.declaration, block]));
+      expect(document.program).to.include('source = Card([b, a, Text("유지"), fixed])');
+      expect(document.program).to.include(destination);
+      expect(document.blocks.map(block => block.id).sort()).to.deep.equal(Object.values(ids).sort());
+      expect(blocks.moving.parentId).to.equal(ids.destination);
+      expect(blocks.leaf.parentId).to.equal(ids.moving);
+      expect(blocks.fixed).to.deep.equal(stage.document.blocks.find(block => block.id === ids.fixed));
+      expect([blocks.b.layout.y, blocks.a.layout.y]).to.deep.equal([0, 4]);
+      expect(blocks.moving.layout.y).to.equal(position === "before" ? 4 : 8);
+    });
+  }
+}

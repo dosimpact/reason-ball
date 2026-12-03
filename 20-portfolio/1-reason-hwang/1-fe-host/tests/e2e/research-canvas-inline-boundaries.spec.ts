@@ -22,15 +22,15 @@ async function box(panel: Locator) {
   return position;
 }
 
-async function dragTo(page: Page, source: Locator, handle: Locator, target: Locator) {
+async function dragTo(page: Page, handle: Locator, target: Locator) {
   await handle.scrollIntoViewIfNeeded();
-  const [origin, grip, destination] = await Promise.all([box(source), box(handle), box(target)]);
+  const [grip, destination] = await Promise.all([box(handle), box(target)]);
   const x = grip.x + grip.width / 2;
   const y = grip.y + grip.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   try {
-    await page.mouse.move(x, y + destination.y - origin.y, { steps: 10 });
+    await page.mouse.move(destination.x + destination.width / 2, destination.y + 5, { steps: 10 });
   } finally {
     await page.mouse.up();
   }
@@ -75,11 +75,11 @@ test("promotes and independently reorders a legacy Card's inline table and chart
   await expect(chart).toHaveAttribute("data-parent-id", draft.blocks[0].id);
   const stored = () => fixture.drafts.get(threadId)?.document.blocks;
 
-  await dragTo(page, chart, chartHandle, table);
+  await dragTo(page, chartHandle, table);
   await expectStack(chart, table);
   await expect.poll(() => stored()?.find(block => block.id === chartId)?.layout.y).toBe(0);
   await expect(actions).toBeEnabled();
-  await dragTo(page, table, tableHandle, chart);
+  await dragTo(page, tableHandle, chart);
   await expectStack(table, chart);
   await expect.poll(() => stored()?.find(block => block.id === tableId)?.layout.y).toBe(0);
   await expect(actions).toBeEnabled();

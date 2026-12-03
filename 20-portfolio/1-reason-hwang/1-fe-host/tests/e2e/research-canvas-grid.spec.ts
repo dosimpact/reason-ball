@@ -33,7 +33,7 @@ async function openGrid(page: Page, program = gridProgram, width = 1600) {
   };
 }
 
-async function drag(page: Page, handle: Locator, dx: number, dy: number, {
+async function drag(page: Page, handle: Locator, target: Locator, position: "before" | "after", {
   cancel = false,
   inspect,
 }: { cancel?: boolean; inspect?: (pointer: { x: number; y: number }) => Promise<void> } = {}) {
@@ -42,11 +42,13 @@ async function drag(page: Page, handle: Locator, dx: number, dy: number, {
   if (!point) throw new Error("The grid handle must be visible");
   const x = point.x + point.width / 2;
   const y = point.y + point.height / 2;
+  const targetBox = await bounds(target);
+  const pointer = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + (position === "before" ? 5 : targetBox.height - 5) };
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + dx, y + dy, { steps: 8 });
   try {
-    await inspect?.({ x: x + dx, y: y + dy });
+    await page.mouse.move(pointer.x, pointer.y, { steps: 8 });
+    await inspect?.(pointer);
     if (cancel) await page.keyboard.press("Escape");
   } finally {
     await page.mouse.up();
@@ -117,12 +119,15 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   }
 
   await expectOrder(first, second, third);
-  await drag(page, secondHandle, 20, -(await bounds(first)).height, {
+  await drag(page, secondHandle, first, "before", {
     inspect: async pointer => {
       await expect.poll(async () => {
         const moving = await bounds(secondHandle);
         return Math.hypot(moving.x + moving.width / 2 - pointer.x, moving.y + moving.height / 2 - pointer.y);
       }).toBeLessThan(5);
+      await expect(first).toHaveAttribute("data-drop-position", "before");
+      await expect(page.getByRole("status", { name: "드롭 위치", exact: true })).toHaveText("첫 근거 앞으로 이동");
+      await expect(page.locator(".research-canvas-drop-preview")).toHaveAttribute("data-drop-preview", "before");
       expect(fixture.writes).toHaveLength(0);
     },
   });
@@ -143,7 +148,7 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
 
   const beforeCancel = fixture.writes.length;
   await secondHandle.focus();
-  await drag(page, secondHandle, 0, (await bounds(second)).height, { cancel: true });
+  await drag(page, secondHandle, third, "after", { cancel: true });
   await expectOrder(second, first, third);
   expect(fixture.writes).toHaveLength(beforeCancel);
 
@@ -153,12 +158,12 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   await expect(actions).toBeEnabled();
   await expect(firstHandle).toBeDisabled();
   const beforePinDrag = fixture.writes.length;
-  await drag(page, firstHandle, 0, -(await bounds(second)).height);
+  await drag(page, firstHandle, second, "before");
   await expectOrder(second, first, third);
   expect(fixture.writes).toHaveLength(beforePinDrag);
 
   const thirdHandle = third.getByRole("button", { name: "셋째 근거 이동", exact: true });
-  await drag(page, thirdHandle, 0, -(await bounds(second)).height - (await bounds(first)).height);
+  await drag(page, thirdHandle, second, "before");
   await expectOrder(third, first, second);
   await expect(actions).toBeEnabled();
   expect(fixture.writes).toHaveLength(beforePinDrag + 1);

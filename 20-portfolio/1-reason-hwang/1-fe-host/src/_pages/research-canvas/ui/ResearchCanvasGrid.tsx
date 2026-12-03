@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
 import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
@@ -17,6 +18,7 @@ import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "../mode
 import { ResearchCanvasLayout, type CanvasLayouts } from "./ResearchCanvasLayout";
 import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
+import { useCanvasDrag } from "./use-canvas-drag";
 
 type Props = {
   snapshot: Snapshot;
@@ -123,6 +125,13 @@ export function ResearchCanvasGrid({
     }
   }
 
+  const drag = useCanvasDrag({ root, snapshot: current, disabled, onLayouts: saveLayouts, onMove });
+  const landing = drag.plan?.marker;
+  const landingTitle = current.blocks.find(block => block.id === landing?.id)?.title;
+  const landingText = landing ? landing.id
+    ? `${landingTitle} ${landing.position === "inside" ? "안으로" : landing.position === "before" ? "앞으로" : "뒤로"} 이동`
+    : "캔버스 맨 아래로 이동" : "놓을 위치를 선택하세요. Escape로 취소합니다.";
+
   async function toggleFullscreen(id: string) {
     setFullscreenError("");
     try {
@@ -197,6 +206,8 @@ export function ResearchCanvasGrid({
     const isSelected = selected.includes(id);
     const SelectionIcon = isSelected ? SquareCheck : Square;
     return <article className="research-canvas-block" aria-label={label} data-card={card || undefined} data-compact={compact} data-frozen={frozen} data-canvas-block={id} data-parent-id={block.parentId}
+      data-canvas-dragging={drag.sourceId === id || undefined}
+      data-drop-position={landing?.id === id ? landing.position : undefined}
       data-selected={isSelected}
       onMouseDown={event => {
         if (!disabled && event.button === 0 && event.shiftKey && isBlockContent(event.target)) event.preventDefault();
@@ -214,6 +225,7 @@ export function ResearchCanvasGrid({
         event.preventDefault();
         selectBlock(event, id);
       }}>
+      {landing?.id === id && <span className="research-canvas-drop-label" aria-hidden="true">{landingText}</span>}
       {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
       {!frozen && <div className="research-canvas-block-view-tools">
         <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
@@ -282,16 +294,23 @@ export function ResearchCanvasGrid({
     </article>;
   }
 
-  return <div ref={root} className="research-canvas-grid">
+  return <div ref={root} className="research-canvas-grid" data-drag-active={!!drag.sourceId}>
+    {drag.sourceId && <p className="research-canvas-drag-status" role="status" aria-label="드롭 위치" aria-live="polite">{landingText}</p>}
+    {landing && drag.markerRect && createPortal(<div className="research-canvas-drop-preview" data-drop-preview={landing.position}
+      aria-hidden="true" style={{ left: drag.markerRect.left, top: drag.markerRect.top, width: drag.markerRect.width, height: drag.markerRect.height }}>
+      <span>{landingText}</span>
+    </div>, document.body)}
     {fullscreenError && <p role="alert">{fullscreenError}</p>}
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
-      layouts={layouts} disabled={disabled} onLayouts={saveLayouts}>{children}</ResearchCanvasLayout>}>
+      layouts={layouts} disabled={disabled} drag={drag}>{children}</ResearchCanvasLayout>}>
       <CanvasBoundaryContext.Provider value={boundary}>
       <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={disabled} inert={busy || undefined}>
         <OutputView program={program} tools={tools} readOnly={disabled} initialState={initialState}
           onStateUpdate={state => { if (!disabled) onStateUpdate?.(state); }} />
       </fieldset>
     </CanvasBoundaryContext.Provider></CanvasGridContext.Provider>}
+    {drag.sourceId && <div className="research-canvas-root-drop" data-canvas-root-drop
+      data-drop-position={landing && !landing.id ? "after" : undefined}>캔버스 맨 아래로 이동</div>}
   </div>;
 }

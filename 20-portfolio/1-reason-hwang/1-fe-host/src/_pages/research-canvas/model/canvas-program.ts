@@ -1,6 +1,6 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
 import { MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
-import { packCanvasGrid } from "./canvas-grid";
+import { orderedCanvasGridIds, packCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
 export type CanvasDropPosition = "before" | "after" | "inside";
@@ -411,6 +411,21 @@ export function canNestCanvasBlock(snapshot: Snapshot, id: string): boolean {
   return !!value && childSlots(value).length > 0;
 }
 
+/** Write one editable run's visible order into its slot, leaving the other runs and literals in place. */
+function orderCanvasRun(statements: Map<string, string>, locations: Location[], run: Location, blocks: Block[]) {
+  const names = new Set(locations.filter(entry => entry.owner === run.owner && entry.slot === run.slot && entry.run === run.run)
+    .map(entry => entry.declaration));
+  const members = blocks.filter(block => names.has(block.declaration ?? ""));
+  if (members.length !== names.size) return;
+  const namesById = new Map(members.map(block => [block.id, block.declaration!]));
+  const order = orderedCanvasGridIds(members);
+  const expression = statements.get(run.owner)!;
+  const slot = childSlots(expression).find(item => item.index === run.slot)!;
+  let index = 0;
+  const items = slot.items.map(item => names.has(item) ? namesById.get(order[index++])! : item);
+  statements.set(run.owner, replaceSlot(expression, slot.index, items));
+}
+
 export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string | undefined, position: CanvasDropPosition): Snapshot {
   const current = materializeCanvas(snapshot);
   const source = current.blocks.find(block => block.id === id);
@@ -425,15 +440,24 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
   const from = entries.find(entry => entry.declaration === source.declaration);
   const to = entries.find(entry => entry.declaration === target?.declaration);
   if (!from || (target && !to)) return current;
+  const nesting = position === "inside" || !to;
+  const destination = nesting ? target?.declaration ?? "root" : to.owner;
+  const destinationValue = statements.get(destination)!;
+  const destinationSlot = nesting ? childSlots(destinationValue)[0] : childSlots(destinationValue).find(item => item.index === to.slot);
+  if (!destinationSlot) return current;
+  // An append joins only the last editable run, if the slot ends in one.
+  const targetRun = nesting
+    ? entries.find(entry => entry.owner === destination && entry.slot === destinationSlot.index
+      && entry.declaration === destinationSlot.items.at(-1))
+    : to;
+  orderCanvasRun(statements, entries, from, current.blocks);
+  if (targetRun) orderCanvasRun(statements, entries, targetRun, current.blocks);
+
   const fromValue = statements.get(from.owner)!;
   const fromSlot = childSlots(fromValue).find(slot => slot.index === from.slot)!;
   statements.set(from.owner, replaceSlot(fromValue, from.slot, fromSlot.items.filter(name => name !== from.declaration)));
-
-  const nesting = position === "inside" || !to;
-  const destination = nesting ? target?.declaration ?? "root" : to.owner;
   const value = statements.get(destination)!;
-  const slot = nesting ? childSlots(value)[0] : childSlots(value).find(item => item.index === to.slot);
-  if (!slot) return current;
+  const slot = childSlots(value).find(item => item.index === destinationSlot.index)!;
   const index = nesting ? slot.items.length : slot.items.indexOf(to.declaration) + Number(position === "after");
   const items = [...slot.items];
   items.splice(index, 0, from.declaration);
