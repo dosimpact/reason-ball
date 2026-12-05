@@ -145,13 +145,19 @@ async def model(stage, source, result):
         "workerCacheBytesWritten": worker_cache_bytes(result.parent) - cache_before,
     }
     if report["status"] == "failed":
+        from neo4j.exceptions import DriverError, Neo4jError
+
+        message = terminal.get("message", "")
+        error_type = re.fullmatch(r"Modeling failed: ([A-Za-z]+)", message)
         graph = GraphStore()
         try:
             error_code = graph.run_state(request.runId).get("errorCode")
+        except (DriverError, Neo4jError):
+            error_code = None
         finally:
             graph.close()
-        report["errorCategory"] = error_code or terminal.get(
-            "code", "no-terminal-event"
+        report["errorCategory"] = error_code or (
+            error_type[1] if error_type else terminal.get("code", "no-terminal-event")
         )
         safe_messages = {
             "Unexpected OAuth model or incomplete response",
@@ -162,11 +168,28 @@ async def model(stage, source, result):
             "Malformed SEC OAuth score distribution",
             "Invalid ordinal SEC OAuth score",
             "Missing Chunk topic Decisions evidence",
+            "Missing Chunk topic Decisions evidence for support reconciliation",
+            "Missing Item to Source binding",
+            "Statements without supporting chunks",
+            "Missing Chunk/Statement embeddings",
+            "Expected proposition Statement/Topic/Chunk nodes do not match existing graph",
+            "Extracted statements must preserve every proposition exactly once",
+            "Cannot reconstruct proposition unambiguously",
+            "Cannot reconstruct missing or duplicate proposition content",
+            "Cannot reconstruct missing proposition content",
+            "Topic decision must be an allowed choice",
+            "Topic decision requires eight probabilities",
+            "Every proposition needs one topic decision",
+            "Topic distribution coverage mismatch",
             "Arelle could not load Inline XBRL facts",
             "XBRL context entity does not match requested CIK",
         }
-        if terminal.get("message") in safe_messages:
-            report["errorDetail"] = terminal["message"]
+        if message in safe_messages:
+            report["errorDetail"] = message
+        elif message.startswith(
+            ("Incomplete lexical coverage:", "Lexical graph incomplete:")
+        ):
+            report["errorDetail"] = message.split(":", 1)[0]
     result.write_text(json.dumps(report))
 
 
