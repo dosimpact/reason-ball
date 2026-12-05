@@ -1005,6 +1005,20 @@
             <tr><th scope="row">합계</th><td>5건 완주</td><td>56분 18초</td><td>85분 54초</td><td>551.66</td><td>$0.4683</td><td>$41.3693</td></tr>
           </tbody></table></div>
         <p>완주 시간은 세 단계가 모두 성공한 공시에서 최종 성공 실행만 합산했다. 실패 포함 시간과 요금은 해당 공시에서 종료한 모든 시도를 더했다. 메모리는 각 워커 프로세스의 최대 RSS 중 가장 큰 값이다. 직접 API 요금은 응답 사용량에 공개 단가를 적용한 추정치다. OAuth 환산액은 구독형 추출 호출에서 보고된 토큰을 동일 모델의 공개 API로 처리한다고 가정한 금액이다. 실제 청구액은 확인하지 않았다.</p>
+        <h3 id="sec-modeling-stage-summary">모델링별 공시 1건당 최소·최대·평균</h3>
+        <p>크레딧 복구 후 측정한 AMD·QCOM·MU·LRCX·SNPS의 10-K 각 한 건을 동일한 비중으로 집계했다. AMD와 MU의 모델링 2는 첫 실패와 성공한 재시도의 시간·비용을 공시별로 먼저 합산했다. TXN·AMAT 보충 측정과 사전 키 점검은 제외했다.</p>
+        <div class="table"><table><caption>공시 5건 기준 · 시간은 초, 비용은 미국 달러</caption><thead><tr><th scope="col">모델링</th><th scope="col">지표</th><th scope="col">최소</th><th scope="col">최대</th><th scope="col">평균</th></tr></thead><tbody>
+          <tr><th scope="row">모델링 1</th><td>시간 (초)</td><td>0.86</td><td>1.39</td><td>1.04</td></tr>
+          <tr><th scope="row">모델링 1</th><td>직접 API 추정 (USD)</td><td>0.0000</td><td>0.0000</td><td>0.0000</td></tr>
+          <tr><th scope="row">모델링 1</th><td>OAuth 공개 API 환산 (USD)</td><td>0.0000</td><td>0.0000</td><td>0.0000</td></tr>
+          <tr><th scope="row">모델링 2</th><td>시간 (초)</td><td>621.60</td><td>1255.36</td><td>1019.68</td></tr>
+          <tr><th scope="row">모델링 2</th><td>직접 API 추정 (USD)</td><td>0.0273</td><td>0.0527</td><td>0.0420</td></tr>
+          <tr><th scope="row">모델링 2</th><td>OAuth 공개 API 환산 (USD)</td><td>4.4421</td><td>11.4042</td><td>8.2739</td></tr>
+          <tr><th scope="row">모델링 3</th><td>시간 (초)</td><td>6.29</td><td>18.70</td><td>9.99</td></tr>
+          <tr><th scope="row">모델링 3</th><td>직접 API 추정 (USD)</td><td>0.0320</td><td>0.0956</td><td>0.0517</td></tr>
+          <tr><th scope="row">모델링 3</th><td>OAuth 공개 API 환산 (USD)</td><td>0.0000</td><td>0.0000</td><td>0.0000</td></tr>
+        </tbody></table></div>
+        <p>직접 API 추정액은 Decisions·임베딩 사용량에 측정 당시 단가를 적용했다. OAuth 환산액은 추출 토큰을 공개 API로 처리한다고 가정한 금액이며 실제 구독 청구액은 확인하지 않았다. 모델링 1의 외부 모델 호출은 0회다. 로컬 컴퓨팅 비용은 표에서 제외했다.</p>
         <h3>단계별 측정값</h3>
           <div class="table"><table><caption>모델링 1 · 문서 구조</caption><thead><tr><th scope="col">기업</th><th scope="col">게시 상태</th><th scope="col">시간 (초)</th><th scope="col">워커 최대 RSS (MiB)</th><th scope="col">산출물 또는 종료 사유</th></tr></thead><tbody>
             <tr><th scope="row">AMD</th><td>게시 확인</td><td>1.04</td><td>204.86</td><td>Item 23개</td></tr>
