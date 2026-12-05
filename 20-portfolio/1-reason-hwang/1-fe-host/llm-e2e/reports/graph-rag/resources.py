@@ -77,6 +77,8 @@ def render_substages(data):
 def render_bottlenecks(data):
     control = json.loads((DATA / "industry-pilot-topic-worker-comparison.json").read_text())
     baseline, parallel = control["runs"]
+    eligibility = [[row["ticker"], row["model1ItemCount"], row["originalChunks"], row["eligibleChunks"]]
+                   for row in data.get("chunkerV7Preflight", [])]
     return (f'<h3>모델링 2에 시간이 걸리는 이유와 개선 결과</h3><p>한 공시에서 Item마다 진술 추출, '
             f'개체·관계 추출 및 복원 검증, 분류를 수행한다. 입력이 커지면 외부 모델 호출과 재시도가 늘어난다. '
             f'LRCX의 실패한 444.9초 실행에서는 개체·관계 및 검증 구간 251.2초, 진술 추출 102.8초, 주제 분류 79.6초가 관측됐다. '
@@ -86,7 +88,11 @@ def render_bottlenecks(data):
             f'주제 배정이 일치한 진술은 148개였다. 병렬화는 시간을 줄였지만, 재실행 결과의 변동을 정기적으로 확인해야 한다.</p>'
             '<p>QCOM의 463초 실패를 조사해 원문이 “Item 6. (Reserved)” 한 줄인 항목에서 오류를 3.4초 만에 재현했다. '
             '모델링 1에 해당 제목을 보존하고 모델링 2에서는 이 형태만 제외한다. 실질적인 진술이나 잘못된 분류 결과의 검증은 유지한다. '
-            '추출이 비싼 산업 규모에서는 본문과 벡터를 재사용하고, 정밀 추출은 질문에 필요한 문단부터 추가하는 경로를 비교했다.</p>')
+            '추출이 비싼 산업 규모에서는 본문과 벡터를 재사용하고, 정밀 추출은 질문에 필요한 문단부터 추가하는 경로를 비교했다.</p>'
+            '<p>SNPS Item 1에서는 제목 한 줄만 본 모델이 “추출할 진술이 없다”는 설명을 생성했고 그 설명을 다시 분류하다 실패했다. '
+            '제목 단독 조각을 구분한 뒤 실제 본문 14조각에서 진술 113개와 사실 144개가 나왔다. MU의 재고 주석은 단독 제목을 원문으로 남기되 진술 0개로 처리하고, 이웃 조각의 실제 재고 설명에서 진술을 추출했다. '
+            '두 수치는 해당 Item 재현 실험이며 공시 전체의 게시 결과는 위 표에서 확인할 수 있다.</p>'
+            + table("다섯 공시의 조각 전처리 검증", ["기업","모델링 1 Item","최초 조각","처리 대상 조각"],eligibility))
 
 
 def render_indexes():
