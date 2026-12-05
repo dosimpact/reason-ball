@@ -369,3 +369,9 @@ Host executor 실제 HTTP 2개 시나리오는 별도 격리 검증에서 통과
 가공 결과 선택 버튼은 `모델링 1 결과 · 문서 구조`, `모델링 2 결과 · 본문 검색·근거`, `모델링 3 결과 · SEC 도메인 지식`으로 표시한다.
 
 상세 결과를 갱신하는 동안 이전·다음 페이지 버튼을 잠근다. 조회 실패 시 오류 옆의 ‘다시 조회’로 현재 선택을 유지한 채 새로고침할 수 있고, 2페이지 이상에서는 이전 페이지로 이동할 수 있다. Storybook의 `ResultsRefreshing`과 `ResultsRefreshFailed`가 이를 검증한다.
+
+### 기업 간 검색 실험의 적용 범위
+
+실험 기준선은 커밋 `2acfb7ae`다. 원래 게시 포인터 26개의 실험 전후 목록이 일치했다. 실험용 세대와 물리 색인은 별도 Neo4j에서 검증했다. 3,245개 조각에서 물리 색인의 상위 10개 결과는 정확 검색과 6~9개가 일치했다. 좁은 날짜 조건에서는 후보 보충 때문에 물리 색인 검색 시간이 늘었다. 관측값을 전체 공시 백만 건의 서비스 성능 보장으로 사용할 수 없다. [원시 색인 측정](../../../assets/sec-modeling/industry-index-validation.json)
+
+동일한 단일 공시에서 찾는 회귀 문항은 공시별 결과 수 제한을 조정한 후 세 방식 모두 26/30이다. 반환된 900건의 발췌가 모두 열렸으며 다른 공시로 연결된 건은 0건이다. 사전 목표인 27/30에는 한 문항이 부족하다. 독립된 산업 질문 30개에서는 두 공시의 필수 근거를 모두 찾은 질문이 세 방식 모두 6개였다. 현재 운영 기본 검색을 유지하며, 실험 경로의 결과는 runbook에서 별도로 비교한다. [단건 회귀](../../../assets/sec-modeling/industry-single-filing-regression.json) · [산업 질문 검증](../../../assets/sec-modeling/industry-confirmation-results.json) · [실험 보고서](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-lexical-rag)
