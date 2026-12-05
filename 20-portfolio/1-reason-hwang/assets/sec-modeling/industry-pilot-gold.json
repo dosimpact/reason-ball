@@ -1,0 +1,572 @@
+[
+  {
+    "id": "industry-01",
+    "group": "exposure",
+    "prompt": "웨이퍼 위탁 생산을 밝힌 HPC 설계사와 RF 집적회로 설계사를 찾아 공통 생산사를 확인해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "TSMC",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "production of wafers for our HPC, FPGA and adaptive SoC products"
+      },
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-02",
+    "group": "exposure",
+    "prompt": "GPU 업체의 웨이퍼 조달과 RF 칩 업체의 주요 파운드리를 비교해 겹치는 두 회사를 찾아줘.",
+    "asOf": "2026-12-05",
+    "expected": "TSMC, Samsung",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "or Samsung, to produce our semiconductor wafers"
+      },
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-03",
+    "group": "exposure",
+    "prompt": "반도체 장비업체 두 곳이 부품 단일 공급 의존을 어디에서 설명했는지 비교해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "qualified parts versus subassemblies",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "some key parts may be obtained from only a qualified single supplier"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "sub-assemblies that we include in our products may only be obtained from a single supplier"
+      }
+    ]
+  },
+  {
+    "id": "industry-04",
+    "group": "exposure",
+    "prompt": "HBM 확대를 패키징 장비 수요와 메모리 양산 측면에서 각각 설명해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "equipment investment and HBM4 volume production",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "growth in the adoption of high-bandwidth memory and other forms of advanced packaging"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "we began volume production of our HBM4 36GB 12-high"
+      }
+    ]
+  },
+  {
+    "id": "industry-05",
+    "group": "exposure",
+    "prompt": "칩 적층 장비와 GPU 패키징 방식이 각각 어떻게 기술되어 있나?",
+    "asOf": "2026-12-05",
+    "expected": "3D HBM stacking and CoWoS",
+    "required": [
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "solutions that meet the need for 3D stacking of high bandwidth memory"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We utilize CoWoS technology for semiconductor packaging"
+      }
+    ]
+  },
+  {
+    "id": "industry-06",
+    "group": "exposure",
+    "prompt": "국제 수출 제한이 가속컴퓨팅과 웨이퍼 장비 판매에 미치는 영향을 공시로 대조해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "geographic sales restrictions",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "export control restrictions, impacting our ability to serve customers outside the United States"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "export controls, tariffs, trade disputes, and other geopolitical developments may inhibit our ability to sell our products"
+      }
+    ]
+  },
+  {
+    "id": "industry-07",
+    "group": "exposure",
+    "prompt": "장비 부품 조달과 메모리 업체의 노광 장비 조달에서 단일 공급 위험을 비교해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "single-source risks at different stages",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "some key parts may be obtained from only a qualified single supplier"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "including photolithography tools, we are sometimes dependent on a single supplier"
+      }
+    ]
+  },
+  {
+    "id": "industry-08",
+    "group": "exposure",
+    "prompt": "게임 콘솔과 EDA 클라우드에서 마이크로소프트 생태계를 활용한 두 회사를 찾고 역할을 비교해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "AMD and Synopsys, Xbox versus Azure EDA",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "recently revealed Valve Steam Machine PC"
+      },
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "EDA Software-as-a-Service solution developed in partnership with Microsoft Azure"
+      }
+    ]
+  },
+  {
+    "id": "industry-09",
+    "group": "exposure",
+    "prompt": "HBM 투자의 수혜 가능성을 언급한 장비사와 3D 적층 솔루션을 제공하는 장비사를 찾아줘.",
+    "asOf": "2026-12-05",
+    "expected": "Applied Materials and Lam",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "growth in the adoption of high-bandwidth memory and other forms of advanced packaging"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "solutions that meet the need for 3D stacking of high bandwidth memory"
+      }
+    ]
+  },
+  {
+    "id": "industry-10",
+    "group": "exposure",
+    "prompt": "AI 인프라의 전력망 제약과 첨단메모리 적층 요구를 각각 어느 기업이 설명했나?",
+    "asOf": "2026-12-05",
+    "expected": "Microsoft and Lam",
+    "required": [
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "electricity generation, transmission, and distribution infrastructure is experiencing increasing demand"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "solutions that meet the need for 3D stacking of high bandwidth memory"
+      }
+    ]
+  },
+  {
+    "id": "industry-11",
+    "group": "two-hop",
+    "prompt": "가속기 업체가 명시한 메모리 공급사 중 반도체 장비 회사의 주요 고객도 되는 곳을 찾아줘.",
+    "asOf": "2026-12-05",
+    "expected": "Micron, Samsung, SK hynix",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "included Micron Technology, Inc., Samsung Electronics Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-12",
+    "group": "two-hop",
+    "prompt": "장비 회사 주요 고객 중 HPC용 웨이퍼를 만드는 파운드리를 추적해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "TSMC",
+    "required": [
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "included Micron Technology, Inc., Samsung Electronics Company"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "production of wafers for our HPC, FPGA and adaptive SoC products"
+      }
+    ]
+  },
+  {
+    "id": "industry-13",
+    "group": "two-hop",
+    "prompt": "RF 칩 파운드리 중 메모리 구매처로도 등장하는 회사와 각각의 거래 방향을 알려줘.",
+    "asOf": "2026-12-05",
+    "expected": "Samsung",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      }
+    ]
+  },
+  {
+    "id": "industry-14",
+    "group": "two-hop",
+    "prompt": "메모리 제조사가 공개한 경쟁사 중 가속기 회사에 메모리도 공급하는 곳을 찾아줘.",
+    "asOf": "2026-12-05",
+    "expected": "Samsung and SK hynix",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "Samsung Electronics Co., Ltd.; SK hynix Inc.; Kioxia Holdings Corporation"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      }
+    ]
+  },
+  {
+    "id": "industry-15",
+    "group": "two-hop",
+    "prompt": "웨이퍼와 메모리를 모두 제공하는 가속기 회사의 거래 상대 중 RF 파운드리 명단에도 나오는 회사는?",
+    "asOf": "2026-12-05",
+    "expected": "Samsung",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "or Samsung, to produce our semiconductor wafers"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      },
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-16",
+    "group": "two-hop",
+    "prompt": "HBM4를 양산하는 메모리 회사가 장비사 고객 목록과 가속기 회사 조달 명단에서 어떤 역할인가?",
+    "asOf": "2026-12-05",
+    "expected": "Micron",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "we began volume production of our HBM4 36GB 12-high"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "included Micron Technology, Inc., Samsung Electronics Company"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      }
+    ]
+  },
+  {
+    "id": "industry-17",
+    "group": "two-hop",
+    "prompt": "메모리 회사의 경쟁사와 장비사의 주요 고객 명단을 연결하면 어떤 회사가 겹치나?",
+    "asOf": "2026-12-05",
+    "expected": "Samsung and SK hynix",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "Samsung Electronics Co., Ltd.; SK hynix Inc.; Kioxia Holdings Corporation"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "included Micron Technology, Inc., Samsung Electronics Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-18",
+    "group": "two-hop",
+    "prompt": "EDA SaaS 파트너가 스스로 보고한 전력 설비 제약을 공시 두 건으로 이어 설명해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Microsoft Azure and infrastructure constraints",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "EDA Software-as-a-Service solution developed in partnership with Microsoft Azure"
+      },
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "electricity generation, transmission, and distribution infrastructure is experiencing increasing demand"
+      }
+    ]
+  },
+  {
+    "id": "industry-19",
+    "group": "temporal",
+    "prompt": "두 연도의 공시에서 엔지니어링 시뮬레이션 기업 Ansys 인수 상태가 어떻게 달라졌나?",
+    "asOf": "2026-12-05",
+    "expected": "pending then completed July 2025",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-24-000024",
+        "quote": "our pending acquisition of ANSYS"
+      },
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "we completed our acquisition of ANSYS"
+      }
+    ]
+  },
+  {
+    "id": "industry-20",
+    "group": "temporal",
+    "prompt": "같은 36GB 12-high HBM4 제품은 두 연도 동안 어느 개발 단계에서 어느 단계로 바뀌었나?",
+    "asOf": "2026-12-05",
+    "expected": "samples then volume production",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-25-000028",
+        "quote": "we delivered samples of HBM4 36GB 12-high"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "we began volume production of our HBM4 36GB 12-high"
+      }
+    ]
+  },
+  {
+    "id": "industry-21",
+    "group": "temporal",
+    "prompt": "반맞춤형 칩을 쓴 Valve 기기의 사례가 최근 두 공시에서 어떻게 달라졌나?",
+    "asOf": "2026-12-05",
+    "expected": "Steam Deck then Steam Machine",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-25-000012",
+        "quote": "Valve Steam Deck PC"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "recently revealed Valve Steam Machine PC"
+      }
+    ]
+  },
+  {
+    "id": "industry-22",
+    "group": "temporal",
+    "prompt": "RF 집적회로의 주요 위탁생산사 명단을 직전과 최근 공시에서 대조해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "TSMC Samsung GlobalFoundries both years",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-25-000085",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      },
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-23",
+    "group": "temporal",
+    "prompt": "가속기 회사가 공개한 메모리 공급사 세 곳은 두 연도에 걸쳐 같은가?",
+    "asOf": "2026-12-05",
+    "expected": "same three suppliers",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-25-000023",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      }
+    ]
+  },
+  {
+    "id": "industry-24",
+    "group": "temporal",
+    "prompt": "2024년 12월 31일 당시에 공개된 자료에서 Ansys 인수는 완료된 상태였나?",
+    "asOf": "2024-12-31",
+    "expected": "pending as of cutoff",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-24-000024",
+        "quote": "our pending acquisition of ANSYS"
+      }
+    ]
+  },
+  {
+    "id": "industry-25",
+    "group": "insufficient",
+    "prompt": "노광 장비를 한 공급사에 의존한다는 문구만으로 그 공급사를 특정할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold supplier identity",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "including photolithography tools, we are sometimes dependent on a single supplier"
+      }
+    ]
+  },
+  {
+    "id": "industry-26",
+    "group": "insufficient",
+    "prompt": "반도체 장비사 두 곳의 부품 단일 조달 위험으로 같은 공급사임을 확인할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold common supplier identity",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "some key parts may be obtained from only a qualified single supplier"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "sub-assemblies that we include in our products may only be obtained from a single supplier"
+      }
+    ]
+  },
+  {
+    "id": "industry-27",
+    "group": "insufficient",
+    "prompt": "CoWoS 사용 공시만으로 특정 메모리 공급사별 구매 비중을 산출할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold shares",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We utilize CoWoS technology for semiconductor packaging"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      }
+    ]
+  },
+  {
+    "id": "industry-28",
+    "group": "insufficient",
+    "prompt": "HBM 장비 수요 전망과 HBM4 양산 공시로 두 발행사의 직접 계약을 확인할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold direct transaction",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "growth in the adoption of high-bandwidth memory and other forms of advanced packaging"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "we began volume production of our HBM4 36GB 12-high"
+      }
+    ]
+  },
+  {
+    "id": "industry-29",
+    "group": "insufficient",
+    "prompt": "HPC 칩 회사와 RF 칩 회사가 같은 파운드리를 이용하면 두 설계사끼리 직접 거래한다는 뜻인가?",
+    "asOf": "2026-12-05",
+    "expected": "withhold direct transaction",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "production of wafers for our HPC, FPGA and adaptive SoC products"
+      },
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "RF and PM integrated circuits include Taiwan Semiconductor Manufacturing Company"
+      }
+    ]
+  },
+  {
+    "id": "industry-30",
+    "group": "insufficient",
+    "prompt": "EDA의 Azure 제휴와 Microsoft 전력 제약 공시에서 EDA 고객에게 전력난으로 장애가 발생했음을 확인할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold actual outage",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "EDA Software-as-a-Service solution developed in partnership with Microsoft Azure"
+      },
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "electricity generation, transmission, and distribution infrastructure is experiencing increasing demand"
+      }
+    ]
+  }
+]
