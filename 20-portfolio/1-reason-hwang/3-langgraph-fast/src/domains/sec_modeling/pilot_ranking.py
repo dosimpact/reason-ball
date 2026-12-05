@@ -366,7 +366,8 @@ def rerank(candidates, ranks, pathways, *, query, top_k, mode):
 
     chosen = []
     by_issuer = Counter()
-    issuer_limit = max(1, (top_k + 2) // 3)
+    filing_count = len({item["filingId"] for item in candidates.values()})
+    issuer_limit = top_k if filing_count == 1 else max(1, (top_k + 2) // 3)
     for key in sorted(scores, key=lambda key: (-scores[key], key)):
         issuer = _issuer(candidates[key])
         if by_issuer[issuer] >= issuer_limit:

@@ -106,3 +106,7 @@ def test_mode_c_uses_only_verifiable_relation_quotes():
     c = ranked(demo, "widgets license", mode="C")
     assert c["verified"] > b["verified"]
     assert c["unsupported"] == b["unsupported"]
+
+def test_single_filing_retrieval_can_fill_the_requested_evidence_window():
+    rows = {str(i): candidate(str(i), "Sourcing details for widgets.") for i in range(12)}
+    assert len(ranked(rows, "sourcing", top_k=10)) == 10
