@@ -13,7 +13,7 @@ export function canvasDropPosition(rect: { top: number; bottom: number; height: 
   return nestable ? "inside" : y < rect.top + rect.height / 2 ? "before" : "after";
 }
 
-export function planCanvasDrop(snapshot: Snapshot, sourceId: string, drop: CanvasDrop, nestable: ReadonlySet<string>): CanvasDropPlan | undefined {
+export function planCanvasDrop(snapshot: Snapshot, sourceId: string, drop: CanvasDrop, nestable: ReadonlySet<string>, grid = canvasGridBlocks(snapshot)): CanvasDropPlan | undefined {
   const source = snapshot.blocks.find(block => block.id === sourceId);
   const target = snapshot.blocks.find(block => block.id === drop.id);
   if (!source || source.pinned || source.id === drop.id || (drop.id && !target)) return;
@@ -23,7 +23,6 @@ export function planCanvasDrop(snapshot: Snapshot, sourceId: string, drop: Canva
   if (drop.position === "inside" && target && !nestable.has(target.id)) return;
   if (!target && drop.position !== "inside") return;
 
-  const grid = canvasGridBlocks(snapshot);
   const from = grid.find(block => block.id === sourceId)!;
   const to = grid.find(block => block.id === target?.id);
   if (to && from.parentId === to.parentId && drop.position !== "inside") {

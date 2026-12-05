@@ -351,6 +351,8 @@ OpenUI 객체의 한글·구두점 필드명은 큰따옴표로 감싸고, 차�
 
 ### RC-GRID-001 검증 범위
 
+드래그 중에는 현재 작업본의 그리드 배치와 같은 대상·방향의 드롭 계획을 재사용한다. 포인터와 스크롤 이벤트마다 실제 위치를 판정하고, 대상 또는 안내선 좌표가 달라지면 미리보기를 갱신한다. Chromium 개발 Host에서 같은 대상에 포인터를 32회 이동할 때 전체 블록 검색은 32회에서 0회로 줄었다. 카드 6개와 60개에서 페이지 스크립트 시간 중앙값은 각각 355.0→19.3ms, 911.3→18.5ms였다. 텍스트 카드 fixture를 각 5회 측정했으며 프로덕션 프레임 시간은 별도 검증 대상이다. Chromium UI 12건, Grid Storybook 8건, 프런트 단위 173건 및 MCP의 중첩 대상 전환·취소·드롭 저장을 확인했다. [드래그 성능 리포트와 재현 명령](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#canvas-drag-performance)
+
 이전 편집 경계의 기본·포커스 색상은 Grid Storybook 7건, 변경 파일 ESLint와 Host 타입 검사로 통과했다. 격리 Playwright MCP에서는 기본·hover·포커스 해제 시 `--border`, 실제 Tab·표 콘텐츠 클릭·차트 도구 포커스 시 가장 안쪽 경계만 파란색임을 확인했다. 포커스 전후 폭이 같고 다크 테마의 기본 테두리 토큰과 390px 가로 넘침 없음도 확인했다. 드롭 안내선은 파란색을 유지하고 Escape 뒤 잔존하지 않았다. 읽기 전용은 Storybook에서 기존 표현을 유지한다. 전용 Storybook·MCP·Chromium을 종료하고 기록한 PID와 32994·32996 포트 해제를 확인했으며 사용자 Host2983은 HTTP200이었다. 모델·API 동작 변경은 없으며 새 LLM 회귀 결과가 아니다. 증거는 로컬 `.tmp/canvas-focus/`에 보관한다.
 
 캔버스 전체의 중첩 드롭과 파란 경계는 프런트 145건, Grid Storybook 7건, Chromium UI E2E 43건과 Host 검증 API Bruno 2항목·5테스트로 통과했다. 기존 opt-in 실모델 워크북 7건은 제외했다. 실제 MCP는 최상위↔중첩·중첩↔중첩과 더 깊은 내부 이동 6회, 안내 inside/before/after와 저장 부모 일치, 놓기당 리비전 1회, 포인터 오차 최대 1.80px, Escape 쓰기 0회·잔존 표시 0개, 편집 경계 표시, 390px 넘침 없음과 500px 높이에서 스크롤 후 꺼내기를 확인했다. UI 회귀는 공유 Query·입력값·ID·핀·기존 순서와 undo/redo/재열기를 유지했다. 빌드·타입·전체 lint/FSD를 통과했으며 소유 브라우저·MCP·Host와 포트를 정리했다. 모델·프롬프트 품질 회귀를 새로 실행한 결과는 아니다. [중첩 드롭 검증](../../../1-fe-host/llm-e2e/reports/runs/2026-12-03-nested-drag/VALIDATION.md)

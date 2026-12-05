@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { canNestCanvasBlock, type CanvasDropPosition } from "../model/canvas-program";
-import { canvasDropPosition, planCanvasDrop, type CanvasDropPlan, type CanvasPoint } from "../model/canvas-drop";
+import { canvasDropPosition, planCanvasDrop, type CanvasDrop, type CanvasDropPlan, type CanvasPoint } from "../model/canvas-drop";
 import type { Block, Snapshot } from "../model/research-canvas";
+
+type DropPreview = { plan: CanvasDropPlan; element: HTMLElement; rect: DOMRect };
 
 type PointerDrag = {
   id: string;
@@ -14,6 +16,8 @@ type PointerDrag = {
   panel: HTMLElement;
   offset: CanvasPoint;
   dragging: boolean;
+  lastDrop?: { snapshot: Snapshot; drop: CanvasDrop; plan?: CanvasDropPlan };
+  preview?: DropPreview;
 };
 
 function movePanel(drag: PointerDrag) {
@@ -25,31 +29,38 @@ function movePanel(drag: PointerDrag) {
   drag.panel.style.translate = `${drag.offset.x}px ${drag.offset.y}px`;
 }
 
+function planForDrag(drag: PointerDrag, snapshot: Snapshot, grid: Block[], nestable: ReadonlySet<string>, drop: CanvasDrop) {
+  const last = drag.lastDrop;
+  if (last && last.snapshot === snapshot && last.drop.id === drop.id && last.drop.position === drop.position) return last.plan;
+  const plan = planCanvasDrop(snapshot, drag.id, drop, nestable, grid);
+  drag.lastDrop = { snapshot, drop, plan };
+  return plan;
+}
+
 type Props = {
   root: RefObject<HTMLDivElement | null>;
   snapshot: Snapshot;
+  gridBlocks: Block[];
   disabled: boolean;
   onLayouts: (layouts: Map<string, Block["layout"]>) => void;
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
 };
 
 /** One pointer gesture moves the grid panel while leaving its React subtree mounted. */
-export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: Props) {
+export function useCanvasDrag({ root, snapshot, gridBlocks, disabled, onLayouts, onMove }: Props) {
   const nestable = useMemo(() => new Set(snapshot.blocks.filter(block => canNestCanvasBlock(snapshot, block.id)).map(block => block.id)), [snapshot]);
-  const latest = useRef({ snapshot, disabled, onLayouts, onMove, nestable });
-  latest.current = { snapshot, disabled, onLayouts, onMove, nestable };
+  const latest = useRef({ snapshot, gridBlocks, disabled, onLayouts, onMove, nestable });
+  latest.current = { snapshot, gridBlocks, disabled, onLayouts, onMove, nestable };
   const active = useRef<PointerDrag | undefined>(undefined);
   const [sourceId, setSourceId] = useState<string>();
-  const [plan, setPlan] = useState<CanvasDropPlan>();
-  const [markerRect, setMarkerRect] = useState<DOMRect>();
+  const [preview, setPreview] = useState<DropPreview>();
 
   const cancel = useCallback(() => {
     if (!active.current) return;
     active.current.panel.style.removeProperty("translate");
     active.current = undefined;
     setSourceId(undefined);
-    setPlan(undefined);
-    setMarkerRect(undefined);
+    setPreview(undefined);
   }, []);
 
   const landing = useCallback((point: CanvasPoint) => {
@@ -59,7 +70,7 @@ export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: P
     const hits = document.elementsFromPoint(point.x, point.y);
     if (!hits[0] || !element.contains(hits[0])) return;
     if (hits.some(hit => hit.closest("[data-canvas-root-drop]"))) {
-      return current.onMove ? planCanvasDrop(current.snapshot, state.id, { position: "inside" }, current.nestable) : undefined;
+      return current.onMove ? planForDrag(state, current.snapshot, current.gridBlocks, current.nestable, { position: "inside" }) : undefined;
     }
     for (const hit of hits) {
       const boundary = hit.closest<HTMLElement>("article[data-canvas-block]");
@@ -75,19 +86,30 @@ export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: P
         }
       }
       const position = canvasDropPosition(boundary.getBoundingClientRect(), point.y, current.nestable.has(id));
-      const next = planCanvasDrop(current.snapshot, state.id, { id, position }, current.nestable);
+      const next = planForDrag(state, current.snapshot, current.gridBlocks, current.nestable, { id, position });
       return next && (next.layouts || current.onMove) ? next : undefined;
     }
   }, [root]);
 
   const update = useCallback((point: CanvasPoint) => {
+    const drag = active.current;
+    if (!drag) return;
     const next = landing(point);
-    setPlan(next);
-    const element = next?.marker.id
-      ? Array.from(root.current?.querySelectorAll<HTMLElement>("article[data-canvas-block]") ?? [])
-        .find(node => node.dataset.canvasBlock === next.marker.id)
-      : next ? root.current?.querySelector<HTMLElement>("[data-canvas-root-drop]") : undefined;
-    setMarkerRect(element?.getBoundingClientRect());
+    const previous = drag.preview;
+    if (!next && !previous) return;
+
+    let element = previous?.plan === next ? previous?.element : undefined;
+    if (next && !element?.isConnected) {
+      const selector = next.marker.id
+        ? `article[data-canvas-block="${CSS.escape(next.marker.id)}"]`
+        : "[data-canvas-root-drop]";
+      element = root.current?.querySelector<HTMLElement>(selector) ?? undefined;
+    }
+    const rect = element?.getBoundingClientRect();
+    if (previous && previous.plan === next && rect && previous.rect.x === rect.x && previous.rect.y === rect.y
+      && previous.rect.width === rect.width && previous.rect.height === rect.height) return;
+    drag.preview = next && element && rect ? { plan: next, element, rect } : undefined;
+    setPreview(drag.preview);
   }, [landing, root]);
 
   const start = useCallback((id: string, event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -156,5 +178,5 @@ export function useCanvasDrag({ root, snapshot, disabled, onLayouts, onMove }: P
     };
   }, [cancel, landing, update]);
 
-  return { sourceId, plan, markerRect, start };
+  return { sourceId, plan: preview?.plan, markerRect: preview?.rect, start };
 }

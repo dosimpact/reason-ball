@@ -122,7 +122,7 @@ export function ResearchCanvasGrid({
     }
   }
 
-  const drag = useCanvasDrag({ root, snapshot: current, disabled, onLayouts: saveLayouts, onMove });
+  const drag = useCanvasDrag({ root, snapshot: current, gridBlocks, disabled, onLayouts: saveLayouts, onMove });
   const landing = drag.plan?.marker;
   const landingTitle = current.blocks.find(block => block.id === landing?.id)?.title;
   const landingText = landing ? landing.id
