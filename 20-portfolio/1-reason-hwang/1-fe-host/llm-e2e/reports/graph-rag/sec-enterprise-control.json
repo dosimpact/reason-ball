@@ -1,0 +1,37 @@
+{
+  "runId": "sec-enterprise-control",
+  "mode": "B",
+  "generation": "sec-industry-v2",
+  "cases": [
+    {
+      "id": "enterprise-02",
+      "outcome": "FAIL",
+      "finding": "고정된 Qualcomm의 Huawei 로열티 종료 근거를 찾지 못했습니다. Lam의 하류 수출 허가는 설명했지만 Qualcomm의 계약 관계는 유보했습니다.",
+      "criteria": {
+        "고정 원문 근거": "1/2",
+        "브라우저 원문 열기": "10건 HTTP 200",
+        "실제 캔버스 화면": "캡처"
+      }
+    },
+    {
+      "id": "enterprise-04",
+      "outcome": "FAIL",
+      "finding": "두 출처는 열렸지만, 짧은 발췌에서는 GF의 최소 할당과 NVIDIA의 계약 조정 조건이 잘렸습니다.",
+      "criteria": {
+        "고정 원문 근거": "2/2",
+        "브라우저 원문 열기": "10건 HTTP 200",
+        "실제 캔버스 화면": "캡처"
+      }
+    },
+    {
+      "id": "enterprise-14",
+      "outcome": "FAIL",
+      "finding": "두 기준 원문은 열렸지만 답변은 FY2026의 22%·14%만 설명하고 FY2025는 확인하지 못했습니다.",
+      "criteria": {
+        "고정 원문 근거": "2/2",
+        "브라우저 원문 열기": "10건 HTTP 200",
+        "실제 캔버스 화면": "캡처"
+      }
+    }
+  ]
+}

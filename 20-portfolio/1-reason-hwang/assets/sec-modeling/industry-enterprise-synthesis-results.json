@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 1,
+  "generation": "sec-industry-v2",
+  "mode": "B",
+  "goldCommit": "d6c8cf98",
+  "goldSha256": "5d687329289ab007eaf2f1de089d7ccd732adf120b21231b4e569aedb13f4d11",
+  "matchedRunnerCommit": "902d6a7c",
+  "questions": 15,
+  "exactFixedAnchors": 30,
+  "rankedAnchorMatches": 10,
+  "method": {
+    "ranking": "Both arms reused the same exact ordered top 8 synthesis candidates from the same top 10. No corpus, embedding model, or candidate-selection change.",
+    "assessment": "A pass requires the fixed filing-specific anchors in model-visible context and a final answer correctly explaining both claimed facts without an unsupported linkage. Alternative relevant claims do not substitute for the exact fixed anchors.",
+    "provider": "Identical low-effort gpt-6.1-terra OAuth Responses calls with counterbalanced request order; one direct query embedding batch for 15 queries."
+  },
+  "summary": {
+    "control": {
+      "responses": 15,
+      "passes": 0,
+      "synthesisVisibleAnchors": 3,
+      "inputTokens": 21743,
+      "outputTokens": 4801,
+      "medianResponseSeconds": 6.811490208012401
+    },
+    "treatment": {
+      "responses": 15,
+      "passes": 2,
+      "synthesisVisibleAnchors": 8,
+      "inputTokens": 61605,
+      "outputTokens": 5080,
+      "medianResponseSeconds": 7.048594833002426
+    }
+  },
+  "questionsReviewed": [
+    {
+      "id": "enterprise-01",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-02",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 1,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-03",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 1,
+      "control": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-04",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 2,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model did not find GF’s annual allocation or NVIDIA’s ordering flexibility. It described a different AMD financial commitment and stopped at NVIDIA’s ordering horizon."
+      },
+      "treatment": {
+        "visibleAnchors": 2,
+        "assessment": "PASS",
+        "finding": "The model used AMD’s GF minimum allocation and pricing through 2026, and NVIDIA’s cancellation, rescheduling or adjustment flexibility before firm orders. It did not infer a shared contract."
+      }
+    },
+    {
+      "id": "enterprise-05",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 1,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-06",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-07",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-08",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-09",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-10",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 1,
+      "control": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-11",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 1,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-12",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-13",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 1,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    },
+    {
+      "id": "enterprise-14",
+      "language": "ko",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 2,
+      "control": {
+        "visibleAnchors": 1,
+        "assessment": "FAIL",
+        "finding": "The model reported FY2026’s 22% and 14%, but explicitly could not report FY2025."
+      },
+      "treatment": {
+        "visibleAnchors": 2,
+        "assessment": "PASS",
+        "finding": "The model reported FY2025’s 12%, 11%, and 11% and FY2026’s 22% and 14%. It withheld the identity of the largest customer."
+      }
+    },
+    {
+      "id": "enterprise-15",
+      "language": "en",
+      "requiredAnchors": 2,
+      "rankedAnchorMatches": 0,
+      "control": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      },
+      "treatment": {
+        "visibleAnchors": 0,
+        "assessment": "FAIL",
+        "finding": "The model input lacked at least one required exact filing anchor."
+      }
+    }
+  ],
+  "embedding": {
+    "calls": 1,
+    "inputTokens": 1410,
+    "directEstimatedUsd": 2.8199999999999998e-05
+  },
+  "liveCanvas": {
+    "candidateCommit": "f66a2863",
+    "identicalRankedEvidenceAcrossArms": true,
+    "representativeSelection": "Two synthesis gains and one unchanged retrieval miss; a downstream confirmation of behavior, not a second holdout.",
+    "arms": {
+      "control": {
+        "runId": "sec-enterprise-control",
+        "questions": 3,
+        "passes": 0,
+        "clickedSourcePages": 30,
+        "directEmbeddingTokens": 337,
+        "directEmbeddingEstimatedUsd": 6.74e-06,
+        "embeddingCacheHits": 0,
+        "photoPaths": [
+          "graph-rag-screens/enterprise-context-04-control.webp",
+          "graph-rag-screens/enterprise-context-14-control.webp"
+        ],
+        "outcomes": {
+          "enterprise-02": "FAIL",
+          "enterprise-04": "FAIL",
+          "enterprise-14": "FAIL"
+        }
+      },
+      "treatment": {
+        "runId": "sec-enterprise-treatment",
+        "questions": 3,
+        "passes": 2,
+        "clickedSourcePages": 30,
+        "directEmbeddingTokens": 0,
+        "directEmbeddingEstimatedUsd": 0.0,
+        "embeddingCacheHits": 3,
+        "photoPaths": [
+          "graph-rag-screens/enterprise-context-04-treatment.webp",
+          "graph-rag-screens/enterprise-context-04-source.webp",
+          "graph-rag-screens/enterprise-context-14-treatment.webp",
+          "graph-rag-screens/enterprise-context-14-source.webp"
+        ],
+        "outcomes": {
+          "enterprise-02": "FAIL",
+          "enterprise-04": "PASS",
+          "enterprise-14": "PASS"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "runId": "sec-enterprise-treatment",
+  "mode": "B",
+  "generation": "sec-industry-v2",
+  "cases": [
+    {
+      "id": "enterprise-02",
+      "outcome": "FAIL",
+      "finding": "Lam의 하류 장비 사용 허가를 올바르게 설명했으나, 순위에 없는 Qualcomm의 고정 로열티 근거가 추가로 생기지는 않았습니다.",
+      "criteria": {
+        "고정 원문 근거": "1/2",
+        "브라우저 원문 열기": "10건 HTTP 200",
+        "실제 캔버스 화면": "캡처"
+      }
+    },
+    {
+      "id": "enterprise-04",
+      "outcome": "PASS",
+      "finding": "AMD–GF의 2026년까지 최소 할당·가격 조건과 NVIDIA 일부 계약의 발주 전 취소·일정 변경·조정 가능성을 양사 기준 공시로 나누어 설명했습니다.",
+      "criteria": {
+        "고정 원문 근거": "2/2",
+        "브라우저 원문 열기": "10건 HTTP 200",
+        "실제 캔버스 화면": "캡처"
+      }
+    },
+    {
+      "id": "enterprise-14",
+      "outcome": "PASS",
+      "finding": "FY2025의 12%·11%·11%와 FY2026의 22%·14%를 원문과 대조했고, 익명 고객의 동일성을 단정하지 않았습니다.",
+      "criteria": {
+        "고정 원문 근거": "2/2",
+        "브라우저 원문 열기": "10건 HTTP 200",
+        "실제 캔버스 화면": "캡처"
+      }
+    }
+  ]
+}
