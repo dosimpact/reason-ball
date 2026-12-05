@@ -1,0 +1,13 @@
+{
+  "runId": "graph-dev-b01",
+  "mode": "B",
+  "generation": "sec-industry-v1",
+  "cases": [
+    {
+      "id": "pilot-starter",
+      "outcome": "FAIL",
+      "finding": "두 검색이 각각 상위 10개 근거를 반환했지만, 모델이 읽은 결과에서 원문과 링크가 빠졌다. 최종 답변은 근거 부족을 고지했고 캔버스 표와 원문 인용은 0개였다.",
+      "criteria": {"issuerDiscovery": "검색 기록에서 확인", "groundedAnswer": "FAIL", "openCitation": "FAIL", "unsupportedDirectTrade": "0"}
+    }
+  ]
+}

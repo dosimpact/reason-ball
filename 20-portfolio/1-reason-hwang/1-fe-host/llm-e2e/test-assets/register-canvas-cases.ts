@@ -10,7 +10,7 @@ const canvasQueryPath = /^\/api\/fastapi-langgraph\/(research-canvas\/data\/|tec
 
 test.setTimeout(generationTimeout + 90_000);
 
-type Scenario = { id: string; groupId: string; prompt: string; criteria: readonly string[] };
+type Scenario = { id: string; groupId: string; prompt: string; starterGroup?: string; criteria: readonly string[] };
 export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: readonly string[], collectCitations = false) {
   for (const scenario of cases) {
     test(`${scenario.id} ${scenario.prompt}`, async ({ page, request }, info) => {
@@ -45,8 +45,13 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
       let captureFailure: unknown;
       try {
         await page.goto("/research-canvas");
-        await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).fill(scenario.prompt);
-        await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
+        if (scenario.starterGroup) {
+          await page.getByText(scenario.starterGroup, { selector: "summary", exact: true }).click();
+          await page.getByRole("button", { name: scenario.prompt, exact: true }).click();
+        } else {
+          await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).fill(scenario.prompt);
+          await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
+        }
 
         // Cancel disappears only after the committed turn is reloaded or the run fails.
         const main = page.locator(".research-canvas-shell");
@@ -93,6 +98,8 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
           id: scenario.id,
           groupId: scenario.groupId,
           input: scenario.prompt,
+          startedAt: new Date(started).toISOString(),
+          ownedThreadIds: [...ownedThreads],
           elapsedMs: Date.now() - started,
           capturedAt: new Date().toISOString(),
           runnerError: captureFailure instanceof Error ? captureFailure.message : undefined,
