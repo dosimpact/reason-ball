@@ -80,7 +80,9 @@ def render(review):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--preserve-metrics", action="store_true", help="Retain the runbook's published metrics")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--metrics-only", action="store_true", help="Refresh metrics without replay capture files")
+    mode.add_argument("--preserve-metrics", action="store_true", help="Retain the runbook's published metrics")
     args = parser.parse_args()
     start, end = "<!-- sec-lexical-rounds -->", "<!-- end-sec-lexical-rounds -->"
     heading = "\n<h3>실제 LLM 답변과 문항별 판정</h3>\n"
@@ -89,6 +91,13 @@ if __name__ == "__main__":
     published = after
     if end in after:
         published, after = after.split(end, 1)
+    if args.metrics_only:
+        if heading not in published:
+            parser.error("No published answer assessments to preserve")
+        evidence = published.split(heading, 1)[1]
+        metrics = "\n" + render_resources() + render_question_metrics()
+        RUNBOOK.write_text(before + start + metrics + heading + evidence + end + after)
+        raise SystemExit(0)
     files = sorted(HERE.glob("*.json"))
     rows = []
     for path in files:

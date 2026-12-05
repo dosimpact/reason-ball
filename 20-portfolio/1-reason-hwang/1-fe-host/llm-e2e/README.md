@@ -109,3 +109,9 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=edit-limits-live \
 - 한 문항의 핵심 조건을 종합점수로 상쇄하지 않는 검증 5 방법과 예제. [평가 방법](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/method.md) · [회귀 판정](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/regression.md)
 - 동일 질문 재실행의 개선 비교와 실연동 증거. [검증 2](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-2/INDEX.md) · [검증 3 재검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-3/recheck.html)
 - YoY/MoM 전환 전후 실제 수치 및 차트, 최신 관측월과 계산 가능 월의 구분. [물가 검증 19](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-19/INDEX.md)
+
+### SEC Graph RAG 회귀
+
+Graph RAG 전용 Playwright 프로젝트는 실제 질문, 최종 답변, Canvas와 공시 발췌 화면을 수집한다. 사전에 고정한 기대 기업·공시·원문·기준일을 답변과 대조한 문항별 판정은 `reports/graph-rag/`에 둔다. 질문당 OAuth 환산액과 임베딩 사용액은 별도 열에 기록한다. [원본 평가 문항](../../assets/sec-modeling/industry-confirmation-gold.json) · [runbook 평가 탭](../../docs/human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-lexical-rag)
+
+워크스페이스 루트에서 `python3 1-fe-host/llm-e2e/reports/graph-rag/render.py --metrics-only`로 커밋된 자원 측정치만 갱신할 수 있다. 새 회차의 답변과 화면까지 반영할 때는 같은 스크립트를 옵션 없이 실행한다. 이때 해당 실행의 `reports/runs/<runId>/cases`에 실제 캡처 파일이 있어야 한다.
