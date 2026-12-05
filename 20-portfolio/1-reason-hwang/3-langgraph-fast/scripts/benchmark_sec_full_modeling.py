@@ -16,7 +16,10 @@ import subprocess
 import sys
 import time
 import uuid
+from contextlib import nullcontext
 from pathlib import Path
+
+from benchmark_sec_model2_phases import PhaseSpans, model2_phase_spans, phase_timings
 
 PACKAGE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE / "src"))
@@ -97,11 +100,22 @@ async def model(stage, source, result):
         request.inputGenerationId = active["id"]
 
     queue = asyncio.Queue()
-    started = time.monotonic()
-    await runtime.execute(stage, request, queue)
+    spans = PhaseSpans(result.with_suffix(".phases.jsonl"))
+    with model2_phase_spans(spans) if stage == 2 else nullcontext():
+        started = time.monotonic()
+        await runtime.execute(stage, request, queue)
+        duration = round(time.monotonic() - started, 3)
     item_seconds = []
     terminal = {}
     while (event := await queue.get()) is not None:
+        if event.get("benchmarkPhase"):
+            spans.append(
+                (
+                    event["benchmarkPhase"],
+                    event["benchmarkStartedNs"],
+                    event["benchmarkFinishedNs"],
+                )
+            )
         if event["type"] in {"completed", "error"}:
             terminal = event
         match = re.fullmatch(
@@ -114,7 +128,7 @@ async def model(stage, source, result):
     report = {
         "runId": request.runId,
         "status": "published" if terminal.get("type") == "completed" else "failed",
-        "durationSeconds": round(time.monotonic() - started, 3),
+        "durationSeconds": duration,
         "workerPeakRssBytes": rss,
         "neo4jConnectionChecks": {"idleSeconds": 15, "maxLifetimeSeconds": 120},
         "sourceChecksum": source_hash,
@@ -127,6 +141,7 @@ async def model(stage, source, result):
         ),
         "counts": terminal.get("counts", {}),
         "itemPipelineSeconds": item_seconds,
+        **({"model2Substages": phase_timings(spans)} if stage == 2 else {}),
         "workerCacheBytesWritten": worker_cache_bytes(result.parent) - cache_before,
     }
     if report["status"] == "failed":
@@ -199,6 +214,14 @@ def provider_usage(ledger_path, scope):
         if millis is not None:
             group["responseLatencySecondsSum"] += millis / 1000
             group["responseLatencyMeasuredCalls"] += 1
+    if embedding := usage_by_provider.get("embedding"):
+        from domains.sec_modeling.benchmark_usage import EMBEDDING_USD_PER_MILLION
+
+        embedding["estimatedUsdIncludingReservations"] = (
+            embedding["embeddingTokensWithReservations"]
+            * EMBEDDING_USD_PER_MILLION
+            / 1_000_000
+        )
     return usage_by_provider
 
 
@@ -243,6 +266,15 @@ def run_stage(args, accession, stage, attempt):
         if result.exists()
         else {"status": "worker-failed"}
     )
+    providers = provider_usage(args.usage / "usage.sqlite3", scope)
+    for phase, purpose in {
+        "statements": "statement-extraction",
+        "entitiesAndValidation": "entity-fact-extraction",
+        "topicScoring": "model2-topic",
+        "embeddingAndIndex": "embedding",
+    }.items():
+        if phase in measured.get("model2Substages", {}) and purpose in providers:
+            measured["model2Substages"][phase]["provider"] = providers[purpose]
     return {
         "accession": accession,
         "stage": stage,
@@ -258,7 +290,7 @@ def run_stage(args, accession, stage, attempt):
         "workerCacheDeltaBytes": measured.get(
             "workerCacheBytesWritten", worker_cache_bytes(work) - cache_before
         ),
-        "providers": provider_usage(args.usage / "usage.sqlite3", scope),
+        "providers": providers,
         "classificationSplitRetries": sum(
             "SEC OAuth split retry for" in line
             for line in log_path.read_text(errors="replace").splitlines()
@@ -303,6 +335,20 @@ def aggregate(results):
                 )
                 for field in ("databases", "transactions")
             }
+        if stage == 2:
+            for phase in phase_timings([]):
+                values = [
+                    measured["elapsedSeconds"]
+                    for row in published
+                    if (measured := row.get("model2Substages", {}).get(phase))
+                    and measured["elapsedSeconds"] is not None
+                ]
+                if values:
+                    summary.setdefault("model2Substages", {})[phase] = describe(
+                        values
+                    ) | {
+                        "publishedRuns": len(values),
+                    }
         for purpose in sorted(
             {purpose for row in attempted for purpose in row.get("providers", {})}
         ):

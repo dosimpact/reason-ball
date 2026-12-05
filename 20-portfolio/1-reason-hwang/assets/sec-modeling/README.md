@@ -75,3 +75,23 @@ embedding, graph writes, and the Toolkit's own orchestration. Compare those
 measurements separately from whole-stage time. Published-stage statistics use
 successful publications, while individual results and provider-attempt summaries
 also retain failures and retries.
+
+The instrumented Modeling 2 worker measures six substages per filing.
+Chunking includes both coverage counting and the indexing split.
+Statement extraction and entity/Fact extraction use the pinned Toolkit
+extractor entry points. Entity/Fact validation includes repairs; topic
+scoring includes score validation, optional parallel responses and grouping.
+Embedding/index measures graph construction and vector indexing. Final
+validation/publication covers completeness and support checks, record writes
+and the active generation change. A phase that did not start has a null
+elapsed time. Overlapping intervals within a substage are unioned; framework
+overhead outside the instrumented operations contributes only to total wall
+time. The worker checkpoints span data beside its own report.
+
+Provider calls are assigned to statement or entity/Fact extraction only when
+the Chat Completions request has the corresponding fixed prompt prefix.
+Unrecognized and pre-instrumentation requests retain the aggregate
+extraction label. The report uses the shared ledger for request counts,
+response time, actual reported usage and embedding estimates including
+unconfirmed reservations. OAuth proxy usage is recorded as tokens. The
+benchmark does not have an itemized USD rate for proxy generation.

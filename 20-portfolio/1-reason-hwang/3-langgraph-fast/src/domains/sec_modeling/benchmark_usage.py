@@ -120,6 +120,28 @@ def _record(attempt, status, usage, tokens, elapsed_ms):
         )
 
 
+def extraction_purpose(body):
+    for message in body.get("messages", []):
+        content = message.get("content")
+        texts = (
+            [content]
+            if isinstance(content, str)
+            else [
+                part.get("text", "") for part in content or [] if isinstance(part, dict)
+            ]
+        )
+        for text in texts:
+            if not isinstance(text, str):
+                continue
+            prefix, marker, marked = text[:512].partition("Policy: ")
+            instruction = marked.partition("\n")[2] if marker else prefix
+            if instruction.startswith("Extract SEC filing analysis statements."):
+                return "statement-extraction"
+            if instruction.startswith("Extract a compact SEC navigational graph."):
+                return "entity-fact-extraction"
+    return "extraction"
+
+
 def metered_client(purpose, **kwargs):
     if not usage_enabled():
         return httpx.Client(**kwargs)
@@ -152,8 +174,9 @@ def metered_client(purpose, **kwargs):
             ):
                 raise ValueError("Benchmark embedding requires nonempty text inputs")
             tokens = sum(len(text.encode("utf-8")) for text in texts)
+        usage_purpose = extraction_purpose(body) if purpose == "extraction" else purpose
         request.extensions["sec_usage_attempt"] = _reserve(
-            body["model"], purpose, tokens
+            body["model"], usage_purpose, tokens
         )
         request.extensions["sec_usage_reserved"] = tokens
         request.extensions["sec_usage_started"] = time.monotonic_ns()

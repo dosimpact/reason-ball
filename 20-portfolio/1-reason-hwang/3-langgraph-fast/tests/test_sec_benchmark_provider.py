@@ -173,3 +173,44 @@ def test_malformed_singleton_is_rejected_without_fabricating_a_score(monkeypatch
             None,
             {"input": "evidence", "questions": [{"name": "one", "type": "predicate"}]},
         )
+
+
+def test_metered_extraction_labels_only_fixed_prompt_prefixes(benchmark_env):
+    from domains.sec_modeling.model2_policy import PROPOSITIONS_PROMPT, TOPICS_PROMPT
+
+    def provider(_):
+        return httpx.Response(200, json={"usage": {"prompt_tokens": 20}})
+
+    with benchmark_usage.metered_client(
+        "extraction", transport=httpx.MockTransport(provider)
+    ) as client:
+        for content in (
+            f"Policy: fixture\n{PROPOSITIONS_PROMPT}",
+            [{"type": "text", "text": f"Policy: fixture\n{TOPICS_PROMPT}"}],
+            "Unrecognized prompt.",
+        ):
+            assert client.post(
+                "http://127.0.0.1:2890/v1/chat/completions",
+                json={"model": "gpt-5.6-sol", "messages": [{"content": content}]},
+            ).is_success
+    with closing(sqlite3.connect(benchmark_env / "usage.sqlite3")) as db:
+        assert db.execute(
+            "SELECT purpose FROM provider_attempts ORDER BY id"
+        ).fetchall() == [
+            ("statement-extraction",),
+            ("entity-fact-extraction",),
+            ("extraction",),
+        ]
+
+
+def test_model2_milestone_keeps_missing_spans_and_unions_overlaps(tmp_path):
+    from scripts.benchmark_sec_model2_phases import PhaseSpans, phase_timings
+
+    spans = PhaseSpans(tmp_path / "phases.jsonl")
+    spans.append(("topicScoring", 0, 1_000_000_000))
+    spans.append(("topicScoring", 500_000_000, 2_000_000_000))
+    spans.append(("topicScoring", 3_000_000_000, 4_000_000_000))
+    result = phase_timings(spans)
+    assert result["topicScoring"] == {"elapsedSeconds": 3.0, "observedSpans": 3}
+    assert result["statements"] == {"elapsedSeconds": None, "observedSpans": 0}
+    assert len(spans.path.read_text().splitlines()) == 3

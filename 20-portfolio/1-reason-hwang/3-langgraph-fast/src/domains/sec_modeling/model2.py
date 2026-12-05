@@ -161,6 +161,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     counts = {}
     items = store.records(request.inputGenerationId, "Item")
     expected_chunks = sum(len(chunk_html(item["displayHtml"])) for item in items)
+    validation_started = None
     try:
         for item in items:
             if cancelled():
@@ -201,6 +202,8 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                 status="SUCCEEDED",
                 message=f"Item {item['itemCode']} extracted in {time.monotonic() - started:.1f}s",
             )
+        if benchmark_client:
+            validation_started = time.monotonic_ns()
         source_label = tenant.format_label("__Source__")
         store.query(
             f"MATCH (s:{source_label}) MATCH (i:Item {{id:s.itemId}}) MERGE (i)-[:HAS_SOURCE]->(s)"
@@ -272,6 +275,12 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         store.save_records(generation, request.filing_id, 2, records)
         return counts
     finally:
+        if validation_started is not None:
+            progress(
+                benchmarkPhase="validationAndPublication",
+                benchmarkStartedNs=validation_started,
+                benchmarkFinishedNs=time.monotonic_ns(),
+            )
         graph.client.close()
         for adapter in indexes.values():
             adapter.close()
