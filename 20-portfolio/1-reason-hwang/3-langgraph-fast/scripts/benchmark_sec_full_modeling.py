@@ -116,6 +116,7 @@ async def model(stage, source, result):
         "status": "published" if terminal.get("type") == "completed" else "failed",
         "durationSeconds": round(time.monotonic() - started, 3),
         "workerPeakRssBytes": rss,
+        "neo4jConnectionChecks": {"idleSeconds": 15, "maxLifetimeSeconds": 120},
         "sourceChecksum": source_hash,
         "ticker": filing["ticker"],
         **({"classificationProfile": SCORING_VERSION} if stage in (2, 3) else {}),
@@ -398,8 +399,19 @@ def audit(args):
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "worker":
+        from functools import partial
+        from unittest.mock import patch
+
+        from neo4j import GraphDatabase
+
         stage, source, result = sys.argv[2:]
-        asyncio.run(model(int(stage), Path(source), Path(result)))
+        # The benchmark uses forwarded Docker sockets. Recheck idle sockets after
+        # provider calls in both the application and Toolkit clients.
+        checked_driver = partial(
+            GraphDatabase.driver, liveness_check_timeout=15, max_connection_lifetime=120
+        )
+        with patch.object(GraphDatabase, "driver", checked_driver):
+            asyncio.run(model(int(stage), Path(source), Path(result)))
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=lambda arg: Path(arg).resolve(), required=True)
