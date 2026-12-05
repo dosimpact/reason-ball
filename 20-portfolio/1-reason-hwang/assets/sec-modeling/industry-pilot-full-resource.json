@@ -1,8 +1,8 @@
 {
   "status": "partial",
-  "asOfUtc": "2026-12-05T08:45:43+00:00",
+  "asOfUtc": "2026-12-05T09:01:05+00:00",
   "publishedMatchedOrdinalRuns": {
-    "M2": 2,
+    "M2": 3,
     "M3": 5
   },
   "source": "Matched latest 10-K for AMD, QCOM, MU, LRCX, SNPS",
@@ -133,35 +133,35 @@
     },
     "sec-oauth-ordinal/2": {
       "M2": {
-        "publishedRuns": 3,
-        "failedAttempts": 7,
+        "publishedRuns": 4,
+        "failedAttempts": 9,
         "blockedRuns": 0,
-        "benchmarkRetries": 7,
+        "benchmarkRetries": 10,
         "durationSeconds": {
           "min": 18.726,
           "max": 806.386,
-          "mean": 297.096
+          "mean": 276.60775
         },
         "workerPeakRssBytes": {
           "min": 514588672,
           "max": 617627648,
-          "mean": 569556992
+          "mean": 571801600
         },
         "neo4jSampledPeakBytes": {
           "min": 1381905727,
-          "max": 1535450808,
-          "mean": 1467089245.3333333
+          "max": 1564441838,
+          "mean": 1491427393.5
         },
         "workerCacheDeltaBytes": {
           "min": 688529,
           "max": 1925143,
-          "mean": 1195057
+          "mean": 1264339
         },
         "neo4jDiskDeltaBytes": {
           "databases": {
             "min": 17178624,
             "max": 57450496,
-            "mean": 37048320
+            "mean": 38851584
           },
           "transactions": {
             "min": 0,
@@ -172,109 +172,109 @@
         "model2Substages": {
           "chunking": {
             "min": 0.323933,
-            "max": 0.607827,
-            "mean": 0.5019313333333334,
-            "measuredRuns": 3
+            "max": 0.679241,
+            "mean": 0.54625875,
+            "measuredRuns": 4
           },
           "statements": {
             "min": 0.036305,
             "max": 151.47505,
-            "mean": 50.52265333333334,
-            "measuredRuns": 3
+            "mean": 37.938494500000004,
+            "measuredRuns": 4
           },
           "entitiesAndValidation": {
             "min": 9.02238,
             "max": 417.391308,
-            "mean": 161.75924,
-            "measuredRuns": 3
+            "mean": 138.01322975,
+            "measuredRuns": 4
           },
           "topicScoring": {
             "min": 0.03981,
             "max": 211.62523,
-            "mean": 70.573831,
-            "measuredRuns": 3
+            "mean": 86.413712,
+            "measuredRuns": 4
           },
           "embeddingAndIndex": {
             "min": 5.922806,
             "max": 24.037708,
-            "mean": 12.628623666666666,
-            "measuredRuns": 3
+            "mean": 12.506954749999998,
+            "measuredRuns": 4
           },
           "validationAndPublication": {
             "min": 0.468166,
-            "max": 0.636391,
-            "mean": 0.544541,
-            "measuredRuns": 3
+            "max": 0.815879,
+            "mean": 0.6123755000000001,
+            "measuredRuns": 4
           }
         },
         "failedModel2Substages": {
           "chunking": {
             "min": 0.318104,
             "max": 0.861421,
-            "mean": 0.6854248000000001,
-            "measuredRuns": 5
+            "mean": 0.6817378571428572,
+            "measuredRuns": 7
           },
           "statements": {
-            "min": 26.935854,
+            "min": 0.046109,
             "max": 159.007088,
-            "mean": 88.705648,
-            "measuredRuns": 5
+            "mean": 86.01773128571429,
+            "measuredRuns": 7
           },
           "entitiesAndValidation": {
-            "min": 55.48879,
-            "max": 388.598399,
-            "mean": 244.123287,
-            "measuredRuns": 5
+            "min": 1.490607,
+            "max": 475.097654,
+            "mean": 242.45781371428572,
+            "measuredRuns": 7
           },
           "topicScoring": {
-            "min": 11.663979,
-            "max": 149.968016,
-            "mean": 84.8790866,
-            "measuredRuns": 5
+            "min": 0.033652,
+            "max": 230.69549,
+            "mean": 93.589225,
+            "measuredRuns": 7
           },
           "embeddingAndIndex": {
-            "min": 9.792462,
+            "min": 6.014882,
             "max": 23.286044,
-            "mean": 14.436693,
-            "measuredRuns": 4
+            "mean": 13.848083,
+            "measuredRuns": 6
           }
         },
         "providerAttempts": {
           "embedding": {
-            "count": 161,
+            "count": 189,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 61.628,
-            "elapsedMeasured": 161
+            "latencySecondsSum": 72.446,
+            "elapsedMeasured": 189
           },
           "entity-fact-extraction": {
-            "count": 413,
+            "count": 559,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 7405.598,
-            "elapsedMeasured": 413
+            "latencySecondsSum": 9697.146,
+            "elapsedMeasured": 559
           },
           "entity-fact-repair": {
-            "count": 4,
+            "count": 17,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 8.76,
-            "elapsedMeasured": 4
+            "latencySecondsSum": 76.451,
+            "elapsedMeasured": 17
           },
           "extraction": {
-            "count": 206,
+            "count": 217,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 3634.683,
-            "elapsedMeasured": 206
+            "latencySecondsSum": 3693.671,
+            "elapsedMeasured": 217
           },
           "model2-topic": {
-            "count": 594,
+            "count": 927,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 2597.216,
-            "elapsedMeasured": 594
+            "latencySecondsSum": 3828.133,
+            "elapsedMeasured": 927
           },
           "statement-extraction": {
-            "count": 415,
+            "count": 561,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 2940.481,
-            "elapsedMeasured": 415
+            "latencySecondsSum": 3772.952,
+            "elapsedMeasured": 561
           }
         }
       },
@@ -328,24 +328,25 @@
   },
   "providerAttemptsRecordedInLedger": {
     "model3-selection": 127,
-    "extraction": 273,
-    "model2-topic": 702,
-    "embedding": 165,
-    "statement-extraction": 534,
-    "entity-fact-extraction": 532,
-    "entity-fact-repair": 4
+    "extraction": 281,
+    "model2-topic": 1097,
+    "embedding": 219,
+    "statement-extraction": 789,
+    "entity-fact-extraction": 780,
+    "entity-fact-repair": 20
   },
-  "directEmbeddingTokensIncludingUnconfirmedReservations": 513397,
+  "directEmbeddingTokensIncludingUnconfirmedReservations": 718610,
   "providerAttemptCountsByFilingStage": [
     {
       "accession": "0000002488-26-000018",
       "stage": 2,
       "attempts": {
-        "extraction": 36,
-        "model2-topic": 158,
-        "embedding": 23,
-        "statement-extraction": 163,
-        "entity-fact-extraction": 163
+        "extraction": 44,
+        "model2-topic": 409,
+        "embedding": 47,
+        "statement-extraction": 190,
+        "entity-fact-extraction": 190,
+        "entity-fact-repair": 12
       }
     },
     {
@@ -379,10 +380,11 @@
       "stage": 2,
       "attempts": {
         "extraction": 105,
-        "model2-topic": 104,
-        "embedding": 24,
-        "statement-extraction": 111,
-        "entity-fact-extraction": 110
+        "model2-topic": 170,
+        "embedding": 32,
+        "statement-extraction": 114,
+        "entity-fact-extraction": 112,
+        "entity-fact-repair": 4
       }
     },
     {
@@ -414,9 +416,10 @@
       "accession": "0000883241-25-000028",
       "stage": 2,
       "attempts": {
-        "statement-extraction": 15,
-        "entity-fact-extraction": 15,
-        "model2-topic": 21
+        "statement-extraction": 240,
+        "entity-fact-extraction": 234,
+        "model2-topic": 99,
+        "embedding": 22
       }
     },
     {
@@ -742,6 +745,61 @@
           },
           "embeddingAndIndex": {
             "elapsedSeconds": 1.301264,
+            "observedSpans": 2
+          },
+          "validationAndPublication": {
+            "elapsedSeconds": null,
+            "observedSpans": 0
+          }
+        }
+      }
+    ],
+    "muControlledFactAlignmentFallback": [
+      {
+        "accession": "0000723125-26-000023",
+        "itemCode": "8",
+        "status": "item-only-built",
+        "warmCache": true,
+        "publicationAttempted": false,
+        "topicWorkers": 4,
+        "controlledRepairFailure": true,
+        "generationQuality": {
+          "extractionPolicyHash": "4d32b385f15135afa43f0158cc61a8e5fbb419250288e008cc0b095179940eb7",
+          "lexicalPolicyHash": "87e9aeef266550bf105b48f9f36099e34c3b40f2501a296293906bff87e7c033",
+          "unresolvedFactPolicy": "preserve-propositions-without-edges/1",
+          "unresolvedFactChunks": 4,
+          "unresolvedFactStatements": 1
+        },
+        "counts": {
+          "Source": 1,
+          "Chunk": 78,
+          "Topic": 7,
+          "Statement": 329,
+          "Fact": 302,
+          "Entity": 137
+        },
+        "controlledNonemptyPropositionCount": 1,
+        "keptOriginalAnchors": true,
+        "durationSeconds": 5.901,
+        "substageTimings": {
+          "chunking": {
+            "elapsedSeconds": 0.279878,
+            "observedSpans": 1
+          },
+          "statements": {
+            "elapsedSeconds": 0.016821,
+            "observedSpans": 1
+          },
+          "entitiesAndValidation": {
+            "elapsedSeconds": 0.01968,
+            "observedSpans": 1
+          },
+          "topicScoring": {
+            "elapsedSeconds": 0.020659,
+            "observedSpans": 156
+          },
+          "embeddingAndIndex": {
+            "elapsedSeconds": 3.413826,
             "observedSpans": 2
           },
           "validationAndPublication": {
@@ -1364,37 +1422,109 @@
         }
       }
     },
+    "sec-chunker/6": {
+      "M2": {
+        "publishedRuns": 0,
+        "failedAttempts": 1,
+        "blockedRuns": 0,
+        "benchmarkRetries": 1,
+        "failedModel2Substages": {
+          "chunking": {
+            "min": 0.681463,
+            "max": 0.681463,
+            "mean": 0.681463,
+            "measuredRuns": 1
+          },
+          "statements": {
+            "min": 158.54977,
+            "max": 158.54977,
+            "mean": 158.54977,
+            "measuredRuns": 1
+          },
+          "entitiesAndValidation": {
+            "min": 475.097654,
+            "max": 475.097654,
+            "mean": 475.097654,
+            "measuredRuns": 1
+          },
+          "topicScoring": {
+            "min": 230.69549,
+            "max": 230.69549,
+            "mean": 230.69549,
+            "measuredRuns": 1
+          },
+          "embeddingAndIndex": {
+            "min": 19.326844,
+            "max": 19.326844,
+            "mean": 19.326844,
+            "measuredRuns": 1
+          }
+        },
+        "providerAttempts": {
+          "embedding": {
+            "count": 26,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 10.076,
+            "elapsedMeasured": 26
+          },
+          "entity-fact-extraction": {
+            "count": 146,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 2291.548,
+            "elapsedMeasured": 146
+          },
+          "extraction": {
+            "count": 11,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 58.988,
+            "elapsedMeasured": 11
+          },
+          "model2-topic": {
+            "count": 196,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 781.177,
+            "elapsedMeasured": 196
+          },
+          "statement-extraction": {
+            "count": 146,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 832.471,
+            "elapsedMeasured": 146
+          }
+        }
+      }
+    },
     "sec-chunker/7": {
       "M2": {
-        "publishedRuns": 2,
-        "failedAttempts": 0,
+        "publishedRuns": 3,
+        "failedAttempts": 1,
         "blockedRuns": 0,
-        "benchmarkRetries": 2,
+        "benchmarkRetries": 4,
         "durationSeconds": {
           "min": 18.726,
-          "max": 66.176,
-          "mean": 42.451
+          "max": 215.143,
+          "mean": 100.015
         },
         "workerPeakRssBytes": {
           "min": 514588672,
-          "max": 576454656,
-          "mean": 545521664
+          "max": 578535424,
+          "mean": 556526250.6666666
         },
         "neo4jSampledPeakBytes": {
           "min": 1483911201,
-          "max": 1535450808,
-          "mean": 1509681004.5
+          "max": 1564441838,
+          "mean": 1527934615.6666667
         },
         "workerCacheDeltaBytes": {
           "min": 688529,
-          "max": 971499,
-          "mean": 830014
+          "max": 1472185,
+          "mean": 1044071
         },
         "neo4jDiskDeltaBytes": {
           "databases": {
             "min": 17178624,
             "max": 57450496,
-            "mean": 37314560
+            "mean": 39630165.333333336
           },
           "transactions": {
             "min": 0,
@@ -1405,53 +1535,254 @@
         "model2Substages": {
           "chunking": {
             "min": 0.323933,
-            "max": 0.607827,
-            "mean": 0.46588,
-            "measuredRuns": 2
+            "max": 0.679241,
+            "mean": 0.5370003333333333,
+            "measuredRuns": 3
           },
           "statements": {
             "min": 0.036305,
-            "max": 0.056605,
-            "mean": 0.046454999999999996,
-            "measuredRuns": 2
+            "max": 0.186018,
+            "mean": 0.092976,
+            "measuredRuns": 3
           },
           "entitiesAndValidation": {
             "min": 9.02238,
-            "max": 58.864032,
-            "mean": 33.943206,
-            "measuredRuns": 2
+            "max": 66.775199,
+            "mean": 44.887203666666665,
+            "measuredRuns": 3
           },
           "topicScoring": {
             "min": 0.03981,
-            "max": 0.056453,
-            "mean": 0.0481315,
-            "measuredRuns": 2
+            "max": 133.933355,
+            "mean": 44.67653933333334,
+            "measuredRuns": 3
           },
           "embeddingAndIndex": {
             "min": 5.922806,
-            "max": 7.925357,
-            "mean": 6.9240815,
-            "measuredRuns": 2
+            "max": 12.141948,
+            "mean": 8.663370333333333,
+            "measuredRuns": 3
           },
           "validationAndPublication": {
             "min": 0.468166,
-            "max": 0.529066,
-            "mean": 0.49861600000000006,
-            "measuredRuns": 2
+            "max": 0.815879,
+            "mean": 0.6043703333333333,
+            "measuredRuns": 3
+          }
+        },
+        "failedModel2Substages": {
+          "chunking": {
+            "min": 0.663578,
+            "max": 0.663578,
+            "mean": 0.663578,
+            "measuredRuns": 1
+          },
+          "statements": {
+            "min": 0.046109,
+            "max": 0.046109,
+            "mean": 0.046109,
+            "measuredRuns": 1
+          },
+          "entitiesAndValidation": {
+            "min": 1.490607,
+            "max": 1.490607,
+            "mean": 1.490607,
+            "measuredRuns": 1
+          },
+          "topicScoring": {
+            "min": 0.033652,
+            "max": 0.033652,
+            "mean": 0.033652,
+            "measuredRuns": 1
+          },
+          "embeddingAndIndex": {
+            "min": 6.014882,
+            "max": 6.014882,
+            "mean": 6.014882,
+            "measuredRuns": 1
           }
         },
         "providerAttempts": {
-          "entity-fact-repair": {
-            "count": 4,
+          "embedding": {
+            "count": 2,
             "non2xxOrUnconfirmed": 0,
-            "latencySecondsSum": 8.76,
-            "elapsedMeasured": 4
+            "latencySecondsSum": 0.742,
+            "elapsedMeasured": 2
+          },
+          "entity-fact-repair": {
+            "count": 17,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 76.451,
+            "elapsedMeasured": 17
           },
           "extraction": {
             "count": 4,
             "non2xxOrUnconfirmed": 0,
             "latencySecondsSum": 58.542,
             "elapsedMeasured": 4
+          },
+          "model2-topic": {
+            "count": 137,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 449.74,
+            "elapsedMeasured": 137
+          }
+        }
+      }
+    }
+  },
+  "modeling2ProductionQualityVerification": {
+    "strictByDefault": true,
+    "optInEnvironmentSetting": "SEC_MODEL2_PRESERVE_UNRESOLVED_STATEMENTS=1",
+    "authenticatedPublishedStatusBruno": "43-sec-model2-generation-quality/01-published-quality",
+    "passed": true,
+    "qualityLimit": "An unresolved chunk can support statements but cannot provide the omitted entity/Fact relationships."
+  },
+  "modeling2VersionsByFactAlignmentPolicy": {
+    "strict": {
+      "M2": {
+        "publishedRuns": 4,
+        "failedAttempts": 11,
+        "blockedRuns": 0,
+        "benchmarkRetries": 10,
+        "durationSeconds": {
+          "min": 18.726,
+          "max": 806.386,
+          "mean": 276.60775
+        },
+        "workerPeakRssBytes": {
+          "min": 514588672,
+          "max": 617627648,
+          "mean": 571801600
+        },
+        "neo4jSampledPeakBytes": {
+          "min": 1381905727,
+          "max": 1564441838,
+          "mean": 1491427393.5
+        },
+        "workerCacheDeltaBytes": {
+          "min": 688529,
+          "max": 1925143,
+          "mean": 1264339
+        },
+        "neo4jDiskDeltaBytes": {
+          "databases": {
+            "min": 17178624,
+            "max": 57450496,
+            "mean": 38851584
+          },
+          "transactions": {
+            "min": 0,
+            "max": 0,
+            "mean": 0
+          }
+        },
+        "model2Substages": {
+          "chunking": {
+            "min": 0.323933,
+            "max": 0.679241,
+            "mean": 0.54625875,
+            "measuredRuns": 4
+          },
+          "statements": {
+            "min": 0.036305,
+            "max": 151.47505,
+            "mean": 37.938494500000004,
+            "measuredRuns": 4
+          },
+          "entitiesAndValidation": {
+            "min": 9.02238,
+            "max": 417.391308,
+            "mean": 138.01322975,
+            "measuredRuns": 4
+          },
+          "topicScoring": {
+            "min": 0.03981,
+            "max": 211.62523,
+            "mean": 86.413712,
+            "measuredRuns": 4
+          },
+          "embeddingAndIndex": {
+            "min": 5.922806,
+            "max": 24.037708,
+            "mean": 12.506954749999998,
+            "measuredRuns": 4
+          },
+          "validationAndPublication": {
+            "min": 0.468166,
+            "max": 0.815879,
+            "mean": 0.6123755000000001,
+            "measuredRuns": 4
+          }
+        },
+        "failedModel2Substages": {
+          "chunking": {
+            "min": 0.318104,
+            "max": 0.861421,
+            "mean": 0.6817378571428572,
+            "measuredRuns": 7
+          },
+          "statements": {
+            "min": 0.046109,
+            "max": 159.007088,
+            "mean": 86.01773128571429,
+            "measuredRuns": 7
+          },
+          "entitiesAndValidation": {
+            "min": 1.490607,
+            "max": 475.097654,
+            "mean": 242.45781371428572,
+            "measuredRuns": 7
+          },
+          "topicScoring": {
+            "min": 0.033652,
+            "max": 230.69549,
+            "mean": 93.589225,
+            "measuredRuns": 7
+          },
+          "embeddingAndIndex": {
+            "min": 6.014882,
+            "max": 23.286044,
+            "mean": 13.848083,
+            "measuredRuns": 6
+          }
+        },
+        "providerAttempts": {
+          "embedding": {
+            "count": 189,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 72.446,
+            "elapsedMeasured": 189
+          },
+          "entity-fact-extraction": {
+            "count": 559,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 9697.146,
+            "elapsedMeasured": 559
+          },
+          "entity-fact-repair": {
+            "count": 17,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 76.451,
+            "elapsedMeasured": 17
+          },
+          "extraction": {
+            "count": 281,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 5051.389,
+            "elapsedMeasured": 281
+          },
+          "model2-topic": {
+            "count": 938,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 3907.205,
+            "elapsedMeasured": 938
+          },
+          "statement-extraction": {
+            "count": 561,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 3772.952,
+            "elapsedMeasured": 561
           }
         }
       }
@@ -1460,12 +1791,19 @@
   "modeling2DurationByFilingAndOutcome": [
     {
       "accession": "0000002488-26-000018",
-      "publishedAttempts": [],
+      "publishedAttempts": [
+        {
+          "attempt": 4,
+          "chunkerVersion": "sec-chunker/7",
+          "seconds": 215.143
+        }
+      ],
       "failedAttemptSeconds": [
         159.33,
-        464.068
+        464.068,
+        885.016
       ],
-      "elapsedSecondsAcrossMeasuredFailedAttempts": 623.398
+      "elapsedSecondsAcrossMeasuredFailedAttempts": 1508.414
     },
     {
       "accession": "0000707549-26-000037",
@@ -1491,9 +1829,10 @@
       "publishedAttempts": [],
       "failedAttemptSeconds": [
         595.856,
-        640.681
+        640.681,
+        8.772
       ],
-      "elapsedSecondsAcrossMeasuredFailedAttempts": 1236.537
+      "elapsedSecondsAcrossMeasuredFailedAttempts": 1245.309
     },
     {
       "accession": "0000804328-26-000128",
@@ -1522,102 +1861,103 @@
   ],
   "inFlightModeling2Milestones": [
     {
-      "accession": "0000002488-26-000018",
+      "accession": "0000723125-26-000023",
       "stage": 2,
       "status": "in-flight",
-      "schedule": "final warm model 2 graph B",
+      "schedule": "final warm MU with explicit fact alignment fallback",
       "topicWorkers": 4,
       "measuredSubstagesSoFar": {
         "chunking": {
-          "elapsedSeconds": 0.681463,
+          "elapsedSeconds": 0.655696,
           "observedSpans": 23
         },
         "statements": {
-          "elapsedSeconds": 113.501021,
-          "observedSpans": 11,
+          "elapsedSeconds": 11.310468,
+          "observedSpans": 14,
           "providerSoFar": {
-            "attempts": 119,
-            "responses2xx": 119,
+            "attempts": 3,
+            "responses2xx": 2,
             "statusCounts": {
-              "200": 119
+              "200": 2,
+              "no-response": 1
             },
             "usage": {
-              "prompt_tokens": 83562,
-              "completion_tokens": 33909,
-              "total_tokens": 117471
+              "prompt_tokens": 1696,
+              "completion_tokens": 497,
+              "total_tokens": 2193
             },
             "embeddingTokensWithReservations": 0,
-            "responseLatencySecondsSum": 740.996,
-            "responseLatencyMeasuredCalls": 119,
+            "responseLatencySecondsSum": 11.248,
+            "responseLatencyMeasuredCalls": 2,
             "models": [
               "gpt-5.6-sol"
             ]
           }
         },
         "entitiesAndValidation": {
-          "elapsedSeconds": 308.724328,
-          "observedSpans": 179,
+          "elapsedSeconds": 38.680986,
+          "observedSpans": 180,
           "providerSoFar": {
-            "attempts": 119,
-            "responses2xx": 119,
+            "attempts": 2,
+            "responses2xx": 2,
             "statusCounts": {
-              "200": 119
+              "200": 2
             },
             "usage": {
-              "prompt_tokens": 106923,
-              "completion_tokens": 94212,
-              "total_tokens": 201135
+              "prompt_tokens": 1747,
+              "completion_tokens": 1856,
+              "total_tokens": 3603
             },
             "embeddingTokensWithReservations": 0,
-            "responseLatencySecondsSum": 1832.959,
-            "responseLatencyMeasuredCalls": 119,
+            "responseLatencySecondsSum": 35.328,
+            "responseLatencyMeasuredCalls": 2,
             "models": [
               "gpt-5.6-sol"
             ]
           }
         },
         "topicScoring": {
-          "elapsedSeconds": 126.440698,
-          "observedSpans": 150,
+          "elapsedSeconds": 69.555488,
+          "observedSpans": 326,
           "providerSoFar": {
-            "attempts": 82,
-            "responses2xx": 82,
+            "attempts": 66,
+            "responses2xx": 66,
             "statusCounts": {
-              "200": 82
+              "200": 66
             },
             "usage": {
-              "input_tokens": 244198,
-              "output_tokens": 18527,
-              "total_tokens": 262725
+              "input_tokens": 118897,
+              "output_tokens": 8778,
+              "total_tokens": 127675
             },
             "embeddingTokensWithReservations": 0,
-            "responseLatencySecondsSum": 422.6,
-            "responseLatencyMeasuredCalls": 82,
+            "responseLatencySecondsSum": 236.882,
+            "responseLatencyMeasuredCalls": 66,
             "models": [
               "gpt-6-luna"
             ]
           }
         },
         "embeddingAndIndex": {
-          "elapsedSeconds": 7.778304,
-          "observedSpans": 20,
+          "elapsedSeconds": 15.200359,
+          "observedSpans": 28,
           "providerSoFar": {
-            "attempts": 4,
-            "responses2xx": 4,
+            "attempts": 8,
+            "responses2xx": 8,
             "statusCounts": {
-              "200": 4
+              "200": 8
             },
             "usage": {
-              "prompt_tokens": 16422,
-              "total_tokens": 16422
+              "prompt_tokens": 55243,
+              "total_tokens": 55243
             },
-            "embeddingTokensWithReservations": 16422,
-            "responseLatencySecondsSum": 2.015,
-            "responseLatencyMeasuredCalls": 4,
+            "embeddingTokensWithReservations": 55243,
+            "responseLatencySecondsSum": 3.793,
+            "responseLatencyMeasuredCalls": 8,
             "models": [
               "text-embedding-3-small"
             ],
-            "estimatedUsdIncludingReservations": 0.00032844
+            "estimatedUsdIncludingReservations": 0.00110486
           }
         },
         "validationAndPublication": {
@@ -1638,39 +1978,93 @@
           "observedSpans": 23
         },
         "statements": {
-          "elapsedSeconds": 0.00433,
-          "observedSpans": 1
-        },
-        "entitiesAndValidation": {
-          "elapsedSeconds": 0.008477,
-          "observedSpans": 15
-        },
-        "topicScoring": {
-          "elapsedSeconds": 16.984823,
-          "observedSpans": 19,
+          "elapsedSeconds": 241.814517,
+          "observedSpans": 11,
           "providerSoFar": {
-            "attempts": 15,
-            "responses2xx": 11,
+            "attempts": 225,
+            "responses2xx": 225,
             "statusCounts": {
-              "200": 11,
-              "no-response": 4
+              "200": 225
             },
             "usage": {
-              "input_tokens": 35221,
-              "output_tokens": 2666,
-              "total_tokens": 37887
+              "prompt_tokens": 162761,
+              "completion_tokens": 70389,
+              "total_tokens": 233150
             },
             "embeddingTokensWithReservations": 0,
-            "responseLatencySecondsSum": 62.61299999999999,
-            "responseLatencyMeasuredCalls": 11,
+            "responseLatencySecondsSum": 1516.7529999999983,
+            "responseLatencyMeasuredCalls": 225,
+            "models": [
+              "gpt-5.6-sol"
+            ]
+          }
+        },
+        "entitiesAndValidation": {
+          "elapsedSeconds": 305.392077,
+          "observedSpans": 100,
+          "providerSoFar": {
+            "attempts": 219,
+            "responses2xx": 211,
+            "statusCounts": {
+              "200": 211,
+              "no-response": 8
+            },
+            "usage": {
+              "prompt_tokens": 192664,
+              "completion_tokens": 178921,
+              "total_tokens": 371585
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 3467.9040000000005,
+            "responseLatencyMeasuredCalls": 211,
+            "models": [
+              "gpt-5.6-sol"
+            ]
+          }
+        },
+        "topicScoring": {
+          "elapsedSeconds": 121.956431,
+          "observedSpans": 180,
+          "providerSoFar": {
+            "attempts": 93,
+            "responses2xx": 93,
+            "statusCounts": {
+              "200": 93
+            },
+            "usage": {
+              "input_tokens": 217725,
+              "output_tokens": 15839,
+              "total_tokens": 233564
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 399.072,
+            "responseLatencyMeasuredCalls": 93,
             "models": [
               "gpt-6-luna"
             ]
           }
         },
         "embeddingAndIndex": {
-          "elapsedSeconds": null,
-          "observedSpans": 0
+          "elapsedSeconds": 15.537411,
+          "observedSpans": 20,
+          "providerSoFar": {
+            "attempts": 22,
+            "responses2xx": 22,
+            "statusCounts": {
+              "200": 22
+            },
+            "usage": {
+              "prompt_tokens": 79883,
+              "total_tokens": 79883
+            },
+            "embeddingTokensWithReservations": 79883,
+            "responseLatencySecondsSum": 10.402000000000001,
+            "responseLatencyMeasuredCalls": 22,
+            "models": [
+              "text-embedding-3-small"
+            ],
+            "estimatedUsdIncludingReservations": 0.00159766
+          }
         },
         "validationAndPublication": {
           "elapsedSeconds": null,
@@ -2338,7 +2732,8 @@
       "classificationProfile": "sec-oauth-scores/1",
       "schedule": "model 2 graph",
       "topicWorkers": 1,
-      "chunkerVersion": "sec-chunker/3"
+      "chunkerVersion": "sec-chunker/3",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000804328-26-000128",
@@ -2409,7 +2804,8 @@
       "classificationProfile": "sec-oauth-scores/1",
       "schedule": "model 2 graph",
       "topicWorkers": 1,
-      "chunkerVersion": "sec-chunker/3"
+      "chunkerVersion": "sec-chunker/3",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000723125-26-000023",
@@ -2502,7 +2898,8 @@
       "schedule": "model 2 graph",
       "errorDetail": "Forwarded Bolt connection broke; the completed worker report could not persist terminal state in the disposable graph.",
       "topicWorkers": 1,
-      "chunkerVersion": "sec-chunker/3"
+      "chunkerVersion": "sec-chunker/3",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000002488-26-000018",
@@ -2917,7 +3314,8 @@
       },
       "classificationSplitRetries": 0,
       "schedule": "warm model 2 retry",
-      "chunkerVersion": "sec-chunker/3"
+      "chunkerVersion": "sec-chunker/3",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000707549-26-000037",
@@ -3153,7 +3551,8 @@
       },
       "classificationSplitRetries": 0,
       "schedule": "warm model 2 retry",
-      "chunkerVersion": "sec-chunker/3"
+      "chunkerVersion": "sec-chunker/3",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000002488-26-000018",
@@ -3412,7 +3811,8 @@
       },
       "classificationSplitRetries": 0,
       "schedule": "warm model 2 retry",
-      "chunkerVersion": "sec-chunker/3"
+      "chunkerVersion": "sec-chunker/3",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000883241-25-000028",
@@ -3593,7 +3993,8 @@
         }
       },
       "classificationSplitRetries": 0,
-      "schedule": "warm model 2 retry"
+      "schedule": "warm model 2 retry",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000723125-26-000023",
@@ -3867,7 +4268,8 @@
         }
       },
       "classificationSplitRetries": 1,
-      "schedule": "warm model 2 retry"
+      "schedule": "warm model 2 retry",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000804328-26-000128",
@@ -4187,7 +4589,8 @@
         }
       },
       "classificationSplitRetries": 0,
-      "schedule": "instrumented warm model 2 graph A"
+      "schedule": "instrumented warm model 2 graph A",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000707549-26-000037",
@@ -4510,7 +4913,8 @@
         }
       },
       "classificationSplitRetries": 0,
-      "schedule": "instrumented warm model 2 graph A"
+      "schedule": "instrumented warm model 2 graph A",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000804328-26-000128",
@@ -4686,7 +5090,8 @@
       },
       "topicRefusalRetries": 0,
       "classificationSplitRetries": 0,
-      "schedule": "final warm model 2 graph A"
+      "schedule": "final warm model 2 graph A",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000707549-26-000037",
@@ -4884,7 +5289,747 @@
       },
       "topicRefusalRetries": 0,
       "classificationSplitRetries": 0,
-      "schedule": "final warm model 2 graph A"
+      "schedule": "final warm model 2 graph A",
+      "unresolvedFactPolicy": "strict"
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 2,
+      "attempt": 3,
+      "status": "failed",
+      "durationSeconds": 885.016,
+      "workerPeakRssBytes": 620822528,
+      "neo4jConnectionChecks": {
+        "idleSeconds": 15,
+        "maxLifetimeSeconds": 120
+      },
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "topicWorkers": 4,
+      "chunkerVersion": "sec-chunker/6",
+      "topicRefusalRecovery": "single-required-question/1",
+      "counts": {},
+      "itemPipelineSeconds": [
+        {
+          "item": "1",
+          "seconds": 59.3
+        },
+        {
+          "item": "1A",
+          "seconds": 55.5
+        },
+        {
+          "item": "1B",
+          "seconds": 2.0
+        },
+        {
+          "item": "1C",
+          "seconds": 5.6
+        },
+        {
+          "item": "2",
+          "seconds": 4.4
+        },
+        {
+          "item": "3",
+          "seconds": 1.7
+        },
+        {
+          "item": "4",
+          "seconds": 1.7
+        },
+        {
+          "item": "5",
+          "seconds": 3.9
+        },
+        {
+          "item": "7",
+          "seconds": 99.8
+        },
+        {
+          "item": "7A",
+          "seconds": 45.9
+        },
+        {
+          "item": "8",
+          "seconds": 377.7
+        },
+        {
+          "item": "9",
+          "seconds": 6.8
+        },
+        {
+          "item": "9A",
+          "seconds": 37.8
+        },
+        {
+          "item": "9B",
+          "seconds": 12.5
+        },
+        {
+          "item": "9C",
+          "seconds": 9.9
+        },
+        {
+          "item": "10",
+          "seconds": 19.7
+        },
+        {
+          "item": "11",
+          "seconds": 13.0
+        },
+        {
+          "item": "12",
+          "seconds": 11.4
+        },
+        {
+          "item": "13",
+          "seconds": 10.3
+        },
+        {
+          "item": "14",
+          "seconds": 16.4
+        }
+      ],
+      "model2Substages": {
+        "chunking": {
+          "elapsedSeconds": 0.681463,
+          "observedSpans": 23
+        },
+        "statements": {
+          "elapsedSeconds": 158.54977,
+          "observedSpans": 21,
+          "provider": {
+            "attempts": 146,
+            "responses2xx": 146,
+            "statusCounts": {
+              "200": 146
+            },
+            "usage": {
+              "prompt_tokens": 103622,
+              "completion_tokens": 37146,
+              "total_tokens": 140768
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 832.471,
+            "responseLatencyMeasuredCalls": 146,
+            "models": [
+              "gpt-5.6-sol"
+            ]
+          }
+        },
+        "entitiesAndValidation": {
+          "elapsedSeconds": 475.097654,
+          "observedSpans": 243,
+          "provider": {
+            "attempts": 146,
+            "responses2xx": 146,
+            "statusCounts": {
+              "200": 146
+            },
+            "usage": {
+              "prompt_tokens": 131559,
+              "completion_tokens": 118109,
+              "total_tokens": 249668
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 2291.5480000000002,
+            "responseLatencyMeasuredCalls": 146,
+            "models": [
+              "gpt-5.6-sol"
+            ]
+          }
+        },
+        "topicScoring": {
+          "elapsedSeconds": 230.69549,
+          "observedSpans": 376,
+          "provider": {
+            "attempts": 196,
+            "responses2xx": 196,
+            "statusCounts": {
+              "200": 196
+            },
+            "usage": {
+              "input_tokens": 428213,
+              "output_tokens": 31386,
+              "total_tokens": 459599
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 781.1770000000002,
+            "responseLatencyMeasuredCalls": 196,
+            "models": [
+              "gpt-6-luna"
+            ]
+          }
+        },
+        "embeddingAndIndex": {
+          "elapsedSeconds": 19.326844,
+          "observedSpans": 40,
+          "provider": {
+            "attempts": 26,
+            "responses2xx": 26,
+            "statusCounts": {
+              "200": 26
+            },
+            "usage": {
+              "prompt_tokens": 77563,
+              "total_tokens": 77563
+            },
+            "embeddingTokensWithReservations": 77563,
+            "responseLatencySecondsSum": 10.075999999999999,
+            "responseLatencyMeasuredCalls": 26,
+            "models": [
+              "text-embedding-3-small"
+            ],
+            "estimatedUsdIncludingReservations": 0.00155126
+          }
+        },
+        "validationAndPublication": {
+          "elapsedSeconds": null,
+          "observedSpans": 0
+        }
+      },
+      "failureLocation": {
+        "exception": "ValueError",
+        "file": "domains/sec_modeling/model2_topics.py",
+        "function": "reconstruct_statements",
+        "line": 165
+      },
+      "lastStartedItem": "15",
+      "errorCategory": "ValueError",
+      "errorDetail": "Cannot reconstruct proposition unambiguously",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1458141397,
+      "neo4jDiskBeforeBytes": {
+        "databases": 82833408,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 168292352,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 85458944,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 2227146,
+      "providers": {
+        "extraction": {
+          "attempts": 11,
+          "responses2xx": 11,
+          "statusCounts": {
+            "200": 11
+          },
+          "usage": {
+            "prompt_tokens": 7624,
+            "completion_tokens": 2480,
+            "total_tokens": 10104
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 58.988,
+          "responseLatencyMeasuredCalls": 11,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "model2-topic": {
+          "attempts": 196,
+          "responses2xx": 196,
+          "statusCounts": {
+            "200": 196
+          },
+          "usage": {
+            "input_tokens": 428213,
+            "output_tokens": 31386,
+            "total_tokens": 459599
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 781.1770000000002,
+          "responseLatencyMeasuredCalls": 196,
+          "models": [
+            "gpt-6-luna"
+          ]
+        },
+        "statement-extraction": {
+          "attempts": 146,
+          "responses2xx": 146,
+          "statusCounts": {
+            "200": 146
+          },
+          "usage": {
+            "prompt_tokens": 103622,
+            "completion_tokens": 37146,
+            "total_tokens": 140768
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 832.471,
+          "responseLatencyMeasuredCalls": 146,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "entity-fact-extraction": {
+          "attempts": 146,
+          "responses2xx": 146,
+          "statusCounts": {
+            "200": 146
+          },
+          "usage": {
+            "prompt_tokens": 131559,
+            "completion_tokens": 118109,
+            "total_tokens": 249668
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 2291.5480000000002,
+          "responseLatencyMeasuredCalls": 146,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "embedding": {
+          "attempts": 26,
+          "responses2xx": 26,
+          "statusCounts": {
+            "200": 26
+          },
+          "usage": {
+            "prompt_tokens": 77563,
+            "total_tokens": 77563
+          },
+          "embeddingTokensWithReservations": 77563,
+          "responseLatencySecondsSum": 10.075999999999999,
+          "responseLatencyMeasuredCalls": 26,
+          "models": [
+            "text-embedding-3-small"
+          ],
+          "estimatedUsdIncludingReservations": 0.00155126
+        }
+      },
+      "topicRefusalRetries": 0,
+      "classificationSplitRetries": 0,
+      "schedule": "final warm model 2 graph B",
+      "unresolvedFactPolicy": "strict"
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 2,
+      "attempt": 3,
+      "status": "failed",
+      "durationSeconds": 8.772,
+      "workerPeakRssBytes": 525156352,
+      "neo4jConnectionChecks": {
+        "idleSeconds": 15,
+        "maxLifetimeSeconds": 120
+      },
+      "sourceChecksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382",
+      "ticker": "MU",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "topicWorkers": 4,
+      "chunkerVersion": "sec-chunker/7",
+      "topicRefusalRecovery": "single-required-question/1",
+      "counts": {},
+      "itemPipelineSeconds": [
+        {
+          "item": "1",
+          "seconds": 1.9
+        },
+        {
+          "item": "1A",
+          "seconds": 2.1
+        },
+        {
+          "item": "1B",
+          "seconds": 0.1
+        },
+        {
+          "item": "1C",
+          "seconds": 0.3
+        },
+        {
+          "item": "2",
+          "seconds": 0.3
+        },
+        {
+          "item": "3",
+          "seconds": 0.1
+        },
+        {
+          "item": "4",
+          "seconds": 0.0
+        },
+        {
+          "item": "5",
+          "seconds": 0.2
+        },
+        {
+          "item": "7",
+          "seconds": 1.1
+        },
+        {
+          "item": "7A",
+          "seconds": 0.1
+        }
+      ],
+      "model2Substages": {
+        "chunking": {
+          "elapsedSeconds": 0.663578,
+          "observedSpans": 23
+        },
+        "statements": {
+          "elapsedSeconds": 0.046109,
+          "observedSpans": 11
+        },
+        "entitiesAndValidation": {
+          "elapsedSeconds": 1.490607,
+          "observedSpans": 97,
+          "repairProvider": {
+            "attempts": 1,
+            "responses2xx": 1,
+            "statusCounts": {
+              "200": 1
+            },
+            "usage": {
+              "prompt_tokens": 619,
+              "completion_tokens": 20,
+              "total_tokens": 639
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 1.235,
+            "responseLatencyMeasuredCalls": 1,
+            "models": [
+              "gpt-5.6-sol"
+            ]
+          }
+        },
+        "topicScoring": {
+          "elapsedSeconds": 0.033652,
+          "observedSpans": 164
+        },
+        "embeddingAndIndex": {
+          "elapsedSeconds": 6.014882,
+          "observedSpans": 20
+        },
+        "validationAndPublication": {
+          "elapsedSeconds": null,
+          "observedSpans": 0
+        }
+      },
+      "failureLocation": {
+        "exception": "ValueError",
+        "file": "domains/sec_modeling/model2_topics.py",
+        "function": "reconstruct_statements",
+        "line": 166
+      },
+      "lastStartedItem": "8",
+      "errorCategory": "ValueError",
+      "errorDetail": "Cannot reconstruct proposition unambiguously",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1487132426,
+      "neo4jDiskBeforeBytes": {
+        "databases": 168292352,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 168591360,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 299008,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 700734,
+      "providers": {
+        "entity-fact-repair": {
+          "attempts": 1,
+          "responses2xx": 1,
+          "statusCounts": {
+            "200": 1
+          },
+          "usage": {
+            "prompt_tokens": 619,
+            "completion_tokens": 20,
+            "total_tokens": 639
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 1.235,
+          "responseLatencyMeasuredCalls": 1,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        }
+      },
+      "topicRefusalRetries": 0,
+      "classificationSplitRetries": 0,
+      "schedule": "latest warm model 2 graph B",
+      "unresolvedFactPolicy": "strict"
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 2,
+      "attempt": 4,
+      "status": "published",
+      "durationSeconds": 215.143,
+      "workerPeakRssBytes": 578535424,
+      "neo4jConnectionChecks": {
+        "idleSeconds": 15,
+        "maxLifetimeSeconds": 120
+      },
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "topicWorkers": 4,
+      "chunkerVersion": "sec-chunker/7",
+      "topicRefusalRecovery": "single-required-question/1",
+      "counts": {
+        "Source": 21,
+        "Chunk": 205,
+        "Topic": 49,
+        "Statement": 1013,
+        "Fact": 1154,
+        "Entity": 557
+      },
+      "itemPipelineSeconds": [
+        {
+          "item": "1",
+          "seconds": 27.9
+        },
+        {
+          "item": "1A",
+          "seconds": 2.7
+        },
+        {
+          "item": "1B",
+          "seconds": 0.1
+        },
+        {
+          "item": "1C",
+          "seconds": 0.4
+        },
+        {
+          "item": "2",
+          "seconds": 0.2
+        },
+        {
+          "item": "3",
+          "seconds": 0.0
+        },
+        {
+          "item": "4",
+          "seconds": 0.0
+        },
+        {
+          "item": "5",
+          "seconds": 0.1
+        },
+        {
+          "item": "7",
+          "seconds": 20.8
+        },
+        {
+          "item": "7A",
+          "seconds": 5.5
+        },
+        {
+          "item": "8",
+          "seconds": 104.7
+        },
+        {
+          "item": "9",
+          "seconds": 2.3
+        },
+        {
+          "item": "9A",
+          "seconds": 3.8
+        },
+        {
+          "item": "9B",
+          "seconds": 1.9
+        },
+        {
+          "item": "9C",
+          "seconds": 1.7
+        },
+        {
+          "item": "10",
+          "seconds": 3.0
+        },
+        {
+          "item": "11",
+          "seconds": 1.8
+        },
+        {
+          "item": "12",
+          "seconds": 1.9
+        },
+        {
+          "item": "13",
+          "seconds": 1.7
+        },
+        {
+          "item": "14",
+          "seconds": 2.2
+        },
+        {
+          "item": "15",
+          "seconds": 30.5
+        }
+      ],
+      "model2Substages": {
+        "chunking": {
+          "elapsedSeconds": 0.679241,
+          "observedSpans": 23
+        },
+        "statements": {
+          "elapsedSeconds": 0.186018,
+          "observedSpans": 21
+        },
+        "entitiesAndValidation": {
+          "elapsedSeconds": 66.775199,
+          "observedSpans": 249,
+          "repairProvider": {
+            "attempts": 12,
+            "responses2xx": 12,
+            "statusCounts": {
+              "200": 12
+            },
+            "usage": {
+              "prompt_tokens": 8243,
+              "completion_tokens": 2267,
+              "total_tokens": 10510
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 66.45599999999999,
+            "responseLatencyMeasuredCalls": 12,
+            "models": [
+              "gpt-5.6-sol"
+            ]
+          }
+        },
+        "topicScoring": {
+          "elapsedSeconds": 133.933355,
+          "observedSpans": 410,
+          "provider": {
+            "attempts": 137,
+            "responses2xx": 137,
+            "statusCounts": {
+              "200": 137
+            },
+            "usage": {
+              "input_tokens": 238712,
+              "output_tokens": 17103,
+              "total_tokens": 255815
+            },
+            "embeddingTokensWithReservations": 0,
+            "responseLatencySecondsSum": 449.74000000000007,
+            "responseLatencyMeasuredCalls": 137,
+            "models": [
+              "gpt-6-luna"
+            ]
+          }
+        },
+        "embeddingAndIndex": {
+          "elapsedSeconds": 12.141948,
+          "observedSpans": 42,
+          "provider": {
+            "attempts": 2,
+            "responses2xx": 2,
+            "statusCounts": {
+              "200": 2
+            },
+            "usage": {
+              "prompt_tokens": 8946,
+              "total_tokens": 8946
+            },
+            "embeddingTokensWithReservations": 8946,
+            "responseLatencySecondsSum": 0.742,
+            "responseLatencyMeasuredCalls": 2,
+            "models": [
+              "text-embedding-3-small"
+            ],
+            "estimatedUsdIncludingReservations": 0.00017892000000000003
+          }
+        },
+        "validationAndPublication": {
+          "elapsedSeconds": 0.815879,
+          "observedSpans": 2
+        }
+      },
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1564441838,
+      "neo4jDiskBeforeBytes": {
+        "databases": 168591360,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 212852736,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 44261376,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 1472185,
+      "providers": {
+        "entity-fact-repair": {
+          "attempts": 12,
+          "responses2xx": 12,
+          "statusCounts": {
+            "200": 12
+          },
+          "usage": {
+            "prompt_tokens": 8243,
+            "completion_tokens": 2267,
+            "total_tokens": 10510
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 66.45599999999999,
+          "responseLatencyMeasuredCalls": 12,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "model2-topic": {
+          "attempts": 137,
+          "responses2xx": 137,
+          "statusCounts": {
+            "200": 137
+          },
+          "usage": {
+            "input_tokens": 238712,
+            "output_tokens": 17103,
+            "total_tokens": 255815
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 449.74000000000007,
+          "responseLatencyMeasuredCalls": 137,
+          "models": [
+            "gpt-6-luna"
+          ]
+        },
+        "embedding": {
+          "attempts": 2,
+          "responses2xx": 2,
+          "statusCounts": {
+            "200": 2
+          },
+          "usage": {
+            "prompt_tokens": 8946,
+            "total_tokens": 8946
+          },
+          "embeddingTokensWithReservations": 8946,
+          "responseLatencySecondsSum": 0.742,
+          "responseLatencyMeasuredCalls": 2,
+          "models": [
+            "text-embedding-3-small"
+          ],
+          "estimatedUsdIncludingReservations": 0.00017892000000000003
+        }
+      },
+      "topicRefusalRetries": 0,
+      "classificationSplitRetries": 0,
+      "schedule": "latest warm model 2 graph B",
+      "unresolvedFactPolicy": "strict"
     },
     {
       "accession": "0000883241-25-000028",
