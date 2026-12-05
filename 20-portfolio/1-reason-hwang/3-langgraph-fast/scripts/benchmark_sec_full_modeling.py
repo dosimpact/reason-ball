@@ -1,0 +1,410 @@
+"""Run matched SEC stages against a disposable Neo4j container and record metrics."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import re
+import resource
+import shutil
+import sqlite3
+import statistics
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+PACKAGE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PACKAGE / "src"))
+SCOPE = "sec-full"
+
+
+def docker(*arguments):
+    return subprocess.check_output(
+        ["docker", *arguments], text=True, timeout=15
+    ).strip()
+
+
+def directory_bytes(path):
+    return sum(entry.stat().st_size for entry in path.rglob("*") if entry.is_file())
+
+
+def graph_disk(container):
+    output = docker(
+        "exec", container, "du", "-sk", "/data/databases", "/data/transactions"
+    )
+    return {
+        path.rsplit("/", 1)[-1]: int(kib) * 1024
+        for kib, path in (line.split() for line in output.splitlines())
+    }
+
+
+def graph_memory(container):
+    usage = docker("stats", "--no-stream", "--format", "{{.MemUsage}}", container)
+    memory = re.fullmatch(r"([0-9.]+)\s*([KMGT]?i?B)", usage.split("/")[0].strip())
+    if not memory:
+        raise ValueError("Unknown Neo4j Docker memory unit")
+    units = {
+        "B": 1,
+        **{f"{unit}iB": 1024**i for i, unit in enumerate("KMGT", 1)},
+        **{f"{unit}B": 1000**i for i, unit in enumerate("KMGT", 1)},
+    }
+    return round(float(memory[1]) * units[memory[2]])
+
+
+def worker_cache_bytes(work):
+    return sum(directory_bytes(work / name) for name in ("cache", ".tmp", "xdg"))
+
+
+async def model(stage, source, result):
+    os.environ["XDG_CONFIG_HOME"] = str(result.parent / "xdg")
+    cache_before = worker_cache_bytes(result.parent)
+    from domains.sec_modeling import runtime
+    from domains.sec_modeling.contracts import ModelingRequest
+    from domains.sec_modeling.store import GraphStore
+
+    filing = json.loads(source.read_text())
+    source_html = filing["sourceHtml"]
+    source_hash = hashlib.sha256(source_html.encode()).hexdigest()
+    if filing["checksum"] != source_hash:
+        raise ValueError("Source checksum mismatch")
+    request = ModelingRequest(
+        runId=uuid.uuid4().hex,
+        executionToken=uuid.uuid4().hex,
+        cik=filing["cik"],
+        accessionNo=filing["accessionNo"],
+        sourceHtml=source_html if stage != 2 else None,
+        sourceHash=source_hash,
+        metadata={
+            key: filing[key]
+            for key in ("ticker", "formType", "filingDate", "reportDate", "sourceUrl")
+        }
+        | {"companyName": filing["name"]},
+    )
+    if stage == 2:
+        graph = GraphStore()
+        try:
+            active = graph.active(request.filing_id, 1)
+        finally:
+            graph.close()
+        if not active or active.get("sourceHash") != source_hash:
+            raise ValueError("Matching model 1 generation is required")
+        request.inputGenerationId = active["id"]
+
+    queue = asyncio.Queue()
+    started = time.monotonic()
+    await runtime.execute(stage, request, queue)
+    item_seconds = []
+    terminal = {}
+    while (event := await queue.get()) is not None:
+        if event["type"] in {"completed", "error"}:
+            terminal = event
+        match = re.fullmatch(
+            r"Item ([^ ]+) extracted in ([\d.]+)s", event.get("message", "")
+        )
+        if match:
+            item_seconds.append({"item": match[1], "seconds": float(match[2])})
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    rss = usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+    report = {
+        "runId": request.runId,
+        "status": "published" if terminal.get("type") == "completed" else "failed",
+        "durationSeconds": round(time.monotonic() - started, 3),
+        "workerPeakRssBytes": rss,
+        "sourceChecksum": source_hash,
+        "ticker": filing["ticker"],
+        "counts": terminal.get("counts", {}),
+        "itemPipelineSeconds": item_seconds,
+        "workerCacheBytesWritten": worker_cache_bytes(result.parent) - cache_before,
+    }
+    if report["status"] == "failed":
+        graph = GraphStore()
+        try:
+            error_code = graph.run_state(request.runId).get("errorCode")
+        finally:
+            graph.close()
+        report["errorCategory"] = error_code or terminal.get(
+            "code", "no-terminal-event"
+        )
+        safe_messages = {
+            "Unexpected OAuth model or incomplete response",
+            "SEC OAuth structured response missing or refused",
+            "Invalid SEC OAuth structured response",
+            "SEC OAuth classifier must answer each question",
+            "Invalid or duplicate SEC OAuth score row",
+            "Malformed SEC OAuth score distribution",
+            "Missing Chunk topic Decisions evidence",
+            "Arelle could not load Inline XBRL facts",
+            "XBRL context entity does not match requested CIK",
+        }
+        if terminal.get("message") in safe_messages:
+            report["errorDetail"] = terminal["message"]
+    result.write_text(json.dumps(report))
+
+
+def provider_usage(ledger_path, scope):
+    if not ledger_path.exists():
+        return {}
+    with sqlite3.connect(ledger_path) as connection:
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(provider_attempts)")
+        }
+        if not columns:
+            return {}
+        elapsed = "elapsed_ms" if "elapsed_ms" in columns else "NULL"
+        rows = connection.execute(
+            f"SELECT purpose, model, status, usage_json, reserved_tokens, {elapsed} "
+            "FROM provider_attempts WHERE scope=? ORDER BY id",
+            (scope,),
+        ).fetchall()
+    usage_by_provider = {}
+    for purpose, name, status, usage, reserved, millis in rows:
+        group = usage_by_provider.setdefault(
+            purpose,
+            {
+                "attempts": 0,
+                "responses2xx": 0,
+                "statusCounts": {},
+                "usage": {},
+                "embeddingTokensWithReservations": 0,
+                "responseLatencySecondsSum": 0,
+                "responseLatencyMeasuredCalls": 0,
+                "models": [],
+            },
+        )
+        group["attempts"] += 1
+        group["responses2xx"] += int(status is not None and 200 <= status < 300)
+        label = str(status) if status is not None else "no-response"
+        group["statusCounts"][label] = group["statusCounts"].get(label, 0) + 1
+        if name not in group["models"]:
+            group["models"].append(name)
+        for key, value in json.loads(usage or "{}").items():
+            if type(value) is int:
+                group["usage"][key] = group["usage"].get(key, 0) + value
+        if purpose == "embedding":
+            group["embeddingTokensWithReservations"] += reserved
+        if millis is not None:
+            group["responseLatencySecondsSum"] += millis / 1000
+            group["responseLatencyMeasuredCalls"] += 1
+    return usage_by_provider
+
+
+def run_stage(args, accession, stage, attempt):
+    scope = f"{SCOPE}:{args.session}:{accession}:M{stage}:{attempt}"
+    work = args.output.parent / (args.output.stem + "-worker")
+    work.mkdir(exist_ok=True, mode=0o700)
+    result = work / f"{accession}-M{stage}-{attempt}.json"
+    cache_before = worker_cache_bytes(work)
+    disk_before = graph_disk(args.container)
+    graph_peak = graph_memory(args.container)
+    env = os.environ | {"SEC_BENCHMARK_SCOPE": scope}
+    source = args.source / f"{accession}.json"
+    with (work / f"{accession}-M{stage}-{attempt}.log").open("w") as log:
+        child = subprocess.Popen(
+            [sys.executable, __file__, "worker", str(stage), str(source), str(result)],
+            cwd=work,
+            env=env,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+        try:
+            while child.poll() is None:
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    graph_peak = max(graph_peak, graph_memory(args.container))
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, 15)
+                try:
+                    child.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(child.pid, 9)
+                    child.wait()
+    graph_peak = max(graph_peak, graph_memory(args.container))
+    disk_after = graph_disk(args.container)
+    measured = (
+        json.loads(result.read_text())
+        if result.exists()
+        else {"status": "worker-failed"}
+    )
+    return {
+        "accession": accession,
+        "stage": stage,
+        "attempt": attempt,
+        **measured,
+        "workerExitCode": child.returncode,
+        "neo4jSampledPeakBytes": graph_peak,
+        "neo4jDiskBeforeBytes": disk_before,
+        "neo4jDiskAfterBytes": disk_after,
+        "neo4jDiskDeltaBytes": {
+            key: disk_after[key] - disk_before[key] for key in disk_before
+        },
+        "workerCacheDeltaBytes": measured.get(
+            "workerCacheBytesWritten", worker_cache_bytes(work) - cache_before
+        ),
+        "providers": provider_usage(args.usage / "usage.sqlite3", scope),
+    }
+
+
+def describe(values):
+    return {"min": min(values), "max": max(values), "mean": statistics.mean(values)}
+
+
+def aggregate(results):
+    totals = {}
+    for stage in (1, 2, 3):
+        attempted = [row for row in results if row["stage"] == stage]
+        published = [row for row in attempted if row["status"] == "published"]
+        if not attempted:
+            continue
+        summary = {
+            "publishedRuns": len(published),
+            "failedAttempts": sum(
+                row["status"] in {"failed", "worker-failed"} for row in attempted
+            ),
+            "blockedRuns": sum(row["status"] == "blocked-model-1" for row in attempted),
+            "benchmarkRetries": sum(row.get("attempt", 1) > 1 for row in attempted),
+        }
+        if published:
+            summary.update(
+                {
+                    field: describe([row[field] for row in published])
+                    for field in (
+                        "durationSeconds",
+                        "workerPeakRssBytes",
+                        "neo4jSampledPeakBytes",
+                        "workerCacheDeltaBytes",
+                    )
+                }
+            )
+            summary["neo4jDiskDeltaBytes"] = {
+                field: describe(
+                    [row["neo4jDiskDeltaBytes"][field] for row in published]
+                )
+                for field in ("databases", "transactions")
+            }
+        for purpose in sorted(
+            {purpose for row in attempted for purpose in row.get("providers", {})}
+        ):
+            measured = [
+                row["providers"][purpose]
+                for row in attempted
+                if purpose in row.get("providers", {})
+            ]
+            summary.setdefault("providerAttempts", {})[purpose] = {
+                "count": sum(row["attempts"] for row in measured),
+                "non2xxOrUnconfirmed": sum(
+                    row["attempts"] - row["responses2xx"] for row in measured
+                ),
+                "latencySecondsSum": round(
+                    sum(row["responseLatencySecondsSum"] for row in measured), 3
+                ),
+                "elapsedMeasured": sum(
+                    row["responseLatencyMeasuredCalls"] for row in measured
+                ),
+            }
+        totals[f"M{stage}"] = summary
+    return totals
+
+
+def audit(args):
+    if not args.container.startswith("sec-lexical-baseline-"):
+        raise ValueError("Pass an owned, disposable sec-lexical-baseline-* container")
+    neo4j_address = docker("port", args.container, "7687/tcp")
+    if not re.fullmatch(r"127\.0\.0\.1:[0-9]+", neo4j_address):
+        raise ValueError("Docker Neo4j requires a single loopback port")
+    if args.output.exists():
+        raise ValueError("Use a new output path for each execution")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    if len(args.accession) != len(set(args.accession)) or any(
+        not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession)
+        for accession in args.accession
+    ):
+        raise ValueError("Supply unique SEC accession numbers")
+    if args.taxonomy_cache:
+        config = args.output.parent / (args.output.stem + "-worker") / "xdg"
+        # Arelle puts cache directly in userAppDir on macOS and in its cache child on Linux.
+        target = config / ("arelle" if sys.platform == "darwin" else "arelle/cache")
+        target.mkdir(parents=True, mode=0o700)
+        for scheme in ("http", "https"):
+            source = args.taxonomy_cache / scheme
+            if source.is_dir():
+                shutil.copytree(source, target / scheme)
+    args.session = uuid.uuid4().hex
+    os.environ.update(
+        {
+            "NEO4J_URI": "bolt://" + neo4j_address,
+            "NEO4J_USER": "neo4j",
+            "NEO4J_DATABASE": "neo4j",
+            "ENV_PROFILE": "local",
+            "SEC_BENCHMARK_USAGE_DIR": str(args.usage),
+            "SEC_CLASSIFICATION_PROVIDER": "oauth-responses",
+            "SEC_CLASSIFICATION_MODEL": "gpt-6-luna",
+        }
+    )
+    from domains.sec_modeling.benchmark_usage import benchmark_preflight
+
+    benchmark_preflight()
+    results = []
+    completed_model1 = set()
+    report = {
+        "providers": {"generation": "local OAuth proxy", "embedding": "direct OpenAI"},
+        "results": results,
+    }
+    temporary = args.output.with_suffix(".partial")
+    for stage in args.stage:
+        for accession in args.accession:
+            if stage == 2 and 1 in args.stage and accession not in completed_model1:
+                results.append(
+                    {
+                        "accession": accession,
+                        "stage": stage,
+                        "status": "blocked-model-1",
+                    }
+                )
+            else:
+                for attempt in range(1, args.attempts + 1):
+                    row = run_stage(args, accession, stage, attempt)
+                    results.append(row)
+                    if row["status"] == "published":
+                        if stage == 1:
+                            completed_model1.add(accession)
+                        break
+            report["publishedStageStatistics"] = aggregate(results)
+            temporary.write_text(json.dumps(report, indent=2) + "\n")
+            temporary.replace(args.output)
+            print(accession, stage, results[-1]["status"], flush=True)
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "worker":
+        stage, source, result = sys.argv[2:]
+        asyncio.run(model(int(stage), Path(source), Path(result)))
+        return
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=lambda arg: Path(arg).resolve(), required=True)
+    parser.add_argument("--usage", type=lambda arg: Path(arg).resolve(), required=True)
+    parser.add_argument("--output", type=lambda arg: Path(arg).resolve(), required=True)
+    parser.add_argument("--container", required=True)
+    parser.add_argument(
+        "--taxonomy-cache",
+        type=lambda arg: Path(arg).resolve(),
+        help="Read-only source to seed the disposable Arelle taxonomy cache",
+    )
+    parser.add_argument("--accession", nargs="+", required=True)
+    parser.add_argument(
+        "--stage", nargs="+", choices=(1, 2, 3), type=int, default=[1, 3, 2]
+    )
+    parser.add_argument("--attempts", choices=(1, 2), type=int, default=1)
+    args = parser.parse_args()
+    audit(args)
+
+
+if __name__ == "__main__":
+    main()
