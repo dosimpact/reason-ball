@@ -74,6 +74,21 @@ def render_substages(data):
                               ["공시","단계","측정 구간 수","시간(초)","OAuth 환산($)","임베딩($)"], partial) if partial else "")
 
 
+def render_bottlenecks(data):
+    control = json.loads((DATA / "industry-pilot-topic-worker-comparison.json").read_text())
+    baseline, parallel = control["runs"]
+    return (f'<h3>모델링 2에 시간이 걸리는 이유와 개선 결과</h3><p>한 공시에서 Item마다 진술 추출, '
+            f'개체·관계 추출 및 복원 검증, 분류를 수행한다. 입력이 커지면 외부 모델 호출과 재시도가 늘어난다. '
+            f'LRCX의 실패한 444.9초 실행에서는 개체·관계 및 검증 구간 251.2초, 진술 추출 102.8초, 주제 분류 79.6초가 관측됐다. '
+            f'구간은 서로 겹칠 수 있다. 문서 1건의 예만으로 모든 공시에 같은 비율을 적용할 수 없다.</p>'
+            f'<p>동일한 MU Item 1의 진술 {control["propositionCount"]}개를 분류할 때 워커 하나에서 '
+            f'{baseline["durationSeconds"]:.1f}초, 워커 넷에서 {parallel["durationSeconds"]:.1f}초가 걸렸다. '
+            f'주제 배정이 일치한 진술은 148개였다. 병렬화는 시간을 줄였지만, 재실행 결과의 변동을 정기적으로 확인해야 한다.</p>'
+            '<p>QCOM의 463초 실패를 조사해 원문이 “Item 6. (Reserved)” 한 줄인 항목에서 오류를 3.4초 만에 재현했다. '
+            '모델링 1에 해당 제목을 보존하고 모델링 2에서는 이 형태만 제외한다. 실질적인 진술이나 잘못된 분류 결과의 검증은 유지한다. '
+            '추출이 비싼 산업 규모에서는 본문과 벡터를 재사용하고, 정밀 추출은 질문에 필요한 문단부터 추가하는 경로를 비교했다.</p>')
+
+
 def render_indexes():
     tests = json.loads((DATA / "industry-index-validation.json").read_text())
     rows = []
@@ -166,5 +181,5 @@ def render_resources():
     output.append(table("관측 공시당 최소 / 최대 / 평균", ["단계","관측 공시 중 게시"]+units, phases))
     output.append(table("공시별 시도 합계",["단계","기업","시도","게시 상태"]+units,details))
     output.append('<p>OAuth는 구독 경로의 입력·출력 토큰을 캐시 할인 없이 환산한 비교 금액이다. 별도 생성 API 사용액은 0이다. 직접 임베딩은 응답 사용량과 미확정 예약분에 백만 토큰당 $0.02를 적용한다. DB 파일 증가량에는 Neo4j의 선할당이 영향을 준다. <a href="https://developers.openai.com/api/docs/pricing/">공개 API 단가</a></p>')
-    output.extend([render_published_profile(data), render_substages(data), render_indexes()])
+    output.extend([render_published_profile(data), render_substages(data), render_bottlenecks(data), render_indexes()])
     return "\n".join(output)
