@@ -1,12 +1,15 @@
 """Export question-level measurements and render them in the experiment report."""
 import argparse
 import json
+import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 from resources import DATA, table, triplet
 from summarize import summarize
 
 OUTPUT = DATA / "industry-pilot-question-costs.json"
+BUDGET = DATA / "industry-pilot-embedding-budget.json"
 RUNS = Path(__file__).resolve().parents[1] / "runs"
 
 
@@ -16,6 +19,20 @@ def collect(usage):
         for run in (f"graph-{mode.lower()}-v1-full", f"sec-confirmation-v2-{mode.lower()}"):
             rounds.append(summarize(usage, RUNS / run / "cases", mode))
     OUTPUT.write_text(json.dumps(rounds, ensure_ascii=False, indent=2) + "\n")
+    with sqlite3.connect(f"file:{usage}/usage.sqlite3?mode=ro", uri=True) as db:
+        rows = db.execute("SELECT usage_json,reserved_tokens FROM provider_attempts WHERE purpose='embedding'").fetchall()
+    confirmed = outstanding = 0
+    for usage_json, reserved in rows:
+        reported = json.loads(usage_json or "{}").get("total_tokens")
+        if reported is None:
+            outstanding += reserved
+        else:
+            confirmed += reported
+    budget = dict(asOfUtc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  requestAttempts=len(rows), confirmedTokens=confirmed, unresolvedReservedTokens=outstanding,
+                  priceUsdPerMillionTokens=.02, estimatedUsd=(confirmed + outstanding) * .02 / 1e6,
+                  userBudgetUsd=10)
+    BUDGET.write_text(json.dumps(budget, indent=2) + "\n")
 
 
 def render_question_metrics():
@@ -39,7 +56,11 @@ def render_question_metrics():
             rows.append([case["id"], *values, case["searchCalls"], case["modelCalls"], case["openedCitations"]])
         details.append("<details><summary>" + run["run"] + "</summary>" + table(
             "문항별 관측치", ["문항", *headers, "검색 횟수", "OAuth 호출", "열린 인용"], rows) + "</details>")
-    return ("<h3>질문당 시간과 비용</h3><p>화면 응답 시간에는 검증 제한시간에 도달한 실행도 포함한다. "
+    budget = json.loads(BUDGET.read_text())
+    spend = (f'<p>{budget["asOfUtc"]} 기준 전체 실험 원장의 직접 임베딩 요청 {budget["requestAttempts"]:,}회, '
+             f'확인 {budget["confirmedTokens"]:,}토큰, 미확정 예약 {budget["unresolvedReservedTokens"]:,}토큰. '
+             f'둘을 합친 환산액은 실험 예산 $10 중 ${budget["estimatedUsd"]:.6f}이다. 실제 청구서와는 대조하지 않았다.</p>')
+    return (spend + "<h3>질문당 시간과 비용</h3><p>화면 응답 시간에는 검증 제한시간에 도달한 실행도 포함한다. "
             "검색 시간은 같은 질문에서 겹치는 검색 구간을 한 번만 센다. OAuth 금액은 관측된 모델 토큰의 공개 단가 환산액이다. "
             "v2의 직접 임베딩은 질의 벡터를 재사용하면 0이며, 실험군끼리 캐시를 공유했으므로 비용은 실행 순서의 영향을 받는다.</p>"
             + table("관측 문항의 최소 / 최대 / 평균", ["실험", "문항", "답변 수집", *headers], summaries)
