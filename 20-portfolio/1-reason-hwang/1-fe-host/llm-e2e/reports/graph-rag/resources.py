@@ -3,7 +3,7 @@ import html
 import json
 from collections import defaultdict
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 ROOT = Path(__file__).resolve().parents[4]
 DATA = ROOT / "assets/sec-modeling"
@@ -20,6 +20,55 @@ def table(caption, headers, rows):
 
 def triplet(values, precision):
     return " / ".join(f"{v:,.{precision}f}" for v in (min(values), max(values), mean(values)))
+
+
+def render_substages(data):
+    labels = {
+        "chunking": "본문 분할", "statements": "진술 추출",
+        "entitiesAndValidation": "개체·관계 추출 및 검증", "topicScoring": "주제 분류",
+        "embeddingAndIndex": "임베딩 및 색인", "validationAndPublication": "검증 및 게시",
+    }
+    rows = []
+    for phase, label in labels.items():
+        samples = []
+        for run in data["runs"]:
+            measure = run.get("model2Substages", {}).get(phase, {})
+            if run["status"] != "published" or measure.get("elapsedSeconds") is None:
+                continue
+            provider = measure.get("provider", {})
+            oauth = direct = 0
+            if phase == "embeddingAndIndex":
+                direct = provider.get("embeddingTokensWithReservations", 0) * .02 / 1e6
+            elif provider:
+                models = provider.get("models", [])
+                if len(models) != 1 or models[0] not in RATE:
+                    oauth = None
+                else:
+                    a,b = RATE[models[0]]
+                    usage = provider["usage"]
+                    oauth = (a * usage.get("input_tokens", 0) + b * usage.get("output_tokens", 0)) / 1e6
+            samples.append([measure["elapsedSeconds"], oauth, direct])
+        values = []
+        for col, precision in enumerate((2, 5, 6)):
+            observed = [x[col] for x in samples if x[col] is not None]
+            values.append(triplet(observed, precision) if observed else "미계측")
+        rows.append([label, len(samples), *values])
+    return table("모델링 2 세부 단계 · 게시 완료한 계측 실행의 최소 / 최대 / 평균",
+                 ["단계","표본 수","시간(초)","OAuth 환산($)","임베딩($)"], rows)
+
+
+def render_indexes():
+    tests = json.loads((DATA / "industry-index-validation.json").read_text())
+    rows = []
+    for run in tests["runs"]:
+        results = run["results"]
+        rows.append([run["asOf"], run["mode"], median(results["sec-index-baseline"]["elapsedMs"]),
+                     median(results["sec-index-ann"]["elapsedMs"]), run["evidenceOverlap"]])
+    return ("<h3>Neo4j 물리 색인과 롤백 확인</h3><p>동일한 본문 조각 3,245개와 벡터를 격리 DB에 복제했다. "
+            "전문 검색과 벡터 색인이 모두 ONLINE 상태가 되었고 생성까지 6.4초가 걸렸다. 날짜 제한이 강한 경우 후보를 다시 채우면서 지연이 늘었다. "
+            "각 조건은 3회 측정했다. 원래 DB의 게시 포인터 26개는 실험 전후 동일했다. "
+            "정렬한 게시 ID·세대 ID 파일의 SHA-256은 6b1295a10bda9f9e20c4fbd521a9fa85a4123fb4e12d784944a9911de797953e였다.</p>"
+            + table("동일 질의·기준일별 검색 시간 중앙값과 근거 일치", ["기준일","방식","정확 검색(ms)","색인 검색(ms)","상위 10개 중 일치"], rows))
 
 
 def render_resources():
@@ -63,4 +112,5 @@ def render_resources():
     output.append(table("관측 공시당 최소 / 최대 / 평균", ["단계","관측 공시 중 게시"]+units, phases))
     output.append(table("공시별 시도 합계",["단계","기업","시도","게시 상태"]+units,details))
     output.append('<p>OAuth는 구독 경로의 입력·출력 토큰을 캐시 할인 없이 환산한 비교 금액이다. 별도 생성 API 사용액은 0이다. 직접 임베딩은 응답 사용량과 미확정 예약분에 백만 토큰당 $0.02를 적용한다. DB 파일 증가량에는 Neo4j의 선할당이 영향을 준다. <a href="https://developers.openai.com/api/docs/pricing/">공개 API 단가</a></p>')
+    output.extend([render_substages(data), render_indexes()])
     return "\n".join(output)
