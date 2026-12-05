@@ -12,6 +12,13 @@ from pathlib import Path
 import httpx
 from llama_index.core.schema import TransformComponent
 
+from domains.sec_modeling.classification import (
+    OAUTH_PROVIDER,
+    classification_provider,
+    request_scores,
+    structured_client,
+    structured_model,
+)
 from domains.sec_modeling.decisions_client import (
     decisions_http_client,
     probability,
@@ -27,8 +34,12 @@ from domains.sec_modeling.model2_policy import (
 )
 
 
+def topic_model():
+    return structured_model() if classification_provider() == OAUTH_PROVIDER else DECISIONS_MODEL
+
+
 def validate_topic_answers(raw, count):
-    if not isinstance(raw, dict) or raw.get("model") != DECISIONS_MODEL:
+    if not isinstance(raw, dict) or raw.get("model") != topic_model():
         raise ValueError("Invalid topic Decisions model")
     answers = raw.get("answers")
     if not isinstance(answers, list):
@@ -224,7 +235,10 @@ def retry_topic_extraction(propositions):
 
 
 def classify_propositions(propositions, context=None):
+    if not propositions:
+        return []
     context = context or {}
+    oauth = classification_provider() == OAUTH_PROVIDER
     cache_key = hashlib.sha256(
         json.dumps(
             [runtime_policy_hash(), context, propositions], sort_keys=True
@@ -235,11 +249,14 @@ def classify_propositions(propositions, context=None):
         cached = json.loads(cache_path.read_text())
         return validate_topic_answers(cached, len(propositions))
     distributions = []
-    with decisions_http_client() as client:
-        for offset in range(0, len(propositions), 100):
-            batch = propositions[offset : offset + 100]
+    batch_size = 12 if oauth else 100
+    client_factory = structured_client("model2-topic") if oauth else decisions_http_client()
+    request = request_scores if oauth else request_decisions
+    with client_factory as client:
+        for offset in range(0, len(propositions), batch_size):
+            batch = propositions[offset : offset + batch_size]
             body = {
-                "model": DECISIONS_MODEL,
+                "model": topic_model(),
                 "input": [
                     {
                         "role": "user",
@@ -271,19 +288,19 @@ def classify_propositions(propositions, context=None):
             }
             for attempt in range(3):
                 try:
-                    raw = request_decisions(client, body)
+                    raw = request(client, body)
                     break
                 except (httpx.TransportError, ValueError) as error:
                     transient = isinstance(error, httpx.TransportError) or str(
                         error
                     ).rsplit(" ", 1)[-1] in {"408", "429", "500", "502", "503", "504"}
-                    if not transient or attempt == 2:
+                    if not transient or attempt == 2 or (oauth and str(error).endswith(" 429")):
                         raise
                     time.sleep(0.5 * (2**attempt))
             distributions.extend(validate_topic_answers(raw, len(batch)))
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cached = {
-        "model": DECISIONS_MODEL,
+        "model": topic_model(),
         "answers": [
             {
                 "name": f"p{i}",
@@ -398,7 +415,8 @@ class DecisionsTopicReclassifier(TransformComponent):
                     }
                 )
             node.metadata["secTopicDecisions"] = {
-                "model": DECISIONS_MODEL,
+                "model": topic_model(),
+                "provider": classification_provider(),
                 "policyHash": runtime_policy_hash(),
                 "chunkId": final_chunk_id,
                 "selectedTopics": list(selected_topics),

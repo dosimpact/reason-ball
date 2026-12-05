@@ -6,7 +6,18 @@ import os
 import time
 from pathlib import Path
 
+from domains.sec_modeling.benchmark_usage import (
+    benchmark_preflight,
+    metered_client,
+    oauth_base,
+    usage_enabled,
+)
 from domains.sec_modeling.chunking import chunk_html
+from domains.sec_modeling.classification import (
+    OAUTH_PROVIDER,
+    classification_provider,
+    oauth_key,
+)
 from domains.sec_modeling.embedding import embedding_credentials
 from domains.sec_modeling.model2_policy import (
     ENTITY_CLASSES,
@@ -19,6 +30,16 @@ from domains.sec_modeling.model2_policy import (
 
 
 def build_lexical(request, generation, store, progress, cancelled):
+    benchmark_preflight()
+    if not usage_enabled():
+        return _build_lexical(request, generation, store, progress, cancelled)
+    with metered_client(
+        "extraction", timeout=180, follow_redirects=False, trust_env=False
+    ) as client:
+        return _build_lexical(request, generation, store, progress, cancelled, client)
+
+
+def _build_lexical(request, generation, store, progress, cancelled, benchmark_client=None):
     from graphrag_toolkit.lexical_graph import GraphRAGConfig, TenantId
     from graphrag_toolkit.lexical_graph.lexical_graph_index import (
         ExtractionConfig,
@@ -37,7 +58,11 @@ def build_lexical(request, generation, store, progress, cancelled):
     )
     from llama_index.embeddings.openai import OpenAIEmbedding
 
-    from domains.sec_modeling.llm import OAuthExtractionLLM, extraction_api_key
+    from domains.sec_modeling.llm import (
+        BenchmarkExtractionLLM,
+        OAuthExtractionLLM,
+        extraction_api_key,
+    )
     from domains.sec_modeling.vector import Neo4jVectorIndex
     from settings import get_settings
 
@@ -48,23 +73,31 @@ def build_lexical(request, generation, store, progress, cancelled):
         raise ValueError("Input generation sourceHash mismatch")
     request.sourceHash = active.get("sourceHash")
     key, base = embedding_credentials()
-    GraphRAGConfig.extraction_llm = OAuthExtractionLLM(
+    oauth_classification = classification_provider() == OAUTH_PROVIDER
+    extraction_type = BenchmarkExtractionLLM if benchmark_client else OAuthExtractionLLM
+    GraphRAGConfig.extraction_llm = extraction_type(
         model=request.extractionModel,
-        api_base=os.getenv(
+        api_base=oauth_base() if oauth_classification else os.getenv(
             "SEC_EXTRACTION_BASE_URL",
             os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:2890/v1"),
         ),
-        api_key=extraction_api_key(),
+        api_key=oauth_key() if oauth_classification else extraction_api_key(),
         is_chat_model=True,
         is_function_calling_model=False,
         context_window=128000,
         max_tokens=12000,
-        max_retries=1,
+        max_retries=0 if benchmark_client else 1,
         timeout=180,
+        http_client=benchmark_client,
     )
-    GraphRAGConfig.embed_model = OpenAIEmbedding(
-        model="text-embedding-3-small", api_key=key, api_base=base, dimensions=1536
-    )
+    if benchmark_client:
+        from domains.sec_modeling.embedding import BenchmarkEmbedding
+
+        GraphRAGConfig.embed_model = BenchmarkEmbedding(model_name="text-embedding-3-small")
+    else:
+        GraphRAGConfig.embed_model = OpenAIEmbedding(
+            model="text-embedding-3-small", api_key=key, api_base=base, dimensions=1536
+        )
     GraphRAGConfig.chunk_external_properties = {"itemId": "itemId"}
     GraphRAGConfig.enable_cache = True
     GraphRAGConfig.extraction_num_workers = 1

@@ -54,10 +54,14 @@ def extraction_policy_hash():
 
 
 def runtime_policy_hash():
+    from domains.sec_modeling.classification import classification_signature
+
+    signature = classification_signature()
     return hashlib.sha256(
         json.dumps(
             {
                 "extractionPolicy": extraction_policy_hash(),
+                **({"classification": signature} if signature else {}),
                 "validationVersion": "exact-coverage/2;drop-only-fact-free-own-legacy-marker;retry-instructions-prefix",
                 "cacheMarkerPlacement": "instruction-prefix;validated-legacy-output-reuse",
             },

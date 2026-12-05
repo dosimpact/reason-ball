@@ -8,7 +8,16 @@ import httpx
 DECISIONS_URL = "https://api.openai.com/v1/decisions"
 
 
+def _require_direct_mode():
+    if (
+        os.getenv("SEC_BENCHMARK_USAGE_DIR")
+        or os.getenv("SEC_CLASSIFICATION_PROVIDER") == "oauth-responses"
+    ):
+        raise ValueError("Direct Decisions is disabled in the SEC OAuth classification profile")
+
+
 def decisions_api_key():
+    _require_direct_mode()
     key = os.getenv("SEC_DECISIONS_API_KEY") or os.getenv("OPENAI_API_KEY", "")
     if not key.startswith("sk-"):
         raise ValueError(
@@ -87,6 +96,7 @@ def validate_answers(raw, count, categories, model):
 
 
 def request_decisions(client, body):
+    _require_direct_mode()
     response = client.post(DECISIONS_URL, json=body)
     if not response.is_success:
         # Never include upstream bodies/headers, credentials, or filing payloads in errors.

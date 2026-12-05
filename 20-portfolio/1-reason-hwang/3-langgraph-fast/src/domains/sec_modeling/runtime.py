@@ -12,6 +12,8 @@ _lock = threading.Lock()
 
 
 async def execute(stage, request, queue):
+    from domains.sec_modeling.benchmark_usage import benchmark_preflight
+
     store = GraphStore()
     generation = hashlib.sha256(
         (request.runId + request.executionToken).encode()
@@ -26,6 +28,7 @@ async def execute(stage, request, queue):
         )
 
     try:
+        benchmark_preflight()
         if stage == 3:
             request.extractionModel = "gpt-6-luna"
         elif request.extractionModel not in {"gpt-5.6-sol", "gpt-5.6-luna"}:
@@ -57,9 +60,12 @@ async def execute(stage, request, queue):
             if request.sourceHash and request.sourceHash != actual:
                 raise ValueError("sourceHash mismatch")
             request.sourceHash = actual
-        from domains.sec_modeling.model3_selection import POLICY_HASH, PROMPT_HASH
+        from domains.sec_modeling.model3_selection import (
+            selection_policy_hash,
+            selection_prompt_hash,
+        )
 
-        model3_policy_hash = POLICY_HASH + PROMPT_HASH
+        model3_policy_hash = selection_policy_hash() + selection_prompt_hash()
         model2_policy_hash = None
         model2_build_policy_hash = None
         if stage == 2:
