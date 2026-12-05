@@ -1,10 +1,15 @@
 import json
 import re
 
+from httpx import HTTPError
 from neo4j.exceptions import Neo4jError
-from openai import APIError
 
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    VECTOR_INDEX,
+    embed_queries,
+)
 
 
 def search(request, store):
@@ -17,13 +22,24 @@ def search(request, store):
     if not generations:
         return {"items": [], "total": 0}
     try:
-        vector = embed([request.query])[0]
-    except (APIError, ValueError):
+        vector = embed_queries([request.query])[0]
+    except (HTTPError, ValueError):
         mode = "keyword"
         rows = keyword_candidates(request, store, generations)
     else:
         mode = "vector"
         rows = scoped_candidates(request, store, generations, vector)
+        covered = {row["node"]["generationId"] for row in rows}
+        uncovered = [generation for generation in generations if generation not in covered]
+        if not rows:
+            mode = "keyword"
+            rows = keyword_candidates(request, store, generations)
+        elif uncovered:
+            mode = "hybrid"
+            rows = [
+                *rows,
+                *({**row, "keyword": True} for row in keyword_candidates(request, store, uncovered)),
+            ]
     ranked = {"chunk": [], "statement": []}
     for row in rows:
         node = row["node"]
@@ -52,7 +68,7 @@ def search(request, store):
                 "generationId": node["generationId"],
                 "itemId": item_id,
                 "itemCode": source.get("itemCode") or metadata.get("itemCode"),
-                ("similarity" if mode == "vector" else "keywordScore"): row["score"],
+                ("keywordScore" if mode == "keyword" or row.get("keyword") else "similarity"): row["score"],
             }
         )
     fused = []
@@ -250,7 +266,8 @@ def scoped_candidates(request, store, generations, vector):
     for multiplier in (4, 16, 64):
         try:
             rows = store.query(
-                "CALL db.index.vector.queryNodes('sec_evidence_embedding',$candidates,$vector) YIELD node,score WITH node AS n,score WHERE n.generationId IN $gens AND n.filingId IN $filings RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node,score ORDER BY score DESC",
+                "CALL db.index.vector.queryNodes($index,$candidates,$vector) YIELD node,score WITH node AS n,score WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.gemmaInputVersion=$version RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node,score ORDER BY score DESC",
+                index=VECTOR_INDEX, version=INPUT_VERSION,
                 candidates=min(request.topK * multiplier, 3200),
                 vector=vector,
                 gens=generations,
@@ -276,11 +293,12 @@ def scoped_candidates(request, store, generations, vector):
                 continue
             valid.append(row)
             counts[node["kind"]] += 1
-        if all(count >= request.topK for count in counts.values()):
+        covered = {row["node"]["generationId"] for row in valid}
+        if covered == set(generations) and all(count >= request.topK for count in counts.values()):
             return valid
     return store.query(
-        "MATCH (n:SecVector) WHERE n.generationId IN $gens AND n.filingId IN $filings RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node, vector.similarity.cosine(n.embedding,$vector) AS score ORDER BY score DESC",
+        "MATCH (n:SecVector) WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.gemmaInputVersion=$version AND size(n.gemmaEmbedding)=$dimensions RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node, vector.similarity.cosine(n.gemmaEmbedding,$vector) AS score ORDER BY score DESC",
         gens=generations,
         filings=request.filingIds,
-        vector=vector,
+        vector=vector, version=INPUT_VERSION, dimensions=DIMENSIONS,
     )

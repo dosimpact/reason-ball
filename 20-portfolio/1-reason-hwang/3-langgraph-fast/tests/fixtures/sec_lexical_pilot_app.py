@@ -1,12 +1,13 @@
 """Fixture service for the authenticated SEC pilot HTTP contract."""
 
-from contextlib import contextmanager
 import json
 import os
+from contextlib import contextmanager
 
 from fastapi import FastAPI
 
 from domains.sec_modeling import lexical_pilot
+from domains.sec_modeling.embedding import DIMENSIONS, INPUT_VERSION
 from server.research_canvas.router import router as canvas_router
 from server.routers import sec_modeling
 
@@ -30,7 +31,7 @@ class FixtureGraph:
     def records(self, prefix, kind):
         if prefix != "sec-pilot:bruno-fixture" or kind != "PilotManifest":
             return []
-        return [{"structured": True}]
+        return [{"structured": True, "embeddingInputVersion": INPUT_VERSION}]
 
     def query(self, cypher, **params):
         if params["asOf"] < "2025-02-15" or params["forms"] == ["10-Q"]:
@@ -52,7 +53,7 @@ def fixture_store():
 
 
 sec_modeling.store = fixture_store
-lexical_pilot.resolve_live_query_vector = lambda query, precomputed=None: ([1.0, 0.0], {"cacheHit": False})
+lexical_pilot.resolve_live_query_vector = lambda query, precomputed=None: ([1.0] * DIMENSIONS, {"cacheHit": False})
 os.environ["SEC_MODELING_KEY"] = "fixture-only"
 os.environ.pop("SEC_LEXICAL_PILOT_GENERATION", None)
 app = FastAPI()

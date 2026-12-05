@@ -38,9 +38,11 @@ Start a disposable Neo4j 5.26 instance with a name beginning
 `sec-lexical-baseline-` and an automatically allocated Bolt port bound to
 `127.0.0.1`. Use an isolated database and confirm it is responsive before
 starting the runner. Set `NEO4J_PASSWORD` for that instance, the local OAuth
-proxy `SEC_EXTRACTION_BASE_URL`, its `SEC_EXTRACTION_API_KEY` if needed, and a
-direct `SEC_EMBEDDING_API_KEY` for `text-embedding-3-small`. Use the same
-absolute usage directory for every concurrently running experiment.
+proxy `SEC_EXTRACTION_BASE_URL` and its `SEC_EXTRACTION_API_KEY` if needed.
+Pull `embeddinggemma-2:270m-nvfp4-text` into local Ollama. The runner uses
+`SEC_OLLAMA_BASE_URL` (default `http://127.0.0.1:11434`) and records zero
+direct embedding cost. Use the same absolute usage directory for
+concurrently running experiments.
 
 From `3-langgraph-fast`, run:
 
@@ -98,6 +100,6 @@ Provider calls are assigned to statement or entity/Fact extraction only when
 the Chat Completions request has the corresponding fixed prompt prefix.
 Unrecognized and pre-instrumentation requests retain the aggregate
 extraction label. The report uses the shared ledger for request counts,
-response time, actual reported usage and embedding estimates including
-unconfirmed reservations. OAuth proxy usage is recorded as tokens. The
+response time, and reported usage. Historical paid embedding reservations
+remain visible when reading an older ledger. OAuth proxy usage is recorded as tokens. The
 benchmark does not have an itemized USD rate for proxy generation.

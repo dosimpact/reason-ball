@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 from collections import defaultdict
-from hashlib import sha256
 from pathlib import Path
 from statistics import mean, quantiles
 from time import monotonic
@@ -17,7 +16,13 @@ from neo4j import READ_ACCESS, GraphDatabase
 
 from domains.sec_modeling import lexical_pilot as pilot
 from domains.sec_modeling.benchmark_usage import benchmark_preflight, usage_enabled
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    MODEL,
+    embed_queries,
+    embedding_cache_key,
+)
 from domains.sec_modeling.store import GraphStore
 from settings import get_settings
 
@@ -39,12 +44,6 @@ def corpus():
     }
 
 
-def cache_key(text):
-    return sha256(
-        ("text-embedding-3-small:1536:sec-input/1:" + text).encode()
-    ).hexdigest()
-
-
 def copy_embedding_cache(store, env_path, source_dir, filings):
     env = dotenv_values(env_path)
     primary_uri = env["NEO4J_URI"]
@@ -57,7 +56,7 @@ def copy_embedding_cache(store, env_path, source_dir, filings):
     ):
         raise ValueError("Cache source and pilot database must be distinct")
     keys = {
-        cache_key(row["text"])
+        embedding_cache_key(row["text"])
         for filing, expected in filings.items()
         for row in pilot._source_chunks(filing, source_dir, expected)
     }
@@ -74,21 +73,21 @@ def copy_embedding_cache(store, env_path, source_dir, filings):
         for offset in range(0, len(ordered), 64):
             rows = session.run(
                 """UNWIND $keys AS key
-                MATCH (vector:SecVector {embeddingCacheKey:key})
-                WHERE vector.embeddingModel='text-embedding-3-small'
-                  AND size(vector.embedding)=1536
-                RETURN key,head(collect(vector.embedding)) AS embedding""",
-                keys=ordered[offset : offset + 64],
+                MATCH (vector:SecVector {gemmaCacheKey:key})
+                WHERE vector.gemmaModel=$model AND vector.gemmaInputVersion=$version
+                  AND size(vector.gemmaEmbedding)=$dimensions
+                RETURN key,head(collect(vector.gemmaEmbedding)) AS embedding""",
+                keys=ordered[offset : offset + 64], model=MODEL, version=INPUT_VERSION, dimensions=DIMENSIONS,
             ).data()
             if not rows:
                 continue
             store.query(
                 """UNWIND $rows AS row
                 MERGE (vector:SecVector {id:'pilot-cache:'+row.key})
-                ON CREATE SET vector.embeddingCacheKey=row.key,
-                vector.embeddingModel='text-embedding-3-small',
-                vector.embedding=row.embedding""",
-                rows=rows,
+                ON CREATE SET vector.gemmaCacheKey=row.key,
+                vector.gemmaModel=$model, vector.gemmaInputVersion=$version,
+                vector.gemmaEmbedding=row.embedding""",
+                rows=rows, model=MODEL, version=INPUT_VERSION,
             )
             copied += len(rows)
     return {"requestedKeys": len(keys), "copiedKeys": copied}
@@ -182,10 +181,10 @@ def summarize(rows):
 
 def query_vectors(questions, path):
     cached = read_json(path) if path.exists() else {}
-    keys = {cache_key(question["prompt"]): question["prompt"] for question in questions}
+    keys = {embedding_cache_key(question["prompt"], query=True): question["prompt"] for question in questions}
     missing = {key: query for key, query in keys.items() if key not in cached}
     if missing:
-        cached.update(zip(missing, embed(list(missing.values())), strict=True))
+        cached.update(zip(missing, embed_queries(list(missing.values())), strict=True))
         path.parent.mkdir(parents=True, exist_ok=True)
         staged = path.with_suffix(".pending")
         staged.write_text(json.dumps(cached), encoding="utf-8")

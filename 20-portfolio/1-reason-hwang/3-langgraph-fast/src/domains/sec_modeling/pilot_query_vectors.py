@@ -4,27 +4,29 @@ import json
 import os
 import sqlite3
 from contextlib import closing
-from hashlib import sha256
 from pathlib import Path
 
-from domains.sec_modeling.benchmark_usage import (
-    EMBEDDING_USD_PER_MILLION,
-    benchmark_preflight,
-    usage_enabled,
+from domains.sec_modeling.benchmark_usage import usage_enabled
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    MODEL,
+    embed_with_usage,
+    embedding_cache_key,
+    valid_vector,
 )
-from domains.sec_modeling.embedding import DIMENSIONS, MODEL, embed_with_usage
 
 
-def _trace(query_hash, source, input_tokens, query):
-    upper_tokens = len(query.encode("utf-8")) if input_tokens is None else input_tokens
+def _trace(query_hash, source, input_tokens):
     return {
         "model": MODEL,
+        "inputVersion": INPUT_VERSION,
         "queryHash": query_hash,
         "source": source,
         "cacheHit": source == "live-cache",
         "requestInputTokens": input_tokens,
-        "estimatedDirectUsd": upper_tokens * EMBEDDING_USD_PER_MILLION / 1_000_000,
-        "costUsesTokenUpperBound": input_tokens is None,
+        "estimatedDirectUsd": 0,
+        "costUsesTokenUpperBound": False,
     }
 
 
@@ -32,15 +34,14 @@ def resolve_live_query_vector(query, *, precomputed=None):
     """Use one guarded live provider request per exact query and model."""
     if not query.strip():
         raise ValueError("SEC pilot query must contain text")
-    query_hash = sha256(query.encode("utf-8")).hexdigest()
+    query_hash = embedding_cache_key(query, query=True)
     if precomputed is not None:
-        return precomputed, _trace(query_hash, "offline-precomputed", 0, query)
-    benchmark_preflight()
+        if not valid_vector(precomputed):
+            raise ValueError("Precomputed SEC query vector is invalid")
+        return precomputed, _trace(query_hash, "offline-precomputed", 0)
     if not usage_enabled():
-        vectors, input_tokens = embed_with_usage([query])
-        return vectors[0], _trace(
-            query_hash, "provider-cache-disabled", input_tokens, query
-        )
+        vectors, input_tokens = embed_with_usage([query], query=True)
+        return vectors[0], _trace(query_hash, "provider-cache-disabled", input_tokens)
 
     directory = Path(os.environ["SEC_BENCHMARK_USAGE_DIR"])
     if not directory.is_absolute():
@@ -64,13 +65,13 @@ def resolve_live_query_vector(query, *, precomputed=None):
         ).fetchone()
         if row is not None:
             vector = json.loads(row[0])
-            if not isinstance(vector, list) or len(vector) != DIMENSIONS:
+            if not valid_vector(vector):
                 raise ValueError("Cached SEC query embedding dimensions do not match")
-            return vector, _trace(query_hash, "live-cache", 0, query)
-        vectors, input_tokens = embed_with_usage([query])
+            return vector, _trace(query_hash, "live-cache", 0)
+        vectors, input_tokens = embed_with_usage([query], query=True)
         vector = vectors[0]
         db.execute(
             "INSERT INTO query_vectors (model, dimensions, hash, vector) VALUES (?, ?, ?, ?)",
             (MODEL, DIMENSIONS, query_hash, json.dumps(vector)),
         )
-        return vector, _trace(query_hash, "live-provider", input_tokens, query)
+        return vector, _trace(query_hash, "live-provider", input_tokens)

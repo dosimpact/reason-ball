@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from domains.sec_modeling.embedding import CACHE_INDEX, VECTOR_INDEX
 from domains.sec_modeling.store import GraphStore
 from infrastructure.neo4j.constraints import init_neo4j_constraints
 
@@ -20,8 +21,8 @@ def main() -> int:
         graph.initialize(allow_migration=True)
         result.update(
             modelingConstraints=5,
-            vectorIndex="sec_evidence_embedding",
-            cacheIndex="sec_embedding_cache",
+            vectorIndex=VECTOR_INDEX,
+            cacheIndex=CACHE_INDEX,
         )
     finally:
         graph.close()

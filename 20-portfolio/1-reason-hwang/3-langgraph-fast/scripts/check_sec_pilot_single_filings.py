@@ -5,11 +5,12 @@ from collections import defaultdict
 from pathlib import Path
 
 from benchmark_sec_lexical_pilot import ASSETS, copy_embedding_cache
+from validate_sec_retrieval import normalize
+
 from domains.sec_modeling import lexical_pilot as pilot
 from domains.sec_modeling.benchmark_usage import benchmark_preflight
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import embed_queries
 from domains.sec_modeling.store import GraphStore
-from validate_sec_retrieval import normalize
 
 
 def run(args):
@@ -27,7 +28,7 @@ def run(args):
     store = GraphStore()
     try:
         copy_embedding_cache(store, args.primary_env, args.sources, corpus)
-        vectors = dict(zip((q["id"] for q in gold), embed([q["query"] for q in gold]), strict=True))
+        vectors = dict(zip((q["id"] for q in gold), embed_queries([q["query"] for q in gold]), strict=True))
         results = []
         for fid, filing in corpus.items():
             arm = "sec-single-" + filing["ticker"].lower()

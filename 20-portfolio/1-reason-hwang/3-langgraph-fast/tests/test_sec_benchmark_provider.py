@@ -5,7 +5,7 @@ from contextlib import closing
 import httpx
 import pytest
 
-from domains.sec_modeling import benchmark_usage, classification
+from domains.sec_modeling import benchmark_usage, classification, embedding
 from domains.sec_modeling.model2_policy import runtime_policy_hash
 from domains.sec_modeling.model3_selection import selection_policy_hash
 
@@ -17,8 +17,6 @@ def benchmark_env(tmp_path, monkeypatch):
     monkeypatch.setenv("SEC_CLASSIFICATION_PROVIDER", "oauth-responses")
     monkeypatch.setenv("SEC_CLASSIFICATION_MODEL", "gpt-6-luna")
     monkeypatch.setenv("SEC_EXTRACTION_BASE_URL", "http://127.0.0.1:2890/v1")
-    monkeypatch.setenv("SEC_EMBEDDING_API_KEY", "sk-fake")
-    monkeypatch.setenv("SEC_EMBEDDING_BASE_URL", "https://api.openai.com/v1")
     return tmp_path
 
 
@@ -88,38 +86,38 @@ def test_structured_scores_and_usage(benchmark_env):
     assert json.loads(usage) == {"input_tokens": 123, "output_tokens": 45}
 
 
-def test_embedding_budget_retains_uncertain_attempt_and_settles_success(
-    benchmark_env, monkeypatch
-):
-    monkeypatch.setattr(benchmark_usage, "EMBEDDING_SOFT_TOKENS", 8)
+def test_local_embedding_telemetry_and_prefixes(benchmark_env, monkeypatch):
     requests = []
+    vector = [0.1] * embedding.DIMENSIONS
 
     def provider(request):
-        requests.append(request)
-        if len(requests) == 1:
-            raise httpx.ReadTimeout("simulated lost response")
-        return httpx.Response(200, json={"usage": {"prompt_tokens": 1}})
+        assert str(request.url) == "http://127.0.0.1:11434/api/embed"
+        assert "Authorization" not in request.headers
+        body = json.loads(request.content)
+        assert body["model"] == embedding.MODEL
+        assert body["truncate"] is False
+        requests.extend(body["input"])
+        return httpx.Response(200, json={
+            "embeddings": [vector for _ in body["input"]], "prompt_eval_count": 6,
+        })
 
-    def embed(client, text):
-        return client.post(
-            benchmark_usage.EMBEDDING_URL,
-            json={"model": "text-embedding-3-small", "input": [text]},
-        )
-
-    with benchmark_usage.metered_client(
-        "embedding", transport=httpx.MockTransport(provider)
-    ) as client:
-        with pytest.raises(httpx.ReadTimeout):
-            embed(client, "first")
-        with pytest.raises(benchmark_usage.BenchmarkBudgetExceeded):
-            embed(client, "retry")
-        assert embed(client, "abc").is_success
-        assert embed(client, "ab").is_success
-    assert len(requests) == 3
+    metered = benchmark_usage.metered_client
+    monkeypatch.setattr(
+        benchmark_usage, "metered_client",
+        lambda purpose, **kwargs: metered(purpose, transport=httpx.MockTransport(provider), **kwargs),
+    )
+    assert embedding.embed(["filing text"]) == [vector]
+    assert embedding.embed_with_usage(["supply risk"], query=True) == ([vector], 6)
+    assert requests == ["title: none | text: filing text", "task: search result | query: supply risk"]
     with closing(sqlite3.connect(benchmark_env / "usage.sqlite3")) as db:
-        assert db.execute(
-            "SELECT status,reserved_tokens FROM provider_attempts ORDER BY id"
-        ).fetchall() == [(None, 5), (200, 1), (200, 1)]
+        rows = db.execute("SELECT status,reserved_tokens,usage_json FROM provider_attempts").fetchall()
+    assert rows == [(200, 0, '{"prompt_tokens": 6}')] * 2
+
+
+def test_local_embedding_rejects_external_provider(monkeypatch):
+    monkeypatch.setenv("SEC_OLLAMA_BASE_URL", "https://api.openai.com/v1")
+    with pytest.raises(ValueError, match="local Ollama"):
+        embedding.embed(["filing text"])
 
 
 def test_oauth_policy_isolated_and_public_extraction_rejected(

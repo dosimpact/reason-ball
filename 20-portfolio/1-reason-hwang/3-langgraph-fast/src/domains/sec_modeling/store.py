@@ -5,6 +5,7 @@ import uuid
 
 from neo4j import GraphDatabase
 
+from domains.sec_modeling.embedding import CACHE_INDEX, DIMENSIONS, VECTOR_INDEX
 from settings import AppSettings, get_settings
 
 
@@ -65,34 +66,35 @@ class GraphStore:
             "CREATE INDEX sec_record_generation IF NOT EXISTS FOR (n:SecRecord) ON (n.generationId)"
         )
         self.query(
-            "CREATE INDEX sec_embedding_cache IF NOT EXISTS FOR (n:SecVector) ON (n.embeddingCacheKey)"
+            f"CREATE INDEX {CACHE_INDEX} IF NOT EXISTS FOR (n:SecVector) ON (n.gemmaCacheKey)"
         )
         self.query(
-            "CREATE VECTOR INDEX sec_evidence_embedding IF NOT EXISTS FOR (n:SecVector) ON n.embedding OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'cosine'}}"
+            f"""CREATE VECTOR INDEX {VECTOR_INDEX} IF NOT EXISTS FOR (n:SecVector) ON n.gemmaEmbedding
+            OPTIONS {{indexConfig: {{`vector.dimensions`: {DIMENSIONS}, `vector.similarity_function`: 'cosine'}}}}"""
         )
 
-        for name in ("sec_evidence_embedding", "sec_embedding_cache", "sec_record_generation"):
+        for name in (VECTOR_INDEX, CACHE_INDEX, "sec_record_generation"):
             self.query("CALL db.awaitIndex($name, 30)", name=name)
         self.validate_indexes()
 
     def validate_indexes(self):
         rows = self.query(
             "SHOW INDEXES YIELD name,type,state,options WHERE name IN $names RETURN name,type,state,options",
-            names=["sec_evidence_embedding", "sec_embedding_cache"],
+            names=[VECTOR_INDEX, CACHE_INDEX],
         )
         indexes = {row["name"]: row for row in rows}
-        vector = indexes.get("sec_evidence_embedding", {})
+        vector = indexes.get(VECTOR_INDEX, {})
         config = vector.get("options", {}).get("indexConfig", {})
         if (
             vector.get("type") != "VECTOR"
             or vector.get("state") != "ONLINE"
-            or config.get("vector.dimensions") != 1536
+            or config.get("vector.dimensions") != DIMENSIONS
             or str(config.get("vector.similarity_function", "")).lower() != "cosine"
         ):
             raise ValueError(
-                "SEC vector index must be ONLINE with 1536 dimensions and cosine; explicit schema migration required"
+                f"SEC vector index must be ONLINE with {DIMENSIONS} dimensions and cosine; explicit schema migration required"
             )
-        if indexes.get("sec_embedding_cache", {}).get("state") != "ONLINE":
+        if indexes.get(CACHE_INDEX, {}).get("state") != "ONLINE":
             raise ValueError("SEC embedding cache index is missing or offline")
 
     def run_state(self, run_id):

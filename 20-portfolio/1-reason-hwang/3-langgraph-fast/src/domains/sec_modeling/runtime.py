@@ -4,6 +4,7 @@ import json
 import logging
 import threading
 
+from domains.sec_modeling.embedding import DIMENSIONS, INPUT_VERSION, MODEL
 from domains.sec_modeling.store import GraphStore, RunAlreadyExecuting
 
 _tasks = {}
@@ -134,7 +135,7 @@ async def execute(stage, request, queue):
                     ),
                     "chunkerVersion": MODEL2_CHUNKER_VERSION if stage == 2 else "sec-chunker/2",
                     "model": request.extractionModel,
-                    "embedding": "text-embedding-3-small/1536",
+                    "embedding": f"{MODEL}/{DIMENSIONS}/{INPUT_VERSION}",
                 },
                 sort_keys=True,
             ).encode()

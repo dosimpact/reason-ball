@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from domains.sec_modeling.chunking import chunk_html
+from domains.sec_modeling.embedding import DIMENSIONS, INPUT_VERSION, MODEL
 from domains.sec_modeling.store import GraphStore
 
 FILINGS = {
@@ -23,9 +24,10 @@ def snapshot(graph, filing):
     active = graph.active(filing, 2)
     assert active, 'A published model-2 generation is required before replay'
     keys = graph.query(
-        "MATCH (v:SecVector) WHERE v.embeddingModel='text-embedding-3-small' "
-        'AND size(v.embedding)=1536 AND v.embeddingCacheKey IS NOT NULL '
-        'RETURN DISTINCT v.filingId AS filing,v.embeddingCacheKey AS key'
+        "MATCH (v:SecVector) WHERE v.gemmaModel=$model AND v.gemmaInputVersion=$version "
+        'AND size(v.gemmaEmbedding)=$dimensions AND v.gemmaCacheKey IS NOT NULL '
+        'RETURN DISTINCT v.filingId AS filing,v.gemmaCacheKey AS key',
+        model=MODEL, version=INPUT_VERSION, dimensions=DIMENSIONS,
     )
     grouped = {}
     for row in keys:
@@ -48,9 +50,9 @@ def verify(graph, filing, before):
     assert current == expected, 'Published chunks must exactly match the current structural chunker'
     vectors = graph.query(
         'MATCH (v:SecVector {generationId:$generation}) RETURN count(v) AS total,'
-        'collect(DISTINCT v.embeddingCacheKey) AS keys,'
-        'sum(CASE WHEN size(v.embedding)=1536 THEN 0 ELSE 1 END) AS invalid',
-        generation=active['id'],
+        'collect(DISTINCT v.gemmaCacheKey) AS keys,'
+        'sum(CASE WHEN size(v.gemmaEmbedding)=$dimensions THEN 0 ELSE 1 END) AS invalid',
+        generation=active['id'], dimensions=DIMENSIONS,
     )[0]
     assert vectors['total'] and vectors['invalid'] == 0
     available = {key for values in before['embeddingKeys'].values() for key in values}

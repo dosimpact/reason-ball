@@ -15,7 +15,13 @@ from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    MODEL,
+    embed,
+    embedding_cache_key,
+)
 from domains.sec_modeling.pilot_query_vectors import resolve_live_query_vector
 from domains.sec_modeling.store import GraphStore
 
@@ -164,9 +170,10 @@ def _published_chunks(store, filing_id, expected=None):
     rows = store.query(
         """MATCH (issuer:Company)-[:FILED]->(f:Filing {id:$filing})
         MATCH (v:SecVector {generationId:$generation,filingId:$filing,kind:'chunk'})
-        WHERE v.embeddingModel='text-embedding-3-small' AND size(v.embedding)=1536
-        RETURN v.id AS id,v.text AS text,v.metadata AS metadata,properties(f) AS filing,issuer.ticker AS ticker,issuer.name AS companyName
+        RETURN v.id AS id,v.text AS text,v.metadata AS metadata,properties(f) AS filing,issuer.ticker AS ticker,issuer.name AS companyName,
+            coalesce(v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions,false) AS compatible
         ORDER BY v.id LIMIT 5001""", filing=filing_id, generation=second["id"],
+        version=INPUT_VERSION, dimensions=DIMENSIONS,
     )
     if not rows or len(rows) > 5000 or any(not row["filing"].get("sourceUrl") for row in rows):
         raise PilotUnavailable(f"Missing or oversized published chunk corpus for {filing_id}")
@@ -186,7 +193,11 @@ def _published_chunks(store, filing_id, expected=None):
 
 def _source_chunks(filing_id, source_dir, expected):
     from domains.sec_modeling.chunking import chunk_html
-    from domains.tenk.document_structure import ITEM_CODES, FilingMetadata, parse_document
+    from domains.tenk.document_structure import (
+        ITEM_CODES,
+        FilingMetadata,
+        parse_document,
+    )
 
     _, cik, accession = filing_id.split(":")
     source = json.loads((source_dir / f"{accession}.json").read_text(encoding="utf-8"))
@@ -225,9 +236,7 @@ def _source_chunks(filing_id, source_dir, expected):
 
 def _ensure_vectors(store, prefix, rows):
     for row in rows:
-        row["embeddingKey"] = sha256(
-            ("text-embedding-3-small:1536:sec-input/1:" + row["text"]).encode()
-        ).hexdigest()
+        row["embeddingKey"] = embedding_cache_key(row["text"])
     unique = {row["embeddingKey"]: row["text"] for row in rows}
     keys = list(unique)
     cached = 0
@@ -236,10 +245,11 @@ def _ensure_vectors(store, prefix, rows):
         available = store.query(
             """UNWIND $keys AS key
             OPTIONAL MATCH (own:SecRecord:SecPilotVector {id:$prefix+':vector:'+key})
-            OPTIONAL MATCH (v:SecVector {embeddingCacheKey:key})
-            WHERE v.embeddingModel='text-embedding-3-small' AND size(v.embedding)=1536
-            RETURN key, head(collect(own.embedding)) AS own,head(collect(v.embedding)) AS published""",
-            prefix=prefix, keys=batch,
+            WHERE own.gemmaInputVersion=$version AND size(own.gemmaEmbedding)=$dimensions
+            OPTIONAL MATCH (v:SecVector {gemmaCacheKey:key})
+            WHERE v.gemmaModel=$model AND v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions
+            RETURN key, head(collect(own.gemmaEmbedding)) AS own,head(collect(v.gemmaEmbedding)) AS published""",
+            prefix=prefix, keys=batch, model=MODEL, version=INPUT_VERSION, dimensions=DIMENSIONS,
         )
         vectors = {row["key"]: row["own"] or row["published"] for row in available
                    if row["own"] or row["published"]}
@@ -251,8 +261,8 @@ def _ensure_vectors(store, prefix, rows):
             """UNWIND $rows AS row
             MERGE (v:SecRecord:SecPilotVector {id:$prefix+':vector:'+row.key})
             ON CREATE SET v.generationId=$prefix,v.type='PilotVector',v.data='{}',
-                v.embedding=row.vector,v.text=row.text""",
-            prefix=prefix, rows=[{"key": key, "vector": vectors[key], "text": unique[key]} for key in batch],
+                v.gemmaEmbedding=row.vector,v.gemmaInputVersion=$version,v.text=row.text""",
+            prefix=prefix, version=INPUT_VERSION, rows=[{"key": key, "vector": vectors[key], "text": unique[key]} for key in batch],
         )
     return {"embeddingUnique": len(keys), "embeddingCacheHits": cached, "embeddingNew": len(keys) - cached}
 
@@ -271,7 +281,7 @@ def _extract_cached(row, aliases, directory):
 
 
 def build(store, generation, filing_ids, registry, *, structured=False, source_dir=None,
-          corpus=None, cache_dir=None):
+          corpus=None, cache_dir=None, ranking_policy=None):
     if not re.fullmatch(GENERATION, generation) or not 1 <= len(filing_ids) == len(set(filing_ids)) <= 50:
         raise ValueError("Use a valid generation and 1–50 distinct filings")
     prefix = f"sec-pilot:{generation}"
@@ -288,9 +298,11 @@ def build(store, generation, filing_ids, registry, *, structured=False, source_d
             if source_dir is None or not corpus or filing not in corpus:
                 raise
             rows = _source_chunks(filing, source_dir, corpus[filing])
-            stats = _ensure_vectors(store, prefix, rows)
-        else:
-            stats = {"embeddingUnique": len(rows), "embeddingCacheHits": len(rows), "embeddingNew": 0}
+        missing = [row for row in rows if not row.pop("compatible", False)]
+        reused = len(rows) - len(missing)
+        stats = _ensure_vectors(store, prefix, missing)
+        stats["embeddingUnique"] += reused
+        stats["embeddingCacheHits"] += reused
         by_filing_stats[filing] = {"chunks": len(rows), **stats, "seconds": monotonic() - started}
         chunks.extend(rows)
     verified = {identity: list(labels) for identity, labels in registry.items()}
@@ -331,8 +343,10 @@ def build(store, generation, filing_ids, registry, *, structured=False, source_d
     manifest = {
         "structured": structured, "chunks": len(chunks),
         "selectedChunks": len(selected), "filingIds": list(by_filing), "byFiling": by_filing_stats,
-        "aliases": aliases, "rulePolicy": "sec-pilot-direction/2",
+        "aliases": aliases, "rulePolicy": "sec-pilot-direction/2", "embeddingInputVersion": INPUT_VERSION,
     }
+    if ranking_policy:
+        manifest["rankingPolicy"] = ranking_policy
     _publish_generation(store, prefix, manifest, [row for rows in by_filing.values() for row in rows])
     return manifest
 
@@ -384,13 +398,15 @@ def _publish_generation(store, prefix, manifest, records):
     )
 
 
-def _snapshot_rows(store, generation, filing=None, *, with_text=True):
+def _snapshot_rows(store, generation, filing=None):
     return store.query(
         """MATCH (:SecRecord {id:$generation})-[:PILOT_CONTAINS]->
           (c:SecPilotChunk)-[:PILOT_VECTOR]->(v)
         WHERE $filing IS NULL OR c.filingId=$filing
-        RETURN c.data AS data,CASE WHEN $withText THEN v.text ELSE null END AS text ORDER BY c.id""",
-        generation=generation, filing=filing, withText=with_text,
+        RETURN c.data AS data,v.text AS text,
+            coalesce(v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions,false) AS compatible
+        ORDER BY c.id""",
+        generation=generation, filing=filing, version=INPUT_VERSION, dimensions=DIMENSIONS,
     )
 
 
@@ -400,7 +416,7 @@ def _include_filing(store, manifest, rows, donor, filing):
         raise PilotUnavailable("The donor snapshot does not contain the requested filing")
     donor_manifest = donor_manifest[0]
     donor_stats = donor_manifest["byFiling"][filing]
-    incoming = _snapshot_rows(store, f"sec-pilot:{donor}", filing, with_text=False)
+    incoming = _snapshot_rows(store, f"sec-pilot:{donor}", filing)
     if not incoming or len(incoming) != donor_stats["chunks"]:
         raise PilotUnavailable("Donor filing evidence is incomplete")
     if manifest.get("rulePolicy") != donor_manifest.get("rulePolicy"):
@@ -433,7 +449,7 @@ def clone_generation(store, generation, original, *, indexed=False, include_fili
     if not source or store.records(prefix, "PilotManifest"):
         raise ValueError("A published origin and unused destination are required")
     manifest = source[0]
-    rows = _snapshot_rows(store, origin, with_text=not include_filing)
+    rows = _snapshot_rows(store, origin)
     if len(rows) != manifest["chunks"]:
         raise PilotUnavailable("Origin corpus is incomplete")
     manifest.pop("indexes", None)
@@ -443,18 +459,26 @@ def clone_generation(store, generation, original, *, indexed=False, include_fili
         rows = _include_filing(store, manifest, rows, *include_filing)
     new = []
     counts = Counter()
+    missing_by_filing = defaultdict(list)
     for row in rows:
         item = json.loads(row["data"])
         item["id"] = f"{prefix}:{item['vectorId']}"
         if not include_filing:
             item["ruleEdges"] = _rule_edges({**item, "text": row["text"]}, manifest["aliases"])
+        if not row["compatible"]:
+            missing_by_filing[item["filingId"]].append({**item, "text": row["text"]})
         counts[item["filingId"]] += len(item["ruleEdges"])
         new.append(item)
-    manifest["byFiling"] = {
-        filing: {**stats, "embeddingNew": 0, "reusedChunkVectors": stats["chunks"],
-                 "ruleEdges": counts[filing]}
-        for filing, stats in manifest["byFiling"].items()
-    }
+    local_keys = {}
+    for filing, stats in manifest["byFiling"].items():
+        missing = missing_by_filing[filing]
+        migration = _ensure_vectors(store, prefix, missing)
+        local_keys.update({row["id"]: row["embeddingKey"] for row in missing})
+        stats.update(migration, reusedChunkVectors=stats["chunks"] - len(missing), ruleEdges=counts[filing])
+    for item in new:
+        if item["id"] in local_keys:
+            item["lookupId"] = f"{prefix}:vector:{local_keys[item['id']]}"
+    manifest["embeddingInputVersion"] = INPUT_VERSION
     manifest["clonedFrom"] = original
     if not include_filing:
         manifest.update(rulePolicy="sec-pilot-direction/2", rankingPolicy="evidence-context/2")
@@ -589,13 +613,20 @@ def search(store, request, *, query_vector=None):
         terms = query_terms(request.query)
     else:
         terms = _terms(request.query)
-    vector, query_embedding = resolve_live_query_vector(request.query, precomputed=query_vector)
+    vector, query_embedding = None, None
+    if manifests[0].get("embeddingInputVersion") == INPUT_VERSION:
+        from httpx import HTTPError
+
+        try:
+            vector, query_embedding = resolve_live_query_vector(request.query, precomputed=query_vector)
+        except HTTPError:
+            query_embedding = {"source": "ollama-unavailable", "estimatedDirectUsd": 0}
     common = """MATCH (:SecRecord {id:$generation})-[:PILOT_CONTAINS]->(c:SecPilotChunk)
         -[:PILOT_VECTOR]->(v)
         WHERE c.filingDate <= $asOf AND (size($forms)=0 OR c.form IN $forms)"""
     params = dict(generation=prefix, asOf=request.asOf.isoformat(), forms=request.forms, limit=TOP * (2 if contextual else 1))
     indexed_rows, index_trace = {}, {}
-    if manifests[0].get("candidatePolicy") == "generation-ann/1":
+    if vector is not None and manifests[0].get("candidatePolicy") == "generation-ann/2":
         from domains.sec_modeling.pilot_indexes import indexed_candidates
 
         indexed_rows, index_trace = indexed_candidates(
@@ -606,8 +637,10 @@ def search(store, request, *, query_vector=None):
     pathways = defaultdict(list)
     for name, score in (
         ("keyword", "size([term IN $terms WHERE toLower(v.text) CONTAINS term])"),
-        ("vector", "vector.similarity.cosine(v.embedding,$vector)"),
+        ("vector", "vector.similarity.cosine(v.gemmaEmbedding,$vector)"),
     ):
+        if name == "vector" and vector is None:
+            continue
         rows = indexed_rows[name] if indexed_rows else store.query(
             common + f" WITH c,v,{score} AS score WHERE score > 0"
             " RETURN c.data AS data,v.text AS text,score ORDER BY score DESC,c.id LIMIT $limit",

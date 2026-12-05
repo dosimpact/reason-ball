@@ -27,7 +27,7 @@ OpenAI 모드는 기존 `OPENAI_BASE_URL`과 `OPENAI_MODEL`을 읽지 않으며 
 
 채팅·도구 호출은 기존 Chat Completions 방식, OAuth OpenUI 출력은 기존 Responses 방식과
 system→developer 호환 변환을 유지한다. provider 통합은 API 전송 형식을 전부 같게 만든다는 뜻이 아니다.
-임베딩 `SEC_EMBEDDING_*`, 추출 `SEC_EXTRACTION_*`, 직접 Decisions API는 별도 설정이다.
+SEC 임베딩은 로컬 Ollama의 `SEC_OLLAMA_BASE_URL`을 사용한다. 추출 `SEC_EXTRACTION_*`과 직접 Decisions API는 별도 설정이다.
 `OPENAI_API_KEY`를 다른 직접 API 클라이언트가 사용하고 있다면 그 키를 보존한다.
 
 수정 후 FastAPI와 LangGraph 프로세스를 재시작한다. 모델 객체는 그래프를 로드할 때 생성될 수 있다.

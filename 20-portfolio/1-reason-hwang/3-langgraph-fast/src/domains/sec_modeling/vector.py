@@ -1,14 +1,41 @@
 """GraphRAG Toolkit VectorIndex adapter backed by native Neo4j vectors."""
 
-import hashlib
 import json
 from typing import Any
 
 from graphrag_toolkit.lexical_graph.storage.vector.vector_index import VectorIndex
 from pydantic import PrivateAttr
 
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    MODEL,
+    embed,
+    embed_queries,
+    embedding_cache_key,
+    valid_vector,
+)
 from domains.sec_modeling.store import GraphStore
+
+
+def document_vectors(store, keyed_texts):
+    """Reuse vectors from the same model and input contract before embedding misses."""
+    cached = store.query(
+        """MATCH (v:SecVector) WHERE v.gemmaCacheKey IN $keys AND v.gemmaModel=$model
+        AND v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions
+        RETURN v.gemmaCacheKey AS key,v.gemmaEmbedding AS vector""",
+        keys=list(keyed_texts),
+        model=MODEL,
+        version=INPUT_VERSION,
+        dimensions=DIMENSIONS,
+    )
+    vectors = {
+        row["key"]: row["vector"] for row in cached if valid_vector(row["vector"])
+    }
+    missing = {key: text for key, text in keyed_texts.items() if key not in vectors}
+    if missing:
+        vectors.update(zip(missing, embed(list(missing.values())), strict=True))
+    return vectors
 
 
 class Neo4jVectorIndex(VectorIndex):
@@ -26,21 +53,8 @@ class Neo4jVectorIndex(VectorIndex):
         if not nodes:
             return nodes
         texts = [n.get_content() for n in nodes]
-        keys = [
-            hashlib.sha256(
-                ("text-embedding-3-small:1536:sec-input/1:" + text).encode()
-            ).hexdigest()
-            for text in texts
-        ]
-        cached = self.store.query(
-            "MATCH (v:SecVector) WHERE v.embeddingCacheKey IN $keys AND v.embeddingModel=$model AND size(v.embedding)=1536 RETURN v.embeddingCacheKey AS key,v.embedding AS vector",
-            keys=keys,
-            model="text-embedding-3-small",
-        )
-        cache = {row["key"]: row["vector"] for row in cached}
-        missing = {key: text for key, text in zip(keys, texts) if key not in cache}
-        if missing:
-            cache.update(zip(missing, embed(list(missing.values()))))
+        keys = [embedding_cache_key(text) for text in texts]
+        cache = document_vectors(self.store, dict(zip(keys, texts, strict=True)))
         vectors = [cache[key] for key in keys]
         rows = []
         for node, text, vector, cache_key in zip(nodes, texts, vectors, keys):
@@ -56,11 +70,11 @@ class Neo4jVectorIndex(VectorIndex):
                     ).get("chunkId", ""),
                     "text": text,
                     "metadata": json.dumps(node.metadata),
-                    "embedding": vector,
-                    "embeddingCacheKey": cache_key,
-                    "embeddingModel": "text-embedding-3-small",
-                    "embeddingDimensions": 1536,
-                    "embeddingInputVersion": "sec-input/1",
+                    "gemmaEmbedding": vector,
+                    "gemmaCacheKey": cache_key,
+                    "gemmaModel": MODEL,
+                    "gemmaDimensions": DIMENSIONS,
+                    "gemmaInputVersion": INPUT_VERSION,
                 }
             )
         self.store.query(
@@ -72,21 +86,27 @@ class Neo4jVectorIndex(VectorIndex):
     def top_k(self, query_bundle, top_k=5, filter_config=None):
         if filter_config is not None:
             raise ValueError("Use SEC scoped search for metadata filtering")
-        vector = query_bundle.embedding or embed([query_bundle.query_str])[0]
+        vector = query_bundle.embedding
+        if not valid_vector(vector):
+            vector = embed_queries([query_bundle.query_str])[0]
         return self.store.query(
-            "MATCH (n:SecVector {generationId:$g,kind:$kind}) RETURN n.toolkitId AS id, n.text AS text, vector.similarity.cosine(n.embedding,$v) AS score ORDER BY score DESC LIMIT $k",
+            "MATCH (n:SecVector {generationId:$g,kind:$kind}) WHERE n.gemmaInputVersion=$version AND size(n.gemmaEmbedding)=$dimensions RETURN n.toolkitId AS id, n.text AS text, vector.similarity.cosine(n.gemmaEmbedding,$v) AS score ORDER BY score DESC LIMIT $k",
             g=self.generation_id,
             kind=self.index_name,
             v=vector,
+            version=INPUT_VERSION,
+            dimensions=DIMENSIONS,
             k=top_k,
         )
 
     def get_embeddings(self, ids=None):
         return self.store.query(
-            "MATCH (n:SecVector {generationId:$g,kind:$kind}) WHERE n.toolkitId IN $ids RETURN n.toolkitId AS id,n.embedding AS embedding,n.text AS text",
+            "MATCH (n:SecVector {generationId:$g,kind:$kind}) WHERE n.toolkitId IN $ids AND n.gemmaInputVersion=$version AND size(n.gemmaEmbedding)=$dimensions RETURN n.toolkitId AS id,n.gemmaEmbedding AS embedding,n.text AS text",
             g=self.generation_id,
             kind=self.index_name,
             ids=ids or [],
+            version=INPUT_VERSION,
+            dimensions=DIMENSIONS,
         )
 
     def update_versioning(self, versioning_timestamp, ids=None):

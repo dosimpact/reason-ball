@@ -104,9 +104,9 @@ def test_evidence_requires_published_generation():
 
 def test_missing_embedding_uses_keywords_in_current_requested_filings(monkeypatch):
     def unavailable(_):
-        raise ValueError("No embedding credentials configured")
+        raise ValueError("Ollama unavailable")
 
-    monkeypatch.setattr("domains.sec_modeling.search.embed", unavailable)
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", unavailable)
 
     class Store:
         def active(self, filing, stage):
@@ -129,7 +129,7 @@ def test_missing_embedding_uses_keywords_in_current_requested_filings(monkeypatc
 
 
 def test_scoped_retrieval_uses_only_selected_compatible_generations(monkeypatch):
-    monkeypatch.setattr("domains.sec_modeling.search.embed", lambda text: [[1.0]])
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda text: [[1.0]])
 
     class Store:
         def active(self, filing, stage):
@@ -185,7 +185,7 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
     calls = []
     monkeypatch.setattr(
         "domains.sec_modeling.vector.embed",
-        lambda texts: calls.append(texts) or [[0.5] * 1536 for _ in texts],
+        lambda texts: calls.append(texts) or [[0.5] * 768 for _ in texts],
     )
 
     class Store:
@@ -193,11 +193,11 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
             self.rows = []
 
         def query(self, cypher, **kwargs):
-            if "RETURN v.embeddingCacheKey" in cypher:
+            if "RETURN v.gemmaCacheKey" in cypher:
                 return [
-                    {"key": r["embeddingCacheKey"], "vector": r["embedding"]}
+                    {"key": r["gemmaCacheKey"], "vector": r["gemmaEmbedding"]}
                     for r in self.rows
-                    if r["embeddingCacheKey"] in kwargs["keys"]
+                    if r["gemmaCacheKey"] in kwargs["keys"]
                 ]
             self.rows.extend(kwargs["rows"])
             return []
@@ -212,15 +212,15 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
     second.add_embeddings([node])
     assert len(calls) == 1
     assert {r["generationId"] for r in store.rows} == {"first", "second"}
-    assert all(r["embeddingDimensions"] == 1536 for r in store.rows)
+    assert all(r["gemmaDimensions"] == 768 for r in store.rows)
 
 
 @pytest.mark.parametrize(
     "dimension,similarity,state",
     [
         (1024, "COSINE", "ONLINE"),
-        (1536, "EUCLIDEAN", "ONLINE"),
-        (1536, "COSINE", "POPULATING"),
+        (768, "EUCLIDEAN", "ONLINE"),
+        (768, "COSINE", "POPULATING"),
     ],
 )
 def test_wrong_vector_schema_rejected(dimension, similarity, state):
@@ -229,7 +229,7 @@ def test_wrong_vector_schema_rejected(dimension, similarity, state):
     store = object.__new__(GraphStore)
     store.query = lambda *args, **kwargs: [
         {
-            "name": "sec_evidence_embedding",
+            "name": "sec_evidence_embedding_gemma",
             "type": "VECTOR",
             "state": state,
             "options": {
@@ -239,7 +239,7 @@ def test_wrong_vector_schema_rejected(dimension, similarity, state):
                 }
             },
         },
-        {"name": "sec_embedding_cache", "state": "ONLINE"},
+        {"name": "sec_embedding_cache_gemma", "state": "ONLINE"},
     ]
     with pytest.raises(ValueError, match="schema migration"):
         store.validate_indexes()

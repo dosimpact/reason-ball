@@ -1,4 +1,4 @@
-"""Provider-attempt telemetry and a shared, fail-closed embedding budget."""
+"""Local embedding and OAuth extraction telemetry for SEC benchmarks."""
 
 import json
 import os
@@ -10,13 +10,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
-# text-embedding-3-small's benchmark rate is USD 0.02 per million tokens.
-# Store integer token equivalents. Reserve from UTF-8 bytes, an upper bound
-# on the number of tokens when embedding the exact nonempty text strings.
+# Historic paid embedding rows remain readable; Ollama attempts reserve no tokens.
 EMBEDDING_USD_PER_MILLION = 0.02
-EMBEDDING_HARD_TOKENS = 500_000_000
-EMBEDDING_SOFT_TOKENS = 400_000_000
-EMBEDDING_URL = "https://api.openai.com/v1/embeddings"
 
 
 def usage_enabled():
@@ -29,13 +24,6 @@ def benchmark_preflight():
     if os.getenv("SEC_CLASSIFICATION_PROVIDER") != "oauth-responses":
         raise ValueError("Benchmark requires OAuth classification")
     oauth_base()
-    if not os.getenv("SEC_EMBEDDING_API_KEY", "").startswith("sk-"):
-        raise ValueError("Benchmark requires a dedicated embedding key")
-    if (
-        os.getenv("SEC_EMBEDDING_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        != "https://api.openai.com/v1"
-    ):
-        raise ValueError("Benchmark requires the official embedding endpoint")
 
 
 def oauth_base():
@@ -82,22 +70,9 @@ def _database():
     return db
 
 
-class BenchmarkBudgetExceeded(RuntimeError):
-    pass
-
-
 def _reserve(model, purpose, tokens):
     with closing(_database()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        if tokens:
-            committed = db.execute(
-                "SELECT COALESCE(SUM(reserved_tokens), 0) FROM provider_attempts"
-            ).fetchone()[0]
-            projected = committed + tokens
-            if projected > EMBEDDING_HARD_TOKENS or projected > EMBEDDING_SOFT_TOKENS:
-                raise BenchmarkBudgetExceeded(
-                    "SEC benchmark embedding budget exhausted"
-                )
         return db.execute(
             """INSERT INTO provider_attempts (scope, purpose, model, reserved_tokens)
             VALUES (?, ?, ?, ?)""",
@@ -154,37 +129,26 @@ def metered_client(purpose, **kwargs):
     embedding = purpose == "embedding"
 
     def before(request):
-        expected = (
-            EMBEDDING_URL
-            if embedding
-            else (
-                oauth_base()
-                + ("/chat/completions" if purpose == "extraction" else "/responses")
+        if embedding:
+            from domains.sec_modeling.embedding import MODEL, embedding_url
+
+            expected = embedding_url()
+        else:
+            expected = oauth_base() + (
+                "/chat/completions" if purpose == "extraction" else "/responses"
             )
-        )
         if request.method != "POST" or str(request.url) != expected:
             raise ValueError("Unexpected SEC benchmark provider request")
-        if not embedding and request.headers.get("Authorization", "").startswith(
-            "Bearer sk-"
-        ):
-            raise ValueError("A public API key cannot be sent to the OAuth proxy")
+        auth = request.headers.get("Authorization", "")
+        if (embedding and auth) or auth.startswith("Bearer sk-"):
+            raise ValueError("Unexpected credential for SEC benchmark provider")
         body = json.loads(request.content)
-        tokens = 0
-        if embedding:
-            texts = body.get("input")
-            if (
-                body.get("model") != "text-embedding-3-small"
-                or not isinstance(texts, list)
-                or not texts
-                or any(not isinstance(text, str) or not text for text in texts)
-            ):
-                raise ValueError("Benchmark embedding requires nonempty text inputs")
-            tokens = sum(len(text.encode("utf-8")) for text in texts)
+        if embedding and body.get("model") != MODEL:
+            raise ValueError("Unexpected local embedding model")
         usage_purpose = extraction_purpose(body) if purpose == "extraction" else purpose
         request.extensions["sec_usage_attempt"] = _reserve(
-            body["model"], usage_purpose, tokens
+            body["model"], usage_purpose, 0
         )
-        request.extensions["sec_usage_reserved"] = tokens
         request.extensions["sec_usage_started"] = time.monotonic_ns()
 
     def after(response):
@@ -192,14 +156,14 @@ def metered_client(purpose, **kwargs):
         usage = None
         if response.is_success:
             try:
-                usage = response.json().get("usage")
+                payload = response.json()
+                usage = (
+                    {"prompt_tokens": payload.get("prompt_eval_count")}
+                    if embedding
+                    else payload.get("usage")
+                )
             except (ValueError, AttributeError):
                 pass
-        charged = None
-        if embedding and isinstance(usage, dict):
-            tokens = usage.get("prompt_tokens")
-            if type(tokens) is int and tokens >= 0:
-                charged = tokens
         request = response.request
         elapsed_ms = (
             time.monotonic_ns() - request.extensions["sec_usage_started"]
@@ -208,13 +172,9 @@ def metered_client(purpose, **kwargs):
             request.extensions["sec_usage_attempt"],
             response.status_code,
             usage,
-            charged,
+            None,
             elapsed_ms,
         )
-        if charged is not None and charged > request.extensions["sec_usage_reserved"]:
-            raise ValueError(
-                "Embedding provider usage exceeded the benchmark reservation"
-            )
 
     return httpx.Client(
         event_hooks={"request": [before], "response": [after]}, **kwargs

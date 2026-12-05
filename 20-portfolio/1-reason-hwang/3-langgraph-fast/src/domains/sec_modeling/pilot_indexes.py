@@ -1,13 +1,13 @@
 """Opt-in generation-local Neo4j indexes with a bounded dated rescue."""
 
-from hashlib import sha256
 import json
 import re
+from hashlib import sha256
 from time import monotonic
 
-from domains.sec_modeling.embedding import DIMENSIONS
+from domains.sec_modeling.embedding import DIMENSIONS, INPUT_VERSION
 
-INDEX_POLICY = "generation-ann/1"
+INDEX_POLICY = "generation-ann/2"
 ANN_CAP = 480
 RESCUE_CAP = 640
 
@@ -22,10 +22,11 @@ def create_indexes(store, generation):
     store.query(
         f"""MATCH (:SecRecord {{id:$generation}})-[:PILOT_CONTAINS]->
           (chunk:SecPilotChunk)-[:PILOT_VECTOR]->(v)
+        WHERE v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions
         MERGE (candidate:{label} {{chunkId:chunk.id}})
         SET candidate.generationId=$generation,candidate.filingDate=chunk.filingDate,
-          candidate.form=chunk.form,candidate.text=v.text,candidate.embedding=v.embedding""",
-        generation=generation,
+          candidate.form=chunk.form,candidate.text=v.text,candidate.embedding=v.gemmaEmbedding""",
+        generation=generation, version=INPUT_VERSION, dimensions=DIMENSIONS,
     )
     store.query(f"CREATE FULLTEXT INDEX {keyword_index} IF NOT EXISTS FOR (candidate:{label}) ON EACH [candidate.text]")
     store.query(
@@ -80,7 +81,7 @@ def indexed_candidates(store, generation, request, terms, vector, limit):
     trace = {}
     for kind, index, score in (
         ("keyword", keyword_index, "size([term IN $terms WHERE toLower(v.text) CONTAINS term])"),
-        ("vector", vector_index, "vector.similarity.cosine(v.embedding,$vector)"),
+        ("vector", vector_index, "vector.similarity.cosine(v.gemmaEmbedding,$vector)"),
     ):
         started = monotonic()
         rows = [] if kind == "keyword" and not params["lucene"] else store.query(

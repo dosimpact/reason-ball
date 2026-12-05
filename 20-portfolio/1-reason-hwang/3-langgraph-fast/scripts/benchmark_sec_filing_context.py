@@ -14,7 +14,7 @@ from domains.sec_modeling.benchmark_usage import (
     usage_enabled,
 )
 from domains.sec_modeling.classification import oauth_key
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import embed_queries
 from domains.sec_modeling.pilot_filing_context import (
     filing_synthesis_rows,
     synthesis_rows,
@@ -126,7 +126,7 @@ def main():
     if inputs_path.exists():
         inputs = json.loads(inputs_path.read_text())
     else:
-        vectors = embed([user_question(case) for case in cases])
+        vectors = embed_queries([user_question(case) for case in cases])
         store = GraphStore()
         try:
             inputs = list(build_inputs(store, cases, vectors))

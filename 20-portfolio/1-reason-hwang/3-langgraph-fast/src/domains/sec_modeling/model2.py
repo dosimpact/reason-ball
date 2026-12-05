@@ -21,7 +21,12 @@ from domains.sec_modeling.classification import (
     classification_provider,
     oauth_key,
 )
-from domains.sec_modeling.embedding import embedding_credentials
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    MODEL,
+    SecEmbedding,
+)
 from domains.sec_modeling.model2_policy import (
     ENTITY_CLASSES,
     PROPOSITIONS_PROMPT,
@@ -183,7 +188,6 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         RelatedNodeInfo,
         TextNode,
     )
-    from llama_index.embeddings.openai import OpenAIEmbedding
 
     from domains.sec_modeling.llm import (
         BenchmarkExtractionLLM,
@@ -199,7 +203,6 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     if request.sourceHash and request.sourceHash != active.get("sourceHash"):
         raise ValueError("Input generation sourceHash mismatch")
     request.sourceHash = active.get("sourceHash")
-    key, base = embedding_credentials()
     oauth_classification = classification_provider() == OAUTH_PROVIDER
     extraction_type = BenchmarkExtractionLLM if benchmark_client else OAuthExtractionLLM
     GraphRAGConfig.extraction_llm = extraction_type(
@@ -217,14 +220,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         timeout=180,
         http_client=benchmark_client,
     )
-    if benchmark_client:
-        from domains.sec_modeling.embedding import BenchmarkEmbedding
-
-        GraphRAGConfig.embed_model = BenchmarkEmbedding(model_name="text-embedding-3-small")
-    else:
-        GraphRAGConfig.embed_model = OpenAIEmbedding(
-            model="text-embedding-3-small", api_key=key, api_base=base, dimensions=1536
-        )
+    GraphRAGConfig.embed_model = SecEmbedding(model_name=MODEL)
     GraphRAGConfig.chunk_external_properties = {"itemId": "itemId"}
     GraphRAGConfig.enable_cache = True
     GraphRAGConfig.extraction_num_workers = 1
@@ -404,7 +400,8 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         embedded = {
             row["kind"]: row["n"]
             for row in store.query(
-                "MATCH (v:SecVector {generationId:$g}) RETURN v.kind AS kind,count(v) AS n",
+                "MATCH (v:SecVector {generationId:$g,gemmaInputVersion:$version}) WHERE size(v.gemmaEmbedding)=$dimensions RETURN v.kind AS kind,count(v) AS n",
+                version=INPUT_VERSION, dimensions=DIMENSIONS,
                 g=generation,
             )
         }

@@ -57,7 +57,7 @@ Statement·Fact에서 Chunk와 Item까지 근거를 역추적할 수 있어야 �
 3. 청크의 중요한 설명·위험 메커니즘·성과 동인을 독립적으로 이해 가능한 진술로 묶고 전체 Chunk 본문은 보존한다.
    고정 개수 목표는 강제하지 않으며 모든 명제의 완전 열거를 보장하지 않는다.
    구조화 출력·참조 ID·근거·부정·가능성 표현을 검증한다. 미래 위험을 발생한 사실로 바꾸지 않는다.
-4. Chunk·Statement를 `text-embedding-3-small`, 1536차원으로 임베딩한다.
+4. Chunk·Statement를 로컬 Ollama의 `embeddinggemma-2:270m-nvfp4-text`, 768차원으로 임베딩한다.
 5. Neo4j cosine 벡터 인덱스와 그래프 관계를 함께 조회한다. Chunk·Statement를
    하나의 1,536차원 물리 인덱스에 kind로 구분해 저장하고 두 검색 순위를 결합한다.
 
@@ -99,10 +99,25 @@ Decisions는 `SEC_DECISIONS_API_KEY` 또는 `OPENAI_API_KEY`를 사용하고 OAu
 Chunk/Statement 임베딩 계약은 유지한다. 같은 Source의 동일 Statement가 여러 Chunk에 나타나면
 노드 ID는 공유하면서 모든 출현 Chunk로 근거 연결을 검증·보완한다. 이 build 정책은 추출 캐시와
 별도로 버전 관리한다. 기존 게시 결과 유지보수는 실행 당시 config hash를 바꾸지 않고 별도 기록한다.
-모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG·NVDA 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-model2-http/).
+임베딩 전환 전 모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG·NVDA 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-model2-http/).
 
-임베딩 API는 OAuth proxy와 별도로 연결한다. 임베딩 모델·차원·입력 생성 규칙 버전을 기록하며
-서로 다른 모델의 벡터를 같은 인덱스에 혼합하지 않는다. Toolkit 패키지를 고정 버전으로 설치하고
+SEC 모델링 2, 근거 검색, lexical pilot 및 벤치마크가 Ollama의 `/api/embed`를 사용한다.
+`SEC_OLLAMA_BASE_URL` 기본값은 `http://127.0.0.1:11434`이며 임베딩 API 키가 필요 없다.
+검색 문서에는 `title: none | text: `, 질의에는 `task: search result | query: `를 붙인다.
+벡터와 캐시의 입력 계약은 `gemma-retrieval/1`이며 모델·차원·입력 버전·프롬프트를 캐시 키에 포함한다.
+[EmbeddingGemma 2 모델 카드](https://gemma.ai/models/embeddinggemma/model-card-v2/)
+
+새 벡터는 `SecVector.gemmaEmbedding`과 `sec_evidence_embedding_gemma`에 저장한다.
+기존 1536차원 벡터·색인, 활성 publication, 근거 ID를 보존한다.
+`uv run --env-file .env python scripts/backfill_sec_gemma_vectors.py --all-active` 또는
+`--filing-id <filing-id>`를 `3-langgraph-fast`에서 실행하면 게시된 모델링 2의 텍스트에서
+로컬 벡터를 추가한다. 완료된 벡터는 재실행에서 건너뛴다. 아직 전환되지 않은 세대는 키워드 검색을
+사용하며 두 종류의 세대를 함께 조회하면 `hybrid` 모드와 항목별 점수를 반환한다.
+Ollama 연결·응답 실패 시 운영 검색은 같은 게시 범위의 키워드로 검색한다.
+기존 lexical pilot은 키워드와 그래프 경로로 조회할 수 있고 새 세대로 복제하면 Gemma 벡터를 만든다.
+새 세대의 A/B/C 질의는 같은 모델로 임베딩하며 공유 질의 캐시는 입력 버전별로 분리한다.
+
+Toolkit 패키지를 고정 버전으로 설치하고
 ignored reference checkout에 런타임을 의존시키지 않는다. Neo4j vector adapter는 별도로 구현한다.
 
 ## SEC-MODELING-103: 선별형 XBRL 사실 (v2)
@@ -247,13 +262,23 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 
 ## 현재 검증 범위
 
+768차원 전환 검증에서는 실제 Ollama로 문서와 질의를 각각 임베딩했다. 격리 Neo4j 5.26과 실제
+FastAPI에서 Bruno `44-sec-gemma`의 혼합 코퍼스 검색, 기존 근거 ID 열람, pilot 인덱스와 호출 비용을 확인했다.
+재현할 때는 새 격리 Neo4j를 지정해 `PYTHONPATH=src uv run python tests/fixtures/seed_sec_gemma.py`를
+실행하고, Bruno에 `baseUrl`, `modelingKey`, `gemmaFilingId=filing:0000320193:0000320193-26-000026`,
+`legacyFilingId=filing:0001045810:0001045810-26-000021`, `gemmaPilotGeneration=gemma-bruno`를 전달한다.
+동일 공시에 backfill을 2회 실행해 수정 건수가 1건과 0건인 것을 확인했다.
+기존 `20-sec-modeling`·`42-sec-keyword-fallback`의 게시 공시 HTTP 테스트와
+`42-sec-lexical-pilot`의 A/B/C fixture HTTP 테스트도 통과했다.
+
+
 AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완료했다. 관리 API의 완료 필터, 원문 해시, 실행 ID 및 모델링 2의 입력 세대를 대조했다. TXN·AMAT는 모델링 3만 추가 검증했다. 기존 AAPL·CPNG·NVDA 골드셋에서 같은 검색 후보를 사용해 비교한 결과, 본문 조각만 사용하면 24/30, 진술을 포함하면 26/30에서 상위 10개 근거가 적중했다. 각 방식의 근거 상세 조회는 300/300건이었다. 반도체 다섯 공시의 검색 정확도와 기업 간 관계 품질은 이 비교에서 측정하지 않았다. [공시별 리소스와 지연 분석](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)
 
 ### 격리 OAuth 리소스 비교
 
 명시적인 벤치마크 설정은 격리 Neo4j와 로컬 OAuth 프록시에서 같은 다섯 10-K의 모델링을 다시 실행한다. 모델링 2 추출은 OAuth Chat Completions로 실행하고 모델링 2 주제 분류와 모델링 3 중요도·범주 분류는 OAuth Responses를 사용한다. 서수 점수 프로필 `sec-oauth-ordinal/2`는 0–100 정수 중요도와 범주별 상대 가중치의 형식·범위를 검증한다. 범주별 가중치는 합으로 정규화하고, 필수 응답이 잘못되면 질문을 최대 두 번 나눠 재시도한 뒤 유효한 결과만 수용한다. 모델링 2에서 문장별 주제 선택이 거절되면 유효 응답은 보존하고 해당 문장의 원래 근거와 질문 ID로 한 문항만 한 번 재시도한다. 다시 거절하거나 구조가 유효하지 않으면 해당 작업을 실패 처리한다. 정규화 값은 OAuth 모델의 추정치이며 Decisions의 확률과 구분한다. 기본 실행 경로의 Decisions 호출과 배포 데이터는 격리 벤치마크 밖에 있다.
 
-모델링 2 벤치마크는 한 Item의 청크 분류를 기본 1개, 명시적으로 최대 4개까지 동시에 실행한다. 벤치마크 실행기는 검증된 대안으로 원래 청크의 추출 진술을 정확히 한 번 보존할 수 없었던 관계 추출에 한해 원래 진술과 청크 근거를 보존하고 해당 청크의 불확실한 Entity/Fact를 게시하지 않는다. 영향을 받은 청크와 진술 수를 기록하고 정규 주제 분류와 원문 근거 검증은 계속 요구한다. 일반 실행은 기본적으로 기존 실패 처리를 적용한다. 완화 동작을 운영에 쓰려면 FastAPI 워커에 `SEC_MODEL2_PRESERVE_UNRESOLVED_STATEMENTS=1`을 명시하고 재시작한 뒤 관리 화면의 모델링 2로 실행한다. 벤치마크 원장이나 별도 벤치마크 자격 증명은 필요하지 않다. 활성 세대와 상태 API는 `extractionPolicyHash`, `lexicalPolicyHash`, `unresolvedFactPolicy`, `unresolvedFactChunks`, `unresolvedFactStatements`를 공개하고 기존 결과 건수 집계는 유지한다. 누락된 관계 때문에 Fact·Entity 탐색과 교차 기업 연결 재현율이 낮아질 수 있으므로 완화 세대를 엄격 세대와 비교할 때 이 필드를 함께 확인한다. 별도 Neo4j에서 Bruno `43-sec-model2-generation-quality`의 인증된 상태 응답과 세대 메타데이터 게시를 확인했다. 벤치마크에서도 엄격 옵션을 선택할 수 있다. Toolkit 추출 복구와 결과 적용은 청크 순서를 유지한다. 직접 API 요청은 `text-embedding-3-small` 임베딩에 한하며, 공유 원장에 재시도·미확정 시도와 비용 상한을 기록한다. 측정 및 실행 방법은 [벤치마크 안내](../../../assets/sec-modeling/README.md#five-filing-modeling-resource-benchmark)에 있다.
+모델링 2 벤치마크는 한 Item의 청크 분류를 기본 1개, 명시적으로 최대 4개까지 동시에 실행한다. 벤치마크 실행기는 검증된 대안으로 원래 청크의 추출 진술을 정확히 한 번 보존할 수 없었던 관계 추출에 한해 원래 진술과 청크 근거를 보존하고 해당 청크의 불확실한 Entity/Fact를 게시하지 않는다. 영향을 받은 청크와 진술 수를 기록하고 정규 주제 분류와 원문 근거 검증은 계속 요구한다. 일반 실행은 기본적으로 기존 실패 처리를 적용한다. 완화 동작을 운영에 쓰려면 FastAPI 워커에 `SEC_MODEL2_PRESERVE_UNRESOLVED_STATEMENTS=1`을 명시하고 재시작한 뒤 관리 화면의 모델링 2로 실행한다. 벤치마크 원장이나 별도 벤치마크 자격 증명은 필요하지 않다. 활성 세대와 상태 API는 `extractionPolicyHash`, `lexicalPolicyHash`, `unresolvedFactPolicy`, `unresolvedFactChunks`, `unresolvedFactStatements`를 공개하고 기존 결과 건수 집계는 유지한다. 누락된 관계 때문에 Fact·Entity 탐색과 교차 기업 연결 재현율이 낮아질 수 있으므로 완화 세대를 엄격 세대와 비교할 때 이 필드를 함께 확인한다. 별도 Neo4j에서 Bruno `43-sec-model2-generation-quality`의 인증된 상태 응답과 세대 메타데이터 게시를 확인했다. 벤치마크에서도 엄격 옵션을 선택할 수 있다. Toolkit 추출 복구와 결과 적용은 청크 순서를 유지한다. 공유 원장은 로컬 임베딩과 OAuth의 호출·응답·토큰을 기록한다. 현재 로컬 임베딩의 직접 API 비용은 0이며 기존 유료 임베딩의 과거 기록을 보존한다. 측정 및 실행 방법은 [벤치마크 안내](../../../assets/sec-modeling/README.md#five-filing-modeling-resource-benchmark)에 있다.
 
 격리 비교에서 AMD·QCOM·MU·LRCX·SNPS 다섯 공시 모두 모델링 1·2·3을 게시했다. 모델링 2는 `sec-chunker/7`, OAuth 주제 분류 4개 워커와 검증된 캐시를 사용한 warm 실행이다. 성공한 게시 시간의 최소·평균·최대는 모델링 1에서 0.955·1.395·2.257초, 모델링 2에서 18.726·159.281·279.882초, 모델링 3에서 138.462·187.467·332.830초였다. 모델링 2의 실패 시도 시간 합계 5,465.828초는 병행 시도를 포함한 시도별 합이며 성공 시간과 구분한다. MU·SNPS 성공 세대에는 완화 정책을 켰지만 실제로 관계를 생략한 청크·진술은 0건이었다. MU Item 8의 제어된 검증에서는 복구 실패를 재현해 원래 진술의 청크 근거를 유지하고 미검증 관계를 제외했다. [공시별 자원·단계·재시도 결과](../../../assets/sec-modeling/industry-pilot-full-resource.json).
 

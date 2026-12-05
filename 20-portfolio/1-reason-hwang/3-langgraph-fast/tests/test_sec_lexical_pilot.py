@@ -186,7 +186,7 @@ def test_donor_snapshot_replaces_exact_filing_only(monkeypatch):
     old = {"data": json.dumps({"filingId": "replace", "vectorId": "old"})}
     untouched = {"data": json.dumps({"filingId": "keep", "vectorId": "shared"})}
     incoming = {"data": json.dumps({"filingId": "replace", "vectorId": "donor"})}
-    monkeypatch.setattr(lexical_pilot, "_snapshot_rows", lambda store, generation, filing, with_text: [incoming])
+    monkeypatch.setattr(lexical_pilot, "_snapshot_rows", lambda store, generation, filing: [incoming])
     base = {
         "filingIds": ["keep", "replace"],
         "byFiling": {"keep": {"chunks": 1, "structuredSelected": 1}, "replace": {"chunks": 1}},
