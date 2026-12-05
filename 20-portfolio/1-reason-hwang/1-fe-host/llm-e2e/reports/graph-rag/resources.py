@@ -39,26 +39,27 @@ def render_substages(data):
         "embeddingAndIndex": "임베딩 및 색인", "validationAndPublication": "검증 및 게시",
     }
     rows = []
-    for phase, label in labels.items():
-        samples = []
-        for run in data["runs"]:
-            measure = run.get("model2Substages", {}).get(phase, {})
-            if run["status"] != "published" or measure.get("elapsedSeconds") is None:
-                continue
-            provider = measure.get("provider", {})
-            oauth = direct = 0
-            if phase == "embeddingAndIndex":
-                direct = provider.get("embeddingTokensWithReservations", 0) * .02 / 1e6
-            elif provider:
-                oauth = oauth_price(provider)
-            samples.append([measure["elapsedSeconds"], oauth, direct])
-        values = []
-        for col, precision in enumerate((2, 5, 6)):
-            observed = [x[col] for x in samples if x[col] is not None]
-            values.append(triplet(observed, precision) if observed else "미계측")
-        rows.append([label, len(samples), *values])
-    completed = table("모델링 2 세부 단계 · 게시 완료한 계측 실행의 최소 / 최대 / 평균",
-                 ["단계","표본 수","시간(초)","OAuth 환산($)","임베딩($)"], rows)
+    for status, state in (("published", "게시"), ("failed", "실패까지")):
+        for phase, label in labels.items():
+            samples = []
+            for run in data["runs"]:
+                measure = run.get("model2Substages", {}).get(phase, {})
+                if run["status"] != status or measure.get("elapsedSeconds") is None:
+                    continue
+                provider = measure.get("provider", {})
+                oauth = direct = 0
+                if phase == "embeddingAndIndex":
+                    direct = provider.get("embeddingTokensWithReservations", 0) * .02 / 1e6
+                elif provider:
+                    oauth = oauth_price(provider)
+                samples.append([measure["elapsedSeconds"], oauth, direct])
+            values = []
+            for col, precision in enumerate((2, 5, 6)):
+                observed = [x[col] for x in samples if x[col] is not None]
+                values.append(triplet(observed, precision) if observed else "미계측")
+            rows.append([state, label, len(samples), *values])
+    completed = table("모델링 2 세부 단계 · 계측 실행별 최소 / 최대 / 평균",
+                      ["실행 결과","단계","표본 수","시간(초)","OAuth 환산($)","임베딩($)"], rows)
     partial = []
     for run in data.get("inFlightModeling2Milestones", []):
         for phase, record in run["measuredSubstagesSoFar"].items():
