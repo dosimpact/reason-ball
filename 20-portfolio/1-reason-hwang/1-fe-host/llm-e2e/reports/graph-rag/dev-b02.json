@@ -1,0 +1,11 @@
+{
+  "runId": "graph-dev-b02",
+  "mode": "B",
+  "generation": "sec-industry-v1",
+  "cases": [{
+    "id": "pilot-starter",
+    "outcome": "PARTIAL",
+    "finding": "모델에 전달하는 도구 결과의 크기를 줄이자 Micron의 HBM 수율 위험과 장비사의 고객 집중도를 비교하고 표를 생성했다. 특정 장비사와 HBM 업체 간 직접 거래는 확인할 수 없다고 설명했다. SEC 공시 전체 링크는 표시됐지만 개별 Item의 발췌 링크가 화면에서 열리지 않았다.",
+    "criteria": {"근거 있는 비교": "부분 충족", "거래 유보": "PASS", "캔버스 블록": "7개", "개별 원문 열기": "FAIL"}
+  }]
+}
