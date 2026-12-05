@@ -476,3 +476,25 @@ def test_navigation_footer_needs_an_exact_issuer_and_navigation_anchor():
     assert not navigation_only(["Other Organization 2026 10-K 78", "Table of Contents"], "LAM RESEARCH CORP")
     assert not navigation_only(["78"])
     assert not navigation_only(["Lam Research Corporation 2026 10-K 78"], "LAM RESEARCH CORP")
+
+
+def test_context_dependent_negative_keeps_item_in_extraction_cache_identity(tmp_path, monkeypatch):
+    from graphrag_toolkit.lexical_graph.utils.llm_cache import LLMCache
+    from llama_index.core import PromptTemplate
+    from llama_index.core.llms import MockLLM
+
+    from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
+    from domains.sec_modeling.model2_policy import (
+        PROPOSITIONS_PROMPT,
+        extraction_policy_hash,
+    )
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(LLMCache, "predict", lambda self, prompt, **args: args["exclude_cache_keys"])
+    cache = LegacyValidatedPromptCache(llm=MockLLM(), enable_cache=True)
+    prompt = PromptTemplate(f"Policy: {extraction_policy_hash()}\n{PROPOSITIONS_PROMPT}")
+
+    assert cache.predict(prompt, text="None. 42", source_info="Unresolved Staff Comments",
+                         exclude_cache_keys=["source_info"]) == []
+    assert cache.predict(prompt, text="Revenue fell due to timing.", source_info="Business",
+                         exclude_cache_keys=["source_info"]) == ["source_info"]
