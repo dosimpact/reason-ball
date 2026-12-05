@@ -1,0 +1,36 @@
+meta {
+  name: collector-overview
+  type: http
+  seq: 0
+}
+
+get {
+  url: {{baseUrl}}/overview
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Collector totals count only supported forms for ticker-holding issuers", function() {
+    const body = res.getBody();
+    expect(body.collectorFilings).to.deep.equal({
+      total: 14,
+      content: 11,
+      formTypes: ["10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"]
+    });
+  });
+
+  test("All-company totals and form breakdown retain their original scope", function() {
+    const body = res.getBody();
+    expect(body.companies).to.equal(15);
+    expect(body.tickerCompanies).to.equal(10);
+    expect(body.totalFilings).to.equal(26);
+    expect(body.contentFilings).to.equal(21);
+    expect(body.forms).to.deep.include({formType: "20-F", total: 1, content: 1});
+    expect(body.forms).to.deep.include({formType: "8-K/A", total: 2, content: 1});
+  });
+}

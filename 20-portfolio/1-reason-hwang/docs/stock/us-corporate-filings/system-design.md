@@ -228,7 +228,7 @@ iXBRL viewer는 수집된 PostgreSQL 원문을 읽고 다운로드 상태와 해
 
 ### SEC 수집 현황 집계
 
-GET /overview는 전체 companies·filings 행과 form_type별 원문 보유 건수를 반환한다. 원문 보유는 document_content가 null 또는 빈 문자열이 아닌 경우이며 응답에 원문은 포함하지 않는다. GET /filings의 hasContent는 동일 기준이다.
+`GET /api/sec/overview`의 `collectorFilings`는 전체 백필의 `SEC_CORE_REPORT_FORMS`를 `formTypes`로 반환한다. `total`은 현재 티커가 있는 기업의 CIK와 이 양식에 해당하는 전체 기간의 공시 메타데이터 수, `content`는 그중 원문이 저장된 수다. 기존 `totalFilings`, `contentFilings`, `forms`는 DB 전체 범위의 통계다. 원문 보유는 `document_content`가 NULL 또는 빈 문자열이 아닌 경우이며 `GET /filings`의 `hasContent`와 같은 기준을 사용한다.
 
 ## SEC-COMPANY-COUNTS-001: 기업 목록 공시 집계
 

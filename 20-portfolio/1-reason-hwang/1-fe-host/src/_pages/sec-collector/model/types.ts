@@ -12,6 +12,14 @@ export type CollectionInput = { ciks?: string[]; tickers?: string[]; years?: num
 export type CollectionEvent = { type: "started" | "progress" | "completed" | "error"; data: Record<string, unknown> };
 export type CollectionOutcome = { status: "completed" | "partial" | "error" | "disconnected"; result?: Record<string, unknown>; message?: string };
 export type CompanySyncResult = { job: string; correlationId: string; requestedAt: string; syncedCount: number };
-export type Overview = { companies: number; tickerCompanies: number; totalFilings: number; contentFilings: number; forms: { formType: string; total: number; content: number }[]; retrievedAt: string };
+export type Overview = {
+  companies: number;
+  tickerCompanies: number;
+  totalFilings: number;
+  contentFilings: number;
+  collectorFilings: { total: number; content: number; formTypes: string[] };
+  forms: { formType: string; total: number; content: number }[];
+  retrievedAt: string;
+};
 export type RequestTrace = { method: string; url: string; status: number; durationMs: number };
 export type TraceListener = (trace: RequestTrace) => void;

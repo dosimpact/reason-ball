@@ -69,7 +69,30 @@ export class UsCorporateFilingsController {
 
   @Get('overview')
   @ApiOperation({ summary: '전체 기업 및 공시 원문 집계' })
-  @ApiOkResponse({ schema: { type: 'object', required: ['companies', 'tickerCompanies', 'totalFilings', 'contentFilings', 'forms', 'retrievedAt'], properties: { companies: { type: 'integer' }, tickerCompanies: { type: 'integer' }, totalFilings: { type: 'integer' }, contentFilings: { type: 'integer' }, forms: { type: 'array', items: { type: 'object', properties: { formType: { type: 'string' }, total: { type: 'integer' }, content: { type: 'integer' } } } }, retrievedAt: { type: 'string', format: 'date-time' } } } })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['companies', 'tickerCompanies', 'totalFilings', 'contentFilings', 'collectorFilings', 'forms', 'retrievedAt'],
+      properties: {
+        companies: { type: 'integer' },
+        tickerCompanies: { type: 'integer' },
+        totalFilings: { type: 'integer' },
+        contentFilings: { type: 'integer' },
+        collectorFilings: {
+          type: 'object',
+          description: '티커 보유 기업의 수집 대상 양식에 대한 메타데이터 및 저장 원문 집계',
+          required: ['total', 'content', 'formTypes'],
+          properties: {
+            total: { type: 'integer' },
+            content: { type: 'integer' },
+            formTypes: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        forms: { type: 'array', items: { type: 'object', properties: { formType: { type: 'string' }, total: { type: 'integer' }, content: { type: 'integer' } } } },
+        retrievedAt: { type: 'string', format: 'date-time' },
+      },
+    },
+  })
   getOverview() { return this.filings.getOverview(); }
 
   @Get('filings')

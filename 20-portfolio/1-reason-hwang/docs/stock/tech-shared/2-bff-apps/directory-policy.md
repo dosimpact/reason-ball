@@ -75,7 +75,7 @@ src/
 | --- | --- | --- | --- |
 | 회사 동기화 | `POST /company-sync-jobs` | CompanyService | SEC 회사 정보를 DB에 동기화 |
 | 회사 조회 | `GET /companies?page=1&pageSize=...` | CompanyService | 검색·페이지네이션, 최대 100000, limit 호환 |
-| 전체 기업·공시 원문 집계 | `GET /overview` | FilingService | 전체·티커 기업 수와 양식별 공시·원문 집계 |
+| 전체 기업·공시 원문 집계 | `GET /overview` | FilingService | 전체·티커 기업 수, 양식별 전체 공시·원문 집계, 티커 보유 기업의 백필 대상·원문 보유 건수 |
 | 기업 공시 조회 | `GET /filings?cik=...&page=1&pageSize=...` | FilingService | 기업별 공시 목록; 선택적으로 원문 포함 |
 | 단일 원문 조회 | `GET /filings/:cik/:accessionNo/content` | FilingService | 저장 원문 직접 반환 |
 | 단일 공시 수집 | `POST /filings/:cik/:accessionNo/download-jobs` | FilingBackfillService | 접수번호로 지정한 공시 하나 다운로드 또는 실패 재시도, SSE |
