@@ -107,7 +107,10 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     GraphRAGConfig.build_batch_size = 16
     GraphRAGConfig.build_batch_write_size = 128
     from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
-    from domains.sec_modeling.model2_topics import DecisionsTopicReclassifier
+    from domains.sec_modeling.model2_topics import (
+        DecisionsTopicReclassifier,
+        benchmark_topic_workers,
+    )
 
     extraction = ExtractionConfig(
         extraction_llm=LegacyValidatedPromptCache(
@@ -150,7 +153,9 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     evidence_dir = Path(".tmp/sec-modeling") / generation / "topic-decisions"
     index.extraction_components.append(
         DecisionsTopicReclassifier(
-            evidence_dir=str(evidence_dir), tenant_id_value=tenant.value
+            evidence_dir=str(evidence_dir),
+            tenant_id_value=tenant.value,
+            classification_workers=benchmark_topic_workers(),
         )
     )
     counts = {}

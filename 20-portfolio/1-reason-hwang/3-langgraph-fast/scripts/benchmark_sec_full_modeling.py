@@ -119,6 +119,11 @@ async def model(stage, source, result):
         "sourceChecksum": source_hash,
         "ticker": filing["ticker"],
         **({"classificationProfile": SCORING_VERSION} if stage in (2, 3) else {}),
+        **(
+            {"topicWorkers": int(os.environ.get("SEC_BENCHMARK_TOPIC_WORKERS", "1"))}
+            if stage == 2
+            else {}
+        ),
         "counts": terminal.get("counts", {}),
         "itemPipelineSeconds": item_seconds,
         "workerCacheBytesWritten": worker_cache_bytes(result.parent) - cache_before,
@@ -354,6 +359,7 @@ def audit(args):
             "SEC_BENCHMARK_USAGE_DIR": str(args.usage),
             "SEC_CLASSIFICATION_PROVIDER": "oauth-responses",
             "SEC_CLASSIFICATION_MODEL": "gpt-6-luna",
+            "SEC_BENCHMARK_TOPIC_WORKERS": str(args.topic_workers),
         }
     )
     from domains.sec_modeling.benchmark_usage import benchmark_preflight
@@ -410,6 +416,7 @@ def main():
         "--stage", nargs="+", choices=(1, 2, 3), type=int, default=[1, 3, 2]
     )
     parser.add_argument("--attempts", choices=(1, 2), type=int, default=1)
+    parser.add_argument("--topic-workers", choices=(1, 2, 3, 4), type=int, default=1)
     args = parser.parse_args()
     audit(args)
 

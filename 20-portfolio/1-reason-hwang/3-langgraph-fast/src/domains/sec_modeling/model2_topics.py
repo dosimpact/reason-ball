@@ -5,13 +5,18 @@ import hashlib
 import itertools
 import json
 import math
+import os
+import tempfile
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
 from llama_index.core.schema import TransformComponent
+from pydantic import Field
 
+from domains.sec_modeling.benchmark_usage import usage_enabled
 from domains.sec_modeling.classification import (
     OAUTH_PROVIDER,
     classification_provider,
@@ -32,6 +37,22 @@ from domains.sec_modeling.model2_policy import (
     extraction_policy_hash,
     runtime_policy_hash,
 )
+
+
+def benchmark_topic_workers():
+    setting = os.getenv("SEC_BENCHMARK_TOPIC_WORKERS", "1") if usage_enabled() else "1"
+    if setting not in {"1", "2", "3", "4"}:
+        raise ValueError("SEC_BENCHMARK_TOPIC_WORKERS must be between 1 and 4")
+    return int(setting)
+
+
+def score_chunks(chunks, workers):
+    if workers == 1:
+        for propositions, context in chunks:
+            yield classify_propositions(propositions, context)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        yield from pool.map(lambda inputs: classify_propositions(*inputs), chunks)
 
 
 def topic_model():
@@ -314,7 +335,15 @@ def classify_propositions(propositions, context=None):
             for i, row in enumerate(distributions)
         ],
     }
-    cache_path.write_text(json.dumps(cached))
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=cache_path.parent, suffix=".tmp", delete=False
+    ) as output:
+        temporary = Path(output.name)
+    try:
+        temporary.write_text(json.dumps(cached))
+        temporary.replace(cache_path)
+    finally:
+        temporary.unlink(missing_ok=True)
     return distributions
 
 
@@ -367,6 +396,7 @@ class DecisionsTopicReclassifier(TransformComponent):
 
     evidence_dir: str = ""
     tenant_id_value: str = ""
+    classification_workers: int = Field(default=1, ge=1, le=4)
 
     def __call__(self, nodes, **kwargs):
         from graphrag_toolkit.lexical_graph import TenantId
@@ -377,26 +407,53 @@ class DecisionsTopicReclassifier(TransformComponent):
         )
 
         id_generator = IdGenerator(tenant_id=TenantId(self.tenant_id_value or None))
-        for node in nodes:
-            final_chunk_id = (
-                id_generator.rewrite_id_for_tenant(node.node_id)
-                if self.tenant_id_value
-                else node.node_id
+
+        def prepared():
+            for node in nodes:
+                final_chunk_id = (
+                    id_generator.rewrite_id_for_tenant(node.node_id)
+                    if self.tenant_id_value
+                    else node.node_id
+                )
+                propositions = node.metadata.get(PROPOSITIONS_KEY, [])
+                collection = node.metadata.get(TOPICS_KEY, {})
+                try:
+                    collection = validated_collection(collection, propositions)
+                except ValueError:
+                    collection = retry_topic_extraction(propositions)
+                context = {
+                    "chunk": node.text,
+                    "source": {
+                        key: node.metadata.get(key)
+                        for key in ("itemId", "filingId", "itemCode", "contentHash")
+                    },
+                }
+                yield node, final_chunk_id, propositions, collection, context
+
+        if self.classification_workers == 1:
+            scored = (
+                (entry, classify_propositions(entry[2], entry[4]))
+                for entry in prepared()
             )
-            propositions = node.metadata.get(PROPOSITIONS_KEY, [])
-            collection = node.metadata.get(TOPICS_KEY, {})
-            try:
-                collection = validated_collection(collection, propositions)
-            except ValueError:
-                collection = retry_topic_extraction(propositions)
-            context = {
-                "chunk": node.text,
-                "source": {
-                    key: node.metadata.get(key)
-                    for key in ("itemId", "filingId", "itemCode", "contentHash")
-                },
-            }
-            distributions = classify_propositions(propositions, context)
+        else:
+            entries = list(prepared())
+            scored = zip(
+                entries,
+                score_chunks(
+                    (
+                        (propositions, context)
+                        for _, _, propositions, _, context in entries
+                    ),
+                    self.classification_workers,
+                ),
+            )
+        for (
+            node,
+            final_chunk_id,
+            propositions,
+            collection,
+            _,
+        ), distributions in scored:
             node.metadata[TOPICS_KEY] = regroup_topics(
                 collection, propositions, distributions
             )

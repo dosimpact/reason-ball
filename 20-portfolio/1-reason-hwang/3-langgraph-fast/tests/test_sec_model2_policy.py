@@ -369,3 +369,38 @@ def test_evidence_key_matches_real_toolkit_extraction_and_build_rewrite(
         path = tmp_path / (hashlib.sha256(node.node_id.encode()).hexdigest() + ".json")
         assert json.loads(path.read_text())["chunkId"] == node.node_id
     assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_topic_workers_keep_order_and_match_serial(monkeypatch):
+    from threading import Barrier
+
+    from domains.sec_modeling import model2_topics
+
+    chunks = [([f"Statement {index}"], {"index": index}) for index in range(4)]
+
+    def serial(propositions, context):
+        return [distribution(context["index"])]
+
+    monkeypatch.setattr(model2_topics, "classify_propositions", serial)
+    expected = list(model2_topics.score_chunks(chunks, 1))
+    barrier = Barrier(4, timeout=2)
+
+    def concurrent(propositions, context):
+        barrier.wait()
+        return serial(propositions, context)
+
+    monkeypatch.setattr(model2_topics, "classify_propositions", concurrent)
+    assert list(model2_topics.score_chunks(chunks, 4)) == expected
+
+
+def test_topic_worker_setting_is_limited_to_metered_benchmarks(monkeypatch):
+    from domains.sec_modeling import model2_topics
+
+    monkeypatch.delenv("SEC_BENCHMARK_USAGE_DIR", raising=False)
+    monkeypatch.setenv("SEC_BENCHMARK_TOPIC_WORKERS", "4")
+    assert model2_topics.benchmark_topic_workers() == 1
+    monkeypatch.setenv("SEC_BENCHMARK_USAGE_DIR", "/owned/scratch")
+    assert model2_topics.benchmark_topic_workers() == 4
+    monkeypatch.setenv("SEC_BENCHMARK_TOPIC_WORKERS", "5")
+    with pytest.raises(ValueError, match="between 1 and 4"):
+        model2_topics.benchmark_topic_workers()

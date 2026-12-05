@@ -52,7 +52,9 @@ uv run python scripts/benchmark_sec_full_modeling.py \
 
 The runner defaults to Modeling 1, then 3, then 2. Use `--stage 1 2` when
 measuring Modeling 2 in its own instance, and specify `--attempts 2` when
-measuring a bounded warm retry after a failure. `--taxonomy-cache` seeds only
+measuring a bounded warm retry after a failure. `--topic-workers 4` opts into
+parallel OAuth topic scoring across independent chunks inside an Item. The
+runner records the worker count, and the default is one worker. `--taxonomy-cache` seeds only
 the disposable Arelle taxonomy cache and is optional. The runner writes an
 atomic report after every filing, stores worker logs and caches beside the
 report, and leaves the owned container available for inspection. Remove the
