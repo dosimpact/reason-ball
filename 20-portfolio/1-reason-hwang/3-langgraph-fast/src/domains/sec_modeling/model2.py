@@ -31,11 +31,19 @@ from domains.sec_modeling.model2_policy import (
 
 
 def is_reserved_item(chunks):
-    return len(chunks) == 1 and bool(
-        re.fullmatch(
-            r"Item\s+[0-9]+[A-Z]?\s*[.:]?\s*(?:\(\s*Reserved\s*\)|\[\s*Reserved\s*\])\.?",
-            chunks[0],
-            re.IGNORECASE,
+    lines = [line.strip() for chunk in chunks for line in chunk.splitlines() if line.strip()]
+    if len(lines) not in (1, 3):
+        return False
+    heading = re.fullmatch(
+        r"Item\s+[0-9]+[A-Z]?\s*[.:]?\s*(?:\(\s*Reserved\s*\)|\[\s*Reserved\s*\])\.?",
+        lines[0],
+        re.IGNORECASE,
+    )
+    return bool(heading) and (
+        len(lines) == 1
+        or (
+            bool(re.fullmatch(r"[0-9]{1,4}", lines[1]))
+            and lines[2].casefold() == "table of contents"
         )
     )
 

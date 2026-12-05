@@ -412,6 +412,10 @@ def test_model2_omits_only_a_heading_only_reserved_item():
 
     assert is_reserved_item(chunk_html("<h2>Item 6. (Reserved)</h2>"))
     assert is_reserved_item(chunk_html("<h2>Item 6: [Reserved]</h2>"))
+    assert is_reserved_item(["ITEM 6. [RESERVED]\n46\nTable of Contents"])
+    assert is_reserved_item(["\t\t\nItem\xa06.\xa0[Reserved]", "33\nTable of Contents"])
+    assert not is_reserved_item(["ITEM 6. [RESERVED]\n46\nActual disclosure"])
+    assert not is_reserved_item(["ITEM 6. [RESERVED]\n46"])
     assert not is_reserved_item(chunk_html("<h2>Item 6. (Reserved)</h2><p>Revenue rose.</p>"))
     assert not is_reserved_item(chunk_html("<p>Reserves changed during the year.</p>"))
     assert not is_reserved_item([])

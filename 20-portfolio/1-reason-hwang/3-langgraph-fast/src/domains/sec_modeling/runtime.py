@@ -30,6 +30,7 @@ def benchmark_failure_location(error):
 
 async def execute(stage, request, queue):
     from domains.sec_modeling.benchmark_usage import benchmark_preflight, usage_enabled
+    from domains.sec_modeling.chunking import MODEL2_CHUNKER_VERSION
 
     store = GraphStore()
     generation = hashlib.sha256(
@@ -105,7 +106,7 @@ async def execute(stage, request, queue):
                         if stage == 2
                         else {}
                     ),
-                    "chunkerVersion": "sec-chunker/4" if stage == 2 else "sec-chunker/2",
+                    "chunkerVersion": MODEL2_CHUNKER_VERSION if stage == 2 else "sec-chunker/2",
                     "model": request.extractionModel,
                     "embedding": "text-embedding-3-small/1536",
                 },

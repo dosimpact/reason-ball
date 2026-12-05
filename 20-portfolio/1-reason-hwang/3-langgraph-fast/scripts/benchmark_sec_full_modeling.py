@@ -67,6 +67,7 @@ async def model(stage, source, result):
     os.environ["XDG_CONFIG_HOME"] = str(result.parent / "xdg")
     cache_before = worker_cache_bytes(result.parent)
     from domains.sec_modeling import runtime
+    from domains.sec_modeling.chunking import MODEL2_CHUNKER_VERSION
     from domains.sec_modeling.classification import SCORING_VERSION
     from domains.sec_modeling.contracts import ModelingRequest
     from domains.sec_modeling.store import GraphStore
@@ -140,7 +141,7 @@ async def model(stage, source, result):
         **(
             {
                 "topicWorkers": int(os.environ.get("SEC_BENCHMARK_TOPIC_WORKERS", "1")),
-                "chunkerVersion": "sec-chunker/4",
+                "chunkerVersion": MODEL2_CHUNKER_VERSION,
             }
             if stage == 2
             else {}

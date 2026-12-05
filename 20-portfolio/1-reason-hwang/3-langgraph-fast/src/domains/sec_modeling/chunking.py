@@ -46,7 +46,7 @@ def _is_page_footer(block):
         re.search(
             r"(?:^|;)\s*text-align\s*:\s*center\s*(?:;|$)",
             tag.get("style", ""),
-            re.I,
+            re.IGNORECASE,
         )
         for tag in wrappers
     )
@@ -147,6 +147,9 @@ def _table(table, preceding, maximum, encoding):
         current += "\n" + row
     if current.strip():
         yield current
+
+
+MODEL2_CHUNKER_VERSION = "sec-chunker/5"
 
 
 def chunk_html(html, maximum=800):
