@@ -1352,6 +1352,21 @@
         "oauthEquivalentUsd": 0.0663462,
         "openedCitations": 1,
         "completedAnswer": true
+      },
+      {
+        "id": "industry-30",
+        "browserSeconds": 59.76,
+        "searchSeconds": 0.571803092956543,
+        "searchCalls": 2,
+        "modelCalls": 6,
+        "inputTokens": 62224,
+        "outputTokens": 2537,
+        "cachedInputTokens": 28416,
+        "embeddingTokens": 15,
+        "embeddingUsd": 3e-07,
+        "oauthEquivalentUsd": 0.0479138,
+        "openedCitations": 2,
+        "completedAnswer": true
       }
     ]
   },
@@ -2220,6 +2235,51 @@
         "embeddingUsd": 4.6000000000000004e-07,
         "oauthEquivalentUsd": 0.049595,
         "openedCitations": 2,
+        "completedAnswer": true
+      },
+      {
+        "id": "industry-28",
+        "browserSeconds": 47.372,
+        "searchSeconds": 1.163295030593872,
+        "searchCalls": 4,
+        "modelCalls": 6,
+        "inputTokens": 80923,
+        "outputTokens": 1810,
+        "cachedInputTokens": 9984,
+        "embeddingTokens": 29,
+        "embeddingUsd": 5.8e-07,
+        "oauthEquivalentUsd": 0.0804882,
+        "openedCitations": 2,
+        "completedAnswer": true
+      },
+      {
+        "id": "industry-29",
+        "browserSeconds": 47.254,
+        "searchSeconds": 1.3906970024108887,
+        "searchCalls": 4,
+        "modelCalls": 6,
+        "inputTokens": 79815,
+        "outputTokens": 1865,
+        "cachedInputTokens": 22912,
+        "embeddingTokens": 43,
+        "embeddingUsd": 8.6e-07,
+        "oauthEquivalentUsd": 0.0673736,
+        "openedCitations": 2,
+        "completedAnswer": true
+      },
+      {
+        "id": "industry-30",
+        "browserSeconds": 54.488,
+        "searchSeconds": 0.5781328678131104,
+        "searchCalls": 2,
+        "modelCalls": 6,
+        "inputTokens": 63250,
+        "outputTokens": 2108,
+        "cachedInputTokens": 28416,
+        "embeddingTokens": 15,
+        "embeddingUsd": 3e-07,
+        "oauthEquivalentUsd": 0.046794800000000004,
+        "openedCitations": 1,
         "completedAnswer": true
       }
     ]
