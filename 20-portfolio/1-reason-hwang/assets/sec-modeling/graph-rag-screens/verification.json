@@ -1,0 +1,54 @@
+{
+  "browser": "Chromium",
+  "navigation": "#sec-lexical-rag",
+  "cases": [
+    {
+      "run": "graph-a-v1-full",
+      "id": "industry-18",
+      "images": [
+        {
+          "source": "../../../../assets/sec-modeling/graph-rag-screens/graph-a-v1-full/industry-18/canvas-5fda58c6b3848865f5a0.webp",
+          "width": 1160,
+          "height": 986
+        },
+        {
+          "source": "../../../../assets/sec-modeling/graph-rag-screens/graph-a-v1-full/industry-18/citation-01-cb4fb8f24bb13d42ebc1.webp",
+          "width": 1160,
+          "height": 705
+        },
+        {
+          "source": "../../../../assets/sec-modeling/graph-rag-screens/graph-a-v1-full/industry-18/citation-02-56169683a1ced42dd897.webp",
+          "width": 1160,
+          "height": 705
+        }
+      ]
+    },
+    {
+      "run": "sec-confirmation-v2-b",
+      "id": "confirmation-01",
+      "images": [
+        {
+          "source": "../../../../assets/sec-modeling/graph-rag-screens/sec-confirmation-v2-b/confirmation-01/canvas-2da27b477f2c65aef025.webp",
+          "width": 1160,
+          "height": 1219
+        },
+        {
+          "source": "../../../../assets/sec-modeling/graph-rag-screens/sec-confirmation-v2-b/confirmation-01/citation-01-a446782f4700856fb62d.webp",
+          "width": 1160,
+          "height": 705
+        },
+        {
+          "source": "../../../../assets/sec-modeling/graph-rag-screens/sec-confirmation-v2-b/confirmation-01/citation-02-7c4639e5c52ff70ca4a4.webp",
+          "width": 1160,
+          "height": 705
+        }
+      ]
+    }
+  ],
+  "failedExperimentalImageRequests": 0,
+  "previousHtmlBytes": 71156982,
+  "updatedHtmlBytes": 15351214,
+  "byteIdenticalExperimentalImages": 472,
+  "cachedAssetsReusedWithEncoderDisabled": 472,
+  "unchangedNonImageHtml": true
+}
