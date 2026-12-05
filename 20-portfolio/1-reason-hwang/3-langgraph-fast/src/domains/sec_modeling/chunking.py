@@ -152,6 +152,15 @@ def _table(table, preceding, maximum, encoding):
 MODEL2_CHUNKER_VERSION = "sec-chunker/7"
 
 
+def is_context_dependent_negative(text):
+    first_line = " ".join(text.strip().partition("\n")[0].split())
+    return bool(re.fullmatch(
+        r"(?:None|Not applicable)\.?(?: [0-9]{1,4}(?:\s*\|\s*[0-9]{4} 10-K)?)?",
+        first_line,
+        re.IGNORECASE,
+    ))
+
+
 def chunk_html(html, maximum=800):
     if maximum < 81:
         raise ValueError("Chunk limit must exceed maximum 80-token overlap")

@@ -1,12 +1,12 @@
 """Reuse legacy raw outputs while keeping application metadata outside source inputs."""
 
 import hashlib
-import re
 from pathlib import Path
 
 from graphrag_toolkit.lexical_graph.utils.llm_cache import LLMCache
 from llama_index.core import PromptTemplate
 
+from domains.sec_modeling.chunking import is_context_dependent_negative
 from domains.sec_modeling.model2_policy import (
     PROPOSITIONS_PROMPT,
     TOPICS_PROMPT,
@@ -22,17 +22,13 @@ class LegacyValidatedPromptCache(LLMCache):
         for semantic_prompt in (PROPOSITIONS_PROMPT, TOPICS_PROMPT):
             if prompt.template != marker + "\n" + semantic_prompt:
                 continue
-            if semantic_prompt == PROPOSITIONS_PROMPT:
-                text = prompt_args.get("text", "").strip().partition("\n")[0]
-                if re.fullmatch(
-                    r"(?:None|Not applicable)\.?(?: [0-9]{1,4}(?:\s*\|\s*[0-9]{4} 10-K)?)?",
-                    text,
-                    re.IGNORECASE,
-                ):
-                    prompt_args["exclude_cache_keys"] = [
-                        key for key in prompt_args.get("exclude_cache_keys", [])
-                        if key != "source_info"
-                    ]
+            if semantic_prompt == PROPOSITIONS_PROMPT and is_context_dependent_negative(
+                prompt_args.get("text", "")
+            ):
+                prompt_args["exclude_cache_keys"] = [
+                    key for key in prompt_args.get("exclude_cache_keys", [])
+                    if key != "source_info"
+                ]
             legacy = PromptTemplate(semantic_prompt + "\n" + marker)
             args = prompt_args.copy()
             for key in prompt_args.get("exclude_cache_keys", []):

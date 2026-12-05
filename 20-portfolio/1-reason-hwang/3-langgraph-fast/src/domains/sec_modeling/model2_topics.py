@@ -18,6 +18,7 @@ from llama_index.core.schema import TransformComponent
 from pydantic import Field
 
 from domains.sec_modeling.benchmark_usage import usage_enabled
+from domains.sec_modeling.chunking import is_context_dependent_negative
 from domains.sec_modeling.classification import (
     OAUTH_PROVIDER,
     classification_provider,
@@ -455,13 +456,13 @@ class DecisionsTopicReclassifier(TransformComponent):
                         collection = validated_collection(collection, propositions)
                     except ValueError:
                         collection = retry_topic_extraction(propositions)
-                context = {
-                    "chunk": node.text,
-                    "source": {
-                        key: node.metadata.get(key)
-                        for key in ("itemId", "filingId", "itemCode", "itemTitle", "contentHash")
-                    },
+                source = {
+                    key: node.metadata.get(key)
+                    for key in ("itemId", "filingId", "itemCode", "contentHash")
                 }
+                if is_context_dependent_negative(node.text):
+                    source["itemTitle"] = node.metadata.get("itemTitle")
+                context = {"chunk": node.text, "source": source}
                 yield node, final_chunk_id, propositions, collection, context
 
         if self.classification_workers == 1:
