@@ -1,11 +1,12 @@
 """Render reviewed Graph RAG rounds with screenshots from the matching run."""
 import base64
+from collections import Counter
 import html
 import json
 import subprocess
 
 from question_metrics import render_question_metrics
-from resources import render_resources
+from resources import render_resources, table
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +35,10 @@ def render(review):
                     f'<p>{html.escape(case["finding"])}</p><ul>'])
         out.extend(f'<li>{html.escape(k)} · {html.escape(str(v))}</li>' for k,v in case["criteria"].items())
         out.append('</ul>')
+        answer = entry["chat"].partition("\n답변\n")[2].strip()
+        if answer:
+            out.append('<details><summary>수집한 답변 전문</summary><p style="white-space:pre-wrap">'
+                       + html.escape(answer) + '</p></details>')
         out.append(photo(path / "canvas.png", f'{title} — 실제 캔버스와 최종 답변'))
         opened = [item for item in json.loads((path / "citations.json").read_text()) if item["status"] == 200]
         if opened:
@@ -50,6 +55,13 @@ if __name__ == "__main__":
     before, after = text.split(start, 1)
     if end in after:
         _, after = after.split(end, 1)
-    rounds = [render(p) for p in sorted(HERE.glob("*.json"))]
+    files = sorted(HERE.glob("*.json"))
+    rows = []
+    for path in files:
+        review = json.loads(path.read_text())
+        counts = Counter(case["outcome"] for case in review["cases"])
+        rows.append([review["runId"], len(review["cases"]), *(counts[key] for key in ("PASS","PARTIAL","FAIL","BLOCKED"))])
+    counts_table = table("실행별 문항 판정", ["실행","문항","통과","부분","실패","중단"], rows)
+    rounds = [counts_table, *(render(p) for p in files)]
     RUNBOOK.write_text(before + start + "\n" + render_resources() + render_question_metrics() + "\n<h3>실제 LLM 답변과 문항별 판정</h3>\n"
                        + "\n".join(rounds) + "\n" + end + after)
