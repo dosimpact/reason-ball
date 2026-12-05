@@ -43,10 +43,9 @@
     "forms": [
       "10-K"
     ],
-    "bridge": "Qualcomm",
+    "bridge": "Broadcom",
     "criteria": [
-      "AMD의 ASSP 및 NVIDIA의 임베디드 SoC 경쟁 문단이 실제로 공유하는 업체를 출처별로 구분한다.",
-      "Broadcom과 Qualcomm이 모두 공통이면 둘 다 인정한다."
+      "AMD의 ASSP 및 NVIDIA의 임베디드 SoC 경쟁 목록에 공통으로 명시된 Broadcom을 확인한다."
     ]
   },
   {
