@@ -18,6 +18,8 @@ def collect(usage):
     for mode in "ABC":
         for run in (f"graph-{mode.lower()}-v1-full", f"sec-confirmation-v2-{mode.lower()}"):
             rounds.append(summarize(usage, RUNS / run / "cases", mode))
+    for arm in ("control", "treatment"):
+        rounds.append(summarize(usage, RUNS / f"sec-enterprise-{arm}" / "cases", "B"))
     OUTPUT.write_text(json.dumps(rounds, ensure_ascii=False, indent=2) + "\n")
     with sqlite3.connect(f"file:{usage}/usage.sqlite3?mode=ro", uri=True) as db:
         rows = db.execute("SELECT usage_json,reserved_tokens FROM provider_attempts WHERE purpose='embedding'").fetchall()

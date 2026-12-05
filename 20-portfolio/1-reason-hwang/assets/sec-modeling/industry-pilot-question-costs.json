@@ -2740,5 +2740,109 @@
         "completedAnswer": true
       }
     ]
+  },
+  {
+    "mode": "B",
+    "run": "sec-enterprise-control",
+    "unattributedModeEmbeddingTokens": 0,
+    "cases": [
+      {
+        "id": "enterprise-02",
+        "browserSeconds": 14.538,
+        "searchSeconds": 0.8796520233154297,
+        "searchCalls": 1,
+        "modelCalls": 1,
+        "inputTokens": 1441,
+        "outputTokens": 332,
+        "cachedInputTokens": 0,
+        "embeddingTokens": 111,
+        "embeddingUsd": 2.2200000000000003e-06,
+        "oauthEquivalentUsd": 0.003101,
+        "openedCitations": 10,
+        "completedAnswer": true
+      },
+      {
+        "id": "enterprise-04",
+        "browserSeconds": 11.124,
+        "searchSeconds": 0.7215378284454346,
+        "searchCalls": 1,
+        "modelCalls": 1,
+        "inputTokens": 1492,
+        "outputTokens": 308,
+        "cachedInputTokens": 0,
+        "embeddingTokens": 108,
+        "embeddingUsd": 2.16e-06,
+        "oauthEquivalentUsd": 0.003032,
+        "openedCitations": 10,
+        "completedAnswer": true
+      },
+      {
+        "id": "enterprise-14",
+        "browserSeconds": 10.821,
+        "searchSeconds": 0.7301020622253418,
+        "searchCalls": 1,
+        "modelCalls": 1,
+        "inputTokens": 1535,
+        "outputTokens": 278,
+        "cachedInputTokens": 0,
+        "embeddingTokens": 118,
+        "embeddingUsd": 2.36e-06,
+        "oauthEquivalentUsd": 0.002925,
+        "openedCitations": 10,
+        "completedAnswer": true
+      }
+    ]
+  },
+  {
+    "mode": "B",
+    "run": "sec-enterprise-treatment",
+    "unattributedModeEmbeddingTokens": 0,
+    "cases": [
+      {
+        "id": "enterprise-02",
+        "browserSeconds": 11.96,
+        "searchSeconds": 0.4476618766784668,
+        "searchCalls": 1,
+        "modelCalls": 1,
+        "inputTokens": 4242,
+        "outputTokens": 328,
+        "cachedInputTokens": 0,
+        "embeddingTokens": 0,
+        "embeddingUsd": 0.0,
+        "oauthEquivalentUsd": 0.005882,
+        "openedCitations": 10,
+        "completedAnswer": true
+      },
+      {
+        "id": "enterprise-04",
+        "browserSeconds": 12.683,
+        "searchSeconds": 0.6333739757537842,
+        "searchCalls": 1,
+        "modelCalls": 1,
+        "inputTokens": 4202,
+        "outputTokens": 380,
+        "cachedInputTokens": 0,
+        "embeddingTokens": 0,
+        "embeddingUsd": 0.0,
+        "oauthEquivalentUsd": 0.006102,
+        "openedCitations": 10,
+        "completedAnswer": true
+      },
+      {
+        "id": "enterprise-14",
+        "browserSeconds": 11.54,
+        "searchSeconds": 0.5205898284912109,
+        "searchCalls": 1,
+        "modelCalls": 1,
+        "inputTokens": 4201,
+        "outputTokens": 320,
+        "cachedInputTokens": 0,
+        "embeddingTokens": 0,
+        "embeddingUsd": 0.0,
+        "oauthEquivalentUsd": 0.005801,
+        "openedCitations": 10,
+        "completedAnswer": true
+      }
+    ]
   }
 ]

@@ -29,8 +29,15 @@ def union_seconds(spans):
 
 
 def summarize(usage_dir, folder, mode):
-    scope = f"canvas-confirmation-v2-{mode}" if folder.parent.name.startswith("sec-confirmation-v2-") else f"canvas-{mode}"
-    generation = "sec-industry-v2" if "confirmation-v2" in scope else "sec-industry-v1"
+    run = folder.parent.name
+    scope = f"canvas-{mode}"
+    generation = "sec-industry-v1"
+    if run.startswith("sec-confirmation-v2-"):
+        scope = f"canvas-confirmation-v2-{mode}"
+        generation = "sec-industry-v2"
+    elif run.startswith("sec-enterprise-"):
+        scope = "canvas-enterprise-" + run.removeprefix("sec-enterprise-")
+        generation = "sec-industry-v2"
     searches = defaultdict(list)
     calls = defaultdict(list)
     tokens = defaultdict(int)
