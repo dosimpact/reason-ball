@@ -45,12 +45,12 @@ def test_structured_scores_and_usage(benchmark_env):
                                             {
                                                 "name": "importance",
                                                 "refused": False,
-                                                "scores": [0.8],
+                                                "scores": [80],
                                             },
                                             {
                                                 "name": "category",
                                                 "refused": False,
-                                                "scores": [0.25, 0.75],
+                                                "scores": [20, 60],
                                             },
                                         ]
                                     }
@@ -78,6 +78,7 @@ def test_structured_scores_and_usage(benchmark_env):
         response = classification.request_scores(client, body)
     assert response["answers"][0]["probability"] == 0.8
     assert response["answers"][1]["choice"] == "B"
+    assert response["answers"][1]["confidence"] == 0.75
 
     with closing(sqlite3.connect(benchmark_env / "usage.sqlite3")) as db:
         scope, purpose, status, usage = db.execute(
@@ -138,3 +139,37 @@ def test_oauth_policy_isolated_and_public_extraction_rejected(
     monkeypatch.setenv("SEC_EXTRACTION_BASE_URL", "https://api.openai.com/v1")
     with pytest.raises(ValueError, match="local OAuth proxy"):
         benchmark_usage.benchmark_preflight()
+
+
+def test_malformed_ordinal_batch_splits_without_dropping_questions(monkeypatch):
+    seen = []
+    questions = [{"name": str(number), "type": "predicate"} for number in range(4)]
+
+    def structured(_, __, ___, ____, payload):
+        names = [row["name"] for row in payload["questions"]]
+        seen.append(names)
+        if len(names) == 4:
+            return {"rows": []}, {"input_tokens": 8}
+        return {
+            "rows": [{"name": name, "refused": False, "scores": [50]} for name in names]
+        }, {"input_tokens": 4}
+
+    monkeypatch.setattr(classification, "_request_structured", structured)
+    reply = classification.request_scores(
+        None, {"input": "evidence", "questions": questions}
+    )
+    assert seen == [["0", "1", "2", "3"], ["0", "1"], ["2", "3"]]
+    assert [answer["name"] for answer in reply["answers"]] == ["0", "1", "2", "3"]
+    assert all(answer["probability"] == 0.5 for answer in reply["answers"])
+
+
+def test_malformed_singleton_is_rejected_without_fabricating_a_score(monkeypatch):
+    def structured(*_):
+        return {"rows": [{"name": "one", "refused": False, "scores": [101]}]}, {}
+
+    monkeypatch.setattr(classification, "_request_structured", structured)
+    with pytest.raises(classification.MalformedScores, match="Invalid ordinal"):
+        classification.request_scores(
+            None,
+            {"input": "evidence", "questions": [{"name": "one", "type": "predicate"}]},
+        )

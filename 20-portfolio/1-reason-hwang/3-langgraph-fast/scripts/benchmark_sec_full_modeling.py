@@ -64,6 +64,7 @@ async def model(stage, source, result):
     os.environ["XDG_CONFIG_HOME"] = str(result.parent / "xdg")
     cache_before = worker_cache_bytes(result.parent)
     from domains.sec_modeling import runtime
+    from domains.sec_modeling.classification import SCORING_VERSION
     from domains.sec_modeling.contracts import ModelingRequest
     from domains.sec_modeling.store import GraphStore
 
@@ -117,6 +118,7 @@ async def model(stage, source, result):
         "workerPeakRssBytes": rss,
         "sourceChecksum": source_hash,
         "ticker": filing["ticker"],
+        **({"classificationProfile": SCORING_VERSION} if stage in (2, 3) else {}),
         "counts": terminal.get("counts", {}),
         "itemPipelineSeconds": item_seconds,
         "workerCacheBytesWritten": worker_cache_bytes(result.parent) - cache_before,
@@ -137,6 +139,7 @@ async def model(stage, source, result):
             "SEC OAuth classifier must answer each question",
             "Invalid or duplicate SEC OAuth score row",
             "Malformed SEC OAuth score distribution",
+            "Invalid ordinal SEC OAuth score",
             "Missing Chunk topic Decisions evidence",
             "Arelle could not load Inline XBRL facts",
             "XBRL context entity does not match requested CIK",
@@ -203,7 +206,8 @@ def run_stage(args, accession, stage, attempt):
     graph_peak = graph_memory(args.container)
     env = os.environ | {"SEC_BENCHMARK_SCOPE": scope}
     source = args.source / f"{accession}.json"
-    with (work / f"{accession}-M{stage}-{attempt}.log").open("w") as log:
+    log_path = work / f"{accession}-M{stage}-{attempt}.log"
+    with log_path.open("w") as log:
         child = subprocess.Popen(
             [sys.executable, __file__, "worker", str(stage), str(source), str(result)],
             cwd=work,
@@ -249,6 +253,10 @@ def run_stage(args, accession, stage, attempt):
             "workerCacheBytesWritten", worker_cache_bytes(work) - cache_before
         ),
         "providers": provider_usage(args.usage / "usage.sqlite3", scope),
+        "classificationSplitRetries": sum(
+            "SEC OAuth split retry for" in line
+            for line in log_path.read_text(errors="replace").splitlines()
+        ),
     }
 
 
