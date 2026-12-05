@@ -49,6 +49,8 @@ export const MetricScopes: Story = {
     const contentHelp = metrics.getByRole("button", { name: "수집 대상 중 원문 보유 공시 집계 기준" });
 
     await expect(await metrics.findByText("1", { exact: true })).toBeVisible();
+    await expect(metrics.getByRole("img", { name: /원문 보유율 50%/ })).toBeVisible();
+    await expect(metrics.getByText("원문 보유 50%")).toBeVisible();
     await expect(metrics.getAllByText("2", { exact: true })).toHaveLength(2);
     await expect(metrics.queryByText("5", { exact: true })).not.toBeInTheDocument();
     await expect(metrics.queryByText("4", { exact: true })).not.toBeInTheDocument();
@@ -67,6 +69,27 @@ export const MetricScopes: Story = {
 
     await userEvent.click(canvas.getByText("전체 공시 양식별 통계"));
     await expect(canvas.getByText("S-1: 메타데이터 3 / 원문 보유 3")).toBeVisible();
+  },
+};
+export const NoCollectionTargets: Story = {
+  args: {
+    services: {
+      ...fixture,
+      fetchOverview: async () => {
+        const overview = await fixture.fetchOverview();
+        return {
+          ...overview,
+          collectorFilings: { ...overview.collectorFilings, total: 0, content: 0 },
+        };
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const metrics = within(canvas.getByRole("region", { name: "수집 현황" }));
+
+    await expect(await metrics.findByText("수집 대상 없음")).toBeVisible();
+    await expect(metrics.queryByRole("img", { name: /원문 보유율/ })).not.toBeInTheDocument();
   },
 };
 export const OverviewAndDetail: Story = { play: async ({ canvasElement }) => {

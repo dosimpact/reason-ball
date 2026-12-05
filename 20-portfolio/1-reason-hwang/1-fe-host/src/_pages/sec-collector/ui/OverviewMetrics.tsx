@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
+import { formatContentRate } from "../model/formatContentRate";
 import type { Overview } from "../model/types";
 
-function MetricCard({ label, value, description }: { label: string; value?: number; description: string }) {
+function MetricCard({ label, value, description, children }: { label: string; value?: number; description: string; children?: ReactNode }) {
   const triggerId = useId();
   const descriptionId = `${triggerId}-description`;
   const [open, setOpen] = useState(false);
@@ -40,6 +41,27 @@ function MetricCard({ label, value, description }: { label: string; value?: numb
         </Tooltip>
       </div>
       <p className="mt-1 text-3xl font-semibold">{value?.toLocaleString() ?? "—"}</p>
+      {children}
+    </div>
+  );
+}
+
+function CoveragePie({ total, content }: { total: number; content: number }) {
+  if (total === 0) return <p className="mt-2 text-sm text-muted-foreground">수집 대상 없음</p>;
+  const rate = formatContentRate(total, content);
+  const missing = (total - content).toLocaleString("ko-KR");
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <div
+        role="img"
+        aria-label={`원문 보유율 ${rate}, 대상 ${total.toLocaleString("ko-KR")}건 중 보유 ${content.toLocaleString("ko-KR")}건, 미보유 ${missing}건`}
+        className="size-12 shrink-0 rounded-full ring-1 ring-inset ring-border"
+        style={{ background: `conic-gradient(var(--chart-1) ${(content / total) * 100}%, var(--muted) 0)` }}
+      />
+      <div className="text-sm tabular-nums">
+        <p className="font-medium text-chart-1">원문 보유 {rate}</p>
+        <p className="text-muted-foreground">미보유 {missing}건</p>
+      </div>
     </div>
   );
 }
@@ -70,7 +92,9 @@ export function OverviewMetrics({ overview }: { overview?: Overview }) {
           label="수집 대상 중 원문 보유 공시"
           value={overview?.collectorFilings?.content}
           description={`티커 보유 기업의 ${formScope} 중 비어 있지 않은 원문이 저장된 공시 수입니다. 제출일에 관계없이 집계합니다.`}
-        />
+        >
+          {overview?.collectorFilings && <CoveragePie {...overview.collectorFilings} />}
+        </MetricCard>
       </TooltipProvider>
     </section>
   );

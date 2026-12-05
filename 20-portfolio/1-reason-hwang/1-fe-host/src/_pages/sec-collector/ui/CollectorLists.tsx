@@ -3,18 +3,11 @@ import { Button } from "@/shared/ui/button";
 import type { useSecCollector } from "./useSecCollector";
 import { controlClass, ErrorNotice, Field, PageNav, Section } from "./collector-primitives";
 import { filingContentUrl } from "../api/secCollectorApi";
+import { formatContentRate } from "../model/formatContentRate";
 import type { Company } from "../model/types";
 
 type Controller = ReturnType<typeof useSecCollector>;
 const cell = "border-b px-3 py-2.5 text-left text-sm align-top";
-
-function formatContentRate(total: number, content: number) {
-  if (total === 0) return "—";
-  const rate = (content / total) * 100;
-  if (rate > 0 && rate < 0.1) return "<0.1%";
-  if (rate > 99.9 && rate < 100) return ">99.9%";
-  return `${rate.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`;
-}
 
 function CompanyCollectionCoverage({ counts }: { counts: Company["collectorFilings"] }) {
   if (!counts) return <span className="text-muted-foreground">집계 미제공</span>;
