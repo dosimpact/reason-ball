@@ -119,7 +119,7 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
         await captureCanvas(page, screenshot);
         await info.attach("캔버스 및 대화", { path: screenshot, contentType: "image/png" });
         if (collectCitations) {
-          const citations = main.locator('a[href*="/sec-lexical-pilot/"]');
+          const citations = main.locator('a[href*="/sec-pilot-evidence?"]');
           const urls = [...new Set(await citations.evaluateAll(links => links.map(node => (node as HTMLAnchorElement).href)))];
           const opened = [];
           for (const [index, url] of urls.entries()) {
