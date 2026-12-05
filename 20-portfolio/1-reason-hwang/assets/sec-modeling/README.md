@@ -21,3 +21,51 @@ Acceptance requires Recall@10 ≥ 90%, zero cross-filing evidence, and 100%
 successful evidence resolution. Korean and English cases share 15 information
 needs, so this small bilingual regression set is not a general RAG benchmark.
 The report records actual results; having the fixture is not evidence of PASS.
+
+## Five-filing modeling resource benchmark
+
+`industry-pilot-corpus.json` identifies the matched filing bodies. Export
+each latest 10-K to a separate `<accession>.json` in a local scratch directory.
+Each JSON contains `accessionNo`, `cik`, `ticker`, `name`, `formType`,
+`filingDate`, `reportDate`, `sourceUrl`, `sourceHtml`, and its SHA-256
+`checksum`. The benchmark verifies each checksum before execution.
+
+Start a disposable Neo4j 5.26 instance with a name beginning
+`sec-lexical-baseline-` and an automatically allocated Bolt port bound to
+`127.0.0.1`. Use an isolated database and confirm it is responsive before
+starting the runner. Set `NEO4J_PASSWORD` for that instance, the local OAuth
+proxy `SEC_EXTRACTION_BASE_URL`, its `SEC_EXTRACTION_API_KEY` if needed, and a
+direct `SEC_EMBEDDING_API_KEY` for `text-embedding-3-small`. Use the same
+absolute usage directory for every concurrently running experiment.
+
+From `3-langgraph-fast`, run:
+
+```bash
+uv run python scripts/benchmark_sec_full_modeling.py \
+  --container sec-lexical-baseline-full \
+  --source /absolute/scratch/source \
+  --usage /absolute/scratch/shared-usage \
+  --output /absolute/scratch/full-modeling.json \
+  --accession 0000002488-26-000018 0000804328-26-000128 \
+    0000723125-26-000023 0000707549-26-000037 0000883241-25-000028
+```
+
+The runner defaults to Modeling 1, then 3, then 2. Use `--stage 1 2` when
+measuring Modeling 2 in its own instance, and specify `--attempts 2` when
+measuring a bounded warm retry after a failure. `--taxonomy-cache` seeds only
+the disposable Arelle taxonomy cache and is optional. The runner writes an
+atomic report after every filing, stores worker logs and caches beside the
+report, and leaves the owned container available for inspection. Remove the
+owned container and scratch directory after collecting the report.
+
+Stage wall time runs from the normal modeling runtime entry point to its
+terminal event. Worker peak RSS is per process. Docker memory is an absolute
+sampled process-group footprint and includes the JVM heap and page cache.
+Database and transaction disk figures are observed allocated-size changes and
+can be zero inside preallocated files. Modeling 2 provider response durations
+are sums across requests, with concurrent request intervals counted
+individually. Per-Item elapsed time includes extraction, topic correction,
+embedding, graph writes, and the Toolkit's own orchestration. Compare those
+measurements separately from whole-stage time. Published-stage statistics use
+successful publications, while individual results and provider-attempt summaries
+also retain failures and retries.
