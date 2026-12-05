@@ -88,6 +88,41 @@ def render_indexes():
             + table("동일 질의·기준일별 검색 시간 중앙값과 근거 일치", ["기준일","방식","정확 검색(ms)","색인 검색(ms)","상위 10개 중 일치"], rows))
 
 
+def render_published_profile(data):
+    stages = defaultdict(list)
+    decision = defaultdict(list)
+    for run in data["runs"]:
+        if run["status"] != "published":
+            continue
+        if run["stage"] == 1:
+            if run["schedule"] != "initial graph":
+                continue
+        elif run.get("classificationProfile") != "sec-oauth-ordinal/2":
+            continue
+        providers = run["providers"]
+        direct = providers.get("embedding", {}).get("embeddingTokensWithReservations", 0) * .02 / 1e6
+        oauth = sum(oauth_price(provider) for purpose, provider in providers.items() if purpose != "embedding")
+        stages[run["stage"]].append([run["durationSeconds"], oauth, direct])
+        for purpose in ("model2-topic", "model3-selection"):
+            if purpose in providers:
+                provider = providers[purpose]
+                decision[purpose].append([provider["attempts"], oauth_price(provider)])
+    rows = []
+    for stage in (1, 2, 3):
+        samples = stages[stage]
+        values = [triplet([r[col] for r in samples], p) if samples else "미계측"
+                  for col, p in enumerate((2, 5, 6))]
+        rows.append([stage, len(samples), *values])
+    detail = []
+    for purpose, values in sorted(decision.items()):
+        detail.append([purpose, len(values), triplet([v[0] for v in values], 1),
+                       triplet([v[1] for v in values], 5), "$0"])
+    return (table("현재 분류 방식으로 게시한 실행만 집계 · 공시당 최소 / 최대 / 평균",
+                  ["단계","표본 수","시간(초)","전체 OAuth 환산($)","직접 임베딩($)"], rows)
+            + table("분류·선택 호출만 집계 · 게시 실행의 최소 / 최대 / 평균",
+                    ["호출 목적","표본 수","OAuth 호출 수","OAuth 환산($)","별도 Decisions 청구"], detail))
+
+
 def render_resources():
     data = json.loads((DATA / "industry-pilot-full-resource.json").read_text())
     output = ['<h3>동일한 다섯 공시의 모델링 자원</h3>',
@@ -131,5 +166,5 @@ def render_resources():
     output.append(table("관측 공시당 최소 / 최대 / 평균", ["단계","관측 공시 중 게시"]+units, phases))
     output.append(table("공시별 시도 합계",["단계","기업","시도","게시 상태"]+units,details))
     output.append('<p>OAuth는 구독 경로의 입력·출력 토큰을 캐시 할인 없이 환산한 비교 금액이다. 별도 생성 API 사용액은 0이다. 직접 임베딩은 응답 사용량과 미확정 예약분에 백만 토큰당 $0.02를 적용한다. DB 파일 증가량에는 Neo4j의 선할당이 영향을 준다. <a href="https://developers.openai.com/api/docs/pricing/">공개 API 단가</a></p>')
-    output.extend([render_substages(data), render_indexes()])
+    output.extend([render_published_profile(data), render_substages(data), render_indexes()])
     return "\n".join(output)
