@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -27,6 +28,16 @@ from domains.sec_modeling.model2_policy import (
     extraction_policy_hash,
     runtime_policy_hash,
 )
+
+
+def is_reserved_item(chunks):
+    return len(chunks) == 1 and bool(
+        re.fullmatch(
+            r"Item\s+[0-9]+[A-Z]?\s*[.:]?\s*(?:\(\s*Reserved\s*\)|\[\s*Reserved\s*\])\.?",
+            chunks[0],
+            re.IGNORECASE,
+        )
+    )
 
 
 def build_lexical(request, generation, store, progress, cancelled):
@@ -159,11 +170,17 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         )
     )
     counts = {}
-    items = store.records(request.inputGenerationId, "Item")
-    expected_chunks = sum(len(chunk_html(item["displayHtml"])) for item in items)
+    items = []
+    for item in store.records(request.inputGenerationId, "Item"):
+        chunks = chunk_html(item["displayHtml"])
+        if not is_reserved_item(chunks):
+            items.append((item, chunks))
+    expected_chunks = sum(len(chunks) for _, chunks in items)
     validation_started = None
     try:
-        for item in items:
+        for item, chunks in items:
+            if benchmark_client:
+                progress(benchmarkItem=item["itemCode"])
             if cancelled():
                 raise InterruptedError("Execution cancelled")
             metadata = {
@@ -189,7 +206,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                         )
                     },
                 )
-                for ordinal, text in enumerate(chunk_html(item["displayHtml"]))
+                for ordinal, text in enumerate(chunks)
             ]
             started = time.monotonic()
             for ordinal, node in enumerate(nodes):

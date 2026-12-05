@@ -404,3 +404,14 @@ def test_topic_worker_setting_is_limited_to_metered_benchmarks(monkeypatch):
     monkeypatch.setenv("SEC_BENCHMARK_TOPIC_WORKERS", "5")
     with pytest.raises(ValueError, match="between 1 and 4"):
         model2_topics.benchmark_topic_workers()
+
+
+def test_model2_omits_only_a_heading_only_reserved_item():
+    from domains.sec_modeling.chunking import chunk_html
+    from domains.sec_modeling.model2 import is_reserved_item
+
+    assert is_reserved_item(chunk_html("<h2>Item 6. (Reserved)</h2>"))
+    assert is_reserved_item(chunk_html("<h2>Item 6: [Reserved]</h2>"))
+    assert not is_reserved_item(chunk_html("<h2>Item 6. (Reserved)</h2><p>Revenue rose.</p>"))
+    assert not is_reserved_item(chunk_html("<p>Reserves changed during the year.</p>"))
+    assert not is_reserved_item([])

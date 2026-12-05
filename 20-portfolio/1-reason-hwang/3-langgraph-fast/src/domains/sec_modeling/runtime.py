@@ -11,8 +11,25 @@ _cancel = {}
 _lock = threading.Lock()
 
 
+def benchmark_failure_location(error):
+    from pathlib import Path
+    from traceback import extract_tb
+
+    root = Path(__file__).resolve().parents[2]
+    for frame in reversed(extract_tb(error.__traceback__)):
+        path = Path(frame.filename).resolve()
+        if path.is_relative_to(root):
+            return {
+                "exception": type(error).__name__,
+                "file": path.relative_to(root).as_posix(),
+                "function": frame.name,
+                "line": frame.lineno,
+            }
+    return {"exception": type(error).__name__}
+
+
 async def execute(stage, request, queue):
-    from domains.sec_modeling.benchmark_usage import benchmark_preflight
+    from domains.sec_modeling.benchmark_usage import benchmark_preflight, usage_enabled
 
     store = GraphStore()
     generation = hashlib.sha256(
@@ -88,7 +105,7 @@ async def execute(stage, request, queue):
                         if stage == 2
                         else {}
                     ),
-                    "chunkerVersion": "sec-chunker/3" if stage == 2 else "sec-chunker/2",
+                    "chunkerVersion": "sec-chunker/4" if stage == 2 else "sec-chunker/2",
                     "model": request.extractionModel,
                     "embedding": "text-embedding-3-small/1536",
                 },
@@ -166,6 +183,7 @@ async def execute(stage, request, queue):
                 "runId": request.runId,
                 "code": status,
                 "message": message,
+                **({"benchmarkFailureLocation": benchmark_failure_location(error)} if usage_enabled() else {}),
             }
         )
     finally:

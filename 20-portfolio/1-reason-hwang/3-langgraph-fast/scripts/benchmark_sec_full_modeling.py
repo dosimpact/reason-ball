@@ -107,7 +107,10 @@ async def model(stage, source, result):
         duration = round(time.monotonic() - started, 3)
     item_seconds = []
     terminal = {}
+    current_item = None
     while (event := await queue.get()) is not None:
+        if event.get("benchmarkItem"):
+            current_item = event["benchmarkItem"]
         if event.get("benchmarkPhase"):
             spans.append(
                 (
@@ -135,7 +138,10 @@ async def model(stage, source, result):
         "ticker": filing["ticker"],
         **({"classificationProfile": SCORING_VERSION} if stage in (2, 3) else {}),
         **(
-            {"topicWorkers": int(os.environ.get("SEC_BENCHMARK_TOPIC_WORKERS", "1"))}
+            {
+                "topicWorkers": int(os.environ.get("SEC_BENCHMARK_TOPIC_WORKERS", "1")),
+                "chunkerVersion": "sec-chunker/4",
+            }
             if stage == 2
             else {}
         ),
@@ -146,6 +152,11 @@ async def model(stage, source, result):
     }
     if report["status"] == "failed":
         from neo4j.exceptions import DriverError, Neo4jError
+
+        if terminal.get("benchmarkFailureLocation"):
+            report["failureLocation"] = terminal["benchmarkFailureLocation"]
+        if current_item is not None:
+            report["lastStartedItem"] = current_item
 
         message = terminal.get("message", "")
         error_type = re.fullmatch(r"Modeling failed: ([A-Za-z]+)", message)
@@ -359,19 +370,24 @@ def aggregate(results):
                 for field in ("databases", "transactions")
             }
         if stage == 2:
-            for phase in phase_timings([]):
-                values = [
-                    measured["elapsedSeconds"]
-                    for row in published
-                    if (measured := row.get("model2Substages", {}).get(phase))
-                    and measured["elapsedSeconds"] is not None
-                ]
-                if values:
-                    summary.setdefault("model2Substages", {})[phase] = describe(
-                        values
-                    ) | {
-                        "publishedRuns": len(values),
-                    }
+            failed = [
+                row for row in attempted if row["status"] in {"failed", "worker-failed"}
+            ]
+            for group, rows in (
+                ("model2Substages", published),
+                ("failedModel2Substages", failed),
+            ):
+                for phase in phase_timings([]):
+                    values = [
+                        measured["elapsedSeconds"]
+                        for row in rows
+                        if (measured := row.get("model2Substages", {}).get(phase))
+                        and measured["elapsedSeconds"] is not None
+                    ]
+                    if values:
+                        summary.setdefault(group, {})[phase] = describe(values) | {
+                            "measuredRuns": len(values),
+                        }
         for purpose in sorted(
             {purpose for row in attempted for purpose in row.get("providers", {})}
         ):

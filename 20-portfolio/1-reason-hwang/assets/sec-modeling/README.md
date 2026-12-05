@@ -77,7 +77,8 @@ successful publications, while individual results and provider-attempt summaries
 also retain failures and retries.
 
 The instrumented Modeling 2 worker measures six substages per filing.
-Chunking includes both coverage counting and the indexing split.
+Chunking measures the structural split and any coverage-counting pass used by
+the measured worker revision.
 Statement extraction and entity/Fact extraction use the pinned Toolkit
 extractor entry points. Entity/Fact validation includes repairs; topic
 scoring includes score validation, optional parallel responses and grouping.
