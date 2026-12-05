@@ -3,6 +3,8 @@ import base64
 import html
 import json
 import subprocess
+
+from resources import render_resources
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,5 +50,5 @@ if __name__ == "__main__":
     if end in after:
         _, after = after.split(end, 1)
     rounds = [render(p) for p in sorted(HERE.glob("*.json"))]
-    RUNBOOK.write_text(before + start + "\n<h3>실제 LLM 답변과 문항별 판정</h3>\n"
+    RUNBOOK.write_text(before + start + "\n" + render_resources() + "\n<h3>실제 LLM 답변과 문항별 판정</h3>\n"
                        + "\n".join(rounds) + "\n" + end + after)

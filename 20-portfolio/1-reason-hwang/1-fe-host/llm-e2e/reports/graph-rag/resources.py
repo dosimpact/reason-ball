@@ -1,0 +1,66 @@
+"""Summarize the matched five filings, retaining failed and retried work."""
+import html
+import json
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+ROOT = Path(__file__).resolve().parents[4]
+DATA = ROOT / "assets/sec-modeling"
+RATE = {"gpt-5.6-sol": (5, 30), "gpt-6-luna": (.10, .50)}
+
+
+def table(caption, headers, rows):
+    return ('<div class="table"><table><caption>' + html.escape(caption)
+            + '</caption><thead><tr>' + ''.join('<th>' + html.escape(h) + '</th>' for h in headers)
+            + '</tr></thead><tbody>' + ''.join('<tr>' + ''.join(
+                '<td>' + html.escape(str(value)) + '</td>' for value in row) + '</tr>' for row in rows)
+            + '</tbody></table></div>')
+
+
+def triplet(values, precision):
+    return " / ".join(f"{v:,.{precision}f}" for v in (min(values), max(values), mean(values)))
+
+
+def render_resources():
+    data = json.loads((DATA / "industry-pilot-full-resource.json").read_text())
+    output = ['<h3>동일한 다섯 공시의 모델링 자원</h3>',
+              f'<p>측정 시각 {html.escape(data["asOfUtc"])} · 완료·실패한 실행을 공시별로 먼저 합산했다. 진행 중인 호출은 표본 통계에서 제외한다. 모델링 1을 별도 DB 초기화용으로 반복 실행한 건은 한 번만 센다. 워커 RSS는 공시별 최고값, 시간은 실패 포함 시도 합이다.</p>']
+    totals = defaultdict(list)
+    for row in data["runs"]:
+        key = (row["stage"], row["ticker"])
+        if row["stage"] == 1 and key in totals:
+            continue
+        if row["status"] in ("published", "failed"):
+            totals[key].append(row)
+    details = []
+    stats = defaultdict(list)
+    for (stage,ticker), rows in sorted(totals.items()):
+        oauth = embedding = seconds = 0
+        db_bytes = rss = 0
+        for row in rows:
+            seconds += row["durationSeconds"]
+            rss = max(rss, row.get("workerPeakRssBytes") or 0)
+            db_bytes += (row.get("neo4jDiskDeltaBytes") or {}).get("databases", 0)
+            for purpose, provider in row["providers"].items():
+                usage = provider["usage"]
+                if purpose == "embedding":
+                    embedding += provider["embeddingTokensWithReservations"] * .02 / 1e6
+                elif len(provider["models"]) == 1:
+                    inp,out = RATE[provider["models"][0]]
+                    oauth += (inp * usage.get("input_tokens",0) + out * usage.get("output_tokens",0))/1e6
+        published = any(r["status"] == "published" for r in rows)
+        metrics = [seconds,oauth,embedding,rss/1048576,db_bytes/1048576]
+        stats[stage].append((published, metrics))
+        details.append([stage,ticker,len(rows),"게시" if published else "실패",f"{seconds:.1f}",
+                        f"{oauth:.5f}",f"{embedding:.6f}",f"{metrics[3]:.1f}",f"{metrics[4]:.1f}"])
+    phases = []
+    for stage,items in sorted(stats.items()):
+        metrics = [i[1] for i in items]
+        phases.append([stage,f"{sum(i[0] for i in items)}/{len(items)}"]+
+                      [triplet([m[j] for m in metrics],p) for j,p in enumerate((1,5,6,1,1))])
+    units=["실행 시간(초)","OAuth 공개가 환산(USD)","직접 임베딩(USD)","워커 RSS(MiB)","DB 증가(MiB)"]
+    output.append(table("관측 공시당 최소 / 최대 / 평균", ["단계","관측 공시 중 게시"]+units, phases))
+    output.append(table("공시별 시도 합계",["단계","기업","시도","게시 상태"]+units,details))
+    output.append('<p>OAuth는 구독 경로의 입력·출력 토큰을 캐시 할인 없이 환산한 비교 금액이다. 별도 생성 API 사용액은 0이다. 직접 임베딩은 응답 사용량과 미확정 예약분에 백만 토큰당 $0.02를 적용한다. DB 파일 증가량에는 Neo4j의 선할당이 영향을 준다. <a href="https://developers.openai.com/api/docs/pricing/">공개 API 단가</a></p>')
+    return "\n".join(output)
