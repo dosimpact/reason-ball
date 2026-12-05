@@ -7,24 +7,28 @@ type Question = {
   group: string;
   prompt: string;
   asOf: string;
-  expected: string;
+  forms?: string[];
   required: { accession: string; quote: string }[];
-};
+} & ({ expected: string } | { criteria: string[] });
 
-const questionFile = process.env.SEC_PILOT_ENTERPRISE === "1"
-  ? "industry-enterprise-chain-gold.json"
-  : process.env.SEC_PILOT_CONFIRMATION === "1"
-    ? "industry-confirmation-gold.json"
-    : "industry-pilot-gold.json";
+const isGemmaHoldout = process.env.SEC_PILOT_GEMMA_HOLDOUT === "1";
+const questionFile = isGemmaHoldout ? "gemma-graph-holdout.json" : [
+  ["SEC_PILOT_ENTERPRISE", "industry-enterprise-chain-gold.json"],
+  ["SEC_PILOT_CONFIRMATION", "industry-confirmation-gold.json"],
+].find(([flag]) => process.env[flag] === "1")?.[1] ?? "industry-pilot-gold.json";
 const questions: Question[] = JSON.parse(readFileSync(
   path.join(__dirname, "../../../assets/sec-modeling", questionFile), "utf8",
 ));
-const cases = questions.map(question => ({
-  id: question.id,
-  groupId: question.group,
-  prompt: `${question.prompt} (제출일 기준 ${question.asOf}, 각 기업의 해당 시점 최신 공시 우선. 공시별 근거를 인용해 줘.)`,
-  criteria: [question.expected, ...question.required.map(item => `${item.accession} · ${item.quote}`)],
-}));
+const cases = questions.map(question => {
+  const filingTypes = isGemmaHoldout && question.forms?.length ? ` ${question.forms.join(", ")}만 사용.` : "";
+  const criteria = "criteria" in question ? question.criteria : [question.expected];
+  return {
+    id: question.id,
+    groupId: question.group,
+    prompt: `${question.prompt} (제출일 기준 ${question.asOf}, 각 기업의 해당 시점 최신 공시 우선.${filingTypes} 공시별 근거를 인용해 줘.)`,
+    criteria: [...criteria, ...question.required.map(item => `${item.accession} · ${item.quote}`)],
+  };
+});
 
 const starter = {
   id: "pilot-starter", groupId: "development", starterGroup: "SEC 그래프로 보는 기업 관계",

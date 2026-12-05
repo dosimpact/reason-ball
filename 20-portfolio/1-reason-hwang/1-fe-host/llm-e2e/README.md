@@ -114,4 +114,13 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=edit-limits-live \
 
 Graph RAG 전용 Playwright 프로젝트는 실제 질문, 최종 답변, Canvas와 공시 발췌 화면을 수집한다. 사전에 고정한 기대 기업·공시·원문·기준일을 답변과 대조한 문항별 판정은 `reports/graph-rag/`에 둔다. 질문당 OAuth 환산액과 임베딩 사용액은 별도 열에 기록한다. [원본 평가 문항](../../assets/sec-modeling/industry-confirmation-gold.json) · [runbook 평가 탭](../../docs/human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-lexical-rag)
 
+EmbeddingGemma 비교는 [고정 홀드아웃 6문항](../../assets/sec-modeling/gemma-graph-holdout.json)을 사용한다. 모드마다 분리한 FastAPI와 Host를 준비한다. 양쪽 FastAPI에서 같은 `SEC_LEXICAL_PILOT_GENERATION`과 `SEC_PILOT_FILING_CONTEXT=1`을 사용하고 `SEC_LEXICAL_PILOT_MODE`를 각각 `A`, `B`로 설정한다.
+
+```sh
+SEC_PILOT_GEMMA_HOLDOUT=1 LLM_E2E_BASE_URL=http://127.0.0.1:32973 LLM_E2E_RUN_ID=sec-gemma-canvas-a \
+  pnpm -C 1-fe-host test:e2e --project=graph-rag-e2e --workers=1
+```
+
+홀드아웃은 화면에 표시된 답변의 주장과 실제로 열어 본 공시 발췌를 평가한다. Playwright의 통과는 증거 수집에 대한 결과다. [Canvas 답변·공시·판정](../../assets/sec-modeling/gemma-graph-canvas-results.json)은 [통제된 검색·답변 비교](../../assets/sec-modeling/gemma-graph-protocol.md)와 별도로 기록한다.
+
 워크스페이스 루트에서 `python3 1-fe-host/llm-e2e/reports/graph-rag/render.py --metrics-only`로 커밋된 자원 측정치만 갱신할 수 있다. 새 회차의 답변과 화면까지 반영할 때는 같은 스크립트를 옵션 없이 실행한다. 이때 해당 실행의 `reports/runs/<runId>/cases`에 실제 캡처 파일이 있어야 한다.
