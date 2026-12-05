@@ -51,7 +51,7 @@ Statement·Fact에서 Chunk와 Item까지 근거를 역추적할 수 있어야 �
 
 1. Item의 소제목·문단·표 구조에 따라 청킹한다. 기본 목표 800토큰, 문장 경계의 overlap은
    최대 80토큰이다. Item 경계를 넘지 않고 표 헤더·단위·설명이 분리되지 않도록 한다.
-   모델링 2는 페이지 구분선 직전의 가운데 정렬된 페이지 번호가 홀로 청크를 이룰 때 그 청크를 제외한다. `sec-chunker/6`은 `Item 6. (Reserved)`와 같은 예약 제목만 있거나 그 제목 뒤에 페이지 번호와 `Table of Contents` 푸터만 있는 Item을 모델링 2의 Source/Chunk 집계에서 제외한다. 첫 청크가 모델링 1에 있는 Item 번호·제목과 탐색용 페이지 표기만 포함할 때는 그 청크만 제외한다. 독립 탐색 청크와 선택적 Form 10-K Summary의 None/Not applicable 자리표시도 제외하지만, 같은 Item의 실제 Exhibit 본문이나 다른 Item의 부정적 공시는 보존한다. 다른 청크가 없는 경우 해당 Item의 Source를 만들지 않는다. 실질 본문이 있는 Item과 표 셀, 링크, iXBRL 수치, 모델링 1 원문은 유지한다.
+   모델링 2는 페이지 구분선 직전의 가운데 정렬된 페이지 번호가 홀로 청크를 이룰 때 그 청크를 제외한다. `sec-chunker/7`은 `Item 6. (Reserved)`와 같은 예약 제목만 있거나 그 제목 뒤에 페이지 번호와 `Table of Contents` 푸터만 있는 Item을 모델링 2의 Source/Chunk 집계에서 제외한다. 첫 청크가 모델링 1에 있는 Item 번호·제목과 탐색용 페이지 표기만 포함할 때는 그 청크만 제외한다. 독립 탐색 청크와 선택적 Form 10-K Summary의 None/Not applicable 자리표시도 제외하지만, 같은 Item의 실제 Exhibit 본문이나 다른 Item의 부정적 공시는 보존한다. 다른 청크가 없는 경우 해당 Item의 Source를 만들지 않는다. 회계 주석 제목 한 줄이 실제 원문에서 굵은 제목으로 확인되면 그 청크와 근거 연결은 보존하고 주제·진술을 만들지 않는다. 실질 본문이 있는 Item과 표 셀, 링크, iXBRL 수치, 모델링 1 원문은 유지한다.
 2. OAuth proxy의 추출 모델로 Topic·Statement·Fact·Entity를 추출한다. 기본 sol,
    명시적 선택 luna이며 실패했다고 다른 모델로 자동 변경하지 않는다.
 3. 청크의 중요한 설명·위험 메커니즘·성과 동인을 독립적으로 이해 가능한 진술로 묶고 전체 Chunk 본문은 보존한다.

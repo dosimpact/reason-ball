@@ -444,12 +444,17 @@ class DecisionsTopicReclassifier(TransformComponent):
                     if self.tenant_id_value
                     else node.node_id
                 )
-                propositions = node.metadata.get(PROPOSITIONS_KEY, [])
-                collection = node.metadata.get(TOPICS_KEY, {})
-                try:
-                    collection = validated_collection(collection, propositions)
-                except ValueError:
-                    collection = retry_topic_extraction(propositions)
+                if node.metadata.get("secNoPropositionsReason") == "standalone-note-heading":
+                    propositions = []
+                    collection = {"topics": []}
+                    node.metadata[PROPOSITIONS_KEY] = propositions
+                else:
+                    propositions = node.metadata.get(PROPOSITIONS_KEY, [])
+                    collection = node.metadata.get(TOPICS_KEY, {})
+                    try:
+                        collection = validated_collection(collection, propositions)
+                    except ValueError:
+                        collection = retry_topic_extraction(propositions)
                 context = {
                     "chunk": node.text,
                     "source": {
@@ -509,6 +514,8 @@ class DecisionsTopicReclassifier(TransformComponent):
                 "assignments": assignments,
                 "propositions": propositions,
                 "probabilities": distributions,
+                **({"noPropositionsReason": "standalone-note-heading"}
+                   if node.metadata.get("secNoPropositionsReason") == "standalone-note-heading" else {}),
             }
             if self.evidence_dir:
                 directory = Path(self.evidence_dir)

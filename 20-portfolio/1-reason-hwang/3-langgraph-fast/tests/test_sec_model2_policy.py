@@ -498,3 +498,13 @@ def test_context_dependent_negative_keeps_item_in_extraction_cache_identity(tmp_
                          exclude_cache_keys=["source_info"]) == []
     assert cache.predict(prompt, text="Revenue fell due to timing.", source_info="Business",
                          exclude_cache_keys=["source_info"]) == ["source_info"]
+
+
+def test_verified_note_heading_requires_a_heading_marker_and_no_other_prose():
+    from domains.sec_modeling.model2 import verified_note_headings
+
+    title = "Note 6. Inventories"
+    html = "<div><span style='color: black; font-weight: 700'>Note 6. Inventories</span></div>"
+    assert verified_note_headings(html, [title, "Inventories rose by $40 million."]) == {title}
+    assert verified_note_headings(html, [title + "\nInventories rose by $40 million."]) == set()
+    assert verified_note_headings("<p>Note 6. Inventories</p>", [title]) == set()

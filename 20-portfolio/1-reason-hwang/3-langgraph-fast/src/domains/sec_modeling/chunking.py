@@ -149,7 +149,7 @@ def _table(table, preceding, maximum, encoding):
         yield current
 
 
-MODEL2_CHUNKER_VERSION = "sec-chunker/6"
+MODEL2_CHUNKER_VERSION = "sec-chunker/7"
 
 
 def chunk_html(html, maximum=800):

@@ -7,6 +7,8 @@ import re
 import time
 from pathlib import Path
 
+from bs4 import BeautifulSoup
+
 from domains.sec_modeling.benchmark_usage import (
     benchmark_preflight,
     metered_client,
@@ -125,6 +127,31 @@ def model2_chunks(item, issuer=""):
             continue
         eligible.append(chunk)
     return eligible if eligible or not chunks else None
+
+
+def verified_note_headings(html, chunks):
+    candidates = {
+        " ".join(chunk.split())
+        for chunk in chunks
+        if re.fullmatch(
+            r"Note\s+[0-9]{1,3}[A-Z]?\s*[.:–—-]\s*[^.!?\n]{1,100}\.?",
+            chunk.strip(),
+            re.IGNORECASE,
+        )
+    }
+    if not candidates:
+        return set()
+    soup = BeautifulSoup(html, "html.parser")
+    bold = r"(?:^|;)\s*font-weight\s*:\s*(?:bold|[6-9]00)\s*(?:;|$)"
+    return {
+        " ".join(tag.get_text(" ", strip=True).split())
+        for tag in soup.find_all(["h1", "h2", "h3", "h4", "b", "strong", "span", "div"])
+        if (
+            tag.name in {"h1", "h2", "h3", "h4", "b", "strong"}
+            or re.search(bold, tag.get("style", ""), re.IGNORECASE)
+        )
+        and " ".join(tag.get_text(" ", strip=True).split()) in candidates
+    }
 
 
 def build_lexical(request, generation, store, progress, cancelled):
@@ -280,6 +307,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                 "extractionPolicyHash": runtime_policy_hash(),
             }
             doc = Document(text=item["text"], metadata=metadata, id_=item["id"])
+            note_headings = verified_note_headings(item["displayHtml"], chunks)
             nodes = [
                 TextNode(
                     text=text,
@@ -287,6 +315,8 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                         **metadata,
                         "chunkOrder": ordinal,
                         "chunkContentHash": hashlib.sha256(text.encode()).hexdigest(),
+                        **({"secNoPropositionsReason": "standalone-note-heading"}
+                           if " ".join(text.split()) in note_headings else {}),
                     },
                     relationships={
                         NodeRelationship.SOURCE: RelatedNodeInfo(
