@@ -967,6 +967,7 @@
     <a href="#llm-regression">LLM 회귀 리포트</a>
     <a href="#edit-reliability">증분 편집 한계</a>
     <a href="#canvas-drag-performance">드래그 성능 리포트</a>
+    <a href="#sec-modeling-benchmark">SEC 모델링 리소스</a>
   </nav>
   </div>
   <div class="frame layout">
@@ -985,6 +986,165 @@
       </ol>
     </nav>
     <main id="content" tabindex="-1">
+      <!-- SEC benchmark start -->
+      <section class="runbook-panel" id="sec-modeling-benchmark" aria-labelledby="sec-modeling-benchmark-title">
+        <h2 id="sec-modeling-benchmark-title" tabindex="-1">SEC 10-K 모델링 리소스 측정 · 2026-12-05</h2>
+        <p>지정한 후보 중 저장된 10-K 원본이 있는 반도체 기업 다섯 곳을 골랐다. 세 단계를 모두 게시한 공시는 0/5건이다. 아래 시간과 메모리는 각 단계가 완료되거나 오류로 끝날 때까지 실제로 측정한 값이다.</p>
+        <p>모델링 1은 다섯 공시 중 3건을 게시했다. 모델링 2와 3의 게시 성공은 각각 0건과 0건이다. 세 단계를 끝낸 공시의 소요 시간이나 비용은 이번 표본에서 산출할 수 없다.</p>
+        <h3>공시별 실행 결과</h3>
+        <div class="table"><table><caption>본 표본 5건 · 기업별 최신 저장 10-K 원본</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">보고기간 종료</th><th scope="col">원문 (MiB)</th><th scope="col">모델링 1</th><th scope="col">모델링 2</th><th scope="col">모델링 3</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>2025-12-31</td><td>2.01</td><td>실패</td><td>실패</td><td>실패</td></tr>
+          <tr><th scope="row">AMD</th><td>2025-12-27</td><td>2.07</td><td>완료</td><td>실패</td><td>실패</td></tr>
+          <tr><th scope="row">QCOM</th><td>2026-09-27</td><td>1.83</td><td>완료</td><td>실패</td><td>실패</td></tr>
+          <tr><th scope="row">MU</th><td>2026-09-03</td><td>1.97</td><td>완료</td><td>실패</td><td>실패</td></tr>
+          <tr><th scope="row">AMAT</th><td>2025-10-26</td><td>2.12</td><td>실패</td><td>실패</td><td>실패</td></tr>
+          </tbody></table></div>
+        <h3>단계별 시간과 워커 메모리</h3>
+        <p>실행 시간을 초 단위로, 워커가 사용한 최대 상주 메모리(RSS)를 MiB 단위로 표시했다. 실패한 행의 수치는 그 지점까지 사용한 자원이다.</p>
+        <div class="table"><table><caption>모델링 1 · 문서 구조</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">결과</th><th scope="col">시간 (초)</th><th scope="col">최대 RSS (MiB)</th><th scope="col">종료 시 확인한 내용</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>실패</td><td>0.832</td><td>159.97</td><td>Item 16 경계 미검출</td></tr>
+          <tr><th scope="row">AMD</th><td>게시 완료</td><td>1.448</td><td>212.94</td><td>Item 23개 게시</td></tr>
+          <tr><th scope="row">QCOM</th><td>게시 완료</td><td>1.772</td><td>180.59</td><td>Item 23개 게시</td></tr>
+          <tr><th scope="row">MU</th><td>게시 완료</td><td>1.068</td><td>202.31</td><td>Item 23개 게시</td></tr>
+          <tr><th scope="row">AMAT</th><td>실패</td><td>0.323</td><td>155.89</td><td>Item 경계 검출 0개</td></tr>
+          </tbody></table></div>
+        <div class="table"><table><caption>모델링 2 · 본문 지식·임베딩</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">결과</th><th scope="col">시간 (초)</th><th scope="col">최대 RSS (MiB)</th><th scope="col">종료 시 확인한 내용</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>실패</td><td>3.752</td><td>333.72</td><td>모델링 1 게시본 없음</td></tr>
+          <tr><th scope="row">AMD</th><td>실패</td><td>108.514</td><td>436.69</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">QCOM</th><td>실패</td><td>117.109</td><td>419.05</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">MU</th><td>실패</td><td>109.437</td><td>432.17</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">AMAT</th><td>실패</td><td>2.789</td><td>334.27</td><td>모델링 1 게시본 없음</td></tr>
+          </tbody></table></div>
+        <div class="table"><table><caption>모델링 3 · XBRL 선별</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">결과</th><th scope="col">시간 (초)</th><th scope="col">최대 RSS (MiB)</th><th scope="col">종료 시 확인한 내용</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>실패</td><td>32.051</td><td>383.89</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">AMD</th><td>실패</td><td>2.442</td><td>376.86</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">QCOM</th><td>실패</td><td>9.961</td><td>376.23</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">MU</th><td>실패</td><td>3.688</td><td>362.42</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          <tr><th scope="row">AMAT</th><td>실패</td><td>2.326</td><td>381.52</td><td>Decisions 429 · 크레딧 소진</td></tr>
+          </tbody></table></div>
+        <p>본 표본에서 모델링 1이 성공한 3건은 1.068–1.772초, 최대 RSS 180.59–212.94 MiB였다.</p>
+        <p>모델링 1을 통과한 공시 중 AMD, QCOM, MU은 모델링 2의 주제 분류에서 Decisions API가 크레딧 소진으로 요청을 거절했다. 모델링 1 게시본이 없는 공시는 본문 추출에 진입하기 전에 종료됐다.</p>
+        <h3>모델 호출량과 비용</h3>
+        <p>단계별 별도 프로세스에서 추출 프록시, Decisions, 임베딩 HTTP 호출을 집계했다. 토큰 수는 사용량을 반환한 성공 응답의 합계다. 호출 시도에는 오류와 재시도가 포함된다. 과금 명세를 조회하지 않아 실제 청구 금액은 확인할 수 없다.</p>
+        <div class="table"><table><caption>관측된 모델 API 호출 · 성공 및 오류 응답 포함</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">단계</th><th scope="col">호출 경로</th><th scope="col">시도</th><th scope="col">HTTP 2xx</th><th scope="col">사용량 응답</th><th scope="col">입력 토큰</th><th scope="col">출력 토큰</th><th scope="col">직접 API 비용</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>3</td><td>Decisions</td><td>1</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">AMD</th><td>2</td><td>Decisions</td><td>3</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">AMD</th><td>2</td><td>추출 프록시</td><td>32</td><td>32</td><td>32</td><td>35,750</td><td>36,310</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">AMD</th><td>3</td><td>Decisions</td><td>1</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">QCOM</th><td>2</td><td>Decisions</td><td>3</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">QCOM</th><td>2</td><td>추출 프록시</td><td>32</td><td>32</td><td>32</td><td>37,516</td><td>38,310</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">QCOM</th><td>3</td><td>Decisions</td><td>1</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">MU</th><td>2</td><td>Decisions</td><td>3</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">MU</th><td>2</td><td>추출 프록시</td><td>37</td><td>37</td><td>37</td><td>39,789</td><td>37,336</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">MU</th><td>3</td><td>Decisions</td><td>1</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          <tr><th scope="row">AMAT</th><td>3</td><td>Decisions</td><td>1</td><td>0</td><td>0</td><td>미제공</td><td>미제공</td><td>금액 미확인</td></tr>
+          </tbody></table></div>
+        <p>모델링 1은 로컬 파서만 사용하므로 외부 모델 호출 0회다. 그 밖에 모델 HTTP 호출이 관측되지 않은 시도는 TXN·2, AMAT·2이다.</p>
+        <div class="table"><table><caption>추출 프록시가 보고한 토큰을 공개 API로 사용한다고 가정한 시나리오</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">관측 입력 토큰</th><th scope="col">관측 출력 토큰</th><th scope="col">공개 API 환산액 (USD)</th></tr></thead><tbody>
+          <tr><th scope="row">AMD</th><td>35,750</td><td>36,310</td><td>$1.2680</td></tr>
+          <tr><th scope="row">QCOM</th><td>37,516</td><td>38,310</td><td>$1.3369</td></tr>
+          <tr><th scope="row">MU</th><td>39,789</td><td>37,336</td><td>$1.3190</td></tr>
+          <tr><th scope="row">합계</th><td>113,055</td><td>111,956</td><td>$3.9240</td></tr>
+          </tbody></table></div>
+        <p>gpt-5.6-sol 표준 요금인 입력 100만 토큰당 USD 5, 출력 100만 토큰당 USD 30을 적용했다. 캐시 할인 없이 계산했으며 실패 전까지 관측된 추출 응답만 포함한다. OAuth 구독의 실제 청구액, Decisions·임베딩 사용료 및 공시 전체 완료 비용은 미확인이다.</p>
+        <p><a href="https://developers.openai.com/api/docs/models/gpt-5.6-sol">gpt-5.6-sol 공개 API 단가</a></p>
+        <p>전체 완료 비용을 측정하려면 제공자의 Decisions 크레딧을 복구하고 Item 경계 검증에 실패한 공시의 파싱을 확인한 뒤 같은 접수번호로 다시 실행해야 한다. 재측정할 때는 이번 실행에서 생성된 캐시의 재사용 여부도 함께 기록한다.</p>
+        <h3>디스크 사용량</h3>
+        <p>공유 데이터베이스의 단계별 전후 차이를 바이트(B)로 표시했다. Neo4j는 데이터·인덱스 디렉터리와 트랜잭션 로그의 파일시스템 할당량을 각각 측정했다. PostgreSQL은 sec_collector DB 전체와 sec_modeling 스키마의 테이블·인덱스 용량을 조회했다. 기존에 할당한 블록을 재사용하면 데이터가 게시되어도 용량 차이가 0일 수 있다. 다른 서비스의 쓰기도 공유 DB 차이에 포함될 수 있다.</p>
+        <div class="table"><table><caption>공유 DB 크기 변화와 게시된 레코드의 논리 용량</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">단계</th><th scope="col">결과</th><th scope="col">Neo4j 데이터 Δ B</th><th scope="col">Neo4j 로그 Δ B</th><th scope="col">PostgreSQL 전체 Δ B</th><th scope="col">모델링 스키마 Δ B</th><th scope="col">게시 레코드 B</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>1</td><td>실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">TXN</th><td>2</td><td>실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">TXN</th><td>3</td><td>실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">AMD</th><td>1</td><td>게시 완료</td><td>65,536</td><td>0</td><td>0</td><td>0</td><td>1,774,393</td></tr>
+          <tr><th scope="row">AMD</th><td>2</td><td>실패</td><td>266,240</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">AMD</th><td>3</td><td>실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">QCOM</th><td>1</td><td>게시 완료</td><td>0</td><td>0</td><td>0</td><td>0</td><td>838,877</td></tr>
+          <tr><th scope="row">QCOM</th><td>2</td><td>실패</td><td>266,240</td><td>0</td><td>25,600,000</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">QCOM</th><td>3</td><td>실패</td><td>0</td><td>0</td><td>24,576</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">MU</th><td>1</td><td>게시 완료</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1,640,869</td></tr>
+          <tr><th scope="row">MU</th><td>2</td><td>실패</td><td>266,240</td><td>0</td><td>35,323,904</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">MU</th><td>3</td><td>실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">AMAT</th><td>1</td><td>실패</td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">AMAT</th><td>2</td><td>실패</td><td>0</td><td>0</td><td>221,184</td><td>0</td><td>—</td></tr>
+          <tr><th scope="row">AMAT</th><td>3</td><td>실패</td><td>0</td><td>0</td><td>8,192</td><td>0</td><td>—</td></tr>
+          </tbody></table></div>
+        <p>게시 레코드 B는 해당 generation의 SecRecord.data 문자열을 UTF-8로 인코딩한 바이트 수의 합계다. 인덱스, 다른 속성, 트랜잭션 로그와 압축·블록 할당 오버헤드는 집계 범위 밖이다. 대시는 게시 레코드 용량을 확인할 수 없는 경우다.</p>
+        <div class="table"><table><caption>모델링 2의 로컬 작업 디렉터리와 캐시</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">결과</th><th scope="col">실행 전용 폴더 할당 B</th><th scope="col">공유 캐시 새 파일 수</th><th scope="col">공유 캐시 새 파일 할당 B</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>실패</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">AMD</th><td>실패</td><td>0</td><td>32</td><td>192,512</td></tr>
+          <tr><th scope="row">QCOM</th><td>실패</td><td>0</td><td>32</td><td>196,608</td></tr>
+          <tr><th scope="row">MU</th><td>실패</td><td>0</td><td>37</td><td>204,800</td></tr>
+          <tr><th scope="row">AMAT</th><td>실패</td><td>0</td><td>0</td><td>0</td></tr>
+          </tbody></table></div>
+        <p>실행 전용 폴더에는 종료 후 해당 generation 디렉터리의 할당량을 적었다. 공유 캐시는 해당 실행 구간에 새로 생성된 모델 응답 및 주제 결정 캐시 파일들의 할당량이다. 기존 파일에 대한 덮어쓰기와 폴더 메타데이터는 제외했다.</p>
+        <details><summary>공유 DB 컨테이너 메모리 보기</summary>
+        <div class="table"><table><caption>실행 전후 및 구간 내 표본에서 관측한 최대 working set · 약 2초 간격</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">단계</th><th scope="col">결과</th><th scope="col">Neo4j (MiB)</th><th scope="col">PostgreSQL (MiB)</th><th scope="col">구간 내 표본 수</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>1</td><td>실패</td><td>1,125.79</td><td>382.90</td><td>0</td></tr>
+          <tr><th scope="row">TXN</th><td>2</td><td>실패</td><td>1,166.60</td><td>388.00</td><td>2</td></tr>
+          <tr><th scope="row">TXN</th><td>3</td><td>실패</td><td>1,166.61</td><td>422.79</td><td>15</td></tr>
+          <tr><th scope="row">AMD</th><td>1</td><td>게시 완료</td><td>1,137.17</td><td>319.36</td><td>0</td></tr>
+          <tr><th scope="row">AMD</th><td>2</td><td>실패</td><td>1,436.62</td><td>391.39</td><td>49</td></tr>
+          <tr><th scope="row">AMD</th><td>3</td><td>실패</td><td>1,166.41</td><td>313.73</td><td>1</td></tr>
+          <tr><th scope="row">QCOM</th><td>1</td><td>게시 완료</td><td>1,142.33</td><td>388.21</td><td>0</td></tr>
+          <tr><th scope="row">QCOM</th><td>2</td><td>실패</td><td>1,442.88</td><td>391.19</td><td>52</td></tr>
+          <tr><th scope="row">QCOM</th><td>3</td><td>실패</td><td>1,274.98</td><td>380.30</td><td>4</td></tr>
+          <tr><th scope="row">MU</th><td>1</td><td>게시 완료</td><td>1,196.13</td><td>389.00</td><td>0</td></tr>
+          <tr><th scope="row">MU</th><td>2</td><td>실패</td><td>1,475.31</td><td>288.43</td><td>50</td></tr>
+          <tr><th scope="row">MU</th><td>3</td><td>실패</td><td>1,166.40</td><td>386.87</td><td>1</td></tr>
+          <tr><th scope="row">AMAT</th><td>1</td><td>실패</td><td>1,152.41</td><td>301.36</td><td>0</td></tr>
+          <tr><th scope="row">AMAT</th><td>2</td><td>실패</td><td>1,236.41</td><td>249.63</td><td>1</td></tr>
+          <tr><th scope="row">AMAT</th><td>3</td><td>실패</td><td>1,166.36</td><td>388.08</td><td>1</td></tr>
+          </tbody></table></div>
+        </details>
+        <p>컨테이너 메모리는 cgroup memory.current에서 inactive_file을 뺀 값이다. 표시한 최댓값에는 단계 전후 표본이 포함되며, 짧은 실행은 구간 내 표본이 없을 수 있다. 워커 RSS와 공유 DB 값의 관측 시각·범위가 달라 합산하지 않았다.</p>
+        <h3>측정 조건과 해석</h3>
+        <ul>
+          <li>Apple M2 Max, macOS 15.5, 메모리 32 GiB의 로컬 환경. 원문 다운로드가 끝난 공시를 단계마다 별도 Python 프로세스로 실행했다. 단계는 모델링 1 → 3 → 2 순서로 측정했다. 모델링 3은 모델링 1·2 결과와 독립적으로 원본을 사용한다.</li>
+          <li>서버와 같은 domains.sec_modeling.runtime.execute 함수를 사용하고 실제 데이터베이스와 모델 서비스에 연결했다. 실행 시간은 함수 호출 직전부터 종료 이벤트 처리까지다. 프로세스 시작, 원문 수집·로딩, 큐 대기는 제외했다. 반면 최대 RSS는 프로세스 수명 전체의 getrusage(RUSAGE_SELF).ru_maxrss로, 모듈 로딩과 원문 적재도 포함한다.</li>
+          <li>기존 서비스의 캐시 설정을 유지했다. CPU·메모리·디스크의 사용자 요금 환산, 외부 모델 서버의 메모리와 네트워크 전송량은 측정하지 않았다. 단일 공시당 1회이므로 반복 실행의 변동 폭과 전체 시장의 대표값은 산출할 수 없다.</li>
+        </ul>
+        <h3>추가 표본 · 모델링 1</h3>
+        <p>본문 구조를 추가 확인하기 위해 두 기업의 10-K를 모델링 1만 실행했다. 위의 다섯 공시 및 3단계 완료율의 분모는 그대로다.</p>
+        <div class="table"><table><caption>추가 문서 구조 파싱 결과</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">보고기간 종료</th><th scope="col">원문 (MiB)</th><th scope="col">결과</th><th scope="col">시간 (초)</th><th scope="col">최대 RSS (MiB)</th><th scope="col">Neo4j 데이터 Δ B</th><th scope="col">게시 레코드 B</th><th scope="col">종료 시 확인한 내용</th></tr></thead><tbody>
+          <tr><th scope="row">LRCX</th><td>2026-06-28</td><td>1.83</td><td>게시 완료</td><td>1.093</td><td>193.66</td><td>0</td><td>1,558,004</td><td>Item 23개 게시</td></tr>
+          <tr><th scope="row">SNPS</th><td>2025-10-31</td><td>2.89</td><td>게시 완료</td><td>1.517</td><td>237.56</td><td>0</td><td>2,277,973</td><td>Item 23개 게시</td></tr>
+          </tbody></table></div>
+        <details><summary>공시 접수번호와 실행 ID 보기</summary>
+        <div class="table"><table><caption>현지 측정 시각 (한국시간) · 개별 프로세스 실행 ID</caption>
+          <thead><tr><th scope="col">기업</th><th scope="col">SEC 접수번호</th><th scope="col">단계</th><th scope="col">시작</th><th scope="col">종료</th><th scope="col">실행 ID</th></tr></thead><tbody>
+          <tr><th scope="row">TXN</th><td>0000097476-26-000059</td><td>1</td><td>13:41:25.351</td><td>13:41:26.184</td><td>sec5-TXN-1-1e8d92d297654ba0a61f25f3f21cae7a</td></tr>
+          <tr><th scope="row">TXN</th><td>0000097476-26-000059</td><td>2</td><td>13:42:29.488</td><td>13:42:33.240</td><td>sec5-TXN-2-0b0ea532bf8c4b25a5c1f12124406cb9</td></tr>
+          <tr><th scope="row">TXN</th><td>0000097476-26-000059</td><td>3</td><td>13:41:34.834</td><td>13:42:06.885</td><td>sec5-TXN-3-198e02f734824b1983ddd92df60d0dbe</td></tr>
+          <tr><th scope="row">AMD</th><td>0000002488-26-000018</td><td>1</td><td>13:41:26.963</td><td>13:41:28.410</td><td>sec5-AMD-1-2aec6c4f05e54b52aa4aac1ef7aef201</td></tr>
+          <tr><th scope="row">AMD</th><td>0000002488-26-000018</td><td>2</td><td>13:42:34.407</td><td>13:44:22.923</td><td>sec5-AMD-2-68618a81c19e44219674618ff2924adb</td></tr>
+          <tr><th scope="row">AMD</th><td>0000002488-26-000018</td><td>3</td><td>13:42:07.750</td><td>13:42:10.192</td><td>sec5-AMD-3-19b4648c317e426aa7682e1e579df51e</td></tr>
+          <tr><th scope="row">QCOM</th><td>0000804328-26-000128</td><td>1</td><td>13:41:29.201</td><td>13:41:30.973</td><td>sec5-QCOM-1-97bc44cbab1248ceb7947821ce3ea1e1</td></tr>
+          <tr><th scope="row">QCOM</th><td>0000804328-26-000128</td><td>2</td><td>13:44:24.185</td><td>13:46:21.296</td><td>sec5-QCOM-2-cca521257d16416d806f3320503bd34c</td></tr>
+          <tr><th scope="row">QCOM</th><td>0000804328-26-000128</td><td>3</td><td>13:42:10.965</td><td>13:42:20.926</td><td>sec5-QCOM-3-cc32e2bfc64640dca28c7e9b64967aca</td></tr>
+          <tr><th scope="row">MU</th><td>0000723125-26-000023</td><td>1</td><td>13:41:32.028</td><td>13:41:33.096</td><td>sec5-MU-1-2549af4d30d444a98dcb1f29da705739</td></tr>
+          <tr><th scope="row">MU</th><td>0000723125-26-000023</td><td>2</td><td>13:46:22.588</td><td>13:48:12.026</td><td>sec5-MU-2-fbf2fd80f0144baf94c50612be9f808e</td></tr>
+          <tr><th scope="row">MU</th><td>0000723125-26-000023</td><td>3</td><td>13:42:21.750</td><td>13:42:25.438</td><td>sec5-MU-3-65b2e6bc018842479c0208dfa5a0c413</td></tr>
+          <tr><th scope="row">AMAT</th><td>0001628280-25-056742</td><td>1</td><td>13:41:33.823</td><td>13:41:34.145</td><td>sec5-AMAT-1-7baea712276547bfba09e3108ed044af</td></tr>
+          <tr><th scope="row">AMAT</th><td>0001628280-25-056742</td><td>2</td><td>13:48:13.291</td><td>13:48:16.079</td><td>sec5-AMAT-2-5e46e1c1e58547368f976589f48fd238</td></tr>
+          <tr><th scope="row">AMAT</th><td>0001628280-25-056742</td><td>3</td><td>13:42:26.390</td><td>13:42:28.716</td><td>sec5-AMAT-3-7705695c49c249fdb715654c46b96c6d</td></tr>
+          <tr><th scope="row">LRCX</th><td>0000707549-26-000037</td><td>1</td><td>13:48:19.327</td><td>13:48:20.420</td><td>sec5-LRCX-1-5e95dba24aff407b815e9d807d421d16</td></tr>
+          <tr><th scope="row">SNPS</th><td>0000883241-25-000028</td><td>1</td><td>13:48:21.110</td><td>13:48:22.628</td><td>sec5-SNPS-1-8db3da28fea04292ab04610c2c1e0b37</td></tr>
+          </tbody></table></div>
+        </details>
+        <p><a href="https://www.sec.gov/Archives/edgar/data/97476/000009747626000059/txn-20251231.htm">TXN 원문</a> · <a href="https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm">AMD 원문</a> · <a href="https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm">QCOM 원문</a> · <a href="https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm">MU 원문</a> · <a href="https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm">AMAT 원문</a> · <a href="https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm">LRCX 원문</a> · <a href="https://www.sec.gov/Archives/edgar/data/883241/000088324125000028/snps-20251031.htm">SNPS 원문</a></p>
+        <p><a href="../../../stock/us-corporate-filings/sec-modeling.md">모델링 설계</a> · <a href="../../../../3-langgraph-fast/src/domains/sec_modeling/runtime.py">실행 코드</a></p>
+      </section>
+      <!-- SEC benchmark end -->
       <section class="runbook-panel" id="canvas-drag-performance" aria-labelledby="canvas-drag-performance-title">
         <h2 id="canvas-drag-performance-title" tabindex="-1">드래그 성능 리포트 · 2026-12-05</h2>
         <p>카드를 잡고 같은 대상의 안쪽에서 포인터를 움직일 때, 안내 위치가 그대로여도 전체 블록 검색과 React 커밋이 반복됐다. 카드 수에 따른 비용을 확인하기 위해 같은 동작을 6개와 60개 작업본에서 측정했다.</p>

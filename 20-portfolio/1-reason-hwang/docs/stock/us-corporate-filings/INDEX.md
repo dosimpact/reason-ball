@@ -42,3 +42,5 @@ Detailed supporting references currently include:
 - [SEC Collector 운영 화면](collector-dashboard.md): SEC-COLLECTOR-001, 기업·공시 조회와 명시적 API 수집 실행.
 
 - [SEC iXBRL 자체 뷰어](ixbrl-viewer.md): SEC-IXBRL-001, 저장된 원문의 taxonomy-free fact 추출과 원문 위치 연결. 구현 작성 완료·실행 미검증·사용자 직접 검증.
+
+- [10-K 모델링 리소스 실측](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)은 공시·단계별 실행 시간, 워커 메모리, DB 용량 변화와 모델 호출량을 제공한다. Decisions API 크레딧 소진으로 중단된 표본에서는 종료 시점까지의 사용량을 확인할 수 있다.
