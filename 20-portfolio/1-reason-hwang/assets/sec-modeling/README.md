@@ -24,6 +24,10 @@ The report records actual results; having the fixture is not evidence of PASS.
 
 ## Five-filing modeling resource benchmark
 
+The [resource measurements](industry-pilot-full-resource.json) retain published,
+failed, and outstanding runs separately. The [MU Item 1 control](industry-pilot-topic-worker-comparison.json)
+compares one- and four-worker classification on identical chunk inputs.
+
 `industry-pilot-corpus.json` identifies the matched filing bodies. Export
 each latest 10-K to a separate `<accession>.json` in a local scratch directory.
 Each JSON contains `accessionNo`, `cik`, `ticker`, `name`, `formType`,
