@@ -4,6 +4,7 @@ import copy
 import hashlib
 import itertools
 import json
+import logging
 import math
 import os
 import tempfile
@@ -255,6 +256,32 @@ def retry_topic_extraction(propositions):
     return repair(propositions)
 
 
+TOPIC_REFUSAL_RECOVERY_VERSION = "single-required-question/1"
+
+
+def recover_refused_topic_choices(client, body, raw):
+    questions = {question["name"]: question for question in body["questions"]}
+    answers = []
+    for answer in raw["answers"]:
+        if answer["type"] == "refusal":
+            logging.getLogger(__name__).warning("SEC OAuth topic refusal retry")
+            question = questions[answer["name"]]
+            propositions = body["input"][0]["content"][0]["data"]["propositions"]
+            if propositions[answer["name"]].casefold().startswith(
+                "no extractable sec filing analysis statements"
+            ):
+                raise ValueError("Extractor returned no-evidence metatext for a substantive chunk")
+            retry = request_scores(
+                client, {**body, "questions": [question]}, require_choice=True
+            )
+            replacement, = retry["answers"]
+            if replacement["name"] != answer["name"]:
+                raise ValueError("Topic refusal retry returned the wrong proposition")
+            answer = replacement
+        answers.append(answer)
+    return {**raw, "answers": answers}
+
+
 def classify_propositions(propositions, context=None):
     if not propositions:
         return []
@@ -318,6 +345,8 @@ def classify_propositions(propositions, context=None):
                     if not transient or attempt == 2 or (oauth and str(error).endswith(" 429")):
                         raise
                     time.sleep(0.5 * (2**attempt))
+            if oauth:
+                raw = recover_refused_topic_choices(client, body, raw)
             distributions.extend(validate_topic_answers(raw, len(batch)))
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cached = {
@@ -425,7 +454,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                     "chunk": node.text,
                     "source": {
                         key: node.metadata.get(key)
-                        for key in ("itemId", "filingId", "itemCode", "contentHash")
+                        for key in ("itemId", "filingId", "itemCode", "itemTitle", "contentHash")
                     },
                 }
                 yield node, final_chunk_id, propositions, collection, context

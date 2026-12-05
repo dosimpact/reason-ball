@@ -419,3 +419,60 @@ def test_model2_omits_only_a_heading_only_reserved_item():
     assert not is_reserved_item(chunk_html("<h2>Item 6. (Reserved)</h2><p>Revenue rose.</p>"))
     assert not is_reserved_item(chunk_html("<p>Reserves changed during the year.</p>"))
     assert not is_reserved_item([])
+
+
+def test_model2_heading_filter_requires_matching_item_number_and_title():
+    from domains.sec_modeling.model2 import is_item_heading
+
+    item = {"itemCode": "1", "title": "Business"}
+    assert is_item_heading("\t\t\nItem\xa01. Business", item)
+    assert is_item_heading("Item 1: Business.", item)
+    assert not is_item_heading("Item 1. Business\nRevenue rose.", item)
+    assert not is_item_heading("Item 1A. Business", item)
+    assert not is_item_heading("Company Business", item)
+
+
+def test_topic_refusal_retries_only_the_original_question_and_keeps_valid_answers(monkeypatch):
+    from domains.sec_modeling import model2_topics
+
+    questions = [{"name": "p0"}, {"name": "p1"}]
+    evidence = [{"content": [{"data": {"propositions": {"p0": "Sales grew.", "p1": "Rates fell."}}}]}]
+    valid = {"name": "p0", "type": "choice", "choice": "Financial Performance and Metrics"}
+    recovered = {"name": "p1", "type": "choice", "choice": "Macroeconomic Exposure"}
+    refused = {"name": "p1", "type": "refusal"}
+    requests = []
+
+    def retry(client, body, *, require_choice):
+        requests.append(body["questions"])
+        assert body["input"] is evidence
+        assert require_choice
+        return {"answers": [recovered]}
+
+    monkeypatch.setattr(model2_topics, "request_scores", retry)
+    result = model2_topics.recover_refused_topic_choices(
+        None, {"input": evidence, "questions": questions}, {"answers": [valid, refused]},
+    )
+    assert requests == [[questions[1]]]
+    assert result["answers"] == [valid, recovered]
+    assert result["answers"][0] is valid
+
+
+def test_empty_form_summary_rule_preserves_negative_and_exhibit_disclosures():
+    from domains.sec_modeling.model2 import is_empty_summary_chunk
+
+    summary = {"itemCode": "16", "title": "Form 10-K Summary"}
+    negative = {"itemCode": "1B", "title": "Unresolved Staff Comments"}
+    assert is_empty_summary_chunk("Item 16. Form 10-K Summary\nNone. 51", summary)
+    assert is_empty_summary_chunk("Not applicable. 103 | 2026 10-K\nTable of Contents", summary)
+    assert not is_empty_summary_chunk("None.", negative)
+    assert not is_empty_summary_chunk("None. An Exhibit follows.", summary)
+    assert not is_empty_summary_chunk("Exhibit 10.3. Rights agreement.", summary)
+
+
+def test_navigation_footer_needs_an_exact_issuer_and_navigation_anchor():
+    from domains.sec_modeling.model2 import navigation_only
+
+    assert navigation_only(["Lam Research Corporation 2026 10-K 78", "Table of Contents"], "LAM RESEARCH CORP")
+    assert not navigation_only(["Other Organization 2026 10-K 78", "Table of Contents"], "LAM RESEARCH CORP")
+    assert not navigation_only(["78"])
+    assert not navigation_only(["Lam Research Corporation 2026 10-K 78"], "LAM RESEARCH CORP")

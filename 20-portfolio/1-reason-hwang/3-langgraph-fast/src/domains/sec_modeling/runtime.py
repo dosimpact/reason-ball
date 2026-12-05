@@ -87,10 +87,18 @@ async def execute(stage, request, queue):
         model2_policy_hash = None
         model2_build_policy_hash = None
         if stage == 2:
+            from domains.sec_modeling.classification import (
+                OAUTH_PROVIDER,
+                classification_provider,
+            )
             from domains.sec_modeling.model2_policy import runtime_policy_hash
             from domains.sec_modeling.model2_support import BUILD_POLICY_HASH
+            from domains.sec_modeling.model2_topics import (
+                TOPIC_REFUSAL_RECOVERY_VERSION,
+            )
 
             model2_policy_hash = runtime_policy_hash()
+            model2_oauth = classification_provider() == OAUTH_PROVIDER
             model2_build_policy_hash = BUILD_POLICY_HASH
         config_hash = hashlib.sha256(
             json.dumps(
@@ -102,6 +110,7 @@ async def execute(stage, request, queue):
                         {
                             "lexicalPolicy": model2_policy_hash,
                             "lexicalBuildPolicy": model2_build_policy_hash,
+                            **({"topicRefusalRecovery": TOPIC_REFUSAL_RECOVERY_VERSION} if model2_oauth else {}),
                         }
                         if stage == 2
                         else {}

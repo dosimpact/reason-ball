@@ -81,7 +81,7 @@ def model2_phase_spans(spans):
 
     with ExitStack() as stack:
         for target, name, phase, *mode in (
-            (model2, "chunk_html", "chunking"),
+            (model2, "model2_chunks", "chunking"),
             (LLMPropositionExtractor, "aextract", "statements", "async"),
             (TopicExtractor, "aextract", "entitiesAndValidation", "async"),
             (model2_topics, "validated_collection", "entitiesAndValidation"),

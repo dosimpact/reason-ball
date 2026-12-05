@@ -91,6 +91,8 @@ async def model(stage, source, result):
         | {"companyName": filing["name"]},
     )
     if stage == 2:
+        from domains.sec_modeling.model2_topics import TOPIC_REFUSAL_RECOVERY_VERSION
+
         graph = GraphStore()
         try:
             active = graph.active(request.filing_id, 1)
@@ -142,6 +144,7 @@ async def model(stage, source, result):
             {
                 "topicWorkers": int(os.environ.get("SEC_BENCHMARK_TOPIC_WORKERS", "1")),
                 "chunkerVersion": MODEL2_CHUNKER_VERSION,
+                "topicRefusalRecovery": TOPIC_REFUSAL_RECOVERY_VERSION,
             }
             if stage == 2
             else {}
@@ -179,6 +182,9 @@ async def model(stage, source, result):
             "Invalid or duplicate SEC OAuth score row",
             "Malformed SEC OAuth score distribution",
             "Invalid ordinal SEC OAuth score",
+            "Required SEC OAuth topic choice was refused",
+            "Topic refusal retry returned the wrong proposition",
+            "Extractor returned no-evidence metatext for a substantive chunk",
             "Missing Chunk topic Decisions evidence",
             "Missing Chunk topic Decisions evidence for support reconciliation",
             "Missing Item to Source binding",
@@ -310,6 +316,7 @@ def run_stage(args, accession, stage, attempt):
     }.items():
         if phase in measured.get("model2Substages", {}) and purpose in providers:
             measured["model2Substages"][phase]["provider"] = providers[purpose]
+    log_lines = log_path.read_text(errors="replace").splitlines()
     return {
         "accession": accession,
         "stage": stage,
@@ -326,9 +333,11 @@ def run_stage(args, accession, stage, attempt):
             "workerCacheBytesWritten", worker_cache_bytes(work) - cache_before
         ),
         "providers": providers,
+        "topicRefusalRetries": sum(
+            "SEC OAuth topic refusal retry" in line for line in log_lines
+        ),
         "classificationSplitRetries": sum(
-            "SEC OAuth split retry for" in line
-            for line in log_path.read_text(errors="replace").splitlines()
+            "SEC OAuth split retry for" in line for line in log_lines
         ),
     }
 
