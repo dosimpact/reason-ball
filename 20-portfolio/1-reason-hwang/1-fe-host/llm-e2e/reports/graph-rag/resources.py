@@ -178,9 +178,10 @@ def render_published_profile(data):
                      [3,"6.29 / 18.70 / 9.99","0.0320 / 0.0956 / 0.0517","0 / 0 / 0"]])
     versions = [[run["ticker"], run.get("chunkerVersion","미기록"),
                  "현행·동등" if qualifying_chunker(run,data) else "이전",
-                 f'{run["durationSeconds"]:.2f}']
+                 f'{run["durationSeconds"]:.2f}', run.get("unresolvedFactPolicy") or "기본 엄격 검증",
+                 str(run["unresolvedFactAlignment"]["statements"]) if run.get("unresolvedFactAlignment") else "별도 미계측"]
                 for run in data["runs"] if run["stage"] == 2 and run["status"] == "published"]
-    return (table("모델링 2 게시 실행별 실제 전처리 버전",["기업","버전","구분","게시 소요 시간(초)"], versions)
+    return (table("모델링 2 게시 실행별 실제 전처리 버전",["기업","버전","구분","게시 소요 시간(초)","대응 불명 진술 정책","관계를 생략한 진술"], versions)
             + history + "<p>기존 runbook에서 시점이 같은 다섯 공시의 결과를 옮겼다. 기존 직접 호출은 Decisions $0.4542와 임베딩 $0.0142였다. "
             "이번 실험은 분류를 OAuth로 옮겼다. 기존 모델링 3 평균 9.99초에 비해 이번 게시 실행 평균은 187.47초였다. "
             "공개가 환산액과 실제 유료 API 지출은 성격이 다르며 캐시 상태와 분류 모델도 다르다.</p>"
