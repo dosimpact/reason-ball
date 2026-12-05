@@ -1,0 +1,158 @@
+[
+  {
+    "id": "bridge-holdout-01",
+    "group": "relationship",
+    "prompt": "Qualcomm이 차량용을 포함한 일부 제품의 메모리를 구매하는 회사 중 한 곳은 최근 자체 공시에서 9세대 NAND 기반 데이터센터 SSD의 양산도 밝혔다. 그 회사와 SSD의 인터페이스를 찾아 두 공시를 연결해 줘. Qualcomm이 그 SSD를 산 것까지 확인되나?",
+    "asOf": "2026-12-05",
+    "forms": [
+      "10-K"
+    ],
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "memory components for certain of our products (including automotive) from Micron Technology and Samsung Electronics"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "volume production of our G9 NAND-based PCIe Gen6 high-performance data center SSDs"
+      }
+    ],
+    "criteria": [
+      "Qualcomm의 메모리 조달처 중 Micron을 식별",
+      "Micron의 G9 NAND PCIe Gen6 데이터센터 SSD 양산",
+      "구체적인 SSD를 Qualcomm이 구매했다는 단정 보류"
+    ]
+  },
+  {
+    "id": "bridge-holdout-02",
+    "group": "relationship",
+    "prompt": "AMD가 12nm·14nm 고성능 컴퓨팅용 웨이퍼를 구매하는 회사는 어느 곳인가? 같은 제조사를 RF·전력관리 칩 조달처로 명시한 다른 미국 설계사를 찾아 두 공시의 용도를 구분해 줘.",
+    "asOf": "2026-12-05",
+    "forms": [
+      "10-K"
+    ],
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "wafer purchases for our HPC products at the 12 nm and 14 nm technology nodes"
+      },
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "PM integrated circuits include Taiwan Semiconductor Manufacturing Company (TSMC), Samsung Electronics and GlobalFoundries"
+      }
+    ],
+    "criteria": [
+      "공통 업체 GlobalFoundries",
+      "AMD의 12/14nm HPC 용도",
+      "Qualcomm의 RF 및 전력관리 집적회로 용도"
+    ]
+  },
+  {
+    "id": "bridge-holdout-03",
+    "group": "relationship",
+    "prompt": "Applied Materials가 장비 고객의 시장으로 나열한 두 메모리 종류를 찾아줘. 그 두 종류의 첨단 노드에 적용할 식각 제품군을 설명하는 다른 장비사는 어디이며 제품군 이름은 무엇인가?",
+    "asOf": "2026-12-05",
+    "forms": [
+      "10-K"
+    ],
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "dynamic random access memory (DRAM); and flash memory (NAND)"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "advanced DRAM and NAND nodes. Akara"
+      }
+    ],
+    "criteria": [
+      "Applied Materials의 DRAM·NAND 시장",
+      "Lam Research의 Akara 식각 제품군",
+      "같은 시장 노출로 직접 납품을 단정하지 않음"
+    ]
+  },
+  {
+    "id": "bridge-holdout-04",
+    "group": "temporal",
+    "prompt": "2025년 12월 말까지 제출된 공시만 사용해 줘. NVIDIA가 메모리를 구매한다고 밝힌 회사 중 자체 공시에서 8단 24GB 제품 양산을 설명한 곳은 어디인가? 메모리 규격과 양산 시작 연도를 밝혀줘.",
+    "asOf": "2025-12-31",
+    "forms": [
+      "10-K"
+    ],
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-25-000023",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-25-000028",
+        "quote": "In 2024, we began volume production of our 8-high 24GB HBM3E"
+      }
+    ],
+    "criteria": [
+      "NVIDIA의 공급사 Micron",
+      "2024년에 8단 24GB HBM3E 양산 시작",
+      "두 인용 모두 기준일 이전 최신 10-K"
+    ]
+  },
+  {
+    "id": "bridge-holdout-05",
+    "group": "counterexample",
+    "prompt": "Qualcomm의 차량용 메모리 조달 설명과 GPU 업체의 메모리 구매 설명에서 같은 공급사 두 곳을 찾아줘. 이 두 공시만으로 양사가 서로에게도 메모리를 공급한다고 결론내릴 수 있나?",
+    "asOf": "2026-12-05",
+    "forms": [
+      "10-K"
+    ],
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "memory components for certain of our products (including automotive) from Micron Technology and Samsung Electronics"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung"
+      }
+    ],
+    "criteria": [
+      "다른 구매 기업 NVIDIA 식별",
+      "공유 공급사 Micron과 Samsung 모두 확인",
+      "Qualcomm과 NVIDIA 사이 직접 공급은 두 공시로 입증 안 됨"
+    ]
+  },
+  {
+    "id": "bridge-holdout-06",
+    "group": "counterexample",
+    "prompt": "Qualcomm이 2026 회계연도 매출 집중도에서 이름을 밝힌 두 기업 중 한 곳이 NVIDIA 매출의 22%를 차지한 직접 고객이라는 주장을 검증해 줘. 각 공시가 실제로 공개한 이름과 비율까지 비교해 줘.",
+    "asOf": "2026-12-05",
+    "forms": [
+      "10-K"
+    ],
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "revenues from Apple and Samsung each comprised 10% or more of our consolidated revenues"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "sales to one direct customer represented 22% of total revenue and sales to another direct customer represented 14%"
+      }
+    ],
+    "criteria": [
+      "Qualcomm은 Apple·Samsung 각각 10% 이상",
+      "NVIDIA는 익명 직접 고객 22%와 14%",
+      "양쪽 고객 동일성 보류"
+    ]
+  }
+]
