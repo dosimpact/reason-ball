@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from functools import partial
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -57,56 +58,81 @@ class RunsInput(FilingInput):
     offset: int = Field(default=0, ge=0, le=1000000)
 
 
+def _make_tool(client, activity, name, schema, description, operation):
+    async def execute(**kwargs):
+        args = schema(**kwargs).model_dump(mode="json", exclude_none=True)
+        identity = str(uuid4())
+
+        def emit(status):
+            if activity:
+                activity(
+                    {
+                        "id": identity,
+                        "label": f"SEC 모델링 도구 · {name}",
+                        "status": status,
+                        "kind": "node",
+                    }
+                )
+
+        emit("running")
+        try:
+            method, path, params, body = operation(args)
+            result = await client.request(method, path, params=params, body=body)
+            emit("completed")
+            return json.dumps(compact(result), ensure_ascii=False), {
+                "tool": name,
+                "args": args,
+                "result": result,
+            }
+        except asyncio.CancelledError:
+            emit("cancelled")
+            raise
+        except Exception as error:
+            emit("failed")
+            # Provider responses, connection URLs and credentials never become model-visible errors.
+            raise SecReadError(
+                "SEC modeling request failed; results are unavailable. Check service and run status."
+            ) from error
+
+    return StructuredTool.from_function(
+        coroutine=execute,
+        name=name,
+        args_schema=schema,
+        description=description,
+        response_format="content_and_artifact",
+    )
+
+
+def _filing_path(args):
+    return f"modeling/filings/{args['cik']}/{args['accessionNo']}"
+
+
+def build_sec_publication_tools(client=None, activity=None):
+    make = partial(_make_tool, client or SecBffClient(), activity)
+    return [
+        make(
+            "graph_get_modeling_status_sec",
+            FilingInput,
+            "Read actual published model 1/2/3 generation status for an exact filing. Empty stages mean no published result, not a successful run. Never infer graph readiness from historical SUCCEEDED runs.",
+            lambda a: ("GET", _filing_path(a) + "/status", None, None),
+        ),
+        make(
+            "graph_get_modeling_results_sec",
+            ResultsInput,
+            "Read published results for model 1 (Items), 2 (lexical knowledge), or 3 (selected XBRL facts). Preserve provenance, dimensions, units, classification and probabilities. Empty results are not evidence that a fact is absent from SEC.",
+            lambda a: (
+                "GET",
+                _filing_path(a) + f"/results/{a['stage']}",
+                {"limit": a["limit"], "offset": a["offset"]},
+                None,
+            ),
+        ),
+    ]
+
+
 def build_sec_modeling_test_tools(client=None, activity=None):
     client = client or SecBffClient()
-
-    def make(name, schema, description, operation):
-        async def execute(**kwargs):
-            args = schema(**kwargs).model_dump(mode="json", exclude_none=True)
-            identity = str(uuid4())
-
-            def emit(status):
-                if activity:
-                    activity(
-                        {
-                            "id": identity,
-                            "label": f"SEC 모델링 도구 · {name}",
-                            "status": status,
-                            "kind": "node",
-                        }
-                    )
-
-            emit("running")
-            try:
-                method, path, params, body = operation(args)
-                result = await client.request(method, path, params=params, body=body)
-                emit("completed")
-                return json.dumps(compact(result), ensure_ascii=False), {
-                    "tool": name,
-                    "args": args,
-                    "result": result,
-                }
-            except asyncio.CancelledError:
-                emit("cancelled")
-                raise
-            except Exception as error:
-                emit("failed")
-                # Provider responses, connection URLs and credentials never become model-visible errors.
-                raise SecReadError(
-                    "SEC modeling request failed; results are unavailable. Check service and run status."
-                ) from error
-
-        return StructuredTool.from_function(
-            coroutine=execute,
-            name=name,
-            args_schema=schema,
-            description=description,
-            response_format="content_and_artifact",
-        )
-
-    def filing_path(args):
-        return f"modeling/filings/{args['cik']}/{args['accessionNo']}"
-
+    make = partial(_make_tool, client, activity)
     lookup = [
         tool
         for tool in build_sec_tools(client, activity, allow_sync=False)
@@ -115,31 +141,15 @@ def build_sec_modeling_test_tools(client=None, activity=None):
     return [
         *lookup,
         *build_sec_modeling_tools(client),
+        *build_sec_publication_tools(client, activity),
         make(
-            "get_sec_modeling_status",
-            FilingInput,
-            "Read actual published model 1/2/3 generation status for an exact filing. Empty stages mean no published result, not a successful run. Never infer graph readiness from historical SUCCEEDED runs.",
-            lambda a: ("GET", filing_path(a) + "/status", None, None),
-        ),
-        make(
-            "get_sec_modeling_results",
-            ResultsInput,
-            "Read published results for model 1 (Items), 2 (lexical knowledge), or 3 (selected XBRL facts). Preserve provenance, dimensions, units, classification and probabilities. Empty results are not evidence that a fact is absent from SEC.",
-            lambda a: (
-                "GET",
-                filing_path(a) + f"/results/{a['stage']}",
-                {"limit": a["limit"], "offset": a["offset"]},
-                None,
-            ),
-        ),
-        make(
-            "list_sec_modeling_runs",
+            "list_modeling_runs_sec",
             RunsInput,
             "Read durable BFF modeling run history for one exact filing, newest first. Run completion and active graph publication are different states.",
             lambda a: ("GET", "modeling/runs", a, None),
         ),
         make(
-            "get_sec_modeling_run",
+            "get_modeling_run_sec",
             RunInput,
             "Read one durable BFF run by returned UUID, including work units, status and errors. Use to monitor a requested execution; do not invent completion.",
             lambda a: ("GET", f"modeling/runs/{a['runId']}", None, None),
@@ -150,7 +160,7 @@ def build_sec_modeling_test_tools(client=None, activity=None):
             "MUTATION: Start a durable BFF modeling run ONLY when the user explicitly requests execution for this filing/stage. Analysis or status requests alone do not authorize execution. Models 1/2 support 10-K/10-K/A; model 2 needs current model 1. Model 3 supports 10-K/10-Q and always uses direct OpenAI Decisions gpt-6-luna. Return queued runId and monitor it; acceptance is not success. Never provide HTML or execution tokens.",
             lambda a: (
                 "POST",
-                filing_path(a) + f"/model-{a['stage']}/runs",
+                _filing_path(a) + f"/model-{a['stage']}/runs",
                 None,
                 {
                     "extractionModel": "gpt-6-luna"

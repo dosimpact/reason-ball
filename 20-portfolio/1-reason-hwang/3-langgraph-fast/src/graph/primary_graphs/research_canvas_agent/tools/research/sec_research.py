@@ -3,20 +3,24 @@ import asyncio
 import json
 import re
 
+from collections.abc import Callable
+
 from langchain_core.tools import StructuredTool
 from pydantic import Field
 
 from domains.sec_modeling.contracts import FactsRequest
-from domains.sec_modeling_agent.tools import build_sec_modeling_test_tools
+from domains.sec_modeling_agent.tools import build_sec_publication_tools
 from domains.sec_tools.modeling import build_sec_modeling_tools
-from domains.sec_tools.tools import SecBffClient, build_sec_tools
+from domains.sec_tools.tools import FilingsInput, SecBffClient, build_sec_tools
 from domains.tenk.sec_client import SecClient, SecReadError
 
 _FILING_ID = re.compile(r"filing:([0-9]{10}):([0-9]{10}-[0-9]{2}-[0-9]{6})")
-_EVIDENCE_TOOLS = {
-    "get_sec_filing_content", "search_sec_evidence", "query_sec_xbrl_facts",
-    "get_sec_evidence", "get_sec_modeling_results",
-}
+_EVIDENCE_TOOLS = {"get_sec_filing_content", "graph_search_evidence_sec", "graph_query_xbrl_facts_sec"}
+
+
+class CanvasFilingsRequest(FilingsInput):
+    companyName: str | None = Field(default=None, min_length=1, max_length=150,
+                                    description="Stored company name to resolve when its ticker and CIK are unknown.")
 
 
 class CanvasFactsRequest(FactsRequest):
@@ -83,8 +87,7 @@ def _fact_row(row: dict) -> dict:
     )
     fact = {key: row[key] for key in fields if key in row}
     if row.get("valueType") == "text":
-        # TextBlock facts can contain an entire HTML statement. Original text is
-        # available through the filing or evidence-detail tool.
+        # TextBlock facts can contain an entire HTML statement. Use the original filing for more context.
         fact["normalizedValue"] = str(row.get("normalizedValue") or "")[:160] or None
     fact.update({key: context.get(key) for key in ("startDate", "endDate", "instantDate")})
     if isinstance(unit, dict):
@@ -121,164 +124,224 @@ def _processed_detail(payload: dict) -> dict:
     return detail
 
 
-def build_canvas_sec_tools() -> tuple[list[StructuredTool], set[str]]:
+async def _result(tool: StructuredTool, **args) -> dict:
+    visible, artifact = await tool.coroutine(**args)
+    payload = json.loads(visible) if tool.name == "get_sec_filing_content" else artifact["result"]
+    if not isinstance(payload, dict):
+        raise SecReadError("Invalid SEC response.")
+    return payload
+
+
+def _observation(rows: list[dict], payload: dict) -> dict:
+    metadata = {key: payload[key] for key in ("total", "offset", "limit", "nextOffset", "scanExhausted", "retrievalMode")
+                if key in payload}
+    if not rows:
+        return {"status": "no_data", **metadata}
+    urls = {row["filingId"]: row["sourceUrl"] for row in rows}
+    return {
+        "status": "ready", "source": "SEC EDGAR", "evidenceKind": "sec_filing_graph",
+        "sources": [{"id": filing_id, "url": url} for filing_id, url in urls.items()],
+        **({"sourceUrl": next(iter(urls.values()))} if len(urls) == 1 else {}),
+        "rows": rows, **metadata,
+    }
+
+
+async def _resolve_company(tool: StructuredTool, args: dict, company_name: str) -> dict:
+    criteria = {"q": company_name, "pageSize": 15}
+    criteria.update({key: args[key] for key in ("cik", "ticker") if args.get(key)})
+    payload = await _result(tool, **criteria)
+    candidates = [{key: row.get(key) for key in ("cik", "name", "ticker")}
+                  for row in _items(payload) if re.fullmatch(r"[0-9]{10}", str(row.get("cik", "")))]
+    if args.get("ticker") or args.get("cik"):
+        candidates = [
+            row for row in candidates
+            if (not args.get("cik") or row["cik"] == args["cik"])
+            and (not args.get("ticker") or str(row["ticker"]).upper() == args["ticker"])
+            and any(company_name.casefold() in str(value or "").casefold() for value in (row["name"], row["ticker"]))
+        ]
+    if not candidates:
+        return {"status": "no_data", "reason": "No matching issuer was found in the stored SEC directory."}
+    pagination = payload.get("pagination") or {}
+    if not pagination.get("hasNextPage") and pagination.get("totalItems", payload.get("total", len(candidates))) == len(candidates):
+        exact = [row for row in candidates if company_name.casefold() in
+                 (str(row.get("name")).casefold(), str(row.get("ticker")).casefold())]
+        unique = exact or candidates
+        if len(unique) == 1:
+            return {"status": "ready", **unique[0]}
+    return {"status": "ambiguous", "reason": "Several issuers match. Select a listed ticker or CIK.",
+            "candidates": candidates}
+
+
+def _publication_status(stages: dict, stage: int) -> str:
+    published = stages.get(str(stage)) or {}
+    if not published.get("generationId"):
+        return "unpublished"
+    if stage == 2:
+        first = stages.get("1") or {}
+        if not first.get("generationId") or first["generationId"] != published.get("inputGenerationId"):
+            return "stale"
+    return "published"
+
+
+def build_canvas_sec_tools(
+    on_listing: Callable[[dict, str | None, bool], None] | None = None,
+) -> tuple[list[StructuredTool], set[str]]:
     client = SecBffClient(base_url=SecClient().base_url)
-    shared = [
-        *(item for item in build_sec_tools(client, allow_sync=False) if item.name in {
-            "search_sec_companies", "list_sec_filings", "get_sec_filing_content",
-        }),
-        *build_sec_modeling_tools(client),
-        *(item for item in build_sec_modeling_test_tools(client) if item.name in {
-            "get_sec_modeling_status", "get_sec_modeling_results",
-        }),
-    ]
+    shared = {tool.name: tool for tool in [
+        *build_sec_tools(client, allow_sync=False), *build_sec_modeling_tools(client), *build_sec_publication_tools(client),
+    ]}
     filings: dict[str, dict] = {}
-    evidence_filings: dict[str, set[str]] = {}
-    issuers: dict[str, dict] = {}
+
+    async def list_sec_filings(args: dict) -> dict:
+        replay_args = CanvasFilingsRequest(**args).model_dump(exclude_defaults=True, exclude_none=True)
+        company_name = (args.pop("companyName", "") or "").strip()
+        if args["includeContent"] or not (args.get("cik") or args.get("ticker") or company_name):
+            return {"status": "invalid", "reason": "Provide companyName, ticker or CIK and omit includeContent."}
+        if args.get("ticker"):
+            args["ticker"] = args["ticker"].strip().upper()
+        if company_name:
+            issuer = await _resolve_company(shared["search_sec_companies"], args, company_name)
+            if issuer["status"] != "ready":
+                return issuer
+            args["cik"] = issuer["cik"]
+            if issuer.get("ticker"):
+                args["ticker"] = issuer["ticker"]
+        args["pageSize"] = min(args["pageSize"], 20)
+        payload = await _result(shared["list_sec_filings"], **args)
+        items = []
+        for row in _items(payload):
+            different_cik = args.get("cik") and row.get("cik") != args["cik"]
+            if different_cik and not args["includeFormerRegistrants"]:
+                continue
+            if args.get("ticker") and row.get("ticker") and row["ticker"].upper() != args["ticker"]:
+                continue
+            ticker = row.get("ticker") or (None if different_cik else args.get("ticker"))
+            identity = _filing_identity({**row, "ticker": ticker})
+            if identity:
+                filings[identity["filingId"]] = identity
+                items.append(identity)
+        result = {"status": "ready" if items else "no_data", "items": items, "pagination": payload.get("pagination")}
+        if on_listing:
+            pagination = payload.get("pagination") or {}
+            missing = (
+                payload.get("items") == [] and pagination.get("totalItems", payload.get("total", 0)) == 0
+                and not pagination.get("hasNextPage") and args["page"] == 1 and bool(args.get("formType"))
+                and not any(args.get(key) for key in ("status", "parserStatus", "includeFormerRegistrants"))
+            )
+            issuer_ticker = args.get("ticker")
+            if missing and args.get("cik") and not company_name:
+                directory = await _result(shared["search_sec_companies"], cik=args["cik"], pageSize=2)
+                matches = _items(directory)
+                candidate = matches[0] if len(matches) == 1 else {}
+                if candidate.get("cik") != args["cik"] or (issuer_ticker and candidate.get("ticker") != issuer_ticker):
+                    issuer_ticker = None
+                else:
+                    issuer_ticker = candidate.get("ticker")
+            on_listing(replay_args, issuer_ticker, missing)
+            if missing and issuer_ticker:
+                result.update(localMissing=True, ticker=issuer_ticker)
+        return result
 
     def scoped_rows(rows: list[dict], requested: list[str]) -> list[dict]:
-        return [
-            {**row, **filings[row["filingId"]]}
-            for row in rows if row.get("filingId") in requested and row.get("isActive") is not False
-        ]
+        return [{**row, **filings[row["filingId"]]} for row in rows
+                if row.get("filingId") in requested and row.get("isActive") is not False]
 
-    def remember_evidence(rows: list[dict]) -> None:
-        for row in rows:
-            for key in ("evidenceId", "id"):
-                if isinstance(evidence_id := row.get(key), str):
-                    evidence_filings.setdefault(evidence_id, set()).add(row["filingId"])
-            for evidence_id in row.get("evidenceIds") or []:
-                if isinstance(evidence_id, str):
-                    evidence_filings.setdefault(evidence_id, set()).add(row["filingId"])
+    async def get_sec_filing_content(args: dict) -> dict:
+        filing_id = f"filing:{args['cik']}:{args['accessionNo']}"
+        args["limit"] = min(args["limit"], 4500)
+        payload = await _result(shared["get_sec_filing_content"], **args)
+        if not payload.get("text") or not payload.get("queryFound"):
+            return {"status": "no_data", "reason": "The original filing did not return a matching excerpt."}
+        return _observation([{**payload, **filings[filing_id]}], {})
 
-    def wrap(shared_tool: StructuredTool) -> StructuredTool:
-        name = shared_tool.name
-        schema = CanvasFactsRequest if name == "query_sec_xbrl_facts" else shared_tool.args_schema
+    async def with_citation(row: dict) -> dict | None:
+        identity = row.get("evidenceId") or row.get("id")
+        if not identity:
+            return None
+        try:
+            detail = await _result(shared["graph_get_evidence_sec"], evidenceId=identity)
+        except SecReadError:
+            return None
+        if (detail.get("isActive") is not True or detail.get("id") != identity
+                or detail.get("filingId") != row["filingId"] or not row.get("generationId")
+                or detail.get("generationId") != row["generationId"]):
+            return None
+        citation = {**row, **_processed_detail(detail)}
+        if str(row.get("type", "")).lower() == "statement" and not citation.get("supportingText"):
+            citation["statementText"] = citation.pop("text", "")
+            citation["citationStatus"] = "original_text_required"
+        else:
+            citation["citationStatus"] = "verified"
+        return citation
+
+    async def graph_search_evidence_sec(args: dict) -> dict:
+        args["topK"] = min(args["topK"], 6)
+        payload = await _result(shared["graph_search_evidence_sec"], **args)
+        hits = scoped_rows(_items(payload), args["filingIds"])[:args["topK"]]
+        for hit in hits:
+            hit["text"] = str(hit.get("text") or "")[:2100]
+        hydrated = await asyncio.gather(*(with_citation(hit) for hit in hits))
+        result = _observation([row for row in hydrated if row], payload)
+        missing = sum(row is None for row in hydrated)
+        if missing:
+            result["unverifiedHitCount"] = missing
+            result["reason"] = "One or more hits could not be verified against the active filing generation; consult the original filing."
+            if missing == len(hits):
+                result["status"] = "source_unavailable"
+        if payload.get("retrievalMode") == "keyword":
+            result["scopeNote"] = "Keyword search. Use terms in the filing's language and check supporting excerpts for quotations."
+        return result
+
+    async def graph_query_xbrl_facts_sec(args: dict) -> dict:
+        tool = shared["graph_query_xbrl_facts_sec"]
+        local_name = args.pop("conceptLocalName", None)
+        args["limit"] = min(args["limit"], 12)
+        payload = await _scan_facts(tool, args, local_name) if local_name else await _result(tool, **args)
+        return _observation(scoped_rows([_fact_row(row) for row in _items(payload)], args["filingIds"]), payload)
+
+    async def publication(filing_id: str, stage: int) -> dict:
+        filing = filings[filing_id]
+        try:
+            data = await _result(shared["graph_get_modeling_status_sec"], cik=filing["cik"], accessionNo=filing["accessionNo"])
+            stages = data.get("stages")
+            status = _publication_status(stages, stage) if isinstance(stages, dict) else "unavailable"
+        except SecReadError:
+            status = "unavailable"
+        return {"filingId": filing_id, "stage": stage, "publicationStatus": status}
+
+    def register(operation, *, schema=None, description=None, stage=None):
+        tool = shared[operation.__name__]
+        schema = schema or tool.args_schema
 
         async def read(**kwargs):
             args = schema(**kwargs).model_dump(exclude_none=True)
-            local_name = args.pop("conceptLocalName", None)
-            requested_ids: list[str] = []
-            if name == "search_sec_companies":
-                args["pageSize"] = min(args["pageSize"], 15)
-            elif name == "list_sec_filings":
-                if not (args.get("ticker") or args.get("cik")) or args["includeContent"]:
-                    return {"status": "invalid", "reason": "Provide a CIK or ticker and omit includeContent."}
-                args["pageSize"] = min(args["pageSize"], 20)
-            elif name in {"get_sec_filing_content", "get_sec_modeling_status", "get_sec_modeling_results"}:
-                requested_ids = [f"filing:{args['cik']}:{args['accessionNo']}"]
-                if name == "get_sec_filing_content":
-                    args["limit"] = min(args["limit"], 4500)
-                if name == "get_sec_modeling_results":
-                    args["limit"] = min(args["limit"], 10)
-            elif name == "get_sec_evidence":
-                matches = evidence_filings.get(args["evidenceId"], set())
-                if len(matches) != 1:
-                    return {"status": "invalid", "reason": "Use an unambiguous evidence ID returned by search or facts this turn."}
-                requested_ids = list(matches)
-            else:
-                requested_ids = args["filingIds"]
-                if name == "search_sec_evidence":
-                    args["topK"] = min(args["topK"], 6)
-                else:
-                    args["limit"] = min(args["limit"], 12)
-
-            if any(filing_id not in filings for filing_id in requested_ids):
+            requested = args.get("filingIds", [])
+            if operation is get_sec_filing_content:
+                requested = [f"filing:{args['cik']}:{args['accessionNo']}"]
+            if any(filing_id not in filings for filing_id in requested):
                 return {"status": "invalid", "reason": "Verify each filing with list_sec_filings first."}
-
             try:
                 async with asyncio.timeout(15):
-                    if local_name:
-                        payload = await _scan_facts(shared_tool, args, local_name)
-                    else:
-                        visible, artifact = await shared_tool.coroutine(**args)
-                        payload = json.loads(visible) if name == "get_sec_filing_content" else artifact["result"]
+                    result = await operation(args)
+                    if stage and result["status"] == "no_data":
+                        result["modeling"] = await asyncio.gather(*(publication(filing_id, stage) for filing_id in dict.fromkeys(requested)))
+                    return result
             except (SecReadError, TimeoutError):
                 return {"status": "source_unavailable", "reason": "The SEC BFF did not return this result."}
-            if not isinstance(payload, dict):
-                return {"status": "source_unavailable", "reason": "Invalid SEC result."}
-
-            if name == "search_sec_companies":
-                items = _items(payload)
-                issuers.update({row["cik"]: row for row in items if isinstance(row.get("cik"), str)})
-                return {**payload, "status": "ready" if items else "no_data"}
-            if name == "list_sec_filings":
-                items = []
-                for row in _items(payload):
-                    cik = row.get("cik")
-                    if args.get("cik") and cik != args["cik"] and not args["includeFormerRegistrants"]:
-                        continue
-                    if args.get("ticker") and row.get("ticker") and row["ticker"].upper() != args["ticker"].upper():
-                        continue
-                    issuer = issuers.get(cik, {})
-                    identity = _filing_identity({
-                        **row, "ticker": row.get("ticker") or issuer.get("ticker") or args.get("ticker"),
-                    })
-                    if identity:
-                        filings[identity["filingId"]] = identity
-                        items.append(identity)
-                return {"status": "ready" if items else "no_data", "items": items,
-                        "pagination": payload.get("pagination")}
-            if name == "get_sec_modeling_status":
-                stages = payload.get("stages", {})
-                return {"status": "ready", "modeling": {
-                    stage: {key: row[key] for key in ("generationId", "inputGenerationId", "publishedAt")
-                            if key in row}
-                    for stage, row in stages.items() if isinstance(row, dict)
-                }}
-            if name == "get_sec_filing_content":
-                rows = scoped_rows(
-                    [{**payload, "filingId": requested_ids[0]}]
-                    if payload.get("text") and payload.get("queryFound") else [],
-                    requested_ids,
-                )
-            elif name == "get_sec_evidence":
-                rows = scoped_rows([_processed_detail(payload)] if payload.get("isActive") is True else [],
-                                   requested_ids)
-            elif name == "search_sec_evidence":
-                rows = scoped_rows([
-                    {**row, "text": str(row.get("text", ""))[:2100]} for row in _items(payload)
-                ], requested_ids)
-            elif name == "query_sec_xbrl_facts":
-                rows = scoped_rows([_fact_row(row) for row in _items(payload)], requested_ids)
-            else:
-                rows = scoped_rows([
-                    {**(_fact_row(row) if args["stage"] == 3 else _processed_detail(row)),
-                     "filingId": row.get("filingId", requested_ids[0]),
-                     "generationId": row.get("generationId") or payload.get("generationId"),
-                     "evidenceId": row.get("id")}
-                    for row in _items(payload)
-                ], requested_ids) if payload.get("generationId") else []
-            if not rows:
-                note = (
-                    "The original filing did not return a matching excerpt."
-                    if name == "get_sec_filing_content"
-                    else "Published data did not return matching active evidence. Check modeling status and the original filing."
-                )
-                return {"status": "no_data", "reason": note,
-                        **{key: payload[key] for key in ("total", "offset", "limit", "nextOffset", "scanExhausted", "retrievalMode") if key in payload}}
-            if name in {"search_sec_evidence", "query_sec_xbrl_facts", "get_sec_modeling_results"}:
-                remember_evidence(rows)
-            urls = {row["filingId"]: row["sourceUrl"] for row in rows}
-            result = {
-                "status": "ready", "source": "SEC EDGAR", "evidenceKind": "sec_filing_graph",
-                "sources": [{"id": filing_id, "url": url} for filing_id, url in urls.items()],
-                "rows": rows,
-                **{key: payload[key] for key in ("total", "offset", "limit", "nextOffset", "scanExhausted", "retrievalMode") if key in payload},
-            }
-            if len(urls) == 1:
-                result["sourceUrl"] = next(iter(urls.values()))
-            if name == "search_sec_evidence":
-                result["scopeNote"] = "Graph matches locate evidence. Verify citations against supporting chunks and original text."
-                if payload.get("retrievalMode") == "keyword":
-                    result["retrievalMode"] = "keyword"
-                    result["scopeNote"] = (
-                        "Keyword matching was used. Use a short phrase in the filing's language and verify original wording."
-                    )
-            return result
 
         return StructuredTool.from_function(
-            coroutine=read, name=name, args_schema=schema, description=shared_tool.description,
+            coroutine=read, name=operation.__name__, args_schema=schema, description=description or tool.description,
         )
 
-    return [wrap(item) for item in shared], _EVIDENCE_TOOLS
+    return [
+        register(list_sec_filings, schema=CanvasFilingsRequest, description=(
+            "List stored SEC filings by ticker, ten-digit CIK or companyName. Resolve names internally. "
+            "If several issuers match, use the returned candidates to disambiguate. Returns verified filing IDs and SEC links."
+        )),
+        register(get_sec_filing_content),
+        register(graph_search_evidence_sec, stage=2, description=(
+            "Search published graph chunks and statements for verified filingIds. Returns filing links and supporting text "
+            "for citations; use get_sec_filing_content for more original context. Empty results include publication status."
+        )),
+        register(graph_query_xbrl_facts_sec, schema=CanvasFactsRequest, stage=3),
+    ], _EVIDENCE_TOOLS

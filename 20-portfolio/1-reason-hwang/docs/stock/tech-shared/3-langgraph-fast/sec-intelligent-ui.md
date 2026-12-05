@@ -39,7 +39,7 @@
 
 기업 검색은 `domains/sec_tools/lookup.py`에서 모델 없이 기존 StructuredTool을 직접 호출하며 HTTP GET `/companies`도 이 경로를 사용한다. `agent.search_companies`는 호환 진입점이다. 확정 CIK의 `/prepare`는 아래 SEC-PREPARE-001에 따라 모델 호출 없이 기존 도구를 순서대로 실행한다. 검색 결과·공시 식별자·본문은 실제 tool artifact에서 가져온다. `/prepare`는 `toolCalls` 이름 목록을 추가 반환한다. 대상 CIK 범위와 refresh 정책을 실행 시 검증하며, 프런트의 resolve→prepare→chat 연결과 최종 분석 그래프는 유지한다.
 
-독립 `graph/primary_graphs/sec_deep_agent/workflow.py`는 `create_deep_agent`를 사용한다. `langgraph.json`의 graph ID는 `sec_deep_agent`다. LangGraph 개발 서버에서는 표준 messages 입력을 받는다. FastAPI graph registry에서도 같은 graph ID로 실행할 수 있다. 전용 HTTP 경로는 `/api/sec-deep-agent/research`다. 이 endpoint는 `{message, history?}` 입력에 `{report, toolCalls, sources}`를 반환하며 SEC Chat threadId는 사용하지 않는다. Accept SSE이면 RUN_STARTED → sec.activity → sec.report → RUN_FINISHED 또는 RUN_ERROR다. 호출당 900초·recursion_limit=80이다. 기존 채팅의 lookup·prepare·확정 수집에는 모델 loop가 없다.
+독립 `graph/primary_graphs/sec_deep_agent/workflow.py`는 `create_deep_agent`에 공통 SEC 도구와 게시 자료 조회 도구 5개를 등록한다. [에이전트별 SEC 모델링 도구](../../us-corporate-filings/sec-modeling.md) `langgraph.json`의 graph ID는 `sec_deep_agent`다. LangGraph 개발 서버에서는 표준 messages 입력을 받는다. FastAPI graph registry에서도 같은 graph ID로 실행할 수 있다. 전용 HTTP 경로는 `/api/sec-deep-agent/research`다. 이 endpoint는 `{message, history?}` 입력에 `{report, toolCalls, sources}`를 반환하며 SEC Chat threadId는 사용하지 않는다. Accept SSE이면 RUN_STARTED → sec.activity → sec.report → RUN_FINISHED 또는 RUN_ERROR다. 호출당 900초·recursion_limit=80이다. 기존 채팅의 lookup·prepare·확정 수집에는 모델 loop가 없다.
 
 Deep Agent는 계획·가상 파일·기본 위임 도구를 사용할 수 있다. 기본 파일은 실행 상태이며 호스트 파일로 저장되지 않는다. 리포트는 Markdown이며 독립 endpoint에서 OpenUI를 강제로 생성하지 않는다. 기존 SEC Chat은 OpenUI를 유지한다. 독립 리포트의 sources는 메인 그래프가 목록 조회하고 원문을 읽은 공시로 제한한다. 기존 SEC Chat의 구절 ID 기반 인용 검증과 달리 독립 리포트의 모든 인용·계산을 자동으로 검증하는 기능은 아직 없다. 전체 기업 수집은 사용자가 전체 수집을 명시했을 때만 선택하도록 tool 설명과 시스템 지시에 명시했다.
 
@@ -83,7 +83,7 @@ SelectedSyncInput으로 `ciks=[CIK]`, tickers=[], 요청 years/since, downloadDo
 
 ## SEC-RESEARCH-MODELING-001: 기존 Research Chat의 게시 모델링 조회
 
-`/sec-chat`의 기존 공시 분석 그래프는 원문 Item 선택 뒤 실제 `bind_tools` 루프로 `search_sec_evidence`, `query_sec_xbrl_facts`, `get_sec_evidence`를 사용할 수 있다. 모델이 질문·최근6개 대화(각2000자)·해석된 task를 보고 조회를 선택한다. prepared source의 CIK10/접수번호로 만든 정확한 단일 filingId만 허용하며, 응답 행도 같은 filingId인지 검증한다. evidence 상세는 이번 조회에서 반환된 ID만 접근한다. 수집/모델링 실행 도구는 노출하지 않는다.
+`/sec-chat`의 기존 공시 분석 그래프는 원문 Item 선택 뒤 실제 `bind_tools` 루프로 `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`, `graph_get_evidence_sec`를 사용할 수 있다. 모델이 질문·최근6개 대화(각2000자)·해석된 task를 보고 조회를 선택한다. prepared source의 CIK10/접수번호로 만든 정확한 단일 filingId만 허용하며, 응답 행도 같은 filingId인지 검증한다. evidence 상세는 이번 조회에서 반환된 ID만 접근한다. 수집/모델링 실행 도구는 노출하지 않는다.
 
 조회는 최대6번 모델 라운드/8tool calls/60초, 결과는 최대40개 packet이고 각 응답의20행까지만 선택한다. 모델 입력은 text3000자/metadata필드4000자 상한으로 제한하며 HTML·embedding·원본 전체 배열을 전달하지 않는다. 실제 artifact는 범위 검증 뒤 compact packet으로만 답변 단계에 들어간다. XBRL context·단위·dimension·선택이유는 가능한 원래 구조를 보존하고 잘린 metadata는 표시한다. 빈 결과/장애/잘못된 범위는 원문 Item 답변으로 fallback하며 미모델링을 공시나 사실 부재로 해석하지 않는다. 취소는 전파한다.
 

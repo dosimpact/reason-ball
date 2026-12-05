@@ -77,7 +77,7 @@ async def test_capability_prompt_distinguishes_published_evidence_and_explain_on
     model = Model()
     await resolve_conversation(ConversationRequest(message="이 채팅에서 게시 모델링 근거로 무엇을 물을 수 있나요?"), None, model)
     prompt = model.calls[ConversationIntent][0][0].content
-    assert "search_sec_evidence, query_sec_xbrl_facts and get_sec_evidence" in prompt
+    assert "graph_search_evidence_sec, graph_query_xbrl_facts_sec and graph_get_evidence_sec" in prompt
     assert "NOT a stored DCF/valuation model" in prompt
     assert "지금은 실행하지 마" in prompt
     assert "10-K, 10-Q, 8-K and their amendments" in prompt

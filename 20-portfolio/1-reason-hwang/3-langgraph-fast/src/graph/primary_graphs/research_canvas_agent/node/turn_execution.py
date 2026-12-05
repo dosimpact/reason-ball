@@ -728,21 +728,22 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
 def _sec_graph_render_context(observations: dict) -> dict:
     """Carry the selected filing evidence into the separate model call that writes the panel."""
     by_observation = {}
-    keys = ("filingId", "ticker", "reportDate", "formType", "sourceUrl", "itemCode",
+    keys = ("filingId", "ticker", "reportDate", "formType", "sourceUrl", "itemCode", "type", "citationStatus",
             "conceptQName", "normalizedValue", "unit", "instantDate", "startDate", "endDate",
             "dimensions", "isNil", "conflict", "selectionReason")
     for key, observation in observations.items():
         payload = observation["payload"]
         if payload.get("evidenceKind") != "sec_filing_graph":
             continue
+        text_limit = 4500 if observation["tool"] == "get_sec_filing_content" else 2100
         rows = []
         for row in payload.get("rows", []):
             sample = {field: row[field] for field in keys if row.get(field) is not None}
             for field in ("text", "excerpt", "quote"):
                 if isinstance(row.get(field), str):
-                    sample[field] = row[field][:1500]
+                    sample[field] = row[field][:text_limit]
             if chunks := row.get("supportingChunks"):
-                sample["supportingExcerpts"] = [chunk["text"][:1200] for chunk in chunks if chunk.get("text")]
+                sample["supportingExcerpts"] = [chunk["text"][:2500] for chunk in chunks if chunk.get("text")]
             rows.append(sample)
         by_observation[key] = {"tool": observation["tool"], "rows": rows, "sources": payload.get("sources", [])}
     return {"secFilingEvidence": by_observation} if by_observation else {}

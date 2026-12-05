@@ -86,6 +86,23 @@ class PromptSelection:
     supporting: tuple[Profile, ...] = ()
 
 
+_GRAPH_SOURCE = re.compile(
+    r"(?<![A-Za-z0-9])i?xbrl(?![A-Za-z0-9])|knowledge graph|graph\s*(?:db|database)|"
+    r"(?:sec|10-[kq]|공시|모델링)\s*(?:공시\s*)?(?:지식\s*)?그래프(?:에서|로|를?\s*(?:검색|조회|기반))|"
+    r"(?:from|in|using|search|query)\s+(?:the\s+)?(?:sec|10-[kq]|filing)\s+graph",
+    re.IGNORECASE,
+)
+
+
+def focused_sec_graph(question: str, selection: PromptSelection) -> bool:
+    return (
+        selection.primary == "filings" and selection.scope == "focused" and not selection.supporting
+        and bool(_GRAPH_SOURCE.search(question))
+        and not re.search(r"원문\s*보고서.{0,12}요약|보고서.{0,8}(?:요약|개요)|"
+                          r"(?:filing|annual report)\s+(?:summary|overview)|fundsmith|13f", question, re.I)
+    )
+
+
 def select_prompt_profiles(question: str) -> PromptSelection:
     """Select domain guidance from the latest user request."""
     filings = bool(_FILING_TERMS.search(question))

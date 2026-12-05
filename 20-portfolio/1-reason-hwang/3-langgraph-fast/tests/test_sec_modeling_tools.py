@@ -16,8 +16,8 @@ def test_analysis_tools_use_published_bff_endpoints():
     client = Client()
     tools = {tool.name: tool for tool in build_sec_modeling_tools(client)}
     scope = ["filing:0000320193:0000320193-26-000001"]
-    asyncio.run(tools["search_sec_evidence"].ainvoke({"query": "risk", "filingIds": scope}))
-    asyncio.run(tools["query_sec_xbrl_facts"].ainvoke({"filingIds": scope, "conceptQName": "{gaap}Revenue"}))
-    asyncio.run(tools["get_sec_evidence"].ainvoke({"evidenceId": "chunk/a?b"}))
+    asyncio.run(tools["graph_search_evidence_sec"].ainvoke({"query": "risk", "filingIds": scope}))
+    asyncio.run(tools["graph_query_xbrl_facts_sec"].ainvoke({"filingIds": scope, "conceptQName": "{gaap}Revenue"}))
+    asyncio.run(tools["graph_get_evidence_sec"].ainvoke({"evidenceId": "chunk/a?b"}))
     assert [call[:2] for call in client.calls] == [("POST", "modeling/search"), ("POST", "modeling/facts/query"), ("GET", "modeling/evidence/chunk%2Fa%3Fb")]
     assert client.calls[0][2]["body"]["filingIds"] == scope

@@ -274,7 +274,9 @@ Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 F
 
 임베딩 크레딧이 소진된 환경에서 NVIDIA 10-K의 거래 상대방을 키워드로 찾아 실제 캔버스 답변의 근거를 확인했다. 이 실서비스 검증에서 사용한 검색 방식은 키워드였다. 회귀 사례는 [키워드 검색 Bruno 테스트](../../../3-langgraph-fast/bruno-api-tests/42-sec-keyword-fallback/)에서 확인할 수 있다.
 
-리서치 캔버스에서는 `search_sec_evidence`, `get_sec_evidence`, `query_sec_xbrl_facts`로 선택한 공시의 게시 근거를 조사한다. 회사별로 공시 ID와 출처를 유지해 복수 기업을 비교한다. [캔버스 동작과 시작 질문](../research-canvas/INDEX.md)
+리서치 캔버스 에이전트는 `graph_search_evidence_sec`와 `graph_query_xbrl_facts_sec`로 선택한 공시의 게시 근거를 조사한다. 회사별로 공시 ID와 출처를 유지해 복수 기업을 비교한다. [캔버스 동작과 시작 질문](../research-canvas/INDEX.md)
+
+SEC Deep Agent는 그래프 검색·XBRL 수치·근거 상세 외에 `graph_get_modeling_status_sec`와 `graph_get_modeling_results_sec`를 직접 선택해 공시별로 모델링 1·2·3의 게시 상태와 단계별 결과를 확인할 수 있다. 모델링 테스트 에이전트에서 실제 모델로 AAPL 10-K를 조사해 그래프 조회 5개가 새 이름으로 호출되는 것을 확인했다.
 
 Host `/langgraph-dev-chat`에서 **SEC 모델링 테스트** (`sec_modeling_agent`)를 선택한다. 기술적 분석 에이전트와
 같은 `deepagents.create_deep_agent`, 공유 `chat_model()`, native `messages` 상태를 사용한다.
@@ -282,9 +284,9 @@ Host `/langgraph-dev-chat`에서 **SEC 모델링 테스트** (`sec_modeling_agen
 Host는 이 그래프를 채팅 모드로 분류하고 `values` 스트림을 소비한다. 별도 화면·OpenUI 템플릿은 추가하지 않는다.
 
 - 회사·공시 탐색: `search_sec_companies`, `list_sec_filings`.
-- 게시 상태·결과: `get_sec_modeling_status`, `get_sec_modeling_results`.
-- 검색·근거: `search_sec_evidence`, `query_sec_xbrl_facts`, `get_sec_evidence`.
-- 실행 조회: `list_sec_modeling_runs`, `get_sec_modeling_run`.
+- 게시 상태·결과: `graph_get_modeling_status_sec`, `graph_get_modeling_results_sec`.
+- 검색·근거: `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`, `graph_get_evidence_sec`.
+- 실행 조회: `list_modeling_runs_sec`, `get_modeling_run_sec`.
 - 명시적으로 요청된 실행 관리: `start_sec_modeling`, `cancel_sec_modeling_run`, `retry_sec_modeling_run`.
 
 도구는 BFF `/api/sec/modeling/*`를 호출한다. 정확한 공시의 게시 상태를 위해

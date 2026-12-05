@@ -33,6 +33,8 @@ For a simultaneous SEC filing comparison, use one type observation with plot tab
 dataset rows, and observation_ids for the supplied SEC graph evidence from each issuer.
 Select ticker (or cik if absent) as category. For facts, select label, normalizedValue,
 period, unit and sourceUrl as value_fields when present. For narrative evidence, select
-verified supportingText or original text and reportDate and sourceUrl when present.
+the selected get_sec_filing_content observation for each issuer when quoting its filing.
+Include these original-text observation IDs in the table alongside relevant graph observations.
+Use verified supportingText when no separate original-text observation is available. Preserve reportDate and sourceUrl.
 Fact values remain exact strings and missing values remain blank. Do not replace the graph
 evidence with a fresh sec panel or an entity-switching view.

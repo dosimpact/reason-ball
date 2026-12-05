@@ -46,9 +46,9 @@ class Model:
             completed = [m for m in messages if isinstance(m, ToolMessage)]
             index = len(completed)
             sequence = [
-                ("search_sec_evidence", {"query": "revenue", "filingIds": [FILING_ID]}),
-                ("query_sec_xbrl_facts", {"filingIds": [FILING_ID]}),
-                ("get_sec_evidence", {"evidenceId": "ev-001"}),
+                ("graph_search_evidence_sec", {"query": "revenue", "filingIds": [FILING_ID]}),
+                ("graph_query_xbrl_facts_sec", {"filingIds": [FILING_ID]}),
+                ("graph_get_evidence_sec", {"evidenceId": "ev-001"}),
             ]
             if self.mode in ("empty", "failure") and index >= 2:
                 return AIMessage(

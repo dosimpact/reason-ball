@@ -126,7 +126,7 @@ def main():
             report["threadId"] = thread_id
             question = (
                 "SEC 모델링 POC 읽기 전용 확인입니다. 저장된 AAPL 최신 10-K 한 건을 찾아, "
-                "모델1은 get_sec_modeling_results(stage=1), 모델2는 search_sec_evidence, 모델3는 query_sec_xbrl_facts 도구로 각각 실제 조회하세요. "
+                "모델1은 graph_get_modeling_results_sec(stage=1), 모델2는 graph_search_evidence_sec, 모델3는 graph_query_xbrl_facts_sec 도구로 각각 실제 조회하세요. "
                 "각 모델의 원문 근거 ID와 모델3 분류·값·기간·단위·차원을 함께 짧게 비교하세요. "
                 "모델2 데이터가 없으면 그 사실을 명시하세요. 수집·재모델링·삭제를 실행하지 마세요."
             )
@@ -174,9 +174,9 @@ def main():
             ]
             assert calls and answers, "Run did not return tool calls and a final answer"
             required = {
-                "get_sec_modeling_results",
-                "search_sec_evidence",
-                "query_sec_xbrl_facts",
+                "graph_get_modeling_results_sec",
+                "graph_search_evidence_sec",
+                "graph_query_xbrl_facts_sec",
             }
             assert required <= set(calls), (
                 "Run did not exercise all three modeling read paths"

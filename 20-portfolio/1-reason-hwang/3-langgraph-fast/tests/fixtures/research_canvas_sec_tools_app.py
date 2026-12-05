@@ -16,16 +16,12 @@ FILING_IDS = {
 }
 SCOPED_ISSUERS = list(FILING_IDS.values())
 SEC_TOOLS = {
-    "search_sec_companies",
     "list_sec_filings",
     "get_sec_filing_content",
-    "get_sec_modeling_status",
-    "get_sec_modeling_results",
-    "search_sec_evidence",
-    "query_sec_xbrl_facts",
-    "get_sec_evidence",
+    "graph_search_evidence_sec",
+    "graph_query_xbrl_facts_sec",
 }
-QUESTION = "AAPL과 NVDA의 SEC 10-K 공시 매출을 비교해 채팅에 알려 줘."
+QUESTION = "AAPL과 NVDA의 SEC 10-K 그래프에서 공시 매출을 비교해 채팅에 알려 줘."
 
 
 def _call(name, args, call_id):
@@ -38,6 +34,9 @@ class SecFixtureModel:
     def bind_tools(self, tools, **kwargs):
         registered = {tool.name for tool in tools}
         assert SEC_TOOLS <= registered
+        assert not {"fundsmith_filing", "read_company_filings", "read_filing_report"} & registered
+        assert not {"search_sec_companies", "graph_get_evidence_sec",
+                    "graph_get_modeling_status_sec", "graph_get_modeling_results_sec"} & registered
         assert (
             not {
                 "sync_all_sec_company_filings",
@@ -55,56 +54,30 @@ class SecFixtureModel:
             if isinstance(message, ToolMessage)
         }
         calls = []
-        if "discover-AAPL" not in completed:
+        if "list-AAPL" not in completed:
             calls = [
-                _call("search_sec_companies", {"ticker": ticker}, f"discover-{ticker}")
-                for ticker in ISSUERS
-            ]
-        elif "list-AAPL" not in completed:
-            calls = [
-                _call(
-                    "list_sec_filings",
-                    {"cik": cik, "formType": "10-K"},
-                    f"list-{ticker}",
-                )
-                for ticker, (cik, _) in ISSUERS.items()
+                _call("list_sec_filings", {"companyName": company, "formType": "10-K"}, f"list-{ticker}")
+                for ticker, company in (("AAPL", "Apple"), ("NVDA", "NVIDIA"))
             ]
         elif "search" not in completed:
             cik, accession = ISSUERS["AAPL"]
             calls = [
-                _call(
-                    "get_sec_modeling_status",
-                    {"cik": cik, "accessionNo": accession},
-                    "publication",
-                ),
-                _call(
-                    "get_sec_modeling_results",
-                    {"cik": cik, "accessionNo": accession, "stage": 2},
-                    "published-results",
-                ),
                 _call(
                     "get_sec_filing_content",
                     {"cik": cik, "accessionNo": accession, "query": "Net sales"},
                     "original",
                 ),
                 _call(
-                    "search_sec_evidence",
+                    "graph_search_evidence_sec",
                     {"filingIds": SCOPED_ISSUERS, "query": "sales"},
                     "search",
                 ),
-                _call("query_sec_xbrl_facts", {"filingIds": SCOPED_ISSUERS}, "facts"),
+                _call("graph_query_xbrl_facts_sec", {"filingIds": SCOPED_ISSUERS}, "facts"),
             ]
-        elif "detail" not in completed:
+        elif "unknown-filing" not in completed:
             calls = [
-                _call("get_sec_evidence", {"evidenceId": "ev-AAPL"}, "detail"),
                 _call(
-                    "get_sec_evidence", {"evidenceId": "colliding"}, "ambiguous-detail"
-                ),
-                _call(
-                    "get_sec_evidence", {"evidenceId": "ungrounded"}, "unknown-detail"
-                ),
-                _call(
-                    "query_sec_xbrl_facts",
+                    "graph_query_xbrl_facts_sec",
                     {
                         "filingIds": [
                             FILING_IDS["AAPL"],
@@ -120,22 +93,20 @@ class SecFixtureModel:
         return AIMessage(content="AAPL과 NVDA의 보고 기간과 단위를 검토했습니다.")
 
 
-def sec_client(trace):
+def sec_client(trace, *, long_excerpts=False):
     def respond(request):
         path = request.url.path.removeprefix("/api/sec/")
         body = json.loads(request.content) if request.content else None
         trace.append((request.method, path, body))
         if path == "companies":
-            ticker = request.url.params["ticker"]
-            return httpx.Response(
-                200,
-                json={
-                    "items": [
-                        {"ticker": ticker, "cik": ISSUERS[ticker][0], "name": ticker}
-                    ],
-                    "total": 1,
-                },
-            )
+            names = {"AAPL": "Apple", "NVDA": "NVIDIA"}
+            query = request.url.params.get("q", "")
+            companies = [
+                {"ticker": ticker, "cik": ISSUERS[ticker][0], "name": name}
+                for ticker, name in names.items()
+                if query in (name, "Both") or request.url.params.get("ticker") == ticker
+            ]
+            return httpx.Response(200, json={"items": companies, "total": len(companies)})
         if path == "filings":
             cik = request.url.params["cik"]
             ticker = next(
@@ -170,38 +141,22 @@ def sec_client(trace):
                 text="<html><p>Net sales were 100 USD in the reporting period.</p></html>",
             )
         if path.endswith("/status"):
-            return httpx.Response(
-                200,
-                json={
-                    "stages": {
-                        "2": {
-                            "generationId": "published",
-                            "publishedAt": "2025-11-01T12:00:00Z",
-                        },
-                        "3": None,
-                    }
-                },
-            )
-        if path.endswith("/results/2"):
-            return httpx.Response(
-                200,
-                json={
-                    "generationId": "published",
-                    "items": [_source("AAPL")],
-                    "total": 1,
-                },
-            )
+            stages = {"1": {"generationId": "structure"}}
+            if ISSUERS["AAPL"][0] in path:
+                stages["2"] = {"generationId": "published", "inputGenerationId": "structure"}
+            return httpx.Response(200, json={"stages": stages})
         if path == "modeling/search":
             assert body["filingIds"] == SCOPED_ISSUERS
-            return httpx.Response(
-                200,
-                json={
-                    "items": [
-                        {**_source(ticker), "evidenceIds": ["colliding"]}
-                        for ticker in ISSUERS
-                    ]
-                },
-            )
+            if body["query"] == "missing":
+                return httpx.Response(200, json={"items": []})
+            if body["query"] == "foreign-detail":
+                rows = [
+                    {**_source(ticker), "id": f"wrong-{ticker}", "evidenceId": f"wrong-{ticker}"}
+                    for ticker in ISSUERS
+                ]
+            else:
+                rows = [_source(ticker) for ticker in ISSUERS]
+            return httpx.Response(200, json={"items": rows})
         if path == "modeling/facts/query":
             assert body["filingIds"] == SCOPED_ISSUERS
             return httpx.Response(
@@ -237,8 +192,22 @@ def sec_client(trace):
                     ]
                 },
             )
-        if path == "modeling/evidence/ev-AAPL":
-            return httpx.Response(200, json=_source("AAPL"))
+        if path in {"modeling/evidence/wrong-AAPL", "modeling/evidence/wrong-NVDA"}:
+            evidence_id = path.rsplit("/", 1)[-1]
+            source = {**_source("NVDA"), "id": evidence_id, "text": "FOREIGN DISCLOSURE"}
+            if evidence_id == "wrong-NVDA":
+                source["generationId"] = "obsolete"
+            return httpx.Response(200, json=source)
+        if path in {"modeling/evidence/ev-AAPL", "modeling/evidence/ev-NVDA"}:
+            ticker = path.rsplit("-", 1)[-1]
+            source = _source(ticker)
+            chunk = {**source, "text": f"{ticker} verified source paragraph."}
+            if long_excerpts:
+                chunk["text"] = f"{ticker} verified source paragraph. " * 100
+                source.update({"text": chunk["text"], "excerpt": chunk["text"], "rawValue": chunk["text"]})
+            foreign_chunk = {**chunk, "filingId": FILING_IDS["NVDA" if ticker == "AAPL" else "AAPL"],
+                             "text": "FOREIGN DISCLOSURE"}
+            return httpx.Response(200, json={**source, "supportingChunks": [foreign_chunk, chunk]})
         raise AssertionError(f"Unexpected SEC BFF request {request.method} {path}")
 
     return SecBffClient(

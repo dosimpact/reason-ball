@@ -20,3 +20,7 @@
 | 이전 기간 비교 | `$researchCanvasComparePrevious` | 동일한 관측 기준의 두 연속 기간을 비교하는 작업본 설정. |
 
 브라우저 저장과 그래프 결과의 경계는 [리서치 캔버스 설계](../research-canvas/INDEX.md#캔버스와-분석-대화)에서 확인한다.
+
+## SEC 모델링 조회 도구
+
+에이전트가 호출하는 SEC 모델링 조회 도구 이름은 `_sec`로 끝난다. 게시된 Graph DB 자료(모델링 1·2·3)를 읽는 도구에는 `graph_` 접두사도 붙인다. 실행 이력 조회는 `_sec`만 붙인다. 에이전트별 도구 목록은 [SEC 모델링 설계](../us-corporate-filings/sec-modeling.md)에서 확인한다.

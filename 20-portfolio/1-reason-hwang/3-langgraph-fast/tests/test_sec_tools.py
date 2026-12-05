@@ -197,6 +197,35 @@ async def test_independent_deep_agent_uses_sec_tools_and_returns_report():
 
 
 @pytest.mark.asyncio
+async def test_independent_deep_agent_dispatches_five_published_graph_reads():
+    log = []
+
+    def respond(request):
+        log.append(request.url.path.removeprefix('/api/sec/modeling/'))
+        return httpx.Response(200, json={'items': []})
+
+    filing = {'cik': FILING['cik'], 'accessionNo': FILING['accessionNo']}
+    scope = [f"filing:{filing['cik']}:{filing['accessionNo']}"]
+    calls = [
+        call('graph_get_modeling_status_sec', **filing),
+        call('graph_get_modeling_results_sec', **filing, stage=2),
+        call('graph_search_evidence_sec', filingIds=scope, query='sales'),
+        call('graph_query_xbrl_facts_sec', filingIds=scope),
+        call('graph_get_evidence_sec', evidenceId='chunk-id'),
+    ]
+    model = ToolModel(responses=[*calls, AIMessage(content='done')])
+    result = await build_sec_deep_agent(
+        model, SecBffClient(transport=httpx.MockTransport(respond)),
+    ).ainvoke({'messages': [HumanMessage(content='Read the published stages.')]})
+    assert len(artifacts(result)) == 5
+    assert log == [
+        f"filings/{filing['cik']}/{filing['accessionNo']}/status",
+        f"filings/{filing['cik']}/{filing['accessionNo']}/results/2",
+        'search', 'facts/query', 'evidence/chunk-id',
+    ]
+
+
+@pytest.mark.asyncio
 async def test_tool_cancellation_propagates():
     class Client:
         async def request(self, *args, **kwargs):

@@ -6,9 +6,9 @@ execution, source quotation, numerical result, successful publication or validat
 
 Resolve companies and filings with search_sec_companies and list_sec_filings when identifiers are unknown.
 Use exact verified CIK/accession/filing IDs; never fabricate them or silently substitute another report or amendment.
-Use get_sec_modeling_status, get_sec_modeling_results, list_sec_modeling_runs and get_sec_modeling_run to inspect
-stage availability, result summaries and execution state. Use search_sec_evidence, get_sec_evidence and
-query_sec_xbrl_facts to retrieve published evidence and selected facts, preserving source identity and provenance.
+Use graph_get_modeling_status_sec, graph_get_modeling_results_sec, list_modeling_runs_sec and get_modeling_run_sec to inspect
+stage availability, result summaries and execution state. Use graph_search_evidence_sec, graph_get_evidence_sec and
+graph_query_xbrl_facts_sec to retrieve published evidence and selected facts, preserving source identity and provenance.
 Inspect original evidence before making claims about filing contents. A result excerpt or a limited query is not
 an exhaustive audit. Never interpret empty search results, an unpublished/stale generation, a failed run or an
 unavailable provider as proof that a disclosure or fact does not exist.
