@@ -187,6 +187,7 @@ def test_metered_extraction_labels_only_fixed_prompt_prefixes(benchmark_env):
         for content in (
             f"Policy: fixture\n{PROPOSITIONS_PROMPT}",
             [{"type": "text", "text": f"Policy: fixture\n{TOPICS_PROMPT}"}],
+            "Strict repair: output each input proposition EXACTLY ONCE.\n" + TOPICS_PROMPT,
             "Unrecognized prompt.",
         ):
             assert client.post(
@@ -199,6 +200,7 @@ def test_metered_extraction_labels_only_fixed_prompt_prefixes(benchmark_env):
         ).fetchall() == [
             ("statement-extraction",),
             ("entity-fact-extraction",),
+            ("entity-fact-repair",),
             ("extraction",),
         ]
 

@@ -316,6 +316,8 @@ def run_stage(args, accession, stage, attempt):
     }.items():
         if phase in measured.get("model2Substages", {}) and purpose in providers:
             measured["model2Substages"][phase]["provider"] = providers[purpose]
+    if "entitiesAndValidation" in measured.get("model2Substages", {}) and "entity-fact-repair" in providers:
+        measured["model2Substages"]["entitiesAndValidation"]["repairProvider"] = providers["entity-fact-repair"]
     log_lines = log_path.read_text(errors="replace").splitlines()
     return {
         "accession": accession,

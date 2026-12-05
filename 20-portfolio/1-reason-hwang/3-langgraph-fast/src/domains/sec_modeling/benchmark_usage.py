@@ -139,6 +139,12 @@ def extraction_purpose(body):
                 return "statement-extraction"
             if instruction.startswith("Extract a compact SEC navigational graph."):
                 return "entity-fact-extraction"
+            if instruction.startswith(
+                "Strict repair: output each input proposition EXACTLY ONCE"
+            ) and instruction.partition("\n")[2].startswith(
+                "Extract a compact SEC navigational graph."
+            ):
+                return "entity-fact-repair"
     return "extraction"
 
 
