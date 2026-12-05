@@ -1,9 +1,9 @@
 {
-  "asOfUtc": "2026-12-05T08:18:24+00:00",
-  "requestAttempts": 539,
-  "confirmedTokens": 860679,
-  "unresolvedReservedTokens": 0,
+  "asOfUtc": "2026-12-05T08:38:30+00:00",
+  "requestAttempts": 647,
+  "confirmedTokens": 1177653,
+  "unresolvedReservedTokens": 57142,
   "priceUsdPerMillionTokens": 0.02,
-  "estimatedUsd": 0.017213580000000003,
+  "estimatedUsd": 0.0246959,
   "userBudgetUsd": 10
 }
