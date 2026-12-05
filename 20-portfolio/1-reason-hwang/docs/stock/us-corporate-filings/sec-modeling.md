@@ -249,6 +249,12 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 
 AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완료했다. 관리 API의 완료 필터, 원문 해시, 실행 ID 및 모델링 2의 입력 세대를 대조했다. TXN·AMAT는 모델링 3만 추가 검증했다. 기존 AAPL·CPNG·NVDA 골드셋에서 같은 검색 후보를 사용해 비교한 결과, 본문 조각만 사용하면 24/30, 진술을 포함하면 26/30에서 상위 10개 근거가 적중했다. 각 방식의 근거 상세 조회는 300/300건이었다. 반도체 다섯 공시의 검색 정확도와 기업 간 관계 품질은 이 비교에서 측정하지 않았다. [공시별 리소스와 지연 분석](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)
 
+### 격리 OAuth 리소스 비교
+
+명시적인 벤치마크 설정은 격리 Neo4j와 로컬 OAuth 프록시에서 같은 다섯 10-K의 모델링을 다시 실행한다. 모델링 2 추출은 OAuth Chat Completions로 실행하고 모델링 2 주제 분류와 모델링 3 중요도·범주 분류는 OAuth Responses를 사용한다. 서수 점수 프로필 `sec-oauth-ordinal/2`는 0–100 정수 중요도와 범주별 상대 가중치의 형식·범위를 검증한다. 범주별 가중치는 합으로 정규화하고, 필수 응답이 잘못되면 질문을 최대 두 번 나눠 재시도한 뒤 유효한 결과만 수용한다. 정규화 값은 OAuth 모델의 추정치이며 Decisions의 확률과 구분한다. 기본 실행 경로의 Decisions 호출과 배포 데이터는 격리 벤치마크 밖에 있다.
+
+모델링 2 벤치마크는 한 Item의 청크 분류를 기본 1개, 명시적으로 최대 4개까지 동시에 실행한다. Toolkit 추출 복구와 결과 적용은 청크 순서를 유지한다. 직접 API 요청은 `text-embedding-3-small` 임베딩에 한하며, 공유 원장에 재시도·미확정 시도와 비용 상한을 기록한다. 측정 및 실행 방법은 [벤치마크 안내](../../../assets/sec-modeling/README.md#five-filing-modeling-resource-benchmark)에 있다.
+
 로컬 저장 10-K 기준 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 세 공시 모두 모델링 2 활성 결과가 있다. Chunk / Statement는 AAPL 163 / 643, CPNG 516 / 1,264, NVDA 193 / 921이다. NVDA 공시 `0001045810-26-000021`의 게시 run은 `dd2ddfb0-47c9-4151-9e52-7e73b5be29ae`다. 모델링 1 활성 버전과의 연결, Source 23개·Topic 49개·Fact 1,040개·Entity 478개 및 Chunk·Statement 임베딩 게시 검사를 통과했다. 네 기업 10-K를 이전 청커와 비교해 NVDA Item 15의 단독 푸터 청크 ‘82’ 하나만 제외됐고 나머지 청크 본문과 순서는 같았다. 모델링 1 파서는 네 10-K 모두 23개 Item을 추출했고, 10-Q 네 건은 지원 범위 밖이다.
 
 2026-11-23 로컬 API에서 `pnpm -C 3-langgraph-fast validate:sec-retrieval`로 [한·영 골드 질문 30개](../../../assets/sec-modeling/retrieval-gold.json)를 검증했다. NVDA 모델링 2 게시 후 상위 10개에서 기대 원문을 찾은 질문은 18/30에서 26/30(86.7%)으로 늘었다. 회사별로 AAPL 9/10, CPNG 9/10, NVDA 8/10이며 합격 기준 27/30에는 한 문항 부족하다. 반환 근거 300건의 상세 조회가 모두 성공했고 다른 공시의 근거와 요청 오류는 0건이다. 미일치 네 문항을 별도 topK=50으로 실행하면 SEC-GOLD-004·014·028의 첫 일치는 각각 16·36·22위였다. SEC-GOLD-025의 기대 구절은 NVDA 게시 Chunk와 Statement에 각각 한 건 있으나 상위 50개에는 나타나지 않았다.
