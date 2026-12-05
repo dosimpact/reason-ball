@@ -1,0 +1,19 @@
+{
+  "runId": "graph-dev-b06",
+  "mode": "B",
+  "generation": "sec-industry-v2",
+  "cases": [
+    {
+      "id": "pilot-starter",
+      "outcome": "PASS",
+      "finding": "Micron의 HBM·DRAM 생산능력 전환 위험과 장비사의 수요 노출을 원문 범위에서 구분했다. 답변은 특정 거래 상대나 무방향 그래프 경로를 매매 관계로 단정하지 않았다. 기업별 공시 근거 표가 표시됐고 화면의 링크 10개에서 해당 Item 발췌가 열렸다.",
+      "criteria": {
+        "공시 비교": "PASS",
+        "직접 거래와 공통 노출 구분": "PASS",
+        "원문 표": "10행",
+        "인용 열기": "10/10",
+        "화면 수집": "14.2초"
+      }
+    }
+  ]
+}

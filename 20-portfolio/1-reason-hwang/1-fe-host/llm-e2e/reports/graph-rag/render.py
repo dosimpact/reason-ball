@@ -32,9 +32,11 @@ def render(review):
         out.extend(f'<li>{html.escape(k)} · {html.escape(str(v))}</li>' for k,v in case["criteria"].items())
         out.append('</ul>')
         out.append(photo(path / "canvas.png", f'{title} — 실제 캔버스와 최종 답변'))
-        for citation in json.loads((path / "citations.json").read_text()):
-            if citation["status"] == 200:
-                out.append(photo(path / citation["filename"], f'{title} — 인용 원문'))
+        opened = [item for item in json.loads((path / "citations.json").read_text()) if item["status"] == 200]
+        if opened:
+            out.append(f"<p>열기 성공한 발췌 {len(opened)}개 · 앞 두 건의 원문 화면</p>")
+        for citation in opened[:2]:
+            out.append(photo(path / citation["filename"], f'{title} — 인용 원문'))
         out.append("</details>")
     return "\n".join(out)
 
