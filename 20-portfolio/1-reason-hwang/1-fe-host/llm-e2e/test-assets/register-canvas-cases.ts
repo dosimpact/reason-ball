@@ -46,7 +46,7 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
       try {
         await page.goto("/research-canvas");
         if (scenario.starterGroup) {
-          await page.getByText(scenario.starterGroup, { selector: "summary", exact: true }).click();
+          await page.locator("summary").filter({ hasText: scenario.starterGroup }).click();
           await page.getByRole("button", { name: scenario.prompt, exact: true }).click();
         } else {
           await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).fill(scenario.prompt);
