@@ -24,6 +24,11 @@ def embedding_credentials():
 
 
 def embed(texts):
+    vectors, _ = embed_with_usage(texts)
+    return vectors
+
+
+def embed_with_usage(texts):
     benchmark_preflight()
     key, base = embedding_credentials()
     kwargs = {}
@@ -38,8 +43,8 @@ def embed(texts):
     vectors = [row.embedding for row in sorted(results.data, key=lambda r: r.index)]
     if len(vectors) != len(texts) or any(len(v) != DIMENSIONS for v in vectors):
         raise ValueError("Embedding response dimension/count mismatch")
-    return vectors
-
+    input_tokens = getattr(getattr(results, "usage", None), "prompt_tokens", None)
+    return vectors, input_tokens
 
 
 class BenchmarkEmbedding(BaseEmbedding):

@@ -13,6 +13,7 @@ import httpx
 # text-embedding-3-small's benchmark rate is USD 0.02 per million tokens.
 # Store integer token equivalents. Reserve from UTF-8 bytes, an upper bound
 # on the number of tokens when embedding the exact nonempty text strings.
+EMBEDDING_USD_PER_MILLION = 0.02
 EMBEDDING_HARD_TOKENS = 500_000_000
 EMBEDDING_SOFT_TOKENS = 400_000_000
 EMBEDDING_URL = "https://api.openai.com/v1/embeddings"

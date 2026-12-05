@@ -194,7 +194,7 @@ def query_vectors(questions, path):
 
 
 def evaluate(store, args):
-    questions = read_json(ASSETS / "industry-pilot-gold.json")
+    questions = read_json(args.gold)
     if len(questions) != 30 or len({row["id"] for row in questions}) != 30:
         raise ValueError("The frozen exercise requires 30 unique questions")
     vectors = query_vectors(questions, args.query_cache)
@@ -259,6 +259,7 @@ def main():
     score = tasks.add_parser("score")
     score.add_argument("--modes", nargs="+", choices=["A", "B", "C"], required=True)
     score.add_argument("--output", type=Path, required=True)
+    score.add_argument("--gold", type=Path, default=ASSETS / "industry-pilot-gold.json")
     score.add_argument("--query-cache", type=Path, required=True)
     augment = tasks.add_parser("augment")
     augment.add_argument("--cache-dir", type=Path, required=True)
