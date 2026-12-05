@@ -29,11 +29,13 @@ assert {
 
 tests {
   const result = res.getBody();
-  const gemma = result.items.find(item => item.filingId === bru.getEnvVar("gemmaFilingId"));
+  const current = result.items.filter(item => item.filingId === bru.getEnvVar("gemmaFilingId"));
+  const gemma = current.find(item => typeof item.similarity === "number");
   const legacy = result.items.find(item => item.filingId === bru.getEnvVar("legacyFilingId"));
   test("Combines Gemma scores and legacy literal matches without mixing vector spaces", () => {
     expect(gemma.similarity).to.be.a("number");
     expect(legacy.keywordScore).to.be.a("number");
+    expect(current.some(item => typeof item.keywordScore === "number")).to.equal(true);
   });
 
   const response = await bru.sendRequest({

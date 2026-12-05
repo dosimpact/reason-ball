@@ -29,24 +29,19 @@ def search(request, store):
     else:
         mode = "vector"
         rows = scoped_candidates(request, store, generations, vector)
-        covered = {row["node"]["generationId"] for row in rows}
-        uncovered = [generation for generation in generations if generation not in covered]
         if not rows:
             mode = "keyword"
             rows = keyword_candidates(request, store, generations)
-        elif uncovered:
+        elif legacy := keyword_candidates(request, store, generations, only_legacy=True):
             mode = "hybrid"
-            rows = [
-                *rows,
-                *({**row, "keyword": True} for row in keyword_candidates(request, store, uncovered)),
-            ]
-    ranked = {"chunk": [], "statement": []}
+            rows = [*rows, *({**row, "keyword": True} for row in legacy)]
+    ranked = {(kind, keyword): [] for kind in ("chunk", "statement") for keyword in (False, True)}
     for row in rows:
         node = row["node"]
         if (
             node["generationId"] not in generations
             or node["filingId"] not in request.filingIds
-            or node["kind"] not in ranked
+            or node["kind"] not in {"chunk", "statement"}
         ):
             continue
         metadata = json.loads(node.get("metadata", "{}"))
@@ -58,7 +53,8 @@ def search(request, store):
             not in request.itemCodes
         ):
             continue
-        ranked[node["kind"]].append(
+        is_keyword = mode == "keyword" or row.get("keyword", False)
+        ranked[node["kind"], is_keyword].append(
             {
                 "id": node["id"],
                 "evidenceId": node["id"],
@@ -68,7 +64,7 @@ def search(request, store):
                 "generationId": node["generationId"],
                 "itemId": item_id,
                 "itemCode": source.get("itemCode") or metadata.get("itemCode"),
-                ("keywordScore" if mode == "keyword" or row.get("keyword") else "similarity"): row["score"],
+                ("keywordScore" if is_keyword else "similarity"): row["score"],
             }
         )
     fused = []
@@ -86,7 +82,7 @@ def search(request, store):
     }
 
 
-def keyword_candidates(request, store, generations):
+def keyword_candidates(request, store, generations, *, only_legacy=False):
     """Rank literal terms in the same published chunks and statements as vector retrieval."""
     stop_words = {"and", "are", "for", "from", "how", "into", "its", "of", "or", "the", "their", "to", "with"}
     terms = list(dict.fromkeys(
@@ -95,16 +91,19 @@ def keyword_candidates(request, store, generations):
     ))[:24]
     if not terms:
         return []
+    legacy_scope = """AND NOT coalesce(n.gemmaInputVersion=$version AND size(n.gemmaEmbedding)=$dimensions,false)""" if only_legacy else ""
     return store.query(
-        """MATCH (n:SecVector)
+        f"""MATCH (n:SecVector)
         WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.kind IN ['chunk', 'statement']
+        {legacy_scope}
         WITH n, toLower(n.text) AS body
         WITH n, size([term IN $terms WHERE body CONTAINS term]) AS matches
         WHERE matches > 0
-        RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata} AS node,
+        RETURN n{{.id,.kind,.text,.filingId,.generationId,.metadata}} AS node,
                toFloat(matches) / size($terms) AS score
         ORDER BY score DESC, size(n.text), n.id""",
         gens=generations, filings=request.filingIds, terms=terms,
+        **({"version": INPUT_VERSION, "dimensions": DIMENSIONS} if only_legacy else {}),
     )
 
 

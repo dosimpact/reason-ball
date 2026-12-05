@@ -111,8 +111,8 @@ SEC 모델링 2, 근거 검색, lexical pilot 및 벤치마크가 Ollama의 `/ap
 기존 1536차원 벡터·색인, 활성 publication, 근거 ID를 보존한다.
 `uv run --env-file .env python scripts/backfill_sec_gemma_vectors.py --all-active` 또는
 `--filing-id <filing-id>`를 `3-langgraph-fast`에서 실행하면 게시된 모델링 2의 텍스트에서
-로컬 벡터를 추가한다. 완료된 벡터는 재실행에서 건너뛴다. 아직 전환되지 않은 세대는 키워드 검색을
-사용하며 두 종류의 세대를 함께 조회하면 `hybrid` 모드와 항목별 점수를 반환한다.
+로컬 벡터를 추가한다. 완료된 벡터는 재실행에서 건너뛴다. 아직 전환되지 않은 근거는 키워드 검색을 사용한다. 같은 세대의 일부 근거만 전환된 경우에도
+두 종류의 결과를 함께 검색해 `hybrid` 모드와 항목별 점수를 반환한다.
 Ollama 연결·응답 실패 시 운영 검색은 같은 게시 범위의 키워드로 검색한다.
 기존 lexical pilot은 키워드와 그래프 경로로 조회할 수 있고 새 세대로 복제하면 Gemma 벡터를 만든다.
 새 세대의 A/B/C 질의는 같은 모델로 임베딩하며 공유 질의 캐시는 입력 버전별로 분리한다.

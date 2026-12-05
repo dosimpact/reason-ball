@@ -73,7 +73,11 @@ class GraphStore:
             OPTIONS {{indexConfig: {{`vector.dimensions`: {DIMENSIONS}, `vector.similarity_function`: 'cosine'}}}}"""
         )
 
-        for name in (VECTOR_INDEX, CACHE_INDEX, "sec_record_generation"):
+        self.query(
+            "CREATE INDEX sec_vector_generation IF NOT EXISTS FOR (n:SecVector) ON (n.generationId)"
+        )
+
+        for name in (VECTOR_INDEX, CACHE_INDEX, "sec_record_generation", "sec_vector_generation"):
             self.query("CALL db.awaitIndex($name, 30)", name=name)
         self.validate_indexes()
 

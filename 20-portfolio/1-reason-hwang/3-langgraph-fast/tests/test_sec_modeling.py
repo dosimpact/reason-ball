@@ -142,6 +142,9 @@ def test_scoped_retrieval_uses_only_selected_compatible_generations(monkeypatch)
 
         def query(self, cypher, **kwargs):
             assert kwargs["gens"] == ["second"]
+            if "terms" in kwargs:
+                assert "n.gemmaInputVersion=$version" in cypher
+                return []
             return [
                 {
                     "score": 1.0,
