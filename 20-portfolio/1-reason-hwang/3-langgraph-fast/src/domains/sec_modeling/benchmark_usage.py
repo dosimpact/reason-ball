@@ -126,12 +126,12 @@ def extraction_purpose(body):
 def metered_client(purpose, **kwargs):
     if not usage_enabled():
         return httpx.Client(**kwargs)
+    from domains.sec_modeling.embedding import MODEL, embedding_url
+
     embedding = purpose == "embedding"
 
     def before(request):
         if embedding:
-            from domains.sec_modeling.embedding import MODEL, embedding_url
-
             expected = embedding_url()
         else:
             expected = oauth_base() + (

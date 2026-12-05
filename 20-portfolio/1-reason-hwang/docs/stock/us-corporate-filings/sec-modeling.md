@@ -267,9 +267,14 @@ FastAPI에서 Bruno `44-sec-gemma`의 혼합 코퍼스 검색, 기존 근거 ID 
 재현할 때는 새 격리 Neo4j를 지정해 `PYTHONPATH=src uv run python tests/fixtures/seed_sec_gemma.py`를
 실행하고, Bruno에 `baseUrl`, `modelingKey`, `gemmaFilingId=filing:0000320193:0000320193-26-000026`,
 `legacyFilingId=filing:0001045810:0001045810-26-000021`, `gemmaPilotGeneration=gemma-bruno`를 전달한다.
-동일 공시에 backfill을 2회 실행해 수정 건수가 1건과 0건인 것을 확인했다.
-기존 `20-sec-modeling`·`42-sec-keyword-fallback`의 게시 공시 HTTP 테스트와
-`42-sec-lexical-pilot`의 A/B/C fixture HTTP 테스트도 통과했다.
+격리 공시의 backfill은 두 번 실행해 각각 1건과 0건이 수정됐다. 공유 그래프의 공개 모델링 2 활성 세대
+8개에 9,306개 Gemma 벡터를 추가했고 기존 벡터 9,306개와 공시 근거를 확인했다.
+두 번째 전체 backfill에서 수정된 벡터는 0개였으며 이전·현재 벡터 색인 모두 ONLINE이다.
+`pnpm -C 3-langgraph-fast validate:sec-retrieval`로 AAPL·CPNG·NVDA 실제 공시를 재검증해
+상위 10개 근거에서 30/30 문항이 일치했고 근거 상세 300/300건을 확인했다. 다른 공시 근거와 요청 오류는 0건이다.
+기존 `20-sec-modeling`의 게시 공시 HTTP 테스트, Ollama 연결 실패를 유도한
+`42-sec-keyword-fallback`, `42-sec-lexical-pilot`의 A/B/C fixture HTTP 테스트도 통과했다.
+새 모델을 사용한 전체 모델링 2 추출의 신규 실행은 이 검증 범위 밖이다.
 
 
 AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완료했다. 관리 API의 완료 필터, 원문 해시, 실행 ID 및 모델링 2의 입력 세대를 대조했다. TXN·AMAT는 모델링 3만 추가 검증했다. 기존 AAPL·CPNG·NVDA 골드셋에서 같은 검색 후보를 사용해 비교한 결과, 본문 조각만 사용하면 24/30, 진술을 포함하면 26/30에서 상위 10개 근거가 적중했다. 각 방식의 근거 상세 조회는 300/300건이었다. 반도체 다섯 공시의 검색 정확도와 기업 간 관계 품질은 이 비교에서 측정하지 않았다. [공시별 리소스와 지연 분석](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)
