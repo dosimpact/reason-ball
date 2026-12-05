@@ -377,3 +377,5 @@ Host executor 실제 HTTP 2개 시나리오는 별도 격리 검증에서 통과
 실험 기준선은 커밋 `2acfb7ae`다. 원래 게시 포인터 26개의 실험 전후 목록이 일치했다. 실험용 세대와 물리 색인은 별도 Neo4j에서 검증했다. 3,245개 조각에서 물리 색인의 상위 10개 결과는 정확 검색과 6~9개가 일치했다. 좁은 날짜 조건에서는 후보 보충 때문에 물리 색인 검색 시간이 늘었다. 관측값을 전체 공시 백만 건의 서비스 성능 보장으로 사용할 수 없다. [원시 색인 측정](../../../assets/sec-modeling/industry-index-validation.json)
 
 동일한 단일 공시에서 찾는 회귀 문항은 공시별 결과 수 제한을 조정한 후 세 방식 모두 26/30이다. 반환된 900건의 발췌가 모두 열렸으며 다른 공시로 연결된 건은 0건이다. 사전 목표인 27/30에는 한 문항이 부족하다. 독립된 산업 질문 30개에서는 두 공시의 필수 근거를 모두 찾은 질문이 세 방식 모두 6개였다. 현재 운영 기본 검색을 유지하며, 실험 경로의 결과는 runbook에서 별도로 비교한다. [단건 회귀](../../../assets/sec-modeling/industry-single-filing-regression.json) · [산업 질문 검증](../../../assets/sec-modeling/industry-confirmation-results.json) · [실험 보고서](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-lexical-rag)
+
+동일한 AMD·QCOM·MU·LRCX·SNPS 10-K 다섯 건에서 모델링 1, 모델링 2(v7), 모델링 3(OAuth 순위 점수 v2)가 모두 게시됐다. 최종 모델링 2는 앞선 시도의 캐시를 재사용해 공시당 18.726~279.882초, 평균 159.281초였다. 재시도까지 포함한 비용·시간 및 단계별 분해는 별도 집계다. MU와 SNPS는 근거가 불명확한 관계를 생략하는 옵션으로 실행했고 실제 생략한 진술은 둘 다 0건이었다. [공시별 자원 측정](../../../assets/sec-modeling/industry-pilot-full-resource.json)
