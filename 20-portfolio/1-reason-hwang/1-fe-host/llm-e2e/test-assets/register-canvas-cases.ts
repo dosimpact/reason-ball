@@ -59,6 +59,21 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
         const startupError = main.locator(":scope > [role=alert]");
         await expect(chat.getByText(scenario.prompt).or(startupError)).toBeVisible({ timeout: 30_000 });
         await expect(main.getByRole("button", { name: "취소", exact: true })).toHaveCount(0, { timeout: generationTimeout });
+        if (collectCitations && await chat.getByText("실행 결과를 받지 못했습니다.").count()) {
+          await Promise.all(threadResponses);
+          const id = [...ownedThreads][0];
+          if (id) {
+            await expect.poll(async () => {
+              const list = await request.get(`${runtime}/threads/${id}/runs`);
+              if (!list.ok()) return false;
+              const runs: { status: string }[] = await list.json();
+              return runs.length > 0 && runs.every(run =>
+                ["success", "error", "interrupted", "timeout", "cancelled"].includes(run.status));
+            }, { timeout: generationTimeout }).toBe(true);
+            await page.reload();
+            await expect(chat.getByText(scenario.prompt)).toBeVisible({ timeout: 15000 });
+          }
+        }
         const canvas = main.getByRole("region", { name: "분석 캔버스" });
         const loading = canvas.getByRole("status").filter({ hasText: /조회 중|불러오는 중/ });
         lastQueryActivity = Date.now();
@@ -130,16 +145,28 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
           const urls = [...new Set(await citations.evaluateAll(links => links.map(node => (node as HTMLAnchorElement).href)))];
           const opened = [];
           for (const [index, url] of urls.entries()) {
-            const view = await page.context().newPage();
-            try {
-              const response = await view.goto(url);
-              const body = await view.locator("body").innerText();
-              const filename = `citation-${index + 1}.png`;
-              await view.screenshot({ path: info.outputPath(filename) });
-              opened.push({ url, status: response?.status(), text: body, filename });
-            } finally {
-              await view.close();
+            const anchor = citations.filter({ visible: true });
+            let found = false;
+            for (const link of await anchor.all()) {
+              if (await link.evaluate(node => (node as HTMLAnchorElement).href) !== url) continue;
+              const popup = page.context().waitForEvent("page");
+              await link.click({ button: "middle" });
+              const view = await popup;
+              try {
+                await view.waitForURL(url);
+                await view.waitForLoadState("domcontentloaded");
+                const status = await view.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)?.responseStatus);
+                const body = await view.locator("body").innerText();
+                const filename = `citation-${index + 1}.png`;
+                await view.screenshot({ path: info.outputPath(filename) });
+                opened.push({ url, status, text: body, filename });
+                found = true;
+              } finally {
+                await view.close();
+              }
+              break;
             }
+            if (!found) opened.push({ url, status: 0, text: "링크가 화면에 표시되지 않음" });
           }
           await writeFile(info.outputPath("citations.json"), JSON.stringify(opened, null, 2));
         }
@@ -165,7 +192,10 @@ async function cleanupOwnedThreads(
   }
   await Promise.all(threadResponses);
   for (const threadId of ownedThreads) {
-    const response = await request.delete(`${runtime}/threads/${threadId}`, { timeout: 8000 });
-    expect([200, 204, 404], `검증 스레드 정리 ${threadId}`).toContain(response.status());
+    await expect.poll(async () => {
+      const response = await request.delete(`${runtime}/threads/${threadId}`, { timeout: 8000 });
+      return [200, 204, 404].includes(response.status());
+    }, { timeout: 120000, intervals: [500, 1500, 3000] }).toBe(true);
+    expect((await request.get(`${runtime}/threads/${threadId}`)).status()).toBe(404);
   }
 }
