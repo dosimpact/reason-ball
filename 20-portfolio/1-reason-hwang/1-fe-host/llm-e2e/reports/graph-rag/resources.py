@@ -22,6 +22,16 @@ def triplet(values, precision):
     return " / ".join(f"{v:,.{precision}f}" for v in (min(values), max(values), mean(values)))
 
 
+def oauth_price(provider):
+    models = provider["models"]
+    if len(models) != 1 or models[0] not in RATE:
+        return None
+    inp, out = RATE[models[0]]
+    usage = provider["usage"]
+    return (inp * usage.get("input_tokens", usage.get("prompt_tokens", 0))
+            + out * usage.get("output_tokens", usage.get("completion_tokens", 0))) / 1e6
+
+
 def render_substages(data):
     labels = {
         "chunking": "본문 분할", "statements": "진술 추출",
@@ -40,21 +50,27 @@ def render_substages(data):
             if phase == "embeddingAndIndex":
                 direct = provider.get("embeddingTokensWithReservations", 0) * .02 / 1e6
             elif provider:
-                models = provider.get("models", [])
-                if len(models) != 1 or models[0] not in RATE:
-                    oauth = None
-                else:
-                    a,b = RATE[models[0]]
-                    usage = provider["usage"]
-                    oauth = (a * usage.get("input_tokens", 0) + b * usage.get("output_tokens", 0)) / 1e6
+                oauth = oauth_price(provider)
             samples.append([measure["elapsedSeconds"], oauth, direct])
         values = []
         for col, precision in enumerate((2, 5, 6)):
             observed = [x[col] for x in samples if x[col] is not None]
             values.append(triplet(observed, precision) if observed else "미계측")
         rows.append([label, len(samples), *values])
-    return table("모델링 2 세부 단계 · 게시 완료한 계측 실행의 최소 / 최대 / 평균",
+    completed = table("모델링 2 세부 단계 · 게시 완료한 계측 실행의 최소 / 최대 / 평균",
                  ["단계","표본 수","시간(초)","OAuth 환산($)","임베딩($)"], rows)
+    partial = []
+    for run in data.get("inFlightModeling2Milestones", []):
+        for phase, record in run["measuredSubstagesSoFar"].items():
+            provider = record.get("providerSoFar", {})
+            oauth = oauth_price(provider) if provider and phase != "embeddingAndIndex" else 0
+            emb = provider.get("embeddingTokensWithReservations", 0) * .02 / 1e6
+            seconds = record["elapsedSeconds"]
+            partial.append([run["accession"],labels[phase],record["observedSpans"],
+                            f"{seconds:.2f}" if seconds is not None else "미계측",
+                            f"{oauth:.5f}" if oauth is not None else "미계측",f"{emb:.6f}"])
+    return completed + (table("진행 중 공시 · 측정 시각까지 집계한 부분값",
+                              ["공시","단계","측정 구간 수","시간(초)","OAuth 환산($)","임베딩($)"], partial) if partial else "")
 
 
 def render_indexes():
@@ -95,9 +111,11 @@ def render_resources():
                 usage = provider["usage"]
                 if purpose == "embedding":
                     embedding += provider["embeddingTokensWithReservations"] * .02 / 1e6
-                elif len(provider["models"]) == 1:
-                    inp,out = RATE[provider["models"][0]]
-                    oauth += (inp * usage.get("input_tokens",0) + out * usage.get("output_tokens",0))/1e6
+                else:
+                    amount = oauth_price(provider)
+                    if amount is None:
+                        raise ValueError(f"Unpriced OAuth usage for {purpose}")
+                    oauth += amount
         published = any(r["status"] == "published" for r in rows)
         metrics = [seconds,oauth,embedding,rss/1048576,db_bytes/1048576]
         stats[stage].append((published, metrics))
