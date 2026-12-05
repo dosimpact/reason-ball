@@ -220,7 +220,7 @@ class GraphStore:
         )
         return [json.loads(r["data"]) for r in rows]
 
-    def publish(self, request, stage, generation, counts, config_hash):
+    def publish(self, request, stage, generation, counts, config_hash, *, model2_quality=None):
         # Serializes publication; verifies model-2 still references the active model-1.
         with self.driver.session(database=self.database) as session:
 
@@ -259,6 +259,7 @@ class GraphStore:
                     "MERGE (g:SecGeneration {id:$id}) SET g += $props",
                     id=generation,
                     props={
+                        **((model2_quality or {}) if stage == 2 else {}),
                         "filingId": request.filing_id,
                         "stage": stage,
                         "sourceHash": request.sourceHash or "",

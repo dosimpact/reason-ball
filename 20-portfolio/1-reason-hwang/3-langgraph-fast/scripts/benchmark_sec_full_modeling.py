@@ -91,6 +91,10 @@ async def model(stage, source, result):
         | {"companyName": filing["name"]},
     )
     if stage == 2:
+        from domains.sec_modeling.model2_policy import (
+            UNRESOLVED_FACT_POLICY,
+            model2_preserves_unresolved_statements,
+        )
         from domains.sec_modeling.model2_topics import TOPIC_REFUSAL_RECOVERY_VERSION
 
         graph = GraphStore()
@@ -111,7 +115,10 @@ async def model(stage, source, result):
     item_seconds = []
     terminal = {}
     current_item = None
+    unresolved_fact_alignment = None
     while (event := await queue.get()) is not None:
+        if "benchmarkUnresolvedFactAlignment" in event:
+            unresolved_fact_alignment = event["benchmarkUnresolvedFactAlignment"]
         if event.get("benchmarkItem"):
             current_item = event["benchmarkItem"]
         if event.get("benchmarkPhase"):
@@ -145,6 +152,12 @@ async def model(stage, source, result):
                 "topicWorkers": int(os.environ.get("SEC_BENCHMARK_TOPIC_WORKERS", "1")),
                 "chunkerVersion": MODEL2_CHUNKER_VERSION,
                 "topicRefusalRecovery": TOPIC_REFUSAL_RECOVERY_VERSION,
+                "unresolvedFactPolicy": (
+                    UNRESOLVED_FACT_POLICY
+                    if model2_preserves_unresolved_statements()
+                    else "strict"
+                ),
+                "unresolvedFactAlignment": unresolved_fact_alignment,
             }
             if stage == 2
             else {}
@@ -316,8 +329,13 @@ def run_stage(args, accession, stage, attempt):
     }.items():
         if phase in measured.get("model2Substages", {}) and purpose in providers:
             measured["model2Substages"][phase]["provider"] = providers[purpose]
-    if "entitiesAndValidation" in measured.get("model2Substages", {}) and "entity-fact-repair" in providers:
-        measured["model2Substages"]["entitiesAndValidation"]["repairProvider"] = providers["entity-fact-repair"]
+    if (
+        "entitiesAndValidation" in measured.get("model2Substages", {})
+        and "entity-fact-repair" in providers
+    ):
+        measured["model2Substages"]["entitiesAndValidation"]["repairProvider"] = (
+            providers["entity-fact-repair"]
+        )
     log_lines = log_path.read_text(errors="replace").splitlines()
     return {
         "accession": accession,
@@ -458,6 +476,9 @@ def audit(args):
             "SEC_CLASSIFICATION_PROVIDER": "oauth-responses",
             "SEC_CLASSIFICATION_MODEL": "gpt-6-luna",
             "SEC_BENCHMARK_TOPIC_WORKERS": str(args.topic_workers),
+            "SEC_BENCHMARK_PRESERVE_UNRESOLVED": "1"
+            if args.preserve_unresolved_statements
+            else "0",
         }
     )
     from domains.sec_modeling.benchmark_usage import benchmark_preflight
@@ -502,6 +523,7 @@ def main():
         from neo4j import GraphDatabase
 
         stage, source, result = sys.argv[2:]
+        os.environ.setdefault("SEC_BENCHMARK_PRESERVE_UNRESOLVED", "1")
         # The benchmark uses forwarded Docker sockets. Recheck idle sockets after
         # provider calls in both the application and Toolkit clients.
         checked_driver = partial(
@@ -526,6 +548,11 @@ def main():
     )
     parser.add_argument("--attempts", choices=(1, 2), type=int, default=1)
     parser.add_argument("--topic-workers", choices=(1, 2, 3, 4), type=int, default=1)
+    parser.add_argument(
+        "--preserve-unresolved-statements",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
     args = parser.parse_args()
     audit(args)
 

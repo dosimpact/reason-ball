@@ -39,8 +39,19 @@ async def execute(stage, request, queue):
     flag = threading.Event()
     _cancel[request.runId] = (request.executionToken, flag)
     loop = asyncio.get_running_loop()
+    generation_quality = None
 
     def progress(**data):
+        nonlocal generation_quality
+        if quality := data.pop("generationQuality", None):
+            generation_quality = quality
+            if usage_enabled():
+                data["benchmarkUnresolvedFactAlignment"] = {
+                    "chunks": quality["unresolvedFactChunks"],
+                    "statements": quality["unresolvedFactStatements"],
+                }
+        if not data:
+            return
         loop.call_soon_threadsafe(
             queue.put_nowait, {"type": "progress", "runId": request.runId, **data}
         )
@@ -91,7 +102,11 @@ async def execute(stage, request, queue):
                 OAUTH_PROVIDER,
                 classification_provider,
             )
-            from domains.sec_modeling.model2_policy import runtime_policy_hash
+            from domains.sec_modeling.model2_policy import (
+                UNRESOLVED_FACT_POLICY,
+                model2_preserves_unresolved_statements,
+                runtime_policy_hash,
+            )
             from domains.sec_modeling.model2_support import BUILD_POLICY_HASH
             from domains.sec_modeling.model2_topics import (
                 TOPIC_REFUSAL_RECOVERY_VERSION,
@@ -111,6 +126,8 @@ async def execute(stage, request, queue):
                             "lexicalPolicy": model2_policy_hash,
                             "lexicalBuildPolicy": model2_build_policy_hash,
                             **({"topicRefusalRecovery": TOPIC_REFUSAL_RECOVERY_VERSION} if model2_oauth else {}),
+                            **({"unresolvedFactPolicy": UNRESOLVED_FACT_POLICY}
+                               if model2_preserves_unresolved_statements() else {}),
                         }
                         if stage == 2
                         else {}
@@ -161,7 +178,10 @@ async def execute(stage, request, queue):
         counts = await asyncio.to_thread(work)
         if flag.is_set():
             raise InterruptedError("Execution cancelled")
-        store.publish(request, stage, generation, counts, config_hash)
+        store.publish(
+            request, stage, generation, counts, config_hash,
+            **({"model2_quality": generation_quality} if generation_quality else {}),
+        )
         await queue.put(
             {
                 "type": "completed",

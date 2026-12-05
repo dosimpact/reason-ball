@@ -58,7 +58,12 @@ The runner defaults to Modeling 1, then 3, then 2. Use `--stage 1 2` when
 measuring Modeling 2 in its own instance, and specify `--attempts 2` when
 measuring a bounded warm retry after a failure. `--topic-workers 4` opts into
 parallel OAuth topic scoring across independent chunks inside an Item. The
-runner records the worker count, and the default is one worker. `--taxonomy-cache` seeds only
+runner records the worker count, and the default is one worker. If validation and bounded
+repair cannot align the extracted entity/Fact graph with the chunk's original
+propositions, the default benchmark profile retains those exact propositions
+and their source links with no unverified entity/Fact edges. The output counts
+affected statements and chunks. Use `--no-preserve-unresolved-statements` to
+reproduce strict failure behavior. `--taxonomy-cache` seeds only
 the disposable Arelle taxonomy cache and is optional. The runner writes an
 atomic report after every filing, stores worker logs and caches beside the
 report, and leaves the owned container available for inspection. Remove the

@@ -27,7 +27,9 @@ from domains.sec_modeling.model2_policy import (
     PROPOSITIONS_PROMPT,
     TOPICS,
     TOPICS_PROMPT,
+    UNRESOLVED_FACT_POLICY,
     extraction_policy_hash,
+    model2_preserves_unresolved_statements,
     runtime_policy_hash,
 )
 
@@ -351,6 +353,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
             message=f"Verified {support['verifiedSupportEdges']} statement-to-chunk supports; restored {support['createdSupportEdges']} duplicate occurrences",
         )
         records = []
+        unresolved_chunks = unresolved_statements = 0
         for kind in ("Source", "Chunk", "Topic", "Statement", "Fact", "Entity"):
             label = tenant.format_label(f"__{kind}__")
             rows = store.query(f"MATCH (n:{label}) RETURN properties(n) AS props")
@@ -363,6 +366,9 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                     if not evidence_path.is_file():
                         raise ValueError("Missing Chunk topic Decisions evidence")
                     props["topicDecisions"] = json.loads(evidence_path.read_text())
+                    if unresolved := props["topicDecisions"].get("unresolvedFactAlignment"):
+                        unresolved_chunks += 1
+                        unresolved_statements += unresolved["affectedStatements"]
                     props["extractionPolicyHash"] = runtime_policy_hash()
                 rid = (
                     props.get(kind.lower() + "Id")
@@ -408,6 +414,15 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         ):
             raise ValueError("Missing Chunk/Statement embeddings")
         store.save_records(generation, request.filing_id, 2, records)
+        progress(generationQuality={
+            "extractionPolicyHash": extraction_policy_hash(),
+            "lexicalPolicyHash": runtime_policy_hash(),
+            "unresolvedFactPolicy": (
+                UNRESOLVED_FACT_POLICY if model2_preserves_unresolved_statements() else "strict"
+            ),
+            "unresolvedFactChunks": unresolved_chunks,
+            "unresolvedFactStatements": unresolved_statements,
+        })
         return counts
     finally:
         if validation_started is not None:

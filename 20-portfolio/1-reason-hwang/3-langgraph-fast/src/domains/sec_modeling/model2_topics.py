@@ -37,7 +37,9 @@ from domains.sec_modeling.model2_policy import (
     ENTITY_CLASSES,
     TOPICS,
     extraction_policy_hash,
+    model2_preserves_unresolved_statements,
     runtime_policy_hash,
+    topic_answer_policy_hash,
 )
 
 
@@ -269,7 +271,7 @@ def recover_refused_topic_choices(client, body, raw):
             question = questions[answer["name"]]
             propositions = body["input"][0]["content"][0]["data"]["propositions"]
             if propositions[answer["name"]].casefold().startswith(
-                "no extractable sec filing analysis statements"
+                "no extractable sec filing analysis statement"
             ):
                 raise ValueError("Extractor returned no-evidence metatext for a substantive chunk")
             retry = request_scores(
@@ -290,7 +292,7 @@ def classify_propositions(propositions, context=None):
     oauth = classification_provider() == OAUTH_PROVIDER
     cache_key = hashlib.sha256(
         json.dumps(
-            [runtime_policy_hash(), context, propositions], sort_keys=True
+            [topic_answer_policy_hash(), context, propositions], sort_keys=True
         ).encode()
     ).hexdigest()
     cache_path = Path(".tmp/sec-modeling/topic-decision-cache") / (cache_key + ".json")
@@ -377,9 +379,15 @@ def classify_propositions(propositions, context=None):
     return distributions
 
 
-def regroup_topics(collection, propositions, distributions):
+def regroup_topics(collection, propositions, distributions, *, unresolved_fact_alignment=False):
     result = copy.deepcopy(collection)
-    statements = validate_extraction(result, propositions)
+    if unresolved_fact_alignment:
+        statements = [
+            {"value": proposition, "details": [proposition], "facts": []}
+            for proposition in propositions
+        ]
+    else:
+        statements = validate_extraction(result, propositions)
     if len(distributions) != len(propositions):
         raise ValueError("Topic distribution coverage mismatch")
     by_text = {
@@ -445,6 +453,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                     if self.tenant_id_value
                     else node.node_id
                 )
+                unresolved_fact_alignment = False
                 if node.metadata.get("secNoPropositionsReason") == "standalone-note-heading":
                     propositions = []
                     collection = {"topics": []}
@@ -455,7 +464,13 @@ class DecisionsTopicReclassifier(TransformComponent):
                     try:
                         collection = validated_collection(collection, propositions)
                     except ValueError:
-                        collection = retry_topic_extraction(propositions)
+                        try:
+                            collection = retry_topic_extraction(propositions)
+                        except ValueError:
+                            if not model2_preserves_unresolved_statements():
+                                raise
+                            collection = {"topics": []}
+                            unresolved_fact_alignment = True
                 source = {
                     key: node.metadata.get(key)
                     for key in ("itemId", "filingId", "itemCode", "contentHash")
@@ -463,7 +478,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                 if is_context_dependent_negative(node.text):
                     source["itemTitle"] = node.metadata.get("itemTitle")
                 context = {"chunk": node.text, "source": source}
-                yield node, final_chunk_id, propositions, collection, context
+                yield node, final_chunk_id, propositions, collection, context, unresolved_fact_alignment
 
         if self.classification_workers == 1:
             scored = (
@@ -477,7 +492,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                 score_chunks(
                     (
                         (propositions, context)
-                        for _, _, propositions, _, context in entries
+                        for _, _, propositions, _, context, _ in entries
                     ),
                     self.classification_workers,
                 ),
@@ -488,9 +503,11 @@ class DecisionsTopicReclassifier(TransformComponent):
             propositions,
             collection,
             _,
+            unresolved_fact_alignment,
         ), distributions in scored:
             node.metadata[TOPICS_KEY] = regroup_topics(
-                collection, propositions, distributions
+                collection, propositions, distributions,
+                unresolved_fact_alignment=unresolved_fact_alignment,
             )
             node.metadata["secTopicDecisionPolicyHash"] = runtime_policy_hash()
             selected_topics = tuple(
@@ -515,6 +532,10 @@ class DecisionsTopicReclassifier(TransformComponent):
                 "assignments": assignments,
                 "propositions": propositions,
                 "probabilities": distributions,
+                **({"unresolvedFactAlignment": {
+                    "reason": "entity-fact alignment could not be validated",
+                    "affectedStatements": len(propositions),
+                }} if unresolved_fact_alignment else {}),
                 **({"noPropositionsReason": "standalone-note-heading"}
                    if node.metadata.get("secNoPropositionsReason") == "standalone-note-heading" else {}),
             }

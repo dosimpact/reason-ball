@@ -123,7 +123,7 @@ def test_decision_cache_includes_policy_and_context(tmp_path, monkeypatch):
     assert len(calls) == 1
     model2_topics.classify_propositions(["Statement."], {"chunk": "second"})
     assert len(calls) == 2
-    monkeypatch.setattr(model2_topics, "runtime_policy_hash", lambda: "changed-policy")
+    monkeypatch.setattr(model2_topics, "topic_answer_policy_hash", lambda: "changed-policy")
     model2_topics.classify_propositions(["Statement."], {"chunk": "first"})
     assert len(calls) == 3
 
@@ -508,3 +508,43 @@ def test_verified_note_heading_requires_a_heading_marker_and_no_other_prose():
     assert verified_note_headings(html, [title, "Inventories rose by $40 million."]) == {title}
     assert verified_note_headings(html, [title + "\nInventories rose by $40 million."]) == set()
     assert verified_note_headings("<p>Note 6. Inventories</p>", [title]) == set()
+
+
+def test_unresolved_fact_alignment_preserves_exact_statements_without_edges():
+    original = ["First complete statement.", "Second: exact details."]
+    damaged = {
+        "topics": [{
+            "value": TOPICS[0],
+            "entities": [{"value": "invented", "classification": "Company"}],
+            "statements": [{"value": "Changed source.", "facts": [{"subject": {"value": "invented", "classification": "Company"}}]}],
+        }]
+    }
+    with pytest.raises(ValueError, match="every proposition"):
+        regroup_topics(damaged, original, [distribution(0), distribution(1)])
+    result = regroup_topics(
+        damaged, original, [distribution(0), distribution(1)], unresolved_fact_alignment=True
+    )
+    assert [statement["value"] for topic in result["topics"] for statement in topic["statements"]] == original
+    assert all(not topic["entities"] for topic in result["topics"])
+    assert all(not statement["facts"] for topic in result["topics"] for statement in topic["statements"])
+
+
+def test_fact_alignment_fallback_uses_explicit_opt_in_and_versioned_policy(monkeypatch):
+    from domains.sec_modeling.model2_policy import (
+        model2_preserves_unresolved_statements,
+        topic_answer_policy_hash,
+    )
+
+    monkeypatch.delenv("SEC_MODEL2_PRESERVE_UNRESOLVED_STATEMENTS", raising=False)
+    monkeypatch.delenv("SEC_BENCHMARK_USAGE_DIR", raising=False)
+    monkeypatch.setenv("SEC_BENCHMARK_PRESERVE_UNRESOLVED", "1")
+    assert not model2_preserves_unresolved_statements()
+    strict_policy = runtime_policy_hash()
+    topic_policy = topic_answer_policy_hash()
+    monkeypatch.setenv("SEC_MODEL2_PRESERVE_UNRESOLVED_STATEMENTS", "1")
+    assert model2_preserves_unresolved_statements()
+    assert runtime_policy_hash() != strict_policy
+    assert topic_answer_policy_hash() == topic_policy
+    monkeypatch.setenv("SEC_BENCHMARK_USAGE_DIR", "/owned/scratch")
+    monkeypatch.setenv("SEC_BENCHMARK_PRESERVE_UNRESOLVED", "0")
+    assert not model2_preserves_unresolved_statements()
