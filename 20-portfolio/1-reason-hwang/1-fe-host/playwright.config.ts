@@ -47,6 +47,13 @@ export default defineConfig({
     fullyParallel: true,
     retries: 0,
     use: { ...devices['Desktop Chrome'], viewport: { width: 1580, height: 960 }, baseURL: llmLiveUrl, trace: 'off' },
+  }, {
+    name: 'graph-rag-e2e',
+    testDir: './llm-e2e/test-assets',
+    testMatch: 'graph-rag.spec.ts',
+    fullyParallel: true,
+    retries: 0,
+    use: { ...devices['Desktop Chrome'], viewport: { width: 1580, height: 960 }, baseURL: llmLiveUrl, trace: 'off' },
   }] : [
     { name: 'sec-live', testMatch: secSpec, use: { ...devices['Desktop Chrome'] } },
     {
