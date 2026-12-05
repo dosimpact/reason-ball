@@ -43,4 +43,4 @@ Detailed supporting references currently include:
 
 - [SEC iXBRL 자체 뷰어](ixbrl-viewer.md): SEC-IXBRL-001, 저장된 원문의 taxonomy-free fact 추출과 원문 위치 연결. 구현 작성 완료·실행 미검증·사용자 직접 검증.
 
-- [10-K 모델링 리소스 실측](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)은 공시·단계별 실행 시간, 워커 메모리, DB 용량 변화와 모델 호출량을 제공한다. Decisions API 크레딧 소진으로 중단된 표본에서는 종료 시점까지의 사용량을 확인할 수 있다.
+- [10-K 모델링 리소스 실측](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)에서 크레딧 복구 전후의 공시별 게시 결과, 단계별 소요 시간·메모리·디스크·모델 사용량, 실패와 재시도 비용을 확인할 수 있다. 모델링 2의 지연 분석에는 외부 요청이 진행된 시간, 본문과 추출 진술을 사용한 근거 검색 비교, 경량 색인과 단계별 재개 방안이 포함된다.

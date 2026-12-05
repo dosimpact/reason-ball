@@ -8,7 +8,7 @@
 `10-K/A`, `10-Q/A`, `20-F`, `6-K`, `8-K`는 모델링 3 대상에서 제외한다.
 미국·해외 상장 보통주 기업은 도메인 목표이며, 3,714/1,020개 수치를 고정 allowlist나 처리 상한으로 쓰지 않는다.
 외국 기업도 해당 양식을 제출한 경우 처리할 수 있다. 모든 외국 기업이 10-K·10-Q를 제출한다는 가정은 하지 않는다.
-실제 실행·검증은 AAPL·CPNG·NVDA 세 회사 샘플에 한정하며 전체 기업 일괄 수집·처리를 시작하지 않는다.
+검색 품질 골드셋은 AAPL·CPNG·NVDA 세 회사의 공시를 사용한다. 실행 자원 검증은 별도로 선택한 반도체 기업 10-K를 대상으로 하며 전체 기업 일괄 수집·처리는 수행하지 않는다. 공시별 게시 성공·중단 원인과 계측 범위는 [실행 자원 리포트](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)에 기록한다.
 수집 화면 `/sec-collector`와 모델링 관리 화면 `/sec-modeling`을 분리한다.
 첫 검증 범위를 모든 회사·양식으로 일반화하지 않는다.
 
@@ -246,6 +246,8 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 확인해야 완료이며 미실행 검증을 PASS로 기록하지 않는다.
 
 ## 현재 검증 범위
+
+AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완료했다. 관리 API의 완료 필터, 원문 해시, 실행 ID 및 모델링 2의 입력 세대를 대조했다. TXN·AMAT는 모델링 3만 추가 검증했다. 기존 AAPL·CPNG·NVDA 골드셋에서 같은 검색 후보를 사용해 비교한 결과, 본문 조각만 사용하면 24/30, 진술을 포함하면 26/30에서 상위 10개 근거가 적중했다. 각 방식의 근거 상세 조회는 300/300건이었다. 반도체 다섯 공시의 검색 정확도와 기업 간 관계 품질은 이 비교에서 측정하지 않았다. [공시별 리소스와 지연 분석](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)
 
 로컬 저장 10-K 기준 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 세 공시 모두 모델링 2 활성 결과가 있다. Chunk / Statement는 AAPL 163 / 643, CPNG 516 / 1,264, NVDA 193 / 921이다. NVDA 공시 `0001045810-26-000021`의 게시 run은 `dd2ddfb0-47c9-4151-9e52-7e73b5be29ae`다. 모델링 1 활성 버전과의 연결, Source 23개·Topic 49개·Fact 1,040개·Entity 478개 및 Chunk·Statement 임베딩 게시 검사를 통과했다. 네 기업 10-K를 이전 청커와 비교해 NVDA Item 15의 단독 푸터 청크 ‘82’ 하나만 제외됐고 나머지 청크 본문과 순서는 같았다. 모델링 1 파서는 네 10-K 모두 23개 Item을 추출했고, 10-Q 네 건은 지원 범위 밖이다.
 
