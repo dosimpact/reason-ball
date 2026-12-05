@@ -29,11 +29,13 @@ def union_seconds(spans):
 
 
 def summarize(usage_dir, folder, mode):
+    scope = f"canvas-confirmation-v2-{mode}" if folder.parent.name.startswith("sec-confirmation-v2-") else f"canvas-{mode}"
+    generation = "sec-industry-v2" if "confirmation-v2" in scope else "sec-industry-v1"
     searches = defaultdict(list)
     calls = defaultdict(list)
     tokens = defaultdict(int)
     for row in read_lines(usage_dir / "canvas-retrieval.jsonl"):
-        if row["mode"] == mode:
+        if row["mode"] == mode and row["generationId"] == generation:
             searches[row["threadId"]].append(row)
     for row in read_lines(usage_dir / f"canvas-{mode}-usage.jsonl"):
         calls[row["threadId"]].append(row)
@@ -43,7 +45,7 @@ def summarize(usage_dir, folder, mode):
     with sqlite3.connect(f"file:{usage_dir}/usage.sqlite3?mode=ro", uri=True) as db:
         rows = db.execute(
             "SELECT created_at,usage_json FROM provider_attempts WHERE scope=? AND purpose='embedding'",
-            (f"canvas-{mode}",),
+            (scope,),
         )
         for timestamp, usage in rows:
             start = time_value(timestamp + "+00:00")
@@ -68,6 +70,9 @@ def summarize(usage_dir, folder, mode):
             output_tokens += usage.get("output_tokens", 0)
             cached += (usage.get("input_token_details") or {}).get("cache_read", 0)
         embedding_tokens = sum(tokens[tid] for tid in ids)
+        vectors = [(row.get("result") or {}).get("trace", {}).get("queryEmbedding") for row in queries]
+        if vectors and all(vectors):
+            embedding_tokens = sum(v["requestInputTokens"] for v in vectors)
         citations = file.parent / "citations.json"
         opened = json.loads(citations.read_text()) if citations.exists() else []
         results.append(dict(

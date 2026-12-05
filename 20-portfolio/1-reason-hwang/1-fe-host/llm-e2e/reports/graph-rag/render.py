@@ -4,6 +4,7 @@ import html
 import json
 import subprocess
 
+from question_metrics import render_question_metrics
 from resources import render_resources
 from pathlib import Path
 
@@ -50,5 +51,5 @@ if __name__ == "__main__":
     if end in after:
         _, after = after.split(end, 1)
     rounds = [render(p) for p in sorted(HERE.glob("*.json"))]
-    RUNBOOK.write_text(before + start + "\n" + render_resources() + "\n<h3>실제 LLM 답변과 문항별 판정</h3>\n"
+    RUNBOOK.write_text(before + start + "\n" + render_resources() + render_question_metrics() + "\n<h3>실제 LLM 답변과 문항별 판정</h3>\n"
                        + "\n".join(rounds) + "\n" + end + after)
