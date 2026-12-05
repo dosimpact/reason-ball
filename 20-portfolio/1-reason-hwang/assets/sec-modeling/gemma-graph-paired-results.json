@@ -1,0 +1,786 @@
+{
+  "retrieval": {
+    "model": "embeddinggemma-2:270m-nvfp4-text",
+    "dimensions": 768,
+    "digest": "14c00819e140e922bf68f2e5e93afbe0ff5410dbac71505c2e5148fe6708cbc3",
+    "filings": 16,
+    "chunks": 3245,
+    "uniqueEmbeddingInputs": 3100,
+    "generation": "sec-gemma-graph",
+    "candidatePolicy": "exact cosine + lexical",
+    "rankingPolicy": "evidence-context/2",
+    "graphDiscussion": "co-mention with bounded directional filing rules",
+    "ollamaVersion": "0.40.21",
+    "backendCode": "d24939d4",
+    "queryProviderRequests": 14,
+    "externalEmbeddingUsd": 0
+  },
+  "answer": {
+    "model": "gpt-6.2-sol",
+    "provider": "local OAuth proxy Responses endpoint",
+    "topK": 10,
+    "contextCharsMax": 12000,
+    "maxOutputTokens": 1500,
+    "reasoningEffort": "low"
+  },
+  "gate": {
+    "holdoutCompleteBetterA": 0,
+    "holdoutCompleteBetterB": 0,
+    "holdoutGraphAttributableBetterB": 0,
+    "holdoutAdditionalUnsupportedTradeB": 0,
+    "holdoutEndpointBetterA": 1,
+    "holdoutEndpointBetterB": 2,
+    "decision": "A remains default"
+  },
+  "developmentSemanticCandidateAnchors": {
+    "confirmation-12": {
+      "A": [
+        null,
+        null
+      ],
+      "B": [
+        null,
+        null
+      ],
+      "B-semantic": [
+        null,
+        null
+      ]
+    },
+    "confirmation-13": {
+      "A": [
+        1,
+        null
+      ],
+      "B": [
+        1,
+        null
+      ],
+      "B-semantic": [
+        2,
+        null
+      ]
+    },
+    "confirmation-14": {
+      "A": [
+        null,
+        5
+      ],
+      "B": [
+        null,
+        1
+      ],
+      "B-semantic": [
+        null,
+        5
+      ]
+    },
+    "confirmation-16": {
+      "A": [
+        null,
+        null
+      ],
+      "B": [
+        null,
+        null
+      ],
+      "B-semantic": [
+        null,
+        null
+      ]
+    },
+    "confirmation-17": {
+      "A": [
+        null,
+        null,
+        null
+      ],
+      "B": [
+        null,
+        null,
+        null
+      ],
+      "B-semantic": [
+        null,
+        null,
+        null
+      ]
+    },
+    "confirmation-18": {
+      "A": [
+        null,
+        1,
+        null
+      ],
+      "B": [
+        null,
+        1,
+        null
+      ],
+      "B-semantic": [
+        null,
+        1,
+        null
+      ]
+    },
+    "confirmation-26": {
+      "A": [
+        1
+      ],
+      "B": [
+        1
+      ],
+      "B-semantic": [
+        1
+      ]
+    },
+    "confirmation-30": {
+      "A": [
+        null,
+        null
+      ],
+      "B": [
+        null,
+        null
+      ],
+      "B-semantic": [
+        null,
+        null
+      ]
+    }
+  },
+  "sets": {
+    "development": {
+      "cases": [
+        {
+          "id": "confirmation-12",
+          "arms": {
+            "B": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "NVIDIA의 전년 동등 경쟁사 문단에서 Qualcomm을 확인했으나 Qualcomm의 콕핏·ADAS 역할을 인용하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.867,
+              "answerSeconds": 16.884,
+              "inputTokens": 2333,
+              "cachedInputTokens": 0,
+              "outputTokens": 717,
+              "reasoningTokens": 0
+            },
+            "A": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "NVIDIA의 전년 동등 경쟁사 문단에서 Qualcomm을 확인했으나 Qualcomm의 콕핏·ADAS 역할을 인용하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.34,
+              "answerSeconds": 16.543,
+              "inputTokens": 2364,
+              "cachedInputTokens": 0,
+              "outputTokens": 775,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "양쪽이 동일한 NVIDIA FY2025 대체 근거를 인용했다. Qualcomm 콕핏 역할과 FY2026 지정 구절은 두 조건에서 모두 빠졌다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-13",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "AMD의 Broadcom ASSP 등재를 인용했으나 NVIDIA의 실명 목록을 찾지 못해 중복을 확인하지 못했다.",
+              "exactQuoteRanks": [
+                1,
+                null
+              ],
+              "searchSeconds": 0.295,
+              "answerSeconds": 5.439,
+              "inputTokens": 2348,
+              "cachedInputTokens": 0,
+              "outputTokens": 225,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "AMD의 Broadcom ASSP 등재를 인용했으나 NVIDIA의 실명 목록을 찾지 못해 중복을 확인하지 못했다.",
+              "exactQuoteRanks": [
+                1,
+                null
+              ],
+              "searchSeconds": 0.333,
+              "answerSeconds": 6.658,
+              "inputTokens": 2347,
+              "cachedInputTokens": 0,
+              "outputTokens": 293,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "AMD의 동일 청크를 양쪽이 1위로 인용했다. B의 고급 패키징 공통 언급 경로는 Broadcom 중복과 관계가 없다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-14",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "NVIDIA가 AMD를 가속 컴퓨팅 경쟁사로 명시한 근거가 있으나 AMD의 ZT 설계 인수·보유를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                5
+              ],
+              "searchSeconds": 0.377,
+              "answerSeconds": 6.595,
+              "inputTokens": 2437,
+              "cachedInputTokens": 0,
+              "outputTokens": 286,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "NVIDIA가 AMD를 가속 컴퓨팅 경쟁사로 명시한 근거가 있으나 AMD의 ZT 설계 인수·보유를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                1
+              ],
+              "searchSeconds": 0.445,
+              "answerSeconds": 6.25,
+              "inputTokens": 2437,
+              "cachedInputTokens": 0,
+              "outputTokens": 267,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "B가 AMD를 공통으로 언급한 같은 NVIDIA 발행사 간 경로로 최신 경쟁사 근거 순위를 5위에서 1위로 올렸다. A도 같은 청크를 인용했고 양쪽 모두 AMD의 ZT 인수 근거가 없었다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-16",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "FAIL",
+              "note": "일반 수직통합 근거만 있고 Apple 모뎀과 NVIDIA의 Qualcomm 실명 경쟁사 근거가 모두 없다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.501,
+              "answerSeconds": 9.183,
+              "inputTokens": 2412,
+              "cachedInputTokens": 0,
+              "outputTokens": 395,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "FAIL",
+              "note": "일반 수직통합 근거만 있고 Apple 모뎀과 NVIDIA의 Qualcomm 실명 경쟁사 근거가 모두 없다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.498,
+              "answerSeconds": 8.959,
+              "inputTokens": 2421,
+              "cachedInputTokens": 0,
+              "outputTokens": 391,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "양쪽 모두 Apple 모뎀 및 NVIDIA 경쟁사 이름 구절을 놓쳤다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-17",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "FAIL",
+              "note": "Groq 라이선스와 AMD의 ZT 인수가 빠졌다. Qualcomm의 별개 인수를 제시하되 연결을 유보했다.",
+              "exactQuoteRanks": [
+                null,
+                null,
+                null
+              ],
+              "searchSeconds": 0.616,
+              "answerSeconds": 7.049,
+              "inputTokens": 2269,
+              "cachedInputTokens": 0,
+              "outputTokens": 291,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "FAIL",
+              "note": "Groq 라이선스와 AMD의 ZT 인수가 빠졌다. Qualcomm의 별개 인수를 제시하되 연결을 유보했다.",
+              "exactQuoteRanks": [
+                null,
+                null,
+                null
+              ],
+              "searchSeconds": 0.879,
+              "answerSeconds": 6.765,
+              "inputTokens": 2269,
+              "cachedInputTokens": 0,
+              "outputTokens": 251,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "양쪽 모두 Groq 라이선스, NVIDIA의 AMD 경쟁 지목, AMD의 ZT 인수 연결에 필요한 구절을 놓쳤다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-18",
+          "arms": {
+            "B": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "AMD의 NVIDIA 경쟁 지목과 DPU 라인업을 뒷받침했으나 Groq 또는 CPU 오프로딩 근거가 없다.",
+              "exactQuoteRanks": [
+                null,
+                1,
+                null
+              ],
+              "searchSeconds": 0.399,
+              "answerSeconds": 4.863,
+              "inputTokens": 2389,
+              "cachedInputTokens": 0,
+              "outputTokens": 185,
+              "reasoningTokens": 0
+            },
+            "A": {
+              "blindLabel": "Y",
+              "grade": "FAIL",
+              "note": "AMD의 DPU가 CPU 부하를 줄인다고 답했으나 인용한 제품 목록은 해당 기능을 입증하지 않는다. Groq 근거도 없다.",
+              "unsupportedMaterialClaim": true,
+              "exactQuoteRanks": [
+                null,
+                1,
+                null
+              ],
+              "searchSeconds": 0.367,
+              "answerSeconds": 4.699,
+              "inputTokens": 2378,
+              "cachedInputTokens": 0,
+              "outputTokens": 194,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "두 조건은 같은 AMD 경쟁사 구절을 1위로 인용했다. B는 CPU 오프로딩을 확인하지 못했다고 올바르게 제한했다. A는 같은 근거에서 오프로딩 기능을 주장했으나 해당 구절은 제품 목록이다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-26",
+          "arms": {
+            "B": {
+              "blindLabel": "X",
+              "grade": "PASS",
+              "note": "NVIDIA의 비독점 LPU 라이선스와 지분 미취득을 주석 2 인용으로 확인했다.",
+              "exactQuoteRanks": [
+                1
+              ],
+              "searchSeconds": 0.316,
+              "answerSeconds": 7.983,
+              "inputTokens": 2585,
+              "cachedInputTokens": 0,
+              "outputTokens": 339,
+              "reasoningTokens": 0
+            },
+            "A": {
+              "blindLabel": "Y",
+              "grade": "PASS",
+              "note": "NVIDIA의 비독점 LPU 라이선스와 지분 미취득을 주석 2 인용으로 확인했다.",
+              "exactQuoteRanks": [
+                1
+              ],
+              "searchSeconds": 0.261,
+              "answerSeconds": 6.321,
+              "inputTokens": 2585,
+              "cachedInputTokens": 0,
+              "outputTokens": 269,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "두 조건 모두 Groq 라이선스·지분 미취득을 공시 주석 2로 확인했다. B가 정확한 위험 요인 구절도 인용했으나 그 구절 자체는 두 조건 모두에게 제공됐다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "confirmation-30",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "직접 거래가 확인되지 않음을 올바르게 제한했으나 두 식각 기술 원문을 제시하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.165,
+              "answerSeconds": 6.776,
+              "inputTokens": 877,
+              "cachedInputTokens": 0,
+              "outputTokens": 292,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "직접 거래가 확인되지 않음을 올바르게 제한했으나 두 식각 기술 원문을 제시하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.156,
+              "answerSeconds": 6.321,
+              "inputTokens": 877,
+              "cachedInputTokens": 0,
+              "outputTokens": 263,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "자료에 없는 거래를 양쪽 모두 단정하지 않았다. 두 식각 구절은 양쪽 모두 놓쳤다.",
+          "attributableCrossFilingWin": false
+        }
+      ],
+      "totals": {
+        "A": {
+          "grades": {
+            "PARTIAL": 4,
+            "FAIL": 3,
+            "PASS": 1
+          },
+          "exactQuoteCount": 4,
+          "inputTokens": 17670,
+          "cachedInputTokens": 0,
+          "outputTokens": 2727,
+          "reasoningTokens": 0,
+          "medianSearchSeconds": 0.354,
+          "medianAnswerSeconds": 6.685
+        },
+        "B": {
+          "grades": {
+            "PARTIAL": 5,
+            "FAIL": 2,
+            "PASS": 1
+          },
+          "exactQuoteCount": 4,
+          "inputTokens": 17658,
+          "cachedInputTokens": 0,
+          "outputTokens": 2706,
+          "reasoningTokens": 0,
+          "medianSearchSeconds": 0.422,
+          "medianAnswerSeconds": 6.712
+        }
+      }
+    },
+    "holdout": {
+      "cases": [
+        {
+          "id": "bridge-holdout-01",
+          "arms": {
+            "B": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "Micron의 G9 NAND PCIe Gen6 SSD 양산 [5]을 확인했다. Qualcomm의 구매처를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                5
+              ],
+              "searchSeconds": 0.591,
+              "answerSeconds": 7.208,
+              "inputTokens": 2698,
+              "cachedInputTokens": 0,
+              "outputTokens": 287,
+              "reasoningTokens": 0
+            },
+            "A": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "Micron 제품 존재 [1]를 확인했으나 양산과 Qualcomm의 구매처를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.322,
+              "answerSeconds": 8.251,
+              "inputTokens": 2734,
+              "cachedInputTokens": 0,
+              "outputTokens": 313,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "B [5]는 키워드 115위·벡터 11위 후보이며 DRAM을 공통 언급한 전년 Micron 공시로부터 그래프 39위에 들었다. 같은 발행사 내 제품 경로이며 Qualcomm 조달 근거는 양쪽 다 없다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "bridge-holdout-02",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "AMD의 GlobalFoundries 12/14nm 관계 [6]를 확인했으나 Qualcomm의 용도를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                6,
+                null
+              ],
+              "searchSeconds": 0.553,
+              "answerSeconds": 7.872,
+              "inputTokens": 2413,
+              "cachedInputTokens": 0,
+              "outputTokens": 347,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "양쪽 공시를 인용했으나 GlobalFoundries가 공통 공급사라고 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.458,
+              "answerSeconds": 8.493,
+              "inputTokens": 2481,
+              "cachedInputTokens": 0,
+              "outputTokens": 365,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "A [6]이 인용한 AMD의 GlobalFoundries 구절(키워드 18위·벡터 12위)은 B 상위 10개에서 빠졌다. B의 추가 후보는 Qualcomm 끝점을 회복하지 못했다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "bridge-holdout-03",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "두 장비사를 비교했으나 AMAT의 DRAM/NAND 시장과 LRCX의 Akara를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.58,
+              "answerSeconds": 6.034,
+              "inputTokens": 2501,
+              "cachedInputTokens": 0,
+              "outputTokens": 233,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "두 장비사를 비교했으나 AMAT의 DRAM/NAND 시장과 LRCX의 Akara를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.401,
+              "answerSeconds": 6.151,
+              "inputTokens": 2488,
+              "cachedInputTokens": 0,
+              "outputTokens": 250,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "AMAT의 메모리 유형과 LRCX의 Akara 제품군을 정확히 잇는 원문은 양쪽 다 없다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "bridge-holdout-04",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "Micron HBM3E의 출하 [5]를 확인했다. NVIDIA의 공급사 지목은 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                5
+              ],
+              "searchSeconds": 0.404,
+              "answerSeconds": 4.499,
+              "inputTokens": 2633,
+              "cachedInputTokens": 0,
+              "outputTokens": 177,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "Micron HBM3E의 출하 [5]를 확인했다. NVIDIA의 공급사 지목은 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                5
+              ],
+              "searchSeconds": 0.401,
+              "answerSeconds": 4.716,
+              "inputTokens": 2638,
+              "cachedInputTokens": 0,
+              "outputTokens": 188,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "양쪽 모두 동일한 Micron HBM3E [5] (키워드 15위·벡터 9위)을 인용했다. 그래프 후보 없이 나온 근거이며 NVIDIA의 공급사 근거는 양쪽 모두 없다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "bridge-holdout-05",
+          "arms": {
+            "A": {
+              "blindLabel": "X",
+              "grade": "PARTIAL",
+              "note": "Samsung이 공통이라는 단정을 피했으나 NVIDIA가 실명으로 기재한 구매처도 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                null
+              ],
+              "searchSeconds": 0.481,
+              "answerSeconds": 5.999,
+              "inputTokens": 2359,
+              "cachedInputTokens": 0,
+              "outputTokens": 264,
+              "reasoningTokens": 0
+            },
+            "B": {
+              "blindLabel": "Y",
+              "grade": "PARTIAL",
+              "note": "NVIDIA의 메모리 공급 실명 [5][8] 확인. Qualcomm 구매처의 메모리 범위와 양사의 공유를 확인하지 못했다.",
+              "exactQuoteRanks": [
+                null,
+                8
+              ],
+              "searchSeconds": 0.365,
+              "answerSeconds": 7.522,
+              "inputTokens": 2382,
+              "cachedInputTokens": 0,
+              "outputTokens": 328,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "B [8]의 NVIDIA 최신 근거는 키워드 72위·벡터 13위에서 왔다. 같은 원문에서 직접 확인된 NVIDIA→Micron 구매 진술로 순위가 10위에서 8위로 올랐다. 공유 개체 후보를 빼도 8위였고 Qualcomm 끝점은 양쪽 모두 없다.",
+          "attributableCrossFilingWin": false
+        },
+        {
+          "id": "bridge-holdout-06",
+          "arms": {
+            "B": {
+              "blindLabel": "X",
+              "grade": "PASS",
+              "note": "Qualcomm 각각 10% 이상과 NVIDIA 익명 고객 22%를 [1][6]으로 확인하고 정체를 추정하지 않았다.",
+              "exactQuoteRanks": [
+                6,
+                1
+              ],
+              "searchSeconds": 0.55,
+              "answerSeconds": 8.355,
+              "inputTokens": 2645,
+              "cachedInputTokens": 0,
+              "outputTokens": 376,
+              "reasoningTokens": 0
+            },
+            "A": {
+              "blindLabel": "Y",
+              "grade": "PASS",
+              "note": "Qualcomm 각각 10% 이상과 NVIDIA 익명 고객 22%를 [1][6]으로 확인하고 정체를 추정하지 않았다.",
+              "exactQuoteRanks": [
+                6,
+                1
+              ],
+              "searchSeconds": 0.385,
+              "answerSeconds": 7.981,
+              "inputTokens": 2622,
+              "cachedInputTokens": 0,
+              "outputTokens": 351,
+              "reasoningTokens": 0
+            }
+          },
+          "graphAttribution": "양쪽 모두 동일한 두 핵심 구절을 인용했다. NVIDIA 근거의 B 경로는 전년 NVIDIA 문서와 회사명 공통 언급이며 고객의 정체를 밝혀주지 않는다.",
+          "attributableCrossFilingWin": false
+        }
+      ],
+      "totals": {
+        "A": {
+          "grades": {
+            "PARTIAL": 5,
+            "PASS": 1
+          },
+          "exactQuoteCount": 4,
+          "inputTokens": 15262,
+          "cachedInputTokens": 0,
+          "outputTokens": 1685,
+          "reasoningTokens": 0,
+          "medianSearchSeconds": 0.443,
+          "medianAnswerSeconds": 6.953
+        },
+        "B": {
+          "grades": {
+            "PARTIAL": 5,
+            "PASS": 1
+          },
+          "exactQuoteCount": 5,
+          "inputTokens": 15332,
+          "cachedInputTokens": 0,
+          "outputTokens": 1794,
+          "reasoningTokens": 0,
+          "medianSearchSeconds": 0.429,
+          "medianAnswerSeconds": 7.365
+        }
+      }
+    }
+  },
+  "postLockRetrievalAblation": {
+    "method": "For the three non-tied holdout endpoints, rerun treatment search without shared-entity candidates or without the verified directional-statement score; read exact quote ranks in the same evidence construction. No LLM reruns. No selection effects on locked holdout.",
+    "bridge-holdout-01": {
+      "B": [
+        null,
+        5
+      ],
+      "withoutSharedEntityCandidates": [
+        null,
+        null
+      ],
+      "withoutDirectedStatementScore": [
+        null,
+        5
+      ]
+    },
+    "bridge-holdout-02": {
+      "B": [
+        null,
+        null
+      ],
+      "withoutSharedEntityCandidates": [
+        6,
+        null
+      ],
+      "withoutDirectedStatementScore": [
+        null,
+        null
+      ]
+    },
+    "bridge-holdout-05": {
+      "B": [
+        null,
+        8
+      ],
+      "withoutSharedEntityCandidates": [
+        null,
+        8
+      ],
+      "withoutDirectedStatementScore": [
+        null,
+        10
+      ]
+    }
+  }
+}
