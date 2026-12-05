@@ -103,6 +103,27 @@ def render_indexes():
             + table("동일 질의·기준일별 검색 시간 중앙값과 근거 일치", ["기준일","방식","정확 검색(ms)","색인 검색(ms)","상위 10개 중 일치"], rows))
 
 
+def render_followups():
+    data = json.loads((DATA / "industry-enterprise-synthesis-results.json").read_text())
+    rows = []
+    for arm, label in (("control","기존 발췌"), ("treatment","공시 ID와 확장 발췌")):
+        measure = data["summary"][arm]
+        rows.append([label, measure["responses"], measure["passes"], measure["synthesisVisibleAnchors"],
+                     f'{measure["inputTokens"]:,}', f'{measure["outputTokens"]:,}', f'{measure["medianResponseSeconds"]:.2f}'])
+    return ("<h3>검색 결과를 고정한 후속 실험</h3><p>별도로 고정한 한·영 기업 생태계 문항 15개에서 같은 검색 순위와 같은 8개 근거를 사용했다. "
+            "기존 답변에는 최대 420자를 제공했다. 실험 답변에는 공시 ID와 최대 2,400자의 연속된 문맥을 제공했다. "
+            "기대 근거 30개 중 검색에서 잡힌 것은 10개였다. 더 긴 문맥은 실제 답변에 쓰인 근거를 늘렸고 입력 토큰도 늘렸다. "
+            "실제 UI 비교 3문항에서 기존 0건, 개선 2건이 통과했다. 2번 문항은 QCOM 근거가 검색 단계에서 빠져 두 방식 모두 실패했다. "
+            "이 결과는 발췌 전달 개선의 효과이며 그래프 탐색의 효과는 여전히 검증 과제다.</p>"
+            + table("같은 근거에 대한 합성 결과", ["방식","질문","통과","모델에 보인 기대 근거","입력 토큰","출력 토큰","모델 응답 중앙값(초)"], rows)
+            + "<h3>새 공시는 기존 엔터티에 어떻게 연결되는가</h3><p>격리된 Neo4j에서 Lam Research의 10-K에 Micron의 10-K를 추가했다. "
+              "Lam의 HBM 적층 장비 설명과 Micron의 HBM4 양산 설명이 공통 제품 엔터티인 HBM에 연결됐다. 두 근거 사이에는 두 단계의 무방향 경로가 생긴다. "
+              "이 경로만으로 두 회사 사이의 납품 계약을 결론낼 수 없다. 저장된 벡터와 엔터티를 사용해 추가 API 호출은 0회였다.</p>"
+              "<p>기존 세대는 조각 1개와 관계 1개, 새 세대는 조각 2개와 관계 2개, 공통 엔터티 1개였다. "
+              "동일 목적 세대 재시도는 쓰기 전에 거부됐고, 기준일과 양식 필터는 새 공시에 적용됐다. "
+              "현재 CLI는 새 세대의 레코드와 관계를 다시 작성하므로 백만 건에서 같은 속도를 보장할 수 없다.</p>")
+
+
 def render_published_profile(data):
     stages = defaultdict(list)
     decision = defaultdict(list)
@@ -181,5 +202,5 @@ def render_resources():
     output.append(table("관측 공시당 최소 / 최대 / 평균", ["단계","관측 공시 중 게시"]+units, phases))
     output.append(table("공시별 시도 합계",["단계","기업","시도","게시 상태"]+units,details))
     output.append('<p>OAuth는 구독 경로의 입력·출력 토큰을 캐시 할인 없이 환산한 비교 금액이다. 별도 생성 API 사용액은 0이다. 직접 임베딩은 응답 사용량과 미확정 예약분에 백만 토큰당 $0.02를 적용한다. DB 파일 증가량에는 Neo4j의 선할당이 영향을 준다. <a href="https://developers.openai.com/api/docs/pricing/">공개 API 단가</a></p>')
-    output.extend([render_published_profile(data), render_substages(data), render_bottlenecks(data), render_indexes()])
+    output.extend([render_published_profile(data), render_substages(data), render_bottlenecks(data), render_indexes(), render_followups()])
     return "\n".join(output)
