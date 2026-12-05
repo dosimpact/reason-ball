@@ -384,9 +384,48 @@ def _publish_generation(store, prefix, manifest, records):
     )
 
 
-def clone_generation(store, generation, original, *, indexed=False):
+def _snapshot_rows(store, generation, filing=None, *, with_text=True):
+    return store.query(
+        """MATCH (:SecRecord {id:$generation})-[:PILOT_CONTAINS]->
+          (c:SecPilotChunk)-[:PILOT_VECTOR]->(v)
+        WHERE $filing IS NULL OR c.filingId=$filing
+        RETURN c.data AS data,CASE WHEN $withText THEN v.text ELSE null END AS text ORDER BY c.id""",
+        generation=generation, filing=filing, withText=with_text,
+    )
+
+
+def _include_filing(store, manifest, rows, donor, filing):
+    donor_manifest = store.records(f"sec-pilot:{donor}", "PilotManifest")
+    if not donor_manifest or filing not in donor_manifest[0]["filingIds"]:
+        raise PilotUnavailable("The donor snapshot does not contain the requested filing")
+    donor_manifest = donor_manifest[0]
+    donor_stats = donor_manifest["byFiling"][filing]
+    incoming = _snapshot_rows(store, f"sec-pilot:{donor}", filing, with_text=False)
+    if not incoming or len(incoming) != donor_stats["chunks"]:
+        raise PilotUnavailable("Donor filing evidence is incomplete")
+    if manifest.get("rulePolicy") != donor_manifest.get("rulePolicy"):
+        raise ValueError("Base and donor use different relationship policies")
+    aliases = manifest["aliases"]
+    donor_aliases = donor_manifest["aliases"]
+    if any(alias in aliases and aliases[alias] != entity for alias, entity in donor_aliases.items()):
+        raise ValueError("Base and donor disagree on canonical entity aliases")
+    manifest["aliases"] = {**aliases, **donor_aliases}
+    manifest["includedFiling"] = {
+        "filingId": filing, "donor": donor, "replaced": filing in manifest["filingIds"],
+    }
+    manifest["filingIds"] = list(dict.fromkeys([*manifest["filingIds"], filing]))
+    manifest["byFiling"][filing] = donor_stats
+    manifest["structured"] = manifest["structured"] and donor_manifest["structured"]
+    combined = [row for row in rows if json.loads(row["data"])["filingId"] != filing] + incoming
+    manifest["chunks"] = len(combined)
+    manifest["selectedChunks"] = sum(stats.get("structuredSelected", 0) for stats in manifest["byFiling"].values())
+    return combined
+
+
+def clone_generation(store, generation, original, *, indexed=False, include_filing=None):
     """Version rule evidence and retrieval while preserving vectors and C evidence."""
-    if not all(re.fullmatch(GENERATION, value) for value in (generation, original)):
+    identities = (generation, original, include_filing[0]) if include_filing else (generation, original)
+    if not all(re.fullmatch(GENERATION, value) for value in identities):
         raise ValueError("Use valid generation identifiers")
     prefix = f"sec-pilot:{generation}"
     origin = f"sec-pilot:{original}"
@@ -394,20 +433,21 @@ def clone_generation(store, generation, original, *, indexed=False):
     if not source or store.records(prefix, "PilotManifest"):
         raise ValueError("A published origin and unused destination are required")
     manifest = source[0]
-    rows = store.query(
-        """MATCH (:SecRecord {id:$generation})-[:PILOT_CONTAINS]->
-          (c:SecPilotChunk)-[:PILOT_VECTOR]->(v)
-        RETURN c.data AS data,v.text AS text ORDER BY c.id""",
-        generation=origin,
-    )
+    rows = _snapshot_rows(store, origin, with_text=not include_filing)
     if len(rows) != manifest["chunks"]:
         raise PilotUnavailable("Origin corpus is incomplete")
+    manifest.pop("indexes", None)
+    manifest.pop("candidatePolicy", None)
+    manifest.pop("includedFiling", None)
+    if include_filing:
+        rows = _include_filing(store, manifest, rows, *include_filing)
     new = []
     counts = Counter()
     for row in rows:
         item = json.loads(row["data"])
         item["id"] = f"{prefix}:{item['vectorId']}"
-        item["ruleEdges"] = _rule_edges({**item, "text": row["text"]}, manifest["aliases"])
+        if not include_filing:
+            item["ruleEdges"] = _rule_edges({**item, "text": row["text"]}, manifest["aliases"])
         counts[item["filingId"]] += len(item["ruleEdges"])
         new.append(item)
     manifest["byFiling"] = {
@@ -415,9 +455,9 @@ def clone_generation(store, generation, original, *, indexed=False):
                  "ruleEdges": counts[filing]}
         for filing, stats in manifest["byFiling"].items()
     }
-    manifest.update(
-        clonedFrom=original, rulePolicy="sec-pilot-direction/2", rankingPolicy="evidence-context/2",
-    )
+    manifest["clonedFrom"] = original
+    if not include_filing:
+        manifest.update(rulePolicy="sec-pilot-direction/2", rankingPolicy="evidence-context/2")
     _publish_generation(store, prefix, manifest, new)
     if indexed:
         from domains.sec_modeling.pilot_indexes import INDEX_POLICY, create_indexes
@@ -671,7 +711,13 @@ def main():
     mode.add_argument("--augment-structured", action="store_true")
     mode.add_argument("--clone-from", help="Clone an existing snapshot without provider calls")
     parser.add_argument("--indexed", action="store_true", help="Create generation-local keyword and vector indexes for the new clone")
+    parser.add_argument(
+        "--include-filing", nargs=2, metavar=("DONOR", "FILING_ID"),
+        help="Add or replace one donor filing in the new immutable clone, reusing its vectors",
+    )
     args = parser.parse_args()
+    if args.include_filing and not args.clone_from:
+        parser.error("--include-filing requires --clone-from")
     if args.indexed and not args.clone_from:
         parser.error("--indexed requires --clone-from")
     registry = {}
@@ -686,7 +732,10 @@ def main():
     store = GraphStore()
     try:
         if args.clone_from:
-            result = clone_generation(store, args.generation_id, args.clone_from, indexed=args.indexed)
+            result = clone_generation(
+                store, args.generation_id, args.clone_from, indexed=args.indexed,
+                include_filing=args.include_filing,
+            )
         elif args.augment_structured:
             result = augment_structured(store, args.generation_id, args.cache_dir, workers=args.workers)
         else:

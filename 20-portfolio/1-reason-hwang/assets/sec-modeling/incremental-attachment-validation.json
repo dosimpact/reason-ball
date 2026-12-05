@@ -1,0 +1,93 @@
+{
+  "database": "Disposable Neo4j 5.26; standard immutable clone CLI",
+  "command": "uv run python -m domains.sec_modeling.lexical_pilot --generation-id incremental-qa --clone-from incremental-base --include-filing incremental-donor filing:0000723125:0000723125-26-000023",
+  "sourceSnapshot": "sec-industry-v2",
+  "paidProviderRequests": 0,
+  "entity": "product:hbm",
+  "direction": "undirected co-mention",
+  "stableId": "sec-pilot:incremental-qa:entity:product:hbm",
+  "seedAndAttached": [
+    {
+      "id": "sec-pilot:incremental-qa:pilot-model1:3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e:1:1",
+      "filingId": "filing:0000707549:0000707549-26-000037",
+      "filingDate": "2026-08-07",
+      "itemCode": "1",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+      "quote": "solutions that meet the need for 3D stacking of high bandwidth memory"
+    },
+    {
+      "id": "sec-pilot:incremental-qa:pilot-model1:ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382:1:2",
+      "filingId": "filing:0000723125:0000723125-26-000023",
+      "filingDate": "2026-10-09",
+      "itemCode": "1",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+      "quote": "we began volume production of our HBM4 36GB 12-high"
+    }
+  ],
+  "before": {
+    "chunks": 1,
+    "filings": 1,
+    "sharedEntities": 1,
+    "mentionEdges": 1,
+    "vectorEdges": 1,
+    "membershipEdges": 1,
+    "entityIds": [
+      "sec-pilot:incremental-base:entity:product:hbm"
+    ]
+  },
+  "afterAttachment": {
+    "chunks": 2,
+    "filings": 2,
+    "sharedEntities": 1,
+    "mentionEdges": 2,
+    "vectorEdges": 2,
+    "membershipEdges": 2,
+    "entityIds": [
+      "sec-pilot:incremental-qa:entity:product:hbm"
+    ]
+  },
+  "afterIdenticalRetry": {
+    "chunks": 2,
+    "filings": 2,
+    "sharedEntities": 1,
+    "mentionEdges": 2,
+    "vectorEdges": 2,
+    "membershipEdges": 2,
+    "entityIds": [
+      "sec-pilot:incremental-qa:entity:product:hbm"
+    ]
+  },
+  "scope": {
+    "beforeFilingDate": {
+      "asOf": "2026-09-30",
+      "targets": [
+        "filing:0000707549:0000707549-26-000037"
+      ]
+    },
+    "onFilingDate": {
+      "asOf": "2026-10-09",
+      "targets": [
+        "filing:0000707549:0000707549-26-000037",
+        "filing:0000723125:0000723125-26-000023"
+      ]
+    },
+    "excludedForm": "10-Q",
+    "excludedFormExpansionCount": 0,
+    "otherGenerationSentinel": "filing:0000723125:0000723125-25-000028",
+    "sentinelReturned": false
+  },
+  "replacement": {
+    "generation": "incremental-qa-second",
+    "filingId": "filing:0000723125:0000723125-26-000023",
+    "unchangedSeedVector": "pilot-model1:3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e:1:1",
+    "priorSliceVector": "pilot-model1:ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382:1:2",
+    "replacementSliceVector": "pilot-model1:ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382:1:11",
+    "priorSliceInNewGeneration": false,
+    "priorSnapshotUnchanged": true,
+    "scope": "Different cached Item 1 slice from the same accession; no SEC amendment simulated."
+  },
+  "duplicateDestinationRejected": true,
+  "originalBaseSnapshotUnchanged": true,
+  "temporaryContainerRemoved": true,
+  "limits": "Selected real Item chunks in a disposable fixture; no new embeddings or LLM calls. Full generation metadata and relationships are materialized by the clone."
+}

@@ -171,3 +171,31 @@ def test_pilot_starter_availability_requires_nonempty_published_generation(monke
     response = client.get(route)
     assert response.json() == {"available": True}
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_donor_snapshot_replaces_exact_filing_only(monkeypatch):
+    from domains.sec_modeling import lexical_pilot
+
+    donor_stats = {"chunks": 1, "structuredSelected": 0}
+    donor_manifest = {
+        "filingIds": ["replace"], "byFiling": {"replace": donor_stats},
+        "rulePolicy": "direction-v2", "aliases": {"hbm": "product:hbm"},
+        "structured": False,
+    }
+    store = SimpleNamespace(records=lambda generation, kind: [donor_manifest])
+    old = {"data": json.dumps({"filingId": "replace", "vectorId": "old"})}
+    untouched = {"data": json.dumps({"filingId": "keep", "vectorId": "shared"})}
+    incoming = {"data": json.dumps({"filingId": "replace", "vectorId": "donor"})}
+    monkeypatch.setattr(lexical_pilot, "_snapshot_rows", lambda store, generation, filing, with_text: [incoming])
+    base = {
+        "filingIds": ["keep", "replace"],
+        "byFiling": {"keep": {"chunks": 1, "structuredSelected": 1}, "replace": {"chunks": 1}},
+        "aliases": {"high bandwidth memory": "product:hbm"}, "rulePolicy": "direction-v2",
+        "structured": True,
+    }
+    rows = lexical_pilot._include_filing(store, base, [untouched, old], "source", "replace")
+    assert rows == [untouched, incoming]
+    assert base["includedFiling"] == {"filingId": "replace", "donor": "source", "replaced": True}
+    assert base["aliases"]["hbm"] == "product:hbm"
+    assert base["selectedChunks"] == 1
+    assert base["structured"] is False
