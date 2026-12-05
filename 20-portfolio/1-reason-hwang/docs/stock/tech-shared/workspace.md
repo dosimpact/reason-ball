@@ -81,6 +81,7 @@ Python packages use `uv`. Run `uv sync` in `3-langgraph-fast` or `infra/2-codex-
 | FastAPI/LangGraph | `http://127.0.0.1:2981` |
 | LangGraph development runtime | `http://127.0.0.1:2982` |
 | OAuth proxy | `http://127.0.0.1:2890` (Compose 기본, 컨테이너 내부18741) |
+| Ollama | `http://127.0.0.1:11434` ([네이티브 및 독립 Compose](infra/3-ollama/INDEX.md)) |
 | Neo4j Browser/Bolt | `http://localhost:7474`, `localhost:7687` |
 | PostgreSQL | `localhost:55432` by default |
 | Loki | `http://localhost:3100` |

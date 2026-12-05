@@ -125,6 +125,8 @@ Services communicate on the `graph-rag` Docker network. Persistent data is bind-
 
 `infra/2-codex-oauth-proxy` provides `/v1/responses`, `/v1/chat/completions`, `/v1/models`, and `/health`. It uses a local ChatGPT OAuth token rather than an API key. The token at `.config/chatgpt_auth.json` is secret local state and must never be committed. Its Docker image contains only the `aiohttp` runtime dependency and proxy code; OpenAI SDK and LangGraph example dependencies remain in the local development dependency group. The container listens on port `18741`, while its standalone Compose file publishes it to loopback port `2890` by default and supports overriding the host port with `CODEX_OAUTH_PROXY_PORT`.
 
+`infra/3-ollama` provides an optional local model service with native Ollama and OpenAI-compatible APIs. On Apple Silicon the native runtime provides MLX GPU inference. The standalone Compose runtime uses a Linux image with its own model volume and loopback port. See [Ollama operations](infra/3-ollama/INDEX.md).
+
 ## Security boundaries
 
 - Keep browser access to remotes and LangGraph behind the Next.js proxy unless an explicit architecture change is accepted.
