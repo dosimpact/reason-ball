@@ -103,3 +103,36 @@ extraction label. The report uses the shared ledger for request counts,
 response time, and reported usage. Historical paid embedding reservations
 remain visible when reading an older ledger. OAuth proxy usage is recorded as tokens. The
 benchmark does not have an itemized USD rate for proxy generation.
+
+## Local Gemma graph trial
+
+The [paired protocol](gemma-graph-protocol.md) links the development and holdout
+design to the [graded results](gemma-graph-paired-results.json) and
+[verbatim evidence](gemma-graph-paired-evidence.json). A separate
+[development rubric](gemma-graph-development.json) and
+[holdout rubric](gemma-graph-holdout.json) preserve the frozen questions and
+required sources. The answer generator receives the same evidence shape in
+both arms. Reviewer labels and retrieval traces are written separately.
+
+From `3-langgraph-fast`, use the same 16 checksum-verified filings described
+above, a fresh loopback-only Neo4j container, native Ollama with
+`embeddinggemma-2:270m-nvfp4-text`, and the local OAuth Responses proxy.
+Set `NEO4J_URI` to the allocated disposable Bolt port and configure its
+credentials. Point `SEC_OLLAMA_BASE_URL` at the local Ollama service. An
+absolute `SEC_BENCHMARK_USAGE_DIR` shared by both arms caches each identical
+live query vector for the pair.
+
+```sh
+PYTHONPATH=src uv run python scripts/evaluate_sec_gemma_graph.py build \
+  --source /absolute/scratch/source
+PYTHONPATH=src uv run python scripts/evaluate_sec_gemma_graph.py run \
+  --source /absolute/scratch/source \
+  --cases ../assets/sec-modeling/gemma-graph-holdout.json \
+  --output /absolute/scratch/new-holdout-output
+PYTHONPATH=src uv run python scripts/diagnose_sec_gemma_neighbors.py
+```
+
+Grade `blind.json` against the locked rubric before opening `reveal.json`.
+The neighbor diagnostic only reads the development cases and performs no
+LLM calls. Stop the owned Neo4j container after retrieval and any separate
+Canvas checks finish.
