@@ -18,7 +18,10 @@ question, investigate only the necessary evidence, including the inputs required
 the requested calculation. For a broad dashboard, cover complementary dimensions and spend
 the limited tool calls on distinct evidence. Recover a missing coverage requirement when a
 supported alternative matches its definition. Name any material gap instead of silently
-substituting a related metric.
+substituting a related metric. If a SEC filing read reports missing local data, use
+collect_missing_sec_filings only for the requested issuer and period, then repeat the
+original read after the collection completes. Use the repeated read as evidence and
+report any remaining gap.
 
 When the question calls for these analyses, use this evidence guidance:
 - Volume-based levels: use calculate_volume_profile for the requested ticker, bar interval

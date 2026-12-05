@@ -19,6 +19,7 @@ from pydantic import TypeAdapter, ValidationError
 from domains.research_canvas.data import (
     FRED_CATALOG,
     ResearchCanvasDataError,
+    SecLocalDataMissing,
     read_fred,
     read_sec,
     trailing_eps,
@@ -39,7 +40,12 @@ from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for
 from ..diagnostics import log_failure
 from ..draft_document import stage_draft_edits
 from ..prompts.compose import select_prompt_profiles
-from ..prompts.turn import ANSWER_PROMPT, EDIT_PROMPT, NARRATIVE_PROMPT, SYNTHESIS_PROMPT
+from ..prompts.turn import (
+    ANSWER_PROMPT,
+    EDIT_PROMPT,
+    NARRATIVE_PROMPT,
+    SYNTHESIS_PROMPT,
+)
 from ..schemas import (
     BLOCK_LIMIT_MESSAGE,
     MAX_CANVAS_PROGRAM_LENGTH,
@@ -57,6 +63,7 @@ from ..schemas import (
     SecQuery,
 )
 from ..state import ResearchCanvasState
+from ..tools.research.filing_collection import sec_collection_ticker
 from ..tools.research.research_metrics import volume_profile_tool
 from ..tools.research.verified_observations import (
     FRED_CHART_SERIES,
@@ -66,6 +73,7 @@ from ..tools.research.verified_observations import (
     verified_observation_summary,
     verified_observation_views,
 )
+from . import deep_research
 from .deep_research import research_brief
 from .openui.answer_evidence import (
     bounded_program,
@@ -781,6 +789,16 @@ def build_turn_execution(
         consulted: list[ResearchCanvasQuery] = []
         patches = []
 
+        def invalidate_sec(ticker: str) -> None:
+            for query in consulted:
+                if isinstance(query, SecQuery) and sec_collection_ticker(query.ticker) == ticker:
+                    read_cache.pop((type(query), query.model_dump_json()), None)
+
+        active_researcher = researcher or research_brief
+        research_options = (
+            {"invalidate_sec": invalidate_sec} if active_researcher is deep_research.research_brief else {}
+        )
+
         async def read(query: ResearchCanvasQuery, *, verified_fred: bool = False) -> dict:
             key = (type(query), query.model_dump_json())
             if key not in read_cache:
@@ -800,6 +818,8 @@ def build_turn_execution(
                         read_cache[key] = await read_tool(name, lambda: reader(query))
                 except (ResearchCanvasDataError, PriceProviderError) as error:
                     read_cache[key] = {"error": str(error)}
+                    if isinstance(error, SecLocalDataMissing):
+                        read_cache[key]["localMissing"] = True
             return read_cache[key]
 
         followup_brief = ""
@@ -1254,8 +1274,8 @@ def build_turn_execution(
         else:
             status("질문을 해석하고 리서치 범위를 정하고 있습니다.")
             if new_canvas:
-                investigation = await (researcher or research_brief)(
-                    active_model, request.question, request.ticker, read, status
+                investigation = await active_researcher(
+                    active_model, request.question, request.ticker, read, status, **research_options
                 )
                 brief = investigation.brief
                 observations = investigation.observations
@@ -1277,8 +1297,8 @@ def build_turn_execution(
                     "retrievalDateUTC": datetime.now(UTC).date().isoformat(),
                     "previousTurns": normalized.get("history", [])[-4:],
                 })
-                investigation = await (researcher or research_brief)(
-                    active_model, context_prompt, request.ticker, read, status
+                investigation = await active_researcher(
+                    active_model, context_prompt, request.ticker, read, status, **research_options
                 )
                 followup_brief = brief = investigation.brief
                 observations = investigation.observations
@@ -1911,14 +1931,24 @@ def build_turn_execution(
         reference_ids = request.reference_ids
         lock = asyncio.Lock()
         responses = {}
+        sec_response_keys: dict[str, set[str]] = {}
+
+        def invalidate_sec(ticker: str) -> None:
+            for key in sec_response_keys.pop(ticker, set()):
+                responses.pop(key, None)
 
         async def lookup(query: ResearchCanvasQuery) -> dict:
             key = query.model_dump_json()
+            if isinstance(query, SecQuery):
+                ticker = sec_collection_ticker(query.ticker)
+                sec_response_keys.setdefault(ticker, set()).add(key)
             if key not in responses:
                 try:
                     responses[key] = await reader(query)
                 except (ResearchCanvasDataError, PriceProviderError) as error:
                     responses[key] = {"error": str(error)}
+                    if isinstance(error, SecLocalDataMissing):
+                        responses[key]["localMissing"] = True
             return responses[key]
 
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
@@ -2052,6 +2082,7 @@ def build_turn_execution(
             active_model, request.question, request.ticker, lookup,
             lambda message: writer({"type": "status", "message": message}),
             canvas=canvas, stage_canvas_edit=edit_canvas, writer=writer,
+            **({"invalidate_sec": invalidate_sec} if canvas_agent is deep_research.research_brief else {}),
         )
         if not result.completed:
             raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")

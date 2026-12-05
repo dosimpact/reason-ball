@@ -6,6 +6,7 @@ Prefix: `/api/sec`. Swagger: `/docs/sec`.
 | --- | --- | --- |
 | POST | /daily-index-sync | 202 JSON: accepted |
 | GET | /daily-index-sync | 200 JSON: status and recent attempts |
+| POST | /companies/:ticker/ensure | 200 JSON `{cik,ticker}`. 저장된 정확한 티커 또는 SEC 목록에서 확인된 기업 하나를 준비한다. SEC 미등록은 404, 발행사 충돌은 409. |
 | POST | /company-sync-jobs | 201 JSON: syncedCount, requestedAt, correlationId |
 | GET | /overview | 200 JSON: 전체 기업·공시 및 양식별 원문 보유 집계 |
 | GET | /companies | 200 JSON: pagination, items |

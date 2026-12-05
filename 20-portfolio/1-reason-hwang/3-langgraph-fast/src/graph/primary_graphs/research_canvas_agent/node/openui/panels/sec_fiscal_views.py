@@ -12,6 +12,7 @@ _ANNUAL = re.compile(r"회계연도|연간|연도별|\b(?:annual|fiscal year)", 
 _REVENUE = re.compile(r"매출|\brevenue\b", re.I)
 _OPERATING_MARGIN = re.compile(r"영업\s*이익률|\boperating (?:profit )?margin\b", re.I)
 _SEGMENT = re.compile(r"사업\s*부문|사업부|\bsegments?\b", re.I)
+_COLLECTION = re.compile(r"수집|동기화|다운로드|채워|\b(?:collect|sync|download|backfill)\b", re.IGNORECASE)
 _CHANGE = re.compile(r"증가|증감|성장|\b(?:increase|growth|change)\b", re.I)
 _QUARTER_COUNT = re.compile(
     r"(?:최근\s*|\b(?:last|recent|past)\s+)(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟)"
@@ -43,6 +44,7 @@ _OTHER_SCOPE = re.compile(
 def _requested_quarterly_metric(question, ticker, metric, other_scope):
     if (
         not all(pattern.search(question) for pattern in (_QUARTER, metric))
+        or _COLLECTION.search(question)
         or _ANNUAL.search(question)
         or other_scope.search(question)
     ):

@@ -1,0 +1,21 @@
+meta {
+  name: 19c-ensure-scope
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/companies?ticker=SKIP
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Selected issuer scope", function() {
+    expect(res.getBody().items).to.deep.equal([]);
+  });
+}

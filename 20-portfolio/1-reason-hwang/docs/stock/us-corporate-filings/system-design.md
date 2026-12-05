@@ -117,10 +117,11 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 
 [디렉터리 정책](../tech-shared/2-bff-apps/directory-policy.md)이 구조의 원본이다. `AppModule`에 업무 모듈 하나를 연결한다. TypeORM 엔티티는 Company/Filing 두 개이고 DTO는 같은 entity 디렉터리에 둔다. 수집 서비스는 CompanyService, FilingService, FilingBackfillService 세 개다. 모델링 실행·저장·제어는 SEC-MODELING-001의 별도 서비스가 담당한다. 외부 SEC HTTP·타입·ZIP 처리·명세는 `src/lib/sec/`에 둔다.
 
-수집 REST API는 7개다. 행 단위 원문 다운로드는 저장된 CIK+접수번호 한 건만 처리하며 실패 건은 재시도한다. 모델링 제어 API는 SEC-MODELING-001에서 별도 확장한다. [BFF API 명세](../../../2-bff-apps/src/us-corporate-filings/.docs/api-spec.md)를 현재 API 계약으로 사용한다. Bruno 컬렉션은 각 시나리오에서 명시한 계약만 검증한다.
+행 단위 원문 다운로드는 저장된 CIK+접수번호 한 건만 처리하며 실패 건은 재시도한다. 모델링 제어 API는 SEC-MODELING-001에서 별도 확장한다. [BFF API 명세](../../../2-bff-apps/src/us-corporate-filings/.docs/api-spec.md)를 현재 API 계약으로 사용한다. Bruno 컬렉션은 각 시나리오에서 명시한 계약만 검증한다.
 
 | API | 동작 |
 | --- | --- |
+| POST /companies/:ticker/ensure | SEC 목록과 대조해 선택 기업만 준비한다. 기존 CIK에 다른 티커가 있으면 409를 반환하고 기존 매핑을 보존한다. |
 | POST /company-sync-jobs | 회사 snapshot 동기화, 201 JSON |
 | GET /companies | 응답은 pagination과 items만 포함; 페이지 조회, pageSize 기본 50·최대 100000, limit 호환 |
 | GET /filings | 공시 페이지 조회, pageSize 최대 500, includeContent 옵션 |
@@ -128,6 +129,8 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 | POST /filings/:cik/:accessionNo/download-jobs | 저장된 특정 공시 원문 다운로드·재시도, 200 SSE |
 | POST /company-filing-sync-jobs | 지정 기업 recent·역사 JSON 수집 후 원문, 200 SSE |
 | POST /all-company-filing-sync-jobs | 티커 보유 회사의 archive 메타데이터 적재 후 원문, 200 SSE |
+
+선택 기업 등록은 격리된 PostgreSQL과 SEC 목록 픽스처로 검증한다. `pnpm -C 2-bff-apps test:filing-routes:e2e`의 Bruno 58건은 신규 티커 등록, 다른 기업 미등록, SEC 미등록 티커의 404, 동일 CIK에 이미 다른 티커가 있을 때의 409를 포함한다. BFF 전체 단위 테스트에는 공시 본문 다운로드·응답 크기 관련 기존 실패 4건이 있으며 변경 전 코드에서도 재현됐다.
 
 - 회사 필터 cik/ticker/q와 공시 필터 cik/ticker/since/formType/status/parserStatus를 지원한다. pagination은 page/pageSize/totalItems/totalPages/hasNextPage이며 빈 결과 totalPages=0이다.
 - 백필 기본 기간은 20년(최대 30년), 지원 폼은 10-K/10-Q/8-K와 수정공시다. 메타데이터 단계가 먼저 끝난 후 원문을 다운로드한다. downloadDocuments=false로 원문을 생략할 수 있다.

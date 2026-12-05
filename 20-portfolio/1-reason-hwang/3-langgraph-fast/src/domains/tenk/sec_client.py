@@ -13,6 +13,10 @@ import httpx
 class SecReadError(ValueError):
     """A readable domain error; never exposes upstream credentials or bodies."""
 
+    def __init__(self, message: str, *, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+
 
 def validate_filing_identity(cik: str, accession: str) -> None:
     if not re.fullmatch(r"\d{10}", cik) or not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession):
@@ -31,9 +35,9 @@ class SecClient:
                 client.stream("GET", path, params=params) as response,
             ):
                 if response.status_code == 409:
-                    raise SecReadError("선택 공시의 원문이 아직 저장되지 않았습니다.")
+                    raise SecReadError("선택 공시의 원문이 아직 저장되지 않았습니다.", status_code=409)
                 if response.status_code == 404:
-                    raise SecReadError("선택한 회사 또는 공시를 찾을 수 없습니다.")
+                    raise SecReadError("선택한 회사 또는 공시를 찾을 수 없습니다.", status_code=404)
                 if response.status_code != 200:
                     raise SecReadError(f"SEC 조회 서비스 오류 ({response.status_code}). 다시 시도해 주세요.")
                 data = bytearray()
@@ -61,6 +65,11 @@ class SecClient:
         if not isinstance(query, str) or len(query) > 120 or type(page) is not int or not 1 <= page <= 100000:
             raise SecReadError("검색어 또는 페이지가 잘못되었습니다.")
         return await self._page("/api/sec/companies", {"q": query.strip(), "page": page, "pageSize": 10})
+
+    async def companies_by_ticker(self, ticker: str) -> dict[str, Any]:
+        if not isinstance(ticker, str) or not re.fullmatch(r"[A-Z][A-Z0-9-]{0,39}", ticker):
+            return {"items": [], "pagination": {"hasNextPage": False}}
+        return await self._page("/api/sec/companies", {"ticker": ticker, "page": 1, "pageSize": 10})
 
     async def filings(self, cik: str, page: int = 1, *, status: str = "", form: str = "", since: str = "", include_former: bool = False) -> dict[str, Any]:
         if not re.fullmatch(r"\d{10}", cik) or type(page) is not int or not 1 <= page <= 100000:

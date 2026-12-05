@@ -107,7 +107,12 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     const columns = (cik, year, doc) => ({ accessionNumber: [`${cik}-${year}-000001`], form: ['10-K'],
       filingDate: [`20${year}-01-01`], reportDate: [`20${year}-01-01`], primaryDocument: [doc] });
     app.get(SecClientService).getJson = async url => {
-      if (url.endsWith('/company_tickers.json')) return { 0: { cik_str: 1, ticker: 'AAA', title: 'Group 1' } };
+      if (url.endsWith('/company_tickers.json')) return {
+        0: { cik_str: 1, ticker: 'AAA-B', title: 'Group 1' },
+        3: { cik_str: 1, ticker: 'AAA', title: 'Group 1' },
+        1: { cik_str: 91, ticker: 'NEW', title: 'New issuer' },
+        2: { cik_str: 92, ticker: 'SKIP', title: 'Other issuer' },
+      };
       if (url.endsWith('/CIK0000000005.json')) { await delay(300); return { filings: { recent: columns('0000000005','26','fixture.htm') } }; }
       if (url.endsWith('/CIK0000000002.json')) throw new Error('Fixture SEC unavailable');
       if (url.endsWith('/CIK0000000003.json')) return { filings: { recent: columns('0000000003','26','retry.htm') } };

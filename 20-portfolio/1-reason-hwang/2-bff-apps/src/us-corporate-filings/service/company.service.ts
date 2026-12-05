@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MAX_COMPANY_PAGE_SIZE, JobCorrelationOptions } from '../entity/company.dto';
@@ -21,6 +21,32 @@ export class CompanyService {
     @Inject(SecClientService)
     private readonly secClient: SecClientService,
   ) { }
+
+  async ensureCompany(rawTicker: string) {
+    const ticker = tryNormalizeTicker(rawTicker)?.replace(/\./g, '-');
+    if (!ticker) throw new BadRequestException('Invalid SEC ticker.');
+    const existing = await this.companyRepository.find({ where: { ticker }, take: 2 });
+    if (existing.length > 1) throw new ConflictException('Ticker matches multiple stored companies.');
+    if (existing.length) return { cik: existing[0].cik, ticker };
+
+    const directory = await this.secClient.getJson<Record<string, CompanyTickerRecord>>(CompanyService.TICKERS_URL);
+    const matches = Object.values(directory).filter(row => row?.ticker === ticker);
+    if (!matches.length) throw new NotFoundException('Ticker missing from the SEC directory.');
+    const issuer = matches[0];
+    const cik = tryNormalizeCik(String(issuer.cik_str));
+    if (!cik || Number(cik) === 0 || !issuer.title?.trim() || matches.some(row => row.cik_str !== issuer.cik_str)) {
+      throw new ConflictException('SEC ticker does not identify one issuer.');
+    }
+    // A CIK can have several share classes. Preserve an existing ticker and its filing history.
+    await this.companyRepository.createQueryBuilder().insert().values({ cik, ticker, name: issuer.title.trim() })
+      .orIgnore().execute();
+    await this.companyRepository.createQueryBuilder().update().set({ ticker })
+      .where("cik = :cik AND NULLIF(BTRIM(ticker), '') IS NULL", { cik }).execute();
+    if (!await this.companyRepository.existsBy({ cik, ticker })) {
+      throw new ConflictException('SEC issuer already uses another ticker in the local directory.');
+    }
+    return { cik, ticker };
+  }
 
   async syncCompanies(options: JobCorrelationOptions = {}): Promise<{ syncedCount: number; }> {
     // Refreshes local master company table from SEC ticker snapshot.

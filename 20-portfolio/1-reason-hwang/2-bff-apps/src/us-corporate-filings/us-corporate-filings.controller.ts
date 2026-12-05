@@ -41,6 +41,19 @@ export class UsCorporateFilingsController {
     };
   }
 
+  @Post('companies/:ticker/ensure')
+  @HttpCode(200)
+  @ApiOperation({ summary: '선택 티커 한 곳의 SEC 기업 식별자 준비' })
+  @ApiParam({ name: 'ticker', example: 'AAPL' })
+  @ApiOkResponse({ schema: { type: 'object', required: ['cik', 'ticker'], properties: {
+    cik: { type: 'string', example: '0000320193' }, ticker: { type: 'string', example: 'AAPL' },
+  } } })
+  @ApiNotFoundResponse({ description: 'SEC 기업 목록에 없는 티커' })
+  @ApiConflictResponse({ description: '복수 법인 또는 다른 티커와 CIK 충돌' })
+  ensureCompany(@Param('ticker') ticker: string) {
+    return this.companies.ensureCompany(ticker);
+  }
+
   @Get('companies')
   @ApiOperation({ summary: '회사 목록 조회', description: 'DB ticker가 비어 있지 않은 회사만 조회. 집계에도 동일 조건 적용.' })
   @ApiQuery({ name: 'page', required: false, example: 1 })

@@ -21,7 +21,11 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command
 from pydantic import Field
 
-from domains.research_canvas.data import FRED_CATALOG, ResearchCanvasDataError
+from domains.research_canvas.data import (
+    FRED_CATALOG,
+    ResearchCanvasDataError,
+    SecLocalDataMissing,
+)
 
 from ..diagnostics import log_failure, tool_call_id
 from ..prompts.compose import PromptSelection, compose_prompt, select_prompt_profiles
@@ -60,6 +64,7 @@ _TOOL_ACTIVITY = {
     "list_fred_series": "FRED 시계열 목록",
     "read_fred_series": "FRED 시계열 조회",
     "read_company_filings": "기업 공시 조회",
+    "collect_missing_sec_filings": "누락된 SEC 공시 수집",
     "read_filing_report": "기업 공시 원문 확인",
     "read_market_closes": "시장 종가 조회",
     "edit_canvas": "캔버스 편집",
@@ -207,17 +212,21 @@ class _ResearchTools:
         recorded_names: set[str],
         status: Callable[[str], None],
         writer: Callable[[dict], None] | None,
+        collection_available: Callable[[], bool],
     ):
         self.names = names
         self.evidence_names = evidence_names
         self.recorded_names = recorded_names
         self.status = status
         self.writer = writer
+        self.collection_available = collection_available
         self.observations: dict[str, dict] = {}
         self._observation_ids: dict[str, str] = {}
+        self._next_observation_id = 1
         self.reads = 0
         self.edit_attempts = 0
         self.has_evidence = False
+        self.sec_rechecks: dict[str, tuple] = {}
         self.attempted_evidence = False
         self.finalizing = False
         self.finalization_tools: set[str] = set()
@@ -235,7 +244,12 @@ class _ResearchTools:
                 if any(todo["status"] != "completed" for todo in todos):
                     self.finalization_tools.add("write_todos")
         names = self.finalization_tools if self.finalizing else self.names
-        return [candidate for candidate in tools if candidate.name in names]
+        return [
+            candidate for candidate in tools
+            if candidate.name in names and (
+                candidate.name != "collect_missing_sec_filings" or self.collection_available()
+            )
+        ]
 
     async def awrap_tool_call(self, request, handler):
         name = request.tool_call["name"]
@@ -244,6 +258,15 @@ class _ResearchTools:
             return request.state["todo_errors"][call_id]
         names = self.finalization_tools if self.finalizing else self.names
         editing = name == "edit_canvas"
+        last_message = request.state["messages"][-1]
+        if editing and isinstance(last_message, AIMessage) and any(
+            call["name"] == "collect_missing_sec_filings" for call in last_message.tool_calls
+        ):
+            return ToolMessage(
+                content=json.dumps({"status": "rejected", "code": "filing_reread_required", "retryable": True}),
+                name=name,
+                tool_call_id=call_id,
+            )
         limit_reached = self.edit_attempts >= _MAX_EDIT_ATTEMPTS if editing else (
             name != "write_todos" and self.reads >= _MAX_READS
         )
@@ -302,6 +325,7 @@ class _ResearchTools:
             result.status == "error"
             or evidence.get("status") in (
                 "error", "rejected", "invalid", "no_data", "source_unavailable", "unavailable",
+                "not_collected",
             )
         ):
             self._emit_activity(call_id, name, "error", "실행 결과를 확인해 주세요")
@@ -329,6 +353,26 @@ class _ResearchTools:
             return {}
         return payload if isinstance(payload, dict) else {}
 
+    def mark_sec_rechecked(self, ticker: str, read_args: tuple) -> None:
+        if self.sec_rechecks.get(ticker) == read_args:
+            del self.sec_rechecks[ticker]
+
+    def refresh_sec_observations(self, ticker: str) -> None:
+        stale = {
+            observation_id
+            for observation_id, observation in self.observations.items()
+            if observation["tool"] in {"read_company_filings", "read_filing_report"}
+            and observation["payload"].get("ticker") == ticker
+        }
+        for observation_id in stale:
+            del self.observations[observation_id]
+        if stale:
+            self.has_evidence = bool(self.observations)
+            self._observation_ids = {
+                identity: observation_id for identity, observation_id in self._observation_ids.items()
+                if observation_id not in stale
+            }
+
     def _record_evidence(self, request, result: ToolMessage, evidence: dict) -> ToolMessage:
         name = request.tool_call["name"]
         if (
@@ -348,7 +392,8 @@ class _ResearchTools:
         args = request.tool_call["args"]
         identity = json.dumps([name, args], sort_keys=True, ensure_ascii=False)
         if identity not in self._observation_ids:
-            observation_id = f"observation_{len(self.observations) + 1}"
+            observation_id = f"observation_{self._next_observation_id}"
+            self._next_observation_id += 1
             self._observation_ids[identity] = observation_id
             self.observations[observation_id] = {
                 "tool": name,
@@ -387,7 +432,13 @@ async def _run_research(model, tools, guard, prompt: str, context: dict):
         bound = model.bind_tools(available) if available else model
         answer = await bound.ainvoke(messages)
         if not isinstance(answer, AIMessage) or not answer.tool_calls:
-            return answer
+            if not guard.sec_rechecks:
+                return answer
+            messages.append(HumanMessage(content=(
+                "Complete the required filing re-read before finalizing. Replay these exact "
+                f"tool calls: {json.dumps(list(guard.sec_rechecks.values()), ensure_ascii=False)}"
+            )))
+            continue
         if turn == _MAX_MODEL_TURNS - 1:
             break
         messages.append(answer)
@@ -418,10 +469,18 @@ async def research_brief(
     stage_canvas_edit: Callable[[list[dict], dict[str, dict]], Awaitable[dict]] | None = None,
     writer: Callable[[dict], None] | None = None,
     prompt_selection: PromptSelection | None = None,
+    invalidate_sec: Callable[[str], None] | None = None,
 ) -> ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
     from ..schemas import FredQuery, PriceQuery, SecQuery
     from ..tools.research.conditional_returns import compare_conditional_monthly_returns
+    from ..tools.research.filing_collection import (
+        MAX_COLLECTIONS,
+        sec_collection_ticker,
+    )
+    from ..tools.research.filing_collection import (
+        collect_missing_sec_filings as collect_local_filings,
+    )
     from ..tools.research.filing_evidence import read_filing_evidence
     from ..tools.research.liquidity_comparison import compare_liquidity_stocks
     from ..tools.research.monthly_comparison import (
@@ -442,7 +501,9 @@ async def research_brief(
         return FRED_CATALOG
 
     async def observe(query: ResearchCanvasQuery, metadata: dict | None = None) -> dict:
-        snapshot = await read(query)
+        return observation(query, await read(query), metadata)
+
+    def observation(query: ResearchCanvasQuery, snapshot: dict, metadata: dict | None = None) -> dict:
         if not snapshot or snapshot.get("error") or snapshot.get("status") == "unavailable":
             return {
                 "status": "source_unavailable",
@@ -497,11 +558,35 @@ async def research_brief(
         return {"series": series, "definition": definition or metadata.get("title"), **evidence}
 
 
+    selection = prompt_selection or select_prompt_profiles(question)
+    filing_research = "filings" in (selection.primary, *selection.supporting)
+    active_sec_ticker = sec_collection_ticker(ticker) if ticker else None
+    sec_locks: dict[str, asyncio.Lock] = {}
+    incomplete_filings: dict[str, tuple] = {}
+    collection_attempts: set[str] = set()
+    collection_outcomes: dict[str, dict] = {}
+
     @tool
     async def read_company_filings(ticker: _Symbol) -> dict:
         """Read reported corporate financials and fiscal periods from regulatory filings."""
-        ticker = ticker.upper()
-        return {"ticker": ticker, **await observe(SecQuery(ticker=ticker))}
+        ticker = sec_collection_ticker(ticker)
+        async with sec_locks.setdefault(ticker, asyncio.Lock()):
+            query = SecQuery(ticker=ticker)
+            try:
+                snapshot = await read(query)
+            except ResearchCanvasDataError as error:
+                snapshot = {"error": str(error), "localMissing": isinstance(error, SecLocalDataMissing)}
+            evidence = observation(query, snapshot)
+            read_args = ("read_company_filings", ticker)
+            guard.mark_sec_rechecked(ticker, read_args)
+            if (
+                not snapshot
+                or evidence.get("status") == "no_data"
+                or snapshot.get("localMissing") is True
+            ):
+                incomplete_filings[ticker] = read_args
+                evidence["localMissing"] = True
+            return {"ticker": ticker, **evidence}
 
     @tool
     async def read_filing_report(
@@ -516,7 +601,69 @@ async def research_brief(
         Use the requested form and fiscal year/quarter, or report_date for the exact period end.
         Omit period filters only for the latest filing of that form.
         """
-        return await read_filing_evidence(ticker.upper(), form, report_date, year, quarter)
+        ticker = sec_collection_ticker(ticker)
+        async with sec_locks.setdefault(ticker, asyncio.Lock()):
+            evidence = await read_filing_evidence(ticker, form, report_date, year, quarter)
+            read_args = ("read_filing_report", ticker, form, report_date, year, quarter)
+            guard.mark_sec_rechecked(ticker, read_args)
+            if (
+                evidence.get("storedDocument") is False
+                or (
+                    evidence.get("status") in {"partial", "unavailable"}
+                    and "storedDocument" not in evidence
+                    and evidence.get("reason") not in {"source_unavailable", "invalid_request"}
+                )
+            ):
+                incomplete_filings[ticker] = read_args
+            return evidence
+
+    def issuer_in_scope(ticker: str) -> bool:
+        if filing_research or ticker == active_sec_ticker:
+            return True
+        spelled_ticker = re.escape(ticker).replace(r"\-", r"[.-]")
+        return bool(re.search(
+            rf"(?<![A-Za-z0-9.]){spelled_ticker}(?![A-Za-z0-9.-])", question, re.IGNORECASE
+        ))
+
+    @tool
+    async def collect_missing_sec_filings(
+        ticker: _Symbol,
+        report_date: Annotated[str, Field(max_length=10)] = "",
+        year: Annotated[int | None, Field(ge=1994, le=2100)] = None,
+    ) -> dict:
+        """Collect recent SEC documents for a requested issuer after a read finds missing local evidence.
+
+        Use either the original requested report_date (YYYY-MM-DD) or fiscal year when known.
+        Collection completion is separate from evidence. After collection, re-run the filing read
+        using its original filters before making claims or editing the canvas.
+        """
+        ticker = sec_collection_ticker(ticker)
+        if not issuer_in_scope(ticker):
+            return {"ticker": ticker, "status": "not_collected", "reason": "ticker_out_of_scope"}
+        if ticker not in incomplete_filings:
+            return {"ticker": ticker, "status": "not_collected", "reason": "prerequisite_missing"}
+        async with sec_locks.setdefault(ticker, asyncio.Lock()):
+            if ticker in collection_attempts or len(collection_attempts) >= MAX_COLLECTIONS:
+                return {"ticker": ticker, "status": "not_collected", "reason": "research_limit"}
+            missing_read = incomplete_filings[ticker]
+            if missing_read[0] == "read_filing_report":
+                _, _, _, original_date, original_year, _ = missing_read
+                if (report_date and original_date and report_date != original_date) or (
+                    year is not None and original_year is not None and year != original_year
+                ):
+                    return {"ticker": ticker, "status": "not_collected", "reason": "period_mismatch"}
+                report_date, year = report_date or original_date, year if year is not None else original_year
+            collection_attempts.add(ticker)
+            guard.sec_rechecks[ticker] = missing_read
+            result = await collect_local_filings(ticker, report_date=report_date, year=year)
+            collection_outcomes[ticker] = result
+            if result.get("status") == "collected":
+                if invalidate_sec is not None:
+                    invalidate_sec(ticker)
+                guard.refresh_sec_observations(ticker)
+            else:
+                guard.sec_rechecks.pop(ticker, None)
+            return result
 
     @tool
     async def read_market_closes(
@@ -546,13 +693,12 @@ async def research_brief(
         read_market_closes,
         *specialist_tools,
     ]
-    selection = prompt_selection or select_prompt_profiles(question)
-    if "filings" in (selection.primary, *selection.supporting):
+    if filing_research:
         research_tools.append(read_filing_report)
     evidence_names = {item.name for item in research_tools}
     connected = canvas is not None
     recorded_names = evidence_names if connected else {item.name for item in specialist_tools}
-    tools = [list_fred_series, *research_tools]
+    tools = [list_fred_series, *research_tools, collect_missing_sec_filings]
     if connected and stage_canvas_edit is not None:
         stage = stage_canvas_edit
         edit_lock = asyncio.Lock()
@@ -561,6 +707,8 @@ async def research_brief(
         async def edit_canvas(operations: CanvasEdits) -> dict:
             """Stage an ordered batch of changes to the current canvas using known block IDs."""
             async with edit_lock:
+                if guard.sec_rechecks:
+                    return {"status": "rejected", "code": "filing_reread_required", "retryable": True}
                 return await stage(
                     [operation.model_dump(mode="json", exclude_none=True) for operation in operations],
                     guard.observations.copy(),
@@ -568,7 +716,8 @@ async def research_brief(
 
         tools.append(edit_canvas)
     guard = _ResearchTools(
-        {"write_todos", *(item.name for item in tools)}, evidence_names, recorded_names, status, writer
+        {"write_todos", *(item.name for item in tools)}, evidence_names, recorded_names, status, writer,
+        lambda: filing_research or any(issuer_in_scope(issuer) for issuer in incomplete_filings),
     )
     status("조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.")
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
@@ -602,6 +751,19 @@ async def research_brief(
     finally:
         edit_deadline.reset(budget_token)
     completed = isinstance(final, AIMessage) and not final.tool_calls and bool(final.text.strip())
+    if collection_outcomes and not guard.has_evidence and completed:
+        reasons = {
+            "issuer_not_found": "SEC에 등록된 발행사 티커를 확인하지 못했습니다.",
+            "invalid_ticker": "SEC 공시를 수집할 수 있는 티커 형식이 아닙니다.",
+            "period_out_of_scope": "요청 기간이 수집 가능한 최근 2년 범위를 벗어납니다.",
+            "collection_timeout": "제한 시간 안에 SEC 공시 수집 완료를 확인하지 못했습니다.",
+            "collection_unavailable": "SEC 공시 수집 완료를 확인하지 못했습니다.",
+        }
+        brief = "\n".join(
+            f"{issuer} — {reasons.get(result.get('reason'), '수집 후 다시 조회했으나 원문 또는 보고 수치를 확인하지 못했습니다.')}"
+            for issuer, result in collection_outcomes.items()
+        )
+        return ResearchResult(brief, guard.observations)
     if (connected or guard.has_evidence) and completed:
         brief = final.text.strip()[:2400]
         if not connected:

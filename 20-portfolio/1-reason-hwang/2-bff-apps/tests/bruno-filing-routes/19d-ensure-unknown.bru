@@ -1,0 +1,21 @@
+meta {
+  name: 19d-ensure-unknown
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/companies/UNLISTED/ensure
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}
+
+tests {
+  test("Selected issuer scope", function() {
+    expect(res.getBody().message).to.contain("SEC directory");
+  });
+}
