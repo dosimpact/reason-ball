@@ -32,6 +32,14 @@ def oauth_price(provider):
             + out * usage.get("output_tokens", usage.get("completion_tokens", 0))) / 1e6
 
 
+def qualifying_chunker(run, data):
+    if run.get("chunkerVersion") == "sec-chunker/7":
+        return True
+    return run.get("chunkerVersion") == "sec-chunker/6" and any(
+        x["accession"] == run["accession"] and x["sameRawChunksAndNoteTreatment"]
+        for x in data.get("modeling2ChunkerV6V7Equivalence", []))
+
+
 def render_substages(data):
     labels = {
         "chunking": "본문 분할", "statements": "진술 추출",
@@ -39,12 +47,14 @@ def render_substages(data):
         "embeddingAndIndex": "임베딩 및 색인", "validationAndPublication": "검증 및 게시",
     }
     rows = []
-    for status, state in (("published", "게시"), ("failed", "실패까지")):
+    for status, state in (("published", "현행·동등 게시"), ("published", "이전 버전 게시"), ("failed", "실패까지")):
         for phase, label in labels.items():
             samples = []
             for run in data["runs"]:
                 measure = run.get("model2Substages", {}).get(phase, {})
                 if run["status"] != status or measure.get("elapsedSeconds") is None:
+                    continue
+                if status == "published" and qualifying_chunker(run, data) != (state == "현행·동등 게시"):
                     continue
                 provider = measure.get("provider", {})
                 oauth = direct = 0
@@ -141,6 +151,8 @@ def render_published_profile(data):
                 continue
         elif run.get("classificationProfile") != "sec-oauth-ordinal/2":
             continue
+        if run["stage"] == 2 and not qualifying_chunker(run, data):
+            continue
         providers = run["providers"]
         direct = providers.get("embedding", {}).get("embeddingTokensWithReservations", 0) * .02 / 1e6
         oauth = sum(oauth_price(provider) for purpose, provider in providers.items() if purpose != "embedding")
@@ -164,7 +176,12 @@ def render_published_profile(data):
                     [[1,"0.86 / 1.39 / 1.04","0 / 0 / 0","0 / 0 / 0"],
                      [2,"621.60 / 1,255.36 / 1,019.68","0.0273 / 0.0527 / 0.0420","4.4421 / 11.4042 / 8.2739"],
                      [3,"6.29 / 18.70 / 9.99","0.0320 / 0.0956 / 0.0517","0 / 0 / 0"]])
-    return (history + "<p>기존 runbook에서 시점이 같은 다섯 공시의 결과를 옮겼다. 기존 직접 호출은 Decisions $0.4542와 임베딩 $0.0142였다. "
+    versions = [[run["ticker"], run.get("chunkerVersion","미기록"),
+                 "현행·동등" if qualifying_chunker(run,data) else "이전",
+                 f'{run["durationSeconds"]:.2f}']
+                for run in data["runs"] if run["stage"] == 2 and run["status"] == "published"]
+    return (table("모델링 2 게시 실행별 실제 전처리 버전",["기업","버전","구분","게시 소요 시간(초)"], versions)
+            + history + "<p>기존 runbook에서 시점이 같은 다섯 공시의 결과를 옮겼다. 기존 직접 호출은 Decisions $0.4542와 임베딩 $0.0142였다. "
             "이번 실험은 분류를 OAuth로 옮겼다. 기존 모델링 3 평균 9.99초에 비해 이번 게시 실행 평균은 187.47초였다. "
             "공개가 환산액과 실제 유료 API 지출은 성격이 다르며 캐시 상태와 분류 모델도 다르다.</p>"
             + table("현재 분류 방식으로 게시한 실행만 집계 · 공시당 최소 / 최대 / 평균",
