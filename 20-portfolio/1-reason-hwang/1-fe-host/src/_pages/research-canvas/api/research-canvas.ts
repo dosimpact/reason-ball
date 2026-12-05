@@ -16,6 +16,12 @@ const supportsExtendedCharts = ["lineSeries", "focusAxis"].every(key =>
 const shares = "/api/research-canvas/shares";
 export const researchCanvasChartEndpoint = `${runtime}/technical-analysis/chart`;
 export const researchCanvasCatalogEndpoint = `${runtime}/technical-analysis/catalog`;
+export async function readSecPilotAvailability(signal: AbortSignal) {
+  const response = await fetch(withBase(`${runtime}/research-canvas/data/sec-pilot-availability`), { signal });
+  if (!response.ok) return false;
+  const result = z.object({ available: z.boolean() }).safeParse(await response.json());
+  return result.success && result.data.available;
+}
 export function researchCanvasClient() {
   return new Client({ apiUrl: new URL(withBase(runtime), window.location.origin).href });
 }

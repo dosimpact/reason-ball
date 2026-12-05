@@ -3,6 +3,7 @@
 import asyncio
 from html import escape
 import os
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -133,3 +134,27 @@ def sec_pilot_evidence(
         f'<main><h1>{title}</h1><p>{filing} · {link}</p><pre style="white-space:pre-wrap">{text}</pre></main></html>',
         headers={"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
     )
+
+
+@router.get("/sec-pilot-availability")
+def sec_pilot_availability(response: Response) -> dict[str, bool]:
+    from neo4j.exceptions import DriverError, Neo4jError
+    from domains.sec_modeling.lexical_pilot import GENERATION
+    from domains.sec_modeling.store import GraphStore
+
+    response.headers["Cache-Control"] = "no-store"
+    generation = os.getenv("SEC_LEXICAL_PILOT_GENERATION", "")
+    mode = os.getenv("SEC_LEXICAL_PILOT_MODE", "B")
+    if not re.fullmatch(GENERATION, generation) or mode not in {"A", "B", "C"}:
+        return {"available": False}
+    graph = GraphStore()
+    try:
+        manifest = graph.records(f"sec-pilot:{generation}", "PilotManifest")
+        available = bool(
+            manifest and manifest[0].get("chunks", 0) > 0 and (mode != "C" or manifest[0].get("structured"))
+        )
+        return {"available": available}
+    except (DriverError, Neo4jError):
+        return {"available": False}
+    finally:
+        graph.close()

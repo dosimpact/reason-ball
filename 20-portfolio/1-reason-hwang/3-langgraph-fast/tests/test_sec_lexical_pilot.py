@@ -110,3 +110,45 @@ async def test_pilot_research_uses_one_read_and_one_synthesis_and_builds_a_cited
     assert 'Link("공시 발췌문",' in parts["secPilotEvidence2"]
     assert "The site uses liquid cooling." in parts["secPilotEvidence2"]
     assert "secPilotEvidence1" in statements(_sec_pilot_table_patch({"program": ""}, guard.observations)["program"])["root"]
+
+
+def test_pilot_starter_availability_requires_nonempty_published_generation(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from domains.sec_modeling import store
+    from server.research_canvas.router import router
+
+    manifest = []
+    opened = []
+
+    class FixtureStore:
+        def __init__(self):
+            opened.append(True)
+
+        def records(self, generation, kind):
+            assert generation == "sec-pilot:ready"
+            assert kind == "PilotManifest"
+            return manifest
+
+        def close(self):
+            pass
+
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    monkeypatch.setattr(store, "GraphStore", FixtureStore)
+    monkeypatch.delenv("SEC_LEXICAL_PILOT_GENERATION", raising=False)
+    route = "/sec-pilot-availability"
+    assert client.get(route).json() == {"available": False}
+    assert not opened
+
+    monkeypatch.setenv("SEC_LEXICAL_PILOT_GENERATION", "ready")
+    monkeypatch.setenv("SEC_LEXICAL_PILOT_MODE", "C")
+    assert client.get(route).json() == {"available": False}
+    manifest.append({"chunks": 14, "structured": False})
+    assert client.get(route).json() == {"available": False}
+    manifest[0]["structured"] = True
+    response = client.get(route)
+    assert response.json() == {"available": True}
+    assert response.headers["Cache-Control"] == "no-store"

@@ -1,13 +1,14 @@
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 
-import { researchCanvasStarterGroups } from "../model/starter-groups";
+import { researchCanvasStarterGroups, secPilotStarterQuestions } from "../model/starter-groups";
 
 type Props = {
   disabled: boolean;
+  secPilotAvailable?: boolean;
   onRun: (question: string) => void;
 };
 
-export function ResearchCanvasStarters({ disabled, onRun }: Props) {
+export function ResearchCanvasStarters({ disabled, onRun, secPilotAvailable = false }: Props) {
   return (
     <section className="research-canvas-starters" aria-labelledby="research-canvas-starters-title">
       <h2 id="research-canvas-starters-title" tabIndex={-1}>시작 질문</h2>
@@ -16,7 +17,7 @@ export function ResearchCanvasStarters({ disabled, onRun }: Props) {
           <details key={group.id} open={index === 0}>
             <summary>{group.label}<ChevronDown aria-hidden="true" /></summary>
             <ul>
-              {group.questions.map(question => (
+              {group.questions.filter(question => secPilotAvailable || !secPilotStarterQuestions.includes(question)).map(question => (
                 <li key={question}>
                   <button type="button" disabled={disabled} onClick={() => onRun(question)}>
                     <span>{question}</span><ArrowUpRight aria-hidden="true" />
