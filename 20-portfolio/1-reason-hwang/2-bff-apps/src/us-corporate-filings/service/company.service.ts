@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { MAX_COMPANY_PAGE_SIZE, JobCorrelationOptions } from '../entity/company.dto';
-import { formatCik, formatCorrelation, tryNormalizeCik, tryNormalizeTicker } from '../../lib/sec/sec.utils';
+import { MAX_COMPANY_PAGE_SIZE, JobCorrelationOptions, CompanyCollectorFilingsDto, CompanyFilingCountsDto } from '../entity/company.dto';
+import { formatCik, formatCorrelation, SEC_CORE_REPORT_FORMS, tryNormalizeCik, tryNormalizeTicker } from '../../lib/sec/sec.utils';
 import { CompanyTickerRecord, SecClientService } from '../../lib/sec/sec.client';
 import { Company } from '../entity/company.entity';
 
 type CompaniesListOptions = { limit?: number; page?: number; pageSize?: number; cik?: string; ticker?: string; q?: string };
+type CompanyFilingStats = { filingCounts: CompanyFilingCountsDto; collectorFilings: CompanyCollectorFilingsDto };
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -111,31 +112,42 @@ export class CompanyService {
     }
 
     const [items, totalItems] = await query.getManyAndCount();
-    const filingCounts = await this.loadFilingCounts(items.map(item => item.cik));
+    const filingStats = await this.loadFilingStats(items.map(item => item.cik));
     const totalPages = Math.ceil(totalItems / pageSize);
     return {
-      items: items.map(item => ({ ...item, filingCounts: filingCounts.get(item.cik) ?? { total: 0, byFormType: [] } })),
+      items: items.map(item => ({ ...item, ...(filingStats.get(item.cik) ?? emptyFilingStats()) })),
       pagination: { page, pageSize, totalItems, totalPages, hasNextPage: page < totalPages },
     };
   }
 
-  private async loadFilingCounts(ciks: string[]) {
-    const counts = new Map<string, { total: number; byFormType: { formType: string; count: number }[] }>();
-    if (!ciks.length) return counts;
-    const rows: { cik: string; formType: string; count: string }[] = await this.companyRepository.manager.query(
-      `SELECT cik, form_type AS "formType", count(*) AS count
+  private async loadFilingStats(ciks: string[]) {
+    const stats = new Map<string, CompanyFilingStats>();
+    if (!ciks.length) return stats;
+    const rows = await this.companyRepository.manager.query<{
+      cik: string;
+      formType: string;
+      count: string;
+      collectorTotal: string;
+      collectorContent: string;
+    }[]>(
+      `SELECT cik, form_type AS "formType", count(*) AS count,
+         count(*) FILTER (WHERE form_type = ANY($2::text[])) AS "collectorTotal",
+         count(*) FILTER (WHERE form_type = ANY($2::text[])
+           AND document_content IS NOT NULL AND document_content <> '') AS "collectorContent"
        FROM filings WHERE cik = ANY($1::varchar[])
        GROUP BY cik, form_type ORDER BY cik, form_type`,
-      [ciks],
+      [ciks, SEC_CORE_REPORT_FORMS],
     );
     for (const row of rows) {
       const count = Number(row.count);
-      const entry = counts.get(row.cik) ?? { total: 0, byFormType: [] };
-      entry.total += count;
-      entry.byFormType.push({ formType: row.formType, count });
-      counts.set(row.cik, entry);
+      const entry = stats.get(row.cik) ?? emptyFilingStats();
+      entry.filingCounts.total += count;
+      entry.filingCounts.byFormType.push({ formType: row.formType, count });
+      entry.collectorFilings.total += Number(row.collectorTotal);
+      entry.collectorFilings.content += Number(row.collectorContent);
+      stats.set(row.cik, entry);
     }
-    return counts;
+    return stats;
   }
 
   private normalizeLimit(raw: number | undefined): number {
@@ -160,4 +172,8 @@ export class CompanyService {
     return trimmed.length > 0 ? trimmed : undefined;
   }
 
+}
+
+function emptyFilingStats(): CompanyFilingStats {
+  return { filingCounts: { total: 0, byFormType: [] }, collectorFilings: { total: 0, content: 0 } };
 }

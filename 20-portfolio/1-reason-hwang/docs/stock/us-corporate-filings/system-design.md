@@ -233,7 +233,7 @@ iXBRL viewer는 수집된 PostgreSQL 원문을 읽고 다운로드 상태와 해
 ## SEC-COMPANY-COUNTS-001: 기업 목록 공시 집계
 
 `GET /api/sec/companies`의 각 item은 `filingCounts: {total: number, byFormType: {formType: string, count: number}[]}`를 포함한다.
-현재 페이지의 회사 CIK들을 한 번의 grouped query로 집계하며 원문 컬럼은 읽지 않는다.
-전체 저장 기간의 모든 formType을 대상으로 하며 `/A` 수정본은 별도 건수다.
-공시가 없으면 total=0, byFormType=[]다. 페이지 총 기업 수·검색·정렬·페이지 행 수는 변경하지 않는다.
+현재 페이지에 포함된 기업의 CIK를 함께 집계하며, 각 행의 `collectorFilings: {total: number, content: number}`도 같은 조회에서 계산한다. 이 필드는 상단 카드와 동일한 백필 양식 6종의 메타데이터 수와 그중 실제 원문이 저장된 수를 제공한다. SQL은 원문의 NULL·빈 문자열 여부를 검사하고 본문을 응답으로 보내지 않는다.
+`filingCounts`는 전체 저장 기간의 모든 formType을 대상으로 하며 `/A` 수정본은 별도 건수다.
+공시가 없으면 `filingCounts`의 total=0, byFormType=[]이고 `collectorFilings`의 두 값도 0이다. 페이지 총 기업 수·검색·정렬·페이지 행 수는 변경하지 않는다.
 기업별 count는 페이지네이션된 공시 화면의 현재 필터 결과 수와 별개다. API 필드는 추가이며 기존 요청·LangGraph 클라이언트 계약은 유지한다.

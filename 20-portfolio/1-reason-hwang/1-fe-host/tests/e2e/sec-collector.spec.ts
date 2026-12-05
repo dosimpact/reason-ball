@@ -51,10 +51,29 @@ test.describe('collector hints on a touch screen', () => {
   });
 });
 
+test('company collection coverage distinguishes eligible filings, stored originals and empty targets', async ({ page }) => {
+  const table = page.getByRole('table', { name: '기업 및 공시 목록', exact: true });
+  await expect(table.getByRole('columnheader', { name: '수집 대상 현황', exact: true })).toBeVisible();
+  await expect(table.getByRole('cell', { name: 'AAPL 수집 공시 전체', exact: true })).toHaveText('15');
+  await expect(table.getByRole('cell', { name: 'AAPL 양식별 수집', exact: true }).getByRole('listitem').filter({ hasText: 'S-1' })).toHaveText('S-1 1');
+
+  const apple = table.getByRole('cell', { name: 'AAPL 수집 대상 현황', exact: true });
+  await expect(apple.getByRole('term')).toHaveText(['수집 대상 공시', '수집 대상 중 원문 보유 공시', '원문 보유율']);
+  await expect(apple.getByRole('definition')).toHaveText(['14', '12', '85.7%']);
+
+  const microsoft = table.getByRole('cell', { name: 'MSFT 수집 대상 현황', exact: true });
+  await expect(microsoft.getByRole('definition')).toHaveText(['1', '1', '100%']);
+
+  const empty = table.getByRole('cell', { name: 'TEST7 수집 대상 현황', exact: true });
+  await expect(empty.getByRole('definition')).toHaveText(['0', '0', '—']);
+});
+
 test('company paging, selected scope and refresh', async ({ page }) => {
   const companies = page.locator('section').filter({ has: page.getByRole('heading', { name: '기업 및 공시', exact: true }) });
   await companies.getByRole('button', { name: '다음', exact: true }).click();
   await expect(companies.getByText('TEST9', { exact: true })).toBeVisible();
+  await expect(companies.getByRole('cell', { name: 'TEST8 수집 공시 전체', exact: true })).toHaveText('0');
+  await expect(companies.getByRole('cell', { name: 'TEST8 수집 대상 현황', exact: true })).toHaveText('집계 미제공');
   await companies.getByRole('button', { name: '이전', exact: true }).click();
   const selection = page.getByRole('checkbox', { name: '일괄 수집 대상 AAPL', exact: true });
   const appleFilings = page.getByRole('table', { name: 'Apple Inc. 공시', exact: true });
@@ -62,6 +81,7 @@ test('company paging, selected scope and refresh', async ({ page }) => {
   await selection.check();
   await page.getByRole('button', { name: 'Apple Inc. (AAPL) 공시 펼치기', exact: true }).click();
   await expect(appleFilings).toContainText('0000320193-26-000100');
+  await expect(companies.getByRole('cell', { name: 'AAPL 수집 대상 현황', exact: true })).toContainText('85.7%');
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await expect(selection).toBeChecked();
   await page.getByRole('button', { name: 'Microsoft Corporation (MSFT) 공시 펼치기', exact: true }).click();

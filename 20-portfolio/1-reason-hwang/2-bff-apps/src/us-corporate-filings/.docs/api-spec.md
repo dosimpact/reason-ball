@@ -19,6 +19,7 @@ Prefix: `/api/sec`. Swagger: `/docs/sec`.
 ## Query
 
 Companies: page=1, pageSize=50 (max 100000), legacy limit fallback, cik/ticker/q.
+Each company item includes `collectorFilings: {total, content}`. Both counts cover that issuer’s stored filings across all dates for the same six forms as the dashboard. `content` counts filings with a non-null, nonempty document body. Both counts are zero for issuers with no eligible filings. The existing `filingCounts` field covers every stored form type.
 Filings: page=1, pageSize=50 (max 500), legacy limit fallback, cik/ticker/since/formType/status/parserStatus, includeContent=false, includeAmendments=true, includeFormerRegistrants=false. Setting includeFormerRegistrants=true requires an explicit cik (otherwise 400) and includes that issuer even when its current ticker is empty.
 Pagination: page, pageSize, totalItems, totalPages, hasNextPage. Empty result totalPages=0.
 CIKs normalize to 10 digits, tickers uppercase. Invalid page/date/filter returns 400.

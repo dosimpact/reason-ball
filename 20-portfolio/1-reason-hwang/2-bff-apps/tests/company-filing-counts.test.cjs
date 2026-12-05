@@ -11,19 +11,23 @@ function fixture(items, aggregates = [], total = items.length) {
   return { service: new CompanyService(repository, {}), calls };
 }
 
-test('company page counts all forms by CIK, preserves amended forms and zero-count companies', async () => {
+test('company page reports all-form counts and collector counts for each CIK', async () => {
   const { service, calls } = fixture([{ cik: '0000000001', ticker: 'A' }, { cik: '0000000002', ticker: 'B' }], [
-    { cik: '0000000001', formType: '10-K', count: '3' },
-    { cik: '0000000001', formType: '10-K/A', count: '1' },
-    { cik: '0000000001', formType: '20-F', count: '2' },
+    { cik: '0000000001', formType: '10-K', count: '3', collectorTotal: '3', collectorContent: '1' },
+    { cik: '0000000001', formType: '10-K/A', count: '1', collectorTotal: '1', collectorContent: '1' },
+    { cik: '0000000001', formType: '20-F', count: '2', collectorTotal: '0', collectorContent: '0' },
   ], 9);
   const result = await service.listCompanies({ page: 2, pageSize: 2 });
   assert.deepEqual(result.items[0].filingCounts, { total: 6, byFormType: [{ formType: '10-K', count: 3 }, { formType: '10-K/A', count: 1 }, { formType: '20-F', count: 2 }] });
+  assert.deepEqual(result.items[0].collectorFilings, { total: 4, content: 2 });
   assert.deepEqual(result.items[1].filingCounts, { total: 0, byFormType: [] });
+  assert.deepEqual(result.items[1].collectorFilings, { total: 0, content: 0 });
   assert.deepEqual(result.pagination, { page: 2, pageSize: 2, totalItems: 9, totalPages: 5, hasNextPage: true });
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].args, [['0000000001', '0000000002']]);
-  assert.doesNotMatch(calls[0].sql, /document_content|filing_date/i);
+  assert.deepEqual(calls[0].args, [
+    ['0000000001', '0000000002'],
+    ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A'],
+  ]);
 });
 
 test('empty page does not run a filing aggregate or lose pagination totals', async () => {

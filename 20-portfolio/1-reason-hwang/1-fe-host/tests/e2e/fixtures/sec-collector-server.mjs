@@ -25,6 +25,21 @@ filings.push({ ...makeFiling('0000900000-26-000100', '8-K', 'downloaded', ticker
 const collectorFormTypes = ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A'];
 const countContent = (items) => items.filter(filing => filing.status === 'downloaded').length;
 const collectorFilings = filings.filter(filing => filing.ticker && collectorFormTypes.includes(filing.formType));
+const companiesWithCollectorCounts = companies.map(company => {
+  const companyFilings = filings.filter(filing => filing.cik === company.cik);
+  const formCounts = new Map();
+  for (const { formType } of companyFilings) formCounts.set(formType, (formCounts.get(formType) ?? 0) + 1);
+  const filingCounts = {
+    total: companyFilings.length,
+    byFormType: Array.from(formCounts, ([formType, count]) => ({ formType, count })),
+  };
+
+  // One legacy response exercises hosts talking to a BFF without these counts.
+  if (company.ticker === 'TEST8') return { ...company, filingCounts };
+
+  const matching = collectorFilings.filter(filing => filing.cik === company.cik);
+  return { ...company, filingCounts, collectorFilings: { total: matching.length, content: countContent(matching) } };
+});
 const forms = [...new Set(filings.map(filing => filing.formType))].map(formType => {
   const matching = filings.filter(filing => filing.formType === formType);
   return { formType, total: matching.length, content: countContent(matching) };
@@ -59,7 +74,7 @@ const server = createServer(async (request, response) => {
     if (url.searchParams.has('page') && Number(url.searchParams.get('page')) < 1) return json(response, { statusCode: 400, message: ['page must be positive'], error: 'Bad Request' }, 400);
     const q = (url.searchParams.get('q') || url.searchParams.get('ticker') || '').toLowerCase();
     if (q === 'error') return json(response, { message: 'Fixture company failure' }, 503);
-    return json(response, pageOf(companies.filter(company => company.ticker && `${company.name} ${company.ticker}`.toLowerCase().includes(q)), url.searchParams));
+    return json(response, pageOf(companiesWithCollectorCounts.filter(company => company.ticker && `${company.name} ${company.ticker}`.toLowerCase().includes(q)), url.searchParams));
   }
   if (url.pathname.endsWith('/content')) {
     if (url.pathname.includes('000102') || url.pathname.includes('000103')) return json(response, { message: 'Document unavailable' }, 409);

@@ -72,6 +72,7 @@ export const MetricScopes: Story = {
 export const OverviewAndDetail: Story = { play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   const expandApple = await canvas.findByRole("button", { name: "Apple Inc. (AAPL) 공시 펼치기" });
+  await expect(canvas.getByRole("cell", { name: "AAPL 수집 대상 현황" })).toHaveTextContent("집계 미제공");
   await userEvent.click(expandApple);
   await expect(expandApple).toHaveAttribute("aria-expanded", "true");
   const appleFilings = within(await canvas.findByRole("table", { name: "Apple Inc. 공시" }));
@@ -229,24 +230,46 @@ export const ApiStreamConnectionAbort: Story = { args: { apiExecutor }, play: as
 export const CompanyFilingCounts: Story = {
   args: { services: { ...fixture, fetchCompanies: async filters => ({
     items: [
-      { ...companies[0], filingCounts: { total: 275, byFormType: [{ formType: "10-K", count: 21 }, { formType: "10-K/A", count: 1 }, { formType: "8-K", count: 253 }] } },
-      { ...companies[1], filingCounts: { total: 0, byFormType: [] } },
+      { ...companies[0], collectorFilings: { total: 275, content: 220 }, filingCounts: { total: 278, byFormType: [{ formType: "10-K", count: 21 }, { formType: "10-K/A", count: 1 }, { formType: "8-K", count: 253 }, { formType: "S-1", count: 3 }] } },
+      { ...companies[1], collectorFilings: { total: 0, content: 0 }, filingCounts: { total: 0, byFormType: [] } },
     ],
     pagination: { page: filters.page, pageSize: filters.pageSize, totalItems: 2, totalPages: 1, hasNextPage: false },
   }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("275"));
+    await waitFor(() => expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("278"));
     const breakdown = canvas.getByRole("cell", { name: "AAPL 양식별 수집" });
     await expect(breakdown).toHaveTextContent("10-K 21");
     await expect(breakdown).toHaveTextContent("10-K/A 1");
     await expect(breakdown).toHaveTextContent("8-K 253");
+    await expect(breakdown).toHaveTextContent("S-1 3");
+    const appleCoverage = within(canvas.getByRole("cell", { name: "AAPL 수집 대상 현황" }));
+    await expect(appleCoverage.getByText("수집 대상 공시").nextElementSibling).toHaveTextContent(/^275$/);
+    await expect(appleCoverage.getByText("수집 대상 중 원문 보유 공시").nextElementSibling).toHaveTextContent(/^220$/);
+    await expect(appleCoverage.getByText("원문 보유율").nextElementSibling).toHaveTextContent(/^80%$/);
     await expect(canvas.getByRole("cell", { name: "MSFT 수집 공시 전체" })).toHaveTextContent("0");
     await expect(canvas.getByRole("cell", { name: "MSFT 양식별 수집" })).toHaveTextContent("수집 공시 없음");
+    const microsoftCoverage = within(canvas.getByRole("cell", { name: "MSFT 수집 대상 현황" }));
+    await expect(microsoftCoverage.getAllByText("0", { exact: true })).toHaveLength(2);
+    await expect(microsoftCoverage.getByText("원문 보유율").nextElementSibling).toHaveTextContent(/^—$/);
     const appleRow = canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" }).closest("tr")!;
     await userEvent.click(within(appleRow).getByRole("button", { name: /공시 펼치기/ }));
     await waitFor(() => expect(canvas.getByRole("table", { name: "Apple Inc. 공시" })).toBeVisible());
     await expect(canvas.getByRole("link", { name: "원문 보기" })).toBeVisible();
-    await expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("275");
+    await expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("278");
+  },
+};
+
+export const CompanyCoverageRounding: Story = {
+  args: { services: { ...fixture, fetchCompanies: async filters => list([
+    { ...companies[0], collectorFilings: { total: 1_001, content: 1_000 } },
+    { ...companies[1], collectorFilings: { total: 1_001, content: 1 } },
+  ], filters) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const apple = within(await canvas.findByRole("cell", { name: "AAPL 수집 대상 현황" }));
+    const microsoft = within(canvas.getByRole("cell", { name: "MSFT 수집 대상 현황" }));
+    await expect(apple.getByText(">99.9%", { exact: true })).toBeVisible();
+    await expect(microsoft.getByText("<0.1%", { exact: true })).toBeVisible();
   },
 };
