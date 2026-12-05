@@ -27,9 +27,15 @@ from domains.research_canvas.data import (
     ResearchCanvasDataError,
     SecLocalDataMissing,
 )
+from domains.sec_modeling.pilot_filing_context import synthesis_rows
 
 from ..diagnostics import log_failure, tool_call_id
-from ..prompts.compose import PromptSelection, compose_prompt, focused_sec_graph, select_prompt_profiles
+from ..prompts.compose import (
+    PromptSelection,
+    compose_prompt,
+    focused_sec_graph,
+    select_prompt_profiles,
+)
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from .openui.edit_validation import edit_deadline
@@ -227,6 +233,7 @@ class _ResearchTools:
         self.writer = writer
         self.collection_available = collection_available
         self.observations: dict[str, dict] = {}
+        self.pilot_filing_synthesis: list[dict] | None = None
         self._observation_ids: dict[str, str] = {}
         self._next_observation_id = 1
         self.reads = 0
@@ -400,6 +407,9 @@ class _ResearchTools:
         if name not in self.recorded_names:
             return result
 
+        if name == "search_sec_lexical_pilot":
+            self.pilot_filing_synthesis = evidence.pop("filingSynthesis", None)
+
         args = request.tool_call["args"]
         identity = json.dumps([name, args], sort_keys=True, ensure_ascii=False)
         if identity not in self._observation_ids:
@@ -515,13 +525,7 @@ async def _run_pilot_research(model, tool, guard, context):
     rows = payload.get("rows", [])
     if not rows:
         return AIMessage(content="선택한 파일럿 범위에서 확인할 수 있는 SEC 공시 근거를 찾지 못했습니다.")
-    evidence = [
-        {
-            **{key: row[key] for key in ("ticker", "form", "filingDate", "itemCode", "paths")},
-            "excerpt": row["excerpt"][:420],
-        }
-        for row in rows[:8]
-    ]
+    evidence = guard.pilot_filing_synthesis or synthesis_rows(rows)
     prompt = (
         "Answer the user's SEC research question in their language from only the supplied filing evidence. "
         "Distinguish undirected co-mentions from directed statements with exact quotes. "
@@ -582,7 +586,11 @@ async def research_brief(
         volume_profile_tool,
     )
     from ..tools.research.research_sources import source_tools
-    from ..tools.research.sec_research import build_canvas_sec_pilot_tool, build_canvas_sec_tools, is_sec_pilot_turn
+    from ..tools.research.sec_research import (
+        build_canvas_sec_pilot_tool,
+        build_canvas_sec_tools,
+        is_sec_pilot_turn,
+    )
 
     @tool
     def list_fred_series() -> dict:

@@ -15,7 +15,10 @@ from domains.sec_modeling.benchmark_usage import (
 )
 from domains.sec_modeling.classification import oauth_key
 from domains.sec_modeling.embedding import embed
-from domains.sec_modeling.pilot_filing_context import filing_context, synthesis_rows
+from domains.sec_modeling.pilot_filing_context import (
+    filing_synthesis_rows,
+    synthesis_rows,
+)
 from domains.sec_modeling.store import GraphStore
 from graph.primary_graphs.research_canvas_agent.tools.research.sec_research import (
     _pilot_model_evidence,
@@ -95,17 +98,13 @@ def build_inputs(store, cases, vectors):
             query_vector=vector,
         )
         rows = _pilot_model_evidence(retrieval, GENERATION, "B")["rows"]
-        enhanced = [
-            {**row, "filingContext": filing_context(item["text"], row["excerpt"])}
-            for row, item in zip(rows, retrieval["items"], strict=True)
-        ]
         yield {
             "id": case["id"],
             "question": question,
             "rankedEvidence": retrieval["items"],
             "accessions": [row["filingId"] for row in rows[:8]],
             "control": synthesis_rows(rows),
-            "treatment": synthesis_rows(enhanced, use_filing_context=True),
+            "treatment": filing_synthesis_rows(rows, retrieval["items"]),
         }
 
 

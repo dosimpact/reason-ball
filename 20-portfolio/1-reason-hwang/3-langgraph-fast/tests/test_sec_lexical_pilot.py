@@ -1,5 +1,5 @@
-from types import SimpleNamespace
 import json
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import ToolMessage
@@ -9,7 +9,9 @@ from graph.primary_graphs.research_canvas_agent.node.deep_research import (
     _MAX_TOOL_RESULT,
     _ResearchTools,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research.sec_research import _pilot_model_evidence
+from graph.primary_graphs.research_canvas_agent.tools.research.sec_research import (
+    _pilot_model_evidence,
+)
 
 
 def test_explicit_first_person_purchase_uses_issuer_identity_and_exact_quote():
@@ -23,7 +25,8 @@ def test_explicit_first_person_purchase_uses_issuer_identity_and_exact_quote():
     assert _rule_edges({"filingId": ticker, "text": "We may purchase from Micron Technology."}, aliases) == []
 
 
-def test_canvas_model_receives_all_ten_evidence_links_within_preview_limit():
+@pytest.mark.parametrize("use_filing_context", (False, True))
+def test_canvas_model_receives_all_ten_evidence_links_within_preview_limit(use_filing_context):
     items = [{
         "ticker": "AAA", "filingId": f"filing:{index}", "form": "10-K",
         "filingDate": "2025-07-30", "itemCode": "1A", "text": "Excerpt. " * 500,
@@ -37,14 +40,24 @@ def test_canvas_model_receives_all_ten_evidence_links_within_preview_limit():
         ],
     } for index in range(10)]
     payload = {"items": items, "trace": {"seeds": [], "rankedEvidenceIds": [], "counts": {}}}
-    preview = _pilot_model_evidence(payload, "test-generation", "B")
+    preview = _pilot_model_evidence(
+        payload, "test-generation", "B", use_filing_context=use_filing_context
+    )
     name = "search_sec_lexical_pilot"
     guard = _ResearchTools({name}, {name}, {name}, lambda message: None, None, lambda: False)
     tool_message = ToolMessage(content=json.dumps(preview), name=name, tool_call_id="test-call")
     request = SimpleNamespace(tool_call={"name": name, "args": {}})
     output = guard._record_evidence(request, tool_message, preview)
     assert len(output.content) <= _MAX_TOOL_RESULT
-    rows = json.loads(output.content)["rows"]
+    content = json.loads(output.content)
+    rows = content["rows"]
+    assert "filingSynthesis" not in content
+    if use_filing_context:
+        assert len(guard.pilot_filing_synthesis) == 8
+        assert guard.pilot_filing_synthesis[0]["filingId"] == "filing:0"
+        assert len(guard.pilot_filing_synthesis[0]["excerpt"]) > len(rows[0]["excerpt"])
+    else:
+        assert guard.pilot_filing_synthesis is None
     assert [row["evidenceUrl"] for row in rows] == [item["evidenceUrl"] for item in items]
     assert all(row["excerpt"] for row in rows)
 
@@ -64,9 +77,15 @@ async def test_pilot_research_uses_one_read_and_one_synthesis_and_builds_a_cited
     from langchain_core.messages import AIMessage
     from langchain_core.tools import tool
 
-    from graph.primary_graphs.research_canvas_agent.node.deep_research import _run_pilot_research
-    from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
-    from graph.primary_graphs.research_canvas_agent.node.turn_execution import _sec_pilot_table_patch
+    from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+        _run_pilot_research,
+    )
+    from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+        statements,
+    )
+    from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+        _sec_pilot_table_patch,
+    )
 
     calls = []
 

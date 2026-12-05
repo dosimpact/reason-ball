@@ -11,9 +11,13 @@ type Question = {
   required: { accession: string; quote: string }[];
 };
 
+const questionFile = process.env.SEC_PILOT_ENTERPRISE === "1"
+  ? "industry-enterprise-chain-gold.json"
+  : process.env.SEC_PILOT_CONFIRMATION === "1"
+    ? "industry-confirmation-gold.json"
+    : "industry-pilot-gold.json";
 const questions: Question[] = JSON.parse(readFileSync(
-  path.join(__dirname, "../../../assets/sec-modeling", process.env.SEC_PILOT_CONFIRMATION === "1"
-    ? "industry-confirmation-gold.json" : "industry-pilot-gold.json"), "utf8",
+  path.join(__dirname, "../../../assets/sec-modeling", questionFile), "utf8",
 ));
 const cases = questions.map(question => ({
   id: question.id,

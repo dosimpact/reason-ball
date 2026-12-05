@@ -40,3 +40,13 @@ def synthesis_rows(rows, *, use_filing_context=False):
             item["excerpt"] = row.get("filingContext", row["excerpt"])
         evidence.append(item)
     return evidence
+
+
+def filing_synthesis_rows(rows, items):
+    expanded = [
+        {**row, "filingContext": filing_context(item["text"], row["excerpt"])}
+        for row, item in zip(
+            rows[:MAX_SYNTHESIS_PASSAGES], items[:MAX_SYNTHESIS_PASSAGES], strict=True
+        )
+    ]
+    return synthesis_rows(expanded, use_filing_context=True)

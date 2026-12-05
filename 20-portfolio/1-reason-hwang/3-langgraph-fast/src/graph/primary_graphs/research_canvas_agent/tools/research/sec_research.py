@@ -4,9 +4,8 @@ import fcntl
 import json
 import os
 import re
-
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 
@@ -15,6 +14,7 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
 from domains.sec_modeling.contracts import FactsRequest
+from domains.sec_modeling.pilot_filing_context import filing_synthesis_rows
 from domains.sec_modeling_agent.tools import build_sec_publication_tools
 from domains.sec_tools.modeling import build_sec_modeling_tools
 from domains.sec_tools.tools import FilingsInput, SecBffClient, build_sec_tools
@@ -356,7 +356,7 @@ def build_canvas_sec_tools(
 
 def is_sec_pilot_turn(question: str) -> bool:
     return os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1" or bool(
-        re.search(r"SEC\s+(?:어휘 그래프 파일럿|lexical graph pilot)", question, re.I)
+        re.search(r"SEC\s+(?:어휘 그래프 파일럿|lexical graph pilot)", question, re.IGNORECASE)
     )
 
 
@@ -387,7 +387,7 @@ def build_canvas_sec_pilot_tool(generation, mode):
     async def search_sec_lexical_pilot(query, asOf, config: RunnableConfig, forms=(), topK=10):
         """Discover issuers in the isolated SEC corpus by English terms without an issuer filter."""
         args = {"query": query, "asOf": asOf, "forms": list(forms), "topK": topK}
-        started_at = datetime.now(timezone.utc).isoformat()
+        started_at = datetime.now(UTC).isoformat()
         started = monotonic()
         thread = config.get("configurable", {}).get("thread_id")
         usage_dir = os.getenv("SEC_BENCHMARK_USAGE_DIR") if os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1" else None
@@ -405,19 +405,25 @@ def build_canvas_sec_pilot_tool(generation, mode):
             if usage_dir:
                 _append_pilot_trace(Path(usage_dir), {
                     **args, "generationId": generation, "mode": mode, "threadId": thread,
-                    "startedAt": started_at, "endedAt": datetime.now(timezone.utc).isoformat(),
+                    "startedAt": started_at, "endedAt": datetime.now(UTC).isoformat(),
                     "elapsedMs": round((monotonic() - started) * 1000),
                     "errorType": failure, "result": payload,
                 })
         if payload is None:
             return {"status": "source_unavailable", "reason": "The SEC lexical pilot query was unavailable."}
-        return _pilot_model_evidence(payload, generation, mode)
+        use_filing_context = (
+            os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1"
+            and os.getenv("SEC_PILOT_FILING_CONTEXT") == "1"
+        )
+        return _pilot_model_evidence(
+            payload, generation, mode, use_filing_context=use_filing_context
+        )
 
     return search_sec_lexical_pilot
 
 
 
-def _pilot_model_evidence(payload, generation, mode):
+def _pilot_model_evidence(payload, generation, mode, *, use_filing_context=False):
     rows = []
     for item in payload["items"]:
         paths = {}
@@ -439,10 +445,13 @@ def _pilot_model_evidence(payload, generation, mode):
             )},
             "excerpt": item.get("excerpt", item["text"])[:560], "paths": trace,
         })
-    return {
+    result = {
         **_observation(rows, {}), "mode": mode,
         "generationId": generation, "trace": payload["trace"],
     }
+    if use_filing_context:
+        result["filingSynthesis"] = filing_synthesis_rows(rows, payload["items"])
+    return result
 
 
 def _append_pilot_trace(directory: Path, record: dict) -> None:
