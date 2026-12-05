@@ -1,0 +1,1560 @@
+{
+  "status": "partial",
+  "asOfUtc": "2026-12-05T08:09:40+00:00",
+  "publishedMatchedOrdinalRuns": {
+    "M2": 0,
+    "M3": 5
+  },
+  "source": "Matched latest 10-K for AMD, QCOM, MU, LRCX, SNPS",
+  "classification": {
+    "sec-oauth-scores/1": "OAuth Responses decimally estimated predicate and choice scores",
+    "sec-oauth-ordinal/2": "OAuth Responses ordinal predicate and relative choice weights, normalized by the application"
+  },
+  "processing": {
+    "modeling1": "No provider calls",
+    "modeling2": "OAuth proxy Chat Completions extraction, OAuth Responses topic estimates, direct OpenAI embeddings",
+    "modeling3": "OAuth proxy Responses scoring"
+  },
+  "notes": [
+    "Response elapsed times are sums across requests, not exclusive times when requests overlap.",
+    "Modeling 1 was repeated to seed the separate Modeling 2 instance. Primary Modeling 1 summary uses only the first run of each filing.",
+    "The first AMD Modeling 3 attempt started with the host's warm taxonomy cache. Subsequent Modeling 3 workers used an isolated cache and the ordinal retrial used a read-only warm copy.",
+    "Docker memory is sampled and absolute, and database disk deltas can be zero within preallocated files.",
+    "Provider attempt totals include in-progress or failed calls; stage statistics only count successful publications as samples."
+  ],
+  "modeling1Statistics": {
+    "M1": {
+      "publishedRuns": 5,
+      "failedAttempts": 0,
+      "blockedRuns": 0,
+      "benchmarkRetries": 0,
+      "durationSeconds": {
+        "min": 0.955,
+        "max": 2.257,
+        "mean": 1.3952
+      },
+      "workerPeakRssBytes": {
+        "min": 188235776,
+        "max": 236552192,
+        "mean": 211442073.6
+      },
+      "neo4jSampledPeakBytes": {
+        "min": 968464794,
+        "max": 1032008499,
+        "mean": 1000026931.4
+      },
+      "workerCacheDeltaBytes": {
+        "min": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": {
+          "min": 0,
+          "max": 352256,
+          "mean": 70451.2
+        },
+        "transactions": {
+          "min": 0,
+          "max": 0,
+          "mean": 0
+        }
+      }
+    }
+  },
+  "statisticsByClassificationProfile": {
+    "sec-oauth-scores/1": {
+      "M2": {
+        "publishedRuns": 0,
+        "failedAttempts": 2,
+        "blockedRuns": 0,
+        "benchmarkRetries": 0,
+        "providerAttempts": {
+          "extraction": {
+            "count": 64,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 1357.718,
+            "elapsedMeasured": 64
+          },
+          "model2-topic": {
+            "count": 11,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 79.072,
+            "elapsedMeasured": 11
+          }
+        }
+      },
+      "M3": {
+        "publishedRuns": 1,
+        "failedAttempts": 4,
+        "blockedRuns": 0,
+        "benchmarkRetries": 0,
+        "durationSeconds": {
+          "min": 136.797,
+          "max": 136.797,
+          "mean": 136.797
+        },
+        "workerPeakRssBytes": {
+          "min": 372162560,
+          "max": 372162560,
+          "mean": 372162560
+        },
+        "neo4jSampledPeakBytes": {
+          "min": 1061158912,
+          "max": 1061158912,
+          "mean": 1061158912
+        },
+        "workerCacheDeltaBytes": {
+          "min": 2200803,
+          "max": 2200803,
+          "mean": 2200803
+        },
+        "neo4jDiskDeltaBytes": {
+          "databases": {
+            "min": 0,
+            "max": 0,
+            "mean": 0
+          },
+          "transactions": {
+            "min": 0,
+            "max": 0,
+            "mean": 0
+          }
+        },
+        "providerAttempts": {
+          "model3-selection": {
+            "count": 41,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 467.544,
+            "elapsedMeasured": 41
+          }
+        }
+      }
+    },
+    "sec-oauth-ordinal/2": {
+      "M2": {
+        "publishedRuns": 0,
+        "failedAttempts": 2,
+        "blockedRuns": 0,
+        "benchmarkRetries": 1,
+        "providerAttempts": {
+          "embedding": {
+            "count": 21,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 8.541,
+            "elapsedMeasured": 21
+          },
+          "extraction": {
+            "count": 189,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 3468.074,
+            "elapsedMeasured": 189
+          },
+          "model2-topic": {
+            "count": 118,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 622.403,
+            "elapsedMeasured": 118
+          }
+        }
+      },
+      "M3": {
+        "publishedRuns": 5,
+        "failedAttempts": 0,
+        "blockedRuns": 0,
+        "benchmarkRetries": 5,
+        "durationSeconds": {
+          "min": 138.462,
+          "max": 332.83,
+          "mean": 187.4672
+        },
+        "workerPeakRssBytes": {
+          "min": 305922048,
+          "max": 381468672,
+          "mean": 340151500.8
+        },
+        "neo4jSampledPeakBytes": {
+          "min": 1088774210,
+          "max": 1107027821,
+          "mean": 1099296879.6
+        },
+        "workerCacheDeltaBytes": {
+          "min": 2105853,
+          "max": 9281598,
+          "mean": 5030450.6
+        },
+        "neo4jDiskDeltaBytes": {
+          "databases": {
+            "min": 0,
+            "max": 18411520,
+            "mean": 3683123.2
+          },
+          "transactions": {
+            "min": 0,
+            "max": 0,
+            "mean": 0
+          }
+        },
+        "providerAttempts": {
+          "model3-selection": {
+            "count": 86,
+            "non2xxOrUnconfirmed": 0,
+            "latencySecondsSum": 875.247,
+            "elapsedMeasured": 86
+          }
+        }
+      }
+    }
+  },
+  "providerAttemptsRecordedInLedger": {
+    "model3-selection": 127,
+    "extraction": 253,
+    "model2-topic": 129,
+    "embedding": 21,
+    "statement-extraction": 17,
+    "entity-fact-extraction": 17
+  },
+  "directEmbeddingTokensIncludingUnconfirmedReservations": 89205,
+  "providerAttemptCountsByFilingStage": [
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 2,
+      "attempts": {
+        "extraction": 32,
+        "model2-topic": 9
+      }
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 3,
+      "attempts": {
+        "model3-selection": 16
+      }
+    },
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 2,
+      "attempts": {
+        "statement-extraction": 17,
+        "entity-fact-extraction": 17
+      }
+    },
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 3,
+      "attempts": {
+        "model3-selection": 20
+      }
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 2,
+      "attempts": {
+        "extraction": 101,
+        "model2-topic": 55,
+        "embedding": 3
+      }
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 3,
+      "attempts": {
+        "model3-selection": 26
+      }
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 2,
+      "attempts": {
+        "extraction": 120,
+        "model2-topic": 65,
+        "embedding": 18
+      }
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 3,
+      "attempts": {
+        "model3-selection": 19
+      }
+    },
+    {
+      "accession": "0000883241-25-000028",
+      "stage": 3,
+      "attempts": {
+        "model3-selection": 46
+      }
+    }
+  ],
+  "inFlightModeling2Milestones": [
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 2,
+      "status": "in-flight",
+      "topicWorkers": 4,
+      "measuredSubstagesSoFar": {
+        "chunking": {
+          "elapsedSeconds": 0.619119,
+          "observedSpans": 24
+        },
+        "statements": {
+          "elapsedSeconds": 28.742488,
+          "observedSpans": 1
+        },
+        "entitiesAndValidation": {
+          "elapsedSeconds": null,
+          "observedSpans": 0
+        },
+        "topicScoring": {
+          "elapsedSeconds": null,
+          "observedSpans": 0
+        },
+        "embeddingAndIndex": {
+          "elapsedSeconds": null,
+          "observedSpans": 0
+        },
+        "validationAndPublication": {
+          "elapsedSeconds": null,
+          "observedSpans": 0
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 2.257,
+      "workerPeakRssBytes": 223739904,
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 5950,
+        "excludedTrailingCharacters": 1396
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 968464794,
+      "neo4jDiskBeforeBytes": {
+        "databases": 1740800,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 352256,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 0.955,
+      "workerPeakRssBytes": 188235776,
+      "sourceChecksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e",
+      "ticker": "QCOM",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 8428,
+        "excludedTrailingCharacters": 114125
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 975699968,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 1.253,
+      "workerPeakRssBytes": 208404480,
+      "sourceChecksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382",
+      "ticker": "MU",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 10494,
+        "excludedTrailingCharacters": 1524
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1005689242,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 0.981,
+      "workerPeakRssBytes": 200278016,
+      "sourceChecksum": "3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e",
+      "ticker": "LRCX",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 15418,
+        "excludedTrailingCharacters": 2616
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1018272154,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000883241-25-000028",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 1.53,
+      "workerPeakRssBytes": 236552192,
+      "sourceChecksum": "491b8d5d7217175b26c891524fa96d3fae5ae0a91c76a0644c0f1493be155c2f",
+      "ticker": "SNPS",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 11753,
+        "excludedTrailingCharacters": 1653
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1032008499,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 3,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 75.712,
+      "workerPeakRssBytes": 396279808,
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "counts": {},
+      "itemPipelineSeconds": [],
+      "errorCategory": "FAILED",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1032532787,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {
+        "model3-selection": {
+          "attempts": 6,
+          "responses2xx": 6,
+          "statusCounts": {
+            "200": 6
+          },
+          "usage": {
+            "input_tokens": 188603,
+            "output_tokens": 3771,
+            "total_tokens": 192374
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 74.00900000000001,
+          "responseLatencyMeasuredCalls": 6,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 3,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 111.119,
+      "workerPeakRssBytes": 336543744,
+      "sourceChecksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e",
+      "ticker": "QCOM",
+      "counts": {},
+      "itemPipelineSeconds": [],
+      "errorCategory": "FAILED",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1042913690,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 8341248,
+      "providers": {
+        "model3-selection": {
+          "attempts": 6,
+          "responses2xx": 6,
+          "statusCounts": {
+            "200": 6
+          },
+          "usage": {
+            "input_tokens": 187660,
+            "output_tokens": 3814,
+            "total_tokens": 191474
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 75.19,
+          "responseLatencyMeasuredCalls": 6,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 3,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 136.797,
+      "workerPeakRssBytes": 372162560,
+      "sourceChecksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382",
+      "ticker": "MU",
+      "counts": {
+        "parsedFacts": 1421,
+        "droppedFacts": 1278,
+        "candidateFacts": 143,
+        "facts": 38,
+        "rejectedFacts": 105,
+        "concepts": 23,
+        "conflicts": 0
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1061158912,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 2200803,
+      "providers": {
+        "model3-selection": {
+          "attempts": 13,
+          "responses2xx": 13,
+          "statusCounts": {
+            "200": 13
+          },
+          "usage": {
+            "input_tokens": 372288,
+            "output_tokens": 6508,
+            "total_tokens": 378796
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 130.82999999999998,
+          "responseLatencyMeasuredCalls": 13,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 3,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 48.431,
+      "workerPeakRssBytes": 378519552,
+      "sourceChecksum": "3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e",
+      "ticker": "LRCX",
+      "counts": {},
+      "itemPipelineSeconds": [],
+      "errorCategory": "ValueError",
+      "errorDetail": "Invalid SEC OAuth structured response",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1268089094,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 1998382,
+      "providers": {
+        "model3-selection": {
+          "attempts": 3,
+          "responses2xx": 3,
+          "statusCounts": {
+            "200": 3
+          },
+          "usage": {
+            "input_tokens": 97948,
+            "output_tokens": 2119,
+            "total_tokens": 100067
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 43.908,
+          "responseLatencyMeasuredCalls": 3,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000883241-25-000028",
+      "stage": 3,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 159.415,
+      "workerPeakRssBytes": 398557184,
+      "sourceChecksum": "491b8d5d7217175b26c891524fa96d3fae5ae0a91c76a0644c0f1493be155c2f",
+      "ticker": "SNPS",
+      "counts": {},
+      "itemPipelineSeconds": [],
+      "errorCategory": "ValueError",
+      "errorDetail": "Malformed SEC OAuth score distribution",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1076963049,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 9292794,
+      "providers": {
+        "model3-selection": {
+          "attempts": 13,
+          "responses2xx": 13,
+          "statusCounts": {
+            "200": 13
+          },
+          "usage": {
+            "input_tokens": 404071,
+            "output_tokens": 7283,
+            "total_tokens": 411354
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 143.607,
+          "responseLatencyMeasuredCalls": 13,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "initial graph"
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 2.301,
+      "workerPeakRssBytes": 211386368,
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 5950,
+        "excludedTrailingCharacters": 1396
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 940048384,
+      "neo4jDiskBeforeBytes": {
+        "databases": 1740800,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 352256,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "model 2 graph"
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 0.987,
+      "workerPeakRssBytes": 186040320,
+      "sourceChecksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e",
+      "ticker": "QCOM",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 8428,
+        "excludedTrailingCharacters": 114125
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 954728448,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "model 2 graph"
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 1.327,
+      "workerPeakRssBytes": 209616896,
+      "sourceChecksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382",
+      "ticker": "MU",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 10494,
+        "excludedTrailingCharacters": 1524
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 984403149,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "model 2 graph"
+    },
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 0.999,
+      "workerPeakRssBytes": 207601664,
+      "sourceChecksum": "3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e",
+      "ticker": "LRCX",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 15418,
+        "excludedTrailingCharacters": 2616
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 999712358,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "model 2 graph"
+    },
+    {
+      "accession": "0000883241-25-000028",
+      "stage": 1,
+      "attempt": 1,
+      "status": "published",
+      "durationSeconds": 1.66,
+      "workerPeakRssBytes": 235356160,
+      "sourceChecksum": "491b8d5d7217175b26c891524fa96d3fae5ae0a91c76a0644c0f1493be155c2f",
+      "ticker": "SNPS",
+      "counts": {
+        "items": 23,
+        "excludedBeforeFirstItemCharacters": 11753,
+        "excludedTrailingCharacters": 1653
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1019006157,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 0,
+      "providers": {},
+      "schedule": "model 2 graph"
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 2,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 159.33,
+      "workerPeakRssBytes": 448675840,
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "counts": {},
+      "itemPipelineSeconds": [],
+      "errorCategory": "ValueError",
+      "errorDetail": "Malformed SEC OAuth score distribution",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1050673152,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2396160,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 303104,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 234149,
+      "providers": {
+        "extraction": {
+          "attempts": 32,
+          "responses2xx": 32,
+          "statusCounts": {
+            "200": 32
+          },
+          "usage": {
+            "prompt_tokens": 36175,
+            "completion_tokens": 34157,
+            "total_tokens": 70332
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 652.209,
+          "responseLatencyMeasuredCalls": 32,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "model2-topic": {
+          "attempts": 9,
+          "responses2xx": 9,
+          "statusCounts": {
+            "200": 9
+          },
+          "usage": {
+            "input_tokens": 28481,
+            "output_tokens": 3008,
+            "total_tokens": 31489
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 62.586,
+          "responseLatencyMeasuredCalls": 9,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "model 2 graph",
+      "topicWorkers": 1
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 2,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 124.386,
+      "workerPeakRssBytes": 436846592,
+      "sourceChecksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e",
+      "ticker": "QCOM",
+      "counts": {},
+      "itemPipelineSeconds": [],
+      "errorCategory": "ValueError",
+      "errorDetail": "Malformed SEC OAuth score distribution",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1070596096,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2396160,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2695168,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 299008,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 163151,
+      "providers": {
+        "extraction": {
+          "attempts": 32,
+          "responses2xx": 32,
+          "statusCounts": {
+            "200": 32
+          },
+          "usage": {
+            "prompt_tokens": 37360,
+            "completion_tokens": 37130,
+            "total_tokens": 74490
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 705.509,
+          "responseLatencyMeasuredCalls": 32,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "model2-topic": {
+          "attempts": 2,
+          "responses2xx": 2,
+          "statusCounts": {
+            "200": 2
+          },
+          "usage": {
+            "input_tokens": 7458,
+            "output_tokens": 827,
+            "total_tokens": 8285
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 16.486,
+          "responseLatencyMeasuredCalls": 2,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationProfile": "sec-oauth-scores/1",
+      "schedule": "model 2 graph",
+      "topicWorkers": 1
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 2,
+      "attempt": 1,
+      "status": "failed",
+      "durationSeconds": 595.856,
+      "workerPeakRssBytes": 433274880,
+      "sourceChecksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382",
+      "ticker": "MU",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "counts": {},
+      "itemPipelineSeconds": [
+        {
+          "item": "1",
+          "seconds": 226.9
+        }
+      ],
+      "errorCategory": "FAILED",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1374389535,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2695168,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 25788416,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 23093248,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 1159435,
+      "providers": {
+        "extraction": {
+          "attempts": 101,
+          "responses2xx": 101,
+          "statusCounts": {
+            "200": 101
+          },
+          "usage": {
+            "prompt_tokens": 109346,
+            "completion_tokens": 103696,
+            "total_tokens": 213042
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 1982.0140000000001,
+          "responseLatencyMeasuredCalls": 101,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "model2-topic": {
+          "attempts": 55,
+          "responses2xx": 55,
+          "statusCounts": {
+            "200": 55
+          },
+          "usage": {
+            "input_tokens": 174014,
+            "output_tokens": 13272,
+            "total_tokens": 187286
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 302.61699999999996,
+          "responseLatencyMeasuredCalls": 55,
+          "models": [
+            "gpt-6-luna"
+          ]
+        },
+        "embedding": {
+          "attempts": 3,
+          "responses2xx": 3,
+          "statusCounts": {
+            "200": 3
+          },
+          "usage": {
+            "prompt_tokens": 22825,
+            "total_tokens": 22825
+          },
+          "embeddingTokensWithReservations": 22825,
+          "responseLatencySecondsSum": 1.552,
+          "responseLatencyMeasuredCalls": 3,
+          "models": [
+            "text-embedding-3-small"
+          ]
+        }
+      },
+      "schedule": "model 2 graph",
+      "errorDetail": "Forwarded Bolt connection broke; the completed worker report could not persist terminal state in the disposable graph.",
+      "topicWorkers": 1
+    },
+    {
+      "accession": "0000002488-26-000018",
+      "stage": 3,
+      "attempt": 2,
+      "status": "published",
+      "durationSeconds": 138.462,
+      "workerPeakRssBytes": 305922048,
+      "sourceChecksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166",
+      "ticker": "AMD",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "counts": {
+        "parsedFacts": 1472,
+        "droppedFacts": 1355,
+        "candidateFacts": 117,
+        "facts": 13,
+        "rejectedFacts": 104,
+        "concepts": 12,
+        "conflicts": 0
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1088774210,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 9281598,
+      "providers": {
+        "model3-selection": {
+          "attempts": 10,
+          "responses2xx": 10,
+          "statusCounts": {
+            "200": 10
+          },
+          "usage": {
+            "input_tokens": 300733,
+            "output_tokens": 5161,
+            "total_tokens": 305894
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 105.11699999999999,
+          "responseLatencyMeasuredCalls": 10,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationSplitRetries": 0,
+      "schedule": "ordinal model 3"
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 3,
+      "attempt": 2,
+      "status": "published",
+      "durationSeconds": 144.589,
+      "workerPeakRssBytes": 317276160,
+      "sourceChecksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e",
+      "ticker": "QCOM",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "counts": {
+        "parsedFacts": 1214,
+        "droppedFacts": 1084,
+        "candidateFacts": 130,
+        "facts": 23,
+        "rejectedFacts": 107,
+        "concepts": 12,
+        "conflicts": 0
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1093069177,
+      "neo4jDiskBeforeBytes": {
+        "databases": 2093056,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 20504576,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 18411520,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 8002514,
+      "providers": {
+        "model3-selection": {
+          "attempts": 13,
+          "responses2xx": 13,
+          "statusCounts": {
+            "200": 13
+          },
+          "usage": {
+            "input_tokens": 377440,
+            "output_tokens": 6686,
+            "total_tokens": 384126
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 134.715,
+          "responseLatencyMeasuredCalls": 13,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationSplitRetries": 1,
+      "schedule": "ordinal model 3"
+    },
+    {
+      "accession": "0000707549-26-000037",
+      "stage": 3,
+      "attempt": 2,
+      "status": "published",
+      "durationSeconds": 182.147,
+      "workerPeakRssBytes": 348372992,
+      "sourceChecksum": "3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e",
+      "ticker": "LRCX",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "counts": {
+        "parsedFacts": 1193,
+        "droppedFacts": 998,
+        "candidateFacts": 195,
+        "facts": 22,
+        "rejectedFacts": 173,
+        "concepts": 15,
+        "conflicts": 0
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1102732853,
+      "neo4jDiskBeforeBytes": {
+        "databases": 20504576,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 20504576,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 2105853,
+      "providers": {
+        "model3-selection": {
+          "attempts": 17,
+          "responses2xx": 17,
+          "statusCounts": {
+            "200": 17
+          },
+          "usage": {
+            "input_tokens": 504672,
+            "output_tokens": 8606,
+            "total_tokens": 513278
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 178.775,
+          "responseLatencyMeasuredCalls": 17,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationSplitRetries": 0,
+      "schedule": "ordinal model 3"
+    },
+    {
+      "accession": "0000883241-25-000028",
+      "stage": 3,
+      "attempt": 2,
+      "status": "published",
+      "durationSeconds": 332.83,
+      "workerPeakRssBytes": 381468672,
+      "sourceChecksum": "491b8d5d7217175b26c891524fa96d3fae5ae0a91c76a0644c0f1493be155c2f",
+      "ticker": "SNPS",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "counts": {
+        "parsedFacts": 2076,
+        "droppedFacts": 1736,
+        "candidateFacts": 340,
+        "facts": 41,
+        "rejectedFacts": 299,
+        "concepts": 23,
+        "conflicts": 0
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1104880337,
+      "neo4jDiskBeforeBytes": {
+        "databases": 20504576,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 20504576,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 0,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 3559722,
+      "providers": {
+        "model3-selection": {
+          "attempts": 33,
+          "responses2xx": 33,
+          "statusCounts": {
+            "200": 33
+          },
+          "usage": {
+            "input_tokens": 891935,
+            "output_tokens": 15579,
+            "total_tokens": 907514
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 323.9700000000001,
+          "responseLatencyMeasuredCalls": 33,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationSplitRetries": 0,
+      "schedule": "ordinal model 3"
+    },
+    {
+      "accession": "0000723125-26-000023",
+      "stage": 3,
+      "attempt": 2,
+      "status": "published",
+      "durationSeconds": 139.308,
+      "workerPeakRssBytes": 347717632,
+      "neo4jConnectionChecks": {
+        "idleSeconds": 15,
+        "maxLifetimeSeconds": 120
+      },
+      "sourceChecksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382",
+      "ticker": "MU",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "counts": {
+        "parsedFacts": 1421,
+        "droppedFacts": 1278,
+        "candidateFacts": 143,
+        "facts": 38,
+        "rejectedFacts": 105,
+        "concepts": 27,
+        "conflicts": 0
+      },
+      "itemPipelineSeconds": [],
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1107027821,
+      "neo4jDiskBeforeBytes": {
+        "databases": 20504576,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 20508672,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 4096,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 2202566,
+      "providers": {
+        "model3-selection": {
+          "attempts": 13,
+          "responses2xx": 13,
+          "statusCounts": {
+            "200": 13
+          },
+          "usage": {
+            "input_tokens": 375005,
+            "output_tokens": 6318,
+            "total_tokens": 381323
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 132.67,
+          "responseLatencyMeasuredCalls": 13,
+          "models": [
+            "gpt-6-luna"
+          ]
+        }
+      },
+      "classificationSplitRetries": 0,
+      "schedule": "ordinal model 3"
+    },
+    {
+      "accession": "0000804328-26-000128",
+      "stage": 2,
+      "attempt": 2,
+      "status": "failed",
+      "durationSeconds": 463.046,
+      "workerPeakRssBytes": 362070016,
+      "sourceChecksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e",
+      "ticker": "QCOM",
+      "classificationProfile": "sec-oauth-ordinal/2",
+      "topicWorkers": 4,
+      "counts": {},
+      "itemPipelineSeconds": [
+        {
+          "item": "1",
+          "seconds": 69.9
+        },
+        {
+          "item": "1A",
+          "seconds": 251.9
+        },
+        {
+          "item": "1B",
+          "seconds": 7.7
+        },
+        {
+          "item": "1C",
+          "seconds": 46.4
+        },
+        {
+          "item": "2",
+          "seconds": 16.5
+        },
+        {
+          "item": "3",
+          "seconds": 6.4
+        },
+        {
+          "item": "4",
+          "seconds": 6.8
+        },
+        {
+          "item": "5",
+          "seconds": 33.2
+        }
+      ],
+      "errorCategory": "ValueError",
+      "workerExitCode": 0,
+      "neo4jSampledPeakBytes": 1434519077,
+      "neo4jDiskBeforeBytes": {
+        "databases": 25788416,
+        "transactions": 538988544
+      },
+      "neo4jDiskAfterBytes": {
+        "databases": 26087424,
+        "transactions": 538988544
+      },
+      "neo4jDiskDeltaBytes": {
+        "databases": 299008,
+        "transactions": 0
+      },
+      "workerCacheDeltaBytes": 1105611,
+      "providers": {
+        "extraction": {
+          "attempts": 88,
+          "responses2xx": 88,
+          "statusCounts": {
+            "200": 88
+          },
+          "usage": {
+            "prompt_tokens": 89652,
+            "completion_tokens": 76723,
+            "total_tokens": 166375
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 1486.0599999999997,
+          "responseLatencyMeasuredCalls": 88,
+          "models": [
+            "gpt-5.6-sol"
+          ]
+        },
+        "model2-topic": {
+          "attempts": 63,
+          "responses2xx": 63,
+          "statusCounts": {
+            "200": 63
+          },
+          "usage": {
+            "input_tokens": 184062,
+            "output_tokens": 13629,
+            "total_tokens": 197691
+          },
+          "embeddingTokensWithReservations": 0,
+          "responseLatencySecondsSum": 319.78599999999994,
+          "responseLatencyMeasuredCalls": 63,
+          "models": [
+            "gpt-6-luna"
+          ]
+        },
+        "embedding": {
+          "attempts": 18,
+          "responses2xx": 18,
+          "statusCounts": {
+            "200": 18
+          },
+          "usage": {
+            "prompt_tokens": 66380,
+            "total_tokens": 66380
+          },
+          "embeddingTokensWithReservations": 66380,
+          "responseLatencySecondsSum": 6.989000000000002,
+          "responseLatencyMeasuredCalls": 18,
+          "models": [
+            "text-embedding-3-small"
+          ]
+        }
+      },
+      "classificationSplitRetries": 0,
+      "schedule": "warm model 2 retry"
+    }
+  ]
+}
