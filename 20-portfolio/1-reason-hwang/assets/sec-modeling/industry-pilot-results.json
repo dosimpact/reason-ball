@@ -1,0 +1,600 @@
+{
+  "schemaVersion": 1,
+  "generationId": "sec-industry-v1",
+  "frozenInputs": {
+    "industry-pilot-gold.json": "063b2e3e9a670473c7337e1cffc7249472df68aac4c65a8cb3ad00b447906bc9",
+    "industry-pilot-corpus.json": "9ab8a0399f3ea75508e90c5b3912551c1ac3884c8b095e282bbb1aba98467dee",
+    "industry-pilot-aliases.json": "51292d3a737472b3449378f1acffb13ee214c4c2048744935e6db8d2b0ee2ae2",
+    "retrieval-gold.json": "1bb574fc2038f2575ec1340dab7c99692b8191cfae6891512b823394cf8b1692"
+  },
+  "method": {
+    "retrieval": "All 30 questions and full 16-filing corpus per arm, 10-K filtered as of each question date. Mode C augments the same chunk and vector generation used by A and B. Each query vector is reused across arms.",
+    "matching": "Exact accession, issuer and quoted substring in returned chunk text. Whitespace and case normalized. Full Item text excluded. First matching anchor contributes reciprocal rank. A complete question requires every prescribed anchor.",
+    "pathAudit": "Verified locators, cross-filing co-mentions, and presence of directed quotations in their indexed chunks. Semantic direction and answer correctness are outside this evidence audit.",
+    "cost": "Estimated direct embedding spend at USD 0.02 per million observed input tokens. OAuth quota and API-equivalent charges are outside this direct cost. Provider durations are summed across attempts and can overlap."
+  },
+  "build": {
+    "filings": 16,
+    "chunks": 3245,
+    "uniqueEmbeddingKeys": 3100,
+    "primaryCacheKeysCopiedReadOnly": 1179,
+    "newEmbeddingKeys": 1921,
+    "perFilingEmbeddingCacheHits": 1324,
+    "structuredSelectedChunks": 615,
+    "newEmbeddingsDuringStructuredAugmentation": 0,
+    "byFiling": {
+      "filing:0000006951:0000006951-24-000044": {
+        "chunks": 189,
+        "embeddingUnique": 189,
+        "embeddingCacheHits": 1,
+        "embeddingNew": 188,
+        "seconds": 4.586793792012031,
+        "structuredSelected": 37,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.18301870799041353,
+        "structuredSeconds": 8.318439710041275
+      },
+      "filing:0000006951:0001628280-25-056742": {
+        "chunks": 191,
+        "embeddingUnique": 191,
+        "embeddingCacheHits": 12,
+        "embeddingNew": 179,
+        "seconds": 3.729788958997233,
+        "structuredSelected": 35,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.015701750002335757,
+        "structuredSeconds": 6.14174104394624
+      },
+      "filing:0000002488:0000002488-25-000012": {
+        "chunks": 220,
+        "embeddingUnique": 220,
+        "embeddingCacheHits": 9,
+        "embeddingNew": 211,
+        "seconds": 3.9829358339920873,
+        "structuredSelected": 44,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.016631708000204526,
+        "structuredSeconds": 17.721409041027073
+      },
+      "filing:0000002488:0000002488-26-000018": {
+        "chunks": 215,
+        "embeddingUnique": 215,
+        "embeddingCacheHits": 215,
+        "embeddingNew": 0,
+        "seconds": 2.3657120840071,
+        "structuredSelected": 43,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.030221499997423962,
+        "structuredSeconds": 20.685611084045377
+      },
+      "filing:0000707549:0000707549-25-000075": {
+        "chunks": 187,
+        "embeddingUnique": 187,
+        "embeddingCacheHits": 9,
+        "embeddingNew": 178,
+        "seconds": 3.2984383329894627,
+        "structuredSelected": 37,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.016714625002350658,
+        "structuredSeconds": 22.22027074896323
+      },
+      "filing:0000707549:0000707549-26-000037": {
+        "chunks": 195,
+        "embeddingUnique": 195,
+        "embeddingCacheHits": 195,
+        "embeddingNew": 0,
+        "seconds": 2.1117469999880996,
+        "structuredSelected": 39,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.016125832989928313,
+        "structuredSeconds": 9.792157416013652
+      },
+      "filing:0000789019:0000950170-25-100235": {
+        "chunks": 230,
+        "embeddingUnique": 230,
+        "embeddingCacheHits": 0,
+        "embeddingNew": 230,
+        "seconds": 8.664098749999539,
+        "structuredSelected": 43,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.01649908300896641,
+        "structuredSeconds": 4.093977962009376
+      },
+      "filing:0000789019:0001193125-26-323660": {
+        "chunks": 238,
+        "embeddingUnique": 238,
+        "embeddingCacheHits": 42,
+        "embeddingNew": 196,
+        "seconds": 10.016707415998098,
+        "structuredSelected": 42,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.019635332995676436,
+        "structuredSeconds": 0.28883237804984674
+      },
+      "filing:0000723125:0000723125-25-000028": {
+        "chunks": 211,
+        "embeddingUnique": 211,
+        "embeddingCacheHits": 10,
+        "embeddingNew": 201,
+        "seconds": 4.158736790996045,
+        "structuredSelected": 42,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.015719124989118427,
+        "structuredSeconds": 26.368527288985206
+      },
+      "filing:0000723125:0000723125-26-000023": {
+        "chunks": 184,
+        "embeddingUnique": 184,
+        "embeddingCacheHits": 184,
+        "embeddingNew": 0,
+        "seconds": 2.2602666250022594,
+        "structuredSelected": 36,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.01716824999311939,
+        "structuredSeconds": 21.351557456990122
+      },
+      "filing:0001045810:0001045810-25-000023": {
+        "chunks": 200,
+        "embeddingUnique": 200,
+        "embeddingCacheHits": 12,
+        "embeddingNew": 188,
+        "seconds": 3.6151103750016773,
+        "structuredSelected": 40,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.02323495900782291,
+        "structuredSeconds": 26.907493583959877
+      },
+      "filing:0001045810:0001045810-26-000021": {
+        "chunks": 193,
+        "embeddingUnique": 193,
+        "embeddingCacheHits": 193,
+        "embeddingNew": 0,
+        "seconds": 2.136961500000325,
+        "structuredSelected": 38,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.014475957999820821,
+        "structuredSeconds": 21.65099766800995
+      },
+      "filing:0000804328:0000804328-25-000085": {
+        "chunks": 117,
+        "embeddingUnique": 117,
+        "embeddingCacheHits": 7,
+        "embeddingNew": 110,
+        "seconds": 2.505594874994131,
+        "structuredSelected": 23,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.016946207993896678,
+        "structuredSeconds": 1.2842495429649716
+      },
+      "filing:0000804328:0000804328-26-000128": {
+        "chunks": 111,
+        "embeddingUnique": 111,
+        "embeddingCacheHits": 111,
+        "embeddingNew": 0,
+        "seconds": 1.5505743750109104,
+        "structuredSelected": 22,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.020042624993948266,
+        "structuredSeconds": 9.482923294985085
+      },
+      "filing:0000883241:0000883241-24-000024": {
+        "chunks": 277,
+        "embeddingUnique": 277,
+        "embeddingCacheHits": 37,
+        "embeddingNew": 240,
+        "seconds": 5.07040800001414,
+        "structuredSelected": 48,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.01638541600550525,
+        "structuredSeconds": 10.211353703969507
+      },
+      "filing:0000883241:0000883241-25-000028": {
+        "chunks": 287,
+        "embeddingUnique": 287,
+        "embeddingCacheHits": 287,
+        "embeddingNew": 0,
+        "seconds": 3.543180416992982,
+        "structuredSelected": 46,
+        "structuredCacheHits": 0,
+        "structuredSelectionSeconds": 0.015619707992300391,
+        "structuredSeconds": 10.751636286950088
+      }
+    }
+  },
+  "retrieval": {
+    "A": {
+      "overall": {
+        "questions": 30,
+        "completeQuestions": 6,
+        "anyAnchorQuestions": 15,
+        "matchedAnchors": 21,
+        "anchors": 60,
+        "anchorRecallAt10": 0.35,
+        "completeQuestionRecallAt10": 0.2,
+        "mrrAt10": 0.2778703703703704,
+        "meanSeconds": 0.3001146889650651,
+        "p95Seconds": 0.35782187514632824,
+        "meanDistinctFilings": 4.533333333333333,
+        "returnedSharedEntityPaths": 0,
+        "returnedDirectedPaths": 0,
+        "returnedEvidence": 300,
+        "wrongDateOrForm": 0
+      },
+      "byGroup": {
+        "exposure": {
+          "questions": 10,
+          "completeQuestions": 1,
+          "anyAnchorQuestions": 5,
+          "matchedAnchors": 6,
+          "anchors": 20,
+          "anchorRecallAt10": 0.3,
+          "completeQuestionRecallAt10": 0.1,
+          "mrrAt10": 0.27111111111111114,
+          "meanSeconds": 0.3304788375971839,
+          "p95Seconds": 0.4987010982440552,
+          "meanDistinctFilings": 3.9,
+          "returnedSharedEntityPaths": 0,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 100,
+          "wrongDateOrForm": 0
+        },
+        "insufficient": {
+          "questions": 6,
+          "completeQuestions": 2,
+          "anyAnchorQuestions": 3,
+          "matchedAnchors": 5,
+          "anchors": 11,
+          "anchorRecallAt10": 0.45454545454545453,
+          "completeQuestionRecallAt10": 0.3333333333333333,
+          "mrrAt10": 0.4166666666666667,
+          "meanSeconds": 0.2909973124988028,
+          "p95Seconds": 0.3141380942397518,
+          "meanDistinctFilings": 5.333333333333333,
+          "returnedSharedEntityPaths": 0,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 60,
+          "wrongDateOrForm": 0
+        },
+        "temporal": {
+          "questions": 6,
+          "completeQuestions": 2,
+          "anyAnchorQuestions": 3,
+          "matchedAnchors": 5,
+          "anchors": 11,
+          "anchorRecallAt10": 0.45454545454545453,
+          "completeQuestionRecallAt10": 0.3333333333333333,
+          "mrrAt10": 0.3055555555555556,
+          "meanSeconds": 0.2560994791662476,
+          "p95Seconds": 0.313664541743492,
+          "meanDistinctFilings": 4.166666666666667,
+          "returnedSharedEntityPaths": 0,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 60,
+          "wrongDateOrForm": 0
+        },
+        "two-hop": {
+          "questions": 8,
+          "completeQuestions": 1,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 5,
+          "anchors": 18,
+          "anchorRecallAt10": 0.2777777777777778,
+          "completeQuestionRecallAt10": 0.125,
+          "mrrAt10": 0.16145833333333331,
+          "meanSeconds": 0.3020089428737265,
+          "p95Seconds": 0.3531771459500305,
+          "meanDistinctFilings": 5,
+          "returnedSharedEntityPaths": 0,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 80,
+          "wrongDateOrForm": 0
+        }
+      }
+    },
+    "B": {
+      "overall": {
+        "questions": 30,
+        "completeQuestions": 6,
+        "anyAnchorQuestions": 15,
+        "matchedAnchors": 21,
+        "anchors": 60,
+        "anchorRecallAt10": 0.35,
+        "completeQuestionRecallAt10": 0.2,
+        "mrrAt10": 0.31513227513227515,
+        "meanSeconds": 0.2972074902645545,
+        "p95Seconds": 0.3368161003003479,
+        "meanDistinctFilings": 3.8,
+        "returnedSharedEntityPaths": 248,
+        "returnedDirectedPaths": 0,
+        "returnedEvidence": 300,
+        "wrongDateOrForm": 0
+      },
+      "byGroup": {
+        "exposure": {
+          "questions": 10,
+          "completeQuestions": 0,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 4,
+          "anchors": 20,
+          "anchorRecallAt10": 0.2,
+          "completeQuestionRecallAt10": 0,
+          "mrrAt10": 0.275,
+          "meanSeconds": 0.3093174083958729,
+          "p95Seconds": 0.37275893140104016,
+          "meanDistinctFilings": 3.4,
+          "returnedSharedEntityPaths": 76,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 100,
+          "wrongDateOrForm": 0
+        },
+        "insufficient": {
+          "questions": 6,
+          "completeQuestions": 2,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 6,
+          "anchors": 11,
+          "anchorRecallAt10": 0.5454545454545454,
+          "completeQuestionRecallAt10": 0.3333333333333333,
+          "mrrAt10": 0.3904761904761905,
+          "meanSeconds": 0.2969892361628202,
+          "p95Seconds": 0.32682009424752323,
+          "meanDistinctFilings": 4.833333333333333,
+          "returnedSharedEntityPaths": 53,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 60,
+          "wrongDateOrForm": 0
+        },
+        "temporal": {
+          "questions": 6,
+          "completeQuestions": 3,
+          "anyAnchorQuestions": 3,
+          "matchedAnchors": 6,
+          "anchors": 11,
+          "anchorRecallAt10": 0.5454545454545454,
+          "completeQuestionRecallAt10": 0.5,
+          "mrrAt10": 0.2916666666666667,
+          "meanSeconds": 0.2694378055020934,
+          "p95Seconds": 0.3347176457536989,
+          "meanDistinctFilings": 3.5,
+          "returnedSharedEntityPaths": 42,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 60,
+          "wrongDateOrForm": 0
+        },
+        "two-hop": {
+          "questions": 8,
+          "completeQuestions": 1,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 5,
+          "anchors": 18,
+          "anchorRecallAt10": 0.2777777777777778,
+          "completeQuestionRecallAt10": 0.125,
+          "mrrAt10": 0.3263888888888889,
+          "meanSeconds": 0.30306104674855305,
+          "p95Seconds": 0.3233080773992697,
+          "meanDistinctFilings": 3.75,
+          "returnedSharedEntityPaths": 77,
+          "returnedDirectedPaths": 0,
+          "returnedEvidence": 80,
+          "wrongDateOrForm": 0
+        }
+      }
+    },
+    "C": {
+      "overall": {
+        "questions": 30,
+        "completeQuestions": 6,
+        "anyAnchorQuestions": 15,
+        "matchedAnchors": 21,
+        "anchors": 60,
+        "anchorRecallAt10": 0.35,
+        "completeQuestionRecallAt10": 0.2,
+        "mrrAt10": 0.3282275132275132,
+        "meanSeconds": 0.28004858196654825,
+        "p95Seconds": 0.32264244564139516,
+        "meanDistinctFilings": 3.966666666666667,
+        "returnedSharedEntityPaths": 239,
+        "returnedDirectedPaths": 79,
+        "returnedEvidence": 300,
+        "wrongDateOrForm": 0
+      },
+      "byGroup": {
+        "exposure": {
+          "questions": 10,
+          "completeQuestions": 0,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 4,
+          "anchors": 20,
+          "anchorRecallAt10": 0.2,
+          "completeQuestionRecallAt10": 0,
+          "mrrAt10": 0.27,
+          "meanSeconds": 0.2865661167015787,
+          "p95Seconds": 0.31597042325083746,
+          "meanDistinctFilings": 3.8,
+          "returnedSharedEntityPaths": 73,
+          "returnedDirectedPaths": 35,
+          "returnedEvidence": 100,
+          "wrongDateOrForm": 0
+        },
+        "insufficient": {
+          "questions": 6,
+          "completeQuestions": 2,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 6,
+          "anchors": 11,
+          "anchorRecallAt10": 0.5454545454545454,
+          "completeQuestionRecallAt10": 0.3333333333333333,
+          "mrrAt10": 0.38095238095238093,
+          "meanSeconds": 0.287356916667098,
+          "p95Seconds": 0.31570709349034587,
+          "meanDistinctFilings": 5,
+          "returnedSharedEntityPaths": 49,
+          "returnedDirectedPaths": 13,
+          "returnedEvidence": 60,
+          "wrongDateOrForm": 0
+        },
+        "temporal": {
+          "questions": 6,
+          "completeQuestions": 3,
+          "anyAnchorQuestions": 3,
+          "matchedAnchors": 6,
+          "anchors": 11,
+          "anchorRecallAt10": 0.5454545454545454,
+          "completeQuestionRecallAt10": 0.5,
+          "mrrAt10": 0.2916666666666667,
+          "meanSeconds": 0.24135239600097216,
+          "p95Seconds": 0.3016110205062432,
+          "meanDistinctFilings": 3.6666666666666665,
+          "returnedSharedEntityPaths": 40,
+          "returnedDirectedPaths": 12,
+          "returnedEvidence": 60,
+          "wrongDateOrForm": 0
+        },
+        "two-hop": {
+          "questions": 8,
+          "completeQuestions": 1,
+          "anyAnchorQuestions": 4,
+          "matchedAnchors": 5,
+          "anchors": 18,
+          "anchorRecallAt10": 0.2777777777777778,
+          "completeQuestionRecallAt10": 0.125,
+          "mrrAt10": 0.3888888888888889,
+          "meanSeconds": 0.2954425519965298,
+          "p95Seconds": 0.3179448896946269,
+          "meanDistinctFilings": 3.625,
+          "returnedSharedEntityPaths": 77,
+          "returnedDirectedPaths": 19,
+          "returnedEvidence": 80,
+          "wrongDateOrForm": 0
+        }
+      }
+    }
+  },
+  "coverageDiagnostics": {
+    "missingFromIndexedChunks": [
+      {
+        "id": "industry-06",
+        "anchorIndex": 1,
+        "accession": "0000707549-26-000037"
+      }
+    ],
+    "developmentProbes": [
+      {
+        "mode": "A",
+        "asOf": "2024-01-01",
+        "returned": 0,
+        "distinctFilings": 0
+      },
+      {
+        "mode": "A",
+        "asOf": "2026-12-05",
+        "returned": 3,
+        "distinctFilings": 2
+      },
+      {
+        "mode": "B",
+        "asOf": "2024-01-01",
+        "returned": 0,
+        "distinctFilings": 0
+      },
+      {
+        "mode": "B",
+        "asOf": "2026-12-05",
+        "returned": 3,
+        "distinctFilings": 2
+      }
+    ]
+  },
+  "citationAudit": {
+    "hitCount": 900,
+    "verifiedLocators": 900,
+    "sharedPaths": 487,
+    "verifiedSharedPaths": 487,
+    "directedPaths": 79,
+    "verifiedDirectedQuotes": 79,
+    "uniqueHitIds": 227
+  },
+  "singleFilingRegression": {
+    "status": "FAIL",
+    "questions": 30,
+    "matchedQuestions": 26,
+    "recallAtK": 0.8666666666666667,
+    "topK": 10,
+    "minimumRecall": 0.9,
+    "returnedEvidence": 300,
+    "uniqueEvidenceIds": 215,
+    "unresolvedEvidence": 0,
+    "evidenceResolutionRate": 1.0,
+    "wrongFilingCount": 0,
+    "requestErrors": 0,
+    "missIds": [
+      "SEC-GOLD-004",
+      "SEC-GOLD-014",
+      "SEC-GOLD-025",
+      "SEC-GOLD-028"
+    ]
+  },
+  "providerUsage": {
+    "industry-ab-build": {
+      "purpose": "embedding",
+      "model": "text-embedding-3-small",
+      "attempts": 36,
+      "successfulResponses": 36,
+      "usageResponses": 36,
+      "inputTokens": 683796,
+      "outputTokens": 0,
+      "responseElapsedSecondsSummed": 16.938,
+      "embeddingReservedTokensIncludingUncertainAttempts": 683796,
+      "embeddingEstimatedUsd": 0.01367592
+    },
+    "industry-ab-score": {
+      "purpose": "embedding",
+      "model": "text-embedding-3-small",
+      "attempts": 1,
+      "successfulResponses": 1,
+      "usageResponses": 1,
+      "inputTokens": 1368,
+      "outputTokens": 0,
+      "responseElapsedSecondsSummed": 0.39,
+      "embeddingReservedTokensIncludingUncertainAttempts": 1368,
+      "embeddingEstimatedUsd": 2.736e-05
+    },
+    "industry-c-build": {
+      "purpose": "sec_pilot_relationships",
+      "model": "gpt-6-luna",
+      "attempts": 100,
+      "successfulResponses": 100,
+      "usageResponses": 100,
+      "inputTokens": 90810,
+      "outputTokens": 5951,
+      "responseElapsedSecondsSummed": 206.814
+    },
+    "industry-c-score": {
+      "attempts": 0
+    },
+    "industry-development-probe": {
+      "purpose": "embedding",
+      "model": "text-embedding-3-small",
+      "attempts": 1,
+      "successfulResponses": 1,
+      "usageResponses": 1,
+      "inputTokens": 6,
+      "outputTokens": 0,
+      "responseElapsedSecondsSummed": 0.582,
+      "embeddingReservedTokensIncludingUncertainAttempts": 6,
+      "embeddingEstimatedUsd": 1.2e-07
+    },
+    "single-filing-regression": {
+      "purpose": "embedding",
+      "model": "text-embedding-3-small",
+      "attempts": 30,
+      "successfulResponses": 30,
+      "usageResponses": 30,
+      "inputTokens": 744,
+      "outputTokens": 0,
+      "responseElapsedSecondsSummed": 10.492,
+      "embeddingReservedTokensIncludingUncertainAttempts": 744,
+      "embeddingEstimatedUsd": 1.488e-05
+    }
+  }
+}
