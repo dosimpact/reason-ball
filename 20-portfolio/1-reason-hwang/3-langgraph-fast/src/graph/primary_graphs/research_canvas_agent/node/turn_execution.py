@@ -730,7 +730,7 @@ def _sec_graph_render_context(observations: dict) -> dict:
     by_observation = {}
     keys = ("filingId", "ticker", "reportDate", "formType", "sourceUrl", "itemCode", "type", "citationStatus",
             "conceptQName", "normalizedValue", "unit", "instantDate", "startDate", "endDate",
-            "dimensions", "isNil", "conflict", "selectionReason")
+            "dimensions", "isNil", "conflict", "selectionReason", "evidenceUrl", "filingDate", "form")
     for key, observation in observations.items():
         payload = observation["payload"]
         if payload.get("evidenceKind") != "sec_filing_graph":
@@ -742,11 +742,29 @@ def _sec_graph_render_context(observations: dict) -> dict:
             for field in ("text", "excerpt", "quote"):
                 if isinstance(row.get(field), str):
                     sample[field] = row[field][:text_limit]
+            if observation["tool"] == "search_sec_lexical_pilot":
+                sample["paths"] = row.get("paths", [])
             if chunks := row.get("supportingChunks"):
                 sample["supportingExcerpts"] = [chunk["text"][:2500] for chunk in chunks if chunk.get("text")]
             rows.append(sample)
         by_observation[key] = {"tool": observation["tool"], "rows": rows, "sources": payload.get("sources", [])}
     return {"secFilingEvidence": by_observation} if by_observation else {}
+
+
+
+def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
+    links = {}
+    for observation in observations.values():
+        if observation["tool"] != "search_sec_lexical_pilot":
+            continue
+        for row in observation["payload"]["rows"]:
+            evidence_url = row["evidenceUrl"]
+            label = f"{row['ticker']} · {row['form']} · {row['filingDate']} · Item {row['itemCode']}"
+            links.setdefault(row["filingId"], (evidence_url, label))
+    missing = [f"- [{label}]({url})" for url, label in links.values() if f"]({url})" not in answer]
+    if not missing:
+        return answer
+    return answer + "\n\n**공시 조회 근거**\n" + "\n".join(missing[:8])
 
 
 def build_turn_execution(
@@ -2134,6 +2152,7 @@ def build_turn_execution(
             answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
         elif preserved_rejection:
             answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
+        answer = _append_sec_pilot_evidence_links(answer, result.observations)
         for patch in preview:
             writer(patch)
         event = {"type": "answer", "message": answer}

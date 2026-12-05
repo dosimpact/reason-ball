@@ -1,12 +1,18 @@
 """SEC Deep Agent reads with turn-local filing scope and canvas evidence."""
 import asyncio
+import fcntl
 import json
+import os
 import re
 
 from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+from time import monotonic
 
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import StructuredTool
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from domains.sec_modeling.contracts import FactsRequest
 from domains.sec_modeling_agent.tools import build_sec_publication_tools
@@ -345,3 +351,96 @@ def build_canvas_sec_tools(
         )),
         register(graph_query_xbrl_facts_sec, schema=CanvasFactsRequest, stage=3),
     ], _EVIDENCE_TOOLS
+
+
+def build_canvas_sec_pilot_tool(generation, mode):
+    """Expose only the configured isolated generation and variant to a pilot turn."""
+    from typing import Literal
+
+    from langchain_core.tools import tool
+    from pydantic import Field
+
+    from domains.sec_modeling.lexical_pilot import PilotQuery, PilotUnavailable, search
+    from domains.sec_modeling.store import GraphStore
+
+    class CanvasPilotQuery(BaseModel):
+        query: str = Field(min_length=1, max_length=1000)
+        asOf: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+        forms: list[Literal["10-K", "10-Q", "20-F"]] = Field(default_factory=list, max_length=3)
+        topK: Literal[10] = 10
+
+    def read_pilot(args):
+        store = GraphStore()
+        try:
+            return search(store, PilotQuery(generationId=generation, mode=mode, **args))
+        finally:
+            store.close()
+
+    @tool(args_schema=CanvasPilotQuery)
+    async def search_sec_lexical_pilot(query, asOf, config: RunnableConfig, forms=(), topK=10):
+        """Discover issuers in the isolated SEC corpus by English terms without an issuer filter."""
+        args = {"query": query, "asOf": asOf, "forms": list(forms), "topK": topK}
+        started_at = datetime.now(timezone.utc).isoformat()
+        started = monotonic()
+        thread = config.get("configurable", {}).get("thread_id")
+        usage_dir = os.getenv("SEC_BENCHMARK_USAGE_DIR") if os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1" else None
+        payload = None
+        failure = None
+        try:
+            async with asyncio.timeout(20):
+                payload = await asyncio.to_thread(read_pilot, args)
+        except (PilotUnavailable, ValueError, TimeoutError) as error:
+            failure = type(error).__name__
+        except Exception as error:
+            failure = type(error).__name__
+            raise
+        finally:
+            if usage_dir:
+                _append_pilot_trace(Path(usage_dir), {
+                    **args, "generationId": generation, "mode": mode, "threadId": thread,
+                    "startedAt": started_at, "endedAt": datetime.now(timezone.utc).isoformat(),
+                    "elapsedMs": round((monotonic() - started) * 1000),
+                    "errorType": failure, "result": payload,
+                })
+        if payload is None:
+            return {"status": "source_unavailable", "reason": "The SEC lexical pilot query was unavailable."}
+        return _pilot_model_evidence(payload, generation, mode)
+
+    return search_sec_lexical_pilot
+
+
+
+def _pilot_model_evidence(payload, generation, mode):
+    rows = []
+    for item in payload["items"]:
+        paths = {}
+        for path in item["paths"]:
+            paths.setdefault(path["direction"], path)
+        trace = []
+        if directed := paths.get("directed"):
+            trace.append({
+                **{key: directed[key] for key in ("direction", "source", "target", "relation")},
+                "quote": directed["quote"][:450],
+            })
+        if shared := paths.get("undirected"):
+            trace.append({key: shared[key] for key in (
+                "direction", "entity", "seedFilingId", "seedSourceUrl",
+            )})
+        rows.append({
+            **{key: item[key] for key in (
+                "ticker", "filingId", "form", "filingDate", "itemCode", "evidenceUrl", "sourceUrl",
+            )},
+            "excerpt": item.get("excerpt", item["text"])[:560], "paths": trace,
+        })
+    return {
+        **_observation(rows, {}), "mode": mode,
+        "generationId": generation, "trace": payload["trace"],
+    }
+
+
+def _append_pilot_trace(directory: Path, record: dict) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / "canvas-retrieval.jsonl").open("a", encoding="utf-8") as stream:
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        stream.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        stream.flush()

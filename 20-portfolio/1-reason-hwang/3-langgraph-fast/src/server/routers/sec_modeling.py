@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from domains.sec_modeling import runtime, search
+from domains.sec_modeling import lexical_pilot, runtime, search
 from domains.sec_modeling.contracts import FactsRequest, ModelingRequest, SearchRequest
 from domains.sec_modeling.store import GraphStore
 
@@ -160,3 +160,12 @@ def get_evidence(evidence_id: str):
     if result is None:
         raise HTTPException(404, "Evidence not found")
     return result
+
+
+@router.post("/internal/sec-lexical-pilot/search")
+def search_lexical_pilot(body: lexical_pilot.PilotQuery):
+    with store() as graph:
+        try:
+            return lexical_pilot.search(graph, body)
+        except lexical_pilot.PilotUnavailable as error:
+            raise HTTPException(404, str(error)) from error

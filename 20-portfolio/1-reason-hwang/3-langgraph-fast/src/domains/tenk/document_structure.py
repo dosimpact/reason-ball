@@ -347,6 +347,69 @@ def _item_boundaries(
     return boundaries
 
 
+
+def _linked_item_boundaries(
+    soup: BeautifulSoup, expected_codes: tuple[str, ...]
+) -> tuple[list[Tag | NavigableString], list[tuple[int, str, str]]]:
+    """Resolve an ordered filing TOC against unique in-document anchors."""
+    code_pattern = re.compile(r"^Item\s+(\d{1,2}[A-C]?)\s*[.:]", re.I)
+    table_entries = []
+    for table in soup.find_all("table"):
+        entries = []
+        for row in table.find_all("tr"):
+            if row.find_parent("table") is not table:
+                continue
+            match = code_pattern.match(" ".join(row.get_text(" ", strip=True).split()))
+            if not match:
+                continue
+            links = {
+                link["href"][1:]: " ".join(link.get_text(" ", strip=True).split())
+                for link in reversed(row.find_all("a", href=True))
+                if link["href"].startswith("#") and link.get_text(strip=True)
+            }
+            if len(links) != 1:
+                continue
+            href, title = next(iter(links.items()))
+            entries.append((match[1].upper(), href, title))
+        if tuple(code for code, _, _ in entries) == expected_codes:
+            table_entries.append((table, entries))
+    if len(table_entries) != 1:
+        raise ValueError("Expected one complete, unambiguous linked Item table of contents")
+    table, entries = table_entries[0]
+    targets = []
+    for code, fragment, title in entries:
+        matches = soup.find_all(id=fragment, limit=2)
+        if len(matches) != 1 or table in matches[0].parents or not title or title.isdecimal():
+            raise ValueError(f"Unresolvable linked Item {code} anchor")
+        target = matches[0]
+        if any(parent.name not in {"div", "section", "article", "body", "html", "[document]"}
+               for parent in target.parents):
+            raise ValueError(f"Unsupported linked Item {code} anchor nesting")
+        targets.append((target, code, title))
+    for target, _, _ in targets:
+        while target.parent is not soup.body:
+            target.parent.unwrap()
+    blocks = _body_blocks(soup)
+    indices = {id(block): index for index, block in enumerate(blocks)}
+    anchors = [indices[id(target)] for target, _, _ in targets]
+    boundaries = []
+    for anchor, (_, code, title) in zip(anchors, targets, strict=True):
+        stop = next((index for index in anchors if index > anchor), len(blocks))
+        heading = next((
+            index for index in range(anchor, stop)
+            if isinstance(blocks[index], Tag)
+            and (heading_text := " ".join(blocks[index].get_text(" ", strip=True).split()))
+            and len(heading_text) <= 250
+            and (heading_code := code_pattern.match(heading_text))
+            and heading_code[1].upper() == code
+        ), anchor)
+        boundaries.append((heading, code, title))
+    positions = [index for index, _, _ in boundaries]
+    if len(set(positions)) != len(positions) or positions != sorted(positions):
+        raise ValueError("Linked Item anchors are duplicated or out of document order")
+    return blocks, boundaries
+
+
 def _node(label: str, node_id: str, props: dict[str, Any]) -> dict[str, Any]:
     return {
         "labels": [label],
@@ -368,14 +431,20 @@ def _relation(kind: str, start: dict[str, Any], end: dict[str, Any]) -> dict[str
 
 
 def parse_document(
-    raw: bytes, meta: FilingMetadata, *, expected_codes: tuple[str, ...] | None = None
+    raw: bytes, meta: FilingMetadata, *, expected_codes: tuple[str, ...] | None = None,
+    linked_toc_fallback: bool = False,
 ) -> dict[str, Any]:
     """Return model-1 graph payload and coverage evidence for one validated 10-K."""
     meta.validate()
     soup = BeautifulSoup(raw.decode("utf-8", errors="strict"), "html.parser")
     _validate_document_identity(soup, meta)
     blocks = _body_blocks(soup)
-    boundaries = _item_boundaries(blocks, expected_codes)
+    try:
+        boundaries = _item_boundaries(blocks, expected_codes)
+    except ValueError:
+        if not linked_toc_fallback or expected_codes is None:
+            raise
+        blocks, boundaries = _linked_item_boundaries(soup, expected_codes)
     trailing_start = next(
         (
             index

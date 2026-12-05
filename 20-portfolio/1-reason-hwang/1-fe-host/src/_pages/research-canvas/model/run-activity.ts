@@ -4,6 +4,11 @@ export const canvasStatusEvent = z.object({ type: z.literal("status"), message: 
 export const canvasToolEvent = z.object({
   type: z.literal("tool"), id: z.string(), name: z.string(),
   status: z.enum(["running", "success", "error"]),
+  secPilot: z.object({
+    generationId: z.string(), mode: z.enum(["A", "B", "C"]),
+    counts: z.record(z.string(), z.number()), seeds: z.array(z.string()),
+    rankedEvidenceIds: z.array(z.string()),
+  }).optional(),
 });
 export const canvasTodosEvent = z.object({
   type: z.literal("todos"),

@@ -38,3 +38,10 @@ Include these original-text observation IDs in the table alongside relevant grap
 Use verified supportingText when no separate original-text observation is available. Preserve reportDate and sourceUrl.
 Fact values remain exact strings and missing values remain blank. Do not replace the graph
 evidence with a fresh sec panel or an entity-switching view.
+
+
+SEC lexical pilot rows carry an `evidenceUrl` for the exact processed filing chunk.
+When a user asks for a canvas, add a Markdown hyperlink for each cited row, using
+its `evidenceUrl` unchanged, along with issuer, filing form/date and Item. Keep
+the SEC original link separately. An undirected path supports shared terminology,
+while a directed path requires its own quoted claim.

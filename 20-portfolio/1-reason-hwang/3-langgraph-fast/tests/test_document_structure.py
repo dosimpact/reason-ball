@@ -171,3 +171,25 @@ def test_preview_resolves_cross_item_links_without_changing_payload(tmp_path):
     assert combined.find("a", href="#toc") is None
     assert "Contents" in combined.get_text()
     assert payload == original
+
+
+def test_linked_toc_resolves_nested_targets_and_shared_page_anchor():
+    raw = document(
+        '<table><tr><td>Item 1:</td><td><a href="#business">Business</a></td></tr>'
+        '<tr><td>Item 1A:</td><td><a href="#shared">Risk Factors</a></td></tr>'
+        '<tr><td>Item 1B:</td><td><a href="#shared">Unresolved Comments</a></td></tr></table>'
+        '<div><p id="business">Item 1: Business</p><p>Business evidence.</p></div>'
+        '<div id="shared"></div><p>Item 1A: Risk Factors</p><p>Risk evidence.</p>'
+        '<p>Item 1B: Unresolved Comments</p><p>Comments evidence.</p>'
+    )
+    codes = ("1", "1A", "1B")
+    with pytest.raises(ValueError, match="boundaries"):
+        parse_document(raw, META, expected_codes=codes)
+
+    result = parse_document(raw, META, expected_codes=codes, linked_toc_fallback=True)
+    items = [item["properties"] for item in result["nodes"][2:]]
+    assert [item["itemCode"] for item in items] == list(codes)
+    assert "Business evidence." in items[0]["text"]
+    assert "Risk evidence." in items[1]["text"]
+    assert "Comments evidence." not in items[1]["text"]
+    assert "Comments evidence." in items[2]["text"]

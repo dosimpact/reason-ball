@@ -1,9 +1,12 @@
 """Model-free SEC, FRED and company search routes for Research Canvas OpenUI queries."""
 
 import asyncio
+from html import escape
+import os
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi.responses import HTMLResponse
 
 from domains.research_canvas.commodity_prices import read_commodity_prices
 from domains.research_canvas.data import (
@@ -99,3 +102,34 @@ async def commodity_prices(
         return await asyncio.to_thread(read_commodity_prices, series, count, indexed)
     except ResearchCanvasDataError as error:
         raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/sec-pilot-evidence", response_class=HTMLResponse)
+def sec_pilot_evidence(
+    generationId: Annotated[str, Query(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$")],
+    evidenceId: Annotated[str, Query(min_length=1, max_length=1024)],
+):
+    from domains.sec_modeling.lexical_pilot import PilotUnavailable, evidence
+    from domains.sec_modeling.store import GraphStore
+
+    if generationId != os.getenv("SEC_LEXICAL_PILOT_GENERATION"):
+        raise HTTPException(404, "Pilot evidence not found")
+    graph = GraphStore()
+    try:
+        item = evidence(graph, generationId, evidenceId)
+    except PilotUnavailable as error:
+        raise HTTPException(404, str(error)) from error
+    finally:
+        graph.close()
+    title = escape(f"{item['ticker']} · {item['form']} · Item {item['itemCode']}")
+    text = escape(item["text"])
+    filing = escape(item["filingDate"])
+    source = item["sourceUrl"]
+    link = f'<a href="{escape(source, quote=True)}">SEC original filing</a>' if source.startswith(
+        "https://www.sec.gov/Archives/"
+    ) else ""
+    return HTMLResponse(
+        f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title>'
+        f'<main><h1>{title}</h1><p>{filing} · {link}</p><pre style="white-space:pre-wrap">{text}</pre></main></html>',
+        headers={"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
+    )

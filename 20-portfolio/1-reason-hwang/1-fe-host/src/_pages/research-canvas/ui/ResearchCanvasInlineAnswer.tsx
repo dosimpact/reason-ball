@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import { ConversationText } from "@/shared/ui/agent-conversation";
 import { Button } from "@/shared/ui/button";
 import { CanvasBoundaryContext, OutputView } from "@/shared/ui/intelligent-ui";
 import { createCanvasTools } from "../model/canvas-tools";
@@ -25,7 +26,7 @@ export function ResearchCanvasInlineAnswer({ program, answer, state, busy, desti
   const source = useMemo(() => inline ? renderCanvasProgram(inline) : "", [inline]);
   const tools = useMemo(() => inline ? createCanvasTools(() => inline) : undefined, [inline]);
   const needsText = useMemo(() => answer && (!inline || !inlineProgramIncludesAnswer(program, answer)), [answer, inline, program]);
-  const prose = needsText && <p className="research-canvas-chat-answer"><span className="sr-only">답변 </span>{answer}</p>;
+  const prose = needsText && <div className="research-canvas-chat-answer"><span className="sr-only">답변 </span><ConversationText text={answer} /></div>;
   const currentState = useRef(state);
   currentState.current = state;
 

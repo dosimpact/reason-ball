@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import os
 import re
 import time
 from collections.abc import Awaitable, Callable
@@ -68,6 +69,7 @@ _TOOL_ACTIVITY = {
     "read_filing_report": "기업 공시 원문 확인",
     "list_sec_filings": "저장된 SEC 공시 목록 조회",
     "get_sec_filing_content": "저장된 SEC 공시 원문 조회",
+    "search_sec_lexical_pilot": "SEC 어휘 그래프 파일럿 검색",
     "graph_search_evidence_sec": "SEC 공시 그래프 검색",
     "graph_query_xbrl_facts_sec": "공시 그래프 XBRL 수치 조회",
     "read_market_closes": "시장 종가 조회",
@@ -325,6 +327,10 @@ class _ResearchTools:
             self.finalizing = True
             if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
                 self.finalization_tools.add("write_todos")
+        pilot_trace = None
+        if name == "search_sec_lexical_pilot" and "generationId" in evidence:
+            pilot_trace = {"generationId": evidence["generationId"], "mode": evidence["mode"],
+                           **evidence.get("trace", {})}
         if isinstance(result, ToolMessage) and (
             result.status == "error"
             or evidence.get("status") in (
@@ -332,19 +338,20 @@ class _ResearchTools:
                 "not_collected",
             )
         ):
-            self._emit_activity(call_id, name, "error", "실행 결과를 확인해 주세요")
+            self._emit_activity(call_id, name, "error", "실행 결과를 확인해 주세요", pilot_trace)
         else:
-            self._emit_activity(call_id, name, "success", "완료")
+            self._emit_activity(call_id, name, "success", "완료", pilot_trace)
         if name not in self.evidence_names or not evidence:
             return result
         return self._record_evidence(request, result, evidence)
 
-    def _emit_activity(self, call_id: str, name: str, status: str, message: str) -> None:
+    def _emit_activity(self, call_id: str, name: str, status: str, message: str, pilot_trace=None) -> None:
         if self.writer is not None:
             self.writer({
                 "type": "status",
                 "message": f"{_TOOL_ACTIVITY.get(name, name)} {message}",
-                "activity": {"id": call_id, "name": name, "status": status},
+                "activity": {"id": call_id, "name": name, "status": status,
+                             **({"secPilot": pilot_trace} if pilot_trace else {})},
             })
 
     @staticmethod
@@ -407,8 +414,17 @@ class _ResearchTools:
             }
         observation_id = self._observation_ids[identity]
         content = {**self.observations[observation_id]["payload"], "observationId": observation_id}
-        if len(result.content) > _MAX_TOOL_RESULT:
+        if len(json.dumps(content, ensure_ascii=False)) > _MAX_TOOL_RESULT:
             # The renderer receives all verified rows. Keep the model's evidence within its input budget.
+            if name == "search_sec_lexical_pilot":
+                # All identifiers and links remain visible even when quoted text is large.
+                content["rows"] = [
+                    {**row, "excerpt": row["excerpt"][:220],
+                     "paths": [{**path, "quote": path["quote"][:180]} if "quote" in path else path
+                               for path in row["paths"]]}
+                    for row in evidence["rows"]
+                ]
+                content["trace"] = {"counts": evidence["trace"]["counts"]}
             if name == "graph_search_evidence_sec":
                 # Detail hydration can return the same passage as a hit, supporting text and chunk.
                 # Keep one copy in the research preview and the complete evidence for rendering.
@@ -510,7 +526,7 @@ async def research_brief(
         volume_profile_tool,
     )
     from ..tools.research.research_sources import source_tools
-    from ..tools.research.sec_research import build_canvas_sec_tools
+    from ..tools.research.sec_research import build_canvas_sec_pilot_tool, build_canvas_sec_tools
 
     @tool
     def list_fred_series() -> dict:
@@ -759,9 +775,27 @@ async def research_brief(
                 )
 
         tools.append(edit_canvas)
+    pilot = os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1" or bool(
+        re.search(r"SEC\s+(?:어휘 그래프 파일럿|lexical graph pilot)", question, re.I)
+    )
+    generation = os.getenv("SEC_LEXICAL_PILOT_GENERATION", "")
+    mode = os.getenv("SEC_LEXICAL_PILOT_MODE", "B")
+    pilot_available = bool(generation) and mode in {"A", "B", "C"}
+    if pilot and not pilot_available:
+        return ResearchResult("SEC 어휘 그래프 파일럿 자료가 아직 준비되지 않았습니다.", {}, completed=False)
+    if pilot_available and (pilot or filing_research):
+        pilot_tool = build_canvas_sec_pilot_tool(generation, mode)
+        if pilot:
+            tools = [item for item in tools if item.name == "edit_canvas"]
+            evidence_names = set()
+            recorded_names = set()
+        tools.append(pilot_tool)
+        evidence_names.add(pilot_tool.name)
+        recorded_names.add(pilot_tool.name)
+
     guard = _ResearchTools(
         {"write_todos", *(item.name for item in tools)}, evidence_names, recorded_names, status, writer,
-        lambda: filing_research or any(issuer_in_scope(issuer) for issuer in incomplete_filings),
+        lambda: not pilot and (filing_research or any(issuer_in_scope(issuer) for issuer in incomplete_filings)),
     )
     status("조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.")
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
@@ -773,7 +807,20 @@ async def research_brief(
         async with deadline:
             base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
             prompt = compose_prompt(base, phase="research", selection=selection)
-            if graph_only:
+            if pilot:
+                prompt += (
+                    "\nUse only search_sec_lexical_pilot for evidence. Translate search terms into English. "
+                    "Keep asOf and form constraints from the user. Cite filing URL, date and exact excerpts, "
+                    "Every cited row has an exact evidenceUrl. Use it unchanged in a Markdown hyperlink. "
+                    "A shared entity path is an undirected co-mention; never describe it as a business relationship. "
+                    "Only report directed relationships with supporting quotes, and identify evidence gaps."
+                )
+            elif pilot_available and filing_research:
+                prompt += (
+                    "\nFor cross-issuer discovery when the user does not know the ticker, "
+                    "use search_sec_lexical_pilot. Cite its evidenceUrl with the supported filing excerpt."
+                )
+            if graph_only and not pilot:
                 prompt += (
                     "\nFor this graph request, use list_sec_filings and the available SEC graph/original-text tools. "
                     "Only an empty first-page filing list with localMissing=true can justify a collection. "

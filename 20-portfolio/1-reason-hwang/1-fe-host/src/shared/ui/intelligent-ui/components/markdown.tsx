@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { webUrl } from "./style";
+import { documentLinkUrl } from "@/shared/lib/web-url";
 
 // A small Markdown renderer that builds React elements and never injects HTML.
 // Inline: **bold**, *italic*, ~~strike~~, `code`, [text](https://...).
@@ -27,7 +27,7 @@ export function inline(text: string, key = "i"): ReactNode {
     else {
       const close = token.indexOf("](");
       const label = token.slice(1, close);
-      const href = webUrl(token.slice(close + 2, -1));
+      const href = documentLinkUrl(token.slice(close + 2, -1));
       out.push(
         href ? (
           <a key={k} className="iui-link" href={href} target="_blank" rel="noopener noreferrer">

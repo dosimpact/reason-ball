@@ -1,0 +1,60 @@
+meta {
+  name: SEC lexical pilot variant isolation
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-lexical-pilot/search
+  body: json
+  auth: none
+}
+
+headers {
+  x-sec-modeling-key: fixture-only
+}
+
+body:json {
+  {
+    "generationId": "bruno-fixture",
+    "mode": "A",
+    "query": "cooling racks",
+    "asOf": "2025-12-31"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const url = req.getUrl();
+  const request = (mode, extra = {}, key = "fixture-only") => bru.sendRequest({
+    method: "POST",
+    url,
+    headers: { "x-sec-modeling-key": key },
+    data: { generationId: "bruno-fixture", mode, query: "cooling racks", asOf: "2025-12-31", ...extra }
+  });
+  const a = res.getBody();
+  const b = (await request("B")).data;
+  const c = (await request("C")).data;
+  const earlier = (await request("C", { asOf: "2025-01-01" })).data;
+  const otherForm = (await request("C", { forms: ["10-Q"] })).data;
+
+  test("A fuses lexical and vector ranks, B adds an undirected path, and C adds a quoted relation", () => {
+    expect(a.items.map(row => row.ticker)).to.deep.equal(["ALPHA"]);
+    expect(a.items[0].ranks).to.deep.equal({ keyword: 1, vector: 1 });
+    const shared = b.items.find(row => row.ticker === "BETA").paths[0];
+    expect(shared.direction).to.equal("undirected");
+    expect(shared.evidenceIds).to.deep.equal(["vector:ALPHA", "vector:BETA"]);
+    const directed = c.items.find(row => row.ticker === "BETA").paths.find(path => path.direction === "directed");
+    expect(directed.quote).to.equal("Beta uses Alpha cooling racks.");
+    expect(directed.relation).to.equal("uses");
+    expect(directed.evidenceIds).to.deep.equal(["vector:BETA"]);
+  });
+
+  test("As-of and form scope apply to ranking and expansion", () => {
+    expect(earlier.items).to.deep.equal([]);
+    expect(otherForm.items).to.deep.equal([]);
+  });
+}
