@@ -1,6 +1,7 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { ModelingEvent } from '../../lib/sec-modeling/sec-modeling.client';
 
 const RUN_SELECT = `r.id, r.id AS "runId", j.cik, j.accession_no AS "accessionNo", j.stage,
@@ -19,7 +20,7 @@ export interface ModelingFilingFilters {
   cik?: string; q?: string; formType?: string; sourceStatus?: 'all' | 'collected' | 'missing'; completedStages?: number[];
   publications?: Array<{ cik: string; accessionNo: string; stages: Record<string, any> }>;
 }
-const FILING_FILTER = `f.form_type IN ('10-K','10-K/A','10-Q')
+const FILING_FILTER = `f.form_type = ANY($7::text[])
   AND ($1::text IS NULL OR f.cik=$1)
   AND ($2::text IS NULL OR position(lower($2) in lower(coalesce(c.name,'') || ' ' || coalesce(c.ticker,'') || ' ' || f.cik || ' ' || f.accession_no))>0)
   AND ($3::text IS NULL OR f.form_type=$3)
@@ -37,7 +38,7 @@ const FILING_FILTER = `f.form_type IN ('10-K','10-K/A','10-Q')
           AND publication->'stages'->'2'->>'inputGenerationId'=publication->'stages'->'1'->>'generationId'
         )), false))
   )))`;
-const filingFilterValues = (filters: ModelingFilingFilters) => [filters.cik || null, filters.q || null, filters.formType || null, filters.sourceStatus || 'all', filters.completedStages || [], JSON.stringify(filters.publications || [])];
+const filingFilterValues = (filters: ModelingFilingFilters) => [filters.cik || null, filters.q || null, filters.formType || null, filters.sourceStatus || 'all', filters.completedStages || [], JSON.stringify(filters.publications || []), SEC_CORE_REPORT_FORMS];
 
 @Injectable()
 export class SecModelingStore {
@@ -59,7 +60,7 @@ export class SecModelingStore {
       c.name AS "companyName", c.ticker, f.document_content IS NOT NULL AS "hasSource",
       count(*) OVER() AS total FROM filings f LEFT JOIN companies c USING(cik)
       WHERE ${FILING_FILTER}
-      ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no LIMIT $7 OFFSET $8`, [...values, limit, offset]);
+      ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no LIMIT $8 OFFSET $9`, [...values, limit, offset]);
     const total = items.length ? Number(items[0].total) : Number((await this.db.query(
       `SELECT count(*) AS total FROM filings f LEFT JOIN companies c USING(cik) WHERE ${FILING_FILTER}`, values))[0].total);
     return { items: items.map(({ total, ...item }: any) => item), total, limit, offset };

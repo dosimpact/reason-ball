@@ -104,3 +104,28 @@ export const ResultsRefreshFailed: Story = {
     await expect(args.refresh).toHaveBeenCalled();
   },
 };
+
+const currentReport: ModelingFiling = {
+  ...filing,
+  formType: "8-K/A",
+  stages: {
+    "1": { status: "unsupported" },
+    "2": { status: "unsupported" },
+    "3": { status: "unsupported" },
+  },
+};
+export const CollectedFormWithoutModeling: Story = {
+  args: { filings: [currentReport], selected: currentReport, result: null },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const form = canvas.getByRole("combobox", { name: "공시 양식" });
+    const options = within(form).getAllByRole("option").map(option => option.textContent);
+    await expect(options).toEqual(["전체 양식", "10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"]);
+    await userEvent.selectOptions(form, "8-K/A");
+    await userEvent.click(canvas.getByRole("button", { name: "공시 필터 적용" }));
+    await expect(args.applyFilters).toHaveBeenCalledWith(expect.objectContaining({ formType: "8-K/A" }));
+    for (const stage of [1, 2, 3]) {
+      await expect(canvas.getByRole("button", { name: `모델링 ${stage} 실행` })).toBeDisabled();
+    }
+  },
+};

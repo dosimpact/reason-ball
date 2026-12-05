@@ -12,5 +12,5 @@ assert {
   res.status: eq 200
 }
 tests {
-  test("statistics-independent",function(){expect(res.getBody().totalFilings).to.equal(6);expect(res.getBody().stages["1"].latestRuns.SUCCEEDED).to.equal(2);});
+  test("statistics-independent",function(){expect(res.getBody().totalFilings).to.equal(9);expect(res.getBody().stages["1"].latestRuns.SUCCEEDED).to.equal(2);});
 }

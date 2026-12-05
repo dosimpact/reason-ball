@@ -68,6 +68,7 @@ async function main() {
     ['0000789019', '10-K', false], ['0000789019', '10-K/A', true],
     ['0001045810', '10-K', true], ['0001045810', '10-K', true],
     ['0001045810', '20-F', true],
+    ['0001045810', '10-Q/A', true], ['0001045810', '8-K', true], ['0001045810', '8-K/A', true],
   ];
   const filings = [];
   for (const [i, [cik, form, source]] of specs.entries()) {

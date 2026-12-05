@@ -13,6 +13,7 @@ export interface ModelingFiling {
 }
 export interface ModelingEvent { id: string; type: string; payload: unknown; createdAt: string }
 export interface ResultPage { items: Record<string, unknown>[]; total?: number; page?: number; pageSize?: number; generationId?: string }
+export const modelingFilingForms = ["10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"] as const;
 export const stages: Stage[] = [1, 2, 3];
 export const stageNames = { 1: "문서 구조", 2: "본문 검색·근거", 3: "SEC 도메인 지식" };
 export function isActive(status?: string) { return status === "QUEUED" || status === "RUNNING"; }

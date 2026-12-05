@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
-import { canStart, startBlockReason, statusLabel, initialModelingFilters, isActive, stageNames, stages, type ExtractionModel, type ModelingFiling, type ModelingRun, type ResultPage, type Stage, type ModelingEvent, type ModelingFilters, type ModelingOverview } from "../model/types";
+import { canStart, startBlockReason, statusLabel, initialModelingFilters, isActive, modelingFilingForms, stageNames, stages, type ExtractionModel, type ModelingFiling, type ModelingRun, type ResultPage, type Stage, type ModelingEvent, type ModelingFilters, type ModelingOverview } from "../model/types";
 
 const button = "rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed";
 const mutationButton = "rounded-md border border-primary bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/80 disabled:opacity-40 disabled:cursor-not-allowed";
@@ -85,7 +85,7 @@ export function ModelingView(props: ModelingViewProps) {
       <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={event => { event.preventDefault(); if (!props.busy && !props.loading) apply(draft); }}>
         <label className="grid gap-1 text-sm">기업·공시 검색<input className="min-w-0 rounded border bg-background p-2" value={draft.q} maxLength={100} onChange={event => setDraft(previous => ({ ...previous, q: event.target.value }))} placeholder="티커·기업명·CIK·접수번호" /></label>
         <label className="grid gap-1 text-sm">CIK 필터<input aria-label="CIK 필터" className="min-w-0 rounded border bg-background p-2" inputMode="numeric" pattern="[0-9]{1,10}" maxLength={10} value={draft.cik} onChange={event => setDraft(previous => ({ ...previous, cik: event.target.value }))} placeholder="예: 1834584" /></label>
-        <label className="grid gap-1 text-sm">공시 양식<select className="rounded border bg-background p-2" value={draft.formType} onChange={event => setDraft(previous => ({ ...previous, formType: event.target.value }))}><option value="">전체 지원 양식</option>{["10-K", "10-K/A", "10-Q"].map(form => <option key={form}>{form}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">공시 양식<select className="rounded border bg-background p-2" value={draft.formType} onChange={event => setDraft(previous => ({ ...previous, formType: event.target.value }))}><option value="">전체 양식</option>{modelingFilingForms.map(form => <option key={form}>{form}</option>)}</select></label>
         <label className="grid gap-1 text-sm">원문 수집<select className="rounded border bg-background p-2" value={draft.sourceStatus} onChange={event => setDraft(previous => ({ ...previous, sourceStatus: event.target.value as ModelingFilters["sourceStatus"] }))}><option value="all">전체</option><option value="collected">수집 완료</option><option value="missing">미보유</option></select></label>
         <fieldset className="space-y-2 sm:col-span-2 lg:col-span-4" aria-describedby="completed-modeling-help">
           <legend className="text-sm font-medium">완료된 모델링</legend>

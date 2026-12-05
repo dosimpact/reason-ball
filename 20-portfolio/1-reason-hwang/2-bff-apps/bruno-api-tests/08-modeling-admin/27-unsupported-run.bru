@@ -1,0 +1,16 @@
+meta {
+  name: SEC-MODELING-ADMIN-002 block unsupported run
+  type: http
+  seq: 27
+}
+post {
+  url: {{baseUrl}}/modeling/filings/0001045810/0001045810-26-000009/model-1/runs
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+assert {
+  res.status: eq 409
+}

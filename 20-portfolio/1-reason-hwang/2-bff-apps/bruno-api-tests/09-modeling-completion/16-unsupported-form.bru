@@ -1,0 +1,20 @@
+meta {
+  name: SEC-MODELING-ADMIN-003 unsupported form with completion filter
+  type: http
+  seq: 16
+}
+get {
+  url: {{baseUrl}}/modeling/filings?formType=8-K&completedStages=1
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Unsupported form cannot satisfy the completion filter", function () {
+    const body = res.getBody();
+    expect(body.total).to.equal(0);
+    expect(body.items).to.deep.equal([]);
+  });
+}

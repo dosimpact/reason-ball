@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { SecModelingClient } from '../../lib/sec-modeling/sec-modeling.client';
 import { SecModelingStore, ModelingFilingFilters } from './sec-modeling.store';
 
@@ -33,7 +34,7 @@ export function modelingFilters(query: Record<string, unknown>): ModelingFilingF
   const sourceStatus = text('sourceStatus') || 'all';
   if (cik && !/^\d{1,10}$/.test(cik)) throw new BadRequestException('Invalid CIK');
   if (q && q.length > 100) throw new BadRequestException('q exceeds 100 characters');
-  if (formType && !['10-K','10-K/A','10-Q'].includes(formType)) throw new BadRequestException('Unsupported formType');
+  if (formType && !SEC_CORE_REPORT_FORMS.some(form => form === formType)) throw new BadRequestException('Unsupported formType');
   if (!['all','collected','missing'].includes(sourceStatus)) throw new BadRequestException('Invalid sourceStatus');
   return { ...(completedStages ? { completedStages } : {}), ...(cik ? { cik: cik.padStart(10,'0') } : {}), ...(q ? { q } : {}), ...(formType ? { formType } : {}), sourceStatus: sourceStatus as ModelingFilingFilters['sourceStatus'] };
 }

@@ -1,0 +1,25 @@
+meta {
+  name: SEC-MODELING-ADMIN-002 unsupported form statistics
+  type: http
+  seq: 26
+}
+get {
+  url: {{baseUrl}}/modeling/overview?formType=8-K%2FA
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Unsupported stages are counted outside latest runs", function () {
+    const body = res.getBody();
+    expect(body.totalFilings).to.equal(1);
+    expect(body.sourceCollected).to.equal(1);
+    for (const stage of Object.values(body.stages)) {
+      expect(stage.supported).to.equal(0);
+      expect(stage.unsupported).to.equal(1);
+      expect(Object.values(stage.latestRuns).every(count => count === 0)).to.equal(true);
+    }
+  });
+}
