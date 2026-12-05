@@ -39,9 +39,13 @@ def render_question_metrics():
     rounds = json.loads(OUTPUT.read_text())
     headers = ["화면 응답(초)", "검색(초)", "OAuth 공개가 환산($)", "직접 임베딩($)"]
     columns = [("browserSeconds", 2), ("searchSeconds", 3), ("oauthEquivalentUsd", 6), ("embeddingUsd", 7)]
+    unmatched = []
     summaries = []
     details = []
     for run in rounds:
+        missing = run["unattributedModeEmbeddingTokens"]
+        if missing:
+            unmatched.append(f'{run["run"]} {missing:,}토큰(${missing*.02/1e6:.8f})')
         cases = run["cases"]
         if not cases:
             continue
@@ -64,6 +68,8 @@ def render_question_metrics():
             "검색 시간은 같은 질문에서 겹치는 검색 구간을 한 번만 센다. OAuth 금액은 관측된 모델 토큰의 공개 단가 환산액이다. "
             "v2의 직접 임베딩은 질의 벡터를 재사용하면 0이며, 실험군끼리 캐시를 공유했으므로 비용은 실행 순서의 영향을 받는다.</p>"
             + table("관측 문항의 최소 / 최대 / 평균", ["실험", "문항", "답변 수집", *headers], summaries)
+            + ("<p>같은 시각의 복수 요청 때문에 개별 질문에 귀속할 수 없는 임베딩 비용 · "
+               + ", ".join(unmatched) + ". 전체 실험 원장 합계에는 포함한다.</p>" if unmatched else "")
             + "".join(details))
 
 
