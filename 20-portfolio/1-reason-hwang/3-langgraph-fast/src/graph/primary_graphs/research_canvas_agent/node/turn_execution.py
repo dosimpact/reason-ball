@@ -767,6 +767,41 @@ def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
     return answer + "\n\n**공시 조회 근거**\n" + "\n".join(missing[:8])
 
 
+
+def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
+    rows = {}
+    for observation in observations.values():
+        if observation["tool"] == "search_sec_lexical_pilot":
+            for row in observation["payload"]["rows"]:
+                rows.setdefault(row["evidenceUrl"], row)
+    if not rows:
+        return None
+    current = document.get("program")
+    parts = statements(current) if current else {}
+    stem = "secPilotEvidence"
+    name = next(f"{stem}{ordinal}" for ordinal in range(1, len(parts) + 2) if f"{stem}{ordinal}" not in parts)
+    table = []
+    for row in list(rows.values())[:10]:
+        directions = "; ".join(
+            f"{path['source']} → {path['target']} ({path['relation']}): {path['quote']}"
+            if path["direction"] == "directed" else f"공통 개체 언급: {path['entity']}"
+            for path in row.get("paths", [])
+        )
+        cells = [row["ticker"], f"{row['form']} · {row['filingDate']} · Item {row['itemCode']}",
+                 row["excerpt"], directions or "—"]
+        links = (("공시 발췌문", row["evidenceUrl"]), ("SEC 원문", row["sourceUrl"]))
+        table.append("[" + ",".join([
+            *map(_literal, cells),
+            *(f"Link({_literal(label)},{_literal(url)})" for label, url in links),
+        ]) + "]")
+    headers = _literal(["기업", "공시", "공시 발췌", "관계 근거", "발췌문", "SEC 원문"])
+    title = "SEC 공시 조회 근거"
+    program = append_children(parts, [name]) + (
+        f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),Table({headers},[{','.join(table)}])])"
+    )
+    return {"type": "patch", "program": program, "blocks": [{"statement": name, "title": title}]}
+
+
 def build_turn_execution(
     *,
     model=None,
@@ -2152,6 +2187,20 @@ def build_turn_execution(
             answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
         elif preserved_rejection:
             answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
+        from ..tools.research.sec_research import is_sec_pilot_turn
+
+        if (
+            is_sec_pilot_turn(request.question) and request.contextMode != "answer"
+            and not re.search(r"채팅(?:에|으로)(?:만)?|\bin chat\b", request.question, re.I)
+        ):
+            try:
+                pilot_patch = _sec_pilot_table_patch(staged, result.observations)
+                if pilot_patch:
+                    staged = await stage_draft_edits(staged, [{"kind": "create", "patches": [pilot_patch]}], [])
+                    preview.append(pilot_patch)
+            except ValueError as error:
+                log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
+                answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
         answer = _append_sec_pilot_evidence_links(answer, result.observations)
         for patch in preview:
             writer(patch)

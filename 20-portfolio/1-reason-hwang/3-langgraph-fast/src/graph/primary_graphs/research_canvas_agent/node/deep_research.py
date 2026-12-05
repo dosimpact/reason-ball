@@ -490,6 +490,62 @@ async def _run_research(model, tools, guard, prompt: str, context: dict):
     raise _ResearchModelTurnLimit
 
 
+
+async def _run_pilot_research(model, tool, guard, context):
+    """Retrieve once over the full question and leave the only model turn for synthesis."""
+    question = context["question"]
+    dates = re.findall(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", question)
+    as_of = context["today"]
+    for filing_date in reversed(dates):
+        try:
+            as_of = date.fromisoformat(filing_date).isoformat()
+        except ValueError:
+            continue
+        break
+    forms = list(dict.fromkeys(re.findall(r"(?<![A-Z0-9-])(?:10-K|10-Q|20-F)(?![A-Z0-9-])", question.upper())))
+    call = AIMessage(content="", tool_calls=[{
+        "name": tool.name, "id": "sec-pilot-search",
+        "args": {"query": question[:1000], "asOf": as_of, "forms": forms},
+    }])
+    result = await ToolNode([tool], awrap_tool_call=guard.awrap_tool_call).ainvoke(
+        {"messages": [call], "todos": [], "todo_errors": {}},
+        runtime=Runtime(),
+    )
+    payload = guard._read_tool_result(result["messages"][0])
+    rows = payload.get("rows", [])
+    if not rows:
+        return AIMessage(content="선택한 파일럿 범위에서 확인할 수 있는 SEC 공시 근거를 찾지 못했습니다.")
+    evidence = [
+        {
+            **{key: row[key] for key in ("ticker", "form", "filingDate", "itemCode", "paths")},
+            "excerpt": row["excerpt"][:420],
+        }
+        for row in rows[:8]
+    ]
+    prompt = (
+        "Answer the user's SEC research question in their language from only the supplied filing evidence. "
+        "Distinguish undirected co-mentions from directed statements with exact quotes. "
+        "State what the filings do and do not establish. Prefer decision-relevant findings over search notes. "
+        "Identify evidence using issuer, filing date and Item. The UI adds the original links automatically. "
+        "Write at most 1,200 characters."
+    )
+    try:
+        async with asyncio.timeout(35):
+            summary = await model.ainvoke([
+                SystemMessage(content=prompt),
+                HumanMessage(content=json.dumps({"question": question, "evidence": evidence}, ensure_ascii=False)),
+            ])
+        if isinstance(summary, AIMessage) and not summary.tool_calls and summary.text.strip():
+            return summary
+        log_failure("sec_pilot_summary_unavailable", reason="empty_model_summary")
+    except (TimeoutError, ValueError) as error:
+        log_failure("sec_pilot_summary_unavailable", error_type=type(error).__name__)
+    return AIMessage(content=(
+        "SEC 공시에서 관련 발췌문을 찾았습니다. 자동 해석을 완료하지 못했습니다. "
+        "아래 공시 근거에서 원문과 명시된 관계의 방향을 확인할 수 있습니다."
+    ))
+
+
 async def research_brief(
     model,
     question: str,
@@ -526,7 +582,7 @@ async def research_brief(
         volume_profile_tool,
     )
     from ..tools.research.research_sources import source_tools
-    from ..tools.research.sec_research import build_canvas_sec_pilot_tool, build_canvas_sec_tools
+    from ..tools.research.sec_research import build_canvas_sec_pilot_tool, build_canvas_sec_tools, is_sec_pilot_turn
 
     @tool
     def list_fred_series() -> dict:
@@ -775,9 +831,7 @@ async def research_brief(
                 )
 
         tools.append(edit_canvas)
-    pilot = os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1" or bool(
-        re.search(r"SEC\s+(?:어휘 그래프 파일럿|lexical graph pilot)", question, re.I)
-    )
+    pilot = is_sec_pilot_turn(question)
     generation = os.getenv("SEC_LEXICAL_PILOT_GENERATION", "")
     mode = os.getenv("SEC_LEXICAL_PILOT_MODE", "B")
     pilot_available = bool(generation) and mode in {"A", "B", "C"}
@@ -807,15 +861,7 @@ async def research_brief(
         async with deadline:
             base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
             prompt = compose_prompt(base, phase="research", selection=selection)
-            if pilot:
-                prompt += (
-                    "\nUse only search_sec_lexical_pilot for evidence. Translate search terms into English. "
-                    "Keep asOf and form constraints from the user. Cite filing URL, date and exact excerpts, "
-                    "Every cited row has an exact evidenceUrl. Use it unchanged in a Markdown hyperlink. "
-                    "A shared entity path is an undirected co-mention; never describe it as a business relationship. "
-                    "Only report directed relationships with supporting quotes, and identify evidence gaps."
-                )
-            elif pilot_available and filing_research:
+            if pilot_available and filing_research and not pilot:
                 prompt += (
                     "\nFor cross-issuer discovery when the user does not know the ticker, "
                     "use search_sec_lexical_pilot. Cite its evidenceUrl with the supported filing excerpt."
@@ -827,7 +873,8 @@ async def research_brief(
                     "After collection repeat that list with the same issuer, form and filters. Empty graph evidence "
                     "or unpublished modeling alone never justifies collecting a filing."
                 )
-            final = await _run_research(model, tools, guard, prompt, context)
+            final = (await _run_pilot_research(model, pilot_tool, guard, context) if pilot
+                     else await _run_research(model, tools, guard, prompt, context))
     except (TimeoutError, GraphRecursionError) as error:
         if isinstance(error, _ResearchModelTurnLimit):
             reason = "model_turn_limit"

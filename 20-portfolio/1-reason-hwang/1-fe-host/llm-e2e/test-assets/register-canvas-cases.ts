@@ -169,6 +169,11 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
             if (!found) opened.push({ url, status: 0, text: "링크가 화면에 표시되지 않음" });
           }
           await writeFile(info.outputPath("citations.json"), JSON.stringify(opened, null, 2));
+          if (scenario.starterGroup) {
+            expect(evidence.alerts).toEqual([]);
+            expect(blocks.length).toBeGreaterThan(0);
+            expect(opened.some(item => item.status === 200 && /Item /.test(item.text))).toBe(true);
+          }
         }
       } finally {
         await cleanupOwnedThreads(page, request, threadResponses, ownedThreads);

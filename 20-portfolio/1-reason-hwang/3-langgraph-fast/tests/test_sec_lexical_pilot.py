@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 import json
 
+import pytest
 from langchain_core.messages import ToolMessage
 
 from domains.sec_modeling.lexical_pilot import _query_excerpt, _rule_edges
@@ -56,3 +57,56 @@ def test_query_excerpt_keeps_verbatim_relation_from_late_in_chunk():
     assert excerpt in text
     assert len(excerpt) == 560
     assert quote in excerpt
+
+
+@pytest.mark.asyncio
+async def test_pilot_research_uses_one_read_and_one_synthesis_and_builds_a_cited_table():
+    from langchain_core.messages import AIMessage
+    from langchain_core.tools import tool
+
+    from graph.primary_graphs.research_canvas_agent.node.deep_research import _run_pilot_research
+    from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
+    from graph.primary_graphs.research_canvas_agent.node.turn_execution import _sec_pilot_table_patch
+
+    calls = []
+
+    @tool
+    async def search_sec_lexical_pilot(query: str, asOf: str, forms: list[str]) -> dict:
+        """Fixture pilot reader."""
+        calls.append((query, asOf, forms))
+        return {
+            "status": "ready", "source": "SEC EDGAR", "rows": [{
+                "ticker": "NVDA", "filingId": "test-filing", "form": "10-K",
+                "filingDate": "2025-02-15", "itemCode": "1A",
+                "sourceUrl": "https://www.sec.gov/Archives/source",
+                "evidenceUrl": "/api/fastapi-langgraph/research-canvas/data/sec-pilot-evidence?generationId=demo&evidenceId=sec-pilot%3Ademo%3Aitem",
+                "excerpt": "The site uses liquid cooling.", "paths": [],
+            }],
+        }
+
+    class SummaryModel:
+        async def ainvoke(self, messages):
+            calls.append(json.loads(messages[-1].content))
+            return AIMessage(content="공시에서 액체 냉각 설비를 확인했습니다.")
+
+    name = search_sec_lexical_pilot.name
+    guard = _ResearchTools({name}, {name}, {name}, lambda message: None, None, lambda: False)
+    question = "2025-02-28 기준 10-K에서 냉각 자료를 찾아줘"
+    answer = await _run_pilot_research(
+        SummaryModel(), search_sec_lexical_pilot, guard,
+        {"question": question, "today": "2026-12-05"},
+    )
+    assert answer.text
+    assert calls[0] == (question, "2025-02-28", ["10-K"])
+    assert len(calls) == 2 and len(calls[1]["evidence"]) == 1
+    assert guard.reads == 1
+    patch = _sec_pilot_table_patch(
+        {"program": 'root = Col([secPilotEvidence1],3)\nsecPilotEvidence1 = Text("Existing")'},
+        guard.observations,
+    )
+    parts = statements(patch["program"])
+    assert "secPilotEvidence1" in parts["root"]
+    assert "secPilotEvidence2" in parts["root"]
+    assert 'Link("공시 발췌문",' in parts["secPilotEvidence2"]
+    assert "The site uses liquid cooling." in parts["secPilotEvidence2"]
+    assert "secPilotEvidence1" in statements(_sec_pilot_table_patch({"program": ""}, guard.observations)["program"])["root"]

@@ -353,6 +353,13 @@ def build_canvas_sec_tools(
     ], _EVIDENCE_TOOLS
 
 
+
+def is_sec_pilot_turn(question: str) -> bool:
+    return os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1" or bool(
+        re.search(r"SEC\s+(?:어휘 그래프 파일럿|lexical graph pilot)", question, re.I)
+    )
+
+
 def build_canvas_sec_pilot_tool(generation, mode):
     """Expose only the configured isolated generation and variant to a pilot turn."""
     from typing import Literal

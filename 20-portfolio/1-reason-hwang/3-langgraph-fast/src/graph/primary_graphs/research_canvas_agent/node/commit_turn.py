@@ -11,6 +11,7 @@ from ..draft_document import commit_draft_turn
 from ..schemas import CanvasBlockLimitError, Request
 from ..state import ResearchCanvasState
 from ..tools.editing.layout_operations import requested_canvas_operation
+from ..tools.research.sec_research import is_sec_pilot_turn
 from ..tools.research.verified_observations import verified_observation_request
 from .openui.panels.sec_fiscal_views import (
     requested_quarterly_net_income,
@@ -75,9 +76,9 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
         try:
             selected_ids = request.selectedIds or []
             staged = document
-            connected = (
-                canvas_agent is not None and document is not None
-                and request.contextMode != "answer" and not request.quote
+            pilot = is_sec_pilot_turn(request.question)
+            connected = canvas_agent is not None and document is not None and (pilot or (
+                request.contextMode != "answer" and not request.quote
                 and not (
                     not request.program and (
                         (not request.history and (
@@ -92,7 +93,7 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
                         or verified_observation_request(request.question)
                     )
                 )
-            )
+            ))
             layout = (
                 requested_canvas_operation(request.question, selected_ids, document["blocks"])
                 if not connected and document is not None and request.contextMode != "answer" and not request.quote
