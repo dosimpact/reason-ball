@@ -27,3 +27,12 @@ and evidence panels instead of the generic overview_ticker introduction template
 
 For a focused metric, table or chart request, plan only that output and its period, unit and
 source context. Apply the same rule when filing evidence supports a valuation.
+
+
+For a simultaneous SEC filing comparison, use one type observation with plot table,
+dataset rows, and observation_ids for the supplied SEC graph evidence from each issuer.
+Select ticker (or cik if absent) as category. For facts, select label, normalizedValue,
+period, unit and sourceUrl as value_fields when present. For narrative evidence, select
+verified supportingText or original text and reportDate and sourceUrl when present.
+Fact values remain exact strings and missing values remain blank. Do not replace the graph
+evidence with a fresh sec panel or an entity-switching view.

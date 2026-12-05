@@ -1,6 +1,8 @@
 import json
+import re
 
 from neo4j.exceptions import Neo4jError
+from openai import APIError
 
 from domains.sec_modeling.embedding import embed
 
@@ -14,8 +16,14 @@ def search(request, store):
             generations.append(second["id"])
     if not generations:
         return {"items": [], "total": 0}
-    vector = embed([request.query])[0]
-    rows = scoped_candidates(request, store, generations, vector)
+    try:
+        vector = embed([request.query])[0]
+    except (APIError, ValueError):
+        mode = "keyword"
+        rows = keyword_candidates(request, store, generations)
+    else:
+        mode = "vector"
+        rows = scoped_candidates(request, store, generations, vector)
     ranked = {"chunk": [], "statement": []}
     for row in rows:
         node = row["node"]
@@ -44,7 +52,7 @@ def search(request, store):
                 "generationId": node["generationId"],
                 "itemId": item_id,
                 "itemCode": source.get("itemCode") or metadata.get("itemCode"),
-                "similarity": row["score"],
+                ("similarity" if mode == "vector" else "keywordScore"): row["score"],
             }
         )
     fused = []
@@ -58,7 +66,30 @@ def search(request, store):
     return {
         "items": list(unique.values())[: request.topK],
         "total": min(len(unique), request.topK),
+        "retrievalMode": mode,
     }
+
+
+def keyword_candidates(request, store, generations):
+    """Rank literal terms in the same published chunks and statements as vector retrieval."""
+    stop_words = {"and", "are", "for", "from", "how", "into", "its", "of", "or", "the", "their", "to", "with"}
+    terms = list(dict.fromkeys(
+        word for word in re.findall(r"[^\W_]+", request.query.casefold())
+        if 2 <= len(word) <= 80 and word not in stop_words
+    ))[:24]
+    if not terms:
+        return []
+    return store.query(
+        """MATCH (n:SecVector)
+        WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.kind IN ['chunk', 'statement']
+        WITH n, toLower(n.text) AS body
+        WITH n, size([term IN $terms WHERE body CONTAINS term]) AS matches
+        WHERE matches > 0
+        RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata} AS node,
+               toFloat(matches) / size($terms) AS score
+        ORDER BY score DESC, size(n.text), n.id""",
+        gens=generations, filings=request.filingIds, terms=terms,
+    )
 
 
 def canonical_unit(value):

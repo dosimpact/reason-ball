@@ -66,6 +66,14 @@ _TOOL_ACTIVITY = {
     "read_company_filings": "기업 공시 조회",
     "collect_missing_sec_filings": "누락된 SEC 공시 수집",
     "read_filing_report": "기업 공시 원문 확인",
+    "search_sec_companies": "SEC 발행사 검색",
+    "list_sec_filings": "저장된 SEC 공시 목록 조회",
+    "get_sec_filing_content": "저장된 SEC 공시 원문 조회",
+    "search_sec_evidence": "SEC 공시 그래프 검색",
+    "query_sec_xbrl_facts": "공시 그래프 XBRL 수치 조회",
+    "get_sec_evidence": "SEC 공시 그래프 근거 확인",
+    "get_sec_modeling_status": "SEC 공시 그래프 게시 상태 확인",
+    "get_sec_modeling_results": "SEC 공시 모델별 게시 결과 조회",
     "read_market_closes": "시장 종가 조회",
     "edit_canvas": "캔버스 편집",
 }
@@ -494,6 +502,7 @@ async def research_brief(
         volume_profile_tool,
     )
     from ..tools.research.research_sources import source_tools
+    from ..tools.research.sec_research import build_canvas_sec_tools
 
     @tool
     def list_fred_series() -> dict:
@@ -693,12 +702,13 @@ async def research_brief(
         read_market_closes,
         *specialist_tools,
     ]
+    sec_tools, sec_evidence_names = build_canvas_sec_tools() if filing_research else ([], set())
     if filing_research:
         research_tools.append(read_filing_report)
-    evidence_names = {item.name for item in research_tools}
+    evidence_names = {item.name for item in research_tools} | sec_evidence_names
     connected = canvas is not None
-    recorded_names = evidence_names if connected else {item.name for item in specialist_tools}
-    tools = [list_fred_series, *research_tools, collect_missing_sec_filings]
+    recorded_names = evidence_names if connected else {item.name for item in specialist_tools} | sec_evidence_names
+    tools = [list_fred_series, *research_tools, *sec_tools, collect_missing_sec_filings]
     if connected and stage_canvas_edit is not None:
         stage = stage_canvas_edit
         edit_lock = asyncio.Lock()

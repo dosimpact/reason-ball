@@ -725,6 +725,29 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
     }
 
 
+def _sec_graph_render_context(observations: dict) -> dict:
+    """Carry the selected filing evidence into the separate model call that writes the panel."""
+    by_observation = {}
+    keys = ("filingId", "ticker", "reportDate", "formType", "sourceUrl", "itemCode",
+            "conceptQName", "normalizedValue", "unit", "instantDate", "startDate", "endDate",
+            "dimensions", "isNil", "conflict", "selectionReason")
+    for key, observation in observations.items():
+        payload = observation["payload"]
+        if payload.get("evidenceKind") != "sec_filing_graph":
+            continue
+        rows = []
+        for row in payload.get("rows", []):
+            sample = {field: row[field] for field in keys if row.get(field) is not None}
+            for field in ("text", "excerpt", "quote"):
+                if isinstance(row.get(field), str):
+                    sample[field] = row[field][:1500]
+            if chunks := row.get("supportingChunks"):
+                sample["supportingExcerpts"] = [chunk["text"][:1200] for chunk in chunks if chunk.get("text")]
+            rows.append(sample)
+        by_observation[key] = {"tool": observation["tool"], "rows": rows, "sources": payload.get("sources", [])}
+    return {"secFilingEvidence": by_observation} if by_observation else {}
+
+
 def build_turn_execution(
     *,
     model=None,
@@ -1181,9 +1204,14 @@ def build_turn_execution(
         normalized["newCanvas"] = new_canvas
         user_question = original_question or request.question
         prompt_selection = select_prompt_profiles(user_question)
+        has_sec_graph_observations = any(
+            item["payload"].get("evidenceKind") == "sec_filing_graph"
+            for item in (observed or {}).values()
+        )
 
         if (
             prepared_edit == "create"
+            and not has_sec_graph_observations
             and new_canvas
             and (prompt_selection.primary, prompt_selection.scope) == ("filings", "broad")
             and (payload := select_filing_evidence(user_question, observed or {}))
@@ -1232,6 +1260,7 @@ def build_turn_execution(
                 }
             plan = await _plan_turn(
                 active_model, normalized, observations, panel_destination="inline" if prepared_edit == "inline" else "canvas",
+                selection=prompt_selection if has_sec_graph_observations else None,
             )
             if prepared_edit == "create" and len(plan.panels) == 1:
                 panel = plan.panels[0]
@@ -1351,6 +1380,7 @@ def build_turn_execution(
         )
 
         panel_notes: list[str] = []
+        graph_context = _sec_graph_render_context(observations)
 
         async def prepare_views():
             # Independent editorial panels can be composed concurrently. Apply their
@@ -1371,7 +1401,8 @@ def build_turn_execution(
                         status(f"{panel.title} 구성 중")
                         task = group.create_task(_visual_program(
                             name, panel, request.question, None, "", [],
-                            {"researchBrief": brief, **({"references": reference_context} if reference_context else {})},
+                            {"researchBrief": brief, **graph_context,
+                             **({"references": reference_context} if reference_context else {})},
                             model=active_model, check=check,
                         ))
                         pending.append((name, panel, task))
@@ -1531,8 +1562,18 @@ def build_turn_execution(
                             "title": panel.title,
                             "observationSample": _synthesis_observation(observed, panel.dataset),
                         })
+                    selected_graph_rows = _sec_graph_render_context({
+                        key: observations[key] for key in (panel.observation_ids or [panel.observation_id])
+                        if key in observations
+                    }) if panel.plot == "table" and graph_context else {}
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
+                    if selected_graph_rows:
+                        lines.extend(await _visual_program(
+                            name, panel, request.question, None, "", [], selected_graph_rows,
+                            model=active_model, check=check,
+                        ))
+                        content = f"{name}_content"
+                    elif observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
                         lines.extend(index_change_panel(name, payload, panel.dataset))
                         content = f"{name}_index_changes"
                     elif observed.get("tool") == "compare_monthly_series" and payload.get(panel.dataset):
@@ -1607,6 +1648,7 @@ def build_turn_execution(
                             "brief": panel.visualization,
                             "research": brief,
                             "references": reference_context,
+                            **graph_context,
                         })),
                     ])
                     prose = response.text.strip()[:2400]
@@ -1638,7 +1680,7 @@ def build_turn_execution(
                                 list(reachable_statements(parts, reused).values()) if reused
                                 else lines or ([parts[data_name]] if data_name in parts else []),
                                 (_bounded_evidence(snapshot) if "error" not in snapshot else snapshot)
-                                if query or not brief else {"researchBrief": brief},
+                                if query else {"researchBrief": brief, **graph_context},
                                 model=active_model,
                                 check=check,
                             )

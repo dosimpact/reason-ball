@@ -16,6 +16,15 @@ export const researchCanvasStarterGroups: ResearchCanvasStarterGroup[] = [
     ],
   },
   {
+    id: "sec-graph",
+    label: "SEC 그래프로 보는 기업 관계",
+    questions: [
+      "AAPL과 NVDA의 10-K 그래프에서 공급업체 의존 위험을 찾아줘. 회사별 근거 문장과 공시 링크를 담은 비교표를 캔버스에 만들어줘.",
+      "NVDA의 10-K 그래프에서 이름이 명시된 고객사나 공급사를 찾아줘. 어떤 관계인지 원문으로 확인하고 익명으로만 언급된 회사는 따로 표시해줘.",
+      "AAPL의 주요 공급업체 수와 NVDA의 초과 재고 구매 의무 금액은 각각 얼마야? 두 회사의 10-K 그래프에서 XBRL 수치를 찾아 지표의 뜻·값·단위·기준일·공시 링크를 캔버스에 표로 정리해줘.",
+    ],
+  },
+  {
     id: "price-and-volume",
     label: "주가·기술지표·거래량",
     questions: [

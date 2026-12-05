@@ -102,6 +102,32 @@ def test_evidence_requires_published_generation():
     assert evidence("draft", Store()) is None
 
 
+def test_missing_embedding_uses_keywords_in_current_requested_filings(monkeypatch):
+    def unavailable(_):
+        raise ValueError("No embedding credentials configured")
+
+    monkeypatch.setattr("domains.sec_modeling.search.embed", unavailable)
+
+    class Store:
+        def active(self, filing, stage):
+            return {"id": "g1"} if stage == 1 else {"id": "g2", "inputGenerationId": "g1"}
+
+        def query(self, cypher, **params):
+            assert params == {"gens": ["g2"], "filings": ["requested"], "terms": ["supplier", "risk"]}
+            assert "n.generationId IN $gens AND n.filingId IN $filings" in cypher
+            base = {"id": "chunk", "generationId": "g2", "kind": "chunk", "text": "Supplier risk",
+                    "metadata": '{"itemCode":"1A"}'}
+            return [{"node": {**base, "filingId": filing}, "score": 1.0}
+                    for filing in ("requested", "unrelated")]
+
+    request = SearchRequest(query="supplier and risk", filingIds=["requested"], itemCodes=["1A"])
+    result = search(request, Store())
+    assert result["retrievalMode"] == "keyword"
+    assert [(hit["filingId"], hit["keywordScore"]) for hit in result["items"]] == [("requested", 1.0)]
+    assert search(request.model_copy(update={"itemCodes": ["7"]}), Store())["items"] == []
+    assert search(request.model_copy(update={"query": "and the"}), Store())["items"] == []
+
+
 def test_scoped_retrieval_uses_only_selected_compatible_generations(monkeypatch):
     monkeypatch.setattr("domains.sec_modeling.search.embed", lambda text: [[1.0]])
 

@@ -158,6 +158,14 @@ def _view_errors(plan, observations):
             if panel.plot not in ("line", "bar", "table") or not comparison_available(observations, panel):
                 issues.append(f"{panel.title}: comparison needs two compatible observations and exact field names.")
         elif panel.type in ("observation", "volume_profile"):
+            if panel.type == "observation" and panel.plot == "table" and panel.observation_ids:
+                selected = [observations.get(key, {}).get("payload", {}) for key in panel.observation_ids]
+                if any(item.get("evidenceKind") == "sec_filing_graph" for item in selected):
+                    if panel.dataset != "rows" or any(
+                        item.get("evidenceKind") != "sec_filing_graph" or not item.get("rows") for item in selected
+                    ):
+                        issues.append(f"{panel.title}: choose SEC graph observations with verified rows.")
+                    continue
             item = observations.get(panel.observation_id)
             if not item and panel.type == "volume_profile" and panel.ticker:
                 continue

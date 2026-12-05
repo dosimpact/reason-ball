@@ -270,6 +270,12 @@ Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 F
 
 ## SEC-AGENT-001: 모델링 테스트 Deep Agent POC
 
+검색은 대상 공시에서 현재 모델링 1과 연결된 모델링 2 세대의 Chunk·Statement를 사용한다. 질의 임베딩을 얻으면 벡터 유사도로 검색한다. 임베딩 서비스 장애·크레딧 소진·자격 증명 부재 때는 같은 범위의 본문에서 검색어를 대소문자 구분 없이 찾아 일치한 용어의 비율로 정렬한다. 이때 응답에 `retrievalMode=keyword`와 `keywordScore`를 담는다. 키워드 검색에는 공시에 쓰인 언어의 구체적인 단어가 적합하다.
+
+임베딩 크레딧이 소진된 환경에서 NVIDIA 10-K의 거래 상대방을 키워드로 찾아 실제 캔버스 답변의 근거를 확인했다. 이 실서비스 검증에서 사용한 검색 방식은 키워드였다. 회귀 사례는 [키워드 검색 Bruno 테스트](../../../3-langgraph-fast/bruno-api-tests/42-sec-keyword-fallback/)에서 확인할 수 있다.
+
+리서치 캔버스에서는 `search_sec_evidence`, `get_sec_evidence`, `query_sec_xbrl_facts`로 선택한 공시의 게시 근거를 조사한다. 회사별로 공시 ID와 출처를 유지해 복수 기업을 비교한다. [캔버스 동작과 시작 질문](../research-canvas/INDEX.md)
+
 Host `/langgraph-dev-chat`에서 **SEC 모델링 테스트** (`sec_modeling_agent`)를 선택한다. 기술적 분석 에이전트와
 같은 `deepagents.create_deep_agent`, 공유 `chat_model()`, native `messages` 상태를 사용한다.
 `prepare → inspect_modeling → END`로 실행하며 이전 presentation을 초기화하고 Markdown으로 답한다.

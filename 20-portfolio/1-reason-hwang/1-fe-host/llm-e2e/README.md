@@ -1,6 +1,6 @@
 # 리서치 캔버스 LLM 회귀
 
-실제 모델과 데이터 경로로 시작 질문 8개 그룹을 검증한다. Playwright는 새 Chromium 컨텍스트의 빈 캔버스에서 [테스트 자산](test-assets/cases.md)의 사용자 입력을 전송한다. 입력과 문항 ID를 [시작 질문 목록](../src/_pages/research-canvas/model/starter-groups.ts)과 대조한다.
+실제 모델과 데이터 경로로 시작 질문 그룹을 검증한다. Playwright는 새 Chromium 컨텍스트의 빈 캔버스에서 [테스트 자산](test-assets/cases.md)의 사용자 입력을 전송한다. 입력과 문항 ID를 [시작 질문 목록](../src/_pages/research-canvas/model/starter-groups.ts)과 대조한다.
 
 ## 디렉터리
 
