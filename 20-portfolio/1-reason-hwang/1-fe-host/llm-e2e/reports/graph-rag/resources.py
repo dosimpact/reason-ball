@@ -203,6 +203,7 @@ def render_resources():
         if row["status"] in ("published", "failed"):
             totals[key].append(row)
     details = []
+    storage = []
     stats = defaultdict(list)
     for (stage,ticker), rows in sorted(totals.items()):
         oauth = embedding = seconds = 0
@@ -223,6 +224,11 @@ def render_resources():
         published = any(r["status"] == "published" for r in rows)
         metrics = [seconds,oauth,embedding,rss/1048576,db_bytes/1048576]
         stats[stage].append((published, metrics))
+        db_memory = max((r.get("neo4jSampledPeakBytes") or 0) for r in rows)
+        tx = sum((r.get("neo4jDiskDeltaBytes") or {}).get("transactions", 0) for r in rows)
+        cache = sum((r.get("workerCacheDeltaBytes") or 0) for r in rows)
+        storage.append([stage,ticker,f"{rss/1048576:.1f}",f"{db_memory/1048576:.1f}",
+                        f"{db_bytes/1048576:.2f}",f"{tx/1048576:.2f}",f"{cache/1048576:.2f}"])
         details.append([stage,ticker,len(rows),"게시" if published else "실패",f"{seconds:.1f}",
                         f"{oauth:.5f}",f"{embedding:.6f}",f"{metrics[3]:.1f}",f"{metrics[4]:.1f}"])
     phases = []
@@ -233,6 +239,8 @@ def render_resources():
     units=["실행 시간(초)","OAuth 공개가 환산(USD)","직접 임베딩(USD)","워커 RSS(MiB)","DB 증가(MiB)"]
     output.append(table("관측 공시당 최소 / 최대 / 평균", ["단계","관측 공시 중 게시"]+units, phases))
     output.append(table("공시별 시도 합계",["단계","기업","시도","게시 상태"]+units,details))
+    output.append(table("공시별 메모리와 디스크(MiB) · 완료·실패 시도 포함",
+                        ["단계","기업","워커 최대 RSS","Neo4j 관측 최대 메모리","DB 파일 증감","트랜잭션 로그 증감","워커 캐시 증감"],storage))
     output.append('<p>OAuth는 구독 경로의 입력·출력 토큰을 캐시 할인 없이 환산한 비교 금액이다. 별도 생성 API 사용액은 0이다. 직접 임베딩은 응답 사용량과 미확정 예약분에 백만 토큰당 $0.02를 적용한다. DB 파일 증가량에는 Neo4j의 선할당이 영향을 준다. <a href="https://developers.openai.com/api/docs/pricing/">공개 API 단가</a></p>')
     output.extend([render_published_profile(data), render_substages(data), render_bottlenecks(data), render_indexes(), render_followups()])
     return "\n".join(output)
