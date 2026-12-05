@@ -7,6 +7,7 @@ import os
 from fastapi import FastAPI
 
 from domains.sec_modeling import lexical_pilot
+from server.research_canvas.router import router as canvas_router
 from server.routers import sec_modeling
 
 SOURCE_A = "https://www.sec.gov/Archives/edgar/data/1/a.htm"
@@ -53,5 +54,7 @@ def fixture_store():
 sec_modeling.store = fixture_store
 lexical_pilot.resolve_live_query_vector = lambda query, precomputed=None: ([1.0, 0.0], {"cacheHit": False})
 os.environ["SEC_MODELING_KEY"] = "fixture-only"
+os.environ.pop("SEC_LEXICAL_PILOT_GENERATION", None)
 app = FastAPI()
 app.include_router(sec_modeling.router)
+app.include_router(canvas_router, prefix="/research-canvas/data")

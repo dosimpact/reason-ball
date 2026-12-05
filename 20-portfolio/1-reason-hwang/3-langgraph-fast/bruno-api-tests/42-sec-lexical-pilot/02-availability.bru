@@ -1,0 +1,23 @@
+meta {
+  name: Unconfigured SEC pilot is hidden
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/research-canvas/data/sec-pilot-availability
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.available: eq false
+}
+
+tests {
+  test("returns only reader readiness without exposing configuration", () => {
+    expect(res.getBody()).to.deep.equal({ available: false });
+    expect(res.getHeader("cache-control")).to.equal("no-store");
+  });
+}

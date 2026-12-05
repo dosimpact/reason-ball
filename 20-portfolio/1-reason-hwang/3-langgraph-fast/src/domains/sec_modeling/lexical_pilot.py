@@ -384,7 +384,7 @@ def _publish_generation(store, prefix, manifest, records):
     )
 
 
-def clone_generation(store, generation, original):
+def clone_generation(store, generation, original, *, indexed=False):
     """Version rule evidence and retrieval while preserving vectors and C evidence."""
     if not all(re.fullmatch(GENERATION, value) for value in (generation, original)):
         raise ValueError("Use valid generation identifiers")
@@ -419,6 +419,12 @@ def clone_generation(store, generation, original):
         clonedFrom=original, rulePolicy="sec-pilot-direction/2", rankingPolicy="evidence-context/2",
     )
     _publish_generation(store, prefix, manifest, new)
+    if indexed:
+        from domains.sec_modeling.pilot_indexes import INDEX_POLICY, create_indexes
+
+        manifest["indexes"] = create_indexes(store, prefix)
+        manifest["candidatePolicy"] = INDEX_POLICY
+        store.query("MATCH (m:SecRecord {id:$id}) SET m.data=$data", id=prefix, data=json.dumps(manifest))
     return manifest
 
 
@@ -548,6 +554,13 @@ def search(store, request, *, query_vector=None):
         -[:PILOT_VECTOR]->(v)
         WHERE c.filingDate <= $asOf AND (size($forms)=0 OR c.form IN $forms)"""
     params = dict(generation=prefix, asOf=request.asOf.isoformat(), forms=request.forms, limit=TOP * (2 if contextual else 1))
+    indexed_rows, index_trace = {}, {}
+    if manifests[0].get("candidatePolicy") == "generation-ann/1":
+        from domains.sec_modeling.pilot_indexes import indexed_candidates
+
+        indexed_rows, index_trace = indexed_candidates(
+            store, prefix, request, terms, vector, params["limit"],
+        )
     ranks = defaultdict(dict)
     candidates = {}
     pathways = defaultdict(list)
@@ -555,7 +568,7 @@ def search(store, request, *, query_vector=None):
         ("keyword", "size([term IN $terms WHERE toLower(v.text) CONTAINS term])"),
         ("vector", "vector.similarity.cosine(v.embedding,$vector)"),
     ):
-        rows = store.query(
+        rows = indexed_rows[name] if indexed_rows else store.query(
             common + f" WITH c,v,{score} AS score WHERE score > 0"
             " RETURN c.data AS data,v.text AS text,score ORDER BY score DESC,c.id LIMIT $limit",
             **params, terms=terms, vector=vector,
@@ -626,6 +639,7 @@ def search(store, request, *, query_vector=None):
             "counts": dict(Counter(name for row in ranks.values() for name in row)),
             "seeds": seeds, "rankedEvidenceIds": [item["vectorId"] for item in items],
             "queryEmbedding": query_embedding,
+            **({"indexes": index_trace} if index_trace else {}),
         },
     }
 
@@ -656,7 +670,10 @@ def main():
     mode.add_argument("--structured-extraction", action="store_true")
     mode.add_argument("--augment-structured", action="store_true")
     mode.add_argument("--clone-from", help="Clone an existing snapshot without provider calls")
+    parser.add_argument("--indexed", action="store_true", help="Create generation-local keyword and vector indexes for the new clone")
     args = parser.parse_args()
+    if args.indexed and not args.clone_from:
+        parser.error("--indexed requires --clone-from")
     registry = {}
     if args.registry:
         with open(args.registry, encoding="utf-8") as source:
@@ -669,7 +686,7 @@ def main():
     store = GraphStore()
     try:
         if args.clone_from:
-            result = clone_generation(store, args.generation_id, args.clone_from)
+            result = clone_generation(store, args.generation_id, args.clone_from, indexed=args.indexed)
         elif args.augment_structured:
             result = augment_structured(store, args.generation_id, args.cache_dir, workers=args.workers)
         else:
