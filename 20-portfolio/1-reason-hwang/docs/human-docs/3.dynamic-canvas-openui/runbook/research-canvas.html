@@ -967,6 +967,7 @@
     <a href="#llm-regression">LLM 회귀 리포트</a>
     <a href="#edit-reliability">증분 편집 한계</a>
     <a href="#canvas-drag-performance">드래그 성능 리포트</a>
+    <a href="#sec-modeling-guide">SEC 모델링 1·2·3 안내</a>
     <a href="#sec-modeling-benchmark">SEC 모델링 리소스</a>
     <a href="#sec-lexical-rag">SEC Graph RAG 실험·LLM 회귀</a>
     <a href="#sec-gemma-graph">로컬 Gemma 검색 검증</a>
@@ -988,6 +989,31 @@
       </ol>
     </nav>
     <main id="content" tabindex="-1">
+      <section class="runbook-panel" id="sec-modeling-guide" aria-labelledby="sec-modeling-guide-title">
+        <h2 id="sec-modeling-guide-title" tabindex="-1">SEC 모델링 1·2·3 안내</h2>
+        <p>공시 한 건에서 어떤 사업을 설명하는지, 어느 문장이 주장의 근거인지, 특정 기간의 수치가 얼마인지를 찾는 일은 서로 다른 입력을 요구한다. 리서치 캔버스는 이 세 종류의 질문을 위해 문서 구조, 본문 지식, 태그가 붙은 재무 사실을 각각 저장한다.</p>
+        <div class="table"><table><caption>현재 지원 양식과 입력 의존성</caption><thead><tr><th scope="col">모델링</th><th scope="col">입력 → 산출물</th><th scope="col">지원 양식</th><th scope="col">답할 수 있는 질문 예시</th></tr></thead><tbody>
+        <tr><th scope="row">1 · 문서 구조</th><td>공시 원문 → 순서가 있는 Item</td><td>10-K, 10-K/A</td><td>이 공시의 위험요인 항목은 어디인가?</td></tr>
+        <tr><th scope="row">2 · 본문 지식</th><td>게시된 모델링 1의 Item → 진술·관계·근거·벡터</td><td>10-K, 10-K/A</td><td>회사가 공급 의존성을 어떻게 설명했고 어느 문장이 뒷받침하는가?</td></tr>
+        <tr><th scope="row">3 · XBRL 사실</th><td>공시 원문과 taxonomy → 선별한 값·기간·단위·원문 위치</td><td>10-K, 10-Q</td><td>선별된 지표의 이번 분기 값과 단위는 무엇인가?</td></tr>
+        </tbody></table></div>
+        <p>실행 순서는 <strong>원문 → 1 → 2</strong>와 <strong>원문 → 3</strong>의 두 갈래다. 3은 1·2의 완료를 기다리지 않고 실행할 수 있다. 수집 대상 양식에는 8-K와 정정 공시도 포함되지만 각 모델링의 실행 가능 범위는 위 표를 따른다.</p>
+        <h3>모델링 1 · 공시를 찾아 읽을 수 있는 문서로 정리</h3>
+        <p><strong>배경과 목적</strong> 공시 HTML에는 목차와 본문에 같은 제목이 반복되고, 표와 페이지 표기가 섞여 있다. 기업·공시·항목을 고정 식별자로 연결해 원하는 항목을 열거나 후속 처리에 넘길 수 있도록 한다.</p>
+        <ol><li>기업 CIK와 공시 접수번호로 대상을 식별하고 원문 해시를 기록한다.</li><li>목차 링크, 본문 제목, 앵커와 문서 순서를 대조해 Item 경계를 찾는다.</li><li>항목별 제목·순서·본문 HTML·텍스트를 저장한다. 표의 헤더와 단위는 보존하고 실행 가능한 HTML은 제거한다.</li></ol>
+        <p><strong>엔티티</strong> <code>Company</code>는 제출 기업, <code>Filing</code>은 공시 한 건, <code>Item</code>은 그 안의 항목이다. <code>Company —FILED→ Filing —HAS_ITEM→ Item</code>을 따라가면 특정 기업의 특정 공시 항목을 읽을 수 있다.</p>
+        <h3>모델링 2 · 질문과 관련 있는 진술을 원문까지 연결</h3>
+        <p><strong>배경과 목적</strong> 한 Item 안에도 여러 제품, 공급사, 실적과 위험이 함께 나온다. 관련 진술을 찾고 그 진술이 어느 원문에서 나왔는지 검증할 수 있도록 본문 지식 그래프와 검색 색인을 만든다.</p>
+        <ol><li>모델링 1의 Item별로 본문을 최대 800토큰의 Chunk로 분할한다. 문장과 표의 행 경계를 고려하고 긴 본문에서는 최대 80토큰의 문장을 겹친다. 의미 유사도 계산은 이 분할 다음에 수행한다.</li><li>추출 모델이 각 조각에서 독립적으로 이해할 수 있는 진술을 뽑고, 개체와 본문에 명시된 관계·속성을 추출한다. 날짜·수치·부정·가능성 표현의 보존 여부를 확인한다.</li><li>진술에 정해진 8개 주제 중 하나를 배정한다. 한 조각에서 선택하는 주제는 최대 2개다.</li><li>Chunk와 Statement를 로컬 Ollama의 EmbeddingGemma 2 270M으로 768차원 벡터화한다. 근거 연결과 벡터 완전성을 검증해 게시한다.</li></ol>
+        <div class="table"><table><caption>본문 지식 그래프의 여섯 엔티티</caption><thead><tr><th>엔티티</th><th>무엇을 표현하는가</th></tr></thead><tbody>
+        <tr><th scope="row">Source</th><td>처리한 Item에 연결되는 출처</td></tr><tr><th scope="row">Chunk</th><td>검색하고 인용할 수 있는 원문 조각</td></tr><tr><th scope="row">Statement</th><td>원문 조각이 뒷받침하는 독립적인 진술</td></tr><tr><th scope="row">Topic</th><td>진술의 검색 주제. 예를 들어 공급망·운영 또는 재무 성과</td></tr><tr><th scope="row">Fact</th><td>진술에 포함된 명시적 관계 또는 속성. 예를 들어 특정 메모리를 어느 회사에서 조달한다는 관계</td></tr><tr><th scope="row">Entity</th><td>관계의 주체·대상이 되는 기업, 사업부, 제품, 지역 또는 구체적 자원</td></tr></tbody></table></div>
+        <p><strong>검색에서의 의미</strong> 모델링 1만 게시한 공시는 현재 운영 근거 검색 API에서 결과가 0건이다. 앞선 실험 A는 Item을 다시 분할·임베딩하고 키워드·벡터 순위를 결합한 별도 검색 경로였다. B에서는 여기에 공유 엔티티를 통한 다른 공시 후보 탐색을 추가했다. <a href="#sec-gemma-graph">A/B 검색 결과 보기</a></p>
+        <h3>모델링 3 · 기간과 단위가 있는 공시 수치를 선별</h3>
+        <p><strong>배경과 목적</strong> 표에서 같은 숫자를 찾아도 기간·단위·보고 차원이 다르면 뜻이 달라진다. 원문에 이미 표시된 XBRL 태그를 읽어 선별된 값을 해당 개념과 원문 위치에 연결한다.</p>
+        <ol><li>Arelle로 원문과 taxonomy를 해석해 태그의 값, 단위, 기간, 차원을 읽는다.</li><li>현재 정책이 제외하는 US-GAAP namespace 개념을 걸러내고, 남은 후보를 원문 태그·표·주변 설명에 연결한다. 따라서 전체 재무제표 수치를 담는 모델은 아니다.</li><li>후보의 중요도와 분류를 평가한다. 값과 단위는 파서가 읽은 것을 유지하고, 선택 정책과 근거 위치를 함께 검증해 게시한다.</li></ol>
+        <p><strong>엔티티</strong> 모델링 1과 같은 <code>Company</code>·<code>Filing</code> 식별 체계를 사용한다. <code>XbrlFact</code>는 특정 시점이나 기간의 실제 보고값이며, <code>Concept</code>는 그 값이 뜻하는 taxonomy 개념이다. <code>Filing —HAS_XBRL_FACT→ XbrlFact —OF_CONCEPT→ Concept</code>으로 연결한다. 단위·기간·차원은 XbrlFact의 속성으로 보존한다.</p>
+        <p>모델링 2의 <code>Fact</code>는 본문에서 추출한 관계·속성이고, 모델링 3의 <code>XbrlFact</code>는 원문에 태그로 표시된 보고값이다. <a href="#sec-modeling-benchmark">공시 5건의 모델링별 시간과 비용 보기</a></p>
+      </section>
       <section class="runbook-panel" id="sec-gemma-graph" aria-labelledby="sec-gemma-graph-title">
         <h2 id="sec-gemma-graph-title" tabindex="-1">로컬 Gemma · SEC 그래프 검색 검증</h2>
         <p>2026-12-06 · 운영 근거 9,306개의 로컬 임베딩 전환을 완료했다. 기업 간 질문에서 기본 검색과 그래프 검색의 완전 정답은 각각 1/6으로, 최근 1년 전체 공시 모델링에 착수할 조건을 충족하지 못했다.</p>
@@ -8179,6 +8205,7 @@ bru run 31-research-canvas-drafts</code></pre>
 
       <section id="overview">
         <h2>질문별 빠른 답변</h2>
+        <p><a href="#sec-modeling-guide">SEC 모델링 1·2·3의 목적, 처리 과정과 엔티티 보기</a></p>
         <dl>
           <div>
             <dt>에이전트는 캔버스를 어떻게 바꾸나?</dt>
