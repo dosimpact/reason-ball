@@ -366,6 +366,128 @@ def test_current_topic_cache_normalizes_the_toolkit_response(tmp_path, monkeypat
     assert path.read_text() == raw
 
 
+def test_empty_preamble_chunk_skips_topic_fallback_and_keeps_evidence(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    import hashlib
+
+    from graphrag_toolkit.lexical_graph.indexing.constants import (
+        PROPOSITIONS_KEY,
+        TOPICS_KEY,
+    )
+    from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
+        TopicExtractor,
+    )
+    from graphrag_toolkit.lexical_graph.lexical_graph_index import (
+        ExtractionConfig,
+        IndexingConfig,
+        LexicalGraphIndex,
+    )
+    from graphrag_toolkit.lexical_graph.utils import LLMCache
+    from llama_index.core import PromptTemplate
+    from llama_index.core.llms import MockLLM
+    from llama_index.core.schema import TextNode
+    from llama_index.core.utils import globals_helper
+
+    from domains.sec_modeling import model2_topics
+    from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
+    from domains.sec_modeling.model2_policy import TOPICS_PROMPT, extraction_policy_hash
+
+    def unexpected_request(*_args, **_kwargs):
+        pytest.fail("The Toolkit fixture must not call a model")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(LLMCache, "predict", unexpected_request)
+    monkeypatch.setattr(globals_helper, "_stopwords", [])
+    llm = MockLLM()
+    template = "Policy: " + extraction_policy_hash() + "\n" + TOPICS_PROMPT
+    cache_dir = tmp_path / "cache" / "llm"
+    cache_dir.mkdir(parents=True)
+
+    def cache_raw(text, statement):
+        prompt = PromptTemplate(template).format(text=text)
+        key = hashlib.sha256(f"{llm.to_json()},{prompt}".encode()).hexdigest()
+        raw = "\n".join(("topic: Regulation and Legal", f"proposition: {statement}", statement))
+        (cache_dir / (key + ".txt")).write_text(raw)
+
+    preamble = (
+        "Check the appropriate box below if the Form 8-K filing is intended to "
+        "simultaneously satisfy the filing obligation of the registrant under any "
+        "of the following provisions (see General Instruction A.2. below):"
+    )
+    cache_raw(preamble, preamble)
+    cache_raw("Statement.", "Statement.")
+    index = LexicalGraphIndex(
+        graph_store="dummy://",
+        vector_store="dummy://",
+        extraction_dir=str(tmp_path),
+        indexing_config=IndexingConfig(
+            chunking=None,
+            extraction=ExtractionConfig(
+                extract_topics_prompt_template=template,
+                extraction_llm=LegacyValidatedPromptCache(llm=llm, enable_cache=True),
+            ),
+        ),
+    )
+    configured = next(
+        component for component in index.extraction_components
+        if isinstance(component, TopicExtractor)
+    )
+    node = TextNode(text=preamble, metadata={PROPOSITIONS_KEY: []})
+    substantive = TextNode(text="Document.", metadata={PROPOSITIONS_KEY: ["Statement."]})
+    fallback, original_nonempty = asyncio.run(configured.aextract([node, substantive]))
+    with pytest.raises(ValueError, match="unambiguously"):
+        validated_collection(fallback[TOPICS_KEY], [])
+
+    model2_topics.SecPropositionTopicExtractor.replace_configured(index.extraction_components)
+    extractor = next(
+        component for component in index.extraction_components
+        if isinstance(component, model2_topics.SecPropositionTopicExtractor)
+    )
+    template_calls = []
+    base_predict = LegacyValidatedPromptCache.predict
+
+    def record_predict(self, prompt, **kwargs):
+        template_calls.append(kwargs["text"])
+        return base_predict(self, prompt, **kwargs)
+
+    monkeypatch.setattr(LegacyValidatedPromptCache, "predict", record_predict)
+    empty, nonempty = asyncio.run(extractor.aextract([node, substantive]))
+    assert empty == {TOPICS_KEY: {"topics": []}}
+    assert nonempty == original_nonempty
+    assert template_calls == ["Statement."]
+
+    def unexpected_repair(_propositions):
+        pytest.fail("An explicit empty proposition list needs no model repair")
+
+    monkeypatch.setattr(model2_topics, "retry_topic_extraction", unexpected_repair)
+    # Even a previously obtained raw-body fallback cannot repopulate the list.
+    node.metadata.update(fallback)
+    model2_topics.DecisionsTopicReclassifier(evidence_dir=str(tmp_path))([node])
+    assert node.text == preamble
+    assert node.metadata[TOPICS_KEY] == {"topics": []}
+    assert node.metadata["secTopicDecisions"]["noPropositionsReason"] == (
+        "empty-proposition-extraction"
+    )
+    assert node.metadata["secTopicDecisions"]["propositions"] == []
+    assert node.metadata["secTopicDecisions"]["assignments"] == []
+    assert len(list(tmp_path.glob("*.json"))) == 1
+
+
+@pytest.mark.parametrize("malformed", [None, "not a list", [None], [" "]])
+def test_missing_or_malformed_propositions_cannot_be_accepted_as_empty(malformed):
+    from graphrag_toolkit.lexical_graph.indexing.constants import PROPOSITIONS_KEY
+    from llama_index.core.schema import TextNode
+
+    from domains.sec_modeling.model2_topics import DecisionsTopicReclassifier
+
+    metadata = {} if malformed is None else {PROPOSITIONS_KEY: malformed}
+    node = TextNode(text="Required source content.", metadata=metadata)
+    with pytest.raises(ValueError, match="explicit extracted proposition list"):
+        DecisionsTopicReclassifier()([node])
+
+
 def test_identical_source_text_same_item_has_unique_chunk_evidence(
     tmp_path, monkeypatch
 ):

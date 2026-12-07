@@ -13,6 +13,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+from graphrag_toolkit.lexical_graph.indexing.constants import (
+    PROPOSITIONS_KEY,
+    TOPICS_KEY,
+)
+from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
+    TopicExtractor,
+)
 from llama_index.core.schema import TransformComponent
 from pydantic import Field
 
@@ -469,6 +476,44 @@ def regroup_topics(collection, propositions, distributions, *, unresolved_fact_a
     return result
 
 
+def extracted_propositions(node):
+    propositions = node.metadata.get(PROPOSITIONS_KEY)
+    if not isinstance(propositions, list) or any(
+        not isinstance(value, str) or not value.strip() for value in propositions
+    ):
+        raise ValueError("Expected an explicit extracted proposition list")
+    return propositions
+
+
+class SecPropositionTopicExtractor(TopicExtractor):
+    """Do not fall back to raw chunk text after a successful empty extraction."""
+
+    @classmethod
+    def replace_configured(cls, components):
+        positions = [
+            position for position, component in enumerate(components)
+            if isinstance(component, TopicExtractor)
+        ]
+        if len(positions) != 1:
+            raise RuntimeError("Expected one SEC Toolkit topic extractor")
+        position = positions[0]
+        extractor = components[position]
+        components[position] = cls(
+            llm=extractor.llm,
+            prompt_template=extractor.prompt_template,
+            source_metadata_field=extractor.source_metadata_field,
+            num_workers=extractor.num_workers,
+            entity_classification_provider=extractor.entity_classification_provider,
+            topic_provider=extractor.topic_provider,
+            ontology_constraints=extractor.ontology_constraints,
+        )
+
+    async def _extract_for_node(self, node):
+        if not extracted_propositions(node):
+            return {TOPICS_KEY: {"topics": []}}
+        return await super()._extract_for_node(node)
+
+
 class DecisionsTopicReclassifier(TransformComponent):
     """Runs after Toolkit extractors and before its build pipeline."""
 
@@ -479,11 +524,6 @@ class DecisionsTopicReclassifier(TransformComponent):
     def __call__(self, nodes, **kwargs):
         from graphrag_toolkit.lexical_graph import TenantId
         from graphrag_toolkit.lexical_graph.indexing import IdGenerator
-        from graphrag_toolkit.lexical_graph.indexing.constants import (
-            PROPOSITIONS_KEY,
-            TOPICS_KEY,
-        )
-
         id_generator = IdGenerator(tenant_id=TenantId(self.tenant_id_value or None))
 
         def prepared():
@@ -494,12 +534,16 @@ class DecisionsTopicReclassifier(TransformComponent):
                     else node.node_id
                 )
                 unresolved_fact_alignment = False
-                if node.metadata.get("secNoPropositionsReason") == "standalone-note-heading":
+                propositions = extracted_propositions(node)
+                reason = node.metadata.get("secNoPropositionsReason")
+                if reason == "standalone-note-heading":
                     propositions = []
                     collection = {"topics": []}
                     node.metadata[PROPOSITIONS_KEY] = propositions
+                elif not propositions:
+                    reason = "empty-proposition-extraction"
+                    collection = {"topics": []}
                 else:
-                    propositions = node.metadata.get(PROPOSITIONS_KEY, [])
                     collection = node.metadata.get(TOPICS_KEY, {})
                     try:
                         collection = validated_collection(collection, propositions)
@@ -518,7 +562,10 @@ class DecisionsTopicReclassifier(TransformComponent):
                 if is_context_dependent_negative(node.text):
                     source["itemTitle"] = node.metadata.get("itemTitle")
                 context = {"chunk": node.text, "source": source}
-                yield node, final_chunk_id, propositions, collection, context, unresolved_fact_alignment
+                yield (
+                    node, final_chunk_id, propositions, collection, context,
+                    unresolved_fact_alignment, reason,
+                )
 
         if self.classification_workers == 1:
             scored = (
@@ -532,7 +579,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                 score_chunks(
                     (
                         (propositions, context)
-                        for _, _, propositions, _, context, _ in entries
+                        for _, _, propositions, _, context, _, _ in entries
                     ),
                     self.classification_workers,
                 ),
@@ -544,6 +591,7 @@ class DecisionsTopicReclassifier(TransformComponent):
             collection,
             _,
             unresolved_fact_alignment,
+            reason,
         ), distributions in scored:
             node.metadata[TOPICS_KEY] = regroup_topics(
                 collection, propositions, distributions,
@@ -576,8 +624,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                     "reason": "entity-fact alignment could not be validated",
                     "affectedStatements": len(propositions),
                 }} if unresolved_fact_alignment else {}),
-                **({"noPropositionsReason": "standalone-note-heading"}
-                   if node.metadata.get("secNoPropositionsReason") == "standalone-note-heading" else {}),
+                **({"noPropositionsReason": reason} if not propositions and reason else {}),
             }
             if self.evidence_dir:
                 directory = Path(self.evidence_dir)

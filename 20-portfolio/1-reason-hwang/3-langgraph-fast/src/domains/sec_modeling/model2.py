@@ -142,6 +142,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
     from domains.sec_modeling.model2_topics import (
         DecisionsTopicReclassifier,
+        SecPropositionTopicExtractor,
         topic_classification_workers,
     )
 
@@ -186,13 +187,6 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         extraction_dir=str(Path(".tmp/sec-modeling") / generation),
     )
     evidence_dir = Path(".tmp/sec-modeling") / generation / "topic-decisions"
-    index.extraction_components.append(
-        DecisionsTopicReclassifier(
-            evidence_dir=str(evidence_dir),
-            tenant_id_value=tenant.value,
-            classification_workers=classification_workers,
-        )
-    )
     counts = {}
     items = []
     for item in store.records(request.inputGenerationId, "Item"):
@@ -202,6 +196,14 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     expected_chunks = sum(len(chunks) for _, chunks in items)
     validation_started = None
     try:
+        SecPropositionTopicExtractor.replace_configured(index.extraction_components)
+        index.extraction_components.append(
+            DecisionsTopicReclassifier(
+                evidence_dir=str(evidence_dir),
+                tenant_id_value=tenant.value,
+                classification_workers=classification_workers,
+            )
+        )
         for item, chunks in items:
             if benchmark_client:
                 progress(benchmarkItem=item["itemCode"])
