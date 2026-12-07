@@ -90,6 +90,18 @@ def test_filing_period_accepts_english_day_first_inline_date():
         parse_filing_document(raw, replace(META, report_date="2025-12-30"))
 
 
+@pytest.mark.parametrize("source_date", [b"Sept. 30, 2026", b"Sept 30, 2026", b"30 Sept. 2026"])
+def test_filing_period_accepts_september_alias_without_relaxing_identity(source_date):
+    raw = document(
+        "<h2>Part I - Financial Information</h2><h3>Item 1. Financial Statements</h3>"
+        "<p>Reported activity.</p>", "10-Q",
+    ).replace(b"December 31, 2025", source_date)
+    metadata = replace(META, form_type="10-Q", report_date="2026-09-30")
+    parse_filing_document(raw, metadata)
+    with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+        parse_filing_document(raw, replace(metadata, report_date="2026-09-29"))
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [
