@@ -1,6 +1,7 @@
 """Regression checks for SEC Decisions regrouping and coverage invariants."""
 
 import copy
+from pathlib import Path
 
 import pytest
 
@@ -514,6 +515,34 @@ def test_navigation_footer_needs_an_exact_issuer_and_navigation_anchor():
     assert not navigation_only(["Lam Research Corporation 2026 10-K 78"], "LAM RESEARCH CORP")
 
 
+def test_model2_response_cache_reads_native_toolkit_key(tmp_path, monkeypatch):
+    import hashlib
+
+    from graphrag_toolkit.lexical_graph.utils.llm_cache import LLMCache
+    from llama_index.core import PromptTemplate
+    from llama_index.core.llms import MockLLM
+
+    from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
+
+    monkeypatch.chdir(tmp_path)
+    llm = MockLLM()
+    prompt = PromptTemplate("{text} {source_info}")
+    values = {"text": "Same chunk", "source_info": "Filed by X"}
+    # Source info is deliberately not excluded in this prompt. This lookup
+    # must keep the exact key that unpatched Toolkit wrote.
+    key = hashlib.sha256(f"{llm.to_json()},{prompt.format(**values)}".encode()).hexdigest()
+    path = Path("cache/llm") / f"{key}.txt"
+    path.parent.mkdir(parents=True)
+    path.write_text("known native response")
+
+    def unexpected_request(*args, **kwargs):
+        pytest.fail("cache hit attempted a provider request")
+
+    monkeypatch.setattr(LLMCache, "predict", unexpected_request)
+    cache = LegacyValidatedPromptCache(llm=llm, enable_cache=True)
+    assert cache.predict(prompt, **values) == "known native response"
+
+
 def test_context_dependent_negative_keeps_item_in_extraction_cache_identity(tmp_path, monkeypatch):
     from graphrag_toolkit.lexical_graph.utils.llm_cache import LLMCache
     from llama_index.core import PromptTemplate
@@ -526,14 +555,14 @@ def test_context_dependent_negative_keeps_item_in_extraction_cache_identity(tmp_
     )
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(LLMCache, "predict", lambda self, prompt, **args: args["exclude_cache_keys"])
+    monkeypatch.setattr(LLMCache, "predict", lambda self, prompt, **args: repr(args["exclude_cache_keys"]))
     cache = LegacyValidatedPromptCache(llm=MockLLM(), enable_cache=True)
     prompt = PromptTemplate(f"Policy: {extraction_policy_hash()}\n{PROPOSITIONS_PROMPT}")
 
     assert cache.predict(prompt, text="None. 42", source_info="Unresolved Staff Comments",
-                         exclude_cache_keys=["source_info"]) == []
+                         exclude_cache_keys=["source_info"]) == "[]"
     assert cache.predict(prompt, text="Revenue fell due to timing.", source_info="Business",
-                         exclude_cache_keys=["source_info"]) == ["source_info"]
+                         exclude_cache_keys=["source_info"]) == "['source_info']"
 
 
 def test_verified_note_heading_requires_a_heading_marker_and_no_other_prose():

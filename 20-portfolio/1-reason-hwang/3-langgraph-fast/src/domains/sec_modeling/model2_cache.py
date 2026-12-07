@@ -12,6 +12,7 @@ from domains.sec_modeling.model2_policy import (
     TOPICS_PROMPT,
     extraction_policy_hash,
 )
+from domains.sec_modeling.response_cache import cached_response
 
 
 class LegacyValidatedPromptCache(LLMCache):
@@ -61,4 +62,19 @@ class LegacyValidatedPromptCache(LLMCache):
                 elif marker.replace(":", "") in raw.replace(":", ""):
                     continue
                 return raw
-        return super().predict(prompt, **prompt_args)
+        if not self.enable_cache:
+            return super().predict(prompt, **prompt_args)
+        args = prompt_args.copy()
+        for key in prompt_args.get("exclude_cache_keys", []):
+            del args[key]
+        # Same identity and path as the Toolkit native cache.
+        cache_key = f"{self.llm.to_json()},{prompt.format(**args)}"
+        path = Path("cache/llm") / (
+            hashlib.sha256(cache_key.encode()).hexdigest() + ".txt"
+        )
+        return cached_response(
+            path,
+            lambda: LLMCache.predict(
+                self.model_copy(update={"enable_cache": False}), prompt, **prompt_args
+            ),
+        )

@@ -7,7 +7,6 @@ import json
 import logging
 import math
 import os
-import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -41,6 +40,7 @@ from domains.sec_modeling.model2_policy import (
     runtime_policy_hash,
     topic_answer_policy_hash,
 )
+from domains.sec_modeling.response_cache import cached_response
 
 
 def topic_classification_workers():
@@ -309,12 +309,14 @@ def classify_propositions(propositions, context=None):
     if not propositions:
         return []
     context = context or {}
-    oauth = classification_provider() == OAUTH_PROVIDER
     cache_key = topic_cache_key(propositions, context)
     cache_path = Path(".tmp/sec-modeling/topic-decision-cache") / (cache_key + ".json")
-    if cache_path.is_file():
-        cached = json.loads(cache_path.read_text())
-        return validate_topic_answers(cached, len(propositions))
+    response = cached_response(cache_path, lambda: _fetch_topic_response(propositions, context))
+    return validate_topic_answers(json.loads(response), len(propositions))
+
+
+def _fetch_topic_response(propositions, context):
+    oauth = classification_provider() == OAUTH_PROVIDER
     distributions = []
     batch_size = 12 if oauth else 100
     client_factory = structured_client("model2-topic") if oauth else decisions_http_client()
@@ -367,7 +369,6 @@ def classify_propositions(propositions, context=None):
             if oauth:
                 raw = recover_refused_topic_choices(client, body, raw)
             distributions.extend(validate_topic_answers(raw, len(batch)))
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
     cached = {
         "model": topic_model(),
         "answers": [
@@ -383,16 +384,7 @@ def classify_propositions(propositions, context=None):
             for i, row in enumerate(distributions)
         ],
     }
-    with tempfile.NamedTemporaryFile(
-        mode="w", dir=cache_path.parent, suffix=".tmp", delete=False
-    ) as output:
-        temporary = Path(output.name)
-    try:
-        temporary.write_text(json.dumps(cached))
-        temporary.replace(cache_path)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return distributions
+    return json.dumps(cached)
 
 
 def regroup_topics(collection, propositions, distributions, *, unresolved_fact_alignment=False):
