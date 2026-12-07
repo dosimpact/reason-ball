@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.3"
+PARSER_VERSION = "sec-model1/2.4"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 ITEM_CODES = (
     "1",
@@ -43,9 +43,13 @@ ITEM_CODES = (
     "15",
     "16",
 )
-ITEM_HEADER = re.compile(r"^Item\s+(\d{1,2}[A-C]?)\s*\.\s*(.+)$", re.IGNORECASE)
+ITEM_HEADER = re.compile(r"^Item\s+(\d{1,2}(?:\.?[A-C])?)\s*\.\s*(.+)$", re.IGNORECASE)
 FILING_ITEM_HEADER = re.compile(
     r"^Item\s+(\d{1,2}(?:\.\d{2}|[A-C])?)(?:\s*[.:–—-]\s*|\s+)(.*)$",
+    re.IGNORECASE,
+)
+PERIODIC_ITEM_HEADER = re.compile(
+    r"^Item\s+(\d{1,2}(?:\.?[A-C])?)(?:\s*[.:–—-]\s*|\s+)(.*)$",
     re.IGNORECASE,
 )
 PART_HEADER = re.compile(r"^Part\s+(II|I)\b(?:\s*[.:–—-]?\s*.*)?$", re.IGNORECASE)
@@ -498,7 +502,7 @@ def _item_boundaries(
         match = ITEM_HEADER.fullmatch(text) if len(text) < 220 else None
         if match is None or block.find("a", href=True):
             continue
-        code, title = match.group(1).upper(), match.group(2)
+        code, title = match.group(1).replace(".", "").upper(), match.group(2)
         if code not in ITEM_CODES:
             continue
         boundaries.append((index, code, title))
@@ -674,6 +678,7 @@ def _unwrap_reporting_sections(
     """Split layout wrappers with nested headings without flattening table or prose content."""
     layout_tags = {"div", "section", "article", "main"}
     heading_tags = ["div", "p", "h1", "h2", "h3", "h4", "h5", "h6"]
+    heading_pattern = FILING_ITEM_HEADER if form == "8-K" else PERIODIC_ITEM_HEADER
     wrappers = set()
     for block in blocks:
         if not isinstance(block, Tag) or block.name not in layout_tags:
@@ -683,7 +688,7 @@ def _unwrap_reporting_sections(
                 continue
             text = _heading_text(node)
             if not (
-                FILING_ITEM_HEADER.fullmatch(text)
+                heading_pattern.fullmatch(text)
                 or (form == "10-Q" and PART_HEADER.fullmatch(text))
                 or text.upper() == "SIGNATURES"
             ):
@@ -717,6 +722,7 @@ def _reported_item_boundaries(
     seen = set()
     current_part = "I"
     part_start = None
+    heading_pattern = FILING_ITEM_HEADER if form == "8-K" else PERIODIC_ITEM_HEADER
     for index, block in enumerate(blocks):
         if not isinstance(block, Tag):
             continue
@@ -727,10 +733,12 @@ def _reported_item_boundaries(
             current_part = part[1].upper()
             part_start = index
             continue
-        match = FILING_ITEM_HEADER.fullmatch(text)
+        match = heading_pattern.fullmatch(text)
         if not match:
             continue
         code = match[1].upper()
+        if form != "8-K":
+            code = code.replace(".", "")
         if form == "10-K" and code not in ITEM_CODES:
             continue
         if form == "10-Q" and code not in {"1", "1A", "2", "3", "4", "5", "6"}:

@@ -59,6 +59,28 @@ def test_excludes_toc_preserves_table_and_unwraps_inline_fact():
     ]
 
 
+def test_periodic_item_letters_may_follow_a_period():
+    raw = document(
+        "<div>Item 1. Business</div><p>Company description.</p>"
+        "<div>Item 1.A. Risk Factors</div><p>Company risks.</p>"
+        "<div>Item 9.A. Controls and Procedures</div><p>Control description.</p>"
+    )
+    for parse in (parse_document, parse_filing_document):
+        items = [node["properties"] for node in parse(raw, META)["nodes"] if "Item" in node["labels"]]
+        assert [item["itemCode"] for item in items] == ["1", "1A", "9A"]
+        assert "Company risks." in items[1]["text"]
+        assert "Control description." in items[2]["text"]
+
+    quarterly = document(
+        "<h2>Part II - Other Information</h2>"
+        "<h3>Item 1.A. Risk Factors</h3><p>Quarterly risks.</p>",
+        "10-Q",
+    )
+    parsed = parse_filing_document(quarterly, replace(META, form_type="10-Q"))
+    item = next(node["properties"] for node in parsed["nodes"] if "Item" in node["labels"])
+    assert (item["partCode"], item["itemCode"]) == ("II", "1A")
+
+
 @pytest.mark.parametrize(
     "body",
     [
