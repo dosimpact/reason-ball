@@ -1,12 +1,20 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { published, requiredStages, validDate } = require('../scripts/sec-modeling-batch.cjs');
+const { published, requiredStages, stageSelection, validDate } = require('../scripts/sec-modeling-batch.cjs');
 
 test('only the recent S&P 500 subset schedules relationship and XBRL modeling', () => {
   assert.deepEqual(requiredStages({ recentSp500: false }), [1]);
   assert.deepEqual(requiredStages({ recentSp500: true }), [1, 2, 3]);
   assert.equal(validDate('2026-02-29'), false);
   assert.equal(validDate('2024-02-29'), true);
+});
+
+test('single analysis stage requires the S&P 500 cohort', () => {
+  assert.equal(stageSelection({ cohort: 'sp500', 'analysis-stage': '2' }), 2);
+  assert.equal(stageSelection({ cohort: 'sp500', 'analysis-stage': '3' }), 3);
+  assert.equal(stageSelection({ cohort: 'all', 'source-only': true }), 1);
+  assert.throws(() => stageSelection({ cohort: 'remaining', 'analysis-stage': '3' }), /--cohort sp500/);
+  assert.throws(() => stageSelection({ cohort: 'sp500', 'source-only': true, 'analysis-stage': '3' }), /--cohort sp500/);
 });
 
 test('audit checks source, indexed model 1, and matching model 2 lineage', () => {

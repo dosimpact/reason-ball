@@ -78,8 +78,8 @@ export function readEnvironment(env: NodeJS.ProcessEnv, cwd = process.cwd()) {
     throw new Error('SEC_MODELING_WORKER_BATCH_TAG must be 1 to 64 lowercase letters, digits, or hyphens.');
   }
   const modelingWorkerLane = env.SEC_MODELING_WORKER_LANE?.trim() || null;
-  if (modelingWorkerLane && (!modelingBatchTag || !['source', 'analysis'].includes(modelingWorkerLane))) {
-    throw new Error('SEC_MODELING_WORKER_LANE must be source or analysis and requires a batch tag.');
+  if (modelingWorkerLane && (!modelingBatchTag || !['source', 'analysis', 'stage-2', 'stage-3'].includes(modelingWorkerLane))) {
+    throw new Error('SEC_MODELING_WORKER_LANE must be source, analysis, stage-2, or stage-3 and requires a batch tag.');
   }
   const secDailyIndexStartDate = (env.SEC_DAILY_INDEX_START_DATE ?? '').trim();
   if (secDailyIndexStartDate && (!hasDateFormat(secDailyIndexStartDate) || !hasDateValue(secDailyIndexStartDate) || secDailyIndexStartDate < '1994-07-01')) {

@@ -49,6 +49,8 @@ export class SecModelingStore {
   private get workerStages() {
     if (this.settings.secModelingWorkerLane === 'source') return [1];
     if (this.settings.secModelingWorkerLane === 'analysis') return [2, 3];
+    if (this.settings.secModelingWorkerLane === 'stage-2') return [2];
+    if (this.settings.secModelingWorkerLane === 'stage-3') return [3];
     return null;
   }
 

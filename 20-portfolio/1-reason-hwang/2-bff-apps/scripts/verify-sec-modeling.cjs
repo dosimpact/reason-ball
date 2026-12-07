@@ -193,6 +193,20 @@ async function main() {
   assert.deepEqual(await sourceLane.expired(), [], 'Source worker cannot reconcile an analysis lease');
   assert.deepEqual((await analysisLane.expired()).map(row => row.runId), [analysis.runId]);
   await analysisLane.finish(claimedAnalysis, 'FAILED', { code: 'FIXTURE' }, true);
+  const statementsLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-2' });
+  const factsLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-3' });
+  const thirdAccession = '0000320193-26-000028';
+  await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+    VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, thirdAccession, html, filing.sourceHash]);
+  const thirdFiling = await store.filing(filing.cik, thirdAccession);
+  const statements = await statementsLane.create(filing, 2, { extractionModel: 'gpt-5.6-sol' }, 'fixture-input');
+  const earlierFacts = await factsLane.create(filing, 3, { extractionModel: 'gpt-6-luna' }, null);
+  const independentFacts = await factsLane.create(thirdFiling, 3, { extractionModel: 'gpt-6-luna' }, null);
+  assert.equal((await statementsLane.claim()).runId, statements.runId);
+  assert.equal((await factsLane.claim()).runId, independentFacts.runId);
+  assert.equal((await store.run(earlierFacts.runId)).status, 'QUEUED');
+  assert.equal((await store.run(independentSource.runId)).status, 'RUNNING');
+  assert.equal(await analysisLane.claim(), null, 'Combined lane remains exclusive with either analysis stage');
   await new Promise((resolve, reject) => {
     const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));

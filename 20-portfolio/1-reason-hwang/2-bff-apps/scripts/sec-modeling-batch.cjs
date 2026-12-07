@@ -87,6 +87,15 @@ function requiredStages(filing) {
   return filing.recentSp500 ? [1, 2, 3] : [1];
 }
 
+function stageSelection(options) {
+  const stage = options['analysis-stage'];
+  if (stage === undefined) return options['source-only'] ? 1 : null;
+  if (!['2', '3'].includes(stage) || options['source-only'] || options.cohort !== 'sp500') {
+    throw new Error('Use --analysis-stage 2 or 3 with --cohort sp500');
+  }
+  return Number(stage);
+}
+
 function localBase(value) {
   const url = new URL(value);
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
@@ -154,7 +163,7 @@ async function settle(api, filing, stage, batchTag, signal) {
     if (current?.runId !== runId) throw new Error(`Run was superseded: ${runId}`);
     if (current.config?.batchTag !== batchTag) throw new Error(`Run belongs to another queue: ${runId}`);
     if (!active.includes(current.status)) return current;
-    await delay(2500, undefined, { signal });
+    await delay(stage === 1 ? 500 : 2500, undefined, { signal });
   }
 }
 
@@ -165,6 +174,7 @@ async function processManifest(mode, options) {
   if (manifest.version !== 1 || !Array.isArray(manifest.filings)) throw new Error('Invalid filing manifest');
   const cohort = options.cohort || 'all';
   if (!['all', 'sp500', 'remaining'].includes(cohort)) throw new Error('Invalid cohort');
+  const stageFilter = stageSelection(options);
   const filings = manifest.filings.filter(filing => cohort === 'all' ||
     (cohort === 'sp500' ? filing.recentSp500 : !filing.recentSp500));
   const limit = options.limit ? Number(options.limit) : filings.length;
@@ -172,7 +182,8 @@ async function processManifest(mode, options) {
   const stop = new AbortController();
   const api = services(options, stop.signal);
   const stats = { selected: filings.length, visited: 0, published: { 1: 0, 2: 0, 3: 0 }, failed: 0, pending: 0 };
-  const journal = options.journal || options.manifest + '.' + cohort + (options['source-only'] ? '.source' : '') + '.ndjson';
+  const suffix = stageFilter === 1 ? '.source' : stageFilter ? `.stage-${stageFilter}` : '';
+  const journal = options.journal || `${options.manifest}.${cohort}${suffix}.ndjson`;
   const batchTag = process.env.SEC_MODELING_WORKER_BATCH_TAG?.trim();
   const minFreeGiB = Number(options['min-free-gib'] ?? '10');
   if (!Number.isFinite(minFreeGiB) || minFreeGiB < 0) throw new Error('Invalid disk floor');
@@ -196,7 +207,9 @@ async function processManifest(mode, options) {
         stop.signal.throwIfAborted();
         stats.visited++;
         let stages = statuses[index];
-        for (const stage of options['source-only'] ? [1] : requiredStages(filing)) {
+        const required = requiredStages(filing);
+        const stagesToRun = stageFilter ? required.filter(stage => stage === stageFilter) : required;
+        for (const stage of stagesToRun) {
           if (published(stages, filing, stage)) {
             stats.published[stage]++;
             continue;
@@ -240,7 +253,7 @@ async function processManifest(mode, options) {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib']
+    options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib', 'analysis-stage']
       .map(name => [name, { type: 'string' }]).concat([['apply', { type: 'boolean' }], ['source-only', { type: 'boolean' }]])),
   });
   const [command] = positionals;
@@ -256,4 +269,4 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { published, requiredStages, validDate };
+module.exports = { published, requiredStages, stageSelection, validDate };
