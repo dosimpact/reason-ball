@@ -1,6 +1,7 @@
 """GraphRAG Toolkit VectorIndex adapter backed by native Neo4j vectors."""
 
 import json
+import os
 from typing import Any
 
 from graphrag_toolkit.lexical_graph.storage.vector.vector_index import VectorIndex
@@ -88,6 +89,19 @@ def save_document_vectors(store, generation_id, filing_id, kind, nodes):
                 "gemmaInputVersion": INPUT_VERSION,
             }
         )
+    if os.getenv("SEC_MODELING_COMPACT_VECTOR_WRITES") == "1":
+        compact_rows = []
+        for row in rows:
+            vector = row.pop("gemmaEmbedding")
+            compact_rows.append({"properties": row, "vector": vector})
+        store.query(
+            """UNWIND $rows AS row
+            MERGE (n:SecVector {id:row.properties.id}) SET n += row.properties
+            WITH n, row
+            CALL db.create.setNodeVectorProperty(n, 'gemmaEmbedding', row.vector)""",
+            rows=compact_rows,
+        )
+        return
     store.query(
         "UNWIND $rows AS row MERGE (n:SecVector {id:row.id}) SET n += row",
         rows=rows,

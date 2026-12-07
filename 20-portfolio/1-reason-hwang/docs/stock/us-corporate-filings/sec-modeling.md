@@ -125,6 +125,7 @@ SEC 모델링 1·2, 근거 검색, lexical pilot 및 벤치마크가 Ollama의 `
 [EmbeddingGemma 2 모델 카드](https://gemma.ai/models/embeddinggemma/model-card-v2/)
 
 새 벡터는 `SecVector.gemmaEmbedding`과 `sec_evidence_embedding_gemma`에 저장한다.
+Neo4j 5.26 워커에서 `SEC_MODELING_COMPACT_VECTOR_WRITES=1`을 설정하면 새 Gemma 벡터를 `db.create.setNodeVectorProperty`로 저장한다. 같은 프로퍼티와 색인을 사용하며 활성 세대의 노드와 근거 ID를 보존한다. 격리된 Neo4j 5.26.24 두 인스턴스에 각각 768차원 float32 벡터 2,048개를 저장한 뒤 체크포인트 기준 배열 파일이 13,639,680바이트에서 6,823,936바이트로 줄었다. 캐시가 동일한 값 목록을 반환했고 12개 공통 질의의 정확한 코사인 점수와 상위 10개 순서가 같았다. [Neo4j 벡터 색인 문서](https://neo4j.com/docs/cypher-manual/5/indexes/semantic-indexes/vector-indexes/)
 기존 1536차원 벡터·색인, 활성 publication, 근거 ID를 보존한다.
 `uv run --env-file .env python scripts/backfill_sec_gemma_vectors.py --all-active` 또는
 `--filing-id <filing-id>`를 `3-langgraph-fast`에서 실행하면 게시된 모델링 2의 텍스트에서

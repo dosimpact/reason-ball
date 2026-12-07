@@ -255,11 +255,16 @@ def test_extraction_model_never_serializes_credentials():
     assert "sec-extraction/2" in model.to_json()
 
 
-def test_vector_cache_reuses_same_model_and_text(monkeypatch):
+@pytest.mark.parametrize("compact", [False, True])
+def test_vector_cache_reuses_same_model_and_text(monkeypatch, compact):
     from llama_index.core.schema import TextNode
 
     from domains.sec_modeling.vector import Neo4jVectorIndex
 
+    if compact:
+        monkeypatch.setenv("SEC_MODELING_COMPACT_VECTOR_WRITES", "1")
+    else:
+        monkeypatch.delenv("SEC_MODELING_COMPACT_VECTOR_WRITES", raising=False)
     calls = []
     monkeypatch.setattr(
         "domains.sec_modeling.vector.embed",
@@ -277,7 +282,14 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
                     for r in self.rows
                     if r["gemmaCacheKey"] in kwargs["keys"]
                 ]
-            self.rows.extend(kwargs["rows"])
+            if compact:
+                assert "CALL db.create.setNodeVectorProperty(n, 'gemmaEmbedding', row.vector)" in cypher
+                for row in kwargs["rows"]:
+                    assert "gemmaEmbedding" not in row["properties"]
+                    self.rows.append({**row["properties"], "gemmaEmbedding": row["vector"]})
+            else:
+                assert "SET n += row" in cypher
+                self.rows.extend(kwargs["rows"])
             return []
 
     store = Store()
