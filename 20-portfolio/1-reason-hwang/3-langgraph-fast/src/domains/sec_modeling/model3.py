@@ -16,6 +16,7 @@ from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
 from domains.tenk.document_structure import (
     SUPPORTED_FILING_FORMS,
     matches_8k_earliest_event_date,
+    normalize_filing_date,
 )
 
 _XBRL_MARKUP = re.compile(
@@ -26,6 +27,12 @@ _XBRL_MARKUP = re.compile(
 )
 _PLAIN_FILING_MARKUP = re.compile(r"<(?:html|body|document)(?=[\s/>])", re.IGNORECASE)
 _PLAIN_FILING_HEADER = re.compile(r"\bFORM\s+(?:10-K|10-Q|8-K)\b", re.IGNORECASE)
+_CURRENT_REPORT_COVER_DATE = re.compile(
+    r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?\bDate of report\s*"
+    r"\(\s*Date of earliest event reported\s*\)\s*:?\s*"
+    r"([A-Za-z]+\.?\s+[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4})\b",
+    re.IGNORECASE,
+)
 
 
 def digest(value):
@@ -272,8 +279,25 @@ def _legal_entity_members(fact):
     )
 
 
+def _current_report_cover_date(source_html):
+    root = etree.HTML(
+        source_html.encode(),
+        parser=etree.HTMLParser(encoding="utf-8", no_network=True, remove_comments=True),
+    )
+    body = root.find("body") if root is not None else None
+    if body is None:
+        return None
+    for hidden in body.xpath(".//script | .//style | .//*[@hidden] | .//*[name()='ix:header']"):
+        if hidden.getparent() is not None:
+            hidden.getparent().remove(hidden)
+    cover = " ".join(" ".join(body.itertext()).split())
+    dates = _CURRENT_REPORT_COVER_DATE.findall(cover)
+    return normalize_filing_date(dates[0]) if len(dates) == 1 else None
+
+
 def _validate_filing_facts(
-    facts, cik, form, report_date, *, filing_date=None, accession_no="", source_url=None
+    facts, cik, form, report_date, *, filing_date=None, accession_no="",
+    source_url=None, source_html=None,
 ):
     declared_by_context = defaultdict(set)
     declared_by_member = defaultdict(set)
@@ -328,6 +352,14 @@ def _validate_filing_facts(
     if len(document_types) != 1 or not document_types <= {form, form.removesuffix("/A")}:
         raise ValueError("XBRL DocumentType does not match filing metadata")
     source_dates = identity["DocumentPeriodEndDate"]
+    if (
+        not source_dates
+        and report_date
+        and form in {"8-K", "8-K/A"}
+        and source_html
+        and _current_report_cover_date(source_html) == report_date
+    ):
+        source_dates = {report_date}
     if report_date and source_dates != {report_date} and not matches_8k_earliest_event_date(
         source_dates,
         cik=cik,
@@ -362,6 +394,7 @@ def build_xbrl(
             filing_date=request.metadata.get("filingDate"),
             accession_no=request.accessionNo,
             source_url=request.metadata.get("sourceUrl"),
+            source_html=request.sourceHtml,
         )
         if parsed
         else []

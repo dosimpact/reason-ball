@@ -373,6 +373,24 @@ def matches_8k_earliest_event_date(
         return False
 
 
+def normalize_filing_date(text: str) -> str:
+    value = " ".join(text.split())
+    # SEC cover pages may use punctuated English month abbreviations.
+    value = re.sub(r"\bSept(?=\.? )", "Sep", value, flags=re.IGNORECASE)
+    value = re.sub(
+        r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?= )",
+        r"\1", value, flags=re.IGNORECASE,
+    )
+    value = re.sub(r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s*,\s*", ", ", value)
+    for pattern in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y", "%m/%d/%Y", "%m/%d/%y"):
+        try:
+            return datetime.strptime(value, pattern).date().isoformat()
+        except ValueError:
+            continue
+    return value
+
+
 def _validate_document_identity(
     soup: BeautifulSoup, meta: FilingMetadata, *, required: bool = True
 ) -> None:
@@ -413,36 +431,7 @@ def _validate_document_identity(
                 raise ValueError(f"Missing source identity: {key}")
             continue
         if key.endswith("documentperiodenddate"):
-            values = set()
-            for element in elements:
-                value = " ".join(_inline_date_text(soup, element).split())
-                # SEC cover pages may use punctuated English month abbreviations.
-                value = re.sub(r"\bSept(?=\.? )", "Sep", value, flags=re.IGNORECASE)
-                value = re.sub(
-                    r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?= )",
-                    r"\1",
-                    value,
-                    flags=re.IGNORECASE,
-                )
-                value = re.sub(
-                    r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", value, flags=re.IGNORECASE
-                )
-                value = re.sub(r"\s*,\s*", ", ", value)
-                for pattern in (
-                    "%Y-%m-%d",
-                    "%B %d, %Y",
-                    "%b %d, %Y",
-                    "%d %B %Y",
-                    "%d %b %Y",
-                    "%m/%d/%Y",
-                    "%m/%d/%y",
-                ):
-                    try:
-                        value = datetime.strptime(value, pattern).date().isoformat()
-                        break
-                    except ValueError:
-                        continue
-                values.add(value)
+            values = {normalize_filing_date(_inline_date_text(soup, element)) for element in elements}
         else:
             values = {" ".join(element.get_text().split()) for element in elements}
         if key == cik_key:

@@ -164,6 +164,48 @@ def test_current_report_xbrl_accepts_earlier_event_only_for_its_edgar_source():
         )
 
 
+@pytest.mark.parametrize(
+    ("form", "tagged_date", "cover_date", "accepted"),
+    [
+        ("8-K", None, "January 2, 2026", True),
+        ("8-K/A", None, "January 2, 2026", True),
+        ("8-K", None, "January 1, 2026", False),
+        ("8-K", "2026-01-01", "January 2, 2026", False),
+        ("10-Q", None, "January 2, 2026", False),
+    ],
+)
+def test_untagged_cover_date_fills_only_a_current_report_date(
+    form, tagged_date, cover_date, accepted,
+):
+    def fact(name, value):
+        return {
+            "context": {"entityIdentifier": "320193"},
+            "namespaceUri": "https://xbrl.sec.gov/dei/2026",
+            "localName": name,
+            "normalizedValue": value,
+        }
+
+    facts = [fact("DocumentType", form)]
+    if tagged_date:
+        facts.append(fact("DocumentPeriodEndDate", tagged_date))
+    cover = (
+        "<html><body><div hidden>FORM 8-K Date of report "
+        "(Date of earliest event reported): February 3, 2026</div>"
+        f"<h1>FORM {form}</h1><table><tr>"
+        "<td>Date of report (Date of earliest event reported):</td>"
+        f"<td>{cover_date}</td></tr></table></body></html>"
+    )
+    if accepted:
+        assert model3._validate_filing_facts(
+            facts, "0000320193", form, "2026-01-02", source_html=cover
+        ) == facts
+    else:
+        with pytest.raises(ValueError, match="DocumentPeriodEndDate"):
+            model3._validate_filing_facts(
+                facts, "0000320193", form, "2026-01-02", source_html=cover
+            )
+
+
 def test_joint_filer_declarations_scope_dimensional_facts():
     namespace = "https://xbrl.sec.gov/dei/2026"
     member = "{https://example.com/taxonomy}JointFiler"
