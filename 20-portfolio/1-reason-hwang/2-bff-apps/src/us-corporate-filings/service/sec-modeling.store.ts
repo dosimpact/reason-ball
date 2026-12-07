@@ -152,24 +152,28 @@ export class SecModelingStore {
   }
   async claim(): Promise<ModelingRun | null> {
     const token = randomUUID();
+    const capacity = this.settings.secModelingWorkerLane === 'source' ? this.settings.secModelingSourceMaxActive ?? 1 : 1;
     const id = await this.db.transaction(async manager => {
       // Serialize only the short claim across BFF processes, not the HTTP execution.
       await manager.query('SELECT pg_advisory_xact_lock(1794614400)');
-      const [[claimed]] = await manager.query(`UPDATE sec_modeling.runs SET status='RUNNING', execution_token=$1,
+      const [[claimed]] = await manager.query(`WITH active_runs AS MATERIALIZED (
+        SELECT active.config->>'batchTag' AS tag,current_job.stage,current_job.cik,current_job.accession_no
+        FROM sec_modeling.runs active JOIN sec_modeling.jobs current_job ON current_job.id=active.job_id
+        WHERE active.status='RUNNING'
+      )
+      UPDATE sec_modeling.runs SET status='RUNNING', execution_token=$1,
         started_at=now(),lease_until=now()+interval '90 seconds' WHERE id=(
         SELECT pending.id FROM sec_modeling.runs pending JOIN sec_modeling.jobs target ON target.id=pending.job_id
         WHERE pending.status='QUEUED' AND pending.config->>'batchTag' IS NOT DISTINCT FROM $2::text
         AND ($3::smallint[] IS NULL OR target.stage=ANY($3::smallint[]))
+        AND (SELECT count(*) FROM active_runs WHERE stage=ANY($3::smallint[]))<$4
         AND NOT EXISTS (
-          SELECT 1 FROM sec_modeling.runs active JOIN sec_modeling.jobs current_job ON current_job.id=active.job_id
-          WHERE active.status='RUNNING' AND (
-            $3::smallint[] IS NULL OR active.config->>'batchTag' IS DISTINCT FROM $2::text
-            OR current_job.stage=ANY($3::smallint[])
-            OR (current_job.cik,current_job.accession_no)=(target.cik,target.accession_no)
-          )
+          SELECT 1 FROM active_runs
+          WHERE $3::smallint[] IS NULL OR tag IS DISTINCT FROM $2::text
+            OR (cik,accession_no)=(target.cik,target.accession_no)
         )
         ORDER BY pending.created_at,pending.id LIMIT 1 FOR UPDATE OF pending SKIP LOCKED) RETURNING id`,
-      [token, this.settings.secModelingWorkerBatchTag, this.workerStages]);
+      [token, this.settings.secModelingWorkerBatchTag, this.workerStages, capacity]);
       return claimed?.id;
     });
     if (!id) return null;

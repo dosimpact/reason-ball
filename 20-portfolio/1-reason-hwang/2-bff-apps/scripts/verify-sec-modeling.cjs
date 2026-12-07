@@ -207,6 +207,19 @@ async function main() {
   assert.equal((await store.run(earlierFacts.runId)).status, 'QUEUED');
   assert.equal((await store.run(independentSource.runId)).status, 'RUNNING');
   assert.equal(await analysisLane.claim(), null, 'Combined lane remains exclusive with either analysis stage');
+  const parallelSource = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'source', secModelingSourceMaxActive: 2 });
+  const parallelCandidates = [];
+  for (const accessionNo of ['0000320193-26-000029', '0000320193-26-000030']) {
+    await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+      VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, accessionNo, html, filing.sourceHash]);
+    const candidate = await store.filing(filing.cik, accessionNo);
+    parallelCandidates.push(await parallelSource.create(candidate, 1, { extractionModel: 'gpt-5.6-sol' }, null));
+  }
+  const additionalClaims = (await Promise.all([parallelSource.claim(), parallelSource.claim()])).filter(Boolean);
+  assert.equal(additionalClaims.length, 1, 'One active source job leaves only one extra slot under concurrent claims');
+  assert.equal(additionalClaims[0].runId, parallelCandidates[0].runId);
+  assert.equal((await store.run(parallelCandidates[1].runId)).status, 'QUEUED');
+  assert.equal((await store.run(sameFilingSource.runId)).status, 'QUEUED', 'Parallel capacity does not bypass the filing lock');
   await new Promise((resolve, reject) => {
     const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));

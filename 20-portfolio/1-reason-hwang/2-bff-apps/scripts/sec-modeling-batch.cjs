@@ -240,8 +240,8 @@ async function processManifest(mode, options) {
     for (let offset = 0; offset < Math.min(limit, filings.length); offset += 100) {
       const page = filings.slice(offset, Math.min(offset + 100, limit));
       const statuses = await api.status(page);
-      // A filing being processed in another lane must not stop the XBRL queue.
-      const width = mode === 'run' && stageFilter === 3 ? 4 : 1;
+      // Keep parallel source slots fed and let XBRL advance past a locked filing.
+      const width = mode === 'run' && (stageFilter === 1 || stageFilter === 3 || cohort === 'remaining') ? 4 : 1;
       await processPage(page, statuses, width, stop, async (filing, initial) => {
         stop.signal.throwIfAborted();
         stats.visited++;
