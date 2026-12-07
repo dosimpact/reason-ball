@@ -96,19 +96,22 @@ export class SecModelingStore {
     const [row] = await this.db.query(`WITH filtered AS (
       SELECT f.cik,f.accession_no,(${HAS_SOURCE}) AS has_source
       FROM filings f LEFT JOIN companies c USING(cik) WHERE ${FILING_FILTER}
+    ), totals AS (
+      SELECT count(*) AS filings, count(*) FILTER (WHERE has_source) AS collected
+      FROM filtered
     ), stage_counts AS (
-      SELECT s.stage,
-        count(f.cik) AS supported,
-        ${statuses.map(status => `count(*) FILTER(WHERE r.status='${status}') AS "${status}"`).join(',')},
-        count(f.cik) FILTER(WHERE r.id IS NULL) AS unprocessed
-      FROM generate_series(1,3) s(stage) LEFT JOIN filtered f ON true
-      LEFT JOIN sec_modeling.jobs j ON j.cik=f.cik AND j.accession_no=f.accession_no AND j.stage=s.stage
-      LEFT JOIN sec_modeling.runs r ON r.id=j.latest_run_id GROUP BY s.stage
-    ) SELECT (SELECT count(*) FROM filtered) AS "totalFilings",
-      (SELECT count(*) FROM filtered WHERE has_source) AS "sourceCollected",
-      (SELECT count(*) FROM filtered WHERE NOT has_source) AS "sourceMissing",
-      (SELECT jsonb_object_agg(stage::text,jsonb_build_object('supported',supported,'unsupported',0,
-        'latestRuns',jsonb_build_object(${statuses.map(status => `'${status}',"${status}"`).join(',')},'unprocessed',unprocessed))) FROM stage_counts) AS stages`, filingFilterValues(filters));
+      SELECT j.stage, count(*) AS processed,
+        ${statuses.map(status => `count(*) FILTER(WHERE r.status='${status}') AS "${status}"`).join(',')}
+      FROM sec_modeling.jobs j JOIN sec_modeling.runs r ON r.id=j.latest_run_id
+      JOIN filtered f ON f.cik=j.cik AND f.accession_no=j.accession_no
+      GROUP BY j.stage
+    ) SELECT t.filings AS "totalFilings", t.collected AS "sourceCollected",
+      t.filings-t.collected AS "sourceMissing",
+      (SELECT jsonb_object_agg(s.stage::text, jsonb_build_object('supported',t.filings,'unsupported',0,
+        'latestRuns',jsonb_build_object(${statuses.map(status => `'${status}',coalesce(c."${status}",0)`).join(',')},
+          'unprocessed',t.filings-coalesce(c.processed,0))))
+       FROM generate_series(1,3) s(stage) LEFT JOIN stage_counts c USING(stage)) AS stages
+      FROM totals t`, filingFilterValues(filters));
     const { publications, ...publicFilters } = filters;
     return { scope: 'filtered', filters: publicFilters, totalFilings: Number(row.totalFilings),
       sourceCollected: Number(row.sourceCollected), sourceMissing: Number(row.sourceMissing),
