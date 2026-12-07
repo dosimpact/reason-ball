@@ -7,6 +7,7 @@ const { parseArgs } = require('node:util');
 const forms = ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A'];
 const active = ['QUEUED', 'RUNNING'];
 const filingIdentity = /^\d{10}$/;
+const sourceRecheckMs = 15000;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const isCollected = 'octet_length(f.document_content) > 0';
 
@@ -206,6 +207,10 @@ async function processManifest(mode, options) {
   const cohort = options.cohort || 'all';
   if (!['all', 'sp500', 'remaining'].includes(cohort)) throw new Error('Invalid cohort');
   const stageFilter = stageSelection(options);
+  const waitForSource = options['wait-for-source'];
+  if (waitForSource && (mode !== 'run' || stageFilter !== 2)) {
+    throw new Error('Use --wait-for-source with run --cohort sp500 --analysis-stage 2');
+  }
   const retryFrom = options['retry-from'];
   const retries = retryFrom && retryStages(await readFile(retryFrom, 'utf8'), manifestHash);
   const stagesFor = filing => requiredStages(filing).filter(stage =>
@@ -237,50 +242,64 @@ async function processManifest(mode, options) {
   process.once('SIGINT', stopPolling);
   process.once('SIGTERM', stopPolling);
   try {
-    for (let offset = 0; offset < Math.min(limit, filings.length); offset += 100) {
-      const page = filings.slice(offset, Math.min(offset + 100, limit));
-      const statuses = await api.status(page);
-      let width = 1;
-      if (mode === 'run') {
-        if (stageFilter === 2) width = 2;
-        else if (stageFilter === 1 || stageFilter === 3 || cohort === 'remaining') width = 4;
+    let width = 1;
+    if (mode === 'run') {
+      if (stageFilter === 2) width = 2;
+      else if (stageFilter === 1 || stageFilter === 3 || cohort === 'remaining') width = 4;
+    }
+    async function processPass(candidates, firstPass) {
+      const awaitingSource = [];
+      for (let offset = 0; offset < candidates.length; offset += 100) {
+        const page = candidates.slice(offset, offset + 100);
+        const statuses = await api.status(page);
+        await processPage(page, statuses, width, stop, async (filing, initial) => {
+          stop.signal.throwIfAborted();
+          if (firstPass) stats.visited++;
+          let stages = initial;
+          for (const stage of stagesFor(filing)) {
+            if (published(stages, filing, stage)) {
+              stats.published[stage]++;
+              continue;
+            }
+            if (mode === 'audit' || (stage === 2 && !published(stages, filing, 1))) {
+              if (waitForSource) awaitingSource.push(filing);
+              else stats.pending++;
+              continue;
+            }
+            const { bsize, bavail } = await statfs(dirname(options.manifest));
+            if (bsize * bavail < minFreeGiB * 1024 ** 3) {
+              throw new Error(`Available local disk dropped below ${minFreeGiB} GiB`);
+            }
+            let event;
+            try {
+              const run = await settle(api, filing, stage, batchTag, stop.signal);
+              [stages] = await api.status([filing]);
+              const complete = published(stages, filing, stage);
+              event = { runId: run.runId, status: complete ? 'published' : run.status,
+                observedPublication: complete, error: complete ? undefined : run.error };
+            } catch (error) {
+              stop.signal.throwIfAborted();
+              event = { status: 'request_failed', error: error.message };
+            }
+            await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
+              manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
+            }) + '\n', { mode: 0o600 });
+            if (event.observedPublication) stats.published[stage]++;
+            else stats.failed++;
+          }
+        });
+        if (!waitForSource) console.log(JSON.stringify(stats));
       }
-      await processPage(page, statuses, width, stop, async (filing, initial) => {
-        stop.signal.throwIfAborted();
-        stats.visited++;
-        let stages = initial;
-        for (const stage of stagesFor(filing)) {
-          if (published(stages, filing, stage)) {
-            stats.published[stage]++;
-            continue;
-          }
-          if (mode === 'audit' || (stage === 2 && !published(stages, filing, 1))) {
-            stats.pending++;
-            continue;
-          }
-          const { bsize, bavail } = await statfs(dirname(options.manifest));
-          if (bsize * bavail < minFreeGiB * 1024 ** 3) {
-            throw new Error(`Available local disk dropped below ${minFreeGiB} GiB`);
-          }
-          let event;
-          try {
-            const run = await settle(api, filing, stage, batchTag, stop.signal);
-            [stages] = await api.status([filing]);
-            const complete = published(stages, filing, stage);
-            event = { runId: run.runId, status: complete ? 'published' : run.status,
-              observedPublication: complete, error: complete ? undefined : run.error };
-          } catch (error) {
-            stop.signal.throwIfAborted();
-            event = { status: 'request_failed', error: error.message };
-          }
-          await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
-            manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
-          }) + '\n', { mode: 0o600 });
-          if (event.observedPublication) stats.published[stage]++;
-          else stats.failed++;
-        }
-      });
-      console.log(JSON.stringify(stats));
+      if (waitForSource) {
+        stats.pending = awaitingSource.length;
+        console.log(JSON.stringify(stats));
+      }
+      return awaitingSource;
+    }
+    let awaitingSource = await processPass(filings.slice(0, limit), true);
+    while (awaitingSource.length) {
+      await delay(sourceRecheckMs, undefined, { signal: stop.signal });
+      awaitingSource = await processPass(awaitingSource, false);
     }
   } finally {
     process.removeListener('SIGINT', stopPolling);
@@ -294,7 +313,8 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib', 'analysis-stage', 'retry-from']
-      .map(name => [name, { type: 'string' }]).concat([['apply', { type: 'boolean' }], ['source-only', { type: 'boolean' }]])),
+      .map(name => [name, { type: 'string' }]).concat(['apply', 'source-only', 'wait-for-source']
+        .map(name => [name, { type: 'boolean' }]))),
   });
   const [command] = positionals;
   if (!values.manifest || positionals.length !== 1 || !['plan', 'run', 'audit'].includes(command)) {

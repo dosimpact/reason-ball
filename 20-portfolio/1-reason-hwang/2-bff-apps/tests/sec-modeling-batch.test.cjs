@@ -1,5 +1,11 @@
 const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
+const { mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const test = require('node:test');
+const { promisify } = require('node:util');
 const { processPage, published, requiredStages, retryStages, stageSelection, validDate } = require('../scripts/sec-modeling-batch.cjs');
 
 test('only the recent S&P 500 subset schedules relationship and XBRL modeling', () => {
@@ -61,4 +67,65 @@ test('retry selection retains only failures not followed by a verified publicati
   ].map(event => JSON.stringify(event)).join('\n');
   assert.deepEqual(retryStages(history, 'snapshot'), new Map([['issuer/filing', new Set([2])]]));
   assert.throws(() => retryStages(history, 'other-snapshot'), /pinned manifest/);
+});
+
+test('stage 2 runner revisits only filings waiting for source publication', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-batch-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const manifest = join(directory, 'manifest.json');
+  const filings = [1, 2, 3].map(number => ({
+    cik: '0000000001', accessionNo: `0000000001-26-00000${number}`,
+    sourceHash: 'a'.repeat(64), recentSp500: number !== 3,
+  }));
+  await writeFile(manifest, JSON.stringify({ version: 1, filings }));
+  const [early, late] = filings;
+  const started = [];
+  const batches = [];
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, 'http://localhost');
+    const reply = data => response.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify(data));
+    const run = accession => ({ runId: accession, stage: 2,
+      status: 'SUCCEEDED', config: { batchTag: 'test' } });
+    if (url.pathname === '/internal/sec-modeling/filings/status') {
+      const bytes = [];
+      for await (const chunk of request) bytes.push(chunk);
+      const { filings: requested } = JSON.parse(Buffer.concat(bytes));
+      batches.push(requested.map(filing => filing.accessionNo));
+      return reply({ items: requested.map(filing => {
+        const accession = filing.accessionNo;
+        const source = { generationId: 'source', sourceHash: early.sourceHash, searchableChunks: 1 };
+        const graph = { generationId: 'graph', sourceHash: early.sourceHash, inputGenerationId: 'source' };
+        const stages = started.includes(accession) ? { 1: source, 2: graph }
+          : accession === early.accessionNo || started.length ? { 1: source } : {};
+        return { ...filing, stages };
+      }) });
+    }
+    if (url.pathname === '/api/sec/modeling/runs') {
+      const accession = url.searchParams.get('accessionNo');
+      return reply({ items: started.includes(accession) ? [run(accession)] : [] });
+    }
+    const submit = url.pathname.match(/\/filings\/\d+\/([^/]+)\/model-2\/runs$/);
+    if (submit) {
+      started.push(submit[1]);
+      return reply(run(submit[1]));
+    }
+    response.writeHead(404).end();
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    require.resolve('../scripts/sec-modeling-batch.cjs'), 'run', '--apply',
+    '--cohort', 'sp500', '--analysis-stage', '2', '--wait-for-source',
+    '--bff', base + '/api/sec/modeling', '--fastapi', base,
+    '--manifest', manifest, '--min-free-gib', '0',
+  ], { env: { SEC_MODELING_WORKER_BATCH_TAG: 'test', SEC_MODELING_KEY: 'test' }, timeout: 22000 });
+  assert.deepEqual(started, [early.accessionNo, late.accessionNo]);
+  assert.deepEqual(batches, [[early.accessionNo, late.accessionNo], [early.accessionNo],
+    [late.accessionNo], [late.accessionNo]]);
+  const progress = stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(progress.map(item => [item.visited, item.published[2], item.pending]), [[2, 1, 1], [2, 2, 0]]);
+  const journal = await readFile(manifest + '.sp500.stage-2.ndjson', 'utf8');
+  assert.equal(journal.trim().split('\n').length, 2);
 });
