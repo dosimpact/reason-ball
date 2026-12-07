@@ -39,7 +39,11 @@ def load_manifest(path):
 def matching_source(status):
     first = status["stages"].get("1")
     second = status["stages"].get("2")
-    if not first or first["sourceHash"] != status["sourceHash"]:
+    if (
+        not first
+        or first["sourceHash"] != status["sourceHash"]
+        or type(first.get("searchableChunks")) is not int
+    ):
         return None
     generation = first["generationId"]
     if (

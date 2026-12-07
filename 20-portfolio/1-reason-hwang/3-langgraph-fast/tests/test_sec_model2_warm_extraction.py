@@ -128,7 +128,11 @@ def test_manifest_journal_limits_new_work_and_rechecks_source(tmp_path, monkeypa
                 {
                     **f,
                     "stages": {
-                        "1": {"sourceHash": f["sourceHash"], "generationId": "first"}
+                        "1": {
+                            "sourceHash": f["sourceHash"],
+                            "generationId": "first",
+                            "searchableChunks": 2,
+                        }
                     },
                 }
                 for f in filings
@@ -172,6 +176,9 @@ def test_manifest_journal_limits_new_work_and_rechecks_source(tmp_path, monkeypa
     }
     assert warm_cli.matching_source(status) is None
     status["stages"]["1"]["sourceHash"] = first["sourceHash"]
+    assert warm_cli.matching_source(status) is None
+    status["stages"]["1"]["searchableChunks"] = 0
+    assert warm_cli.matching_source(status) == "stale"
     status["stages"]["2"] = {
         "sourceHash": first["sourceHash"],
         "inputGenerationId": "stale",
