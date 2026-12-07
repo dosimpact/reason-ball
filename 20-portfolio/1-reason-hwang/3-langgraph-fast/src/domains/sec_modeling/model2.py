@@ -81,46 +81,49 @@ def build_lexical(request, generation, store, progress, cancelled):
         return _build_lexical(request, generation, store, progress, cancelled, client)
 
 
-def _build_lexical(request, generation, store, progress, cancelled, benchmark_client=None):
-    from graphrag_toolkit.lexical_graph import GraphRAGConfig, TenantId
-    from graphrag_toolkit.lexical_graph.lexical_graph_index import (
-        ExtractionConfig,
-        IndexingConfig,
-        LexicalGraphIndex,
-    )
-    from graphrag_toolkit.lexical_graph.storage.graph.neo4j_graph_store import (
-        Neo4jDatabaseClient,
-    )
-    from graphrag_toolkit.lexical_graph.storage.vector.vector_store import VectorStore
-    from llama_index.core.schema import (
-        Document,
-        NodeRelationship,
-        RelatedNodeInfo,
-        TextNode,
-    )
-
-    from domains.sec_modeling.llm import (
-        BenchmarkExtractionLLM,
-        OAuthExtractionLLM,
-        extraction_api_key,
-    )
-    from domains.sec_modeling.vector import Neo4jVectorIndex
-    from settings import get_settings
-
+def _check_source_generation(request, store):
     active = store.active(request.filing_id, 1)
     if not active or active["id"] != request.inputGenerationId:
         raise ValueError("inputGenerationId must identify active model 1")
     if request.sourceHash and request.sourceHash != active.get("sourceHash"):
         raise ValueError("Input generation sourceHash mismatch")
     request.sourceHash = active.get("sourceHash")
+
+
+def _extraction_config(request, benchmark_client=None, *, cache_warm=False):
+    from urllib.parse import urlsplit
+
+    from graphrag_toolkit.lexical_graph import GraphRAGConfig
+    from graphrag_toolkit.lexical_graph.lexical_graph_index import ExtractionConfig
+
+    from domains.sec_modeling.llm import (
+        BenchmarkExtractionLLM,
+        OAuthExtractionLLM,
+        extraction_api_key,
+    )
+    from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
+
     oauth_classification = classification_provider() == OAUTH_PROVIDER
     extraction_type = BenchmarkExtractionLLM if benchmark_client else OAuthExtractionLLM
+    base = oauth_base() if oauth_classification else os.getenv(
+        "SEC_EXTRACTION_BASE_URL",
+        os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:2890/v1"),
+    )
+    if cache_warm:
+        endpoint = urlsplit(base)
+        if (
+            endpoint.scheme not in {"http", "https"}
+            or endpoint.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or endpoint.username is not None
+            or endpoint.password is not None
+            or endpoint.query
+            or endpoint.fragment
+            or endpoint.path.rstrip("/") != "/v1"
+        ):
+            raise ValueError("Cache warmup requires the local SEC OAuth extraction endpoint")
     GraphRAGConfig.extraction_llm = extraction_type(
         model=request.extractionModel,
-        api_base=oauth_base() if oauth_classification else os.getenv(
-            "SEC_EXTRACTION_BASE_URL",
-            os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:2890/v1"),
-        ),
+        api_base=base,
         api_key=oauth_key() if oauth_classification else extraction_api_key(),
         is_chat_model=True,
         is_function_calling_model=False,
@@ -130,25 +133,12 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         timeout=180,
         http_client=benchmark_client,
     )
-    GraphRAGConfig.embed_model = SecEmbedding(model_name=MODEL)
-    GraphRAGConfig.chunk_external_properties = {"itemId": "itemId"}
     GraphRAGConfig.enable_cache = True
     GraphRAGConfig.extraction_num_workers = 1
     GraphRAGConfig.extraction_batch_size = 32
-    GraphRAGConfig.extraction_num_threads_per_worker = extraction_threads()
-    GraphRAGConfig.build_num_workers = 1
-    GraphRAGConfig.build_batch_size = 16
-    GraphRAGConfig.build_batch_write_size = 128
-    from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
-    from domains.sec_modeling.model2_topics import (
-        DecisionsTopicReclassifier,
-        SecPropositionTopicExtractor,
-        topic_classification_workers,
-    )
-
-    classification_workers = topic_classification_workers()
-
-    extraction = ExtractionConfig(
+    threads = extraction_threads()
+    GraphRAGConfig.extraction_num_threads_per_worker = min(threads, 4) if cache_warm else threads
+    return ExtractionConfig(
         extraction_llm=LegacyValidatedPromptCache(
             llm=GraphRAGConfig.extraction_llm, enable_cache=True
         ),
@@ -163,6 +153,120 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         + "\n"
         + TOPICS_PROMPT,
     )
+
+
+def _item_chunks(request, store):
+    for item in store.records(request.inputGenerationId, "Item"):
+        chunks = item_search_chunks(item, request.metadata.get("companyName", ""))
+        if chunks is not None:
+            yield item, chunks
+
+
+def _item_nodes(request, item, chunks):
+    from llama_index.core.schema import (
+        Document,
+        NodeRelationship,
+        RelatedNodeInfo,
+        TextNode,
+    )
+
+    metadata = {
+        "itemId": item["id"],
+        "filingId": request.filing_id,
+        "itemCode": item["itemCode"],
+        "itemTitle": item.get("title"),
+        "inputGenerationId": request.inputGenerationId,
+        "contentHash": item["contentHash"],
+        "extractionPolicyHash": runtime_policy_hash(),
+    }
+    doc = Document(text=item["text"], metadata=metadata, id_=item["id"])
+    note_headings = verified_note_headings(item["displayHtml"], chunks)
+    nodes = [
+        TextNode(
+            text=text,
+            metadata={
+                **metadata,
+                "chunkOrder": ordinal,
+                "chunkContentHash": hashlib.sha256(text.encode()).hexdigest(),
+                **({"secNoPropositionsReason": "standalone-note-heading"}
+                   if " ".join(text.split()) in note_headings else {}),
+            },
+            relationships={
+                NodeRelationship.SOURCE: RelatedNodeInfo(
+                    node_id=doc.id_, metadata=metadata
+                )
+            },
+        )
+        for ordinal, text in enumerate(chunks)
+    ]
+    return nodes
+
+
+def warm_lexical_extraction(request, store):
+    """Populate the shared extraction cache without classifying or building a graph."""
+    from graphrag_toolkit.lexical_graph.lexical_graph_index import (
+        IndexingConfig,
+        LexicalGraphIndex,
+    )
+    from graphrag_toolkit.lexical_graph.storage.graph.dummy_graph_store import (
+        DummyGraphStore,
+    )
+    from graphrag_toolkit.lexical_graph.storage.vector.vector_store import VectorStore
+
+    from domains.sec_modeling.model2_topics import SecPropositionTopicExtractor
+
+    if usage_enabled():
+        raise ValueError("Cache warmup uses the production extraction cache")
+    _check_source_generation(request, store)
+    index = LexicalGraphIndex(
+        graph_store=DummyGraphStore(),
+        vector_store=VectorStore(),
+        indexing_config=IndexingConfig(
+            chunking=None, extraction=_extraction_config(request, cache_warm=True)
+        ),
+    )
+    SecPropositionTopicExtractor.replace_configured(index.extraction_components)
+    chunks_warmed = 0
+    for item, chunks in _item_chunks(request, store):
+        _check_source_generation(request, store)
+        if chunks:
+            index.extract(_item_nodes(request, item, chunks), show_progress=False)
+            chunks_warmed += len(chunks)
+    _check_source_generation(request, store)
+    if not chunks_warmed:
+        raise ValueError("No model 2 chunks were available to warm")
+    return chunks_warmed
+
+
+def _build_lexical(request, generation, store, progress, cancelled, benchmark_client=None):
+    from graphrag_toolkit.lexical_graph import GraphRAGConfig, TenantId
+    from graphrag_toolkit.lexical_graph.lexical_graph_index import (
+        IndexingConfig,
+        LexicalGraphIndex,
+    )
+    from graphrag_toolkit.lexical_graph.storage.graph.neo4j_graph_store import (
+        Neo4jDatabaseClient,
+    )
+    from graphrag_toolkit.lexical_graph.storage.vector.vector_store import VectorStore
+
+    from domains.sec_modeling.vector import Neo4jVectorIndex
+    from settings import get_settings
+
+    _check_source_generation(request, store)
+    extraction = _extraction_config(request, benchmark_client)
+    GraphRAGConfig.embed_model = SecEmbedding(model_name=MODEL)
+    GraphRAGConfig.chunk_external_properties = {"itemId": "itemId"}
+    GraphRAGConfig.build_num_workers = 1
+    GraphRAGConfig.build_batch_size = 16
+    GraphRAGConfig.build_batch_write_size = 128
+    from domains.sec_modeling.model2_topics import (
+        DecisionsTopicReclassifier,
+        SecPropositionTopicExtractor,
+        topic_classification_workers,
+    )
+
+    classification_workers = topic_classification_workers()
+
     tenant = TenantId(hashlib.sha256(generation.encode()).hexdigest()[:24])
     s = get_settings()
     graph = Neo4jDatabaseClient(
@@ -188,11 +292,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     )
     evidence_dir = Path(".tmp/sec-modeling") / generation / "topic-decisions"
     counts = {}
-    items = []
-    for item in store.records(request.inputGenerationId, "Item"):
-        chunks = item_search_chunks(item, request.metadata.get("companyName", ""))
-        if chunks is not None:
-            items.append((item, chunks))
+    items = list(_item_chunks(request, store))
     expected_chunks = sum(len(chunks) for _, chunks in items)
     validation_started = None
     try:
@@ -209,35 +309,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                 progress(benchmarkItem=item["itemCode"])
             if cancelled():
                 raise InterruptedError("Execution cancelled")
-            metadata = {
-                "itemId": item["id"],
-                "filingId": request.filing_id,
-                "itemCode": item["itemCode"],
-                "itemTitle": item.get("title"),
-                "inputGenerationId": request.inputGenerationId,
-                "contentHash": item["contentHash"],
-                "extractionPolicyHash": runtime_policy_hash(),
-            }
-            doc = Document(text=item["text"], metadata=metadata, id_=item["id"])
-            note_headings = verified_note_headings(item["displayHtml"], chunks)
-            nodes = [
-                TextNode(
-                    text=text,
-                    metadata={
-                        **metadata,
-                        "chunkOrder": ordinal,
-                        "chunkContentHash": hashlib.sha256(text.encode()).hexdigest(),
-                        **({"secNoPropositionsReason": "standalone-note-heading"}
-                           if " ".join(text.split()) in note_headings else {}),
-                    },
-                    relationships={
-                        NodeRelationship.SOURCE: RelatedNodeInfo(
-                            node_id=doc.id_, metadata=metadata
-                        )
-                    },
-                )
-                for ordinal, text in enumerate(chunks)
-            ]
+            nodes = _item_nodes(request, item, chunks)
             started = time.monotonic()
             for ordinal, node in enumerate(nodes):
                 progress(workUnitId=f"{item['id']}:chunk:{ordinal}", status="RUNNING")
