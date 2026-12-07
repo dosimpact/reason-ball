@@ -12,10 +12,12 @@ from domains.sec_modeling.model2_policy import (
 )
 from domains.sec_modeling.model2_topics import (
     regroup_topics,
+    restore_exact_fact_free_details,
     retry_topic_extraction,
     select_topics,
     validate_extraction,
     validate_topic_answers,
+    validated_collection,
 )
 
 
@@ -216,9 +218,8 @@ def test_topic_repair_splits_invalid_batches_and_still_requires_full_coverage(
         if text == first or "\n" in text:
             return topic + "Issuer|Company\nmemory components|Resource\n" + first_block
         if omit_singleton:
-            # Without details or facts, Toolkit drops the proposition line.
-            return topic + f"proposition: {second}"
-        return topic + f"proposition: {second}\n{second}"
+            return topic
+        return topic + f"proposition: {second}"
 
     monkeypatch.setattr(GraphRAGConfig, "_extraction_llm", SimpleNamespace(predict=predict))
     if omit_singleton:
@@ -231,6 +232,61 @@ def test_topic_repair_splits_invalid_batches_and_still_requires_full_coverage(
         assert statements[0]["facts"][0]["object"]["value"] == "memory components"
         assert statements[1]["facts"] == []
     assert calls == [f"{first}\n{second}", first, second]
+
+
+def test_exact_fact_free_proposition_survives_toolkit_without_changing_other_facts():
+    from graphrag_toolkit.lexical_graph.indexing.utils.topic_utils import (
+        parse_extracted_topics,
+    )
+
+    second = "Hormel depends on packaging."
+    exact = (
+        "No family relationships exist among the executive officers, and no arrangements "
+        "or understandings exist between any executive officer and any other person "
+        "regarding the executive officer’s selection."
+    )
+    raw = (
+        f"topic: {TOPICS[5]}\nentities:\nproposition: {exact}\n\n"
+        f"topic: {TOPICS[2]}\nentities:\nHormel|Company\npackaging|Resource\n"
+        f"proposition: {second}\n"
+        "entity-entity relationships:\nHormel|DEPENDS_ON|packaging"
+    )
+    parsed, _ = parse_extracted_topics(restore_exact_fact_free_details(raw, [exact, second]))
+    result = validated_collection(parsed.model_dump(), [exact, second])
+    statement, factful = validate_extraction(result, [exact, second])
+    assert statement["value"] == exact
+    assert statement["details"] == [exact]
+    assert statement["facts"] == []
+    assert factful["facts"][0]["object"]["value"] == "packaging"
+
+
+def test_fact_free_header_normalization_does_not_hide_duplicates():
+    from graphrag_toolkit.lexical_graph.indexing.utils.topic_utils import (
+        parse_extracted_topics,
+    )
+
+    statement = "An executive was appointed."
+    raw = f"topic: {TOPICS[5]}\nentities:\nproposition: {statement}\nproposition: {statement}"
+    parsed, _ = parse_extracted_topics(restore_exact_fact_free_details(raw, [statement]))
+    with pytest.raises(ValueError, match="duplicate proposition"):
+        validated_collection(parsed.model_dump(), [statement])
+
+
+@pytest.mark.parametrize(
+    ("topic", "proposition", "source", "body"),
+    [
+        (TOPICS[5], "Changed statement.", "Source statement.", ""),
+        ("Invented topic", "Source statement.", "Source statement.", ""),
+        (TOPICS[5], "Company|REL|Role", "Company|REL|Role", ""),
+        (TOPICS[5], "entities: disclosed", "entities: disclosed", ""),
+        (TOPICS[5], "Source statement.", "Source statement.", "\nentity-attributes:"),
+    ],
+)
+def test_fact_free_header_normalization_leaves_nonmatching_or_nonempty_blocks(
+    topic, proposition, source, body
+):
+    raw = f"topic: {topic}\nentities:\nproposition: {proposition}{body}"
+    assert restore_exact_fact_free_details(raw, [source]) == raw
 
 
 def test_legacy_application_marker_removed_only_when_fact_free_and_not_input():
@@ -252,7 +308,8 @@ def test_legacy_application_marker_removed_only_when_fact_free_and_not_input():
         validated_collection(value, ["Statement."])
 
 
-def test_legacy_cache_reuses_only_identical_semantic_prompt(tmp_path, monkeypatch):
+@pytest.mark.parametrize("bodyless", [False, True])
+def test_legacy_cache_reuses_only_identical_semantic_prompt(tmp_path, monkeypatch, bodyless):
     import hashlib
 
     from llama_index.core import PromptTemplate
@@ -271,16 +328,11 @@ def test_legacy_cache_reuses_only_identical_semantic_prompt(tmp_path, monkeypatc
     ).hexdigest()
     path = tmp_path / "cache" / "llm" / (key + ".txt")
     path.parent.mkdir(parents=True)
-    path.write_text(
-        "topic: "
-        + TOPICS[0]
-        + "\nentities:\nproposition: Source statement.\nSource statement."
-    )
+    header = f"topic: {TOPICS[0]}\nentities:\nproposition: Source statement."
+    expected = header + "\nSource statement."
+    path.write_text(header if bodyless else expected)
     cache = LegacyValidatedPromptCache(llm=llm, enable_cache=True)
-    assert (
-        cache.predict(PromptTemplate(marker + "\n" + TOPICS_PROMPT), **args)
-        == path.read_text()
-    )
+    assert cache.predict(PromptTemplate(marker + "\n" + TOPICS_PROMPT), **args) == expected
     assert (
         cache.predict(
             PromptTemplate(marker + "\n" + TOPICS_PROMPT + "\nChanged instructions"),
@@ -288,6 +340,30 @@ def test_legacy_cache_reuses_only_identical_semantic_prompt(tmp_path, monkeypatc
         )
         != path.read_text()
     )
+
+
+def test_current_topic_cache_normalizes_the_toolkit_response(tmp_path, monkeypatch):
+    import hashlib
+
+    from llama_index.core import PromptTemplate
+    from llama_index.core.llms import MockLLM
+
+    from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
+    from domains.sec_modeling.model2_policy import TOPICS_PROMPT, extraction_policy_hash
+
+    monkeypatch.chdir(tmp_path)
+    llm = MockLLM()
+    prompt = PromptTemplate("Policy: " + extraction_policy_hash() + "\n" + TOPICS_PROMPT)
+    args = {"text": "Source statement."}
+    key = hashlib.sha256(f"{llm.to_json()},{prompt.format(**args)}".encode()).hexdigest()
+    path = tmp_path / "cache" / "llm" / (key + ".txt")
+    path.parent.mkdir(parents=True)
+    raw = f"topic: {TOPICS[0]}\nentities:\nproposition: Source statement."
+    path.write_text(raw)
+
+    cache = LegacyValidatedPromptCache(llm=llm, enable_cache=True)
+    assert cache.predict(prompt, **args) == raw + "\nSource statement."
+    assert path.read_text() == raw
 
 
 def test_identical_source_text_same_item_has_unique_chunk_evidence(

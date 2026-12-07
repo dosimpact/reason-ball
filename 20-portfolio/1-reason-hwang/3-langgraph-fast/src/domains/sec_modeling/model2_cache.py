@@ -45,14 +45,18 @@ class LegacyValidatedPromptCache(LLMCache):
                         parse_extracted_topics,
                     )
 
-                    from domains.sec_modeling.model2_topics import validated_collection
+                    from domains.sec_modeling.model2_topics import (
+                        restore_exact_fact_free_details,
+                        validated_collection,
+                    )
 
-                    parsed, _ = parse_extracted_topics(raw)
                     propositions = [
                         value
                         for value in prompt_args.get("text", "").splitlines()
                         if value
                     ]
+                    raw = restore_exact_fact_free_details(raw, propositions)
+                    parsed, _ = parse_extracted_topics(raw)
                     try:
                         validated_collection(parsed.model_dump(), propositions)
                     except ValueError:
@@ -63,18 +67,28 @@ class LegacyValidatedPromptCache(LLMCache):
                     continue
                 return raw
         if not self.enable_cache:
-            return super().predict(prompt, **prompt_args)
-        args = prompt_args.copy()
-        for key in prompt_args.get("exclude_cache_keys", []):
-            del args[key]
-        # Same identity and path as the Toolkit native cache.
-        cache_key = f"{self.llm.to_json()},{prompt.format(**args)}"
-        path = Path("cache/llm") / (
-            hashlib.sha256(cache_key.encode()).hexdigest() + ".txt"
-        )
-        return cached_response(
-            path,
-            lambda: LLMCache.predict(
-                self.model_copy(update={"enable_cache": False}), prompt, **prompt_args
-            ),
-        )
+            raw = super().predict(prompt, **prompt_args)
+        else:
+            args = prompt_args.copy()
+            for key in prompt_args.get("exclude_cache_keys", []):
+                del args[key]
+            # Same identity and path as the Toolkit native cache.
+            cache_key = f"{self.llm.to_json()},{prompt.format(**args)}"
+            path = Path("cache/llm") / (
+                hashlib.sha256(cache_key.encode()).hexdigest() + ".txt"
+            )
+            raw = cached_response(
+                path,
+                lambda: LLMCache.predict(
+                    self.model_copy(update={"enable_cache": False}), prompt, **prompt_args
+                ),
+            )
+        if prompt.template == marker + "\n" + TOPICS_PROMPT:
+            from domains.sec_modeling.model2_topics import (
+                restore_exact_fact_free_details,
+            )
+
+            return restore_exact_fact_free_details(
+                raw, prompt_args.get("text", "").split("\n")
+            )
+        return raw

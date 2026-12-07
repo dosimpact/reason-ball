@@ -210,6 +210,38 @@ def reconstruct_statements(collection, propositions):
     return result
 
 
+def restore_exact_fact_free_details(raw: str, propositions: list[str]) -> str:
+    """Keep exact, bodyless propositions the Toolkit would otherwise discard."""
+    source = {value.strip() for value in propositions}
+    pending = None
+    topic = None
+    repaired = []
+    boundary = ("topic:", "proposition:")
+    for line in raw.split("\n"):
+        content = line.strip()
+        if pending and content.startswith(boundary):
+            repaired.append(pending)
+        repaired.append(line)
+        if not content:
+            continue
+        pending = None
+        if content.startswith("topic:"):
+            topic = content.partition(":")[2].strip()
+        elif topic in TOPICS and content.startswith("proposition:"):
+            proposition = content.partition(":")[2].strip()
+            if (
+                proposition
+                and proposition in source
+                # Toolkit interprets pipes as relationships inside a detail.
+                and "|" not in proposition
+                and not proposition.startswith((*boundary, "entities:", "entity-"))
+            ):
+                pending = proposition
+    if pending:
+        repaired.append(pending)
+    return "\n".join(repaired)
+
+
 def validated_collection(collection, propositions):
     # Legacy prompts placed this exact application-owned marker below Statements.
     # Remove only a fact-free marker absent from the actual proposition inputs.
@@ -254,7 +286,7 @@ def retry_topic_extraction(propositions):
 
     def repair(batch):
         raw = GraphRAGConfig.extraction_llm.predict(template, text="\n".join(batch))
-        parsed, _ = parse_extracted_topics(raw)
+        parsed, _ = parse_extracted_topics(restore_exact_fact_free_details(raw, batch))
         try:
             return validated_collection(parsed.model_dump(), batch)
         except ValueError:
