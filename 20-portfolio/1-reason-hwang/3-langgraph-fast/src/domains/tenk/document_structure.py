@@ -18,6 +18,20 @@ from bs4.element import Comment, NavigableString, Tag
 
 PARSER_VERSION = "sec-model1/2.5"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
+_ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s+[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
+_CURRENT_REPORT_COVER_DATE = re.compile(
+    r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?\bDate of report\s*"
+    r"\(\s*Date of earliest event reported\s*\)\s*:?\s*"
+    rf"({_ENGLISH_REPORT_DATE})\b",
+    re.IGNORECASE,
+)
+_CURRENT_REPORT_ITEM = re.compile(r"\bItem\s+(\d{1,2})\s*\.\s*(\d{2})\b", re.IGNORECASE)
+_EARNINGS_PERIOD_END = re.compile(
+    r"\b(?:fiscal\s+)?(?:quarter(?:\s+and\s+(?:full\s+|fiscal\s+)?year)?"
+    r"|period|(?:full\s+)?year)\s+end(?:ed|ing)\s+"
+    rf"({_ENGLISH_REPORT_DATE})\b",
+    re.IGNORECASE,
+)
 ITEM_CODES = (
     "1",
     "1A",
@@ -329,7 +343,12 @@ def _named_co_filer_contexts(
     return matched
 
 
-def matches_8k_earliest_event_date(
+def current_report_cover_date(text: str) -> str | None:
+    dates = _CURRENT_REPORT_COVER_DATE.findall(" ".join(text.split()))
+    return normalize_filing_date(dates[0]) if len(dates) == 1 else None
+
+
+def matches_8k_report_dates(
     source_dates: set[str],
     *,
     cik: str,
@@ -338,9 +357,10 @@ def matches_8k_earliest_event_date(
     filing_date: str | None,
     report_date: str | None,
     source_url: str | None,
+    source_html: str | None = None,
 ) -> bool:
-    """Accept an earlier cover-page event date when the SEC header uses the filing date."""
-    if form not in {"8-K", "8-K/A"} or not filing_date or report_date != filing_date:
+    """Validate EDGAR current reports whose event and reporting period differ."""
+    if form not in {"8-K", "8-K/A"} or not filing_date or not report_date:
         return False
     if (
         len(source_dates) != 1
@@ -364,13 +384,29 @@ def matches_8k_earliest_event_date(
     event_date = next(iter(source_dates))
     if not all(
         isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
-        for value in (event_date, filing_date)
+        for value in (event_date, filing_date, report_date)
     ):
         return False
     try:
-        return datetime.fromisoformat(event_date) < datetime.fromisoformat(filing_date)
+        event, filed, period = map(datetime.fromisoformat, (event_date, filing_date, report_date))
     except ValueError:
         return False
+    if period == filed:
+        return event < filed
+    if not source_html or event != filed or period >= event:
+        return False
+
+    visible = " ".join(display_text(sanitize_html(source_html)).split())
+    if current_report_cover_date(visible) != event_date:
+        return False
+    headers = list(_CURRENT_REPORT_ITEM.finditer(visible))
+    for start, following in zip(headers, [*headers[1:], None], strict=True):
+        if start.groups() != ("2", "02"):
+            continue
+        statement = visible[start.end() : following.start() if following else len(visible)]
+        if earnings_period := _EARNINGS_PERIOD_END.search(statement):
+            return normalize_filing_date(earnings_period.group(1)) == report_date
+    return False
 
 
 def normalize_filing_date(text: str) -> str:
@@ -447,7 +483,7 @@ def _validate_document_identity(
                 element.get("contextref") not in co_filer_contexts
                 for element in declarations["dei:documenttype"]
             )
-            if explicit_issuer and explicit_form and matches_8k_earliest_event_date(
+            if explicit_issuer and explicit_form and matches_8k_report_dates(
                 values,
                 cik=meta.cik,
                 accession_no=meta.accession_no,
@@ -455,6 +491,7 @@ def _validate_document_identity(
                 filing_date=meta.filing_date,
                 report_date=meta.report_date,
                 source_url=meta.source_url,
+                source_html=str(soup),
             ):
                 continue
         if key.endswith("documenttype") and meta.form_type.endswith("/A"):

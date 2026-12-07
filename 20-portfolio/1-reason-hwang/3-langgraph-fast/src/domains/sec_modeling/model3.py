@@ -15,8 +15,8 @@ from lxml import etree  # type: ignore[attr-defined]
 from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
 from domains.tenk.document_structure import (
     SUPPORTED_FILING_FORMS,
-    matches_8k_earliest_event_date,
-    normalize_filing_date,
+    current_report_cover_date,
+    matches_8k_report_dates,
 )
 
 _XBRL_MARKUP = re.compile(
@@ -27,12 +27,6 @@ _XBRL_MARKUP = re.compile(
 )
 _PLAIN_FILING_MARKUP = re.compile(r"<(?:html|body|document)(?=[\s/>])", re.IGNORECASE)
 _PLAIN_FILING_HEADER = re.compile(r"\bFORM\s+(?:10-K|10-Q|8-K)\b", re.IGNORECASE)
-_CURRENT_REPORT_COVER_DATE = re.compile(
-    r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?\bDate of report\s*"
-    r"\(\s*Date of earliest event reported\s*\)\s*:?\s*"
-    r"([A-Za-z]+\.?\s+[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4})\b",
-    re.IGNORECASE,
-)
 
 
 def digest(value):
@@ -290,9 +284,7 @@ def _current_report_cover_date(source_html):
     for hidden in body.xpath(".//script | .//style | .//*[@hidden] | .//*[name()='ix:header']"):
         if hidden.getparent() is not None:
             hidden.getparent().remove(hidden)
-    cover = " ".join(" ".join(body.itertext()).split())
-    dates = _CURRENT_REPORT_COVER_DATE.findall(cover)
-    return normalize_filing_date(dates[0]) if len(dates) == 1 else None
+    return current_report_cover_date(" ".join(body.itertext()))
 
 
 def _validate_filing_facts(
@@ -360,7 +352,7 @@ def _validate_filing_facts(
         and _current_report_cover_date(source_html) == report_date
     ):
         source_dates = {report_date}
-    if report_date and source_dates != {report_date} and not matches_8k_earliest_event_date(
+    if report_date and source_dates != {report_date} and not matches_8k_report_dates(
         source_dates,
         cik=cik,
         accession_no=accession_no,
@@ -368,6 +360,7 @@ def _validate_filing_facts(
         filing_date=filing_date,
         report_date=report_date,
         source_url=source_url,
+        source_html=source_html,
     ):
         raise ValueError("XBRL DocumentPeriodEndDate does not match filing metadata")
     return issuer_facts

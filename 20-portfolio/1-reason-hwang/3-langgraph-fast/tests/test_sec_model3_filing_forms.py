@@ -164,6 +164,36 @@ def test_current_report_xbrl_accepts_earlier_event_only_for_its_edgar_source():
         )
 
 
+def test_earnings_current_report_xbrl_accepts_edgar_reporting_period():
+    facts = [
+        {
+            "context": {"entityIdentifier": "320193"},
+            "namespaceUri": "https://xbrl.sec.gov/dei/2026",
+            "localName": concept,
+            "normalizedValue": value,
+        }
+        for concept, value in (
+            ("DocumentType", "8-K"),
+            ("DocumentPeriodEndDate", "2026-02-24"),
+        )
+    ]
+    html = (
+        "<html><body><h1>FORM 8-K</h1>"
+        "<p>Date of Report (Date of earliest event reported): February 24, 2026</p>"
+        "<h2>Item 2.02</h2><p>Quarter ended December 31, 2025.</p></body></html>"
+    )
+    metadata = {"filing_date": "2026-02-24", "accession_no": "0000320193-26-000001",
+                "source_url": SOURCE_URL}
+    assert model3._validate_filing_facts(
+        facts, "0000320193", "8-K", "2025-12-31", source_html=html, **metadata,
+    ) == facts
+    with pytest.raises(ValueError, match="DocumentPeriodEndDate"):
+        model3._validate_filing_facts(
+            facts, "0000320193", "8-K", "2025-12-31",
+            source_html=html.replace("Item 2.02", "Item 9.01"), **metadata,
+        )
+
+
 @pytest.mark.parametrize(
     ("form", "tagged_date", "cover_date", "accepted"),
     [

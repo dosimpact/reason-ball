@@ -191,6 +191,31 @@ def test_edgar_filing_day_and_current_report_event_date_are_distinct(form):
         parse_filing_document(missing_issuer, meta)
 
 
+def test_earnings_current_report_can_use_prior_period_in_edgar_metadata():
+    raw = document(
+        "<h1>FORM 8-K</h1><p>Date of Report (Date of earliest event reported): February 24, 2026</p>"
+        "<h2>Item 2.02 Results of Operations and Financial Condition</h2>"
+        "<p>The issuer announced earnings for the quarter and full year ended December 31, 2025.</p>"
+        "<h2>Item 9.01 Financial Statements and Exhibits</h2><p>Exhibit 99.1</p>",
+        "8-K",
+    ).replace(b">December 31, 2025</ix:nonNumeric>", b">February 24, 2026</ix:nonNumeric>")
+    meta = replace(
+        META, form_type="8-K", filing_date="2026-02-24", report_date="2025-12-31",
+        source_url="https://www.sec.gov/Archives/edgar/data/1834584/000183458426000024/report.htm",
+    )
+    filing = parse_filing_document(raw, meta)["nodes"][1]["properties"]
+    assert filing["reportDate"] == "2025-12-31"
+    for altered, metadata in (
+        (raw, replace(meta, report_date="2025-12-30")),
+        (raw, replace(meta, source_url=meta.source_url.replace("26000024", "26000025"))),
+        (raw.replace(b"Item 2.02", b"Item 8.01"), meta),
+        (raw.replace(b"<p>The issuer announced", b"<p hidden>The issuer announced"), meta),
+        (raw.replace(b"reported): February 24", b"reported): February 23"), meta),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+            parse_filing_document(altered, metadata)
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [
