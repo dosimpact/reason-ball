@@ -224,7 +224,17 @@ class GraphStore:
             g=generation,
             kind=kind,
         )
-        return [json.loads(r["data"]) for r in rows]
+        if rows or kind not in (None, "Item"):
+            return [json.loads(row["data"]) for row in rows]
+        # Older stage-1 runs saved a second copy as a SecRecord. New runs
+        # read the published Item nodes through the scoped Filing relationship.
+        items = self.query(
+            """MATCH (g:SecGeneration {id:$g,stage:1})
+            MATCH (:Filing {id:g.filingId})-[:HAS_ITEM]->(item:Item {generationId:g.id,filingId:g.filingId})
+            RETURN properties(item) AS item ORDER BY item.id""",
+            g=generation,
+        )
+        return [{**row["item"], "type": "Item"} for row in items]
 
     def publish(self, request, stage, generation, counts, config_hash, *, model2_quality=None):
         # Serializes publication; verifies model-2 still references the active model-1.

@@ -23,7 +23,7 @@ def build_document(request, generation, store, progress, cancelled):
         ),
     )
     mapping = {}
-    records = []
+    items = []
     for node in payload["nodes"]:
         old = node["key"]["id"]
         label = node["labels"][0]
@@ -35,14 +35,14 @@ def build_document(request, generation, store, progress, cancelled):
             node["properties"].update(
                 generationId=generation, filingId=request.filing_id
             )
-            records.append({"type": "Item", **node["properties"]})
+            items.append(node["properties"])
     for rel in payload["relationships"]:
         for end in ("start", "end"):
             rel[end]["key"]["id"] = mapping.get(
                 rel[end]["key"]["id"], rel[end]["key"]["id"]
             )
     chunk_count = 0
-    for index, item in enumerate(records, start=1):
+    for index, item in enumerate(items, start=1):
         if cancelled():
             raise InterruptedError("Execution cancelled")
         chunks = item_search_chunks(item, issuer) or []
@@ -60,16 +60,15 @@ def build_document(request, generation, store, progress, cancelled):
             ]
             save_document_vectors(store, generation, request.filing_id, "chunk", nodes)
         chunk_count += len(chunks)
-        progress(completed=index, total=len(records), itemCode=item["itemCode"])
+        progress(completed=index, total=len(items), itemCode=item["itemCode"])
 
     writer = Neo4jWriter()
     try:
         writer.write_graph(payload)
     finally:
         writer.close()
-    store.save_records(generation, request.filing_id, 1, records)
     return {
-        "items": len(records),
+        "items": len(items),
         "chunks": chunk_count,
         "excludedBeforeFirstItemCharacters": payload["summary"][
             "excludedBeforeFirstItemCharacters"

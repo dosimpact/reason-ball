@@ -59,7 +59,21 @@ tests {
     expect(evidence.data.supportingChunks.map(chunk => chunk.id)).to.deep.equal([hit.evidenceId]);
     expect(evidence.data.supportingChunks[0].text).to.include(quote);
   });
+  const item = await bru.sendRequest({
+    method: "GET", url: baseUrl + "/api/sec-analysis/evidence/" + encodeURIComponent(hit.itemId), headers
+  });
+  test("The current Item itself retains the original citation shape", () => {
+    expect(item.status).to.equal(200);
+    expect(item.data.id).to.equal(hit.itemId);
+    expect(item.data.type).to.equal("Item");
+    expect(item.data.generationId).to.equal(generationId);
+    expect(item.data.itemCode).to.equal("1A");
+    expect(item.data.isActive).to.equal(true);
+    expect(item.data.displayHtml).to.include(quote);
+    expect(item.data.text).to.include(quote);
+  });
   bru.setVar("model1EvidenceId", hit.evidenceId);
+  bru.setVar("model1OriginalItemId", hit.itemId);
 }
 
 docs {

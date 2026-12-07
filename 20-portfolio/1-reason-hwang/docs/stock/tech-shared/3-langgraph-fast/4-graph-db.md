@@ -80,7 +80,7 @@ Neo4j에는 원본 전체가 아닌 가공 Item HTML·text, lexical graph와 XBR
 게시된 과거 evidence ID는 인용 재현을 위해 조회할 수 있으며 `isActive`로 현재 여부를 표시한다.
 게시되지 않은 staging 근거는 조회하지 않는다.
 `SecGeneration`, `SecPublication`, `SecRun`은 결과 게시와 복구를 위한 제어 메타데이터다.
-`SecRecord`는 가공 결과의 페이지 조회 표현이고 실제 도메인 노드·관계도 별도로 저장한다.
+신규 모델링 1 결과의 원본은 `Filing`에 연결된 해당 generation의 `Item` 노드다. 같은 Item의 HTML·텍스트를 `SecRecord`에 중복 저장하지 않는다. 기존 `SecRecord` 기반 Item과 다른 단계의 결과는 이전 계약으로 계속 읽을 수 있다.
 Toolkit lexical tenant는 generation과 연결한다. 이전 PoC 노드를 삭제하거나 과거 run을 생성하지 않는다.
 
 Neo4j 5.26의 내장 벡터 인덱스를 사용한다. 임베딩은 애플리케이션에서 생성하므로 GenAI plugin,

@@ -169,11 +169,21 @@ def facts(request, store):
 
 def evidence(evidence_id, store):
     rows = store.query(
-        "MATCH (r:SecRecord {id:$id}) MATCH (g:SecGeneration {id:r.generationId}) RETURN r.data AS data, EXISTS { MATCH (:SecPublication)-[:ACTIVE]->(g) } AS isActive",
+        """CALL {
+            MATCH (r:SecRecord {id:$id}) MATCH (g:SecGeneration {id:r.generationId})
+            RETURN r.data AS data, null AS item, g
+            UNION ALL
+            MATCH (i:Item {id:$id}) MATCH (g:SecGeneration {id:i.generationId,stage:1,filingId:i.filingId})
+            WHERE NOT EXISTS { MATCH (:SecRecord {id:$id}) }
+            RETURN null AS data, properties(i) AS item, g
+        }
+        RETURN data,item,EXISTS { MATCH (:SecPublication)-[:ACTIVE]->(g) } AS isActive""",
         id=evidence_id,
     )
     if rows:
-        return {**json.loads(rows[0]["data"]), "isActive": rows[0]["isActive"]}
+        row = rows[0]
+        record = json.loads(row["data"]) if row["data"] is not None else {**row["item"], "type": "Item"}
+        return {**record, "isActive": row["isActive"]}
     if evidence_id.endswith(":evidence"):
         rows = store.query(
             "MATCH (r:SecRecord {id:$id}) MATCH (g:SecGeneration {id:r.generationId}) RETURN r.data AS data, EXISTS { MATCH (:SecPublication)-[:ACTIVE]->(g) } AS isActive",

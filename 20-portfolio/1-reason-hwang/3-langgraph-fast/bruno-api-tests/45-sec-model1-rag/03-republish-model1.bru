@@ -64,6 +64,17 @@ tests {
     expect(previous.data.text).to.include(bru.getVar("model1Quote"));
     expect(previous.data.text).not.to.include(bru.getVar("model1UpdatedQuote"));
   });
+  const historicItem = await bru.sendRequest({
+    method: "GET", url: baseUrl + "/api/sec-analysis/evidence/" + encodeURIComponent(bru.getVar("model1OriginalItemId")), headers
+  });
+  test("The prior Item itself keeps its original body and historical state", () => {
+    expect(historicItem.status).to.equal(200);
+    expect(historicItem.data.type).to.equal("Item");
+    expect(historicItem.data.generationId).to.equal(previousId);
+    expect(historicItem.data.isActive).to.equal(false);
+    expect(historicItem.data.displayHtml).to.include(bru.getVar("model1Quote"));
+    expect(historicItem.data.displayHtml).not.to.include(bru.getVar("model1UpdatedQuote"));
+  });
   bru.setVar("model1ReplacementGeneration", completed.generationId);
 }
 
