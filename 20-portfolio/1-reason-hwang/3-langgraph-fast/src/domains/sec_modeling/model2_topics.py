@@ -43,10 +43,11 @@ from domains.sec_modeling.model2_policy import (
 )
 
 
-def benchmark_topic_workers():
-    setting = os.getenv("SEC_BENCHMARK_TOPIC_WORKERS", "1") if usage_enabled() else "1"
+def topic_classification_workers():
+    name = "SEC_BENCHMARK_TOPIC_WORKERS" if usage_enabled() else "SEC_MODEL2_TOPIC_WORKERS"
+    setting = os.getenv(name, "1")
     if setting not in {"1", "2", "3", "4"}:
-        raise ValueError("SEC_BENCHMARK_TOPIC_WORKERS must be between 1 and 4")
+        raise ValueError(f"{name} must be between 1 and 4")
     return int(setting)
 
 
@@ -56,7 +57,18 @@ def score_chunks(chunks, workers):
             yield classify_propositions(propositions, context)
         return
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        yield from pool.map(lambda inputs: classify_propositions(*inputs), chunks)
+        scores_by_key = {}
+        ordered = []
+        for propositions, context in chunks:
+            if not propositions:
+                ordered.append(None)
+                continue
+            key = topic_cache_key(propositions, context)
+            if key not in scores_by_key:
+                scores_by_key[key] = pool.submit(classify_propositions, propositions, context)
+            ordered.append(scores_by_key[key])
+        for score in ordered:
+            yield score.result() if score is not None else []
 
 
 def topic_model():
@@ -285,16 +297,20 @@ def recover_refused_topic_choices(client, body, raw):
     return {**raw, "answers": answers}
 
 
+def topic_cache_key(propositions, context):
+    return hashlib.sha256(
+        json.dumps(
+            [topic_answer_policy_hash(), context or {}, propositions], sort_keys=True
+        ).encode()
+    ).hexdigest()
+
+
 def classify_propositions(propositions, context=None):
     if not propositions:
         return []
     context = context or {}
     oauth = classification_provider() == OAUTH_PROVIDER
-    cache_key = hashlib.sha256(
-        json.dumps(
-            [topic_answer_policy_hash(), context, propositions], sort_keys=True
-        ).encode()
-    ).hexdigest()
+    cache_key = topic_cache_key(propositions, context)
     cache_path = Path(".tmp/sec-modeling/topic-decision-cache") / (cache_key + ".json")
     if cache_path.is_file():
         cached = json.loads(cache_path.read_text())

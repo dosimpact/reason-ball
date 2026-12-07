@@ -135,8 +135,10 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     from domains.sec_modeling.model2_cache import LegacyValidatedPromptCache
     from domains.sec_modeling.model2_topics import (
         DecisionsTopicReclassifier,
-        benchmark_topic_workers,
+        topic_classification_workers,
     )
+
+    classification_workers = topic_classification_workers()
 
     extraction = ExtractionConfig(
         extraction_llm=LegacyValidatedPromptCache(
@@ -181,7 +183,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
         DecisionsTopicReclassifier(
             evidence_dir=str(evidence_dir),
             tenant_id_value=tenant.value,
-            classification_workers=benchmark_topic_workers(),
+            classification_workers=classification_workers,
         )
     )
     counts = {}

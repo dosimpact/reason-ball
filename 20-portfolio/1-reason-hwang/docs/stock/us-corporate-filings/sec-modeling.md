@@ -100,6 +100,7 @@ Statement별 8지선다 확률로 다시 배정한다. 한 청크에서 최대 2
 
 Decisions는 `SEC_DECISIONS_API_KEY` 또는 `OPENAI_API_KEY`를 사용하고 OAuth proxy로 fallback하지 않는다.
 질문 ID·개수·중복·선택지·확률을 검증하며 거절·잘못된 응답·호출 실패는 빈 성공 결과로 게시하지 않는다.
+일반 모델링 2 워커의 `SEC_MODEL2_TOPIC_WORKERS`는 한 Item 내 청크 주제 분류의 동시 요청 수를 1~4로 설정한다. 기본값은 1이며, 청크 순서와 분류 제공자·모델·입력·캐시·결과 검증을 유지한다. 같은 배치에서 동일한 분류 입력은 진행 중인 요청도 공유한다. 벤치마크 계측은 별도의 `SEC_BENCHMARK_TOPIC_WORKERS`를 사용한다.
 추출과 최종 배정의 정책·프롬프트·모델은 캐시와 게시 config hash에 반영한다. 이전 정책 캐시는 재사용하지
 않으며 활성 결과는 성공한 새 generation의 검증·게시 전까지 보존한다. 기본 API 필드·6종 그래프·근거 및
 Chunk/Statement 임베딩 계약은 유지한다. 같은 Source의 동일 Statement가 여러 Chunk에 나타나면

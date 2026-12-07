@@ -393,17 +393,54 @@ def test_topic_workers_keep_order_and_match_serial(monkeypatch):
     assert list(model2_topics.score_chunks(chunks, 4)) == expected
 
 
-def test_topic_worker_setting_is_limited_to_metered_benchmarks(monkeypatch):
+def test_parallel_topic_workers_share_inflight_requests_for_identical_chunks(monkeypatch):
+    from threading import Barrier
+
+    from domains.sec_modeling import model2_topics
+
+    first = (["Repeated statement"], {"chunk": "first"})
+    second = (["Repeated statement"], {"chunk": "second"})
+    barrier = Barrier(2, timeout=2)
+    calls = []
+
+    def classify(propositions, context):
+        calls.append((propositions, context))
+        barrier.wait()
+        return [context["chunk"]]
+
+    monkeypatch.setattr(model2_topics, "classify_propositions", classify)
+    assert list(model2_topics.score_chunks([first, ([], {}), second, first], 2)) == [
+        ["first"], [], ["second"], ["first"],
+    ]
+    assert sorted(context["chunk"] for _, context in calls) == ["first", "second"]
+
+
+def test_topic_worker_settings_are_independent_of_benchmark_instrumentation(monkeypatch):
     from domains.sec_modeling import model2_topics
 
     monkeypatch.delenv("SEC_BENCHMARK_USAGE_DIR", raising=False)
+    monkeypatch.delenv("SEC_MODEL2_TOPIC_WORKERS", raising=False)
     monkeypatch.setenv("SEC_BENCHMARK_TOPIC_WORKERS", "4")
-    assert model2_topics.benchmark_topic_workers() == 1
+    assert model2_topics.topic_classification_workers() == 1
+    monkeypatch.setenv("SEC_MODEL2_TOPIC_WORKERS", "2")
+    assert model2_topics.topic_classification_workers() == 2
     monkeypatch.setenv("SEC_BENCHMARK_USAGE_DIR", "/owned/scratch")
-    assert model2_topics.benchmark_topic_workers() == 4
-    monkeypatch.setenv("SEC_BENCHMARK_TOPIC_WORKERS", "5")
-    with pytest.raises(ValueError, match="between 1 and 4"):
-        model2_topics.benchmark_topic_workers()
+    assert model2_topics.topic_classification_workers() == 4
+    monkeypatch.delenv("SEC_BENCHMARK_TOPIC_WORKERS")
+    assert model2_topics.topic_classification_workers() == 1
+
+
+@pytest.mark.parametrize(
+    ("instrumented", "setting"),
+    [(False, "SEC_MODEL2_TOPIC_WORKERS"), (True, "SEC_BENCHMARK_TOPIC_WORKERS")],
+)
+def test_topic_workers_reject_out_of_range_parallelism(monkeypatch, instrumented, setting):
+    from domains.sec_modeling import model2_topics
+
+    monkeypatch.setenv("SEC_BENCHMARK_USAGE_DIR", "/owned/scratch" if instrumented else "")
+    monkeypatch.setenv(setting, "5")
+    with pytest.raises(ValueError, match=f"{setting} must be between 1 and 4"):
+        model2_topics.topic_classification_workers()
 
 
 def test_model2_omits_only_a_heading_only_reserved_item():
