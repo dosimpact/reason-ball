@@ -216,6 +216,44 @@ def test_earnings_current_report_can_use_prior_period_in_edgar_metadata():
             parse_filing_document(altered, metadata)
 
 
+@pytest.mark.parametrize("form", ["8-K", "8-K/A"])
+def test_current_report_can_use_period_from_its_own_date_tag_context(form):
+    context = (
+        b'<xbrli:context id="report"><xbrli:entity>'
+        b'<xbrli:identifier scheme="http://www.sec.gov/CIK">0001834584</xbrli:identifier>'
+        b'</xbrli:entity><xbrli:period><xbrli:startDate>2026-09-14</xbrli:startDate>'
+        b'<xbrli:endDate>2026-09-14</xbrli:endDate></xbrli:period></xbrli:context>'
+    )
+    raw = document(
+        f"<h1>FORM {form}</h1>"
+        "<p>Date of Report (Date of earliest event reported): September 28, 2026</p>"
+        "<h2>Item 8.01 Other Events</h2><p>The issuer disclosed securities sales.</p>", form
+    ).replace(
+        b'name="dei:DocumentPeriodEndDate">December 31, 2025',
+        b'name="dei:DocumentPeriodEndDate" contextRef="report">September 28, 2026',
+    ).replace(b"</ix:hidden></ix:header>", b"</ix:hidden><ix:resources>" + context + b"</ix:resources></ix:header>")
+    meta = replace(
+        META, form_type=form, filing_date="2026-09-28", report_date="2026-09-14",
+        source_url="https://www.sec.gov/Archives/edgar/data/1834584/000183458426000024/report.htm",
+    )
+    result = parse_filing_document(raw, meta)
+    assert result["nodes"][1]["properties"]["reportDate"] == "2026-09-14"
+
+    for altered, metadata in (
+        (raw, replace(meta, report_date="2026-09-13")),
+        (raw, replace(meta, filing_date="2026-09-29")),
+        (raw, replace(meta, source_url=meta.source_url.replace("26000024", "26000025"))),
+        (raw.replace(b'contextRef="report"', b'contextRef="wrong"'), meta),
+        (raw.replace(b"</xbrli:identifier>", b"</xbrli:identifier><xbrli:segment/>"), meta),
+        (raw.replace(b"0001834584</xbrli:identifier>", b"0001834585</xbrli:identifier>"), meta),
+        (raw.replace(b"2026-09-14</xbrli:endDate>", b"2026-09-15</xbrli:endDate>"), meta),
+        (raw.replace(b"reported): September 28", b"reported): September 27"), meta),
+        (raw.replace(context, context + context), meta),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+            parse_filing_document(altered, metadata)
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [

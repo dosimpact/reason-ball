@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.5"
+PARSER_VERSION = "sec-model1/2.6"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s+[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_DATE = re.compile(
@@ -365,6 +365,37 @@ def is_sec_filing_document_url(cik: str, accession_no: str, source_url: str | No
     )
 
 
+def _document_period_context_matches(
+    source_html: str, cik: str, event_date: str, report_date: str
+) -> bool:
+    soup = BeautifulSoup(source_html, "html.parser")
+    dates = soup.find_all(
+        "ix:nonnumeric", attrs={"name": re.compile(r"^dei:DocumentPeriodEndDate$", re.IGNORECASE)}
+    )
+    if len(dates) != 1 or normalize_filing_date(_inline_date_text(soup, dates[0])) != event_date:
+        return False
+    context_ref = dates[0].get("contextref")
+    contexts = soup.find_all(id=context_ref, limit=2) if context_ref else []
+    if len(contexts) != 1 or contexts[0].name != "xbrli:context":
+        return False
+    context = contexts[0]
+    entities = context.find_all("xbrli:entity", recursive=False)
+    periods = context.find_all("xbrli:period", recursive=False)
+    if len(entities) != 1 or len(periods) != 1 or context.find(["xbrli:segment", "xbrli:scenario"]):
+        return False
+    identifiers = entities[0].find_all("xbrli:identifier", recursive=False)
+    if len(identifiers) != 1 or identifiers[0].get("scheme") not in {
+        "http://www.sec.gov/CIK", "https://www.sec.gov/CIK"
+    }:
+        return False
+    period = periods[0].find_all(True, recursive=False)
+    return (
+        identifiers[0].get_text(strip=True).zfill(10) == cik
+        and [tag.name for tag in period] == ["xbrli:startdate", "xbrli:enddate"]
+        and all(tag.get_text(strip=True) == report_date for tag in period)
+    )
+
+
 def matches_8k_report_dates(
     source_dates: set[str],
     *,
@@ -399,6 +430,8 @@ def matches_8k_report_dates(
     visible = " ".join(display_text(sanitize_html(source_html)).split())
     if current_report_cover_date(visible) != event_date:
         return False
+    if _document_period_context_matches(source_html, cik, event_date, report_date):
+        return True
     headers = list(_CURRENT_REPORT_ITEM.finditer(visible))
     for start, following in zip(headers, [*headers[1:], None], strict=True):
         if start.groups() != ("2", "02"):
