@@ -112,6 +112,16 @@ def test_filing_period_accepts_english_day_first_inline_date():
         parse_filing_document(raw, replace(META, report_date="2025-12-30"))
 
 
+def test_filing_period_accepts_a_line_break_before_the_inline_date_comma():
+    raw = document("<h2>Item 1. Business</h2><p>Reported activity.</p>").replace(
+        b"December 31, 2025", b"\nJuly 31\n, 2026"
+    )
+    metadata = replace(META, report_date="2026-07-31")
+    parse_filing_document(raw, metadata)
+    with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+        parse_filing_document(raw, replace(metadata, report_date="2026-07-30"))
+
+
 @pytest.mark.parametrize(
     ("source_date", "report_date"),
     [

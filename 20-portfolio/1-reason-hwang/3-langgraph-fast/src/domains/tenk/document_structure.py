@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.4"
+PARSER_VERSION = "sec-model1/2.5"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 ITEM_CODES = (
     "1",
@@ -427,7 +427,7 @@ def _validate_document_identity(
                 value = re.sub(
                     r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", value, flags=re.IGNORECASE
                 )
-                value = re.sub(r",(?=\d)", ", ", value)
+                value = re.sub(r"\s*,\s*", ", ", value)
                 for pattern in (
                     "%Y-%m-%d",
                     "%B %d, %Y",
