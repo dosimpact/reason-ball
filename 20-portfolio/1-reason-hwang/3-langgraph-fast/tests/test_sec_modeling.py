@@ -323,6 +323,54 @@ def test_wrong_vector_schema_rejected(dimension, similarity, state):
         store.validate_indexes()
 
 
+@pytest.mark.parametrize(
+    "profile, ready, ddl_allowed",
+    [("local", True, False), ("local", False, True), ("stage", False, False)],
+)
+def test_modeling_schema_bootstraps_only_when_local_schema_is_missing(
+    profile, ready, ddl_allowed
+):
+    from domains.sec_modeling.store import GraphStore, ModelingSchemaNotReady
+
+    store = object.__new__(GraphStore)
+    store.profile = profile
+    queries = []
+    constraint_names = (
+        "secgeneration_id", "secrecord_id", "secpublication_id", "secrun_id", "secvector_id"
+    )
+
+    def query(cypher, **params):
+        nonlocal ready
+        queries.append(cypher)
+        if cypher.startswith("SHOW CONSTRAINTS"):
+            return [{"name": name} for name in constraint_names] if ready else []
+        if cypher.startswith("SHOW INDEXES"):
+            return [
+                {"name": name, "state": "ONLINE", "type": "VECTOR",
+                 "options": {"indexConfig": {
+                     "vector.dimensions": 768, "vector.similarity_function": "cosine",
+                 }}}
+                for name in params["names"]
+            ]
+        if cypher.startswith("CALL db.awaitIndex"):
+            ready = True
+        return []
+
+    store.query = query
+    if profile == "stage" and not ready:
+        with pytest.raises(ModelingSchemaNotReady, match="schema migration"):
+            store.initialize()
+    else:
+        store.initialize()
+
+    if ddl_allowed:
+        assert sum(cypher.startswith("CREATE") for cypher in queries) == 9
+        assert sum(cypher.startswith("CALL db.awaitIndex") for cypher in queries) == 4
+    else:
+        assert all(cypher.startswith("SHOW") for cypher in queries)
+        assert len(queries) == (2 if ready else 1)
+
+
 def test_extraction_credentials_never_inherit_embedding_key(monkeypatch):
     from domains.sec_modeling.llm import extraction_api_key
 

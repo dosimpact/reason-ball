@@ -8,8 +8,15 @@ from neo4j import GraphDatabase
 from domains.sec_modeling.embedding import CACHE_INDEX, DIMENSIONS, VECTOR_INDEX
 from settings import AppSettings, get_settings
 
+CONSTRAINED_LABELS = ("SecGeneration", "SecRecord", "SecPublication", "SecRun", "SecVector")
+GENERATION_INDEXES = ("sec_record_generation", "sec_vector_generation")
+
 
 class RunAlreadyExecuting(RuntimeError):
+    pass
+
+
+class ModelingSchemaNotReady(ValueError):
     pass
 
 
@@ -32,33 +39,16 @@ class GraphStore:
             return session.run(cypher, **params).data()
 
     def initialize(self, *, allow_migration: bool = False):
-        if not allow_migration and self.profile not in (None, "local"):
-            names = {
-                r["name"] for r in self.query("SHOW CONSTRAINTS YIELD name RETURN name")
-            }
-            required = {
-                f"{label.lower()}_id"
-                for label in (
-                    "SecGeneration",
-                    "SecRecord",
-                    "SecPublication",
-                    "SecRun",
-                    "SecVector",
-                )
-            }
-            if not required.issubset(names):
-                raise ValueError(
-                    "SEC modeling schema migration required; DDL is local-only"
-                )
-            self.validate_indexes()
-            return
-        for label in (
-            "SecGeneration",
-            "SecRecord",
-            "SecPublication",
-            "SecRun",
-            "SecVector",
-        ):
+        if not allow_migration:
+            try:
+                self.validate_constraints()
+                self.validate_indexes()
+            except ModelingSchemaNotReady:
+                if self.profile not in (None, "local"):
+                    raise
+            else:
+                return
+        for label in CONSTRAINED_LABELS:
             self.query(
                 f"CREATE CONSTRAINT {label.lower()}_id IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE"
             )
@@ -77,14 +67,23 @@ class GraphStore:
             "CREATE INDEX sec_vector_generation IF NOT EXISTS FOR (n:SecVector) ON (n.generationId)"
         )
 
-        for name in (VECTOR_INDEX, CACHE_INDEX, "sec_record_generation", "sec_vector_generation"):
+        for name in (VECTOR_INDEX, CACHE_INDEX, *GENERATION_INDEXES):
             self.query("CALL db.awaitIndex($name, 30)", name=name)
+        self.validate_constraints()
         self.validate_indexes()
+
+    def validate_constraints(self):
+        names = {row["name"] for row in self.query("SHOW CONSTRAINTS YIELD name RETURN name")}
+        required = {f"{label.lower()}_id" for label in CONSTRAINED_LABELS}
+        if not required.issubset(names):
+            raise ModelingSchemaNotReady(
+                "SEC modeling schema migration required; DDL is local-only"
+            )
 
     def validate_indexes(self):
         rows = self.query(
             "SHOW INDEXES YIELD name,type,state,options WHERE name IN $names RETURN name,type,state,options",
-            names=[VECTOR_INDEX, CACHE_INDEX],
+            names=[VECTOR_INDEX, CACHE_INDEX, *GENERATION_INDEXES],
         )
         indexes = {row["name"]: row for row in rows}
         vector = indexes.get(VECTOR_INDEX, {})
@@ -95,11 +94,13 @@ class GraphStore:
             or config.get("vector.dimensions") != DIMENSIONS
             or str(config.get("vector.similarity_function", "")).lower() != "cosine"
         ):
-            raise ValueError(
+            raise ModelingSchemaNotReady(
                 f"SEC vector index must be ONLINE with {DIMENSIONS} dimensions and cosine; explicit schema migration required"
             )
         if indexes.get(CACHE_INDEX, {}).get("state") != "ONLINE":
-            raise ValueError("SEC embedding cache index is missing or offline")
+            raise ModelingSchemaNotReady("SEC embedding cache index is missing or offline")
+        if any(indexes.get(name, {}).get("state") != "ONLINE" for name in GENERATION_INDEXES):
+            raise ModelingSchemaNotReady("SEC generation indexes are missing or offline")
 
     def run_state(self, run_id):
         rows = self.query("MATCH (r:SecRun {id:$id}) RETURN r", id=run_id)
