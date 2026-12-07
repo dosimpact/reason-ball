@@ -7,7 +7,7 @@ This domain owns the lifecycle of US corporate disclosure documents, including 1
 ## Owning components
 
 - `2-bff-apps`: SEC EDGAR collection and query APIs under `/api/sec/*`, TypeORM persistence, SSE progress, internal retries, and remote delivery used by the host.
-- `3-langgraph-fast`: 10-K parsing, retrieval, Graph RAG workflows, and model execution under `/internal/sec-modeling/*` and evidence/fact endpoints under `/api/sec-analysis/*`.
+- `3-langgraph-fast`: SEC filing parsing, retrieval, Graph RAG workflows, and model execution under `/internal/sec-modeling/*` and evidence/fact endpoints under `/api/sec-analysis/*`.
 - `infra/1-infra-graph-rag`: PostgreSQL and Neo4j persistence plus shared observability dependencies.
 - `1-fe-host`: user-facing routes and interactions that consume filing-domain APIs or analysis results.
 
@@ -15,13 +15,13 @@ This domain owns the lifecycle of US corporate disclosure documents, including 1
 
 - Synchronize and list companies.
 - Backfill metadata then optionally download documents through POST SSE; query filing state and separate original/amendment documents.
-- Parse and retrieve 10-K content through FastAPI/LangGraph workflows.
+- Parse and publish `10-K`, `10-K/A`, `10-Q`, `10-Q/A`, `8-K`, and `8-K/A` through SEC modeling workflows.
 - Persist filing metadata and application state in PostgreSQL and graph-oriented document data in Neo4j.
 - Store downloaded SEC primary-document bodies in `sec_collector.public.filings.document_content`; filings?includeContent=true does not depend on local files.
 - Prepare 10-K Neo4j uniqueness constraints automatically during local FastAPI startup; non-local
   profiles verify the constraints without modifying the database.
 
-10-Q belongs to this domain even when a specific 10-Q workflow is not yet implemented. Stock documents must distinguish implemented behavior from planned coverage.
+The SEC analysis chat has its own filing scope. Batch cohorts and publication validation are defined in [SEC modeling](sec-modeling.md#sec-modeling-106-대량-실행).
 
 ## Documentation routing
 

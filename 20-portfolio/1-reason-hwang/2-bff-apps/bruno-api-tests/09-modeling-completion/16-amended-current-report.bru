@@ -1,0 +1,21 @@
+meta {
+  name: SEC-MODELING-ADMIN-003 8-K/A publication with completion filter
+  type: http
+  seq: 16
+}
+get {
+  url: {{baseUrl}}/modeling/filings?formType=8-K%2FA&completedStages=3
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Current report without a filing date satisfies stage 3 completion", function () {
+    const body = res.getBody();
+    expect(body.total).to.equal(1);
+    expect(body.items[0].formType).to.equal("8-K/A");
+    expect(body.items[0].stages["3"].readiness).to.equal("ready");
+  });
+}

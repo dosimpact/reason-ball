@@ -12,16 +12,15 @@ assert {
   res.status: eq 200
 }
 tests {
-  test("Exact form and unsupported stages", function () {
+  test("Exact form and stage prerequisites", function () {
     const body = res.getBody();
     expect(body.total).to.equal(1);
     expect(body.items).to.have.lengthOf(1);
     const [filing] = body.items;
     expect(filing.formType).to.equal("10-Q/A");
     expect(filing.hasSource).to.equal(true);
-    for (const stage of Object.values(filing.stages)) {
-      expect(stage.status).to.equal("unsupported");
-      expect(stage.readiness).to.equal("unsupported");
-    }
+    expect(filing.stages["1"].readiness).to.equal("unprocessed");
+    expect(filing.stages["2"].readiness).to.equal("input_required");
+    expect(filing.stages["3"].readiness).to.equal("unprocessed");
   });
 }

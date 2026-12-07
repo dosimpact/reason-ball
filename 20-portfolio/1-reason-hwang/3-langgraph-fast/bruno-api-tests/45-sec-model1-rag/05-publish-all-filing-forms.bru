@@ -1,0 +1,74 @@
+meta {
+  name: Publish and search every collected SEC form
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/internal/sec-modeling/filings/publications
+  body: none
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const forms = ["10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"];
+  const baseUrl = req.getUrl().split("/internal/")[0];
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const cik = "0000009320";
+  const quote = "Our solar array expansion depends on one supplier for ceramic substrates.";
+  const stamp = Date.now();
+  for (const [index, formType] of forms.entries()) {
+    const runId = "bruno-model1-form-" + stamp + "-" + index;
+    const accessionNo = "0000009320-26-" + String(index + 1).padStart(6, "0");
+    const code = formType.startsWith("8-K") ? "1.01" : "1";
+    const documentType = formType.replace("/A", "");
+    const sourceHtml = "<html><body><ix:header><ix:hidden>"
+      + '<ix:nonNumeric name="dei:EntityCentralIndexKey">' + cik + "</ix:nonNumeric>"
+      + '<ix:nonNumeric name="dei:DocumentType">' + documentType + "</ix:nonNumeric>"
+      + "</ix:hidden></ix:header>"
+      + "<h2>Item " + code + ". Operating Results</h2><p>" + quote + "</p></body></html>";
+    const response = await bru.sendRequest({
+      method: "POST",
+      url: baseUrl + "/internal/sec-modeling/model-1/runs",
+      headers,
+      data: {
+        runId, executionToken: runId + "-token", cik, accessionNo, sourceHtml,
+        metadata: {
+          name: "Cinder Solar", ticker: "CINDER", formType,
+          filingDate: "2026-08-01", reportDate: "2026-06-30",
+          sourceUrl: "https://www.sec.gov/Archives/edgar/data/9320/" + accessionNo + ".htm"
+        }
+      }
+    });
+    const events = String(response.data).split("\n").filter(Boolean).map(JSON.parse);
+    const published = events.find(event => event.type === "completed");
+    const search = await bru.sendRequest({
+      method: "POST",
+      url: baseUrl + "/api/sec-analysis/search",
+      headers,
+      data: { query: "ceramic substrates", filingIds: ["filing:" + cik + ":" + accessionNo], itemCodes: [code] }
+    });
+    test(formType + " publishes and returns its own indexed Item excerpt", () => {
+      expect(response.status).to.equal(200);
+      expect(events.filter(event => event.type === "error")).to.deep.equal([]);
+      expect(published.counts.items).to.be.greaterThan(0);
+      expect(published.counts.chunks).to.be.greaterThan(0);
+      expect(search.status).to.equal(200);
+      expect(search.data.retrievalMode).to.equal("vector");
+      expect(search.data.items.some(item => item.generationId === published.generationId
+        && item.itemCode === code && item.text.includes(quote))).to.equal(true);
+    });
+  }
+}
+
+docs {
+  SEC-MODELING-101: model 1 accepts and indexes all six supported collection forms.
+}

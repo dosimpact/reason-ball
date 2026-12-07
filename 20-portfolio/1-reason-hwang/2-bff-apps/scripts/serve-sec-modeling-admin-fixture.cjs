@@ -62,20 +62,24 @@ async function main() {
   app.setGlobalPrefix('api/sec');
   await app.listen(3980, '127.0.0.1');
   const db = app.get(DataSource);
-  await db.query(`INSERT INTO companies(cik,name,ticker) VALUES ('0000320193','Apple fixture','AAPL'),('0000789019','Microsoft fixture','MSFT'),('0001045810','Nvidia fixture','NVDA')`);
+  await db.query(`INSERT INTO companies(cik,name,ticker) VALUES
+    ('0000320193','Apple fixture','AAPL'),('0000789019','Microsoft fixture','MSFT'),('0001045810','Nvidia fixture','NVDA'),
+    ('0000000001','Non-ticker blank fixture','   '),('0000000002','Non-ticker null fixture',NULL)`);
   const specs = [
     ['0000320193', '10-K', true], ['0000320193', '10-Q', true],
     ['0000789019', '10-K', false], ['0000789019', '10-K/A', true],
     ['0001045810', '10-K', true], ['0001045810', '10-K', true],
     ['0001045810', '20-F', true],
     ['0001045810', '10-Q/A', true], ['0001045810', '8-K', true], ['0001045810', '8-K/A', true],
+    ['0000000001', '8-K', true], ['0000000002', '10-K', true],
   ];
   const filings = [];
   for (const [i, [cik, form, source]] of specs.entries()) {
     const accession = `${cik}-26-${String(i + 1).padStart(6, '0')}`;
     const html = `<html><body>Owned fixture ${i + 1}</body></html>`;
     const hash = createHash('sha256').update(html).digest('hex');
-    await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_date,report_date,filing_url,document_content,checksum,status,document_downloaded_at,document_size_bytes) VALUES($1,$2,$3,$4,'2026-09-30','https://example.invalid/fixture',$5,$6,$7,CASE WHEN $5::text IS NULL THEN NULL ELSE now() END,octet_length($5::text))`, [cik, accession, form, `2026-11-${String(10 - i).padStart(2, '0')}`, source ? html : null, hash, source ? 'downloaded' : 'pending']);
+    const filingDate = i === 9 ? null : i === 8 ? '2006-11-02' : `2026-11-${String(Math.max(1, 10 - i)).padStart(2, '0')}`;
+    await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_date,report_date,filing_url,document_content,checksum,status,document_downloaded_at,document_size_bytes) VALUES($1,$2,$3,$4,'2026-09-30','https://example.invalid/fixture',$5,$6,$7,CASE WHEN $5::text IS NULL OR $5='' THEN NULL ELSE now() END,octet_length($5::text))`, [cik, accession, form, filingDate, source ? html : '', hash, source ? 'downloaded' : 'pending']);
     filings.push({ cik, accessionNo: accession, hash });
   }
   async function run(index, stage, status, priorStatus) {
@@ -90,7 +94,10 @@ async function main() {
   await run(3, 1, 'QUEUED'); await run(5, 1, 'FAILED');
   publications.set(filings[0].accessionNo, { '1': { generationId: 'published-1', sourceHash: filings[0].hash }, '2': { generationId: 'published-2', sourceHash: filings[0].hash, inputGenerationId: 'published-1' } });
   publications.set(filings[5].accessionNo, { '1': { generationId: 'old-publication', sourceHash: '0'.repeat(64) } });
-  if (process.env.SEC_COMPLETION_FIXTURE === '1') publications.set(filings[1].accessionNo, { '3': { generationId: 'q3', sourceHash: filings[1].hash } });
+  if (process.env.SEC_COMPLETION_FIXTURE === '1') {
+    publications.set(filings[1].accessionNo, { '3': { generationId: 'q3', sourceHash: filings[1].hash } });
+    publications.set(filings[9].accessionNo, { '3': { generationId: 'current3', sourceHash: filings[9].hash } });
+  }
   writeFileSync('/tmp/sec-modeling-admin-owned.json', JSON.stringify({ pid: process.pid, container: name, artifact, baseUrl: 'http://127.0.0.1:3980/api/sec', fixtureUrl: 'http://127.0.0.1:3986', filings }));
   console.log(JSON.stringify({ ready: true, pid: process.pid, container: name, artifact, ports: [3980, 3986] }));
   if (!stopRequested) await new Promise(resolve => { resolveStop = resolve; });

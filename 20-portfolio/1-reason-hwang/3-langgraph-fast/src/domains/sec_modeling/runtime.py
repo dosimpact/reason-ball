@@ -6,6 +6,7 @@ import threading
 
 from domains.sec_modeling.embedding import DIMENSIONS, INPUT_VERSION, MODEL
 from domains.sec_modeling.store import GraphStore, RunAlreadyExecuting
+from domains.tenk.document_structure import PARSER_VERSION
 
 _tasks = {}
 _cancel = {}
@@ -125,6 +126,7 @@ async def execute(stage, request, queue):
                 {
                     "stage": stage,
                     "version": "sec-modeling/3",
+                    **({"parserVersion": PARSER_VERSION} if stage == 1 else {}),
                     "selectionPolicy": model3_policy_hash if stage == 3 else None,
                     **(
                         {

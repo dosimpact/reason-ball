@@ -160,6 +160,20 @@ async function main() {
   assert.equal(listing.items[0].filingDate, '2026-11-03');
   assert.equal((await request('/filings?offset=100')).total, 1);
   assert.ok((await request('/runs?offset=100')).total >= 4);
+  const ordinary = await request(`${route}/model-1/runs`, {}, 202);
+  const batchStore = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch' });
+  const filing = await store.filing('0000320193', '0000320193-26-000026');
+  const tagged = await batchStore.create(filing, 3, { extractionModel: 'gpt-6-luna' }, null);
+  assert.equal(tagged.config.batchTag, 'fixture-batch');
+  const batchClaim = await batchStore.claim();
+  assert.equal(batchClaim.runId, tagged.runId, 'Tagged worker skips older untagged jobs');
+  assert.equal((await store.run(ordinary.runId)).status, 'QUEUED');
+  assert.equal(await store.claim(), null, 'Global worker limit also covers tagged jobs');
+  await db.query(`UPDATE sec_modeling.runs SET lease_until=now()-interval '1 second' WHERE id=$1`, [tagged.runId]);
+  assert.deepEqual(await store.expired(), [], 'Untagged worker cannot reconcile a tagged lease');
+  assert.deepEqual((await batchStore.expired()).map(row => row.runId), [tagged.runId]);
+  await batchStore.finish(batchClaim, 'FAILED', { code: 'FIXTURE' }, true);
+  await request(`/runs/${ordinary.runId}/cancel`, {});
   await new Promise((resolve, reject) => {
     const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));

@@ -112,9 +112,9 @@ const currentReport: ModelingFiling = {
   ...filing,
   formType: "8-K/A",
   stages: {
-    "1": { status: "unsupported" },
-    "2": { status: "unsupported" },
-    "3": { status: "unsupported" },
+    "1": { status: "unprocessed" },
+    "2": { status: "input_required" },
+    "3": { status: "unprocessed" },
   },
 };
 export const CollectedFormWithoutModeling: Story = {
@@ -127,8 +127,8 @@ export const CollectedFormWithoutModeling: Story = {
     await userEvent.selectOptions(form, "8-K/A");
     await userEvent.click(canvas.getByRole("button", { name: "공시 필터 적용" }));
     await expect(args.applyFilters).toHaveBeenCalledWith(expect.objectContaining({ formType: "8-K/A" }));
-    for (const stage of [1, 2, 3]) {
-      await expect(canvas.getByRole("button", { name: `모델링 ${stage} 실행` })).toBeDisabled();
-    }
+    await expect(canvas.getByRole("button", { name: "모델링 1 실행" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "모델링 2 실행" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "모델링 3 실행" })).toBeEnabled();
   },
 };

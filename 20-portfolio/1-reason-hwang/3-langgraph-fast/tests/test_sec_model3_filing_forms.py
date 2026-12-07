@@ -1,0 +1,201 @@
+import pytest
+from lxml import etree
+
+from domains.sec_modeling import model3, model3_selection
+from domains.sec_modeling.contracts import ModelingRequest
+
+FORM_TYPES = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
+SOURCE_URL = "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/report.htm"
+
+
+class Store:
+    def __init__(self):
+        self.writes = []
+        self.records = None
+
+    def query(self, _query, **parameters):
+        self.writes.append(parameters)
+
+    def save_records(self, generation, filing, stage, records):
+        self.records = generation, filing, stage, records
+
+
+def request_for(form, html):
+    return ModelingRequest(
+        runId="stage-three",
+        executionToken="test",
+        cik="0000320193",
+        accessionNo="0000320193-26-000001",
+        metadata={
+            "formType": form,
+            "sourceUrl": SOURCE_URL,
+            "reportDate": "2026-01-01",
+        },
+        sourceHtml=html,
+    )
+
+
+@pytest.mark.parametrize("form", FORM_TYPES)
+def test_untagged_filing_can_publish_with_explicit_zero_facts(form, monkeypatch):
+    def unexpected(*_args):
+        pytest.fail("An untagged primary report must not call an XBRL or selection provider")
+
+    monkeypatch.setattr(model3, "parse_xbrl", unexpected)
+    monkeypatch.setattr(model3_selection, "select_facts", unexpected)
+    store = Store()
+    request = request_for(
+        form,
+        '<html xmlns:ix="http://www.xbrl.org/2013/inlineXBRL">'
+        f"<body><h1>FORM {form}</h1><!-- <ix:nonnumeric> -->"
+        "<p>Company disclosure without tagging</p></body></html>",
+    )
+    counts = model3.build_xbrl(request, "test-generation", store)
+
+    assert counts["hasInlineXbrl"] == counts["parsedFacts"] == counts["facts"] == 0
+    assert store.records == ("test-generation", request.filing_id, 3, [])
+    assert store.writes[0]["form"] == form
+
+
+def test_legacy_text_report_without_inline_facts_can_be_processed():
+    assert model3._filing_facts("FORM 8-K/A\nAmended report.\n", SOURCE_URL) == []
+
+
+@pytest.mark.parametrize(
+    "form,document_type",
+    [(form, form) for form in FORM_TYPES]
+    + [(form, form.removesuffix("/A")) for form in FORM_TYPES if form.endswith("/A")],
+)
+def test_tagged_reports_use_form_and_requested_issuer_identity(
+    form, document_type, monkeypatch
+):
+    def parsed_fact(local_name, value, issuer="320193"):
+        namespace = "https://xbrl.sec.gov/dei/2026"
+        return {
+            "namespaceUri": namespace,
+            "conceptQName": f"{{{namespace}}}{local_name}",
+            "localName": local_name,
+            "normalizedValue": value,
+            "context": {"entityIdentifier": issuer},
+            "dimensions": [],
+            "unit": None,
+        }
+
+    def parse(html, url):
+        assert "alt:nonNumeric" in html
+        assert url == SOURCE_URL
+        return [
+            parsed_fact("DocumentType", document_type),
+            parsed_fact("DocumentPeriodEndDate", "2026-01-01"),
+            parsed_fact("DocumentType", "10-D", issuer="320194"),
+        ]
+
+    monkeypatch.setattr(model3, "parse_xbrl", parse)
+    monkeypatch.setattr(model3_selection, "link_evidence", lambda *_: None)
+
+    def select(candidates, *_args):
+        assert {row["context"]["entityIdentifier"] for row in candidates} == {"320193"}
+        return []
+
+    monkeypatch.setattr(model3_selection, "select_facts", select)
+    request = request_for(
+        form,
+        '<html xmlns:alt="http://www.xbrl.org/2013/inlineXBRL">'
+        "<body><alt:nonNumeric>Tagged</alt:nonNumeric></body></html>",
+    )
+    store = Store()
+    counts = model3.build_xbrl(request, "test-generation", store)
+
+    assert counts["hasInlineXbrl"] == 1
+    assert counts["parsedFacts"] == 3
+    assert counts["candidateFacts"] == 2
+    assert counts["otherIssuerFacts"] == counts["droppedFacts"] == 1
+    assert counts["facts"] == 0
+    assert store.writes[0]["form"] == form
+
+
+@pytest.mark.parametrize(
+    "concept,provided,expected",
+    [
+        ("DocumentType", "10-Q", "DocumentType"),
+        ("DocumentType", "10-K", "DocumentType"),
+        ("DocumentPeriodEndDate", "2026-01-02", "DocumentPeriodEndDate"),
+        ("entityIdentifier", "320194", "entity"),
+    ],
+)
+def test_conflicting_tagged_identity_fails(concept, provided, expected):
+    def identity_fact(name, value):
+        return {
+            "context": {"entityIdentifier": provided if concept == "entityIdentifier" else "320193"},
+            "namespaceUri": "https://xbrl.sec.gov/dei/2026",
+            "localName": name,
+            "normalizedValue": provided if concept == name else value,
+        }
+
+    facts = [
+        identity_fact("DocumentType", "8-K"),
+        identity_fact("DocumentPeriodEndDate", "2026-01-01"),
+    ]
+    with pytest.raises(ValueError, match=expected):
+        model3._validate_filing_facts(facts, "0000320193", "8-K/A", "2026-01-01")
+
+
+def test_joint_filer_declarations_scope_dimensional_facts():
+    namespace = "https://xbrl.sec.gov/dei/2026"
+    member = "{https://example.com/taxonomy}JointFiler"
+
+    def fact(name, value, context="primary", dimensions=None):
+        return {
+            "context": {"entityIdentifier": "320193", "sourceContextIds": [context]},
+            "namespaceUri": namespace,
+            "localName": name,
+            "normalizedValue": value,
+            "dimensions": dimensions or [],
+        }
+
+    joint = [{"namespaceUri": namespace, "localName": "LegalEntityAxis", "member": member}]
+    primary_facts = [
+        fact("EntityCentralIndexKey", "320193"),
+        fact("DocumentType", "8-K"),
+        fact("DocumentPeriodEndDate", "2026-01-01"),
+        fact("TradingSymbol", "MAIN", "primary-stock"),
+    ]
+    joint_facts = [
+        fact("EntityCentralIndexKey", "320194", "joint", joint),
+        fact("DocumentType", "8-K/A", "joint", joint),
+        fact("DocumentPeriodEndDate", "2026-01-01", "joint", joint),
+        fact("TradingSymbol", "JOINT", "joint-stock", joint),
+    ]
+    all_facts = primary_facts + joint_facts
+
+    assert model3._validate_filing_facts(all_facts, "0000320193", "8-K/A", "2026-01-01") == primary_facts
+    assert model3._validate_filing_facts(all_facts, "0000320194", "8-K/A", "2026-01-01") == joint_facts
+
+
+def test_invalid_inline_filing_fails_before_writing():
+    store = Store()
+    request = request_for(
+        "8-K",
+        '<html><body><ix:nonNumeric name="dei:DocumentType">8-K</body></html>',
+    )
+    with pytest.raises(etree.XMLSyntaxError):
+        model3.build_xbrl(request, "test-generation", store)
+    assert not store.writes
+    assert store.records is None
+
+
+@pytest.mark.parametrize(
+    "html,url,error",
+    [
+        ("<html><body></body></html>", SOURCE_URL, "non-empty archived SEC filing"),
+        ("unrecognized response", SOURCE_URL, "non-empty archived SEC filing"),
+        ("<html><body>FORM 8-K</body></html>", "https://example.com/8k.htm", "HTTPS SEC archive"),
+        (
+            '<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"/>',
+            SOURCE_URL,
+            "not an XBRL exhibit",
+        ),
+    ],
+)
+def test_missing_or_incorrect_source_is_not_published_as_empty(html, url, error):
+    with pytest.raises(ValueError, match=error):
+        model3._filing_facts(html, url)

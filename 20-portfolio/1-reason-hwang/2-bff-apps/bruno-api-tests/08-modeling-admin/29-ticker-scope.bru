@@ -1,0 +1,23 @@
+meta {
+  name: SEC-MODELING-ADMIN-002 ticker scope excludes blank tickers
+  type: http
+  seq: 29
+}
+get {
+  url: {{baseUrl}}/modeling/overview?q=Non-ticker
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Rows without issuer tickers stay outside the dashboard population", function () {
+    const body = res.getBody();
+    expect(body.totalFilings).to.equal(0);
+    expect(body.sourceCollected).to.equal(0);
+    for (const stage of Object.values(body.stages)) {
+      expect(stage.supported).to.equal(0);
+    }
+  });
+}

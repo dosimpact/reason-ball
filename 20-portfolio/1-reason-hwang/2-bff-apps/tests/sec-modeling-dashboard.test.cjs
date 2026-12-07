@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SecModelingService, modelingFilters, pageLimit } = require('../dist/us-corporate-filings/service/sec-modeling.service');
 
-const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', formType:'10-K', hasSource:true, sourceHash:'current' };
+const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', ticker:'FIXTURE', formType:'10-K', hasSource:true, sourceHash:'current' };
 const B = { ...A, cik:'0000000002', accessionNo:'0000000002-26-000001', formType:'10-Q' };
 function fixture(items, runs, publications) {
   const calls=[];
@@ -23,7 +23,7 @@ test('one page uses one latest-run batch and one publication batch; historical s
   assert.equal(result.total,99);
   assert.equal(result.items[0].stages[1].status,'ready');
   assert.equal(result.items[0].stages[2].status,'stale');
-  assert.equal(result.items[1].stages[1].status,'unsupported');
+  assert.equal(result.items[1].stages[1].status,'unprocessed');
   assert.equal(result.items[1].stages[3].status,'unprocessed');
   assert.equal(calls.filter(c=>c[0]==='latestRuns').length,1);
   assert.equal(calls.filter(c=>c[0]==='published').length,1);
@@ -67,6 +67,27 @@ test('invalid action body never reaches source reads or job creation',async()=>{
     await assert.rejects(service.create(A.cik,A.accessionNo,1,body),error=>error.status===400);
   }
   await assert.rejects(service.create(A.cik,A.accessionNo,3,{extractionModel:'gpt-5.6-sol'}),error=>error.status===400);
+});
+
+test('all collected report forms admit each stage while stage 2 still needs a current stage 1', async () => {
+  for (const formType of ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A']) {
+    let publication = {};
+    const queued = [];
+    const store = {
+      filing: async () => ({ ...A, formType }),
+      create: async (filing, stage, config, input) => {
+        queued.push({ stage, input });
+        return { id: String(stage), status: 'QUEUED' };
+      },
+    };
+    const service = new SecModelingService(store, { request: async () => ({ stages: publication }) });
+    await assert.rejects(service.create(A.cik, A.accessionNo, 2), error => error.status === 409);
+    await service.create(A.cik, A.accessionNo, 1);
+    publication = { '1': { generationId: 'g1', sourceHash: A.sourceHash } };
+    await service.create(A.cik, A.accessionNo, 2);
+    await service.create(A.cik, A.accessionNo, 3);
+    assert.deepEqual(queued, [{ stage: 1, input: null }, { stage: 2, input: 'g1' }, { stage: 3, input: null }]);
+  }
 });
 
 test('retry projects existing extraction config without sending historical metadata as public body',async()=>{

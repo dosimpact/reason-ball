@@ -17,6 +17,7 @@
     "test:filing-routes:e2e": "pnpm build && node scripts/verify-company-pagination.cjs --filing-routes",
     "test:modeling:e2e": "pnpm build && node scripts/verify-sec-modeling.cjs",
     "test:modeling:live": "node scripts/verify-sec-modeling-live.cjs",
+    "sec:modeling:batch": "node --env-file=.env scripts/sec-modeling-batch.cjs",
     "test:daily-index:e2e": "pnpm build && node scripts/verify-sec-daily-index.cjs"
   },
   "dependencies": {

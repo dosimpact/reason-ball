@@ -3,12 +3,25 @@
 import hashlib
 import json
 import os
+import re
 import tempfile
+from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 from lxml import etree  # type: ignore[attr-defined]
+
+from domains.tenk.document_structure import SUPPORTED_FILING_FORMS
+
+_XBRL_MARKUP = re.compile(
+    r'<!--(?s:.*?)-->|(?P<xbrl>'
+    r'<(?:ix:[\w.-]+|(?:[\w.-]+:)?(?:xbrl|nonfraction|nonnumeric|fraction)'
+    r'|[\w.-]+:(?:references|resources))(?=[\s/>]))',
+    re.IGNORECASE,
+)
+_PLAIN_FILING_MARKUP = re.compile(r"<(?:html|body|document)(?=[\s/>])", re.IGNORECASE)
+_PLAIN_FILING_HEADER = re.compile(r"\bFORM\s+(?:10-K|10-Q|8-K)\b", re.IGNORECASE)
 
 
 def digest(value):
@@ -36,9 +49,7 @@ def source_xpath(element):
     return "/" + "/".join(reversed(steps))
 
 
-def parse_xbrl(html, source_url):
-    from arelle import Cntlr, ModelManager, XmlValidate
-
+def _validate_source_url(source_url):
     origin = urlparse(source_url)
     if (
         origin.scheme != "https"
@@ -46,6 +57,18 @@ def parse_xbrl(html, source_url):
         or not origin.path.startswith("/Archives/")
     ):
         raise ValueError("sourceUrl must identify an HTTPS SEC archive document")
+
+
+def parse_xbrl(html, source_url):
+    _validate_source_url(source_url)
+    root = etree.fromstring(
+        html.encode(),
+        parser=etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True),
+    )
+    if etree.QName(root).localname.lower() == "xbrl":
+        raise ValueError("Expected the SEC primary filing document, not an XBRL exhibit")
+    from arelle import Cntlr, ModelManager, XmlValidate
+
     controller = Cntlr.Cntlr(logFileName="logToBuffer")
     controller.webCache.timeout = 30
     controller.webCache.httpUserAgent = os.getenv(
@@ -83,12 +106,6 @@ def parse_xbrl(html, source_url):
         closing(controller),
         tempfile.TemporaryDirectory(prefix="sec-xbrl-") as directory,
     ):
-        root = etree.fromstring(
-            html.encode(),
-            parser=etree.XMLParser(
-                resolve_entities=False, no_network=True, huge_tree=True
-            ),
-        )
         for ref in root.xpath('//*[local-name()="schemaRef"]'):
             attr = "{http://www.w3.org/1999/xlink}href"
             schema_url = urljoin(source_url, ref.get(attr, ""))
@@ -217,6 +234,91 @@ def parse_xbrl(html, source_url):
                 model.close()
 
 
+def _filing_facts(source, source_url):
+    if any(match.group("xbrl") for match in _XBRL_MARKUP.finditer(source)):
+        return parse_xbrl(source, source_url)
+    _validate_source_url(source_url)
+    if _PLAIN_FILING_MARKUP.search(source):
+        root = etree.HTML(
+            source.encode(),
+            parser=etree.HTMLParser(encoding="utf-8", no_network=True, huge_tree=True),
+        )
+        body = root.find("body") if root is not None else None
+        if body is not None and any(part.strip() for part in body.itertext()):
+            return []
+    elif _PLAIN_FILING_HEADER.search(source):
+        return []
+    raise ValueError("Expected a non-empty archived SEC filing document")
+
+
+def _legal_entity_members(fact):
+    return (
+        dimension["member"]
+        for dimension in fact.get("dimensions", [])
+        if "xbrl.sec.gov/dei/" in dimension["namespaceUri"]
+        and dimension["localName"] == "LegalEntityAxis"
+        and dimension["member"]
+    )
+
+
+def _validate_filing_facts(facts, cik, form, report_date):
+    declared_by_context = defaultdict(set)
+    declared_by_member = defaultdict(set)
+    for fact in facts:
+        if (
+            fact["localName"] != "EntityCentralIndexKey"
+            or "xbrl.sec.gov/dei/" not in fact["namespaceUri"]
+            or not fact["normalizedValue"]
+        ):
+            continue
+        declared = str(fact["normalizedValue"]).zfill(10)
+        for context_id in fact["context"].get("sourceContextIds", []):
+            declared_by_context[context_id].add(declared)
+        for member in _legal_entity_members(fact):
+            declared_by_member[member].add(declared)
+
+    def entity_identifiers(fact):
+        # Joint filings can assign every context the primary filer's identifier.
+        # An explicit CIK, including one on the same legal-entity member in
+        # another context, identifies the filer of the dimensional fact.
+        context = fact["context"]
+        declared_context = {
+            identifier
+            for context_id in context.get("sourceContextIds", [])
+            for identifier in declared_by_context.get(context_id, ())
+        }
+        declared_member = {
+            identifier
+            for member in _legal_entity_members(fact)
+            for identifier in declared_by_member.get(member, ())
+        }
+        return declared_context or declared_member or {str(context["entityIdentifier"]).zfill(10)}
+
+    issuer_facts = [
+        fact
+        for fact in facts
+        if entity_identifiers(fact) == {cik}
+    ]
+    if not issuer_facts:
+        raise ValueError("XBRL context entity does not match requested CIK")
+    dei = (
+        (fact["localName"], fact["normalizedValue"])
+        for fact in issuer_facts
+        if "xbrl.sec.gov/dei/" in fact["namespaceUri"]
+    )
+    identity = {"DocumentType": set(), "DocumentPeriodEndDate": set()}
+    for concept, value in dei:
+        if concept in identity:
+            identity[concept].add(value)
+    # EDGAR prefers the underlying form type in this DEI fact for an amendment.
+    document_types = identity["DocumentType"]
+    if len(document_types) != 1 or not document_types <= {form, form.removesuffix("/A")}:
+        raise ValueError("XBRL DocumentType does not match filing metadata")
+    if report_date and identity["DocumentPeriodEndDate"] != {report_date}:
+        raise ValueError("XBRL DocumentPeriodEndDate does not match filing metadata")
+    return issuer_facts
+
+
 def build_xbrl(
     request, generation, store, progress=lambda **_: None, cancelled=lambda: False
 ):
@@ -226,26 +328,17 @@ def build_xbrl(
         select_facts,
     )
 
-    if request.metadata.get("formType") not in {"10-K", "10-Q"}:
-        raise ValueError("Model 3 supports only 10-K and 10-Q")
-    facts = parse_xbrl(request.sourceHtml, request.metadata.get("sourceUrl", ""))
-    if any(
-        str(fact["context"]["entityIdentifier"]).zfill(10) != request.cik
-        for fact in facts
-    ):
-        raise ValueError("XBRL context entity does not match requested CIK")
-    for concept, expected in [
-        ("DocumentType", request.metadata.get("formType", "10-K")),
-        ("DocumentPeriodEndDate", request.metadata.get("reportDate")),
-    ]:
-        values = {
-            fact["normalizedValue"]
-            for fact in facts
-            if fact["localName"] == concept
-            and "xbrl.sec.gov/dei/" in fact["namespaceUri"]
-        }
-        if expected and values != {expected}:
-            raise ValueError(f"XBRL {concept} does not match filing metadata")
+    form = request.metadata.get("formType")
+    if form not in SUPPORTED_FILING_FORMS:
+        raise ValueError("Model 3 does not support the requested filing form")
+    if not request.sourceHtml:
+        raise ValueError("sourceHtml required")
+    parsed = _filing_facts(request.sourceHtml, request.metadata.get("sourceUrl", ""))
+    facts = (
+        _validate_filing_facts(parsed, request.cik, form, request.metadata.get("reportDate"))
+        if parsed
+        else []
+    )
     records = []
     groups = {}
     for ordinal, fact in enumerate(facts):
@@ -271,8 +364,10 @@ def build_xbrl(
     candidates = [f for f in records if not dropped(f)]
     for fact in candidates:
         fact["candidateId"] = fact["id"]
-    link_evidence(request.sourceHtml, candidates)
-    selected = select_facts(candidates, request.extractionModel, progress, cancelled)
+    selected = []
+    if candidates:
+        link_evidence(request.sourceHtml, candidates)
+        selected = select_facts(candidates, request.extractionModel, progress, cancelled)
     if cancelled():
         raise InterruptedError("Execution cancelled")
     store.query(
@@ -342,8 +437,10 @@ def build_xbrl(
             rows=rows,
         )
     return {
-        "parsedFacts": len(records),
-        "droppedFacts": len(records) - len(candidates),
+        "hasInlineXbrl": int(bool(parsed)),
+        "parsedFacts": len(parsed),
+        "otherIssuerFacts": len(parsed) - len(facts),
+        "droppedFacts": len(parsed) - len(candidates),
         "candidateFacts": len(candidates),
         "facts": len(selected),
         "rejectedFacts": len(candidates) - len(selected),

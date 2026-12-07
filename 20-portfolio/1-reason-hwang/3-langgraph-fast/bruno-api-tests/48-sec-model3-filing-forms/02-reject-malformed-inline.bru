@@ -1,0 +1,52 @@
+meta {
+  name: Preserve the active generation when tagged source is invalid
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-modeling/model-3/runs
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+script:pre-request {
+  const previous = bru.getVar("model3Payload");
+  const runId = previous.runId + "-invalid-inline";
+  req.setBody({
+    ...previous,
+    runId,
+    executionToken: runId + "-token",
+    sourceHtml: '<html><body><ix:nonNumeric name="dei:DocumentType">' + previous.metadata.formType + "</body></html>"
+  });
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const body = res.getBody();
+  const events = typeof body === "string" ? body.trim().split("\n").map(line => JSON.parse(line)) : [body];
+  const payload = bru.getVar("model3Payload");
+  const baseUrl = bru.getEnvVar("baseUrl");
+  const status = await bru.sendRequest({
+    method: "GET",
+    url: baseUrl + "/internal/sec-modeling/filings/" + payload.cik + "/" + payload.accessionNo + "/status",
+    headers: { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") }
+  });
+  test("Malformed Inline XBRL fails instead of publishing an empty result", () => {
+    expect(events.filter(event => event.type === "completed")).to.deep.equal([]);
+    expect(events.filter(event => event.type === "error").map(event => event.code)).to.deep.equal(["FAILED"]);
+    expect(status.status).to.equal(200);
+    expect(status.data.stages["3"].generationId).to.equal(bru.getVar("model3Generation"));
+  });
+}
+
+docs {
+  SEC-MODELING-103: errors in detected Inline XBRL never advance the publication pointer.
+}

@@ -1,7 +1,7 @@
-"""Deterministic model-1 extraction for body-block 10-K HTML.
+"""Deterministic model-1 extraction for stored SEC primary documents.
 
 No LLM, embeddings, XBRL facts, raw-HTML storage, or external read dependency.
-Unsupported layouts fail instead of silently emitting an incomplete graph.
+The strict annual sample parser and general filing parser share the graph format.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from typing import Any
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/1.0"
+PARSER_VERSION = "sec-model1/2.0"
+SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 ITEM_CODES = (
     "1",
     "1A",
@@ -42,6 +43,15 @@ ITEM_CODES = (
     "16",
 )
 ITEM_HEADER = re.compile(r"^Item\s+(\d{1,2}[A-C]?)\s*\.\s*(.+)$", re.IGNORECASE)
+FILING_ITEM_HEADER = re.compile(
+    r"^Item\s+(\d{1,2}(?:\.\d{2}|[A-C])?)(?:\s*[.:–—-]\s*|\s+)(.*)$",
+    re.IGNORECASE,
+)
+PART_HEADER = re.compile(r"^Part\s+(II|I)\b(?:\s*[.:–—-]?\s*.*)?$", re.IGNORECASE)
+ANNUAL_COVERAGE = (
+    "Cover, TOC and pre-Item preamble excluded; consecutive Item ranges retained up "
+    "to trailing SIGNATURES. Excluded ranges counted, not represented as Items."
+)
 ALLOWED_TAGS = {
     "div",
     "p",
@@ -163,8 +173,8 @@ class FilingMetadata:
     name: str
     ticker: str
     accession_no: str
-    filing_date: str
-    report_date: str
+    filing_date: str | None
+    report_date: str | None
     source_url: str
     form_type: str = "10-K"
 
@@ -173,8 +183,8 @@ class FilingMetadata:
             raise ValueError("CIK must be ten digits")
         if not re.fullmatch(r"\d{10}-\d{2}-\d{6}", self.accession_no):
             raise ValueError("Invalid accession number")
-        if self.form_type != "10-K":
-            raise ValueError("Model-1 prototype supports 10-K only")
+        if self.form_type not in SUPPORTED_FILING_FORMS:
+            raise ValueError(f"Unsupported SEC filing form: {self.form_type}")
         if not self.name or not self.ticker:
             raise ValueError("Company name and ticker are required")
 
@@ -269,34 +279,55 @@ def display_text(html: str) -> str:
     return "\n".join(lines)
 
 
-def _validate_document_identity(soup: BeautifulSoup, meta: FilingMetadata) -> None:
+def _validate_document_identity(
+    soup: BeautifulSoup, meta: FilingMetadata, *, required: bool = True
+) -> None:
+    cik_key = "dei:entitycentralindexkey"
     expected = {
-        "dei:entitycentralindexkey": meta.cik,
+        cik_key: meta.cik,
         "dei:documenttype": meta.form_type,
         "dei:documentperiodenddate": meta.report_date,
     }
+    declarations: dict[str, list[Tag]] = {key: [] for key in expected}
+    for element in soup.find_all(attrs={"name": re.compile(
+        r"^dei:(?:EntityCentralIndexKey|DocumentType|DocumentPeriodEndDate)$", re.IGNORECASE
+    )}):
+        declarations[element["name"].casefold()].append(element)
+    issuer_contexts: dict[str, set[str]] = {}
+    for element in declarations[cik_key]:
+        context = element.get("contextref", "")
+        if context:
+            issuer_contexts.setdefault(context, set()).add(element.get_text(strip=True).zfill(10))
+    co_filer_contexts = {context for context, ciks in issuer_contexts.items() if meta.cik not in ciks}
     for key, expected_value in expected.items():
-        elements = soup.find_all(
-            lambda tag, expected_name=key: (
-                str(tag.get("name", "")).lower() == expected_name
-            )
-        )
+        if not expected_value and not required:
+            continue
+        elements = declarations[key]
+        if key != cik_key:
+            elements = [element for element in elements if element.get("contextref") not in co_filer_contexts]
         if not elements:
-            raise ValueError(f"Missing source identity: {key}")
+            if required:
+                raise ValueError(f"Missing source identity: {key}")
+            continue
         values = {" ".join(element.get_text().split()) for element in elements}
         if key.endswith("documentperiodenddate"):
             normalized = set()
             for value in values:
-                try:
-                    normalized.add(
-                        datetime.strptime(value, "%B %d, %Y").date().isoformat()
-                    )
-                except ValueError:
-                    normalized.add(value)
+                value = re.sub(r",(?=\d)", ", ", value)
+                for pattern in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%m/%d/%Y", "%m/%d/%y"):
+                    try:
+                        value = datetime.strptime(value, pattern).date().isoformat()
+                        break
+                    except ValueError:
+                        continue
+                normalized.add(value)
             values = normalized
-        if key.endswith("entitycentralindexkey"):
+        if key == cik_key:
             values = {value.zfill(10) for value in values}
-        if expected_value not in values:
+        acceptable = {expected_value}
+        if key.endswith("documenttype") and meta.form_type.endswith("/A"):
+            acceptable.add(meta.form_type.removesuffix("/A"))
+        if values.isdisjoint(acceptable) or (not required and key != cik_key and not values <= acceptable):
             raise ValueError(f"Metadata does not match source {key}")
 
 
@@ -352,7 +383,7 @@ def _linked_item_boundaries(
     soup: BeautifulSoup, expected_codes: tuple[str, ...]
 ) -> tuple[list[Tag | NavigableString], list[tuple[int, str, str]]]:
     """Resolve an ordered filing TOC against unique in-document anchors."""
-    code_pattern = re.compile(r"^Item\s+(\d{1,2}[A-C]?)\s*[.:]", re.I)
+    code_pattern = re.compile(r"^Item\s+(\d{1,2}[A-C]?)\s*[.:]", re.IGNORECASE)
     table_entries = []
     for table in soup.find_all("table"):
         entries = []
@@ -436,6 +467,8 @@ def parse_document(
 ) -> dict[str, Any]:
     """Return model-1 graph payload and coverage evidence for one validated 10-K."""
     meta.validate()
+    if meta.form_type != "10-K":
+        raise ValueError("The strict annual document parser requires 10-K")
     soup = BeautifulSoup(raw.decode("utf-8", errors="strict"), "html.parser")
     _validate_document_identity(soup, meta)
     blocks = _body_blocks(soup)
@@ -445,6 +478,147 @@ def parse_document(
         if not linked_toc_fallback or expected_codes is None:
             raise
         blocks, boundaries = _linked_item_boundaries(soup, expected_codes)
+    return _document_graph(
+        raw, meta, blocks, [(index, _annual_part(code), code, title) for index, code, title in boundaries],
+        coverage_policy=ANNUAL_COVERAGE,
+    )
+
+
+def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
+    """Structure a primary document received from the filing store, including older layouts."""
+    meta.validate()
+    soup = BeautifulSoup(raw.decode("utf-8", errors="strict"), "html.parser")
+    _validate_document_identity(soup, meta, required=False)
+    if soup.head is not None:
+        soup.head.decompose()
+    blocks = _body_blocks(soup) if soup.body is not None else list((soup.html or soup).children)
+    if meta.form_type == "10-K" and soup.body is not None:
+        try:
+            annual = _item_boundaries(blocks, ITEM_CODES)
+        except ValueError:
+            pass
+        else:
+            return _document_graph(
+                raw, meta, blocks,
+                [(index, _annual_part(code), code, title) for index, code, title in annual],
+                coverage_policy=ANNUAL_COVERAGE,
+            )
+
+    form = meta.form_type.removesuffix("/A")
+    blocks = _unwrap_reporting_sections(blocks, form)
+    boundaries = _reported_item_boundaries(blocks, form)
+    if not boundaries:
+        boundaries = [(0, "DOCUMENT", "BODY", "Primary filing document")]
+    elif boundaries[0][0] and display_text(
+        sanitize_html("".join(str(block) for block in blocks[: boundaries[0][0]]))
+    ):
+        boundaries.insert(0, (0, "DOCUMENT", "PREAMBLE", "Filing preamble"))
+    return _document_graph(
+        raw, meta, blocks, boundaries,
+        coverage_policy="Reported Item boundaries retained where unambiguous; otherwise preserve the primary document body together. Visible preamble retained.",
+    )
+
+
+def _annual_part(code: str) -> str:
+    number = int(re.match(r"\d+", code)[0])
+    return "I" if number <= 4 else "II" if number <= 9 else "III" if number <= 14 else "IV"
+
+
+def _heading_text(block: Tag) -> str:
+    text = " ".join(block.get_text(" ", strip=True).split())
+    return text if len(text) < 220 and not block.find("a", href=True) else ""
+
+
+def _unwrap_reporting_sections(
+    blocks: list[Tag | NavigableString], form: str
+) -> list[Tag | NavigableString]:
+    """Split layout wrappers with nested headings without flattening table or prose content."""
+    layout_tags = {"div", "section", "article", "main"}
+    heading_tags = ["div", "p", "h1", "h2", "h3", "h4", "h5", "h6"]
+    wrappers = set()
+    for block in blocks:
+        if not isinstance(block, Tag) or block.name not in layout_tags:
+            continue
+        for node in block.find_all(heading_tags):
+            if node.find(heading_tags):
+                continue
+            text = _heading_text(node)
+            if not (
+                FILING_ITEM_HEADER.fullmatch(text)
+                or (form == "10-Q" and PART_HEADER.fullmatch(text))
+                or text.upper() == "SIGNATURES"
+            ):
+                continue
+            parents = []
+            for parent in node.parents:
+                if parent.name not in layout_tags or parent.has_attr("hidden") or re.search(
+                    r"display\s*:\s*none|visibility\s*:\s*hidden",
+                    parent.get("style", ""), re.IGNORECASE,
+                ):
+                    break
+                parents.append(id(parent))
+                if parent is block:
+                    wrappers.update(parents)
+                    break
+
+    def expand(nodes):
+        for node in nodes:
+            if id(node) in wrappers:
+                yield from expand(node.children)
+            else:
+                yield node
+
+    return list(expand(blocks))
+
+
+def _reported_item_boundaries(
+    blocks: list[Tag | NavigableString], form: str
+) -> list[tuple[int, str, str, str]]:
+    boundaries = []
+    seen = set()
+    current_part = "I"
+    part_start = None
+    for index, block in enumerate(blocks):
+        if not isinstance(block, Tag):
+            continue
+        if block.name == "table" and (form != "8-K" or len(block.find_all("tr", limit=2)) != 1):
+            continue
+        text = _heading_text(block)
+        if form == "10-Q" and (part := PART_HEADER.fullmatch(text)):
+            current_part = part[1].upper()
+            part_start = index
+            continue
+        match = FILING_ITEM_HEADER.fullmatch(text)
+        if not match:
+            continue
+        code = match[1].upper()
+        if form == "10-K" and code not in ITEM_CODES:
+            continue
+        if form == "10-Q" and code not in {"1", "1A", "2", "3", "4", "5", "6"}:
+            continue
+        if form == "10-K":
+            section = _annual_part(code)
+        elif form == "10-Q":
+            section = "II" if code in {"1A", "5", "6"} else current_part
+        else:
+            section = "EVENT"
+        identity = (section, code)
+        if identity in seen:
+            return []
+        seen.add(identity)
+        boundaries.append((part_start if part_start is not None else index, section, code, match[2] or f"Item {code}"))
+        part_start = None
+    return boundaries
+
+
+def _document_graph(
+    raw: bytes,
+    meta: FilingMetadata,
+    blocks: list[Tag | NavigableString],
+    boundaries: list[tuple[int, str, str, str]],
+    *,
+    coverage_policy: str,
+) -> dict[str, Any]:
     trailing_start = next(
         (
             index
@@ -479,20 +653,10 @@ def parse_document(
     nodes = [company, filing]
     relationships = [_relation("FILED", company, filing)]
     summaries = []
-    for order, (start, code, title) in enumerate(boundaries, 1):
+    for order, (start, part, code, title) in enumerate(boundaries, 1):
         end = boundaries[order][0] if order < len(boundaries) else trailing_start
         html = sanitize_html("".join(str(block) for block in blocks[start:end]))
         text = display_text(html)
-        number = int(re.match(r"\d+", code).group())  # type: ignore[union-attr]
-        part = (
-            "I"
-            if number <= 4
-            else "II"
-            if number <= 9
-            else "III"
-            if number <= 14
-            else "IV"
-        )
         item = _node(
             "Item",
             f"{filing_id}:item:{part}:{code}",
@@ -511,6 +675,7 @@ def parse_document(
         relationships.append(_relation("HAS_ITEM", filing, item))
         summaries.append(
             {
+                "partCode": part,
                 "itemCode": code,
                 "title": title,
                 "textCharacters": len(text),
@@ -519,6 +684,8 @@ def parse_document(
                 "contentHash": sha256(html),
             }
         )
+    if not any(item["textCharacters"] for item in summaries):
+        raise ValueError("SEC primary document has no supported visible text")
     excluded_text = display_text(
         sanitize_html("".join(str(block) for block in blocks[: boundaries[0][0]]))
     )
@@ -540,6 +707,6 @@ def parse_document(
                     )
                 )
             ),
-            "coveragePolicy": "Cover, TOC and pre-Item preamble excluded; consecutive Item ranges retained up to trailing SIGNATURES. Excluded ranges counted, not represented as Items.",
+            "coveragePolicy": coverage_policy,
         },
     }

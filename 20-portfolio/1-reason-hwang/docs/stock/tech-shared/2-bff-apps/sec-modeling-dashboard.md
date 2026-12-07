@@ -8,14 +8,14 @@
 
 - cik:1~10자리 숫자를10자리로 정규화.
 - q:최대100자, 회사명·ticker·CIK·accession의 대소문자 무시 부분 문자열. `%`/`_`는 검색 wildcard가 아닌 문자다.
-- formType:10-K/10-K/A/10-Q. 기본 전체 지원 양식이며20-F 등은 목록/통계에서 제외.
-- sourceStatus:all/collected/missing. document_content IS NOT NULL을 collected로 판단하며 다운로드 상태 문자열과 혼동하지 않는다.
+- formType: 10-K, 10-K/A, 10-Q, 10-Q/A, 8-K, 8-K/A. 기본 조회는 티커가 있는 기업에 대해 여섯 양식을 모두 포함하며 제출일과 원문 보유 여부로 제한하지 않는다.
+- sourceStatus:all/collected/missing. 비어 있지 않은 document_content를 collected로 판단하며 다운로드 상태 문자열과 혼동하지 않는다.
 
 필터 검증은 SQL 전에 수행하며 값은 parameter binding으로 전달한다. schema migration은 추가하지 않는다.
 
 ## 집계의 의미
 
-응답은 scope=filtered, 정규화 filters, totalFilings/sourceCollected/sourceMissing, stages, retrievedAt이다. 각 stage는 supported/unsupported와 latestRuns의 QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED/unprocessed 카운트를 가진다. stage1/2는10-K·10-K/A,stage3은10-K·10-Q를 지원한다.
+응답은 scope=filtered, 정규화 filters, totalFilings/sourceCollected/sourceMissing, stages, retrievedAt이다. 각 stage는 supported/unsupported와 latestRuns의 QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED/unprocessed 카운트를 가진다. 모델링 1·2·3이 같은 여섯 양식을 지원한다.
 
 최신 실행은 sec_modeling.jobs.latest_run_id가 가리키는 run이다. 각 stage의 latestRuns는 지원 공시만 집계하며 unprocessed는 그중 최신 작업이 없는 공시다. unsupported의 역사적 run은 이 집계에 넣지 않는다. 과거 실패와 새 성공을 중복 계산하지 않는다. 전체 source 합계와 stage별 지원 합계는 같은 필터를 사용하는 단일 SQL snapshot에서 계산한다.
 
@@ -41,4 +41,4 @@ create/cancel/retry/results/search/facts/evidence 등 기존 pipeline과 URL은 
 
 신규 목록은 Python의 batch 상태 API가 필요하므로 BFF와 Python을 함께 배포한다. Python을 먼저 배포하면 기존 개별 GET을 유지한 상태에서 새 API를 추가할 수 있다. 그다음 BFF를 배포하는 순서를 권장한다. 이전 Python에 새 BFF만 붙으면 행은 유지되지만 publication 상태가 unavailable이 된다. 자동 N+1 fallback은 추가하지 않는다.
 
-기존 UI·모델링 agent·검증 스크립트의 create 요청은 {} 또는 extractionModel만 사용한다. 기존 store 역시 config를 extractionModel만으로 저장한다. retry는 저장 config에서 extractionModel만 명시적으로 투영하므로 역사적 부가 metadata가 엄격한 공개 body 검사와 충돌하지 않는다. 기존 config와 실행 이력은 수정하지 않는다.
+기존 UI·모델링 agent·검증 스크립트의 create 요청은 {} 또는 extractionModel만 사용한다. 일반 작업의 config는 extractionModel을 저장한다. 별도 태그로 실행하는 BFF와 워커는 config에 batchTag를 추가해 해당 큐만 처리한다. retry는 저장 config에서 extractionModel만 명시적으로 투영하므로 역사적 부가 metadata가 엄격한 공개 body 검사와 충돌하지 않는다. 기존 config와 실행 이력은 수정하지 않는다.

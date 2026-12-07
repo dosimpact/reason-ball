@@ -21,7 +21,7 @@ export function filingPath(filing: Pick<ModelingFiling, "cik" | "accessionNo">) 
   return `filings/${encodeURIComponent(filing.cik)}/${encodeURIComponent(filing.accessionNo)}`;
 }
 export function startBlockReason(filing: ModelingFiling, stage: Stage): string | null {
-  if (!(stage === 3 ? ["10-K", "10-Q"] : ["10-K", "10-K/A"]).includes(filing.formType)) return "지원하지 않는 공시 양식입니다.";
+  if (!modelingFilingForms.some(form => form === filing.formType)) return "지원하지 않는 공시 양식입니다.";
   if (isActive(filing.stages[String(stage)]?.latestRun?.status) || isActive(filing.stages[String(stage)]?.status)) return "이 단계의 작업이 이미 실행 중입니다.";
   if (!filing.hasSource) return "수집된 원문이 필요합니다. SEC 수집 관리에서 원문을 저장하세요.";
   const prior = filing.stages["1"];

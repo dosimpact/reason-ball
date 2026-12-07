@@ -2,26 +2,25 @@ from llama_index.core.schema import TextNode
 
 from domains.sec_modeling.chunking import item_search_chunks
 from domains.sec_modeling.vector import save_document_vectors
-from domains.tenk.document_structure import ITEM_CODES, FilingMetadata, parse_document
+from domains.tenk.document_structure import FilingMetadata, parse_filing_document
 from infrastructure.neo4j.writer import Neo4jWriter
 
 
 def build_document(request, generation, store, progress, cancelled):
     meta = request.metadata
     issuer = meta.get("name", meta.get("companyName", request.cik))
-    payload = parse_document(
+    payload = parse_filing_document(
         request.sourceHtml.encode(),
         FilingMetadata(
             cik=request.cik,
             name=issuer,
             ticker=meta.get("ticker", ""),
             accession_no=request.accessionNo,
-            filing_date=meta["filingDate"],
-            report_date=meta["reportDate"],
+            filing_date=meta.get("filingDate"),
+            report_date=meta.get("reportDate"),
             source_url=meta.get("sourceUrl", ""),
             form_type=meta.get("formType", "10-K"),
         ),
-        expected_codes=ITEM_CODES,
     )
     mapping = {}
     records = []

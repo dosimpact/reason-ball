@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { ModelingEvent } from '../../lib/sec-modeling/sec-modeling.client';
+import { AppConfigService } from '../../shared/config.service';
 
 const RUN_SELECT = `r.id, r.id AS "runId", j.cik, j.accession_no AS "accessionNo", j.stage,
  r.status, r.config, r.source_hash AS "sourceHash", r.input_generation_id AS "inputGenerationId",
@@ -20,17 +21,18 @@ export interface ModelingFilingFilters {
   cik?: string; q?: string; formType?: string; sourceStatus?: 'all' | 'collected' | 'missing'; completedStages?: number[];
   publications?: Array<{ cik: string; accessionNo: string; stages: Record<string, any> }>;
 }
+const HAS_SOURCE = `coalesce(octet_length(f.document_content),0)>0`;
 const FILING_FILTER = `f.form_type = ANY($7::text[])
+  AND NULLIF(BTRIM(c.ticker), '') IS NOT NULL
   AND ($1::text IS NULL OR f.cik=$1)
   AND ($2::text IS NULL OR position(lower($2) in lower(coalesce(c.name,'') || ' ' || coalesce(c.ticker,'') || ' ' || f.cik || ' ' || f.accession_no))>0)
   AND ($3::text IS NULL OR f.form_type=$3)
-  AND ($4::text='all' OR ($4='collected' AND f.document_content IS NOT NULL) OR ($4='missing' AND f.document_content IS NULL))
-  AND (cardinality($5::int[])=0 OR (f.document_content IS NOT NULL AND EXISTS (
+  AND ($4::text='all' OR ($4='collected' AND ${HAS_SOURCE}) OR ($4='missing' AND NOT (${HAS_SOURCE})))
+  AND (cardinality($5::int[])=0 OR (${HAS_SOURCE} AND EXISTS (
     SELECT 1 FROM jsonb_array_elements($6::jsonb) publication
     WHERE publication->>'cik'=f.cik AND publication->>'accessionNo'=f.accession_no
       AND NOT EXISTS (SELECT 1 FROM unnest($5::int[]) selected(stage) WHERE NOT coalesce(
-        (CASE WHEN stage=3 THEN f.form_type IN ('10-K','10-Q') ELSE f.form_type IN ('10-K','10-K/A') END)
-        AND publication->'stages'->stage::text->>'generationId' IS NOT NULL
+        publication->'stages'->stage::text->>'generationId' IS NOT NULL
         AND publication->'stages'->stage::text->>'sourceHash'=f.checksum
         AND (stage<>2 OR (
           publication->'stages'->'1'->>'generationId' IS NOT NULL
@@ -42,13 +44,13 @@ const filingFilterValues = (filters: ModelingFilingFilters) => [filters.cik || n
 
 @Injectable()
 export class SecModelingStore {
-  constructor(private readonly db: DataSource) {}
+  constructor(private readonly db: DataSource, private readonly settings: AppConfigService) {}
 
   async filing(cik: string, accessionNo: string, source = false): Promise<any> {
     const [filing] = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
       to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.filing_url AS "sourceUrl",
       f.checksum AS "sourceHash", c.name AS "companyName", c.ticker,
-      (f.document_content IS NOT NULL) AS "hasSource" ${source ? ', f.document_content AS "sourceHtml"' : ''}
+      (${HAS_SOURCE}) AS "hasSource" ${source ? ', f.document_content AS "sourceHtml"' : ''}
       FROM filings f LEFT JOIN companies c USING(cik) WHERE f.cik=$1 AND f.accession_no=$2`, [cik, accessionNo]);
     if (!filing) throw new NotFoundException('Filing not found');
     return filing;
@@ -57,7 +59,7 @@ export class SecModelingStore {
     const values = filingFilterValues({ ...filters, cik: cik || filters.cik });
     const items = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
       to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.checksum AS "sourceHash",
-      c.name AS "companyName", c.ticker, f.document_content IS NOT NULL AS "hasSource",
+      c.name AS "companyName", c.ticker, (${HAS_SOURCE}) AS "hasSource",
       count(*) OVER() AS total FROM filings f LEFT JOIN companies c USING(cik)
       WHERE ${FILING_FILTER}
       ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no LIMIT $8 OFFSET $9`, [...values, limit, offset]);
@@ -76,24 +78,22 @@ export class SecModelingStore {
   }
 
   async overview(filters: ModelingFilingFilters): Promise<any> {
-    const supported = `(CASE WHEN s.stage=3 THEN f.form_type IN ('10-K','10-Q') ELSE f.form_type IN ('10-K','10-K/A') END)`;
     const statuses = ['QUEUED','RUNNING','SUCCEEDED','FAILED','CANCELLED'];
     const [row] = await this.db.query(`WITH filtered AS (
-      SELECT f.cik,f.accession_no,f.form_type,f.document_content IS NOT NULL AS has_source
+      SELECT f.cik,f.accession_no,(${HAS_SOURCE}) AS has_source
       FROM filings f LEFT JOIN companies c USING(cik) WHERE ${FILING_FILTER}
     ), stage_counts AS (
       SELECT s.stage,
-        count(*) FILTER(WHERE ${supported}) AS supported,
-        count(*) FILTER(WHERE NOT ${supported}) AS unsupported,
-        ${statuses.map(status => `count(*) FILTER(WHERE ${supported} AND r.status='${status}') AS "${status}"`).join(',')},
-        count(*) FILTER(WHERE ${supported} AND r.id IS NULL) AS unprocessed
+        count(f.cik) AS supported,
+        ${statuses.map(status => `count(*) FILTER(WHERE r.status='${status}') AS "${status}"`).join(',')},
+        count(f.cik) FILTER(WHERE r.id IS NULL) AS unprocessed
       FROM generate_series(1,3) s(stage) LEFT JOIN filtered f ON true
       LEFT JOIN sec_modeling.jobs j ON j.cik=f.cik AND j.accession_no=f.accession_no AND j.stage=s.stage
       LEFT JOIN sec_modeling.runs r ON r.id=j.latest_run_id GROUP BY s.stage
     ) SELECT (SELECT count(*) FROM filtered) AS "totalFilings",
       (SELECT count(*) FROM filtered WHERE has_source) AS "sourceCollected",
       (SELECT count(*) FROM filtered WHERE NOT has_source) AS "sourceMissing",
-      (SELECT jsonb_object_agg(stage::text,jsonb_build_object('supported',supported,'unsupported',unsupported,
+      (SELECT jsonb_object_agg(stage::text,jsonb_build_object('supported',supported,'unsupported',0,
         'latestRuns',jsonb_build_object(${statuses.map(status => `'${status}',"${status}"`).join(',')},'unprocessed',unprocessed))) FROM stage_counts) AS stages`, filingFilterValues(filters));
     const { publications, ...publicFilters } = filters;
     return { scope: 'filtered', filters: publicFilters, totalFilings: Number(row.totalFilings),
@@ -102,13 +102,15 @@ export class SecModelingStore {
   }
   async create(filing: any, stage: number, config: any, input: string | null, retryOf?: string): Promise<ModelingRun> {
     const id = randomUUID();
+    const batchTag = this.settings.secModelingWorkerBatchTag;
+    const runConfig = batchTag ? { ...config, batchTag } : config;
     try {
       await this.db.transaction(async manager => {
         const [job] = await manager.query(`INSERT INTO sec_modeling.jobs(id,cik,accession_no,stage)
           VALUES($1,$2,$3,$4) ON CONFLICT(cik,accession_no,stage) DO UPDATE SET cik=EXCLUDED.cik RETURNING id`,
           [randomUUID(), filing.cik, filing.accessionNo, stage]);
         await manager.query(`INSERT INTO sec_modeling.runs(id,job_id,status,config,source_hash,input_generation_id,retry_of)
-          VALUES($1,$2,'QUEUED',$3,$4,$5,$6)`, [id, job.id, config, filing.sourceHash, input, retryOf || null]);
+          VALUES($1,$2,'QUEUED',$3,$4,$5,$6)`, [id, job.id, runConfig, filing.sourceHash, input, retryOf || null]);
         await manager.query('UPDATE sec_modeling.jobs SET latest_run_id=$1 WHERE id=$2', [id, job.id]);
         await manager.query(`INSERT INTO sec_modeling.events(run_id,type,payload) VALUES($1,'queued','{}')`, [id]);
       });
@@ -147,9 +149,9 @@ export class SecModelingStore {
       await manager.query('SELECT pg_advisory_xact_lock(1794614400)');
       const [[claimed]] = await manager.query(`UPDATE sec_modeling.runs SET status='RUNNING', execution_token=$1,
         started_at=now(),lease_until=now()+interval '90 seconds' WHERE id=(
-        SELECT id FROM sec_modeling.runs WHERE status='QUEUED'
+        SELECT id FROM sec_modeling.runs WHERE status='QUEUED' AND config->>'batchTag' IS NOT DISTINCT FROM $2::text
         AND NOT EXISTS(SELECT 1 FROM sec_modeling.runs WHERE status='RUNNING')
-        ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`, [token]);
+        ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`, [token, this.settings.secModelingWorkerBatchTag]);
       return claimed?.id;
     });
     if (!id) return null;
@@ -204,7 +206,8 @@ export class SecModelingStore {
         jsonb_build_object('code',coalesce(r.error->>'code','RUN_' || r.status),
                           'message',coalesce(r.error->>'message','Reconciled with terminal run state')))
       FROM sec_modeling.runs r WHERE r.id=u.run_id AND r.status IN ('SUCCEEDED','FAILED','CANCELLED')
-      AND u.status NOT IN ('SUCCEEDED','FAILED','CANCELLED','INTERRUPTED')`);
+      AND r.config->>'batchTag' IS NOT DISTINCT FROM $1::text
+      AND u.status NOT IN ('SUCCEEDED','FAILED','CANCELLED','INTERRUPTED')`, [this.settings.secModelingWorkerBatchTag]);
   }
   private async settleUnits(manager: EntityManager, id: string, status: string, result: any): Promise<void> {
     const payload = { status, terminalReason: {
@@ -215,6 +218,7 @@ export class SecModelingStore {
   }
   async expired(): Promise<ModelingRun[]> {
     return this.db.query(`SELECT ${RUN_SELECT},r.execution_token AS "executionToken" FROM sec_modeling.runs r
-      JOIN sec_modeling.jobs j ON j.id=r.job_id WHERE r.status='RUNNING' AND r.lease_until<now()`);
+      JOIN sec_modeling.jobs j ON j.id=r.job_id WHERE r.status='RUNNING' AND r.lease_until<now()
+      AND r.config->>'batchTag' IS NOT DISTINCT FROM $1::text`, [this.settings.secModelingWorkerBatchTag]);
   }
 }

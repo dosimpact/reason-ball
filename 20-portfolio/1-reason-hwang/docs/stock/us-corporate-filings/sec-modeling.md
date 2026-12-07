@@ -4,11 +4,10 @@
 
 ## 목적과 범위
 
-모델링 1·2의 BFF는 `10-K`와 `10-K/A` 요청을 허용한다. 현재 모델링 1의 문서 파서는 `10-K`만 허용하므로 `10-K/A`는 이 경로에서 게시까지 진행되지 않는다. 모델링 3은 모든 CIK의 정확한 `10-K`·`10-Q`를 지원하며
-`10-K/A`, `10-Q/A`, `20-F`, `6-K`, `8-K`는 모델링 3 대상에서 제외한다.
+모델링 1·2·3은 티커가 있는 기업의 `10-K`, `10-K/A`, `10-Q`, `10-Q/A`, `8-K`, `8-K/A`를 같은 지원 양식으로 사용한다. 관리 화면의 기본 메타데이터 합계는 제출일과 원문 보유 여부에 관계없이 해당 공시를 센다. 실행에는 비어 있지 않은 원문이 필요하며, 모델링 2는 현재 원문과 일치하는 모델링 1의 게시본도 필요하다. 전체 수집 원문의 모델링 1과 최근 1년 S&P 500의 모델링 1·2·3 실행 범위는 [대량 실행](#sec-modeling-106-대량-실행)에 정의한다.
 미국·해외 상장 보통주 기업은 도메인 목표이며, 3,714/1,020개 수치를 고정 allowlist나 처리 상한으로 쓰지 않는다.
 외국 기업도 해당 양식을 제출한 경우 처리할 수 있다. 모든 외국 기업이 10-K·10-Q를 제출한다는 가정은 하지 않는다.
-검색 품질 골드셋은 AAPL·CPNG·NVDA 세 회사의 공시를 사용한다. 실행 자원 검증은 별도로 선택한 반도체 기업 10-K를 대상으로 하며 전체 기업 일괄 수집·처리는 수행하지 않는다. 공시별 게시 성공·중단 원인과 계측 범위는 [실행 자원 리포트](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)에 기록한다.
+검색 품질 골드셋은 AAPL·CPNG·NVDA 세 회사의 공시를 사용한다. 기존 실행 자원 검증은 별도로 선택한 반도체 기업 10-K를 대상으로 한다. 공시별 게시 성공·중단 원인과 계측 범위는 [실행 자원 리포트](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)에 기록한다.
 수집 화면 `/sec-collector`와 모델링 관리 화면 `/sec-modeling`을 분리한다.
 첫 검증 범위를 모든 회사·양식으로 일반화하지 않는다.
 
@@ -40,7 +39,7 @@ Redis, Qdrant, pgvector는 도입하지 않는다.
 CIK와 accession number로 공시를 구분한다. 목차 링크만 믿지 않고 본문 제목·앵커·문서
 순서로 Item 경계를 찾는다. Item 내부 제목·문단·목록·표를 유지한 displayHtml을 저장한다.
 본문 XBRL wrapper는 값만 보존하고 숨겨진 메타데이터·실행 가능한 HTML·외부 자원은 제거한다.
-text에도 표 헤더·단위·행과 열 의미가 남아야 한다. sourceLocator는 필수 저장 속성이 아니다.
+text에도 표 헤더·단위·행과 열 의미가 남아야 한다. sourceLocator는 필수 저장 속성이 아니다. 10-Q는 Part별 반복 Item 번호를 분리하고 8-K는 소수점 Item 코드를 보존한다. 정정서는 실제 본문에 있는 Item을 게시한다. Item 경계를 확정할 수 있는 제목이 없는 과거 원문은 정제된 본문을 별도의 Item으로 보존한다.
 
 ### SEC-MODELING-101-RAG: 모델링 1 본문 검색
 
@@ -59,7 +58,7 @@ Statement·Fact에서 Chunk와 Item까지 근거를 역추적할 수 있어야 �
 
 1. Item의 소제목·문단·표 구조에 따라 청킹한다. 기본 목표 800토큰, 문장 경계의 overlap은
    최대 80토큰이다. Item 경계를 넘지 않고 표 헤더·단위·설명이 분리되지 않도록 한다.
-   모델링 2는 페이지 구분선 직전의 가운데 정렬된 페이지 번호가 홀로 청크를 이룰 때 그 청크를 제외한다. `sec-chunker/7`은 `Item 6. (Reserved)`와 같은 예약 제목만 있거나 그 제목 뒤에 페이지 번호와 `Table of Contents` 푸터만 있는 Item을 모델링 2의 Source/Chunk 집계에서 제외한다. 첫 청크가 모델링 1에 있는 Item 번호·제목과 탐색용 페이지 표기만 포함할 때는 그 청크만 제외한다. 독립 탐색 청크와 선택적 Form 10-K Summary의 None/Not applicable 자리표시도 제외하지만, 같은 Item의 실제 Exhibit 본문이나 다른 Item의 부정적 공시는 보존한다. 다른 청크가 없는 경우 해당 Item의 Source를 만들지 않는다. 회계 주석 제목 한 줄이 실제 원문에서 굵은 제목으로 확인되면 그 청크와 근거 연결은 보존하고 주제·진술을 만들지 않는다. 실질 본문이 있는 Item과 표 셀, 링크, iXBRL 수치, 모델링 1 원문은 유지한다.
+   모델링 2는 페이지 구분선 직전의 가운데 정렬된 페이지 번호가 홀로 청크를 이룰 때 그 청크를 제외한다. `sec-chunker/7`은 `Item 6. (Reserved)`와 같은 예약 제목만 있거나 그 제목 뒤에 페이지 번호와 `Table of Contents` 푸터만 있는 Item을 모델링 2의 Source/Chunk 집계에서 제외한다. 첫 청크가 모델링 1에 있는 Item 번호·제목과 탐색용 페이지 표기만 포함할 때는 그 청크만 제외한다. 독립 탐색 청크와 선택적 Form 10-K Summary의 None/Not applicable 자리표시도 제외하지만, 같은 Item의 실제 Exhibit 본문이나 다른 Item의 부정적 공시는 보존한다. 다른 청크가 없는 경우 해당 Item의 Source를 만들지 않는다. `sec-chunker/8`은 이 필터를 유지하며, 분량 한도를 초과한 표 헤더·행과 긴 토큰 열을 유니코드 경계를 보존하여 나눈다. 회계 주석 제목 한 줄이 실제 원문에서 굵은 제목으로 확인되면 그 청크와 근거 연결은 보존하고 주제·진술을 만들지 않는다. 실질 본문이 있는 Item과 표 셀, 링크, iXBRL 수치, 모델링 1 원문은 유지한다.
 2. OAuth proxy의 추출 모델로 Topic·Statement·Fact·Entity를 추출한다. 기본 sol,
    명시적 선택 luna이며 실패했다고 다른 모델로 자동 변경하지 않는다.
 3. 청크의 중요한 설명·위험 메커니즘·성과 동인을 독립적으로 이해 가능한 진술로 묶고 전체 Chunk 본문은 보존한다.
@@ -131,7 +130,7 @@ ignored reference checkout에 런타임을 의존시키지 않는다. Neo4j vect
 
 결정: SEC-MODELING-103-V2. Arelle 원본 파싱 → 정적 DROP → 원문 근거 연결 → 후보 배치 →
 규칙·OpenAI Decisions 중요도 선별 및 단일 분류 → 결과 검증 → 게시. 모델링 1·2 결과에 의존하지 않으므로
-10-Q도 원본만으로 실행한다. 필수 taxonomy 해석 실패는 성공으로 게시하지 않는다.
+여섯 양식 모두 수집 원문만으로 실행한다. 정상 HTML에 인라인 XBRL이 없으면 `hasInlineXbrl=0`과 0개의 사실을 게시한다. 인라인 태그가 있는 잘못된 원문이나 필수 taxonomy 해석 실패는 성공으로 게시하지 않는다. 공동 제출 공시는 명시된 문맥·법인 차원의 CIK에 따라 요청 기업의 사실만 선별하고, 타 발행사 사실 수를 `otherIssuerFacts`에 기록한다.
 
 ### 정적 사전 제외
 
@@ -253,6 +252,16 @@ Item HTML/text, lexical 근거, 정형 사실과 검색 시험을 제공한다. 
 measure 중복은 보존해 USD와 USD/share를 구분한다. 잘못된 단위 JSON은 일치 결과가 없다.
 `USD`라는 단축 문자열을 자동 해석하지 않는다.
 
+## SEC-MODELING-106: 대량 실행
+
+- 모델링 1은 원문이 수집된 여섯 양식 전체를 대상으로 한다. 공개된 색인 세대의 원문 해시가 계획과 일치하면 건너뛴다.
+- 모델링 2·3은 위 원문 보유 집합 중 기준일에 고정한 S&P 500 소속 CIK이고 제출일이 기준일 직전 1년인 공시에만 요청한다. 기준일을 포함하며 전년도 동일 날짜는 제외한다. 동일 회사의 복수 주식 종목을 동일 SEC CIK로 한 번만 매칭한다. 원문이 없는 최근 공시는 별도 수치로 남긴다.
+- `2026-12-08` 기준 목록은 503개 종목·500개 CIK이며 로컬 회사 테이블에서 500개가 매칭됐다. 메타데이터 1,057,408건 중 원문 보유 159,503건이 모델링 1 범위다. 최근 1년 구성 기업의 메타데이터 8,346건 중 원문 보유 6,853건이 모델링 1·2·3 범위다. [기준일 구성 목록](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) · [S&P DJI 지수 발표](https://www.spglobal.com/spdji/en/indices/equity/sp-500/)
+
+`pnpm -C 2-bff-apps sec:modeling:batch plan --as-of YYYY-MM-DD --constituents <snapshot.json> --manifest <new-path.json>`은 읽기 전용 PostgreSQL 스냅샷으로 대상·원문 해시를 고정한다. 구성 파일은 `asOf`, `source`, `constituents[{cik,ticker}]`를 포함한다. 작업용 명단·대상·실행 로그는 Git에 넣지 않는다. `run --apply --manifest <path> --cohort sp500|remaining --bff <local-bff>`는 경로별 실행을 제출한다. `audit --manifest <path> --cohort all`은 실행 이력의 성공 대신 FastAPI의 활성 세대와 현재 모델링 2 입력 연결을 확인한다. 계획의 원문 해시와 게시본이 다른 공시는 완료로 세지 않는다.
+
+전용 BFF 인스턴스와 러너는 동일한 `SEC_MODELING_WORKER_BATCH_TAG`를 사용한다. 같은 태그의 작업만 claim·lease 조정하며 기존 일반 큐의 대기 작업을 가져오지 않는다. PostgreSQL의 전역 단일 모델링 실행 슬롯은 유지한다. 작업 제출과 세대 확인은 기존 API를 사용한다. 러너 종료 후 같은 스냅샷으로 다시 실행하면 실제 활성 결과를 확인하고 남은 작업을 선별한다. 실패 결과는 작업별 NDJSON에 남긴다. 기본 여유 공간 기준 아래로 내려가면 추가 작업 제출을 멈춘다.
+
 ## 인수 기준
 
 | ID | Given / When / Then |
@@ -271,6 +280,9 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 
 ## 현재 검증 범위
 
+여섯 양식 확장에서 모델링 1의 실제 저장 공시 각 한 건이 native Gemma와 격리 Neo4j에서 게시됐고, 벡터 검색과 활성 근거 연결을 확인했다. 같은 경로의 Bruno 여섯 양식 시나리오도 통과했다. 2021~2025년 과거 표본 59건에서 발견한 공동 제출 2건과 두 자리 연도 정정서 1건은 보완 후 각각 다시 파싱·청킹했다. 모델링 3은 실제 저장 공시 각 한 건의 인라인 XBRL 파싱·식별자 검증을 확인했다. Bruno에서는 각 양식의 정상 무태그 HTML에 0개 사실이 게시되고, 잘못된 인라인 XBRL 재실행이 기존 게시본을 유지하는 12개 요청이 통과했다. 관리 Bruno 29건과 완료 필터 16건, Storybook 16건이 통과했다. Playwright MCP에서 격리 관리 화면이 일반·과거 공시를 같은 양식 집계에 포함하고 해당 8-K의 실행을 접수하는 것을 확인했다. 실제 DB의 초기 게시에서 S&P 500 공시의 모델링 1·2·3과 기타 공시의 모델링 1이 게시됐다. 전체 코호트의 작업은 진행 중이며 완료 수는 별도 `sec:modeling:batch audit`의 활성 세대 결과로 확인한다.
+
+
 모델링 1 본문 검색 인수 시나리오는 [SEC-VAL-107](#인수-기준)의 [Bruno `45-sec-model1-rag`](../../../3-langgraph-fast/bruno-api-tests/45-sec-model1-rag/)에서 재현한다. 동일한 격리 Neo4j에 연결한 FastAPI 두 인스턴스를 시작한다. 정상 인스턴스는 실제 Ollama에, 장애 인스턴스는 연결할 수 없는 로컬 포트에 접근하도록 설정한다. `3-langgraph-fast/bruno-api-tests`에서 각 인스턴스 URL과 임시 서비스 키를 전달한다.
 
 ```sh
@@ -284,7 +296,7 @@ Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범�
 
 Playwright MCP에서 합성 `BOREAL` 10-K의 Item 1A를 묻는 모델링 1 전용 사용자 흐름을 확인했다. 전용 Host와 FastAPI, 테스트 공시 목록, 격리 Neo4j의 실제 Gemma 색인을 사용했다. 실제 `gpt-6.1-terra`가 벡터 검색과 게시 근거 상세를 호출했다. 소유한 검증 브라우저·서버·Neo4j를 종료하고 테스트 포트가 해제된 것을 확인했다.
 
-Python 회귀 133건이 통과했다. `pnpm -C 3-langgraph-fast test:sec-modeling`과 같은 패키지에서 `uv run pytest tests/test_sec_model2_policy.py tests/test_research_canvas_sec_tools.py tests/test_sec_intelligent_ui.py tests/test_sec_admin_chat.py`를 실행했다. 모델링 1·2와 이전 세대가 함께 지정된 경우의 세대 선택도 포함한다. 모델링 1 본문 검색의 신규 인수 범위는 `10-K`다. BFF가 `10-K/A`를 허용하더라도 기존 문서 파서가 거절하는 제약은 남아 있다.
+Python 회귀 133건이 통과했다. `pnpm -C 3-langgraph-fast test:sec-modeling`과 같은 패키지에서 `uv run pytest tests/test_sec_model2_policy.py tests/test_research_canvas_sec_tools.py tests/test_sec_intelligent_ui.py tests/test_sec_admin_chat.py`를 실행했다. 모델링 1·2와 이전 세대가 함께 지정된 경우의 세대 선택도 포함한다. 해당 회귀 기록은 최초 모델링 1 본문 검색의 10-K 검증이다. 여섯 양식의 지원 확대는 아래 대량 실행의 검증 범위를 따른다.
 
 관리 화면은 `pnpm -C 1-fe-host exec vitest run --project=storybook src/_pages/sec-modeling/ui/ModelingView.stories.tsx` 16건, `pnpm -C 1-fe-host typecheck`, 변경 파일의 ESLint를 통과했다.
 
@@ -313,7 +325,7 @@ AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완�
 
 격리 비교에서 AMD·QCOM·MU·LRCX·SNPS 다섯 공시 모두 모델링 1·2·3을 게시했다. 모델링 2는 `sec-chunker/7`, OAuth 주제 분류 4개 워커와 검증된 캐시를 사용한 warm 실행이다. 성공한 게시 시간의 최소·평균·최대는 모델링 1에서 0.955·1.395·2.257초, 모델링 2에서 18.726·159.281·279.882초, 모델링 3에서 138.462·187.467·332.830초였다. 모델링 2의 실패 시도 시간 합계 5,465.828초는 병행 시도를 포함한 시도별 합이며 성공 시간과 구분한다. MU·SNPS 성공 세대에는 완화 정책을 켰지만 실제로 관계를 생략한 청크·진술은 0건이었다. MU Item 8의 제어된 검증에서는 복구 실패를 재현해 원래 진술의 청크 근거를 유지하고 미검증 관계를 제외했다. [공시별 자원·단계·재시도 결과](../../../assets/sec-modeling/industry-pilot-full-resource.json).
 
-로컬 저장 10-K 기준 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 세 공시 모두 모델링 2 활성 결과가 있다. Chunk / Statement는 AAPL 163 / 643, CPNG 516 / 1,264, NVDA 193 / 921이다. NVDA 공시 `0001045810-26-000021`의 게시 run은 `dd2ddfb0-47c9-4151-9e52-7e73b5be29ae`다. 모델링 1 활성 버전과의 연결, Source 23개·Topic 49개·Fact 1,040개·Entity 478개 및 Chunk·Statement 임베딩 게시 검사를 통과했다. 네 기업 10-K를 이전 청커와 비교해 NVDA Item 15의 단독 푸터 청크 ‘82’ 하나만 제외됐고 나머지 청크 본문과 순서는 같았다. 모델링 1 파서는 네 10-K 모두 23개 Item을 추출했고, 10-Q 네 건은 지원 범위 밖이다.
+로컬 저장 10-K 기준 모델링 1 Item은 AAPL·CPNG·NVDA 각 23개, 모델링 3 게시 Fact는 각각 8·16·5개다. 세 공시 모두 모델링 2 활성 결과가 있다. Chunk / Statement는 AAPL 163 / 643, CPNG 516 / 1,264, NVDA 193 / 921이다. NVDA 공시 `0001045810-26-000021`의 게시 run은 `dd2ddfb0-47c9-4151-9e52-7e73b5be29ae`다. 모델링 1 활성 버전과의 연결, Source 23개·Topic 49개·Fact 1,040개·Entity 478개 및 Chunk·Statement 임베딩 게시 검사를 통과했다. 네 기업 10-K를 이전 청커와 비교해 NVDA Item 15의 단독 푸터 청크 ‘82’ 하나만 제외됐고 나머지 청크 본문과 순서는 같았다. 이 과거 10-K 표본에서는 네 공시 모두 23개 Item을 추출했다. 당시 10-Q 네 건은 벤치마크 표본에 포함하지 않았다.
 
 2026-11-23 로컬 API에서 `pnpm -C 3-langgraph-fast validate:sec-retrieval`로 [한·영 골드 질문 30개](../../../assets/sec-modeling/retrieval-gold.json)를 검증했다. NVDA 모델링 2 게시 후 상위 10개에서 기대 원문을 찾은 질문은 18/30에서 26/30(86.7%)으로 늘었다. 회사별로 AAPL 9/10, CPNG 9/10, NVDA 8/10이며 합격 기준 27/30에는 한 문항 부족하다. 반환 근거 300건의 상세 조회가 모두 성공했고 다른 공시의 근거와 요청 오류는 0건이다. 미일치 네 문항을 별도 topK=50으로 실행하면 SEC-GOLD-004·014·028의 첫 일치는 각각 16·36·22위였다. SEC-GOLD-025의 기대 구절은 NVDA 게시 Chunk와 Statement에 각각 한 건 있으나 상위 50개에는 나타나지 않았다.
 
@@ -382,9 +394,7 @@ HTTP 202는 접수 성공이며 작업 완료가 아니다. 조회 질문이나 
 
 `GET /api/sec/modeling/filings`는 limit1~100/offset0~1000000과 `cik`, `q`, `formType`, `sourceStatus`, `completedStages`를 받는다. `q`는 최대 100자의 회사명·티커·CIK·접수번호 부분 문자열이며 원문 조건은 `all`/`collected`/`missing`이다. 양식 필터와 기본 목록의 조회 범위는 수집 대상인 `10-K`, `10-K/A`, `10-Q`, `10-Q/A`, `8-K`, `8-K/A`다. 목록과 `GET /api/sec/modeling/overview`는 같은 필터 조건을 사용한다. 범위 밖 페이지는 빈 `items`와 전체 `total`을 유지한다.
 
-실행 자격은 모델링 1·2에 `10-K`·`10-K/A`, 모델링 3에 `10-K`·`10-Q`다. `10-Q/A`, `8-K`, `8-K/A`는 모든 단계가 미지원이다. 공시와 원문 보유 통계에 포함하고 단계별 통계에는 미지원으로 집계한다. 미지원 단계는 화면에서 실행을 막고 실행 생성 API는 HTTP 409를 반환한다.
-
-위 자격은 BFF 검사를 설명한다. `10-K/A`에서 모델링 1의 문서 파서 제약은 [지원 범위](#목적과-범위)를 따른다.
+여섯 수집 양식을 세 단계의 지원 집계에 포함한다. 실행 생성은 티커와 수집 원문을 확인하고 모델링 2에는 현재 모델링 1의 게시를 요구한다. 조건을 충족하지 못하면 HTTP 409를 반환한다.
 
 overview는 `scope:filtered`, filters, totalFilings, sourceCollected/sourceMissing, 단계별 supported/unsupported, latestRuns(QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED/unprocessed), retrievedAt을 반환한다. latestRuns는 지원 공시의 `jobs.latest_run_id` 기준이며 과거 실행을 중복 집계하지 않는다. 전체 filtered 범위의 PostgreSQL 집계이지 현재 페이지 개수나 전역 게시 ready 통계가 아니다. retrievedAt은 조회 시각이며 마지막 모델링 완료 시각이 아니다. 목록과 통계는 별도 요청이므로 원자적 단일 snapshot을 보장하지 않는다.
 

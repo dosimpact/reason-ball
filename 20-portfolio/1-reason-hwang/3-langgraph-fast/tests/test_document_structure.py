@@ -6,9 +6,11 @@ from bs4 import BeautifulSoup
 
 from domains.tenk.document_structure import (
     ITEM_CODES,
+    SUPPORTED_FILING_FORMS,
     FilingMetadata,
     display_text,
     parse_document,
+    parse_filing_document,
     sanitize_html,
 )
 from scripts.tenk_model1_sample import SAMPLES
@@ -24,11 +26,11 @@ META = FilingMetadata(
 )
 
 
-def document(body: str) -> bytes:
+def document(body: str, form_type: str = "10-K") -> bytes:
     return (
         "<html><body><ix:header><ix:hidden>"
         '<ix:nonNumeric name="dei:EntityCentralIndexKey">0001834584</ix:nonNumeric>'
-        '<ix:nonNumeric name="dei:DocumentType">10-K</ix:nonNumeric>'
+        f'<ix:nonNumeric name="dei:DocumentType">{form_type}</ix:nonNumeric>'
         '<ix:nonNumeric name="dei:DocumentPeriodEndDate">December 31, 2025</ix:nonNumeric>'
         "</ix:hidden></ix:header>" + body + "</body></html>"
     ).encode()
@@ -76,6 +78,76 @@ def test_rejects_identity_mismatch_and_incomplete_strict_sample():
         parse_document(raw, replace(META, cik="0000320193"))
     with pytest.raises(ValueError, match="Incomplete sample"):
         parse_document(raw, META, expected_codes=ITEM_CODES)
+
+
+@pytest.mark.parametrize("form", SUPPORTED_FILING_FORMS)
+def test_primary_document_retains_provenance_for_each_supported_form(form):
+    from domains.sec_modeling.chunking import item_search_chunks
+
+    base_form = form.removesuffix("/A")
+    item = "2.02" if base_form == "8-K" else "1"
+    raw = document(
+        f"<h2>Item {item}. Operating results</h2><p>Demand improved in Q4.</p>",
+        base_form,
+    )
+    result = parse_filing_document(raw, replace(META, form_type=form))
+    filing = result["nodes"][1]["properties"]
+    source = result["nodes"][2]["properties"]
+    assert filing["formType"] == form
+    assert filing["accessionNo"] == META.accession_no
+    assert filing["id"] in source["id"]
+    assert (item, "Item") == (source["itemCode"], result["nodes"][2]["labels"][0])
+    assert "Demand improved in Q4." in " ".join(item_search_chunks(source))
+
+
+def test_quarterly_item_ids_preserve_distinct_parts():
+    raw = document(
+        "<div><section><h2>PART I — FINANCIAL INFORMATION</h2>"
+        "<h3>Item 1. Financial Statements</h3>"
+        "<table><tr><th>Revenue</th><td>42</td></tr></table></section>"
+        "<section>"
+        "<h2>PART II — OTHER INFORMATION</h2><h3>Item 1. Legal Proceedings</h3>"
+        "<p>A case was dismissed.</p></section></div>",
+        "10-Q",
+    )
+    result = parse_filing_document(raw, replace(META, form_type="10-Q"))
+    financial, legal = [node["properties"] for node in result["nodes"][2:]]
+    assert financial["id"].endswith(":I:1") and legal["id"].endswith(":II:1")
+    assert "Revenue\t42" in financial["text"]
+    assert "PART II" not in financial["text"]
+    assert "A case was dismissed." in legal["text"]
+
+
+def test_amendment_without_item_boundaries_preserves_explanatory_text():
+    raw = b"<html><body><h2>Explanatory Note</h2><p>Directors signed the updated exhibit.</p></body></html>"
+    metadata = replace(META, form_type="8-K/A", filing_date=None, report_date=None)
+    result = parse_filing_document(raw, metadata)
+    assert result["nodes"][1]["properties"]["filingDate"] is None
+    assert result["nodes"][1]["properties"]["reportDate"] is None
+    item = result["nodes"][2]["properties"]
+    assert item["itemCode"] == "BODY"
+    assert "Directors signed the updated exhibit." in item["text"]
+
+
+def test_filing_rejects_conflicting_embedded_type_and_empty_body():
+    with pytest.raises(ValueError, match="dei:documenttype"):
+        parse_filing_document(document("<p>Annual report.</p>", "10-K"), replace(META, form_type="10-Q/A"))
+    with pytest.raises(ValueError, match="no supported visible text"):
+        parse_filing_document(b"<html><body><script>hidden()</script></body></html>", META)
+
+
+def test_joint_filing_keeps_expected_issuer_identity():
+    raw = b"""<html><body><ix:header><ix:hidden>
+      <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="primary">0001834584</ix:nonnumeric>
+      <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="co-filer">0000815097</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentType" contextRef="primary">8-K/A</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentType" contextRef="co-filer">8-K</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentPeriodEndDate" contextRef="primary" format="ixt:datemonthdayyear">12/31/25</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentPeriodEndDate" contextRef="co-filer">2025-11-30</ix:nonnumeric>
+    </ix:hidden></ix:header><p>Joint registrant event.</p></body></html>"""
+    result = parse_filing_document(raw, replace(META, form_type="8-K/A"))
+    assert result["nodes"][0]["properties"]["cik"] == META.cik
+    assert result["nodes"][2]["properties"]["text"] == "Joint registrant event."
 
 
 def test_sanitizer_removes_active_and_hidden_content_preserves_inline_text():

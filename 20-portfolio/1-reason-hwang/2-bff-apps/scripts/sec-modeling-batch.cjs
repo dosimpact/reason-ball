@@ -1,0 +1,259 @@
+const { createHash } = require('node:crypto');
+const { appendFile, open, readFile, statfs, unlink } = require('node:fs/promises');
+const { dirname } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+const { parseArgs } = require('node:util');
+
+const forms = ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A'];
+const active = ['QUEUED', 'RUNNING'];
+const filingIdentity = /^\d{10}$/;
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+const isCollected = 'octet_length(f.document_content) > 0';
+
+function validDate(value) {
+  const parsed = new Date(value + 'T00:00:00Z');
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(+parsed)
+    && parsed.toISOString().slice(0, 10) === value;
+}
+
+async function plan(options) {
+  if (!validDate(options['as-of'])) throw new Error('Provide --as-of YYYY-MM-DD');
+  const rosterRaw = await readFile(options.constituents);
+  const roster = JSON.parse(rosterRaw);
+  if (roster.asOf !== options['as-of'] || typeof roster.source !== 'string') {
+    throw new Error('The roster must identify its source and the same as-of date');
+  }
+  const members = [...new Set(roster.constituents.map(row => row.cik))].sort();
+  if (members.length !== 500 || !members.every(cik => filingIdentity.test(cik))) {
+    throw new Error('Expected 500 unique valid issuer CIKs in the constituents');
+  }
+
+  const db = new (require('pg').Client)({
+    host: process.env.POSTGRES_HOST, port: Number(process.env.POSTGRES_PORT),
+    user: process.env.POSTGRES_USER, password: process.env.POSTGRES_PASSWORD,
+    database: process.env.POSTGRES_DB, application_name: 'sec-modeling-batch-plan',
+  });
+  await db.connect();
+  try {
+    await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    await db.query("SET LOCAL statement_timeout = '90s'");
+    const args = [forms, members, options['as-of']];
+    const population = `
+      FROM filings f JOIN companies c USING (cik)
+      WHERE f.form_type = ANY($1::text[]) AND NULLIF(BTRIM(c.ticker),'') IS NOT NULL`;
+    const recent = `f.cik = ANY($2::text[]) AND f.filing_date > ($3::date - INTERVAL '1 year')
+      AND f.filing_date <= $3::date`;
+    const { rows: totals } = await db.query(`SELECT f.form_type AS "formType",
+      count(*)::int AS metadata, count(*) FILTER (WHERE ${isCollected})::int AS collected,
+      count(*) FILTER (WHERE ${recent})::int AS "sp500Metadata",
+      count(*) FILTER (WHERE ${recent} AND ${isCollected})::int AS "sp500Collected"
+      ${population} GROUP BY f.form_type ORDER BY f.form_type`, args);
+    const { rows: filings } = await db.query(`SELECT f.cik, f.accession_no AS "accessionNo",
+      f.form_type AS "formType", f.checksum AS "sourceHash",
+      COALESCE(${recent},false) AS "recentSp500" ${population}
+      AND ${isCollected} ORDER BY f.filing_date DESC NULLS LAST, f.cik, f.accession_no`, args);
+    const { rows: [{ dbMembers }] } = await db.query(`SELECT count(*)::int AS "dbMembers"
+      FROM companies WHERE cik = ANY($1::text[]) AND NULLIF(BTRIM(ticker),'') IS NOT NULL`, [members]);
+    await db.query('COMMIT');
+    if (filings.some(filing => !/^[a-f0-9]{64}$/.test(filing.sourceHash))) {
+      throw new Error('Collected filing is missing its SHA-256 source digest');
+    }
+    const header = { version: 1, asOf: options['as-of'], rosterSource: roster.source,
+      rosterSha256: sha256(rosterRaw), members: members.length, dbMembers, totals };
+    const file = await open(options.manifest, 'wx', 0o600);
+    try {
+      await file.writeFile(JSON.stringify({ ...header, filings }) + '\n');
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    console.log(JSON.stringify(header, null, 2));
+  } finally {
+    await db.end();
+  }
+}
+
+function published(stages, filing, stage) {
+  const current = stages[String(stage)];
+  if (!current?.generationId || current.sourceHash !== filing.sourceHash) return false;
+  if (stage === 1) return Number.isInteger(current.searchableChunks);
+  if (stage === 2) {
+    return published(stages, filing, 1) && current.inputGenerationId === stages['1'].generationId;
+  }
+  return true;
+}
+
+function requiredStages(filing) {
+  return filing.recentSp500 ? [1, 2, 3] : [1];
+}
+
+function localBase(value) {
+  const url = new URL(value);
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+      !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('Modeling batch targets must be local services');
+  }
+  return url.href.replace(/\/$/, '');
+}
+
+async function jsonRequest(url, body, headers = {}) {
+  const response = await fetch(url, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status} ${new URL(url).pathname}`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function services(options) {
+  const bff = localBase(options.bff || 'http://127.0.0.1:2980/api/sec/modeling');
+  const fast = localBase(options.fastapi || process.env.SEC_MODELING_URL || 'http://127.0.0.1:2981');
+  const key = process.env.SEC_MODELING_KEY;
+  if (!key) throw new Error('SEC_MODELING_KEY must match the local FastAPI service');
+  return {
+    local: (path, body) => jsonRequest(bff + path, body),
+    status: async filings => {
+      const { items } = await jsonRequest(fast + '/internal/sec-modeling/filings/status', {
+        filings: filings.map(({ cik, accessionNo }) => ({ cik, accessionNo })),
+      }, { 'X-SEC-Modeling-Key': key });
+      if (items.length !== filings.length || filings.some((filing, index) =>
+        items[index].cik !== filing.cik || items[index].accessionNo !== filing.accessionNo)) {
+        throw new Error('Modeling status returned incomplete or mismatched filing identities');
+      }
+      return items.map(item => item.stages);
+    },
+  };
+}
+
+async function settle(api, filing, stage, batchTag, signal) {
+  const { cik, accessionNo } = filing;
+  const latest = async () => {
+    const { items } = await api.local(`/runs?cik=${cik}&accessionNo=${accessionNo}&limit=50`);
+    return items.find(run => run.stage === stage);
+  };
+  let run = await latest();
+  if (!run || !active.includes(run.status)) {
+    try {
+      run = await api.local(`/filings/${cik}/${accessionNo}/model-${stage}/runs`, {});
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      run = await latest();
+      if (!run || !active.includes(run.status)) throw error;
+    }
+  }
+  const runId = run.runId;
+  for (;;) {
+    const current = await latest();
+    if (current?.runId !== runId) throw new Error(`Run was superseded: ${runId}`);
+    if (current.config?.batchTag !== batchTag) throw new Error(`Run belongs to another queue: ${runId}`);
+    if (!active.includes(current.status)) return current;
+    await delay(2500, undefined, { signal });
+  }
+}
+
+async function processManifest(mode, options) {
+  const snapshot = await readFile(options.manifest);
+  const manifest = JSON.parse(snapshot);
+  const manifestHash = sha256(snapshot);
+  if (manifest.version !== 1 || !Array.isArray(manifest.filings)) throw new Error('Invalid filing manifest');
+  const cohort = options.cohort || 'all';
+  if (!['all', 'sp500', 'remaining'].includes(cohort)) throw new Error('Invalid cohort');
+  const filings = manifest.filings.filter(filing => cohort === 'all' ||
+    (cohort === 'sp500' ? filing.recentSp500 : !filing.recentSp500));
+  const limit = options.limit ? Number(options.limit) : filings.length;
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid filing limit');
+  const api = services(options);
+  const stats = { selected: filings.length, visited: 0, published: { 1: 0, 2: 0, 3: 0 }, failed: 0, pending: 0 };
+  const journal = options.journal || options.manifest + '.' + cohort + '.ndjson';
+  const batchTag = process.env.SEC_MODELING_WORKER_BATCH_TAG?.trim();
+  const minFreeGiB = Number(options['min-free-gib'] ?? '10');
+  if (!Number.isFinite(minFreeGiB) || minFreeGiB < 0) throw new Error('Invalid disk floor');
+  const stop = new AbortController();
+  const stopPolling = () => stop.abort();
+  let locked = false;
+  if (mode === 'run') {
+    if (!options.apply || !batchTag) {
+      throw new Error('Use --apply and the dedicated SEC_MODELING_WORKER_BATCH_TAG to enqueue work');
+    }
+    const lease = await open(journal + '.lock', 'wx', 0o600);
+    locked = true;
+    try { await lease.writeFile(String(process.pid) + '\n'); } finally { await lease.close(); }
+  }
+  process.once('SIGINT', stopPolling);
+  process.once('SIGTERM', stopPolling);
+  try {
+    for (let offset = 0; offset < Math.min(limit, filings.length); offset += 100) {
+      const page = filings.slice(offset, Math.min(offset + 100, limit));
+      const statuses = await api.status(page);
+      for (const [index, filing] of page.entries()) {
+        stop.signal.throwIfAborted();
+        stats.visited++;
+        let stages = statuses[index];
+        for (const stage of requiredStages(filing)) {
+          if (published(stages, filing, stage)) {
+            stats.published[stage]++;
+            continue;
+          }
+          if (mode === 'audit' || (stage === 2 && !published(stages, filing, 1))) {
+            stats.pending++;
+            continue;
+          }
+          const { bsize, bavail } = await statfs(dirname(options.manifest));
+          if (bsize * bavail < minFreeGiB * 1024 ** 3) {
+            throw new Error(`Available local disk dropped below ${minFreeGiB} GiB`);
+          }
+          let event;
+          try {
+            const run = await settle(api, filing, stage, batchTag, stop.signal);
+            [stages] = await api.status([filing]);
+            const complete = published(stages, filing, stage);
+            event = { runId: run.runId, status: complete ? 'published' : run.status,
+              observedPublication: complete, error: complete ? undefined : run.error };
+          } catch (error) {
+            stop.signal.throwIfAborted();
+            event = { status: 'request_failed', error: error.message };
+          }
+          await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
+            manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
+          }) + '\n', { mode: 0o600 });
+          if (event.observedPublication) stats.published[stage]++;
+          else stats.failed++;
+        }
+      }
+      console.log(JSON.stringify(stats));
+    }
+  } finally {
+    process.removeListener('SIGINT', stopPolling);
+    process.removeListener('SIGTERM', stopPolling);
+    if (locked) await unlink(journal + '.lock');
+  }
+  if (stats.failed || stats.pending || stats.visited !== stats.selected) process.exitCode = 2;
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib']
+      .map(name => [name, { type: 'string' }]).concat([['apply', { type: 'boolean' }]])),
+  });
+  const [command] = positionals;
+  if (!values.manifest || positionals.length !== 1 || !['plan', 'run', 'audit'].includes(command)) {
+    throw new Error('Use plan|run|audit --manifest PATH');
+  }
+  if (command === 'plan') await plan(values);
+  else await processManifest(command, values);
+}
+
+if (require.main === module) main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
+
+module.exports = { published, requiredStages, validDate };
