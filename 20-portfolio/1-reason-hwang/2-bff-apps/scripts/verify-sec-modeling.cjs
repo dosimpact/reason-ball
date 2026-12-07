@@ -174,6 +174,25 @@ async function main() {
   assert.deepEqual((await batchStore.expired()).map(row => row.runId), [tagged.runId]);
   await batchStore.finish(batchClaim, 'FAILED', { code: 'FIXTURE' }, true);
   await request(`/runs/${ordinary.runId}/cancel`, {});
+  const sourceLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'source' });
+  const analysisLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'analysis' });
+  const otherAccession = '0000320193-26-000027';
+  await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+    VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, otherAccession, html, filing.sourceHash]);
+  const otherFiling = await store.filing(filing.cik, otherAccession);
+  const analysis = await analysisLane.create(filing, 3, { extractionModel: 'gpt-6-luna' }, null);
+  const sameFilingSource = await sourceLane.create(filing, 1, { extractionModel: 'gpt-5.6-sol' }, null);
+  const independentSource = await sourceLane.create(otherFiling, 1, { extractionModel: 'gpt-5.6-sol' }, null);
+  const claimedAnalysis = await analysisLane.claim();
+  assert.equal(claimedAnalysis.runId, analysis.runId);
+  assert.equal((await sourceLane.claim()).runId, independentSource.runId);
+  assert.equal((await store.run(sameFilingSource.runId)).status, 'QUEUED');
+  assert.equal(await sourceLane.claim(), null, 'Only one source lane runs per batch');
+  assert.equal(await batchStore.claim(), null, 'Unrestricted workers remain exclusive');
+  await db.query(`UPDATE sec_modeling.runs SET lease_until=now()-interval '1 second' WHERE id=$1`, [analysis.runId]);
+  assert.deepEqual(await sourceLane.expired(), [], 'Source worker cannot reconcile an analysis lease');
+  assert.deepEqual((await analysisLane.expired()).map(row => row.runId), [analysis.runId]);
+  await analysisLane.finish(claimedAnalysis, 'FAILED', { code: 'FIXTURE' }, true);
   await new Promise((resolve, reject) => {
     const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));

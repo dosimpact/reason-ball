@@ -260,7 +260,7 @@ measure 중복은 보존해 USD와 USD/share를 구분한다. 잘못된 단위 J
 
 `pnpm -C 2-bff-apps sec:modeling:batch plan --as-of YYYY-MM-DD --constituents <snapshot.json> --manifest <new-path.json>`은 읽기 전용 PostgreSQL 스냅샷으로 대상·원문 해시를 고정한다. 구성 파일은 `asOf`, `source`, `constituents[{cik,ticker}]`를 포함한다. 작업용 명단·대상·실행 로그는 Git에 넣지 않는다. `run --apply --manifest <path> --cohort sp500|remaining --bff <local-bff>`는 경로별 실행을 제출한다. `audit --manifest <path> --cohort all`은 실행 이력의 성공 대신 FastAPI의 활성 세대와 현재 모델링 2 입력 연결을 확인한다. 계획의 원문 해시와 게시본이 다른 공시는 완료로 세지 않는다.
 
-전용 BFF 인스턴스와 러너는 동일한 `SEC_MODELING_WORKER_BATCH_TAG`를 사용한다. 같은 태그의 작업만 claim·lease 조정하며 기존 일반 큐의 대기 작업을 가져오지 않는다. PostgreSQL의 전역 단일 모델링 실행 슬롯은 유지한다. 작업 제출과 세대 확인은 기존 API를 사용한다. 러너 종료 후 같은 스냅샷으로 다시 실행하면 실제 활성 결과를 확인하고 남은 작업을 선별한다. 실패 결과는 작업별 NDJSON에 남긴다. 기본 여유 공간 기준 아래로 내려가면 추가 작업 제출을 멈춘다.
+전용 BFF 인스턴스와 러너는 동일한 `SEC_MODELING_WORKER_BATCH_TAG`를 사용한다. 같은 태그의 작업만 claim·lease 조정하며 기존 일반 큐의 대기 작업을 가져오지 않는다. 기본 워커는 단일 슬롯을 유지한다. 대량 실행에서는 `SEC_MODELING_WORKER_LANE=source`의 모델링 1 워커와 `analysis`의 모델링 2·3 워커를 별도 FastAPI 프로세스에 연결할 수 있다. 같은 태그에서 각 레인은 최대 하나의 작업을 잡으며 동일 공시의 동시 실행을 차단한다. `--source-only`로 S&P 500 코호트의 모델링 1을 분석과 별도로 제출할 수 있다. 배치용 FastAPI는 개발 자동 재시작 없이 실행한다. 작업 제출과 세대 확인은 기존 API를 사용한다. 러너 종료 후 같은 스냅샷으로 다시 실행하면 실제 활성 결과를 확인하고 남은 작업을 선별한다. 실패 결과는 작업별 NDJSON에 남긴다. 기본 여유 공간 기준 아래로 내려가면 추가 작업 제출을 멈춘다. 격리 PostgreSQL에서 같은 태그의 다른 공시가 두 레인에서 각각 claim되며 동일 공시 및 같은 레인은 중복 실행되지 않는 것을 확인했다.
 
 ## 인수 기준
 

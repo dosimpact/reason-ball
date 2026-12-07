@@ -46,6 +46,12 @@ const filingFilterValues = (filters: ModelingFilingFilters) => [filters.cik || n
 export class SecModelingStore {
   constructor(private readonly db: DataSource, private readonly settings: AppConfigService) {}
 
+  private get workerStages() {
+    if (this.settings.secModelingWorkerLane === 'source') return [1];
+    if (this.settings.secModelingWorkerLane === 'analysis') return [2, 3];
+    return null;
+  }
+
   async filing(cik: string, accessionNo: string, source = false): Promise<any> {
     const [filing] = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
       to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.filing_url AS "sourceUrl",
@@ -149,9 +155,19 @@ export class SecModelingStore {
       await manager.query('SELECT pg_advisory_xact_lock(1794614400)');
       const [[claimed]] = await manager.query(`UPDATE sec_modeling.runs SET status='RUNNING', execution_token=$1,
         started_at=now(),lease_until=now()+interval '90 seconds' WHERE id=(
-        SELECT id FROM sec_modeling.runs WHERE status='QUEUED' AND config->>'batchTag' IS NOT DISTINCT FROM $2::text
-        AND NOT EXISTS(SELECT 1 FROM sec_modeling.runs WHERE status='RUNNING')
-        ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`, [token, this.settings.secModelingWorkerBatchTag]);
+        SELECT pending.id FROM sec_modeling.runs pending JOIN sec_modeling.jobs target ON target.id=pending.job_id
+        WHERE pending.status='QUEUED' AND pending.config->>'batchTag' IS NOT DISTINCT FROM $2::text
+        AND ($3::smallint[] IS NULL OR target.stage=ANY($3::smallint[]))
+        AND NOT EXISTS (
+          SELECT 1 FROM sec_modeling.runs active JOIN sec_modeling.jobs current_job ON current_job.id=active.job_id
+          WHERE active.status='RUNNING' AND (
+            $3::smallint[] IS NULL OR active.config->>'batchTag' IS DISTINCT FROM $2::text
+            OR current_job.stage=ANY($3::smallint[])
+            OR (current_job.cik,current_job.accession_no)=(target.cik,target.accession_no)
+          )
+        )
+        ORDER BY pending.created_at,pending.id LIMIT 1 FOR UPDATE OF pending SKIP LOCKED) RETURNING id`,
+      [token, this.settings.secModelingWorkerBatchTag, this.workerStages]);
       return claimed?.id;
     });
     if (!id) return null;
@@ -219,6 +235,8 @@ export class SecModelingStore {
   async expired(): Promise<ModelingRun[]> {
     return this.db.query(`SELECT ${RUN_SELECT},r.execution_token AS "executionToken" FROM sec_modeling.runs r
       JOIN sec_modeling.jobs j ON j.id=r.job_id WHERE r.status='RUNNING' AND r.lease_until<now()
-      AND r.config->>'batchTag' IS NOT DISTINCT FROM $1::text`, [this.settings.secModelingWorkerBatchTag]);
+      AND r.config->>'batchTag' IS NOT DISTINCT FROM $1::text
+      AND ($2::smallint[] IS NULL OR j.stage=ANY($2::smallint[]))`,
+    [this.settings.secModelingWorkerBatchTag, this.workerStages]);
   }
 }

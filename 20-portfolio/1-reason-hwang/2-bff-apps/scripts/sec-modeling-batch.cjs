@@ -96,12 +96,12 @@ function localBase(value) {
   return url.href.replace(/\/$/, '');
 }
 
-async function jsonRequest(url, body, headers = {}) {
+async function jsonRequest(url, body, headers, signal) {
   const response = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
   });
   const data = await response.json();
   if (!response.ok) {
@@ -112,17 +112,17 @@ async function jsonRequest(url, body, headers = {}) {
   return data;
 }
 
-function services(options) {
+function services(options, signal) {
   const bff = localBase(options.bff || 'http://127.0.0.1:2980/api/sec/modeling');
   const fast = localBase(options.fastapi || process.env.SEC_MODELING_URL || 'http://127.0.0.1:2981');
   const key = process.env.SEC_MODELING_KEY;
   if (!key) throw new Error('SEC_MODELING_KEY must match the local FastAPI service');
   return {
-    local: (path, body) => jsonRequest(bff + path, body),
+    local: (path, body) => jsonRequest(bff + path, body, {}, signal),
     status: async filings => {
       const { items } = await jsonRequest(fast + '/internal/sec-modeling/filings/status', {
         filings: filings.map(({ cik, accessionNo }) => ({ cik, accessionNo })),
-      }, { 'X-SEC-Modeling-Key': key });
+      }, { 'X-SEC-Modeling-Key': key }, signal);
       if (items.length !== filings.length || filings.some((filing, index) =>
         items[index].cik !== filing.cik || items[index].accessionNo !== filing.accessionNo)) {
         throw new Error('Modeling status returned incomplete or mismatched filing identities');
@@ -169,13 +169,13 @@ async function processManifest(mode, options) {
     (cohort === 'sp500' ? filing.recentSp500 : !filing.recentSp500));
   const limit = options.limit ? Number(options.limit) : filings.length;
   if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid filing limit');
-  const api = services(options);
+  const stop = new AbortController();
+  const api = services(options, stop.signal);
   const stats = { selected: filings.length, visited: 0, published: { 1: 0, 2: 0, 3: 0 }, failed: 0, pending: 0 };
-  const journal = options.journal || options.manifest + '.' + cohort + '.ndjson';
+  const journal = options.journal || options.manifest + '.' + cohort + (options['source-only'] ? '.source' : '') + '.ndjson';
   const batchTag = process.env.SEC_MODELING_WORKER_BATCH_TAG?.trim();
   const minFreeGiB = Number(options['min-free-gib'] ?? '10');
   if (!Number.isFinite(minFreeGiB) || minFreeGiB < 0) throw new Error('Invalid disk floor');
-  const stop = new AbortController();
   const stopPolling = () => stop.abort();
   let locked = false;
   if (mode === 'run') {
@@ -196,7 +196,7 @@ async function processManifest(mode, options) {
         stop.signal.throwIfAborted();
         stats.visited++;
         let stages = statuses[index];
-        for (const stage of requiredStages(filing)) {
+        for (const stage of options['source-only'] ? [1] : requiredStages(filing)) {
           if (published(stages, filing, stage)) {
             stats.published[stage]++;
             continue;
@@ -241,7 +241,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib']
-      .map(name => [name, { type: 'string' }]).concat([['apply', { type: 'boolean' }]])),
+      .map(name => [name, { type: 'string' }]).concat([['apply', { type: 'boolean' }], ['source-only', { type: 'boolean' }]])),
   });
   const [command] = positionals;
   if (!values.manifest || positionals.length !== 1 || !['plan', 'run', 'audit'].includes(command)) {
