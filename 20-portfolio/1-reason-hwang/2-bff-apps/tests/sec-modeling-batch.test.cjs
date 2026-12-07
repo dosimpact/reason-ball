@@ -57,6 +57,23 @@ test('bounded XBRL lookahead advances past a blocked head filing', async () => {
   assert.deepEqual(completed, [1, 2, 3, 0]);
 });
 
+test('a stop result prevents new submissions while the other in-flight filing settles', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const accepted = [];
+  const items = [0, 1, 2, 3];
+  const pending = processPage(items, items, 2, new AbortController(), async filing => {
+    accepted.push(filing);
+    if (filing === 0) await gate;
+    if (filing === 1) return false;
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(accepted, [0, 1]);
+  release();
+  assert.equal(await pending, false);
+  assert.deepEqual(accepted, [0, 1]);
+});
+
 test('retry selection retains only failures not followed by a verified publication', () => {
   const entry = { manifest: 'snapshot', cik: 'issuer', accessionNo: 'filing' };
   const history = [

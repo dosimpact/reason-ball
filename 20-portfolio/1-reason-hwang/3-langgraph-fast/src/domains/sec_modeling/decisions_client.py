@@ -14,6 +14,11 @@ MAX_RATE_LIMIT_WAIT_SECONDS = 60
 PERMANENT_RATE_LIMIT_CODES = {"billing_hard_limit_reached", "insufficient_quota"}
 
 
+class DecisionsRateLimitError(ValueError):
+    def __init__(self, reason):
+        super().__init__(f"OpenAI Decisions API failed with HTTP 429 ({reason})")
+
+
 def _require_direct_mode():
     if (
         os.getenv("SEC_BENCHMARK_USAGE_DIR")
@@ -112,7 +117,7 @@ def _rate_limit_delay(response, default):
         for field in ("code", "type")
         if isinstance(error.get(field), str)
     ):
-        return None
+        raise DecisionsRateLimitError("quota exhausted")
 
     retry_after = response.headers.get("Retry-After")
     if not retry_after:
@@ -130,7 +135,7 @@ def _rate_limit_delay(response, default):
     if not math.isfinite(delay):
         return default
     if delay > MAX_RATE_LIMIT_WAIT_SECONDS:
-        return None
+        raise DecisionsRateLimitError("retry window exceeds 60 seconds")
     return max(1, delay)
 
 
@@ -141,10 +146,11 @@ def request_decisions(client, body):
         if response.status_code != 429:
             break
         delay = _rate_limit_delay(response, default_delay)
-        if delay is None:
-            break
         time.sleep(delay)
         response = client.post(DECISIONS_URL, json=body)
+    if response.status_code == 429:
+        _rate_limit_delay(response, RATE_LIMIT_RETRY_DELAYS[-1])
+        raise DecisionsRateLimitError("transient retries exhausted")
     if not response.is_success:
         # Never include upstream bodies/headers, credentials, or filing payloads in errors.
         raise ValueError(

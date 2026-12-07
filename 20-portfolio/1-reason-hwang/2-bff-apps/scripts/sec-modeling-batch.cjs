@@ -8,6 +8,7 @@ const forms = ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A'];
 const active = ['QUEUED', 'RUNNING'];
 const filingIdentity = /^\d{10}$/;
 const sourceRecheckMs = 15000;
+const decisionsQuotaExhausted = 'OpenAI Decisions API failed with HTTP 429 (quota exhausted)';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const isCollected = 'octet_length(f.document_content) > 0';
 
@@ -185,18 +186,20 @@ async function settle(api, filing, stage, batchTag, signal) {
 
 async function processPage(filings, statuses, width, stop, visit) {
   let next = 0;
+  let accepting = true;
   await Promise.allSettled(Array.from({ length: Math.min(width, filings.length) }, async () => {
     try {
-      while (next < filings.length) {
+      while (accepting && next < filings.length) {
         stop.signal.throwIfAborted();
         const index = next++;
-        await visit(filings[index], statuses[index]);
+        if (await visit(filings[index], statuses[index]) === false) accepting = false;
       }
     } catch (error) {
       stop.abort(error);
     }
   }));
   stop.signal.throwIfAborted();
+  return accepting;
 }
 
 async function processManifest(mode, options) {
@@ -241,6 +244,7 @@ async function processManifest(mode, options) {
   }
   process.once('SIGINT', stopPolling);
   process.once('SIGTERM', stopPolling);
+  let quotaExhausted = false;
   try {
     let width = 1;
     if (mode === 'run') {
@@ -254,9 +258,11 @@ async function processManifest(mode, options) {
         const statuses = await api.status(page);
         await processPage(page, statuses, width, stop, async (filing, initial) => {
           stop.signal.throwIfAborted();
+          if (quotaExhausted) return false;
           if (firstPass) stats.visited++;
           let stages = initial;
           for (const stage of stagesFor(filing)) {
+            if (quotaExhausted) return false;
             if (published(stages, filing, stage)) {
               stats.published[stage]++;
               continue;
@@ -270,6 +276,7 @@ async function processManifest(mode, options) {
             if (bsize * bavail < minFreeGiB * 1024 ** 3) {
               throw new Error(`Available local disk dropped below ${minFreeGiB} GiB`);
             }
+            if (quotaExhausted) return false;
             let event;
             try {
               const run = await settle(api, filing, stage, batchTag, stop.signal);
@@ -281,14 +288,17 @@ async function processManifest(mode, options) {
               stop.signal.throwIfAborted();
               event = { status: 'request_failed', error: error.message };
             }
+            if (stage !== 1 && event.error?.message === decisionsQuotaExhausted) quotaExhausted = true;
             await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
               manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
             }) + '\n', { mode: 0o600 });
             if (event.observedPublication) stats.published[stage]++;
             else stats.failed++;
           }
+          return !quotaExhausted;
         });
         if (!waitForSource) console.log(JSON.stringify(stats));
+        if (quotaExhausted) break;
       }
       if (waitForSource) {
         stats.pending = awaitingSource.length;
@@ -297,7 +307,7 @@ async function processManifest(mode, options) {
       return awaitingSource;
     }
     let awaitingSource = await processPass(filings.slice(0, limit), true);
-    while (awaitingSource.length) {
+    while (!quotaExhausted && awaitingSource.length) {
       await delay(sourceRecheckMs, undefined, { signal: stop.signal });
       awaitingSource = await processPass(awaitingSource, false);
     }
@@ -306,6 +316,7 @@ async function processManifest(mode, options) {
     process.removeListener('SIGTERM', stopPolling);
     if (locked) await unlink(journal + '.lock');
   }
+  if (quotaExhausted) console.error('Decisions quota exhausted. Stopped submitting modeling 2 and 3 for this run.');
   if (stats.failed || stats.pending || stats.visited !== stats.selected) process.exitCode = 2;
 }
 

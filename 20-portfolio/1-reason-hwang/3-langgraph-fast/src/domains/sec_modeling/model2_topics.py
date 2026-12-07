@@ -401,8 +401,8 @@ def _fetch_topic_response(propositions, context):
                 except (httpx.TransportError, ValueError) as error:
                     transient = isinstance(error, httpx.TransportError) or str(
                         error
-                    ).rsplit(" ", 1)[-1] in {"408", "429", "500", "502", "503", "504"}
-                    if not transient or attempt == 2 or (oauth and str(error).endswith(" 429")):
+                    ).rsplit(" ", 1)[-1] in {"408", "500", "502", "503", "504"}
+                    if not transient or attempt == 2:
                         raise
                     time.sleep(0.5 * (2**attempt))
             if oauth:
