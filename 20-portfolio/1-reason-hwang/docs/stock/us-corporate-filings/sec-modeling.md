@@ -464,7 +464,7 @@ PostgreSQL 목록과 통계의 동일 필터에 적용한 뒤 페이지네이션
 
 ### 검증과 남은 범위
 
-격리 PostgreSQL·Nest와 인증된 Python router/storage fixture로 Bruno `08-modeling-admin` 27건, `09-modeling-completion` 16건을 통과했다. 관리 fixture는 기본 설정으로 시작하고 완료 필터는 `SEC_COMPLETION_FIXTURE=1`로 새로 시작한다. Storybook `ModelingView.stories.tsx` 16건과 Playwright MCP의 fixture 연동 화면에서 6개 양식 옵션, 추가 3개 양식의 조회 및 통계 전환, `8-K/A`의 3개 실행 버튼 비활성화, 전체 공시 초기화를 확인했다. 검증용 Chromium·서버·DB 컨테이너와 임시 fixture를 정리했다. BFF 전체 단위 테스트의 `sec-content.test.cjs` 4건은 원문 다운로드·응답 크기 제한 경로에서 실패했다. 관리 단위 테스트 9건은 통과했다.
+격리 PostgreSQL·Nest와 인증된 Python router/storage fixture로 Bruno `08-modeling-admin` 27건, `09-modeling-completion` 16건을 통과했다. 관리 fixture는 기본 설정으로 시작하고 완료 필터는 `SEC_COMPLETION_FIXTURE=1`로 새로 시작한다. Storybook `ModelingView.stories.tsx` 16건과 Playwright MCP의 fixture 연동 화면에서 6개 양식 옵션, 추가 3개 양식의 조회 및 통계 전환, `8-K/A`의 3개 실행 버튼 비활성화, 전체 공시 초기화를 확인했다. 검증용 Chromium·서버·DB 컨테이너와 임시 fixture를 정리했다. 현재 `pnpm -C 2-bff-apps test`는 원문 다운로드, 응답 크기 제한, 관리 조회, 대량 실행 접수 중단을 포함한 BFF 테스트 38건을 통과했다.
 
 Host executor 실제 HTTP 2개 시나리오는 별도 격리 검증에서 통과했다. Playwright MCP에서 AAPL 접수번호 검색, 행 펼치기, 실행 이력 조회, 모델링 1(23개)에서 3(8개)으로의 결과 전환을 확인했다. 검증용 Chrome을 종료하고 프로세스 정리를 확인했다. 전용 테스트 스레드 삭제 후 404를 확인했다. Research Chat의 ‘애플 공급망 위험’과 ‘애플 매출원’은 Host API를 통해 준비·응답·공시 식별자·Item 인용·OpenUI 유효성 검사를 각각 통과했다(약 116초·147초). 두 검증 스레드를 삭제하고 임시 서버를 종료했다. 모바일·테마·접근성 및 전체 시장 성능은 미검증이다. [관리 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/08-modeling-admin/).
 
