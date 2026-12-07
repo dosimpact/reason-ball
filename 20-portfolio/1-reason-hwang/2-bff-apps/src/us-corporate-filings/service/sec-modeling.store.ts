@@ -28,15 +28,18 @@ const FILING_FILTER = `f.form_type = ANY($7::text[])
   AND ($2::text IS NULL OR position(lower($2) in lower(coalesce(c.name,'') || ' ' || coalesce(c.ticker,'') || ' ' || f.cik || ' ' || f.accession_no))>0)
   AND ($3::text IS NULL OR f.form_type=$3)
   AND ($4::text='all' OR ($4='collected' AND ${HAS_SOURCE}) OR ($4='missing' AND NOT (${HAS_SOURCE})))
-  AND (cardinality($5::int[])=0 OR (${HAS_SOURCE} AND EXISTS (
-    SELECT 1 FROM jsonb_array_elements($6::jsonb) publication
-    WHERE publication->>'cik'=f.cik AND publication->>'accessionNo'=f.accession_no
-      AND NOT EXISTS (SELECT 1 FROM unnest($5::int[]) selected(stage) WHERE NOT coalesce(
+  AND (cardinality($5::int[])=0 OR (${HAS_SOURCE} AND (f.cik,f.accession_no,f.checksum) IN (
+    SELECT publication->>'cik', publication->>'accessionNo', chosen.source_hash
+    FROM jsonb_array_elements($6::jsonb) publication
+    CROSS JOIN LATERAL (
+      SELECT publication->'stages'->(($5::int[])[1])::text->>'sourceHash' AS source_hash
+    ) chosen
+    WHERE NOT EXISTS (SELECT 1 FROM unnest($5::int[]) selected(stage) WHERE NOT coalesce(
         publication->'stages'->stage::text->>'generationId' IS NOT NULL
-        AND publication->'stages'->stage::text->>'sourceHash'=f.checksum
+        AND publication->'stages'->stage::text->>'sourceHash'=chosen.source_hash
         AND (stage<>2 OR (
           publication->'stages'->'1'->>'generationId' IS NOT NULL
-          AND publication->'stages'->'1'->>'sourceHash'=f.checksum
+          AND publication->'stages'->'1'->>'sourceHash'=chosen.source_hash
           AND publication->'stages'->'2'->>'inputGenerationId'=publication->'stages'->'1'->>'generationId'
         )), false))
   )))`;
