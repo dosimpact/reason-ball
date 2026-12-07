@@ -96,6 +96,21 @@ function stageSelection(options) {
   return Number(stage);
 }
 
+function retryStages(journal, manifestHash) {
+  const byFiling = new Map();
+  for (const line of journal.split('\n').filter(line => line.trim())) {
+    const event = JSON.parse(line);
+    if (event.manifest !== manifestHash) throw new Error('Retry journal does not match the pinned manifest');
+    const key = `${event.cik}/${event.accessionNo}`;
+    const stages = byFiling.get(key) || new Set();
+    if (event.observedPublication) stages.delete(event.stage);
+    else stages.add(event.stage);
+    if (stages.size) byFiling.set(key, stages);
+    else byFiling.delete(key);
+  }
+  return byFiling;
+}
+
 function localBase(value) {
   const url = new URL(value);
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
@@ -191,15 +206,21 @@ async function processManifest(mode, options) {
   const cohort = options.cohort || 'all';
   if (!['all', 'sp500', 'remaining'].includes(cohort)) throw new Error('Invalid cohort');
   const stageFilter = stageSelection(options);
-  const filings = manifest.filings.filter(filing => cohort === 'all' ||
-    (cohort === 'sp500' ? filing.recentSp500 : !filing.recentSp500));
+  const retryFrom = options['retry-from'];
+  const retries = retryFrom && retryStages(await readFile(retryFrom, 'utf8'), manifestHash);
+  const stagesFor = filing => requiredStages(filing).filter(stage =>
+    (!stageFilter || stage === stageFilter) &&
+    (!retries || retries.get(`${filing.cik}/${filing.accessionNo}`)?.has(stage)));
+  const filings = manifest.filings.filter(filing =>
+    (cohort === 'all' || (cohort === 'sp500' ? filing.recentSp500 : !filing.recentSp500)) &&
+    (!retries || stagesFor(filing).length));
   const limit = options.limit ? Number(options.limit) : filings.length;
-  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid filing limit');
+  if (!Number.isSafeInteger(limit) || (options.limit && limit < 1)) throw new Error('Invalid filing limit');
   const stop = new AbortController();
   const api = services(options, stop.signal);
   const stats = { selected: filings.length, visited: 0, published: { 1: 0, 2: 0, 3: 0 }, failed: 0, pending: 0 };
   const suffix = stageFilter === 1 ? '.source' : stageFilter ? `.stage-${stageFilter}` : '';
-  const journal = options.journal || `${options.manifest}.${cohort}${suffix}.ndjson`;
+  const journal = options.journal || `${options.manifest}.${cohort}${suffix}${retries ? '.retry' : ''}.ndjson`;
   const batchTag = process.env.SEC_MODELING_WORKER_BATCH_TAG?.trim();
   const minFreeGiB = Number(options['min-free-gib'] ?? '10');
   if (!Number.isFinite(minFreeGiB) || minFreeGiB < 0) throw new Error('Invalid disk floor');
@@ -225,9 +246,7 @@ async function processManifest(mode, options) {
         stop.signal.throwIfAborted();
         stats.visited++;
         let stages = initial;
-        const required = requiredStages(filing);
-        const stagesToRun = stageFilter ? required.filter(stage => stage === stageFilter) : required;
-        for (const stage of stagesToRun) {
+        for (const stage of stagesFor(filing)) {
           if (published(stages, filing, stage)) {
             stats.published[stage]++;
             continue;
@@ -271,7 +290,7 @@ async function processManifest(mode, options) {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib', 'analysis-stage']
+    options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib', 'analysis-stage', 'retry-from']
       .map(name => [name, { type: 'string' }]).concat([['apply', { type: 'boolean' }], ['source-only', { type: 'boolean' }]])),
   });
   const [command] = positionals;
@@ -287,4 +306,4 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { processPage, published, requiredStages, stageSelection, validDate };
+module.exports = { processPage, published, requiredStages, retryStages, stageSelection, validDate };
