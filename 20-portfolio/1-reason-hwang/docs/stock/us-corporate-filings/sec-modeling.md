@@ -447,6 +447,8 @@ AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완�
 
 Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 Fact/11 Concept, NVDA 5 Fact/5 Concept를 확인했다. 기간·단위·차원·원문 값과 조회 근거 연결을 확인했으며 분류 정확도의 전체 범위는 미검증이다. [읽기 전용 샘플 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/21-sec-model3-samples/).
 
+모델링 2 추출 캐시가 준비된 최근 1년 S&P 500 공시 중 현재 모델링 3 게시본이 없는 19건을 읽기 전용으로 확인했다. 모든 원문이 고정 해시와 일치했고 Arelle 파싱 및 발행사·양식·보고일 검증을 통과했다. 파싱한 16,868개 사실 중 해당 발행사의 후보는 16,844개였으며, 이 검증 범위는 Decisions 분류 전까지다.
+
 ## SEC-AGENT-001: 모델링 테스트 Deep Agent POC
 
 검색은 [공시별 활성 Chunk·Statement](#sec-modeling-101-rag-모델링-1-본문-검색)를 사용한다. 질의 임베딩을 얻으면 벡터 유사도로 검색한다. 임베딩 서비스 장애 때는 같은 범위의 본문에서 검색어를 대소문자 구분 없이 찾아 일치한 용어의 비율로 정렬한다. 이때 응답에 `retrievalMode=keyword`와 `keywordScore`를 담는다. 키워드 검색에는 공시에 쓰인 언어의 구체적인 단어가 적합하다.
