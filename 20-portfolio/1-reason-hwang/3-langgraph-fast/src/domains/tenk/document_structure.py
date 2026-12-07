@@ -15,7 +15,7 @@ from typing import Any
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.0"
+PARSER_VERSION = "sec-model1/2.1"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 ITEM_CODES = (
     "1",
@@ -279,6 +279,21 @@ def display_text(html: str) -> str:
     return "\n".join(lines)
 
 
+def _inline_date_text(soup: BeautifulSoup, element: Tag) -> str:
+    parts = [element.get_text()]
+    seen = set()
+    while continuation_id := element.get("continuedat"):
+        if continuation_id in seen:
+            raise ValueError("Cyclic Inline XBRL filing date continuation")
+        seen.add(continuation_id)
+        matches = soup.find_all(id=continuation_id, limit=2)
+        if len(matches) != 1 or matches[0].name != "ix:continuation":
+            raise ValueError("Invalid Inline XBRL filing date continuation")
+        element = matches[0]
+        parts.append(element.get_text())
+    return "".join(parts)
+
+
 def _validate_document_identity(
     soup: BeautifulSoup, meta: FilingMetadata, *, required: bool = True
 ) -> None:
@@ -309,19 +324,28 @@ def _validate_document_identity(
             if required:
                 raise ValueError(f"Missing source identity: {key}")
             continue
-        values = {" ".join(element.get_text().split()) for element in elements}
         if key.endswith("documentperiodenddate"):
-            normalized = set()
-            for value in values:
+            values = set()
+            for element in elements:
+                value = " ".join(_inline_date_text(soup, element).split())
                 value = re.sub(r",(?=\d)", ", ", value)
-                for pattern in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%m/%d/%Y", "%m/%d/%y"):
+                for pattern in (
+                    "%Y-%m-%d",
+                    "%B %d, %Y",
+                    "%b %d, %Y",
+                    "%d %B %Y",
+                    "%d %b %Y",
+                    "%m/%d/%Y",
+                    "%m/%d/%y",
+                ):
                     try:
                         value = datetime.strptime(value, pattern).date().isoformat()
                         break
                     except ValueError:
                         continue
-                normalized.add(value)
-            values = normalized
+                values.add(value)
+        else:
+            values = {" ".join(element.get_text().split()) for element in elements}
         if key == cik_key:
             values = {value.zfill(10) for value in values}
         acceptable = {expected_value}

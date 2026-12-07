@@ -80,6 +80,50 @@ def test_rejects_identity_mismatch_and_incomplete_strict_sample():
         parse_document(raw, META, expected_codes=ITEM_CODES)
 
 
+def test_filing_period_accepts_english_day_first_inline_date():
+    raw = document("<div>Item 1. Business</div><p>Reported activity.</p>").replace(
+        b"December 31, 2025",
+        b'<ix:nonnumeric name="dei:CurrentFiscalYearEndDate">31 December</ix:nonnumeric> 2025',
+    )
+    parse_filing_document(raw, META)
+    with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+        parse_filing_document(raw, replace(META, report_date="2025-12-30"))
+
+
+@pytest.mark.parametrize(
+    ("continuations", "error"),
+    [
+        (
+            (
+                b'<ix:continuation id="year" continuedAt="suffix">, </ix:continuation>'
+                b'<ix:continuation id="suffix">2025</ix:continuation>'
+            ),
+            None,
+        ),
+        (b'<ix:continuation id="year">, 2024</ix:continuation>',
+         "Metadata does not match source dei:documentperiodenddate"),
+        (b'<div id="year">, 2025</div>', "Invalid Inline XBRL filing date continuation"),
+        (b'<ix:continuation id="year">, 2025</ix:continuation><div id="year"></div>',
+         "Invalid Inline XBRL filing date continuation"),
+        (b'<ix:continuation id="year" continuedAt="missing">, 2025</ix:continuation>',
+         "Invalid Inline XBRL filing date continuation"),
+        (b'<ix:continuation id="year" continuedAt="year">, 2025</ix:continuation>',
+         "Cyclic Inline XBRL filing date continuation"),
+    ],
+)
+def test_filing_period_requires_a_valid_inline_continuation_chain(continuations, error):
+    raw = document("<div>Item 1. Business</div><p>Reported activity.</p>").replace(
+        b'<ix:nonNumeric name="dei:DocumentPeriodEndDate">December 31, 2025</ix:nonNumeric>',
+        b'<ix:nonNumeric name="dei:DocumentPeriodEndDate" continuedAt="year">December 31</ix:nonNumeric>'
+        + continuations,
+    )
+    if error is None:
+        parse_filing_document(raw, META)
+    else:
+        with pytest.raises(ValueError, match=error):
+            parse_filing_document(raw, META)
+
+
 @pytest.mark.parametrize("form", SUPPORTED_FILING_FORMS)
 def test_primary_document_retains_provenance_for_each_supported_form(form):
     from domains.sec_modeling.chunking import item_search_chunks
