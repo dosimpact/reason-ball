@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { published, requiredStages, stageSelection, validDate } = require('../scripts/sec-modeling-batch.cjs');
+const { processPage, published, requiredStages, stageSelection, validDate } = require('../scripts/sec-modeling-batch.cjs');
 
 test('only the recent S&P 500 subset schedules relationship and XBRL modeling', () => {
   assert.deepEqual(requiredStages({ recentSp500: false }), [1]);
@@ -33,4 +33,20 @@ test('audit checks source, indexed model 1, and matching model 2 lineage', () =>
   assert.equal(published(stages, filing, 1), false);
   assert.equal(published(stages, filing, 2), false);
   assert.equal(published(stages, { sourceHash: 'changed' }, 3), false);
+});
+
+test('bounded XBRL lookahead advances past a blocked head filing', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const completed = [];
+  const items = [0, 1, 2, 3];
+  const pending = processPage(items, items, 2, new AbortController(), async filing => {
+    if (filing === 0) await gate;
+    completed.push(filing);
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(completed, [1, 2, 3]);
+  release();
+  await pending;
+  assert.deepEqual(completed, [1, 2, 3, 0]);
 });

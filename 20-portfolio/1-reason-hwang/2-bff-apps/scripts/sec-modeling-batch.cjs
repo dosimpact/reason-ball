@@ -167,6 +167,22 @@ async function settle(api, filing, stage, batchTag, signal) {
   }
 }
 
+async function processPage(filings, statuses, width, stop, visit) {
+  let next = 0;
+  await Promise.allSettled(Array.from({ length: Math.min(width, filings.length) }, async () => {
+    try {
+      while (next < filings.length) {
+        stop.signal.throwIfAborted();
+        const index = next++;
+        await visit(filings[index], statuses[index]);
+      }
+    } catch (error) {
+      stop.abort(error);
+    }
+  }));
+  stop.signal.throwIfAborted();
+}
+
 async function processManifest(mode, options) {
   const snapshot = await readFile(options.manifest);
   const manifest = JSON.parse(snapshot);
@@ -203,10 +219,12 @@ async function processManifest(mode, options) {
     for (let offset = 0; offset < Math.min(limit, filings.length); offset += 100) {
       const page = filings.slice(offset, Math.min(offset + 100, limit));
       const statuses = await api.status(page);
-      for (const [index, filing] of page.entries()) {
+      // A filing being processed in another lane must not stop the XBRL queue.
+      const width = mode === 'run' && stageFilter === 3 ? 4 : 1;
+      await processPage(page, statuses, width, stop, async (filing, initial) => {
         stop.signal.throwIfAborted();
         stats.visited++;
-        let stages = statuses[index];
+        let stages = initial;
         const required = requiredStages(filing);
         const stagesToRun = stageFilter ? required.filter(stage => stage === stageFilter) : required;
         for (const stage of stagesToRun) {
@@ -239,7 +257,7 @@ async function processManifest(mode, options) {
           if (event.observedPublication) stats.published[stage]++;
           else stats.failed++;
         }
-      }
+      });
       console.log(JSON.stringify(stats));
     }
   } finally {
@@ -269,4 +287,4 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { published, requiredStages, stageSelection, validDate };
+module.exports = { processPage, published, requiredStages, stageSelection, validDate };
