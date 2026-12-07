@@ -39,6 +39,13 @@ from domains.sec_modeling.model2_policy import (
 )
 
 
+def extraction_threads():
+    setting = os.getenv("SEC_MODEL2_EXTRACTION_THREADS", "8")
+    if setting not in {"1", "2", "3", "4", "5", "6", "7", "8"}:
+        raise ValueError("SEC_MODEL2_EXTRACTION_THREADS must be between 1 and 8")
+    return int(setting)
+
+
 def verified_note_headings(html, chunks):
     candidates = {
         " ".join(chunk.split())
@@ -128,7 +135,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     GraphRAGConfig.enable_cache = True
     GraphRAGConfig.extraction_num_workers = 1
     GraphRAGConfig.extraction_batch_size = 32
-    GraphRAGConfig.extraction_num_threads_per_worker = 8
+    GraphRAGConfig.extraction_num_threads_per_worker = extraction_threads()
     GraphRAGConfig.build_num_workers = 1
     GraphRAGConfig.build_batch_size = 16
     GraphRAGConfig.build_batch_write_size = 128

@@ -54,6 +54,12 @@ export class SecModelingStore {
     return null;
   }
 
+  private get workerCapacity() {
+    if (this.settings.secModelingWorkerLane === 'source') return this.settings.secModelingSourceMaxActive ?? 1;
+    if (this.settings.secModelingWorkerLane === 'stage-2') return this.settings.secModelingStage2MaxActive ?? 1;
+    return 1;
+  }
+
   async filing(cik: string, accessionNo: string, source = false): Promise<any> {
     const [filing] = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
       to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.filing_url AS "sourceUrl",
@@ -152,7 +158,6 @@ export class SecModelingStore {
   }
   async claim(): Promise<ModelingRun | null> {
     const token = randomUUID();
-    const capacity = this.settings.secModelingWorkerLane === 'source' ? this.settings.secModelingSourceMaxActive ?? 1 : 1;
     const id = await this.db.transaction(async manager => {
       // Serialize only the short claim across BFF processes, not the HTTP execution.
       await manager.query('SELECT pg_advisory_xact_lock(1794614400)');
@@ -173,7 +178,7 @@ export class SecModelingStore {
             OR (cik,accession_no)=(target.cik,target.accession_no)
         )
         ORDER BY pending.created_at,pending.id LIMIT 1 FOR UPDATE OF pending SKIP LOCKED) RETURNING id`,
-      [token, this.settings.secModelingWorkerBatchTag, this.workerStages, capacity]);
+      [token, this.settings.secModelingWorkerBatchTag, this.workerStages, this.workerCapacity]);
       return claimed?.id;
     });
     if (!id) return null;

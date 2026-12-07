@@ -42,6 +42,18 @@ def test_pair_selection_and_tie_order():
     assert select_topics([{topic: 0.125 for topic in TOPICS}]) == (TOPICS[0],)
 
 
+def test_extraction_threads_share_default_budget_between_workers(monkeypatch):
+    from domains.sec_modeling.model2 import extraction_threads
+
+    monkeypatch.delenv("SEC_MODEL2_EXTRACTION_THREADS", raising=False)
+    assert extraction_threads() == 8
+    monkeypatch.setenv("SEC_MODEL2_EXTRACTION_THREADS", "4")
+    assert extraction_threads() == 4
+    monkeypatch.setenv("SEC_MODEL2_EXTRACTION_THREADS", "9")
+    with pytest.raises(ValueError, match="between 1 and 8"):
+        extraction_threads()
+
+
 def test_regroup_keeps_fact_free_statement_without_mutating_input():
     original = collection()
     before = copy.deepcopy(original)

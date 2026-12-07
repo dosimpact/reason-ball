@@ -16,6 +16,7 @@ export class AppConfigService {
   get secModelingWorkerBatchTag() { return this.settings.secModelingWorkerBatchTag; }
   get secModelingWorkerLane() { return this.settings.secModelingWorkerLane; }
   get secModelingSourceMaxActive() { return this.settings.secModelingSourceMaxActive; }
+  get secModelingStage2MaxActive() { return this.settings.secModelingStage2MaxActive; }
   get appEnv() { return this.settings.appEnv; }
   get logDir() { return this.settings.logDir; }
   get logLevel() { return this.settings.logLevel; }
@@ -86,6 +87,10 @@ export function readEnvironment(env: NodeJS.ProcessEnv, cwd = process.cwd()) {
   if (modelingSourceMaxActive > 1 && modelingWorkerLane !== 'source') {
     throw new Error('SEC_MODELING_SOURCE_MAX_ACTIVE above 1 requires the source lane.');
   }
+  const modelingStage2MaxActive = integer('SEC_MODELING_STAGE2_MAX_ACTIVE', 1, 1, 2);
+  if (modelingStage2MaxActive > 1 && modelingWorkerLane !== 'stage-2') {
+    throw new Error('SEC_MODELING_STAGE2_MAX_ACTIVE above 1 requires the stage-2 lane.');
+  }
   const secDailyIndexStartDate = (env.SEC_DAILY_INDEX_START_DATE ?? '').trim();
   if (secDailyIndexStartDate && (!hasDateFormat(secDailyIndexStartDate) || !hasDateValue(secDailyIndexStartDate) || secDailyIndexStartDate < '1994-07-01')) {
     throw new Error('SEC_DAILY_INDEX_START_DATE must be an ISO date on or after 1994-07-01.');
@@ -113,6 +118,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv, cwd = process.cwd()) {
     secModelingWorkerBatchTag: modelingBatchTag,
     secModelingWorkerLane: modelingWorkerLane,
     secModelingSourceMaxActive: modelingSourceMaxActive,
+    secModelingStage2MaxActive: modelingStage2MaxActive,
     logDir: path.resolve(cwd, env.LOG_DIR ?? './data/logs'),
     appHost: env.APP_HOST ?? '0.0.0.0',
     appPort: env.PORT !== undefined ? integer('PORT', 2801, 0, 65535) : integer('APP_PORT', 2801, 0, 65535),

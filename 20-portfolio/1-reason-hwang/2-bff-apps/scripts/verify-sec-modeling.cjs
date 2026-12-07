@@ -220,6 +220,18 @@ async function main() {
   assert.equal(additionalClaims[0].runId, parallelCandidates[0].runId);
   assert.equal((await store.run(parallelCandidates[1].runId)).status, 'QUEUED');
   assert.equal((await store.run(sameFilingSource.runId)).status, 'QUEUED', 'Parallel capacity does not bypass the filing lock');
+  const parallelStatements = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-2', secModelingStage2MaxActive: 2 });
+  const statementCandidates = [];
+  for (const accessionNo of ['0000320193-26-000031', '0000320193-26-000032']) {
+    await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+      VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, accessionNo, html, filing.sourceHash]);
+    const candidate = await store.filing(filing.cik, accessionNo);
+    statementCandidates.push(await parallelStatements.create(candidate, 2, { extractionModel: 'gpt-5.6-sol' }, 'fixture-input'));
+  }
+  const statementClaims = (await Promise.all([parallelStatements.claim(), parallelStatements.claim()])).filter(Boolean);
+  assert.equal(statementClaims.length, 1, 'One active model 2 leaves only one extra model 2 slot');
+  assert.equal(statementClaims[0].runId, statementCandidates[0].runId);
+  assert.equal((await store.run(statementCandidates[1].runId)).status, 'QUEUED');
   await new Promise((resolve, reject) => {
     const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));
