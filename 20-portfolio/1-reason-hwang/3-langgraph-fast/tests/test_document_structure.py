@@ -102,6 +102,21 @@ def test_filing_period_accepts_september_alias_without_relaxing_identity(source_
         parse_filing_document(raw, replace(metadata, report_date="2026-09-29"))
 
 
+@pytest.mark.parametrize("source_date", [b"November 5th, 2026", b"5th November 2026"])
+def test_filing_period_accepts_english_ordinal_without_relaxing_identity(source_date):
+    raw = document(
+        "<h2>Item 2.02 Results of Operations and Financial Condition</h2>"
+        "<p>Reported activity.</p>",
+        "8-K",
+    ).replace(b"December 31, 2025", source_date)
+    metadata = replace(META, form_type="8-K", report_date="2026-11-05")
+    parse_filing_document(raw, metadata)
+    with pytest.raises(
+        ValueError, match="Metadata does not match source dei:documentperiodenddate"
+    ):
+        parse_filing_document(raw, replace(metadata, report_date="2026-11-04"))
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [
