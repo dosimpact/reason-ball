@@ -13,7 +13,10 @@ from urllib.parse import urljoin, urlparse
 from lxml import etree  # type: ignore[attr-defined]
 
 from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
-from domains.tenk.document_structure import SUPPORTED_FILING_FORMS
+from domains.tenk.document_structure import (
+    SUPPORTED_FILING_FORMS,
+    matches_8k_earliest_event_date,
+)
 
 _XBRL_MARKUP = re.compile(
     r'<!--(?s:.*?)-->|(?P<xbrl>'
@@ -269,7 +272,9 @@ def _legal_entity_members(fact):
     )
 
 
-def _validate_filing_facts(facts, cik, form, report_date):
+def _validate_filing_facts(
+    facts, cik, form, report_date, *, filing_date=None, accession_no="", source_url=None
+):
     declared_by_context = defaultdict(set)
     declared_by_member = defaultdict(set)
     for fact in facts:
@@ -322,7 +327,16 @@ def _validate_filing_facts(facts, cik, form, report_date):
     document_types = identity["DocumentType"]
     if len(document_types) != 1 or not document_types <= {form, form.removesuffix("/A")}:
         raise ValueError("XBRL DocumentType does not match filing metadata")
-    if report_date and identity["DocumentPeriodEndDate"] != {report_date}:
+    source_dates = identity["DocumentPeriodEndDate"]
+    if report_date and source_dates != {report_date} and not matches_8k_earliest_event_date(
+        source_dates,
+        cik=cik,
+        accession_no=accession_no,
+        form=form,
+        filing_date=filing_date,
+        report_date=report_date,
+        source_url=source_url,
+    ):
         raise ValueError("XBRL DocumentPeriodEndDate does not match filing metadata")
     return issuer_facts
 
@@ -343,7 +357,12 @@ def build_xbrl(
         raise ValueError("sourceHtml required")
     parsed = _filing_facts(request.sourceHtml, request.metadata.get("sourceUrl", ""))
     facts = (
-        _validate_filing_facts(parsed, request.cik, form, request.metadata.get("reportDate"))
+        _validate_filing_facts(
+            parsed, request.cik, form, request.metadata.get("reportDate"),
+            filing_date=request.metadata.get("filingDate"),
+            accession_no=request.accessionNo,
+            source_url=request.metadata.get("sourceUrl"),
+        )
         if parsed
         else []
     )

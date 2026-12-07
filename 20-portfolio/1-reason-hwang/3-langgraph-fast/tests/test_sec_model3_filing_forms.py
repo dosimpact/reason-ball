@@ -139,6 +139,31 @@ def test_conflicting_tagged_identity_fails(concept, provided, expected):
         model3._validate_filing_facts(facts, "0000320193", "8-K/A", "2026-01-01")
 
 
+def test_current_report_xbrl_accepts_earlier_event_only_for_its_edgar_source():
+    facts = [
+        {
+            "context": {"entityIdentifier": "320193"},
+            "namespaceUri": "https://xbrl.sec.gov/dei/2026",
+            "localName": concept,
+            "normalizedValue": value,
+        }
+        for concept, value in (
+            ("DocumentType", "8-K"),
+            ("DocumentPeriodEndDate", "2026-01-01"),
+        )
+    ]
+    metadata = {"filing_date": "2026-01-02", "accession_no": "0000320193-26-000001"}
+    assert model3._validate_filing_facts(
+        facts, "0000320193", "8-K/A", "2026-01-02", source_url=SOURCE_URL, **metadata
+    ) == facts
+    with pytest.raises(ValueError, match="DocumentPeriodEndDate"):
+        model3._validate_filing_facts(
+            facts, "0000320193", "8-K/A", "2026-01-02",
+            source_url=SOURCE_URL.replace("/320193/", "/320194/"),
+            **metadata,
+        )
+
+
 def test_joint_filer_declarations_scope_dimensional_facts():
     namespace = "https://xbrl.sec.gov/dei/2026"
     member = "{https://example.com/taxonomy}JointFiler"

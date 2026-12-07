@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.2"
+PARSER_VERSION = "sec-model1/2.3"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 ITEM_CODES = (
     "1",
@@ -325,6 +325,50 @@ def _named_co_filer_contexts(
     return matched
 
 
+def matches_8k_earliest_event_date(
+    source_dates: set[str],
+    *,
+    cik: str,
+    accession_no: str,
+    form: str,
+    filing_date: str | None,
+    report_date: str | None,
+    source_url: str | None,
+) -> bool:
+    """Accept an earlier cover-page event date when the SEC header uses the filing date."""
+    if form not in {"8-K", "8-K/A"} or not filing_date or report_date != filing_date:
+        return False
+    if (
+        len(source_dates) != 1
+        or not source_url
+        or not re.fullmatch(r"[0-9]{10}", cik)
+        or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession_no)
+    ):
+        return False
+    source = urlsplit(source_url)
+    prefix = f"/Archives/edgar/data/{int(cik)}/{accession_no.replace('-', '')}/"
+    filename = source.path.removeprefix(prefix)
+    if (
+        source.scheme != "https"
+        or source.netloc not in {"www.sec.gov", "sec.gov"}
+        or not source.path.startswith(prefix)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]+\.html?", filename, flags=re.IGNORECASE)
+        or source.query
+        or source.fragment
+    ):
+        return False
+    event_date = next(iter(source_dates))
+    if not all(
+        isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+        for value in (event_date, filing_date)
+    ):
+        return False
+    try:
+        return datetime.fromisoformat(event_date) < datetime.fromisoformat(filing_date)
+    except ValueError:
+        return False
+
+
 def _validate_document_identity(
     soup: BeautifulSoup, meta: FilingMetadata, *, required: bool = True
 ) -> None:
@@ -400,6 +444,26 @@ def _validate_document_identity(
         if key == cik_key:
             values = {value.zfill(10) for value in values}
         acceptable = {expected_value}
+        if key == "dei:documentperiodenddate" and values.isdisjoint(acceptable):
+            # The exception depends on a declared issuer and document type.
+            explicit_issuer = any(
+                element.get_text(strip=True).zfill(10) == meta.cik
+                for element in declarations[cik_key]
+            )
+            explicit_form = any(
+                element.get("contextref") not in co_filer_contexts
+                for element in declarations["dei:documenttype"]
+            )
+            if explicit_issuer and explicit_form and matches_8k_earliest_event_date(
+                values,
+                cik=meta.cik,
+                accession_no=meta.accession_no,
+                form=meta.form_type,
+                filing_date=meta.filing_date,
+                report_date=meta.report_date,
+                source_url=meta.source_url,
+            ):
+                continue
         if key.endswith("documenttype") and meta.form_type.endswith("/A"):
             acceptable.add(meta.form_type.removesuffix("/A"))
         if values.isdisjoint(acceptable) or (not required and key != cik_key and not values <= acceptable):

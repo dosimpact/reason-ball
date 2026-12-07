@@ -130,6 +130,35 @@ def test_filing_period_accepts_english_ordinal_without_relaxing_identity(source_
         parse_filing_document(raw, replace(metadata, report_date="2026-11-04"))
 
 
+@pytest.mark.parametrize("form", ["8-K", "8-K/A", "10-Q"])
+def test_edgar_filing_day_and_current_report_event_date_are_distinct(form):
+    raw = document("<h2>Item 5.02 Departure of Directors</h2><p>Event.</p>", form)
+    meta = replace(
+        META,
+        form_type=form,
+        filing_date="2026-01-02",
+        report_date="2026-01-02",
+        source_url="https://www.sec.gov/Archives/edgar/data/1834584/000183458426000024/report.htm",
+    )
+    mismatch = "Metadata does not match source dei:documentperiodenddate"
+    if form == "10-Q":
+        with pytest.raises(ValueError, match=mismatch):
+            parse_filing_document(raw, meta)
+        return
+    result = parse_filing_document(raw, meta)
+    assert result["nodes"][1]["properties"]["reportDate"] == "2026-01-02"
+    for incorrect in (
+        replace(meta, report_date="2026-01-01"),
+        replace(meta, filing_date="2025-12-30", report_date="2025-12-30"),
+        replace(meta, source_url=meta.source_url.replace("26000024", "26000025")),
+    ):
+        with pytest.raises(ValueError, match=mismatch):
+            parse_filing_document(raw, incorrect)
+    missing_issuer = raw.replace(b"dei:EntityCentralIndexKey", b"dei:Other")
+    with pytest.raises(ValueError, match=mismatch):
+        parse_filing_document(missing_issuer, meta)
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [
