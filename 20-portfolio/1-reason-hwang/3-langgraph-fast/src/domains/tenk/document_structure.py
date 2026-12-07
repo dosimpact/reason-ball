@@ -9,14 +9,15 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.6"
+PARSER_VERSION = "sec-model1/2.7"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s+[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_DATE = re.compile(
@@ -196,6 +197,7 @@ class FilingMetadata:
     report_date: str | None
     source_url: str
     form_type: str = "10-K"
+    accepted_at: str | None = None
 
     def validate(self) -> None:
         if not re.fullmatch(r"\d{10}", self.cik):
@@ -396,6 +398,19 @@ def _document_period_context_matches(
     )
 
 
+def _accepted_after_edgar_cutoff(timestamp: str | None, report_date: str) -> bool:
+    if not isinstance(timestamp, str):
+        return False
+    try:
+        accepted = datetime.fromisoformat(timestamp)
+    except ValueError:
+        return False
+    if accepted.tzinfo is None:
+        return False
+    eastern = accepted.astimezone(ZoneInfo("America/New_York"))
+    return eastern.date().isoformat() == report_date and time(17, 30) < eastern.time() <= time(22)
+
+
 def matches_8k_report_dates(
     source_dates: set[str],
     *,
@@ -406,6 +421,7 @@ def matches_8k_report_dates(
     report_date: str | None,
     source_url: str | None,
     source_html: str | None = None,
+    accepted_at: str | None = None,
 ) -> bool:
     """Validate EDGAR current reports whose event and reporting period differ."""
     if form not in {"8-K", "8-K/A"} or not filing_date or not report_date:
@@ -424,13 +440,14 @@ def matches_8k_report_dates(
         return False
     if period == filed:
         return event < filed
-    if not source_html or event != filed or period >= event:
+    late_acceptance = event < period < filed and _accepted_after_edgar_cutoff(accepted_at, report_date)
+    if not source_html or not (late_acceptance or event == filed and period < event):
         return False
 
     visible = " ".join(display_text(sanitize_html(source_html)).split())
     if current_report_cover_date(visible) != event_date:
         return False
-    if _document_period_context_matches(source_html, cik, event_date, report_date):
+    if late_acceptance or _document_period_context_matches(source_html, cik, event_date, report_date):
         return True
     headers = list(_CURRENT_REPORT_ITEM.finditer(visible))
     for start, following in zip(headers, [*headers[1:], None], strict=True):
@@ -525,6 +542,7 @@ def _validate_document_identity(
                 report_date=meta.report_date,
                 source_url=meta.source_url,
                 source_html=str(soup),
+                accepted_at=meta.accepted_at,
             ):
                 continue
         if key.endswith("documenttype") and meta.form_type.endswith("/A"):

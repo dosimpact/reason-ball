@@ -290,7 +290,7 @@ def _current_report_cover_date(source_html):
 
 def _validate_filing_facts(
     facts, cik, form, report_date, *, filing_date=None, accession_no="",
-    source_url=None, source_html=None,
+    source_url=None, source_html=None, accepted_at=None,
 ):
     declared_by_context = defaultdict(set)
     declared_by_member = defaultdict(set)
@@ -388,6 +388,7 @@ def _validate_filing_facts(
         report_date=report_date,
         source_url=source_url,
         source_html=source_html,
+        accepted_at=accepted_at,
     ):
         raise ValueError("XBRL DocumentPeriodEndDate does not match filing metadata")
     return issuer_facts
@@ -415,6 +416,7 @@ def build_xbrl(
             accession_no=request.accessionNo,
             source_url=request.metadata.get("sourceUrl"),
             source_html=request.sourceHtml,
+            accepted_at=request.metadata.get("acceptedAt"),
         )
         if parsed
         else []

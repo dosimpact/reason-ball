@@ -254,6 +254,24 @@ def test_current_report_can_use_period_from_its_own_date_tag_context(form):
             parse_filing_document(altered, metadata)
 
 
+def test_current_report_uses_eastern_acceptance_day_when_edgar_dates_it_later():
+    raw = document(
+        "<h1>FORM 8-K</h1><p>Date of Report (Date of earliest event reported): December 10, 2025</p>"
+        "<h2>Item 5.03 Bylaws</h2><p>The board amended the bylaws.</p>", "8-K"
+    ).replace(b">December 31, 2025</ix:nonNumeric>", b">December 10, 2025</ix:nonNumeric>")
+    meta = replace(
+        META, form_type="8-K", filing_date="2025-12-12", report_date="2025-12-11",
+        source_url="https://www.sec.gov/Archives/edgar/data/1834584/000183458426000024/report.htm",
+        accepted_at="2025-12-12T01:30:00Z",
+    )
+    assert parse_filing_document(raw, meta)["nodes"][1]["properties"]["reportDate"] == "2025-12-11"
+    for value in (None, "2025-12-12T01:30:00", "2025-12-11T22:30:00Z", "2025-12-13T01:30:00Z"):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+            parse_filing_document(raw, replace(meta, accepted_at=value))
+    with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+        parse_filing_document(raw.replace(b"reported): December 10", b"reported): December 9"), meta)
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [

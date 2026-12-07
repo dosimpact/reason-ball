@@ -67,7 +67,7 @@ export class SecModelingStore {
     const [filing] = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
       to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.filing_url AS "sourceUrl",
       f.checksum AS "sourceHash", c.name AS "companyName", c.ticker,
-      (${HAS_SOURCE}) AS "hasSource" ${source ? ', f.document_content AS "sourceHtml"' : ''}
+      (${HAS_SOURCE}) AS "hasSource" ${source ? ', f.document_content AS "sourceHtml", f.accepted_at AS "acceptedAt"' : ''}
       FROM filings f LEFT JOIN companies c USING(cik) WHERE f.cik=$1 AND f.accession_no=$2`, [cik, accessionNo]);
     if (!filing) throw new NotFoundException('Filing not found');
     return filing;
