@@ -271,7 +271,7 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
             self.rows = []
 
         def query(self, cypher, **kwargs):
-            if "RETURN v.gemmaCacheKey" in cypher:
+            if "RETURN key, vector" in cypher:
                 return [
                     {"key": r["gemmaCacheKey"], "vector": r["gemmaEmbedding"]}
                     for r in self.rows
@@ -291,6 +291,48 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
     assert len(calls) == 1
     assert {r["generationId"] for r in store.rows} == {"first", "second"}
     assert all(r["gemmaDimensions"] == 768 for r in store.rows)
+
+
+def test_vector_cache_rechecks_only_invalid_first_hits(monkeypatch):
+    from domains.sec_modeling import vector
+
+    zero = [0.0] * 768
+    valid = [0.5] * 768
+    recovered = [0.3] * 768
+    embedded = [0.1] * 768
+    looked_up = []
+    sent_to_model = []
+
+    class Store:
+        def query(self, cypher, *, keys, model, version, dimensions):
+            assert (model, version, dimensions) == (
+                vector.MODEL, vector.INPUT_VERSION, vector.DIMENSIONS
+            )
+            looked_up.append(keys)
+            if "LIMIT 1" in cypher:
+                return [
+                    {"key": "hit", "vector": valid},
+                    {"key": "recoverable", "vector": zero},
+                    {"key": "damaged", "vector": zero},
+                ]
+            return [
+                {"key": "recoverable", "vector": zero},
+                {"key": "recoverable", "vector": recovered},
+                {"key": "damaged", "vector": zero},
+            ]
+
+    def embed(texts):
+        sent_to_model.extend(texts)
+        return [embedded for _ in texts]
+
+    monkeypatch.setattr(vector, "embed", embed)
+    request = {key: f"text for {key}" for key in ("hit", "recoverable", "damaged", "miss")}
+
+    assert vector.document_vectors(Store(), request) == {
+        "hit": valid, "recoverable": recovered, "damaged": embedded, "miss": embedded,
+    }
+    assert looked_up == [list(request), ["recoverable", "damaged"]]
+    assert sent_to_model == ["text for damaged", "text for miss"]
 
 
 @pytest.mark.parametrize(

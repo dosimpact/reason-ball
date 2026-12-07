@@ -20,18 +20,40 @@ from domains.sec_modeling.store import GraphStore
 
 def document_vectors(store, keyed_texts):
     """Reuse vectors from the same model and input contract before embedding misses."""
+    contract = {"model": MODEL, "version": INPUT_VERSION, "dimensions": DIMENSIONS}
     cached = store.query(
-        """MATCH (v:SecVector) WHERE v.gemmaCacheKey IN $keys AND v.gemmaModel=$model
-        AND v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions
-        RETURN v.gemmaCacheKey AS key,v.gemmaEmbedding AS vector""",
+        """UNWIND $keys AS key
+        CALL (key) {
+            MATCH (v:SecVector {gemmaCacheKey:key})
+            WHERE v.gemmaModel=$model AND v.gemmaInputVersion=$version
+            AND size(v.gemmaEmbedding)=$dimensions
+            RETURN v.gemmaEmbedding AS vector LIMIT 1
+        }
+        RETURN key, vector""",
         keys=list(keyed_texts),
-        model=MODEL,
-        version=INPUT_VERSION,
-        dimensions=DIMENSIONS,
+        **contract,
     )
-    vectors = {
-        row["key"]: row["vector"] for row in cached if valid_vector(row["vector"])
-    }
+    vectors = {}
+    invalid_keys = []
+    for row in cached:
+        if valid_vector(row["vector"]):
+            vectors[row["key"]] = row["vector"]
+        else:
+            invalid_keys.append(row["key"])
+    if invalid_keys:
+        # An invalid first hit can coexist with a valid copy in another generation.
+        alternates = store.query(
+            """MATCH (v:SecVector) WHERE v.gemmaCacheKey IN $keys AND v.gemmaModel=$model
+            AND v.gemmaInputVersion=$version AND size(v.gemmaEmbedding)=$dimensions
+            RETURN v.gemmaCacheKey AS key,v.gemmaEmbedding AS vector""",
+            keys=invalid_keys,
+            **contract,
+        )
+        vectors.update(
+            (row["key"], row["vector"])
+            for row in alternates
+            if valid_vector(row["vector"])
+        )
     missing = {key: text for key, text in keyed_texts.items() if key not in vectors}
     if missing:
         vectors.update(zip(missing, embed(list(missing.values())), strict=True))
