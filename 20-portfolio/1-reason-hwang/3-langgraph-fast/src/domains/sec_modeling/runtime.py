@@ -57,13 +57,17 @@ async def execute(stage, request, queue):
             queue.put_nowait, {"type": "progress", "runId": request.runId, **data}
         )
 
+    def cancelled():
+        return flag.is_set() or store.run_state(request.runId)["status"] == "CANCELLED"
+
     try:
-        benchmark_preflight()
+        if stage != 1:
+            benchmark_preflight()
         if stage == 3:
             request.extractionModel = "gpt-6-luna"
-        elif request.extractionModel not in {"gpt-5.6-sol", "gpt-5.6-luna"}:
+        elif stage == 2 and request.extractionModel not in {"gpt-5.6-sol", "gpt-5.6-luna"}:
             raise ValueError(
-                "Models 1 and 2 require sol or luna extraction through the OAuth proxy"
+                "Model 2 requires sol or luna extraction through the OAuth proxy"
             )
         store.initialize()
         existing = store.run_state(request.runId)
@@ -120,7 +124,7 @@ async def execute(stage, request, queue):
             json.dumps(
                 {
                     "stage": stage,
-                    "version": "sec-modeling/3" if stage in (2, 3) else "sec-modeling/2",
+                    "version": "sec-modeling/3",
                     "selectionPolicy": model3_policy_hash if stage == 3 else None,
                     **(
                         {
@@ -133,8 +137,8 @@ async def execute(stage, request, queue):
                         if stage == 2
                         else {}
                     ),
-                    "chunkerVersion": MODEL2_CHUNKER_VERSION if stage == 2 else "sec-chunker/2",
-                    "model": request.extractionModel,
+                    "chunkerVersion": MODEL2_CHUNKER_VERSION if stage in (1, 2) else "sec-chunker/2",
+                    "model": request.extractionModel if stage != 1 else None,
                     "embedding": f"{MODEL}/{DIMENSIONS}/{INPUT_VERSION}",
                 },
                 sort_keys=True,
@@ -149,7 +153,7 @@ async def execute(stage, request, queue):
                 if stage == 1:
                     from domains.sec_modeling.model1 import build_document
 
-                    return build_document(request, generation, store)
+                    return build_document(request, generation, store, progress, cancelled)
                 if stage == 2:
                     from domains.sec_modeling.model2 import build_lexical
 
@@ -158,10 +162,7 @@ async def execute(stage, request, queue):
                         generation,
                         store,
                         progress,
-                        lambda: (
-                            flag.is_set()
-                            or store.run_state(request.runId)["status"] == "CANCELLED"
-                        ),
+                        cancelled,
                     )
                 from domains.sec_modeling.model3 import build_xbrl
 
@@ -170,10 +171,7 @@ async def execute(stage, request, queue):
                     generation,
                     store,
                     progress,
-                    lambda: (
-                        flag.is_set()
-                        or store.run_state(request.runId)["status"] == "CANCELLED"
-                    ),
+                    cancelled,
                 )
 
         counts = await asyncio.to_thread(work)

@@ -93,7 +93,7 @@ class SecFixtureModel:
         return AIMessage(content="AAPL과 NVDA의 보고 기간과 단위를 검토했습니다.")
 
 
-def sec_client(trace, *, long_excerpts=False):
+def sec_client(trace, *, long_excerpts=False, model1_searchable=False):
     def respond(request):
         path = request.url.path.removeprefix("/api/sec/")
         body = json.loads(request.content) if request.content else None
@@ -144,6 +144,9 @@ def sec_client(trace, *, long_excerpts=False):
             stages = {"1": {"generationId": "structure"}}
             if ISSUERS["AAPL"][0] in path:
                 stages["2"] = {"generationId": "published", "inputGenerationId": "structure"}
+            elif model1_searchable:
+                stages["1"]["searchableChunks"] = 2
+                stages["2"] = {"generationId": "obsolete", "inputGenerationId": "replaced"}
             return httpx.Response(200, json={"stages": stages})
         if path == "modeling/search":
             assert body["filingIds"] == SCOPED_ISSUERS
@@ -156,6 +159,8 @@ def sec_client(trace, *, long_excerpts=False):
                 ]
             else:
                 rows = [_source(ticker) for ticker in ISSUERS]
+                if model1_searchable:
+                    rows[1].update(generationId="structure", type="Chunk")
             return httpx.Response(200, json={"items": rows})
         if path == "modeling/facts/query":
             assert body["filingIds"] == SCOPED_ISSUERS
@@ -201,6 +206,8 @@ def sec_client(trace, *, long_excerpts=False):
         if path in {"modeling/evidence/ev-AAPL", "modeling/evidence/ev-NVDA"}:
             ticker = path.rsplit("-", 1)[-1]
             source = _source(ticker)
+            if model1_searchable and ticker == "NVDA":
+                return httpx.Response(200, json={**source, "generationId": "structure", "type": "Chunk"})
             chunk = {**source, "text": f"{ticker} verified source paragraph."}
             if long_excerpts:
                 chunk["text"] = f"{ticker} verified source paragraph. " * 100

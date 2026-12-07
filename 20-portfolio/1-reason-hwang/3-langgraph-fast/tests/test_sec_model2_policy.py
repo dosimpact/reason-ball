@@ -407,8 +407,7 @@ def test_topic_worker_setting_is_limited_to_metered_benchmarks(monkeypatch):
 
 
 def test_model2_omits_only_a_heading_only_reserved_item():
-    from domains.sec_modeling.chunking import chunk_html
-    from domains.sec_modeling.model2 import is_reserved_item
+    from domains.sec_modeling.chunking import chunk_html, is_reserved_item
 
     assert is_reserved_item(chunk_html("<h2>Item 6. (Reserved)</h2>"))
     assert is_reserved_item(chunk_html("<h2>Item 6: [Reserved]</h2>"))
@@ -422,7 +421,7 @@ def test_model2_omits_only_a_heading_only_reserved_item():
 
 
 def test_model2_heading_filter_requires_matching_item_number_and_title():
-    from domains.sec_modeling.model2 import is_item_heading
+    from domains.sec_modeling.chunking import is_item_heading
 
     item = {"itemCode": "1", "title": "Business"}
     assert is_item_heading("\t\t\nItem\xa01. Business", item)
@@ -458,7 +457,7 @@ def test_topic_refusal_retries_only_the_original_question_and_keeps_valid_answer
 
 
 def test_empty_form_summary_rule_preserves_negative_and_exhibit_disclosures():
-    from domains.sec_modeling.model2 import is_empty_summary_chunk
+    from domains.sec_modeling.chunking import is_empty_summary_chunk
 
     summary = {"itemCode": "16", "title": "Form 10-K Summary"}
     negative = {"itemCode": "1B", "title": "Unresolved Staff Comments"}
@@ -470,7 +469,7 @@ def test_empty_form_summary_rule_preserves_negative_and_exhibit_disclosures():
 
 
 def test_navigation_footer_needs_an_exact_issuer_and_navigation_anchor():
-    from domains.sec_modeling.model2 import navigation_only
+    from domains.sec_modeling.chunking import navigation_only
 
     assert navigation_only(["Lam Research Corporation 2026 10-K 78", "Table of Contents"], "LAM RESEARCH CORP")
     assert not navigation_only(["Other Organization 2026 10-K 78", "Table of Contents"], "LAM RESEARCH CORP")

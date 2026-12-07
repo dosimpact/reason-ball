@@ -132,10 +132,11 @@ export function useModeling(execution?: RequestLock<"modeling" | "api-testing">)
     select: (filing: ModelingFiling) => { setSelected(filing); setPage(1); resetRun(); setError(""); },
     changeStage: (value: Stage) => { setStage(value); setPage(1); setError(""); }, setPage,
     inspectRun: (value: ModelingRun) => { resetRun(); setRun(value); setInspection(value => value + 1); },
-    start: (value: Stage, extractionModel: ExtractionModel) => action(async signal => {
+    start: (value: Stage, extractionModel?: ExtractionModel) => action(async signal => {
       if (!selected) return;
       const selectionKey = `${selected.cik}/${selected.accessionNo}`;
-      const data = await modelingRequest<{ runId: string; status: string }>(`${filingPath(selected)}/model-${value}/runs`, signal, { extractionModel: value === 3 ? "gpt-6-luna" : extractionModel });
+      const payload = value === 1 ? {} : { extractionModel: value === 3 ? "gpt-6-luna" : extractionModel };
+      const data = await modelingRequest<{ runId: string; status: string }>(`${filingPath(selected)}/model-${value}/runs`, signal, payload);
       if (signal.aborted || !mounted.current || currentSelection.current !== selectionKey) return;
       setRun({ ...data, id: data.runId, cik: selected.cik, accessionNo: selected.accessionNo, stage: value, createdAt: new Date().toISOString() }); refresh();
     }),

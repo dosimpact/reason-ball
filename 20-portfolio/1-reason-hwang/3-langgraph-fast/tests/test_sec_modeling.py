@@ -93,6 +93,54 @@ def test_stale_generations_do_not_search():
     }
 
 
+@pytest.mark.parametrize(
+    ("model2", "generation", "expected_statements"),
+    [
+        (None, "model1", False),
+        ({"id": "model2", "inputGenerationId": "old"}, "model1", False),
+        ({"id": "model2", "inputGenerationId": "model1"}, "model2", True),
+    ],
+)
+def test_search_uses_current_model1_chunks_until_model2_is_current(
+    monkeypatch, model2, generation, expected_statements
+):
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda _: [[1.0]])
+
+    class Store:
+        def active(self, filing, stage):
+            assert filing == "requested"
+            return {"id": "model1", "searchableChunks": 2} if stage == 1 else model2
+
+    def candidates(request, store, generations, vector, *, include_statements):
+        assert generations == [generation]
+        assert include_statements is expected_statements
+        return [
+            {
+                "score": 1.0,
+                "node": {
+                    "id": "evidence",
+                    "generationId": generation,
+                    "filingId": "requested",
+                    "kind": "statement" if include_statements else "chunk",
+                    "text": "Supplier concentration",
+                    "metadata": '{"itemId":"original-item","itemCode":"1A"}',
+                },
+            }
+        ]
+
+    monkeypatch.setattr("domains.sec_modeling.search.scoped_candidates", candidates)
+    monkeypatch.setattr(
+        "domains.sec_modeling.search.keyword_candidates", lambda *args, **kwargs: []
+    )
+    result = search(
+        SearchRequest(query="supplier", filingIds=["requested"], itemCodes=["1A"]),
+        Store(),
+    )
+    assert result["retrievalMode"] == "vector"
+    assert [hit["generationId"] for hit in result["items"]] == [generation]
+    assert [hit["itemId"] for hit in result["items"]] == ["original-item"]
+
+
 def test_evidence_requires_published_generation():
     class Store:
         def query(self, cypher, **kwargs):
@@ -100,6 +148,33 @@ def test_evidence_requires_published_generation():
             return []
 
     assert evidence("draft", Store()) is None
+
+
+def test_search_selects_one_generation_per_filing_in_mixed_scope(monkeypatch):
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda _: [[1.0]])
+
+    class Store:
+        def active(self, filing, stage):
+            publications = {
+                ("first", 1): {"id": "first-1", "searchableChunks": 2},
+                ("first", 2): {"id": "first-2", "inputGenerationId": "superseded"},
+                ("second", 1): {"id": "second-1", "searchableChunks": 3},
+                ("second", 2): {"id": "second-2", "inputGenerationId": "second-1"},
+                ("legacy", 1): {"id": "legacy-1"},
+            }
+            return publications.get((filing, stage))
+
+    def candidates(request, store, generations, vector, *, include_statements):
+        assert generations == ["first-1", "second-2"]
+        assert include_statements
+        return []
+
+    monkeypatch.setattr("domains.sec_modeling.search.scoped_candidates", candidates)
+    monkeypatch.setattr(
+        "domains.sec_modeling.search.keyword_candidates", lambda *args, **kwargs: []
+    )
+    request = SearchRequest(query="supplier", filingIds=["first", "second", "legacy"])
+    assert search(request, Store())["items"] == []
 
 
 def test_missing_embedding_uses_keywords_in_current_requested_filings(monkeypatch):

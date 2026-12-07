@@ -65,6 +65,7 @@ API 또는 제품 View 변경이 아닌 CLI와 정적 preview이며 실제 MCP �
 이 문서의 PoC 실행 결과는 통합 경로 전체의 검증 결과를 의미하지 않는다.
 
 - BFF가 PostgreSQL 원문과 실행 요청을 내부 FastAPI에 전달한다. 모델링 2는 Neo4j Item을 입력으로 사용한다.
+- 모델링 1 빌더는 공유 청커와 Neo4j 벡터 어댑터를 사용한다. Item과 본문 청크를 동일 generation에 준비하고 기존 게시 경계에서 함께 활성화한다. 공시별 검색 세대 선택은 [모델링 1 본문 검색](../../us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색)을 따른다.
 - 내부 `/internal/sec-modeling/*`은 서비스 키와 execution token으로 제어한다.
 - 검색은 `/api/sec-analysis/search`, `/api/sec-analysis/facts/query`, `/api/sec-analysis/evidence/{id}`로 분리한다.
 - 공개 BFF proxy를 사용하는 LangChain tools는 SEC Deep Agent에 등록한다. 검색 결과에는 근거와 사실을 반환하며 답변 생성은 Agent 책임이다.
@@ -83,7 +84,8 @@ Neo4j에는 원본 전체가 아닌 가공 Item HTML·text, lexical graph와 XBR
 Toolkit lexical tenant는 generation과 연결한다. 이전 PoC 노드를 삭제하거나 과거 run을 생성하지 않는다.
 
 Neo4j 5.26의 내장 벡터 인덱스를 사용한다. 임베딩은 애플리케이션에서 생성하므로 GenAI plugin,
-Qdrant, pgvector를 추가하지 않는다. Chunk와 Statement 두 종류를 검색하고 근거를 결합한다.
+Qdrant, pgvector를 추가하지 않는다. 모델링 1은 Chunk를, 모델링 2는 Chunk와 Statement를 검색용으로 게시한다.
+검색 근거의 상세 조회는 현재·과거 게시 세대에 연결된 원래 Item을 반환한다.
 외부 모델 호출 실패를 빈 추출 성공으로 처리하지 않는다.
 
 ## SEC-MODELING-102-V3: 모델링 2 정책 버전 경계
@@ -111,7 +113,7 @@ AAPL·CPNG 두 공시의 v3 실행에서 활성 generation의 명제·Topic·근
 
 ## 검증 상태
 
-모델링 1 샘플은 Neo4j 반복 적재와 69개 Item preview 링크를 검증했다. NVDA 모델링 2 게시와 전체 30문항 검색 평가는 미완료다.
+파일 기반 PoC는 Neo4j 반복 적재와 69개 Item preview 링크를 검증했다. 통합 경로의 게시·근거 검증 결과는 [도메인 모델링 검증](../../us-corporate-filings/sec-modeling.md#현재-검증-범위)에서 관리한다.
 청커 회귀 테스트는 `uv run pytest tests/test_sec_structural_chunking.py -q`로 실행한다.
 검색 gold 질문은 `assets/sec-modeling/retrieval-gold.json`의 한국어 15개·영어 15개이며,
 보고서 선택 후 Item 필터 없이 실제 근거 문장의 검색 여부를 평가한다.

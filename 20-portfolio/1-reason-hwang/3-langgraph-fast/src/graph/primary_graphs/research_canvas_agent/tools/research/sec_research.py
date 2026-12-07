@@ -311,6 +311,10 @@ def build_canvas_sec_tools(
             data = await _result(shared["graph_get_modeling_status_sec"], cik=filing["cik"], accessionNo=filing["accessionNo"])
             stages = data.get("stages")
             status = _publication_status(stages, stage) if isinstance(stages, dict) else "unavailable"
+            if stage == 2 and status in {"unpublished", "stale"}:
+                first = stages.get("1") or {}
+                if first.get("generationId") and (first.get("searchableChunks") or 0) > 0:
+                    stage, status = 1, "published"
         except SecReadError:
             status = "unavailable"
         return {"filingId": filing_id, "stage": stage, "publicationStatus": status}
@@ -346,7 +350,8 @@ def build_canvas_sec_tools(
         )),
         register(get_sec_filing_content),
         register(graph_search_evidence_sec, stage=2, description=(
-            "Search published graph chunks and statements for verified filingIds. Returns filing links and supporting text "
+            "Search published filing passages for verified filingIds. Uses Model 2 chunks and statements when current, "
+            "or Model 1 source chunks when available. Returns filing links and supporting text "
             "for citations; use get_sec_filing_content for more original context. Empty results include publication status."
         )),
         register(graph_query_xbrl_facts_sec, schema=CanvasFactsRequest, stage=3),

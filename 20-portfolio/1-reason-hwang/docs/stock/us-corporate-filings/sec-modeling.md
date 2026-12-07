@@ -4,7 +4,7 @@
 
 ## 목적과 범위
 
-모델링 1·2는 `10-K`와 `10-K/A`를 지원한다. 모델링 3은 모든 CIK의 정확한 `10-K`·`10-Q`를 지원하며
+모델링 1·2의 BFF는 `10-K`와 `10-K/A` 요청을 허용한다. 현재 모델링 1의 문서 파서는 `10-K`만 허용하므로 `10-K/A`는 이 경로에서 게시까지 진행되지 않는다. 모델링 3은 모든 CIK의 정확한 `10-K`·`10-Q`를 지원하며
 `10-K/A`, `10-Q/A`, `20-F`, `6-K`, `8-K`는 모델링 3 대상에서 제외한다.
 미국·해외 상장 보통주 기업은 도메인 목표이며, 3,714/1,020개 수치를 고정 allowlist나 처리 상한으로 쓰지 않는다.
 외국 기업도 해당 양식을 제출한 경우 처리할 수 있다. 모든 외국 기업이 10-K·10-Q를 제출한다는 가정은 하지 않는다.
@@ -42,6 +42,14 @@ CIK와 accession number로 공시를 구분한다. 목차 링크만 믿지 않�
 본문 XBRL wrapper는 값만 보존하고 숨겨진 메타데이터·실행 가능한 HTML·외부 자원은 제거한다.
 text에도 표 헤더·단위·행과 열 의미가 남아야 한다. sourceLocator는 필수 저장 속성이 아니다.
 
+### SEC-MODELING-101-RAG: 모델링 1 본문 검색
+
+모델링 1은 Item을 구조화한 뒤 소제목·문단·표 경계를 따라 본문을 청킹하고 로컬 EmbeddingGemma로 768차원 벡터를 생성한다. Item과 검색용 Chunk·벡터를 같은 generation에 준비하고, 정상 완료 시 함께 게시한다. 각 청크는 발행사·공시·Item·원문 출처로 추적할 수 있다. 이 단계에서 진술·개체·관계·Topic 추출 모델을 호출하지 않는다.
+
+모델링 1만 게시된 공시도 기존 검색 API와 리서치 캔버스에서 조회할 수 있다. 공시별로 현재 모델링 1과 연결된 활성 모델링 2가 있으면 모델링 2의 Chunk·Statement를 사용한다. 일치하는 모델링 2가 없고 활성 모델링 1의 `searchableChunks`가 0보다 크면 모델링 1의 Chunk를 검색한다. 같은 요청에 서로 다른 단계의 공시를 함께 지정할 수 있다. 질의 임베딩 장애 시 선택한 세대의 게시 청크에서 키워드 검색을 사용한다. 모델링 3의 XBRL 사실 조회는 원문에 독립적으로 의존한다.
+
+기존 모델링 1 전용 공시에 검색을 추가하려면 관리 화면의 기존 모델링 1 실행으로 재게시한다. 기존 세대를 일괄 수정하지 않는다. 실행 결과의 `counts.chunks`와 게시 상태의 `searchableChunks`는 검색용 청크 수를 표시한다. 모델링 1의 단계별 결과 목록은 Item을 반환한다. 재실행에 실패하거나 취소하면 기존 활성 게시본을 유지한다. 새 모델링 1이 게시되면 옛 입력을 참조하는 모델링 2는 기존 규칙에 따라 stale이 되고 새 모델링 1의 청크가 검색 대상이 된다.
+
 ## SEC-MODELING-102: 본문 지식과 임베딩
 
 GraphRAG Toolkit의 Source, Chunk, Topic, Statement, Fact, Entity 6종을 지원한다.
@@ -58,8 +66,7 @@ Statement·Fact에서 Chunk와 Item까지 근거를 역추적할 수 있어야 �
    고정 개수 목표는 강제하지 않으며 모든 명제의 완전 열거를 보장하지 않는다.
    구조화 출력·참조 ID·근거·부정·가능성 표현을 검증한다. 미래 위험을 발생한 사실로 바꾸지 않는다.
 4. Chunk·Statement를 로컬 Ollama의 `embeddinggemma-2:270m-nvfp4-text`, 768차원으로 임베딩한다.
-5. Neo4j cosine 벡터 인덱스와 그래프 관계를 함께 조회한다. Chunk·Statement를
-   하나의 1,536차원 물리 인덱스에 kind로 구분해 저장하고 두 검색 순위를 결합한다.
+5. Chunk·Statement의 Gemma 벡터를 Neo4j cosine 벡터 인덱스에 kind로 구분해 저장하고 두 검색 순위를 결합한다.
 
 ### SEC-MODELING-102-V3: 명제·관계 밀도와 최종 Topic 배정
 
@@ -101,7 +108,7 @@ Chunk/Statement 임베딩 계약은 유지한다. 같은 Source의 동일 Statem
 별도로 버전 관리한다. 기존 게시 결과 유지보수는 실행 당시 config hash를 바꾸지 않고 별도 기록한다.
 임베딩 전환 전 모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG·NVDA 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-model2-http/).
 
-SEC 모델링 2, 근거 검색, lexical pilot 및 벤치마크가 Ollama의 `/api/embed`를 사용한다.
+SEC 모델링 1·2, 근거 검색, lexical pilot 및 벤치마크가 Ollama의 `/api/embed`를 사용한다.
 `SEC_OLLAMA_BASE_URL` 기본값은 `http://127.0.0.1:11434`이며 임베딩 API 키가 필요 없다.
 검색 문서에는 `title: none | text: `, 질의에는 `task: search result | query: `를 붙인다.
 벡터와 캐시의 입력 계약은 `gemma-retrieval/1`이며 모델·차원·입력 버전·프롬프트를 캐시 키에 포함한다.
@@ -227,6 +234,7 @@ BFF `/api/sec/modeling`은 공시 목록, 단계별 run 생성, run 상세·이�
 내부 FastAPI 실행은 서비스 키와 execution token을 사용한다. 키는 브라우저에 전달하지 않는다.
 Admin은 약 2초 polling과 해제 시 AbortController를 사용하고 상태·오류·진행 수·재시도·취소를 표시한다.
 Item HTML/text, lexical 근거, 정형 사실과 검색 시험을 제공한다. 별도의 전체 인증 시스템은 이번 범위 밖이다.
+‘모델링 2 추출 모델’ 선택은 모델링 2 실행 요청에만 적용한다. 모델링 1 실행은 추출 모델 없이 본문 검색 청크를 게시한다.
 
 | FastAPI 공개 인터페이스 | 책임 |
 | --- | --- |
@@ -234,7 +242,7 @@ Item HTML/text, lexical 근거, 정형 사실과 검색 시험을 제공한다. 
 | POST /api/sec-analysis/facts/query | 공시·Concept·기간·차원·단위·analysisCategory로 선별 사실 조회 |
 | GET /api/sec-analysis/evidence/{evidenceId} | 검색 근거와 해당 Item 조회 |
 
-검색은 회사·공시 필터를 강제하고 활성 결과만 조회한다. Chunk·Statement 검색 순위를 결합하고
+검색은 회사·공시 필터를 강제하고 [공시별 활성 검색 범위](#sec-modeling-101-rag-모델링-1-본문-검색)만 조회한다. Chunk·Statement 검색 순위를 결합하고
 근거를 중복 제거한다. 필터 후 ANN 후보가 부족하면 최초 3개 보고서 범위에서 exact cosine을
 보완한다. topK 기본 10, 최대 50. 검색 API는 답변 문장을 생성하지 않으며 LangGraph Agent가
 반환된 근거·사실을 사용해 설명한다.
@@ -255,12 +263,30 @@ measure 중복은 보존해 USD와 USD/share를 구분한다. 잘못된 단위 J
 | SEC-VAL-104 | 실행 중인 작업 / 중복·취소·실패·재시도·재시작 / 중복 방지와 이전 성공 결과 유지 |
 | SEC-VAL-105 | KO 15개·EN 15개 gold 질문 / topK10 검색 / Recall@10 ≥90%, 다른 공시 혼입 0, 근거 연결 100% |
 | SEC-VAL-106 | 실제 Admin / 실행·진행·결과·검색 조작 / MCP 브라우저에서 사용자 동작 검증 |
+| SEC-VAL-107 | 모델링 1만 게시된 공시 / 검색 및 근거 상세 조회 / 768차원 벡터로 Chunk를 검색하고 같은 공시·Item의 원문을 확인한다. 활성 모델링 2가 연결된 공시와 섞어서 검색해도 각 공시의 올바른 세대를 사용한다. 재게시 후 이전 인용은 계속 열리며, 임베딩 장애로 재게시하지 못해도 직전 게시본에서 키워드 검색을 제공한다. |
 
 Bruno API E2E, Storybook, lint/typecheck/단위 테스트를 해당 변경 범위에 수행한다.
 실제 모델 호출·실제 보고서 검증과 fixture 기반 장애 검증을 구분한다. 검증 자원 정리까지
 확인해야 완료이며 미실행 검증을 PASS로 기록하지 않는다.
 
 ## 현재 검증 범위
+
+모델링 1 본문 검색 인수 시나리오는 [SEC-VAL-107](#인수-기준)의 [Bruno `45-sec-model1-rag`](../../../3-langgraph-fast/bruno-api-tests/45-sec-model1-rag/)에서 재현한다. 동일한 격리 Neo4j에 연결한 FastAPI 두 인스턴스를 시작한다. 정상 인스턴스는 실제 Ollama에, 장애 인스턴스는 연결할 수 없는 로컬 포트에 접근하도록 설정한다. `3-langgraph-fast/bruno-api-tests`에서 각 인스턴스 URL과 임시 서비스 키를 전달한다.
+
+```sh
+../node_modules/.bin/bru run 45-sec-model1-rag \
+  --env-var "baseUrl=$SEC_TEST_FASTAPI_URL" \
+  --env-var "outageBaseUrl=$SEC_TEST_OUTAGE_FASTAPI_URL" \
+  --env-var "modelingKey=$SEC_TEST_MODELING_KEY"
+```
+
+격리 Neo4j 5.26와 실제 Ollama에서 Bruno 요청 4/4, 테스트 8/8, assertion 5/5를 통과했다. 모델링 1 단독 게시, Item 범위로 제한한 벡터 검색과 근거 조회, 재게시 후 이전 인용의 보존, Ollama 장애 시 기존 게시본의 키워드 검색을 확인했다. 합성 공시와 별도로, 저장된 AAPL 10-K `0000320193-26-000026`의 모델링 1 HTTP 실행은 Item 23개와 검색 청크 162개를 게시했다. 모델링 2 없이 Item 1A의 경제 여건 문장을 상위 5개 벡터 검색 결과에서 찾고 활성 청크와 원래 Item을 확인했다.
+
+Playwright MCP에서 합성 `BOREAL` 10-K의 Item 1A를 묻는 모델링 1 전용 사용자 흐름을 확인했다. 전용 Host와 FastAPI, 테스트 공시 목록, 격리 Neo4j의 실제 Gemma 색인을 사용했다. 실제 `gpt-6.1-terra`가 벡터 검색과 게시 근거 상세를 호출했다. 소유한 검증 브라우저·서버·Neo4j를 종료하고 테스트 포트가 해제된 것을 확인했다.
+
+Python 회귀 133건이 통과했다. `pnpm -C 3-langgraph-fast test:sec-modeling`과 같은 패키지에서 `uv run pytest tests/test_sec_model2_policy.py tests/test_research_canvas_sec_tools.py tests/test_sec_intelligent_ui.py tests/test_sec_admin_chat.py`를 실행했다. 모델링 1·2와 이전 세대가 함께 지정된 경우의 세대 선택도 포함한다. 모델링 1 본문 검색의 신규 인수 범위는 `10-K`다. BFF가 `10-K/A`를 허용하더라도 기존 문서 파서가 거절하는 제약은 남아 있다.
+
+관리 화면은 `pnpm -C 1-fe-host exec vitest run --project=storybook src/_pages/sec-modeling/ui/ModelingView.stories.tsx` 16건, `pnpm -C 1-fe-host typecheck`, 변경 파일의 ESLint를 통과했다.
 
 768차원 전환 검증에서는 실제 Ollama로 문서와 질의를 각각 임베딩했다. 격리 Neo4j 5.26과 실제
 FastAPI에서 Bruno `44-sec-gemma`의 혼합 코퍼스 검색, 기존 근거 ID 열람, pilot 인덱스와 호출 비용을 확인했다.
@@ -310,7 +336,7 @@ Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 F
 
 ## SEC-AGENT-001: 모델링 테스트 Deep Agent POC
 
-검색은 대상 공시에서 현재 모델링 1과 연결된 모델링 2 세대의 Chunk·Statement를 사용한다. 질의 임베딩을 얻으면 벡터 유사도로 검색한다. 임베딩 서비스 장애·크레딧 소진·자격 증명 부재 때는 같은 범위의 본문에서 검색어를 대소문자 구분 없이 찾아 일치한 용어의 비율로 정렬한다. 이때 응답에 `retrievalMode=keyword`와 `keywordScore`를 담는다. 키워드 검색에는 공시에 쓰인 언어의 구체적인 단어가 적합하다.
+검색은 [공시별 활성 Chunk·Statement](#sec-modeling-101-rag-모델링-1-본문-검색)를 사용한다. 질의 임베딩을 얻으면 벡터 유사도로 검색한다. 임베딩 서비스 장애 때는 같은 범위의 본문에서 검색어를 대소문자 구분 없이 찾아 일치한 용어의 비율로 정렬한다. 이때 응답에 `retrievalMode=keyword`와 `keywordScore`를 담는다. 키워드 검색에는 공시에 쓰인 언어의 구체적인 단어가 적합하다.
 
 임베딩 크레딧이 소진된 환경에서 NVIDIA 10-K의 거래 상대방을 키워드로 찾아 실제 캔버스 답변의 근거를 확인했다. 이 실서비스 검증에서 사용한 검색 방식은 키워드였다. 회귀 사례는 [키워드 검색 Bruno 테스트](../../../3-langgraph-fast/bruno-api-tests/42-sec-keyword-fallback/)에서 확인할 수 있다.
 
@@ -357,6 +383,8 @@ HTTP 202는 접수 성공이며 작업 완료가 아니다. 조회 질문이나 
 `GET /api/sec/modeling/filings`는 limit1~100/offset0~1000000과 `cik`, `q`, `formType`, `sourceStatus`, `completedStages`를 받는다. `q`는 최대 100자의 회사명·티커·CIK·접수번호 부분 문자열이며 원문 조건은 `all`/`collected`/`missing`이다. 양식 필터와 기본 목록의 조회 범위는 수집 대상인 `10-K`, `10-K/A`, `10-Q`, `10-Q/A`, `8-K`, `8-K/A`다. 목록과 `GET /api/sec/modeling/overview`는 같은 필터 조건을 사용한다. 범위 밖 페이지는 빈 `items`와 전체 `total`을 유지한다.
 
 실행 자격은 모델링 1·2에 `10-K`·`10-K/A`, 모델링 3에 `10-K`·`10-Q`다. `10-Q/A`, `8-K`, `8-K/A`는 모든 단계가 미지원이다. 공시와 원문 보유 통계에 포함하고 단계별 통계에는 미지원으로 집계한다. 미지원 단계는 화면에서 실행을 막고 실행 생성 API는 HTTP 409를 반환한다.
+
+위 자격은 BFF 검사를 설명한다. `10-K/A`에서 모델링 1의 문서 파서 제약은 [지원 범위](#목적과-범위)를 따른다.
 
 overview는 `scope:filtered`, filters, totalFilings, sourceCollected/sourceMissing, 단계별 supported/unsupported, latestRuns(QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED/unprocessed), retrievedAt을 반환한다. latestRuns는 지원 공시의 `jobs.latest_run_id` 기준이며 과거 실행을 중복 집계하지 않는다. 전체 filtered 범위의 PostgreSQL 집계이지 현재 페이지 개수나 전역 게시 ready 통계가 아니다. retrievedAt은 조회 시각이며 마지막 모델링 완료 시각이 아니다. 목록과 통계는 별도 요청이므로 원자적 단일 snapshot을 보장하지 않는다.
 

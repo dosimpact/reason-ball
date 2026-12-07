@@ -1,0 +1,72 @@
+meta {
+  name: Republish model 1 and preserve previous citations
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-modeling/model-1/runs
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+script:pre-request {
+  const first = bru.getVar("model1Payload");
+  const updatedQuote = bru.getVar("model1Quote") + " A second supplier is undergoing qualification.";
+  const payload = {
+    ...first,
+    runId: first.runId + "-replacement",
+    executionToken: first.executionToken + "-replacement",
+    sourceHtml: first.sourceHtml.replace(bru.getVar("model1Quote"), updatedQuote)
+  };
+  bru.setVar("model1ReplacementPayload", payload);
+  bru.setVar("model1UpdatedQuote", updatedQuote);
+  req.setBody(payload);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const events = String(res.getBody()).split("\n").filter(Boolean).map(line => JSON.parse(line));
+  const completed = events.find(event => event.type === "completed");
+  const previousId = bru.getVar("model1Generation");
+  test("A changed source creates a new complete generation", () => {
+    expect(events.filter(event => event.type === "error")).to.deep.equal([]);
+    expect(completed.generationId).not.to.equal(previousId);
+    expect(completed.counts.chunks).to.be.greaterThan(0);
+  });
+  const baseUrl = req.getUrl().split("/internal/")[0];
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const query = {
+    query: "second supplier qualification",
+    filingIds: [bru.getVar("model1FilingId")],
+    itemCodes: ["1A"]
+  };
+  const result = await bru.sendRequest({ method: "POST", url: baseUrl + "/api/sec-analysis/search", headers, data: query });
+  const previousEvidenceId = bru.getVar("model1EvidenceId");
+  const previous = await bru.sendRequest({
+    method: "GET", url: baseUrl + "/api/sec-analysis/evidence/" + encodeURIComponent(previousEvidenceId), headers
+  });
+  test("Search uses the replacement and the old citation retains the old text", () => {
+    expect(result.status).to.equal(200);
+    expect(result.data.items).not.to.be.empty;
+    expect(result.data.items.every(item => item.generationId === completed.generationId)).to.equal(true);
+    expect(result.data.items.some(item => item.text.includes(bru.getVar("model1UpdatedQuote")))).to.equal(true);
+    expect(previous.status).to.equal(200);
+    expect(previous.data.isActive).to.equal(false);
+    expect(previous.data.generationId).to.equal(previousId);
+    expect(previous.data.text).to.include(bru.getVar("model1Quote"));
+    expect(previous.data.text).not.to.include(bru.getVar("model1UpdatedQuote"));
+  });
+  bru.setVar("model1ReplacementGeneration", completed.generationId);
+}
+
+docs {
+  SEC-MODELING-101: Search follows the latest complete publication and old citations remain readable.
+}

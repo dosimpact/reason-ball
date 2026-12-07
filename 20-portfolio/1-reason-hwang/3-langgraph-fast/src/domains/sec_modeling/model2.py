@@ -15,7 +15,7 @@ from domains.sec_modeling.benchmark_usage import (
     oauth_base,
     usage_enabled,
 )
-from domains.sec_modeling.chunking import chunk_html
+from domains.sec_modeling.chunking import item_search_chunks
 from domains.sec_modeling.classification import (
     OAUTH_PROVIDER,
     classification_provider,
@@ -37,103 +37,6 @@ from domains.sec_modeling.model2_policy import (
     model2_preserves_unresolved_statements,
     runtime_policy_hash,
 )
-
-
-def is_reserved_item(chunks):
-    lines = [line.strip() for chunk in chunks for line in chunk.splitlines() if line.strip()]
-    if len(lines) not in (1, 3):
-        return False
-    heading = re.fullmatch(
-        r"Item\s+[0-9]+[A-Z]?\s*[.:]?\s*(?:\(\s*Reserved\s*\)|\[\s*Reserved\s*\])\.?",
-        lines[0],
-        re.IGNORECASE,
-    )
-    return bool(heading) and (
-        len(lines) == 1
-        or (
-            bool(re.fullmatch(r"[0-9]{1,4}", lines[1]))
-            and lines[2].casefold() == "table of contents"
-        )
-    )
-
-
-def is_item_heading(chunk, item):
-    title = " ".join((item.get("title") or "").split()).rstrip(".")
-    text = " ".join(chunk.split()).rstrip(".")
-    item_code = re.escape(item["itemCode"])
-    return bool(title and re.fullmatch(
-        rf"Item\s+{item_code}\s*[.:]?\s+{re.escape(title)}", text, re.IGNORECASE
-    ))
-
-
-def source_lines(chunk):
-    return [" ".join(line.split()) for line in chunk.splitlines() if line.strip()]
-
-
-def navigation_line(line):
-    return bool(re.fullmatch(
-        r"(?:Table of Contents|Part [IVX]+|[0-9]{1,4}(?:\s*\|\s*[0-9]{4} 10-K)?)",
-        line,
-        re.IGNORECASE,
-    ))
-
-
-def issuer_page_label(line, issuer):
-    footer = re.fullmatch(r"(.+?) [0-9]{4} 10-K [0-9]{1,4}", line, re.IGNORECASE)
-    if not footer or not issuer:
-        return False
-
-    def issuer_stem(name):
-        return re.sub(
-            r",?\s+(?:corp(?:oration)?|inc(?:orporated)?|ltd|limited)\.?$",
-            "",
-            " ".join(name.casefold().split()),
-        )
-
-    return issuer_stem(footer[1]) == issuer_stem(issuer)
-
-
-def navigation_only(lines, issuer=""):
-    return bool(lines) and all(
-        navigation_line(line) or issuer_page_label(line, issuer) for line in lines
-    ) and any(
-        re.fullmatch(r"Table of Contents|Part [IVX]+", line, re.IGNORECASE)
-        for line in lines
-    )
-
-
-def is_empty_summary_chunk(chunk, item, issuer=""):
-    if item["itemCode"] != "16" or (item.get("title") or "").casefold().rstrip(".") != "form 10-k summary":
-        return False
-    lines = source_lines(chunk)
-    if lines and is_item_heading(lines[0], item):
-        lines = lines[1:]
-    return bool(lines and re.fullmatch(
-        r"(?:None|Not applicable)\.?(?: [0-9]{1,4}(?:\s*\|\s*[0-9]{4} 10-K)?)?",
-        lines[0],
-        re.IGNORECASE,
-    ) and (
-        len(lines) == 1 or navigation_only(lines[1:], issuer)
-    ))
-
-
-def model2_chunks(item, issuer=""):
-    chunks = chunk_html(item["displayHtml"])
-    if is_reserved_item(chunks):
-        return None
-    eligible = []
-    for index, chunk in enumerate(chunks):
-        lines = source_lines(chunk)
-        if index == 0 and lines and is_item_heading(lines[0], item) and (
-            len(lines) == 1 or navigation_only(lines[1:], issuer)
-        ):
-            continue
-        if is_empty_summary_chunk(chunk, item, issuer):
-            continue
-        if navigation_only(lines, issuer):
-            continue
-        eligible.append(chunk)
-    return eligible if eligible or not chunks else None
 
 
 def verified_note_headings(html, chunks):
@@ -284,7 +187,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
     counts = {}
     items = []
     for item in store.records(request.inputGenerationId, "Item"):
-        chunks = model2_chunks(item, request.metadata.get("companyName", ""))
+        chunks = item_search_chunks(item, request.metadata.get("companyName", ""))
         if chunks is not None:
             items.append((item, chunks))
     expected_chunks = sum(len(chunks) for _, chunks in items)

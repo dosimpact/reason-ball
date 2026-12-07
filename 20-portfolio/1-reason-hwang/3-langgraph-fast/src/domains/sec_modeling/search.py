@@ -14,11 +14,15 @@ from domains.sec_modeling.embedding import (
 
 def search(request, store):
     generations = []
+    include_statements = False
     for filing in request.filingIds:
         first = store.active(filing, 1)
         second = store.active(filing, 2)
         if second and first and second["inputGenerationId"] == first["id"]:
             generations.append(second["id"])
+            include_statements = True
+        elif first and first.get("searchableChunks", 0) > 0:
+            generations.append(first["id"])
     if not generations:
         return {"items": [], "total": 0}
     try:
@@ -28,7 +32,9 @@ def search(request, store):
         rows = keyword_candidates(request, store, generations)
     else:
         mode = "vector"
-        rows = scoped_candidates(request, store, generations, vector)
+        rows = scoped_candidates(
+            request, store, generations, vector, include_statements=include_statements
+        )
         if not rows:
             mode = "keyword"
             rows = keyword_candidates(request, store, generations)
@@ -256,7 +262,7 @@ def supporting_chunks(node, metadata, store):
     return result
 
 
-def scoped_candidates(request, store, generations, vector):
+def scoped_candidates(request, store, generations, vector, *, include_statements=True):
     """Expand native ANN candidates; exact scoped fallback avoids starvation.
 
     Neo4j 5.26 applies the scope after ANN retrieval. Small corpora and narrow
@@ -275,7 +281,9 @@ def scoped_candidates(request, store, generations, vector):
         except Neo4jError:
             break  # Index unavailable/offline: authoritative scoped query below.
         valid = []
-        counts = {"chunk": 0, "statement": 0}
+        counts = {"chunk": 0}
+        if include_statements:
+            counts["statement"] = 0
         for row in rows:
             node = row["node"]
             if (

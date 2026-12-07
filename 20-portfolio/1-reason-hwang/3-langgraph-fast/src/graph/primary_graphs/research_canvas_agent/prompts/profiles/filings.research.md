@@ -70,6 +70,8 @@ you need the surrounding text or the hit alone does not verify the original word
 is keyword, use a short English phrase for English-language filings and verify each
 passage before citing it. When a company is unnamed or only described as a category,
 label it as unnamed. A general industry relationship cannot establish a named relationship.
+Published Model 1 chunks are filing text. Use the excerpt to support textual claims;
+Model 1 chunk retrieval alone gives no evidence about extracted graph relationships.
 When the user asks for original quotations or supporting sentences in a comparison, verify
 one short distinctive phrase per issuer with get_sec_filing_content after finding graph hits.
 Use that returned original-text observation for the quotation. Include the original-text

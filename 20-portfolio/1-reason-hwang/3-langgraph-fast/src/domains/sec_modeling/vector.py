@@ -38,6 +38,40 @@ def document_vectors(store, keyed_texts):
     return vectors
 
 
+def save_document_vectors(store, generation_id, filing_id, kind, nodes):
+    if not nodes:
+        return
+    texts = [n.get_content() for n in nodes]
+    keys = [embedding_cache_key(text) for text in texts]
+    cache = document_vectors(store, dict(zip(keys, texts, strict=True)))
+    vectors = [cache[key] for key in keys]
+    rows = []
+    for node, text, vector, cache_key in zip(nodes, texts, vectors, keys, strict=True):
+        rows.append(
+            {
+                "id": f"{generation_id}:{kind}:{node.node_id}",
+                "toolkitId": node.node_id,
+                "generationId": generation_id,
+                "filingId": filing_id,
+                "kind": kind,
+                "chunkId": node.metadata.get(
+                    "chunk", node.metadata.get("statement", {})
+                ).get("chunkId", ""),
+                "text": text,
+                "metadata": json.dumps(node.metadata),
+                "gemmaEmbedding": vector,
+                "gemmaCacheKey": cache_key,
+                "gemmaModel": MODEL,
+                "gemmaDimensions": DIMENSIONS,
+                "gemmaInputVersion": INPUT_VERSION,
+            }
+        )
+    store.query(
+        "UNWIND $rows AS row MERGE (n:SecVector {id:row.id}) SET n += row",
+        rows=rows,
+    )
+
+
 class Neo4jVectorIndex(VectorIndex):
     generation_id: str
     filing_id: str
@@ -50,37 +84,10 @@ class Neo4jVectorIndex(VectorIndex):
         return self._store
 
     def add_embeddings(self, nodes):
-        if not nodes:
-            return nodes
-        texts = [n.get_content() for n in nodes]
-        keys = [embedding_cache_key(text) for text in texts]
-        cache = document_vectors(self.store, dict(zip(keys, texts, strict=True)))
-        vectors = [cache[key] for key in keys]
-        rows = []
-        for node, text, vector, cache_key in zip(nodes, texts, vectors, keys):
-            rows.append(
-                {
-                    "id": f"{self.generation_id}:{self.index_name}:{node.node_id}",
-                    "toolkitId": node.node_id,
-                    "generationId": self.generation_id,
-                    "filingId": self.filing_id,
-                    "kind": self.index_name,
-                    "chunkId": node.metadata.get(
-                        "chunk", node.metadata.get("statement", {})
-                    ).get("chunkId", ""),
-                    "text": text,
-                    "metadata": json.dumps(node.metadata),
-                    "gemmaEmbedding": vector,
-                    "gemmaCacheKey": cache_key,
-                    "gemmaModel": MODEL,
-                    "gemmaDimensions": DIMENSIONS,
-                    "gemmaInputVersion": INPUT_VERSION,
-                }
+        if nodes:
+            save_document_vectors(
+                self.store, self.generation_id, self.filing_id, self.index_name, nodes
             )
-        self.store.query(
-            "UNWIND $rows AS row MERGE (n:SecVector {id:row.id}) SET n += row",
-            rows=rows,
-        )
         return nodes
 
     def top_k(self, query_bundle, top_k=5, filter_config=None):

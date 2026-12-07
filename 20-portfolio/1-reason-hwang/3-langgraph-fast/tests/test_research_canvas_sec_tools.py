@@ -90,6 +90,27 @@ async def test_canvas_sec_tool_surface_issuer_disambiguation_and_empty_graph_sta
 
 
 @pytest.mark.asyncio
+async def test_canvas_cites_model1_and_reports_its_coverage_when_model2_is_stale(monkeypatch):
+    monkeypatch.setattr(sec_research, "SecBffClient", lambda **kwargs: sec_client([], model1_searchable=True))
+    tools, _ = sec_research.build_canvas_sec_tools()
+    by_name = {tool.name: tool for tool in tools}
+    for filing_id in SCOPED_ISSUERS:
+        cik = filing_id.split(":")[1]
+        assert (await by_name["list_sec_filings"].ainvoke({"cik": cik}))["status"] == "ready"
+    search = by_name["graph_search_evidence_sec"]
+    hits = await search.ainvoke({"filingIds": SCOPED_ISSUERS, "query": "sales"})
+    nvidia = next(row for row in hits["rows"] if row["filingId"] == FILING_IDS["NVDA"])
+    assert nvidia["generationId"] == "structure"
+    assert nvidia["type"] == "Chunk"
+    assert nvidia["citationStatus"] == "verified"
+    empty = await search.ainvoke({"filingIds": SCOPED_ISSUERS, "query": "missing"})
+    assert empty["modeling"] == [
+        {"filingId": FILING_IDS["AAPL"], "stage": 2, "publicationStatus": "published"},
+        {"filingId": FILING_IDS["NVDA"], "stage": 1, "publicationStatus": "published"},
+    ]
+
+
+@pytest.mark.asyncio
 async def test_large_sec_tool_message_preserves_per_issuer_citations_and_full_observation(monkeypatch):
     from graph.primary_graphs.research_canvas_agent.node.deep_research import _MAX_TOOL_RESULT
 

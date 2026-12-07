@@ -1,0 +1,62 @@
+meta {
+  name: Preserve model 1 search during embedding outage
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{outageBaseUrl}}/internal/sec-modeling/model-1/runs
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+script:pre-request {
+  const previous = bru.getVar("model1ReplacementPayload");
+  req.setBody({
+    ...previous,
+    runId: previous.runId + "-outage",
+    executionToken: previous.executionToken + "-outage",
+    sourceHtml: previous.sourceHtml.replace(bru.getVar("model1UpdatedQuote"),
+      "A temporary disruption affected the borosilicate wafer supply last year.")
+  });
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const events = String(res.getBody()).split("\n").filter(Boolean).map(line => JSON.parse(line));
+  test("A failed embedding cannot activate an incomplete publication", () => {
+    expect(events.some(event => event.type === "error" && event.code === "FAILED")).to.equal(true);
+    expect(events.some(event => event.type === "completed")).to.equal(false);
+  });
+  const payload = bru.getVar("model1ReplacementPayload");
+  const generationId = bru.getVar("model1ReplacementGeneration");
+  const baseUrl = req.getUrl().split("/internal/")[0];
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const status = await bru.sendRequest({
+    method: "GET", url: baseUrl + "/internal/sec-modeling/filings/" + payload.cik + "/" + payload.accessionNo + "/status", headers
+  });
+  const search = await bru.sendRequest({
+    method: "POST", url: baseUrl + "/api/sec-analysis/search", headers,
+    data: { query: "photonic qualification", filingIds: [bru.getVar("model1FilingId")], itemCodes: ["1A"] }
+  });
+  test("The previous publication remains searchable by keywords", () => {
+    expect(status.status).to.equal(200);
+    expect(status.data.stages["1"].id).to.equal(generationId);
+    expect(search.status).to.equal(200);
+    expect(search.data.retrievalMode).to.equal("keyword");
+    expect(search.data.items).not.to.be.empty;
+    expect(search.data.items.every(item => item.generationId === generationId)).to.equal(true);
+    expect(search.data.items.some(item => item.text.includes(bru.getVar("model1UpdatedQuote")))).to.equal(true);
+  });
+}
+
+docs {
+  SEC-MODELING-101: This second API instance shares the disposable DB and cannot reach Ollama.
+}

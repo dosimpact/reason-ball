@@ -6,6 +6,8 @@ POST `/internal/sec-modeling/filings/status`는 기존 X-SEC-Modeling-Key 인증
 
 응답 items는 요청 순서를 유지하고 cik/accessionNo/stages를 반환한다. stages의1/2/3은 현재 SecPublication ACTIVE 관계가 가리키는 SecGeneration 속성과 generationId다. 게시 결과가 없으면 stages={}이며 이를 서비스 장애와 혼동하지 않는다.
 
+새 모델링 1 세대의 `searchableChunks`는 해당 세대가 게시한 검색용 본문 청크 수다. 이전 세대에는 이 속성이 없을 수 있다. 모델링 1의 단계별 상태와 본문 검색 가능 여부는 구분한다. 검색 시 공시별 세대 선택은 [모델링 1 본문 검색](../../us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색)을 따른다.
+
 GraphStore.active_many는 요청한 최대300개 publication ID를 parameter binding한 한 번의 읽기 Cypher로 조회한다. 전체 generation scan, 새 모델 실행, 새 generation 생성, schema 변경을 하지 않는다. 기존 개별 GET `/internal/sec-modeling/filings/{cik}/{accession}/status`는 유지한다.
 
 BFF는 페이지 범위에서 이 API를 한 번 호출하고 실제 publication 준비 상태를 계산한다. 전체 통계는 별도 PostgreSQL 최신 run 집계이며 이 읽기 결과를 페이지 밖의 전역 readiness로 확대하지 않는다. 상세 책임은 [BFF 모델링 관리 조회](../2-bff-apps/sec-modeling-dashboard.md)를 따른다.

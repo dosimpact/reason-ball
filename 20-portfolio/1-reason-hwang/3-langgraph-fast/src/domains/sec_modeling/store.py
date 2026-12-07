@@ -266,6 +266,7 @@ class GraphStore:
                     id=generation,
                     props={
                         **((model2_quality or {}) if stage == 2 else {}),
+                        **({"searchableChunks": counts.get("chunks", 0)} if stage == 1 else {}),
                         "filingId": request.filing_id,
                         "stage": stage,
                         "sourceHash": request.sourceHash or "",
