@@ -120,6 +120,35 @@ def test_local_embedding_rejects_external_provider(monkeypatch):
         embedding.embed(["filing text"])
 
 
+def test_local_document_batch_option_preserves_order_and_query_batch_size(monkeypatch):
+    batches = []
+    documents = [str(index) for index in range(1, 35)]
+
+    def provider(request):
+        texts = json.loads(request.content)["input"]
+        batches.append(len(texts))
+        return httpx.Response(200, json={
+            "embeddings": [[float(text.rsplit(" ", 1)[1])] * embedding.DIMENSIONS for text in texts],
+            "prompt_eval_count": len(texts),
+        })
+
+    monkeypatch.setattr(
+        benchmark_usage, "metered_client",
+        lambda _purpose, **kwargs: httpx.Client(transport=httpx.MockTransport(provider), **kwargs),
+    )
+    monkeypatch.setenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", "32")
+    for query, expected_batches in ((False, [32, 2]), (True, [16, 16, 2])):
+        batches.clear()
+        vectors, tokens = embedding.embed_with_usage(documents, query=query)
+        assert batches == expected_batches
+        assert [row[0] for row in vectors] == list(range(1, 35))
+        assert tokens == 34
+
+    monkeypatch.setenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", "64")
+    with pytest.raises(ValueError, match="must be 16 or 32"):
+        embedding.embed(documents)
+
+
 def test_oauth_policy_isolated_and_public_extraction_rejected(
     benchmark_env, monkeypatch
 ):

@@ -67,13 +67,19 @@ def embed_with_usage(texts, *, query=False):
     from domains.sec_modeling.benchmark_usage import metered_client
 
     prefix = QUERY_PREFIX if query else DOCUMENT_PREFIX
+    batch_size = BATCH_SIZE
+    if not query:
+        raw_size = os.getenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", str(BATCH_SIZE))
+        if raw_size not in ("16", "32"):
+            raise ValueError("SEC_OLLAMA_DOCUMENT_BATCH_SIZE must be 16 or 32")
+        batch_size = int(raw_size)
     vectors = []
     input_tokens = 0
     with metered_client(
         "embedding", timeout=90, follow_redirects=False, trust_env=False
     ) as client:
-        for offset in range(0, len(texts), BATCH_SIZE):
-            batch = texts[offset : offset + BATCH_SIZE]
+        for offset in range(0, len(texts), batch_size):
+            batch = texts[offset : offset + batch_size]
             response = client.post(
                 embedding_url(),
                 json={
