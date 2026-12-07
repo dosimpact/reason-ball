@@ -368,8 +368,14 @@ def _validate_document_identity(
             values = set()
             for element in elements:
                 value = " ".join(_inline_date_text(soup, element).split())
-                # SEC cover pages can spell the English abbreviation as "Sept.".
-                value = re.sub(r"\bSept\.?(?= )", "Sep", value, flags=re.IGNORECASE)
+                # SEC cover pages may use punctuated English month abbreviations.
+                value = re.sub(r"\bSept(?=\.? )", "Sep", value, flags=re.IGNORECASE)
+                value = re.sub(
+                    r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?= )",
+                    r"\1",
+                    value,
+                    flags=re.IGNORECASE,
+                )
                 value = re.sub(
                     r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", value, flags=re.IGNORECASE
                 )
