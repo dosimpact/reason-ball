@@ -277,7 +277,7 @@ def validated_collection(collection, propositions):
 
 
 def retry_topic_extraction(propositions):
-    """Repair uncached; split only when a response fails strict validation."""
+    """Repair exact propositions and reuse strictly validated repairs."""
     from graphrag_toolkit.lexical_graph import GraphRAGConfig
     from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
         parse_extracted_topics,
@@ -291,9 +291,10 @@ def retry_topic_extraction(propositions):
         + TOPICS_PROMPT
     )
     template = PromptTemplate(prompt)
+    llm = GraphRAGConfig.extraction_llm
 
     def repair(batch):
-        raw = GraphRAGConfig.extraction_llm.predict(template, text="\n".join(batch))
+        raw = llm.predict(template, text="\n".join(batch))
         parsed, _ = parse_extracted_topics(restore_exact_fact_free_details(raw, batch))
         try:
             return validated_collection(parsed.model_dump(), batch)
@@ -308,7 +309,19 @@ def retry_topic_extraction(propositions):
         validate_extraction(combined, batch)
         return combined
 
-    return repair(propositions)
+    if usage_enabled():
+        return repair(propositions)
+    key = hashlib.sha256(json.dumps([
+        llm.to_json(), llm.api_base, extraction_policy_hash(), prompt, propositions,
+    ]).encode()).hexdigest()
+    path = Path("cache/sec-model2-topic-repair") / (key + ".json")
+    response = cached_response(path, lambda: json.dumps(repair(propositions)))
+    try:
+        collection = json.loads(response)
+        validate_extraction(collection, propositions)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return repair(propositions)
+    return collection
 
 
 TOPIC_REFUSAL_RECOVERY_VERSION = "single-required-question/1"

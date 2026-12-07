@@ -269,7 +269,7 @@ def test_reconstruction_restores_only_parser_colon_loss():
 
 @pytest.mark.parametrize("omit_singleton", [False, True])
 def test_topic_repair_splits_invalid_batches_and_still_requires_full_coverage(
-    monkeypatch, omit_singleton
+    tmp_path, monkeypatch, omit_singleton
 ):
     from types import SimpleNamespace
 
@@ -292,17 +292,51 @@ def test_topic_repair_splits_invalid_batches_and_still_requires_full_coverage(
             return topic
         return topic + f"proposition: {second}"
 
-    monkeypatch.setattr(GraphRAGConfig, "_extraction_llm", SimpleNamespace(predict=predict))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(GraphRAGConfig, "_extraction_llm", SimpleNamespace(
+        predict=predict, to_json=lambda: "extraction-model", api_base="http://127.0.0.1:2890/v1",
+    ))
     if omit_singleton:
         with pytest.raises(ValueError, match="missing proposition content"):
             retry_topic_extraction([first, second])
+        assert not list(tmp_path.glob("cache/sec-model2-topic-repair/*.json"))
     else:
         result = retry_topic_extraction([first, second])
         statements = validate_extraction(result, [first, second])
         assert [statement["value"] for statement in statements] == [first, second]
         assert statements[0]["facts"][0]["object"]["value"] == "memory components"
         assert statements[1]["facts"] == []
+        assert retry_topic_extraction([first, second]) == result
     assert calls == [f"{first}\n{second}", first, second]
+
+
+def test_strict_repair_cache_rejects_corruption_and_tracks_model_identity(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from graphrag_toolkit.lexical_graph import GraphRAGConfig
+
+    from domains.sec_modeling import model2_topics
+
+    monkeypatch.chdir(tmp_path)
+    calls = []
+
+    def predict(prompt, *, text):
+        calls.append(text)
+        return f"topic: {TOPICS[2]}\nentities:\nproposition: {text}"
+
+    llm = SimpleNamespace(predict=predict, to_json=lambda: "first-model", api_base="http://127.0.0.1:2890/v1")
+    monkeypatch.setattr(GraphRAGConfig, "_extraction_llm", llm)
+    propositions = ["A fact-free statement."]
+    expected = retry_topic_extraction(propositions)
+    path, = tmp_path.glob("cache/sec-model2-topic-repair/*.json")
+    path.write_text("{}")
+    assert retry_topic_extraction(propositions) == expected
+    llm.to_json = lambda: "second-model"
+    assert retry_topic_extraction(propositions) == expected
+    assert len(list(tmp_path.glob("cache/sec-model2-topic-repair/*.json"))) == 2
+    monkeypatch.setattr(model2_topics, "usage_enabled", lambda: True)
+    assert retry_topic_extraction(propositions) == expected
+    assert calls == propositions * 4
 
 
 def test_exact_fact_free_proposition_survives_toolkit_without_changing_other_facts():
