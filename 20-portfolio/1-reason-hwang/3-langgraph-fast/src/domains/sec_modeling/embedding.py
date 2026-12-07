@@ -59,6 +59,13 @@ def embed_queries(texts):
     return embed_with_usage(texts, query=True)[0]
 
 
+def document_batch_size():
+    configured = os.getenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", str(BATCH_SIZE))
+    if configured not in ("16", "32", "64"):
+        raise ValueError("SEC_OLLAMA_DOCUMENT_BATCH_SIZE must be 16, 32, or 64")
+    return int(configured)
+
+
 def embed_with_usage(texts, *, query=False):
     if not texts:
         return [], 0
@@ -67,12 +74,7 @@ def embed_with_usage(texts, *, query=False):
     from domains.sec_modeling.benchmark_usage import metered_client
 
     prefix = QUERY_PREFIX if query else DOCUMENT_PREFIX
-    batch_size = BATCH_SIZE
-    if not query:
-        raw_size = os.getenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", str(BATCH_SIZE))
-        if raw_size not in ("16", "32"):
-            raise ValueError("SEC_OLLAMA_DOCUMENT_BATCH_SIZE must be 16 or 32")
-        batch_size = int(raw_size)
+    batch_size = BATCH_SIZE if query else document_batch_size()
     vectors = []
     input_tokens = 0
     with metered_client(

@@ -3,6 +3,7 @@ import os
 from llama_index.core.schema import TextNode
 
 from domains.sec_modeling.chunking import item_search_chunks
+from domains.sec_modeling.embedding import document_batch_size
 from domains.sec_modeling.item_storage import compress_item_body
 from domains.sec_modeling.vector import save_document_vectors
 from domains.tenk.document_structure import FilingMetadata, parse_filing_document
@@ -47,6 +48,7 @@ def build_document(request, generation, store, progress, cancelled):
                 rel[end]["key"]["id"], rel[end]["key"]["id"]
             )
     pack_items = os.getenv("SEC_MODEL1_CROSS_ITEM_BATCHING") == "1"
+    write_batch_size = max(VECTOR_WRITE_BATCH_SIZE, document_batch_size())
     chunk_count = 0
     pending_nodes = []
     pending_progress = []
@@ -80,7 +82,7 @@ def build_document(request, generation, store, progress, cancelled):
                     metadata={"itemId": item["id"], "itemCode": item_code},
                 )
             )
-            if len(pending_nodes) == VECTOR_WRITE_BATCH_SIZE:
+            if len(pending_nodes) == write_batch_size:
                 flush()
         chunk_count += len(chunks)
         pending_progress.append((index, item_code))
