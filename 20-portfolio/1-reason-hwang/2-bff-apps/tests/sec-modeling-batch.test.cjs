@@ -86,6 +86,58 @@ test('retry selection retains only failures not followed by a verified publicati
   assert.throws(() => retryStages(history, 'other-snapshot'), /pinned manifest/);
 });
 
+test('audit verifies current publication only for catalog entries and counts every planned filing', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-audit-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const manifest = join(directory, 'manifest.json');
+  const filings = [1, 2, 3, 4].map(number => ({
+    cik: '0000000001', accessionNo: `0000000001-26-00000${number}`,
+    sourceHash: 'a'.repeat(64), recentSp500: number === 2,
+  }));
+  await writeFile(manifest, JSON.stringify({ version: 1, filings }));
+  const candidates = [filings[1], filings[3]];
+  const requests = [];
+  const server = createServer(async (request, response) => {
+    assert.equal(request.headers['x-sec-modeling-key'], 'test');
+    const reply = data => response.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify(data));
+    if (request.url === '/internal/sec-modeling/filings/publications') {
+      requests.push('catalog');
+      return reply({ items: [...candidates, { cik: '0000000002', accessionNo: '0000000002-26-000001' }] });
+    }
+    if (request.url === '/internal/sec-modeling/filings/status') {
+      const bytes = [];
+      for await (const chunk of request) bytes.push(chunk);
+      const { filings: selected } = JSON.parse(Buffer.concat(bytes));
+      requests.push(selected.map(filing => filing.accessionNo));
+      return reply({ items: selected.map((filing, index) => ({
+        ...filing,
+        stages: index ? { 1: { generationId: 'old', sourceHash: 'stale', searchableChunks: 1 } }
+          : {
+            1: { generationId: 'current', sourceHash: filings[1].sourceHash, searchableChunks: 2 },
+            2: { generationId: 'graph', sourceHash: filings[1].sourceHash, inputGenerationId: 'old' },
+            3: { generationId: 'facts', sourceHash: filings[1].sourceHash },
+          },
+      })) });
+    }
+    response.writeHead(404).end();
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  await assert.rejects(promisify(execFile)(process.execPath, [
+    require.resolve('../scripts/sec-modeling-batch.cjs'), 'audit',
+    '--fastapi', base, '--manifest', manifest,
+  ], { env: { SEC_MODELING_KEY: 'test' }, timeout: 5000 }), error => {
+    assert.equal(error.code, 2);
+    assert.deepEqual(JSON.parse(error.stdout), {
+      selected: 4, visited: 4, published: { 1: 1, 2: 0, 3: 1 }, failed: 0, pending: 4,
+    });
+    return true;
+  });
+  assert.deepEqual(requests, ['catalog', candidates.map(filing => filing.accessionNo)]);
+});
+
 test('stage 2 runner revisits only filings waiting for source publication', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-batch-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

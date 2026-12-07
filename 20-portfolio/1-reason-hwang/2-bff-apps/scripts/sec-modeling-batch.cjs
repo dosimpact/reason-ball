@@ -143,12 +143,27 @@ function services(options, signal) {
   const fast = localBase(options.fastapi || process.env.SEC_MODELING_URL || 'http://127.0.0.1:2981');
   const key = process.env.SEC_MODELING_KEY;
   if (!key) throw new Error('SEC_MODELING_KEY must match the local FastAPI service');
+  const fastHeaders = { 'X-SEC-Modeling-Key': key };
   return {
     local: (path, body) => jsonRequest(bff + path, body, {}, signal),
+    publicationKeys: async () => {
+      const { items } = await jsonRequest(
+        fast + '/internal/sec-modeling/filings/publications', undefined, fastHeaders, signal,
+      );
+      if (!Array.isArray(items)) throw new Error('Modeling publication catalog is incomplete');
+      const keys = new Set();
+      for (const item of items) {
+        if (typeof item.cik !== 'string' || typeof item.accessionNo !== 'string') {
+          throw new Error('Modeling publication catalog returned mismatched filing identities');
+        }
+        keys.add(filingKey(item));
+      }
+      return keys;
+    },
     status: async filings => {
       const { items } = await jsonRequest(fast + '/internal/sec-modeling/filings/status', {
         filings: filings.map(({ cik, accessionNo }) => ({ cik, accessionNo })),
-      }, { 'X-SEC-Modeling-Key': key }, signal);
+      }, fastHeaders, signal);
       if (items.length !== filings.length || filings.some((filing, index) =>
         items[index].cik !== filing.cik || items[index].accessionNo !== filing.accessionNo)) {
         throw new Error('Modeling status returned incomplete or mismatched filing identities');
@@ -156,6 +171,18 @@ function services(options, signal) {
       return items.map(item => item.stages);
     },
   };
+}
+
+function filingKey({ cik, accessionNo }) {
+  return `${cik}/${accessionNo}`;
+}
+
+async function auditPageStatuses(api, page, publicationKeys) {
+  const candidates = page.filter(filing => publicationKeys.has(filingKey(filing)));
+  if (!candidates.length) return page.map(() => ({}));
+  const current = await api.status(candidates);
+  const byFiling = new Map(candidates.map((filing, index) => [filingKey(filing), current[index]]));
+  return page.map(filing => byFiling.get(filingKey(filing)) ?? {});
 }
 
 async function settle(api, filing, stage, batchTag, signal) {
@@ -246,6 +273,7 @@ async function processManifest(mode, options) {
   process.once('SIGTERM', stopPolling);
   let quotaExhausted = false;
   try {
+    const publicationKeys = mode === 'audit' ? await api.publicationKeys() : null;
     let width = 1;
     if (mode === 'run') {
       if (stageFilter === 2) width = 2;
@@ -255,7 +283,9 @@ async function processManifest(mode, options) {
       const awaitingSource = [];
       for (let offset = 0; offset < candidates.length; offset += 100) {
         const page = candidates.slice(offset, offset + 100);
-        const statuses = await api.status(page);
+        const statuses = publicationKeys
+          ? await auditPageStatuses(api, page, publicationKeys)
+          : await api.status(page);
         await processPage(page, statuses, width, stop, async (filing, initial) => {
           stop.signal.throwIfAborted();
           if (quotaExhausted) return false;
