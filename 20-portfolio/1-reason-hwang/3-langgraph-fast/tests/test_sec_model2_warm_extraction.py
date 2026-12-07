@@ -2,6 +2,7 @@ import json
 
 import httpx
 import pytest
+from graphrag_toolkit.lexical_graph.errors import ModelError
 
 from domains.sec_modeling import model2, model2_topics
 from domains.sec_modeling.contracts import ModelingRequest
@@ -184,3 +185,35 @@ def test_manifest_journal_limits_new_work_and_rechecks_source(tmp_path, monkeypa
         "inputGenerationId": "stale",
     }
     assert warm_cli.matching_source(status) is None
+
+
+def test_warm_retries_only_proxy_capacity_errors(monkeypatch):
+    delays = []
+    monkeypatch.setattr(warm_cli, "sleep", delays.append)
+    request = ModelingRequest(
+        runId="warm-test",
+        executionToken="unused",
+        cik="0000320193",
+        accessionNo="0000320193-26-000026",
+    )
+    calls = []
+
+    def pending(request, graph):
+        calls.append(request.filing_id)
+        if len(calls) < 3:
+            raise ModelError(
+                "authentication failed (status=503): Too many concurrent requests"
+            )
+        return 3
+
+    monkeypatch.setattr(warm_cli, "warm_lexical_extraction", pending)
+    assert warm_cli.warm_with_capacity_retry(request, None) == 3
+    assert delays == [20, 45]
+
+    def unavailable(request, graph):
+        raise ModelError("Expired OAuth token")
+
+    monkeypatch.setattr(warm_cli, "warm_lexical_extraction", unavailable)
+    with pytest.raises(ModelError, match="Expired OAuth token"):
+        warm_cli.warm_with_capacity_retry(request, None)
+    assert delays == [20, 45]

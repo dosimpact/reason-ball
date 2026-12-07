@@ -6,10 +6,13 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
+from time import sleep
 from urllib.parse import urlsplit
 
 import httpx
+from graphrag_toolkit.lexical_graph.errors import ModelError
 
 from domains.sec_modeling.chunking import MODEL2_CHUNKER_VERSION
 from domains.sec_modeling.contracts import ModelingRequest
@@ -80,6 +83,22 @@ def company_name(client, filing):
     return matches[0]["companyName"]
 
 
+def warm_with_capacity_retry(request, graph):
+    for delay in (20, 45):
+        try:
+            return warm_lexical_extraction(request, graph)
+        except ModelError as error:
+            if "too many concurrent requests" not in str(error).lower():
+                raise
+            print(
+                f"OAuth proxy is busy for {request.filing_id}; retrying in {delay}s",
+                file=sys.stderr,
+                flush=True,
+            )
+            sleep(delay)
+    return warm_lexical_extraction(request, graph)
+
+
 def run(manifest_hash, filings, journal, graph, client, limit):
     seen = {
         row["key"]
@@ -122,7 +141,7 @@ def run(manifest_hash, filings, journal, graph, client, limit):
             ).hexdigest()
             if key in seen:
                 continue
-            chunks = warm_lexical_extraction(request, graph)
+            chunks = warm_with_capacity_retry(request, graph)
             result = {
                 "status": "extraction-warmed",
                 "key": key,
