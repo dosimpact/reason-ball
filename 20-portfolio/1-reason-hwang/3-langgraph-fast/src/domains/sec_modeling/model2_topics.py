@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import os
+import re
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -49,6 +50,13 @@ from domains.sec_modeling.model2_policy import (
     topic_answer_policy_hash,
 )
 from domains.sec_modeling.response_cache import cached_response
+
+
+UNDERSCORE_DIVIDER_REASON = "standalone-underscore-divider"
+
+
+def is_standalone_underscore_divider(text):
+    return re.fullmatch(r"_{3,}", text.strip()) is not None
 
 
 def topic_classification_workers():
@@ -542,7 +550,8 @@ class SecPropositionTopicExtractor(TopicExtractor):
         )
 
     async def _extract_for_node(self, node):
-        if not extracted_propositions(node):
+        propositions = extracted_propositions(node)
+        if not propositions or is_standalone_underscore_divider(node.text):
             return {TOPICS_KEY: {"topics": []}}
         return await super()._extract_for_node(node)
 
@@ -581,7 +590,9 @@ class DecisionsTopicReclassifier(TransformComponent):
                 unresolved_fact_alignment = False
                 propositions = extracted_propositions(node)
                 reason = node.metadata.get("secNoPropositionsReason")
-                if reason == "standalone-note-heading":
+                if is_standalone_underscore_divider(node.text):
+                    reason = UNDERSCORE_DIVIDER_REASON
+                if reason in {"standalone-note-heading", UNDERSCORE_DIVIDER_REASON}:
                     propositions = []
                     collection = {"topics": []}
                     node.metadata[PROPOSITIONS_KEY] = propositions

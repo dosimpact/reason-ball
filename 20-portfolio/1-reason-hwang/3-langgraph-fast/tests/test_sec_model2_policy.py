@@ -580,6 +580,40 @@ def test_empty_preamble_chunk_skips_topic_fallback_and_keeps_evidence(
     assert len(list(tmp_path.glob("*.json"))) == 1
 
 
+def test_standalone_underscore_divider_keeps_chunk_and_skips_topic_processing(monkeypatch):
+    import asyncio
+
+    from graphrag_toolkit.lexical_graph.indexing.constants import PROPOSITIONS_KEY, TOPICS_KEY
+    from llama_index.core.schema import TextNode
+
+    from domains.sec_modeling import model2_topics as topics
+
+    async def extract_topic(_, node):
+        assert node.text == "___ Revenue fell 8%."
+        return {TOPICS_KEY: collection()}
+
+    def fail_model_call(*args):
+        pytest.fail("An underscore-only divider needs no repair or classification")
+
+    monkeypatch.setattr(topics.TopicExtractor, "_extract_for_node", extract_topic)
+    monkeypatch.setattr(topics, "retry_topic_extraction", fail_model_call)
+    monkeypatch.setattr(topics, "_fetch_topic_response", fail_model_call)
+    extractor = topics.SecPropositionTopicExtractor.model_construct()
+    divider = TextNode(text="  ________________\n", metadata={PROPOSITIONS_KEY: ["__________________"]})
+    disclosure = TextNode(text="___ Revenue fell 8%.", metadata={PROPOSITIONS_KEY: ["Revenue fell 8%."]})
+
+    divider.metadata.update(asyncio.run(extractor._extract_for_node(divider)))
+    assert asyncio.run(extractor._extract_for_node(disclosure)) == {TOPICS_KEY: collection()}
+    topics.DecisionsTopicReclassifier()([divider])
+
+    assert divider.text == "  ________________\n"
+    assert divider.metadata[PROPOSITIONS_KEY] == []
+    assert divider.metadata[TOPICS_KEY] == {"topics": []}
+    evidence = divider.metadata["secTopicDecisions"]
+    assert evidence["noPropositionsReason"] == "standalone-underscore-divider"
+    assert evidence["assignments"] == []
+
+
 @pytest.mark.parametrize("malformed", [None, "not a list", [None], [" "]])
 def test_missing_or_malformed_propositions_cannot_be_accepted_as_empty(malformed):
     from graphrag_toolkit.lexical_graph.indexing.constants import PROPOSITIONS_KEY
