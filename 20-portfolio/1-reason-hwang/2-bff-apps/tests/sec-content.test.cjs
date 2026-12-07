@@ -35,16 +35,20 @@ function collectorHarness(client, failWrite = false) {
   const row = { accessionNo: 'test', cik: '0000000001', primaryDoc: 'report.htm', filingUrl: 'unused', status: 'pending', retryCount: 0 };
   const writes = [];
   const repository = {
-    async update(criteria, values) {
-      writes.push(values);
-      if (failWrite) throw new Error('database write failed');
-      if (row.status === criteria.status) Object.assign(row, values);
-    },
     async findOneByOrFail() { return row; },
     createQueryBuilder() {
       return { update() { return this; }, set(v) { this.values = v; return this; },
-        where() { return this; }, async execute() {
-          if (row.status === 'pending') Object.assign(row, { status: this.values.status, errorMessage: this.values.errorMessage, retryCount: row.retryCount + 1 });
+        where() { return this; },
+        andWhere() { this.requireEmptyContent = true; return this; },
+        async execute() {
+          if (this.values.status === 'downloaded') {
+            writes.push(this.values);
+            if (failWrite) throw new Error('database write failed');
+          }
+          if (row.status !== 'pending' || (this.requireEmptyContent && row.documentContent)) return;
+          const values = { ...this.values };
+          if (typeof values.retryCount === 'function') values.retryCount = row.retryCount + 1;
+          Object.assign(row, values);
         } };
     },
   };
@@ -98,13 +102,23 @@ test('late successful worker also preserves the first committed body', async () 
   assert.equal(h.row.documentContent, 'winner');
 });
 
-test('report page budget rejects oversized responses before loading bodies', async () => {
+function metadataQuery(rows) {
   const query = new Proxy({}, { get(_target, key) {
     if (key === 'getCount') return async () => 1;
-    if (key === 'getMany') return async () => [{cik:'1',accessionNo:'one',formType:'10-K',reportDate:null,documentSizeBytes:String(65*1024*1024)}];
-    if (key === 'addSelect') return () => assert.fail('must reject before loading content');
+    if (key === 'getRawAndEntities') {
+      return async () => ({ entities: rows, raw: rows.map(() => ({ has_content: true })) });
+    }
+    if (key === 'addSelect') return (_selection, alias) => {
+      assert.equal(alias, 'has_content', 'must reject before loading content');
+      return query;
+    };
     return () => query;
   }});
+  return query;
+}
+
+test('report page budget rejects oversized responses before loading bodies', async () => {
+  const query = metadataQuery([{cik:'1',accessionNo:'one',formType:'10-K',reportDate:null,documentSizeBytes:String(65*1024*1024)}]);
   const service = new FilingService({ createQueryBuilder: () => query });
   await assert.rejects(service.listFilings({page:1,pageSize:50,includeContent:true,includeAmendments:false}), error => error.getStatus() === 413);
 });
@@ -125,12 +139,7 @@ test('amendments link to a unique original without replacing its content', () =>
 test('nested original and amendment bodies count toward the response budget', async () => {
   const original = {cik:'1',accessionNo:'o',formType:'10-K',reportDate:'2025-12-31',filingDate:'2026-02-01',documentSizeBytes:String(25*1024*1024)};
   const amendment = {...original,accessionNo:'a',formType:'10-K/A',filingDate:'2026-03-01'};
-  const query = new Proxy({}, {get(_t,k) {
-    if(k==='getCount') return async()=>1;
-    if(k==='getMany') return async()=>[amendment];
-    if(k==='addSelect') return ()=>assert.fail('must reject before loading bodies');
-    return ()=>query;
-  }});
+  const query = metadataQuery([amendment]);
   const service = new FilingService({createQueryBuilder:()=>query,find:async()=>[original,amendment]});
   await assert.rejects(service.listFilings({page:1,pageSize:1,includeContent:true,includeAmendments:true}),e=>e.getStatus()===413);
 });
