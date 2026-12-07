@@ -131,9 +131,11 @@ def test_filing_period_accepts_a_line_break_before_the_inline_date_comma():
         (b"Nov. 4, 2026", "2026-11-04"),
         (b"4 NOV. 2026", "2026-11-04"),
         (b"Jan. 7, 2026", "2026-01-07"),
+        (b"September14,2026", "2026-09-14"),
+        (b"Sept.14,2026", "2026-09-14"),
     ],
 )
-def test_filing_period_accepts_english_abbreviations_without_relaxing_identity(
+def test_filing_period_accepts_english_date_variations_without_relaxing_identity(
     source_date,
     report_date,
 ):
