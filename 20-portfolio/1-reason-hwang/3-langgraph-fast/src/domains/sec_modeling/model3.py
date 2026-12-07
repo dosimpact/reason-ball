@@ -16,6 +16,7 @@ from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
 from domains.tenk.document_structure import (
     SUPPORTED_FILING_FORMS,
     current_report_cover_date,
+    is_sec_filing_document_url,
     matches_8k_report_dates,
 )
 
@@ -293,6 +294,9 @@ def _validate_filing_facts(
 ):
     declared_by_context = defaultdict(set)
     declared_by_member = defaultdict(set)
+    explicit_leads = set()
+    joint_leads = set()
+    joint_members = set()
     for fact in facts:
         if (
             fact["localName"] != "EntityCentralIndexKey"
@@ -301,9 +305,16 @@ def _validate_filing_facts(
         ):
             continue
         declared = str(fact["normalizedValue"]).zfill(10)
+        context_issuer = str(fact["context"]["entityIdentifier"]).zfill(10)
+        members = tuple(_legal_entity_members(fact))
+        if not fact.get("dimensions") and context_issuer == declared:
+            explicit_leads.add(declared)
+        elif declared == cik and members and context_issuer != cik:
+            joint_leads.add(context_issuer)
+            joint_members.update(members)
         for context_id in fact["context"].get("sourceContextIds", []):
             declared_by_context[context_id].add(declared)
-        for member in _legal_entity_members(fact):
+        for member in members:
             declared_by_member[member].add(declared)
 
     def entity_identifiers(fact):
@@ -339,6 +350,22 @@ def _validate_filing_facts(
     for concept, value in dei:
         if concept in identity:
             identity[concept].add(value)
+    missing = {concept for concept, values in identity.items() if not values}
+    if (
+        missing and len(joint_leads) == 1 and joint_leads <= explicit_leads
+        and all(declared_by_member[member] == {cik} for member in joint_members)
+        and is_sec_filing_document_url(cik, accession_no, source_url)
+    ):
+        # Common cover declarations identify the document, while the output
+        # facts stay scoped to the requested issuer's own XBRL contexts.
+        for fact in facts:
+            if (
+                fact["localName"] in missing
+                and "xbrl.sec.gov/dei/" in fact["namespaceUri"]
+                and not fact.get("dimensions")
+                and entity_identifiers(fact) == joint_leads
+            ):
+                identity[fact["localName"]].add(fact["normalizedValue"])
     # EDGAR prefers the underlying form type in this DEI fact for an amendment.
     document_types = identity["DocumentType"]
     if len(document_types) != 1 or not document_types <= {form, form.removesuffix("/A")}:

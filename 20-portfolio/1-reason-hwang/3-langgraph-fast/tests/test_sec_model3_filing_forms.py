@@ -268,6 +268,37 @@ def test_joint_filer_declarations_scope_dimensional_facts():
     assert model3._validate_filing_facts(all_facts, "0000320194", "8-K/A", "2026-01-01") == joint_facts
 
 
+def test_joint_filer_can_validate_shared_cover_without_adding_primary_facts():
+    namespace = "https://xbrl.sec.gov/dei/2026"
+    member = {"namespaceUri": namespace, "localName": "LegalEntityAxis", "member": "{urn:test}Joint"}
+
+    def fact(concept, value, *, joint=False):
+        return {
+            "context": {"entityIdentifier": "0000123456", "sourceContextIds": ["joint" if joint else "primary"]},
+            "namespaceUri": namespace, "localName": concept, "normalizedValue": value,
+            "dimensions": [member] if joint else [],
+        }
+
+    primary = [fact("EntityCentralIndexKey", "0000123456"), fact("DocumentType", "8-K"),
+               fact("DocumentPeriodEndDate", "2026-01-01"), fact("TradingSymbol", "PRIMARY")]
+    joint = [fact("EntityCentralIndexKey", "0000320193", joint=True), fact("TradingSymbol", "JOINT", joint=True)]
+    metadata = {"accession_no": "0000320193-26-000001", "source_url": SOURCE_URL}
+    assert model3._validate_filing_facts(primary + joint, "0000320193", "8-K", "2026-01-01", **metadata) == joint
+    for candidate, source in (
+        (primary + joint, SOURCE_URL.replace("/320193/", "/123456/")),
+        (primary[1:] + joint, SOURCE_URL),
+        (primary + joint + [fact("DocumentType", "10-Q")], SOURCE_URL),
+        (primary + joint + [fact("DocumentType", "10-Q", joint=True)], SOURCE_URL),
+    ):
+        with pytest.raises(ValueError, match="XBRL DocumentType"):
+            model3._validate_filing_facts(
+                candidate, "0000320193", "8-K", "2026-01-01",
+                accession_no=metadata["accession_no"], source_url=source,
+            )
+    with pytest.raises(ValueError, match="XBRL DocumentPeriodEndDate"):
+        model3._validate_filing_facts(primary + joint, "0000320193", "8-K", "2026-01-02", **metadata)
+
+
 def test_invalid_inline_filing_fails_before_writing():
     store = Store()
     request = request_for(

@@ -348,6 +348,23 @@ def current_report_cover_date(text: str) -> str | None:
     return normalize_filing_date(dates[0]) if len(dates) == 1 else None
 
 
+def is_sec_filing_document_url(cik: str, accession_no: str, source_url: str | None) -> bool:
+    if (
+        not source_url or not re.fullmatch(r"[0-9]{10}", cik)
+        or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession_no)
+    ):
+        return False
+    source = urlsplit(source_url)
+    prefix = f"/Archives/edgar/data/{int(cik)}/{accession_no.replace('-', '')}/"
+    filename = source.path.removeprefix(prefix)
+    return (
+        source.scheme == "https" and source.netloc in {"www.sec.gov", "sec.gov"}
+        and source.path.startswith(prefix)
+        and re.fullmatch(r"[A-Za-z0-9_.-]+\.html?", filename, flags=re.IGNORECASE) is not None
+        and not source.query and not source.fragment
+    )
+
+
 def matches_8k_report_dates(
     source_dates: set[str],
     *,
@@ -362,24 +379,7 @@ def matches_8k_report_dates(
     """Validate EDGAR current reports whose event and reporting period differ."""
     if form not in {"8-K", "8-K/A"} or not filing_date or not report_date:
         return False
-    if (
-        len(source_dates) != 1
-        or not source_url
-        or not re.fullmatch(r"[0-9]{10}", cik)
-        or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession_no)
-    ):
-        return False
-    source = urlsplit(source_url)
-    prefix = f"/Archives/edgar/data/{int(cik)}/{accession_no.replace('-', '')}/"
-    filename = source.path.removeprefix(prefix)
-    if (
-        source.scheme != "https"
-        or source.netloc not in {"www.sec.gov", "sec.gov"}
-        or not source.path.startswith(prefix)
-        or not re.fullmatch(r"[A-Za-z0-9_.-]+\.html?", filename, flags=re.IGNORECASE)
-        or source.query
-        or source.fragment
-    ):
+    if len(source_dates) != 1 or not is_sec_filing_document_url(cik, accession_no, source_url):
         return False
     event_date = next(iter(source_dates))
     if not all(
