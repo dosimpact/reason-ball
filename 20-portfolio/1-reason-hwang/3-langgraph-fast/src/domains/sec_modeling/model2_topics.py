@@ -11,6 +11,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import httpx
 from graphrag_toolkit.lexical_graph.indexing.constants import (
@@ -20,7 +21,7 @@ from graphrag_toolkit.lexical_graph.indexing.constants import (
 from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
     TopicExtractor,
 )
-from llama_index.core.schema import TransformComponent
+from llama_index.core.schema import BaseNode, TransformComponent
 from pydantic import Field
 
 from domains.sec_modeling.benchmark_usage import usage_enabled
@@ -344,12 +345,31 @@ def topic_cache_key(propositions, context):
     ).hexdigest()
 
 
+def topic_cache_path(propositions, context):
+    return Path(".tmp/sec-modeling/topic-decision-cache") / (
+        topic_cache_key(propositions, context) + ".json"
+    )
+
+
+def previous_topic_response(propositions, context, previous_item_id):
+    if (
+        not previous_item_id or not propositions
+        or topic_cache_path(propositions, context).is_file()
+    ):
+        return None
+    previous = {**context, "source": {**context["source"], "itemId": previous_item_id}}
+    try:
+        raw = json.loads(topic_cache_path(propositions, previous).read_text())
+        return previous_item_id, validate_topic_answers(raw, len(propositions))
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        return None
+
+
 def classify_propositions(propositions, context=None):
     if not propositions:
         return []
     context = context or {}
-    cache_key = topic_cache_key(propositions, context)
-    cache_path = Path(".tmp/sec-modeling/topic-decision-cache") / (cache_key + ".json")
+    cache_path = topic_cache_path(propositions, context)
     response = cached_response(cache_path, lambda: _fetch_topic_response(propositions, context))
     return validate_topic_answers(json.loads(response), len(propositions))
 
@@ -514,12 +534,24 @@ class SecPropositionTopicExtractor(TopicExtractor):
         return await super()._extract_for_node(node)
 
 
+class _PreparedTopic(NamedTuple):
+    node: BaseNode
+    chunk_id: str
+    propositions: list[str]
+    collection: dict
+    context: dict
+    unresolved_fact_alignment: bool
+    reason: str | None
+    previous_score: tuple[str, list[dict[str, float]]] | None
+
+
 class DecisionsTopicReclassifier(TransformComponent):
     """Runs after Toolkit extractors and before its build pipeline."""
 
     evidence_dir: str = ""
     tenant_id_value: str = ""
     classification_workers: int = Field(default=1, ge=1, le=4)
+    previous_item_ids: dict[str, str] = Field(default_factory=dict)
 
     def __call__(self, nodes, **kwargs):
         from graphrag_toolkit.lexical_graph import TenantId
@@ -562,27 +594,33 @@ class DecisionsTopicReclassifier(TransformComponent):
                 if is_context_dependent_negative(node.text):
                     source["itemTitle"] = node.metadata.get("itemTitle")
                 context = {"chunk": node.text, "source": source}
-                yield (
+                previous_score = previous_topic_response(
+                    propositions, context, self.previous_item_ids.get(source["itemId"])
+                )
+                yield _PreparedTopic(
                     node, final_chunk_id, propositions, collection, context,
-                    unresolved_fact_alignment, reason,
+                    unresolved_fact_alignment, reason, previous_score,
                 )
 
         if self.classification_workers == 1:
             scored = (
-                (entry, classify_propositions(entry[2], entry[4]))
+                (entry, entry.previous_score[1] if entry.previous_score else
+                 classify_propositions(entry.propositions, entry.context))
                 for entry in prepared()
             )
         else:
             entries = list(prepared())
-            scored = zip(
-                entries,
-                score_chunks(
-                    (
-                        (propositions, context)
-                        for _, _, propositions, _, context, _, _ in entries
-                    ),
-                    self.classification_workers,
+            pending = score_chunks(
+                (
+                    (entry.propositions, entry.context)
+                    for entry in entries
+                    if entry.previous_score is None
                 ),
+                self.classification_workers,
+            )
+            scored = (
+                (entry, entry.previous_score[1] if entry.previous_score else next(pending))
+                for entry in entries
             )
         for (
             node,
@@ -592,6 +630,7 @@ class DecisionsTopicReclassifier(TransformComponent):
             _,
             unresolved_fact_alignment,
             reason,
+            previous_score,
         ), distributions in scored:
             node.metadata[TOPICS_KEY] = regroup_topics(
                 collection, propositions, distributions,
@@ -620,6 +659,7 @@ class DecisionsTopicReclassifier(TransformComponent):
                 "assignments": assignments,
                 "propositions": propositions,
                 "probabilities": distributions,
+                **({"classificationSourceItemId": previous_score[0]} if previous_score else {}),
                 **({"unresolvedFactAlignment": {
                     "reason": "entity-fact alignment could not be validated",
                     "affectedStatements": len(propositions),

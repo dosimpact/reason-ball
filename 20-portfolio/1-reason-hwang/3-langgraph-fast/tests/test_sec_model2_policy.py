@@ -143,6 +143,77 @@ def test_decision_cache_includes_policy_and_context(tmp_path, monkeypatch):
     assert len(calls) == 3
 
 
+def test_previous_item_lookup_requires_same_filing_source_and_item_content():
+    from types import SimpleNamespace
+
+    from domains.sec_modeling.model2 import _previous_item_ids
+
+    fields = {
+        "itemCode": "1", "title": "Business", "text": "Text", "contentHash": "same",
+        "displayHtml": "<p>Text</p>",
+    }
+    old_item = {"id": "old:filing:item:1", **fields}
+    current = {"id": "new:filing:item:1", **fields}
+    request = SimpleNamespace(filing_id="filing", sourceHash="source", inputGenerationId="new")
+    previous = {"inputGenerationId": "old", "sourceHash": "source"}
+    store = SimpleNamespace(active=lambda *_: previous, records=lambda *_: [old_item])
+    assert _previous_item_ids(request, store, [(current, [])]) == {current["id"]: old_item["id"]}
+    for changed in (
+        {**current, "title": "Changed"},
+        {**current, "displayHtml": "Different"},
+        {**current, "id": "new:other-filing:item:1"},
+    ):
+        assert _previous_item_ids(request, store, [(changed, [])]) == {}
+    previous["sourceHash"] = "different"
+    assert _previous_item_ids(request, store, [(current, [])]) == {}
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_equivalent_previous_item_reuses_only_valid_exact_decisions(tmp_path, monkeypatch, workers):
+    import json
+
+    from graphrag_toolkit.lexical_graph.indexing.constants import (
+        PROPOSITIONS_KEY,
+        TOPICS_KEY,
+    )
+    from llama_index.core.schema import TextNode
+
+    from domains.sec_modeling import model2_topics
+
+    monkeypatch.chdir(tmp_path)
+    calls = []
+
+    def classify(propositions, context):
+        calls.append(context["chunk"])
+        return [distribution(2)]
+
+    monkeypatch.setattr(model2_topics, "classify_propositions", classify)
+    source = {"itemId": "current", "filingId": "filing", "itemCode": "1", "contentHash": "hash"}
+
+    def save(chunk, item, raw):
+        context = {"chunk": chunk, "source": {**source, "itemId": item}}
+        path = model2_topics.topic_cache_path(["Statement."], context)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(raw))
+
+    save("same", "previous", answer())
+    save("invalid", "previous", {"model": "untrusted"})
+    save("current-first", "previous", answer())
+    save("current-first", "current", answer())
+    nodes = [
+        TextNode(text=text, metadata={**source, PROPOSITIONS_KEY: ["Statement."], TOPICS_KEY: collection()})
+        for text in ("same", "changed", "invalid", "current-first")
+    ]
+    model2_topics.DecisionsTopicReclassifier(
+        classification_workers=workers, previous_item_ids={"current": "previous"},
+    )(nodes)
+    assert sorted(calls) == ["changed", "current-first", "invalid"]
+    assert nodes[0].metadata["itemId"] == "current"
+    assert nodes[0].metadata["secTopicDecisions"]["classificationSourceItemId"] == "previous"
+    assert nodes[0].metadata["secTopicDecisions"]["selectedTopics"] == [TOPICS[0]]
+    assert all("classificationSourceItemId" not in n.metadata["secTopicDecisions"] for n in nodes[1:])
+
+
 def test_component_records_selected_topic_confidence(tmp_path, monkeypatch):
     from graphrag_toolkit.lexical_graph.indexing.constants import (
         PROPOSITIONS_KEY,

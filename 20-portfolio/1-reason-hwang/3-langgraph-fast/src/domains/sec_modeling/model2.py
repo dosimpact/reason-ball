@@ -162,6 +162,35 @@ def _item_chunks(request, store):
             yield item, chunks
 
 
+def _previous_item_ids(request, store, items):
+    previous = store.active(request.filing_id, 2) or {}
+    generation = previous.get("inputGenerationId")
+    if (
+        not generation
+        or generation == request.inputGenerationId
+        or previous.get("sourceHash") != request.sourceHash
+    ):
+        return {}
+    previous_prefix = f"{generation}:"
+    current_prefix = f"{request.inputGenerationId}:"
+    previous_items = {
+        item["id"].removeprefix(previous_prefix): item
+        for item in store.records(generation, "Item")
+        if item["id"].startswith(previous_prefix)
+    }
+    aliases = {}
+    for item, _ in items:
+        if not item["id"].startswith(current_prefix):
+            continue
+        prior = previous_items.get(item["id"].removeprefix(current_prefix))
+        if prior and all(
+            key in prior and key in item and prior[key] == item[key]
+            for key in ("itemCode", "title", "contentHash", "text", "displayHtml")
+        ):
+            aliases[item["id"]] = prior["id"]
+    return aliases
+
+
 def _item_nodes(request, item, chunks):
     from llama_index.core.schema import (
         Document,
@@ -302,6 +331,7 @@ def _build_lexical(request, generation, store, progress, cancelled, benchmark_cl
                 evidence_dir=str(evidence_dir),
                 tenant_id_value=tenant.value,
                 classification_workers=classification_workers,
+                previous_item_ids=_previous_item_ids(request, store, items),
             )
         )
         for item, chunks in items:
