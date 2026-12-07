@@ -11,11 +11,12 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.1"
+PARSER_VERSION = "sec-model1/2.2"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 ITEM_CODES = (
     "1",
@@ -294,6 +295,36 @@ def _inline_date_text(soup: BeautifulSoup, element: Tag) -> str:
     return "".join(parts)
 
 
+def _named_co_filer_contexts(
+    soup: BeautifulSoup, meta: FilingMetadata, issuer_contexts: dict[str, set[str]]
+) -> set[str]:
+    source = urlsplit(meta.source_url or "")
+    accession = meta.accession_no.replace("-", "")
+    prefix = f"/Archives/edgar/data/{int(meta.cik)}/{accession}/"
+    if source.scheme != "https" or source.netloc not in {"www.sec.gov", "sec.gov"}:
+        return set()
+    if not source.path.startswith(prefix) or not source.path.removeprefix(prefix):
+        return set()
+
+    expected_name = " ".join(meta.name.split()).casefold()
+    if not expected_name:
+        return set()
+    matched = set()
+    for name in soup.find_all(attrs={"name": re.compile("^dei:EntityRegistrantName$", re.IGNORECASE)}):
+        context_id = name.get("contextref")
+        if not context_id or context_id in issuer_contexts:
+            continue
+        if " ".join(name.get_text().split()).casefold() != expected_name:
+            continue
+        contexts = soup.find_all(id=context_id, limit=2)
+        if len(contexts) != 1 or contexts[0].name != "xbrli:context":
+            continue
+        axis = contexts[0].find("xbrldi:explicitmember", dimension="dei:LegalEntityAxis")
+        if axis and axis.get_text(strip=True):
+            matched.add(context_id)
+    return matched
+
+
 def _validate_document_identity(
     soup: BeautifulSoup, meta: FilingMetadata, *, required: bool = True
 ) -> None:
@@ -314,12 +345,21 @@ def _validate_document_identity(
         if context:
             issuer_contexts.setdefault(context, set()).add(element.get_text(strip=True).zfill(10))
     co_filer_contexts = {context for context, ciks in issuer_contexts.items() if meta.cik not in ciks}
+    named_co_filer_contexts: set[str] = set()
+    if issuer_contexts and all(meta.cik not in ciks for ciks in issuer_contexts.values()):
+        named_co_filer_contexts = _named_co_filer_contexts(soup, meta, issuer_contexts)
     for key, expected_value in expected.items():
         if not expected_value and not required:
             continue
         elements = declarations[key]
         if key != cik_key:
-            elements = [element for element in elements if element.get("contextref") not in co_filer_contexts]
+            if named_co_filer_contexts:
+                scoped = [element for element in elements if element.get("contextref") in named_co_filer_contexts]
+                elements = scoped or elements
+            else:
+                elements = [element for element in elements if element.get("contextref") not in co_filer_contexts]
+        elif named_co_filer_contexts:
+            continue
         if not elements:
             if required:
                 raise ValueError(f"Missing source identity: {key}")

@@ -194,6 +194,46 @@ def test_joint_filing_keeps_expected_issuer_identity():
     assert result["nodes"][2]["properties"]["text"] == "Joint registrant event."
 
 
+def test_named_joint_registrant_requires_its_sec_archive_and_legal_context():
+    raw = b"""<html><body><ix:header><ix:hidden>
+      <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="lead">0000815097</ix:nonnumeric>
+      <ix:nonnumeric name="dei:EntityRegistrantName" contextRef="co-filer">Coupang</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentType" contextRef="lead">8-K</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentPeriodEndDate" contextRef="lead">2025-12-31</ix:nonnumeric>
+    </ix:hidden><ix:resources>
+      <xbrli:context id="co-filer"><xbrli:entity>
+        <xbrli:identifier scheme="http://www.sec.gov/CIK">0000815097</xbrli:identifier>
+        <xbrli:segment><xbrldi:explicitmember dimension="dei:LegalEntityAxis">test:CoupangMember</xbrldi:explicitmember></xbrli:segment>
+      </xbrli:entity></xbrli:context>
+    </ix:resources></ix:header><h2>Item 8.01. Other Events</h2><p>Joint registrant event.</p></body></html>"""
+    metadata = replace(
+        META, form_type="8-K",
+        source_url=f"https://www.sec.gov/Archives/edgar/data/{int(META.cik)}/{META.accession_no.replace('-', '')}/joint.htm",
+    )
+    assert parse_filing_document(raw, metadata)["nodes"][0]["properties"]["cik"] == META.cik
+    for rejected in (
+        replace(metadata, name="Different registrant"),
+        replace(metadata, source_url=metadata.source_url.replace("1834584", "815097", 1)),
+        replace(metadata, accession_no="0001834584-26-000025"),
+        replace(metadata, source_url=metadata.source_url.replace("www.sec.gov", "sec.gov.invalid")),
+    ):
+        with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+            parse_filing_document(raw, rejected)
+    with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+        parse_filing_document(raw.replace(b"dei:LegalEntityAxis", b"dei:OtherAxis"), metadata)
+    with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+        parse_filing_document(
+            raw.replace(
+                b"</ix:hidden>",
+                b'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="co-filer">0000815097</ix:nonnumeric>'
+                b"</ix:hidden>",
+            ),
+            metadata,
+        )
+    with pytest.raises(ValueError, match="dei:documentperiodenddate"):
+        parse_filing_document(raw, replace(metadata, report_date="2025-12-30"))
+
+
 def test_sanitizer_removes_active_and_hidden_content_preserves_inline_text():
     dirty = """<div onclick="alert(1)" style="text-align:right; background-image:url(https://bad);width:50%">
       <script>alert(1)</script><iframe src="https://bad"></iframe>
