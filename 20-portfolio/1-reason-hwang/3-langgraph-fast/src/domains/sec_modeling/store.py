@@ -27,7 +27,10 @@ class GraphStore:
         s = settings or get_settings()
         self.profile = s.env_profile
         self.driver = GraphDatabase.driver(
-            s.neo4j_uri, auth=(s.neo4j_user, s.neo4j_password)
+            s.neo4j_uri,
+            auth=(s.neo4j_user, s.neo4j_password),
+            # Model extraction can leave a pooled socket idle between Item writes.
+            liveness_check_timeout=30,
         )
         self.database = database or s.neo4j_database
 
