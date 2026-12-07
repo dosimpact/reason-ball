@@ -90,12 +90,12 @@ test('audit verifies current publication only for catalog entries and counts eve
   const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-audit-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const manifest = join(directory, 'manifest.json');
-  const filings = [1, 2, 3, 4].map(number => ({
+  const filings = [1, 2, 3, 4, 5, 6].map(number => ({
     cik: '0000000001', accessionNo: `0000000001-26-00000${number}`,
-    sourceHash: 'a'.repeat(64), recentSp500: number === 2,
+    sourceHash: 'a'.repeat(64), recentSp500: number === 2 || number === 5,
   }));
   await writeFile(manifest, JSON.stringify({ version: 1, filings }));
-  const candidates = [filings[1], filings[3]];
+  const candidates = [filings[1], filings[3], filings[4], filings[5]];
   const requests = [];
   const server = createServer(async (request, response) => {
     assert.equal(request.headers['x-sec-modeling-key'], 'test');
@@ -112,11 +112,14 @@ test('audit verifies current publication only for catalog entries and counts eve
       requests.push(selected.map(filing => filing.accessionNo));
       return reply({ items: selected.map((filing, index) => ({
         ...filing,
-        stages: index ? { 1: { generationId: 'old', sourceHash: 'stale', searchableChunks: 1 } }
+        stages: index === 1 ? { 1: { generationId: 'old', sourceHash: 'stale', searchableChunks: 1 } }
           : {
-            1: { generationId: 'current', sourceHash: filings[1].sourceHash, searchableChunks: 2 },
-            2: { generationId: 'graph', sourceHash: filings[1].sourceHash, inputGenerationId: 'old' },
-            3: { generationId: 'facts', sourceHash: filings[1].sourceHash },
+            1: { generationId: 'current', sourceHash: candidates[index].sourceHash, searchableChunks: 2 },
+            ...(candidates[index].recentSp500 && {
+              2: { generationId: 'graph', sourceHash: candidates[index].sourceHash,
+                inputGenerationId: index === 0 ? 'old' : 'current' },
+              3: { generationId: 'facts', sourceHash: candidates[index].sourceHash },
+            }),
           },
       })) });
     }
@@ -131,7 +134,8 @@ test('audit verifies current publication only for catalog entries and counts eve
   ], { env: { SEC_MODELING_KEY: 'test' }, timeout: 5000 }), error => {
     assert.equal(error.code, 2);
     assert.deepEqual(JSON.parse(error.stdout), {
-      selected: 4, visited: 4, published: { 1: 1, 2: 0, 3: 1 }, failed: 0, pending: 4,
+      selected: 6, visited: 6, published: { 1: 3, 2: 1, 3: 2 }, failed: 0, pending: 4,
+      completed: { filings: 2, recentSp500: 1 },
     });
     return true;
   });

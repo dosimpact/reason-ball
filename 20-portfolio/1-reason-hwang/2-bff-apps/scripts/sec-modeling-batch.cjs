@@ -254,6 +254,10 @@ async function processManifest(mode, options) {
   const stop = new AbortController();
   const api = services(options, stop.signal);
   const stats = { selected: filings.length, visited: 0, published: { 1: 0, 2: 0, 3: 0 }, failed: 0, pending: 0 };
+  const completed = mode === 'audit' && !stageFilter && !retries
+    ? { filings: 0, recentSp500: 0 }
+    : null;
+  if (completed) stats.completed = completed;
   const suffix = stageFilter === 1 ? '.source' : stageFilter ? `.stage-${stageFilter}` : '';
   const journal = options.journal || `${options.manifest}.${cohort}${suffix}${retries ? '.retry' : ''}.ndjson`;
   const batchTag = process.env.SEC_MODELING_WORKER_BATCH_TAG?.trim();
@@ -291,7 +295,12 @@ async function processManifest(mode, options) {
           if (quotaExhausted) return false;
           if (firstPass) stats.visited++;
           let stages = initial;
-          for (const stage of stagesFor(filing)) {
+          const required = stagesFor(filing);
+          if (completed && required.every(stage => published(initial, filing, stage))) {
+            completed.filings++;
+            if (filing.recentSp500) completed.recentSp500++;
+          }
+          for (const stage of required) {
             if (quotaExhausted) return false;
             if (published(stages, filing, stage)) {
               stats.published[stage]++;
