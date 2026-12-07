@@ -1,9 +1,13 @@
+import os
+
 from llama_index.core.schema import TextNode
 
 from domains.sec_modeling.chunking import item_search_chunks
 from domains.sec_modeling.vector import save_document_vectors
 from domains.tenk.document_structure import FilingMetadata, parse_filing_document
 from infrastructure.neo4j.writer import Neo4jWriter
+
+VECTOR_WRITE_BATCH_SIZE = 32
 
 
 def build_document(request, generation, store, progress, cancelled):
@@ -41,26 +45,47 @@ def build_document(request, generation, store, progress, cancelled):
             rel[end]["key"]["id"] = mapping.get(
                 rel[end]["key"]["id"], rel[end]["key"]["id"]
             )
+    pack_items = os.getenv("SEC_MODEL1_CROSS_ITEM_BATCHING") == "1"
     chunk_count = 0
+    pending_nodes = []
+    pending_progress = []
+
+    def flush():
+        if not pending_nodes and not pending_progress:
+            return
+        if cancelled():
+            raise InterruptedError("Execution cancelled")
+        if pending_nodes:
+            save_document_vectors(
+                store, generation, request.filing_id, "chunk", pending_nodes
+            )
+            pending_nodes.clear()
+        # Each queued item has no chunks left outside this completed write.
+        for index, item_code in pending_progress:
+            progress(completed=index, total=len(items), itemCode=item_code)
+        pending_progress.clear()
+
     for index, item in enumerate(items, start=1):
         if cancelled():
             raise InterruptedError("Execution cancelled")
         chunks = item_search_chunks(item, issuer) or []
+        item_code = item["itemCode"]
         item_key = item["id"].removeprefix(f"{generation}:")
-        for offset in range(0, len(chunks), 32):
-            if cancelled():
-                raise InterruptedError("Execution cancelled")
-            nodes = [
+        for ordinal, chunk in enumerate(chunks):
+            pending_nodes.append(
                 TextNode(
                     id_=f"{item_key}:{ordinal}",
                     text=chunk,
-                    metadata={"itemId": item["id"], "itemCode": item["itemCode"]},
+                    metadata={"itemId": item["id"], "itemCode": item_code},
                 )
-                for ordinal, chunk in enumerate(chunks[offset : offset + 32], start=offset)
-            ]
-            save_document_vectors(store, generation, request.filing_id, "chunk", nodes)
+            )
+            if len(pending_nodes) == VECTOR_WRITE_BATCH_SIZE:
+                flush()
         chunk_count += len(chunks)
-        progress(completed=index, total=len(items), itemCode=item["itemCode"])
+        pending_progress.append((index, item_code))
+        if not pack_items or not pending_nodes:
+            flush()
+    flush()
 
     writer = Neo4jWriter()
     try:
