@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlparse
 
 from lxml import etree  # type: ignore[attr-defined]
 
+from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
 from domains.tenk.document_structure import SUPPORTED_FILING_FORMS
 
 _XBRL_MARKUP = re.compile(
@@ -75,6 +76,7 @@ def parse_xbrl(html, source_url):
         "SEC_USER_AGENT", "ReasonHwang research contact@example.com"
     )
     original_getfilename = controller.webCache.getfilename
+    archive_fallback = None
 
     def taxonomy_file(url, *args, **kwargs):
         parsed = urlparse(str(url))
@@ -93,7 +95,10 @@ def parse_xbrl(html, source_url):
             raise ValueError("Taxonomy host is not allowed")
         if parsed.scheme not in ("", "file", "http", "https"):
             raise ValueError("Taxonomy scheme is not allowed")
-        return original_getfilename(url, *args, **kwargs)
+        filename = original_getfilename(url, *args, **kwargs)
+        if filename is None and archive_fallback is not None:
+            return archive_fallback.file(str(url))
+        return filename
 
     controller.webCache.getfilename = taxonomy_file
     manager = ModelManager.initialize(controller)
@@ -106,6 +111,9 @@ def parse_xbrl(html, source_url):
         closing(controller),
         tempfile.TemporaryDirectory(prefix="sec-xbrl-") as directory,
     ):
+        archive_fallback = SubmissionTaxonomyFallback(
+            source_url, controller.webCache.httpUserAgent, directory
+        )
         for ref in root.xpath('//*[local-name()="schemaRef"]'):
             attr = "{http://www.w3.org/1999/xlink}href"
             schema_url = urljoin(source_url, ref.get(attr, ""))

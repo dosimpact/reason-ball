@@ -135,6 +135,8 @@ ignored reference checkout에 런타임을 의존시키지 않는다. Neo4j vect
 규칙·OpenAI Decisions 중요도 선별 및 단일 분류 → 결과 검증 → 게시. 모델링 1·2 결과에 의존하지 않으므로
 여섯 양식 모두 수집 원문만으로 실행한다. 정상 HTML에 인라인 XBRL이 없으면 `hasInlineXbrl=0`과 0개의 사실을 게시한다. 인라인 태그가 있는 잘못된 원문이나 필수 taxonomy 해석 실패는 성공으로 게시하지 않는다. 공동 제출 공시는 명시된 문맥·법인 차원의 CIK에 따라 요청 기업의 사실만 선별하고, 타 발행사 사실 수를 `otherIssuerFacts`에 기록한다.
 
+SEC 아카이브의 개별 taxonomy 첨부 파일을 가져오지 못하면 같은 공시 번호의 공식 전체 제출 텍스트(`.txt`)에서 일치하는 파일명을 찾는다. 제출 헤더의 공시 번호, 유일한 파일명, XML 루트를 확인하고 파일을 임시 경로에서 Arelle에 제공한다. 전체 제출본은 64 MiB, 개별 추출 파일은 16 MiB로 제한한다. 동일 공시에서 원본 taxonomy를 확보할 수 없는 경우에는 게시를 실패 처리한다.
+
 ### 정적 사전 제외
 
 `3-langgraph-fast/src/domains/sec_modeling/model3_policy.json`을 버전 관리한다. 정책 변경 후 worker를 재시작하여 적용한다.

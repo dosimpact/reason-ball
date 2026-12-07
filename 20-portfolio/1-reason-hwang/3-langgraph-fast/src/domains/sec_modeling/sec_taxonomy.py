@@ -1,0 +1,146 @@
+"""Recover an unavailable taxonomy attachment from its SEC submission."""
+
+import re
+from functools import cached_property
+from pathlib import Path
+from urllib.parse import urlparse
+
+import httpx
+from lxml import etree  # type: ignore[attr-defined]
+
+_SEC_HOSTS = {"www.sec.gov", "sec.gov"}
+_ARCHIVE_PATH = re.compile(
+    r"/Archives/edgar/data/(?P<cik>[0-9]{1,10})/(?P<accession>[0-9]{18})/"
+    r"(?P<filename>[A-Za-z0-9][A-Za-z0-9_.-]{0,127})"
+)
+_DOCUMENT = re.compile(
+    rb"^<DOCUMENT>[ \t]*\r?$\n(.*?)^</DOCUMENT>[ \t]*\r?$", re.MULTILINE | re.DOTALL
+)
+_FILENAME = re.compile(rb"^<FILENAME>[ \t]*([^\r\n]+?)[ \t]*\r?$", re.MULTILINE)
+_TEXT_START = re.compile(rb"^<TEXT>[ \t]*\r?$\n", re.MULTILINE)
+_TEXT_END = re.compile(rb"^</TEXT>[ \t]*\r?$", re.MULTILINE)
+_XBRL_START = re.compile(rb"\A<XBRL>[ \t]*\r?\n")
+_XBRL_END = re.compile(rb"(?<=\n)</XBRL>[ \t]*(?:\r?\n)?\Z")
+_ACCESSION = re.compile(
+    rb"^[ \t]*ACCESSION NUMBER:[ \t]*([0-9-]+)[ \t]*\r?$", re.MULTILINE
+)
+_MAX_SUBMISSION_BYTES = 64 * 1024 * 1024
+_MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024
+_ROOTS = {
+    ".xsd": "{http://www.w3.org/2001/XMLSchema}schema",
+    ".xml": "{http://www.xbrl.org/2003/linkbase}linkbase",
+}
+
+
+def _archive_path(url):
+    parsed = urlparse(url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.netloc.lower() not in _SEC_HOSTS
+        or parsed.query
+        or parsed.fragment
+        or parsed.params
+    ):
+        return None
+    return _ARCHIVE_PATH.fullmatch(parsed.path)
+
+
+def _submission_bytes(url, user_agent):
+    try:
+        with httpx.stream(
+            "GET",
+            url,
+            headers={"User-Agent": user_agent},
+            follow_redirects=False,
+            timeout=30,
+        ) as response:
+            response.raise_for_status()
+            body = bytearray()
+            for chunk in response.iter_bytes(chunk_size=64 * 1024):
+                if len(body) + len(chunk) > _MAX_SUBMISSION_BYTES:
+                    return None
+                body.extend(chunk)
+            return bytes(body)
+    except httpx.HTTPError:
+        return None
+
+
+def _submission_attachment(submission, accession, filename):
+    first_document = submission.split(b"<DOCUMENT>", 1)[0]
+    if _ACCESSION.findall(first_document) != [accession.encode("ascii")]:
+        return None
+    requested = filename.encode("ascii")
+    found = None
+    for document in _DOCUMENT.finditer(submission):
+        body = document[1]
+        start = _TEXT_START.search(body)
+        header = body[: start.start()] if start else body
+        names = _FILENAME.findall(header)
+        if requested not in names:
+            continue
+        end = _TEXT_END.search(body, start.end()) if start else None
+        if found is not None or names != [requested] or not end:
+            return None
+        payload = body[start.end() : end.start()]
+        wrapped_start = _XBRL_START.match(payload)
+        wrapped_end = _XBRL_END.search(payload)
+        if wrapped_start and wrapped_end:
+            payload = payload[wrapped_start.end() : wrapped_end.start()]
+        if len(payload) > _MAX_ATTACHMENT_BYTES or not payload.strip():
+            return None
+        found = payload
+    return found
+
+
+class SubmissionTaxonomyFallback:
+    def __init__(self, source_url, user_agent, directory):
+        self.source = _archive_path(source_url)
+        self.user_agent = user_agent
+        self.directory = Path(directory)
+        self.files = {}
+
+    @cached_property
+    def submission(self):
+        digits = self.source["accession"]
+        accession = f"{digits[:10]}-{digits[10:12]}-{digits[12:]}"
+        base = f"https://www.sec.gov/Archives/edgar/data/{self.source['cik']}/{digits}"
+        return accession, _submission_bytes(f"{base}/{accession}.txt", self.user_agent)
+
+    def file(self, url):
+        match = _archive_path(url)
+        if (
+            match is None
+            or self.source is None
+            or match["cik"] != self.source["cik"]
+            or match["accession"] != self.source["accession"]
+        ):
+            return None
+        filename = match["filename"]
+        expected_root = _ROOTS.get(Path(filename).suffix.lower())
+        if expected_root is None:
+            return None
+        if filename in self.files:
+            return self.files[filename]
+        output = self.directory / filename
+        if output.exists():
+            return None
+        accession, submission = self.submission
+        attachment = (
+            _submission_attachment(submission, accession, filename)
+            if submission is not None
+            else None
+        )
+        if attachment is None:
+            return None
+        try:
+            root = etree.fromstring(
+                attachment,
+                parser=etree.XMLParser(resolve_entities=False, no_network=True),
+            )
+        except etree.XMLSyntaxError:
+            return None
+        if root.tag != expected_root or root.getroottree().docinfo.doctype:
+            return None
+        output.write_bytes(attachment)
+        self.files[filename] = str(output)
+        return self.files[filename]
