@@ -129,13 +129,30 @@ async function jsonRequest(url, body, headers, signal) {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
   });
-  const data = await response.json();
   if (!response.ok) {
     const error = new Error(`HTTP ${response.status} ${new URL(url).pathname}`);
     error.status = response.status;
     throw error;
   }
-  return data;
+  return response.json();
+}
+
+function isTransientRequestError(error) {
+  return [502, 503, 504].includes(error.status) || error.name === 'TimeoutError'
+    || (error instanceof TypeError && error.cause !== undefined);
+}
+
+async function retryRead(read, signal) {
+  for (const wait of [250, 1000, 2500, 5000]) {
+    try {
+      return await read();
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!isTransientRequestError(error)) throw error;
+      await delay(wait, undefined, { signal });
+    }
+  }
+  return read();
 }
 
 function services(options, signal) {
@@ -145,11 +162,14 @@ function services(options, signal) {
   if (!key) throw new Error('SEC_MODELING_KEY must match the local FastAPI service');
   const fastHeaders = { 'X-SEC-Modeling-Key': key };
   return {
-    local: (path, body) => jsonRequest(bff + path, body, {}, signal),
+    local: (path, body) => {
+      const send = () => jsonRequest(bff + path, body, {}, signal);
+      return body === undefined ? retryRead(send, signal) : send();
+    },
     publicationKeys: async () => {
-      const { items } = await jsonRequest(
+      const { items } = await retryRead(() => jsonRequest(
         fast + '/internal/sec-modeling/filings/publications', undefined, fastHeaders, signal,
-      );
+      ), signal);
       if (!Array.isArray(items)) throw new Error('Modeling publication catalog is incomplete');
       const keys = new Set();
       for (const item of items) {
@@ -161,9 +181,9 @@ function services(options, signal) {
       return keys;
     },
     status: async filings => {
-      const { items } = await jsonRequest(fast + '/internal/sec-modeling/filings/status', {
+      const { items } = await retryRead(() => jsonRequest(fast + '/internal/sec-modeling/filings/status', {
         filings: filings.map(({ cik, accessionNo }) => ({ cik, accessionNo })),
-      }, fastHeaders, signal);
+      }, fastHeaders, signal), signal);
       if (items.length !== filings.length || filings.some((filing, index) =>
         items[index].cik !== filing.cik || items[index].accessionNo !== filing.accessionNo)) {
         throw new Error('Modeling status returned incomplete or mismatched filing identities');
@@ -193,12 +213,13 @@ async function settle(api, filing, stage, batchTag, signal) {
   };
   let run = await latest();
   if (!run || !active.includes(run.status)) {
+    const previousRunId = run?.runId;
     try {
       run = await api.local(`/filings/${cik}/${accessionNo}/model-${stage}/runs`, {});
     } catch (error) {
-      if (error.status !== 409) throw error;
+      if (error.status !== 409 && !isTransientRequestError(error)) throw error;
       run = await latest();
-      if (!run || !active.includes(run.status)) throw error;
+      if (!run || run.runId === previousRunId || run.config?.batchTag !== batchTag) throw error;
     }
   }
   const runId = run.runId;

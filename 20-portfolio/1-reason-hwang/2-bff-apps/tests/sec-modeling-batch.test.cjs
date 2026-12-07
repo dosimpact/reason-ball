@@ -202,3 +202,48 @@ test('stage 2 runner revisits only filings waiting for source publication', asyn
   const journal = await readFile(manifest + '.sp500.stage-2.ndjson', 'utf8');
   assert.equal(journal.trim().split('\n').length, 2);
 });
+
+test('source runner recovers interrupted reads and reconciles a lost submission response', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-reconnect-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const manifest = join(directory, 'manifest.json');
+  const filing = { cik: '0000000001', accessionNo: '0000000001-26-000001',
+    sourceHash: 'a'.repeat(64), recentSp500: false };
+  await writeFile(manifest, JSON.stringify({ version: 1, filings: [filing] }));
+  const run = { runId: 'accepted-run', stage: 1, status: 'SUCCEEDED', config: { batchTag: 'test' } };
+  let submissions = 0, publications = 0, polls = 0;
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url, 'http://localhost');
+    const reply = data => response.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify(data));
+    if (pathname === '/internal/sec-modeling/filings/status') {
+      if (submissions && ++publications === 1) return response.writeHead(503).end('Restarting');
+      const stages = submissions ? { 1: { generationId: 'current', sourceHash: filing.sourceHash,
+        searchableChunks: 1 } } : {};
+      return reply({ items: [{ ...filing, stages }] });
+    }
+    if (pathname === '/api/sec/modeling/runs') {
+      if (submissions && ++polls === 1) return response.destroy();
+      return reply({ items: submissions ? [run] : [] });
+    }
+    if (pathname.endsWith('/model-1/runs')) {
+      submissions++;
+      return response.destroy();
+    }
+    response.writeHead(404).end();
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  await promisify(execFile)(process.execPath, [
+    require.resolve('../scripts/sec-modeling-batch.cjs'), 'run', '--apply',
+    '--cohort', 'remaining', '--source-only', '--bff', base + '/api/sec/modeling',
+    '--fastapi', base, '--manifest', manifest, '--min-free-gib', '0',
+  ], { env: { SEC_MODELING_WORKER_BATCH_TAG: 'test', SEC_MODELING_KEY: 'test' }, timeout: 10000 });
+  const event = JSON.parse(await readFile(manifest + '.remaining.source.ndjson', 'utf8'));
+  assert.equal(submissions, 1);
+  assert.equal(publications, 2);
+  assert.equal(event.runId, run.runId);
+  assert.equal(event.status, 'published');
+  assert.equal(event.observedPublication, true);
+});
