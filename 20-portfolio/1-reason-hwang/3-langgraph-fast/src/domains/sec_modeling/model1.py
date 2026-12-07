@@ -3,6 +3,7 @@ import os
 from llama_index.core.schema import TextNode
 
 from domains.sec_modeling.chunking import item_search_chunks
+from domains.sec_modeling.item_storage import compress_item_body
 from domains.sec_modeling.vector import save_document_vectors
 from domains.tenk.document_structure import FilingMetadata, parse_filing_document
 from infrastructure.neo4j.writer import Neo4jWriter
@@ -86,6 +87,10 @@ def build_document(request, generation, store, progress, cancelled):
         if not pack_items or not pending_nodes:
             flush()
     flush()
+
+    if os.getenv("SEC_MODELING_COMPRESS_ITEMS") == "1":
+        for item in items:
+            compress_item_body(item)
 
     writer = Neo4jWriter()
     try:

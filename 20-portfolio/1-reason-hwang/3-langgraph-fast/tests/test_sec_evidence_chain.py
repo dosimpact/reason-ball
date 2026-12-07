@@ -1,5 +1,8 @@
 import json
 
+import pytest
+
+from domains.sec_modeling.item_storage import compress_item_body
 from domains.sec_modeling.search import supporting_chunks
 
 
@@ -84,3 +87,30 @@ def test_vector_citation_reports_historical_status():
     assert result is not None
     assert result["isActive"] is False
     assert result["text"] == "history"
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_item_list_and_evidence_restore_the_same_body(compressed):
+    from domains.sec_modeling.search import evidence
+    from domains.sec_modeling.store import GraphStore
+
+    original = {"id": "item", "displayHtml": "<p>원문</p>" * 50, "text": "A"}
+    persisted = original.copy()
+    if compressed:
+        compress_item_body(persisted)
+        assert "displayHtml" not in persisted
+        assert isinstance(persisted["displayHtmlZlib"], bytes)
+        assert persisted["text"] == "A"
+
+    class Store:
+        def query(self, query, **params):
+            if "AS isActive" in query:
+                return [{"data": None, "item": persisted, "isActive": True}]
+            if "properties(item)" in query:
+                return [{"item": persisted}]
+            return []
+
+    store = Store()
+    record = {**original, "type": "Item"}
+    assert GraphStore.records(store, "generation", "Item") == [record]
+    assert evidence("item", store) == {**record, "isActive": True}

@@ -72,6 +72,19 @@ tests {
     expect(item.data.displayHtml).to.include(quote);
     expect(item.data.text).to.include(quote);
   });
+  const [, cik, accession] = filingId.split(":");
+  const listing = await bru.sendRequest({
+    method: "GET",
+    url: baseUrl + `/internal/sec-modeling/filings/${cik}/${accession}/results/1`,
+    headers
+  });
+  test("Stage results expose the same Item body as the original citation", () => {
+    expect(listing.status).to.equal(200);
+    const listed = listing.data.items.find(row => row.id === hit.itemId);
+    expect(listed.displayHtml).to.equal(item.data.displayHtml);
+    expect(listed.text).to.equal(item.data.text);
+    expect(listed).not.to.have.any.keys("displayHtmlZlib", "textZlib");
+  });
   bru.setVar("model1EvidenceId", hit.evidenceId);
   bru.setVar("model1OriginalItemId", hit.itemId);
 }

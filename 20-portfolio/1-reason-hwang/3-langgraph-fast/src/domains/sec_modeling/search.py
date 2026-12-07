@@ -10,6 +10,7 @@ from domains.sec_modeling.embedding import (
     VECTOR_INDEX,
     embed_queries,
 )
+from domains.sec_modeling.item_storage import item_record
 
 
 def search(request, store):
@@ -182,7 +183,11 @@ def evidence(evidence_id, store):
     )
     if rows:
         row = rows[0]
-        record = json.loads(row["data"]) if row["data"] is not None else {**row["item"], "type": "Item"}
+        record = (
+            json.loads(row["data"])
+            if row["data"] is not None
+            else item_record(row["item"])
+        )
         return {**record, "isActive": row["isActive"]}
     if evidence_id.endswith(":evidence"):
         rows = store.query(

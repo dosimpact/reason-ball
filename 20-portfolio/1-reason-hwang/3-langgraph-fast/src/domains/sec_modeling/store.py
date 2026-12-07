@@ -6,6 +6,7 @@ import uuid
 from neo4j import GraphDatabase
 
 from domains.sec_modeling.embedding import CACHE_INDEX, DIMENSIONS, VECTOR_INDEX
+from domains.sec_modeling.item_storage import item_record
 from settings import AppSettings, get_settings
 
 CONSTRAINED_LABELS = ("SecGeneration", "SecRecord", "SecPublication", "SecRun", "SecVector")
@@ -238,7 +239,7 @@ class GraphStore:
             RETURN properties(item) AS item ORDER BY item.id""",
             g=generation,
         )
-        return [{**row["item"], "type": "Item"} for row in items]
+        return [item_record(row["item"]) for row in items]
 
     def publish(self, request, stage, generation, counts, config_hash, *, model2_quality=None):
         # Serializes publication; verifies model-2 still references the active model-1.

@@ -16,7 +16,12 @@ def document_fixture(monkeypatch):
                 {
                     "key": {"id": f"item-{code}"},
                     "labels": ["Item"],
-                    "properties": {"id": f"item-{code}", "itemCode": code},
+                    "properties": {
+                        "id": f"item-{code}",
+                        "itemCode": code,
+                        "displayHtml": "<p>Item text</p>" * 30,
+                        "text": "Item text" * 30,
+                    },
                 }
                 for code in chunk_counts
             ],
@@ -135,3 +140,22 @@ def test_model1_cancellation_leaves_pending_items_unwritten(
         "1.01",
         "2.01",
     ]
+
+
+def test_model1_can_write_compressed_items_after_chunking(document_fixture, monkeypatch):
+    build, events, chunk_counts = document_fixture
+    written = []
+    monkeypatch.setenv("SEC_MODELING_COMPRESS_ITEMS", "1")
+    monkeypatch.setattr(
+        model1,
+        "Neo4jWriter",
+        lambda: SimpleNamespace(write_graph=written.append, close=lambda: None),
+    )
+
+    assert build()["chunks"] == sum(chunk_counts.values())
+    assert any(event == "vectors" for event, _ in events)
+    for node in written[0]["nodes"]:
+        properties = node["properties"]
+        assert isinstance(properties["displayHtmlZlib"], bytes)
+        assert isinstance(properties["textZlib"], bytes)
+        assert "displayHtml" not in properties and "text" not in properties
