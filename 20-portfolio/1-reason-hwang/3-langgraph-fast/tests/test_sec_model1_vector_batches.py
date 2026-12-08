@@ -82,13 +82,20 @@ def document_fixture(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("enable_packing", "document_batch_size", "expected_batch_sizes"),
-    [(False, "16", [3, 32, 1, 5]), (True, "32", [32, 9]), (True, "64", [41])],
+    ("enable_packing", "document_batch_size", "item_chunks", "expected_batch_sizes"),
+    [
+        (False, "16", 33, [3, 32, 1, 5]),
+        (True, "32", 33, [32, 9]),
+        (True, "64", 33, [41]),
+        (True, "128", 129, [128, 9]),
+    ],
 )
 def test_model1_vector_batches_keep_item_order_and_progress(
-    document_fixture, monkeypatch, enable_packing, document_batch_size, expected_batch_sizes
+    document_fixture, monkeypatch, enable_packing, document_batch_size, item_chunks,
+    expected_batch_sizes,
 ):
     build, events, chunk_counts = document_fixture
+    chunk_counts["5.02"] = item_chunks
     monkeypatch.setenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", document_batch_size)
     if enable_packing:
         monkeypatch.setenv("SEC_MODEL1_CROSS_ITEM_BATCHING", "1")

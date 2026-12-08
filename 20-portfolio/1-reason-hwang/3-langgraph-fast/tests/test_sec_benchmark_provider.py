@@ -120,12 +120,16 @@ def test_local_embedding_rejects_external_provider(monkeypatch):
         embedding.embed(["filing text"])
 
 
-@pytest.mark.parametrize(("option", "document_batches"), [("32", [32, 32, 2]), ("64", [64, 2])])
+@pytest.mark.parametrize(
+    ("option", "document_batches"),
+    [("32", [32, 32, 32, 32, 2]), ("64", [64, 64, 2]), ("128", [128, 2])],
+)
 def test_local_document_batch_option_preserves_order_and_query_batch_size(
     monkeypatch, option, document_batches
 ):
     batches = []
-    documents = [str(index) for index in range(1, 67)]
+    document_count = 130
+    documents = [str(index) for index in range(1, document_count + 1)]
 
     def provider(request):
         texts = json.loads(request.content)["input"]
@@ -140,15 +144,15 @@ def test_local_document_batch_option_preserves_order_and_query_batch_size(
         lambda _purpose, **kwargs: httpx.Client(transport=httpx.MockTransport(provider), **kwargs),
     )
     monkeypatch.setenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", option)
-    for query, expected_batches in ((False, document_batches), (True, [16, 16, 16, 16, 2])):
+    for query, expected_batches in ((False, document_batches), (True, [16] * 8 + [2])):
         batches.clear()
         vectors, tokens = embedding.embed_with_usage(documents, query=query)
         assert batches == expected_batches
-        assert [row[0] for row in vectors] == list(range(1, 67))
-        assert tokens == 66
+        assert [row[0] for row in vectors] == list(range(1, document_count + 1))
+        assert tokens == document_count
 
-    monkeypatch.setenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", "128")
-    with pytest.raises(ValueError, match="must be 16, 32, or 64"):
+    monkeypatch.setenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", "256")
+    with pytest.raises(ValueError, match="must be 16, 32, 64, or 128"):
         embedding.embed(documents)
 
 

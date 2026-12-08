@@ -61,8 +61,8 @@ def embed_queries(texts):
 
 def document_batch_size():
     configured = os.getenv("SEC_OLLAMA_DOCUMENT_BATCH_SIZE", str(BATCH_SIZE))
-    if configured not in ("16", "32", "64"):
-        raise ValueError("SEC_OLLAMA_DOCUMENT_BATCH_SIZE must be 16, 32, or 64")
+    if configured not in ("16", "32", "64", "128"):
+        raise ValueError("SEC_OLLAMA_DOCUMENT_BATCH_SIZE must be 16, 32, 64, or 128")
     return int(configured)
 
 
