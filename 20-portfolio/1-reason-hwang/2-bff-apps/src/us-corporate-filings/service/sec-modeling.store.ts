@@ -66,6 +66,18 @@ function filingScope(filters: ModelingFilingFilters) {
 export class SecModelingStore {
   constructor(private readonly db: DataSource, private readonly settings: AppConfigService) {}
 
+  private completionRead<T>(
+    filters: ModelingFilingFilters, read: (db: Pick<EntityManager, 'query'>) => Promise<T>,
+  ): Promise<T> {
+    if (!filters.completedStages?.length) return read(this.db);
+    return this.db.transaction(async manager => {
+      await manager.query('SET TRANSACTION READ ONLY');
+      // Parallel hash joins can exhaust the collector container's shared memory.
+      await manager.query('SET LOCAL max_parallel_workers_per_gather = 0');
+      return read(manager);
+    });
+  }
+
   private get workerStages() {
     if (this.settings.secModelingWorkerLane === 'source') return [1];
     if (this.settings.secModelingWorkerLane === 'analysis') return [2, 3];
@@ -91,15 +103,17 @@ export class SecModelingStore {
   }
   async filings(limit: number, offset: number, cik?: string, filters: ModelingFilingFilters = {}): Promise<any> {
     const { sql, values } = filingScope({ ...filters, cik: cik || filters.cik });
-    const items = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
-      to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.checksum AS "sourceHash",
-      c.name AS "companyName", c.ticker, (${HAS_SOURCE}) AS "hasSource",
-      count(*) OVER() AS total ${sql}
-      ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, limit, offset]);
-    const total = items.length ? Number(items[0].total) : Number((await this.db.query(
-      `SELECT count(*) AS total ${sql}`, values))[0].total);
-    return { items: items.map(({ total, ...item }: any) => item), total, limit, offset };
+    return this.completionRead(filters, async db => {
+      const items = await db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
+        to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.checksum AS "sourceHash",
+        c.name AS "companyName", c.ticker, (${HAS_SOURCE}) AS "hasSource",
+        count(*) OVER() AS total ${sql}
+        ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, limit, offset]);
+      const total = items.length ? Number(items[0].total) : Number((await db.query(
+        `SELECT count(*) AS total ${sql}`, values))[0].total);
+      return { items: items.map(({ total, ...item }: any) => item), total, limit, offset };
+    });
   }
 
   async latestRuns(filings: Array<{ cik: string; accessionNo: string }>): Promise<ModelingRun[]> {
@@ -114,7 +128,7 @@ export class SecModelingStore {
   async overview(filters: ModelingFilingFilters): Promise<any> {
     const statuses = ['QUEUED','RUNNING','SUCCEEDED','FAILED','CANCELLED'];
     const { sql, values } = filingScope(filters);
-    const [row] = await this.db.query(`WITH filtered AS (
+    const [row] = await this.completionRead(filters, db => db.query(`WITH filtered AS (
       SELECT f.cik,f.accession_no,(${HAS_SOURCE}) AS has_source
       ${sql}
     ), totals AS (
@@ -132,7 +146,7 @@ export class SecModelingStore {
         'latestRuns',jsonb_build_object(${statuses.map(status => `'${status}',coalesce(c."${status}",0)`).join(',')},
           'unprocessed',t.filings-coalesce(c.processed,0))))
        FROM generate_series(1,3) s(stage) LEFT JOIN stage_counts c USING(stage)) AS stages
-      FROM totals t`, values);
+      FROM totals t`, values));
     const { publications, ...publicFilters } = filters;
     return { scope: 'filtered', filters: publicFilters, totalFilings: Number(row.totalFilings),
       sourceCollected: Number(row.sourceCollected), sourceMissing: Number(row.sourceMissing),

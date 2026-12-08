@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SecModelingService, modelingFilters, pageLimit } = require('../dist/us-corporate-filings/service/sec-modeling.service');
+const { SecModelingStore } = require('../dist/us-corporate-filings/service/sec-modeling.store');
 
 const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', ticker:'FIXTURE', formType:'10-K', hasSource:true, sourceHash:'current' };
 const B = { ...A, cik:'0000000002', accessionNo:'0000000002-26-000001', formType:'10-Q' };
@@ -123,4 +124,33 @@ test('completion filter rejects changed publication instead of returning nonmatc
       :{items:[{...A,stages}]}};
     await assert.rejects(new SecModelingService(store,client).filings(20,0,undefined,{completedStages:[1]}),error=>error.status===503);
   }
+});
+
+test('completion reads disable parallel queries only inside their read-only transaction', async () => {
+  const queries = [];
+  const db = {
+    query: async () => [{ totalFilings: '9', sourceCollected: '6', sourceMissing: '3' }],
+    transaction: async read => read({
+      query: async sql => {
+        queries.push(sql);
+        if (sql.startsWith('SELECT count(*)')) return [{ total: '2' }];
+        if (sql.startsWith('WITH filtered')) return [{ totalFilings: '2', sourceCollected: '2', sourceMissing: '0' }];
+        return [];
+      },
+    }),
+  };
+  const store = new SecModelingStore(db, {});
+  const filters = { completedStages: [1], publications: [] };
+  const settings = ['SET TRANSACTION READ ONLY', 'SET LOCAL max_parallel_workers_per_gather = 0'];
+  assert.deepEqual(await store.filings(20, 100, undefined, filters), { items: [], total: 2, limit: 20, offset: 100 });
+  assert.deepEqual(queries.slice(0, 2), settings);
+  assert.match(queries[2], /^SELECT f\.cik/);
+  assert.match(queries[3], /^SELECT count\(\*\)/);
+  queries.length = 0;
+  assert.equal((await store.overview(filters)).totalFilings, 2);
+  assert.deepEqual(queries.slice(0, 2), settings);
+  assert.match(queries[2], /^WITH filtered/);
+  queries.length = 0;
+  assert.equal((await store.overview({})).totalFilings, 9);
+  assert.deepEqual(queries, []);
 });

@@ -13,13 +13,15 @@
 
 필터 검증은 SQL 전에 수행하며 값은 parameter binding으로 전달한다. schema migration은 추가하지 않는다.
 
+`completedStages`가 있는 목록과 집계의 SQL은 읽기 전용 트랜잭션에서 실행한다. 트랜잭션에 `SET LOCAL max_parallel_workers_per_gather = 0`을 적용해 대량 조회의 병렬 조인이 PostgreSQL 컨테이너 공유 메모리 한도를 넘지 않도록 한다. 빈 페이지의 전체 건수 조회에도 같은 설정을 적용한다.
+
 ## 집계의 의미
 
 응답은 scope=filtered, 정규화 filters, totalFilings/sourceCollected/sourceMissing, stages, retrievedAt이다. 각 stage는 supported/unsupported와 latestRuns의 QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED/unprocessed 카운트를 가진다. 모델링 1·2·3이 같은 여섯 양식을 지원한다.
 
 최신 실행은 sec_modeling.jobs.latest_run_id가 가리키는 run이다. 각 stage의 latestRuns는 지원 공시만 집계하며 unprocessed는 그중 최신 작업이 없는 공시다. unsupported의 역사적 run은 이 집계에 넣지 않는다. 과거 실패와 새 성공을 중복 계산하지 않는다. 전체 source 합계와 stage별 지원 합계는 같은 필터를 사용하는 단일 SQL snapshot에서 계산한다.
 
-**SUCCEEDED는 최근 작업 성공이며 실제 publication ready 총계가 아니다.** Neo4j publication이 삭제되거나 원본 hash가 바뀌면 과거 성공 run은 남아도 현재 결과가 준비된 것이 아니다. overview는 PostgreSQL metadata만 집계하므로 Python 장애에도 독립적으로 응답한다. 현재 페이지의 개수를 전체 통계처럼 표시하지 않는다.
+**SUCCEEDED는 최근 작업 성공이며 실제 publication ready 총계가 아니다.** Neo4j publication이 삭제되거나 원본 hash가 바뀌면 과거 성공 run은 남아도 현재 결과가 준비된 것이 아니다. 기본 overview는 PostgreSQL metadata만 집계하므로 Python 장애에도 독립적으로 응답한다. `completedStages`를 지정하면 Python의 현재 publication 목록으로 범위를 좁힌다. 현재 페이지의 개수를 전체 통계처럼 표시하지 않는다.
 
 ## 행의 상태
 
