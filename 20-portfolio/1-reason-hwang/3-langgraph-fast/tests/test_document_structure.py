@@ -305,6 +305,51 @@ def test_current_report_cover_date_before_label_supports_late_acceptance():
             parse_filing_document(altered, metadata)
 
 
+def test_current_report_accepts_tagged_cover_and_trailing_signature_dates():
+    def context(ref: str, day: str) -> str:
+        return (
+            f'<xbrli:context id="{ref}"><xbrli:entity>'
+            '<xbrli:identifier scheme="http://www.sec.gov/CIK">0001834584</xbrli:identifier>'
+            f'</xbrli:entity><xbrli:period><xbrli:startDate>{day}</xbrli:startDate>'
+            f'<xbrli:endDate>{day}</xbrli:endDate></xbrli:period></xbrli:context>'
+        )
+
+    resources = context("event", "2025-06-13") + context("signature", "2025-06-20")
+    raw = document(
+        '<h1>FORM 8-K</h1><p>Date of Report (Date of earliest event reported): '
+        '<ix:nonNumeric name="dei:DocumentPeriodEndDate" contextRef="event">June 13, 2025</ix:nonNumeric></p>'
+        '<h2>Item 1.01 Entry into a Material Definitive Agreement</h2><p>Agreement.</p>'
+        '<h2>SIGNATURES</h2><div><table><tr><td>Date:</td><td>'
+        '<ix:nonNumeric name="dei:DocumentPeriodEndDate" contextRef="signature">June 20, 2025</ix:nonNumeric>'
+        '</td><td>/s/ CFO</td></tr></table></div>',
+        "8-K",
+    ).replace(
+        b'<ix:nonNumeric name="dei:DocumentPeriodEndDate">December 31, 2025</ix:nonNumeric>', b"",
+    ).replace(
+        b"</ix:hidden></ix:header>",
+        b"</ix:hidden><ix:resources>" + resources.encode() + b"</ix:resources></ix:header>",
+    )
+    meta = replace(
+        META, form_type="8-K", filing_date="2025-06-23", report_date="2025-06-20",
+        accepted_at="2025-06-20T23:32:49Z",
+        source_url="https://www.sec.gov/Archives/edgar/data/1834584/000183458426000024/report.htm",
+    )
+    assert parse_filing_document(raw, meta)["nodes"][1]["properties"]["reportDate"] == "2025-06-20"
+    for altered, metadata in (
+        (raw, replace(meta, accepted_at="2025-06-20T21:30:00Z")),
+        (raw, replace(meta, source_url=meta.source_url.replace("26000024", "26000025"))),
+        (raw.replace(b"0001834584</xbrli:identifier>", b"0001834585</xbrli:identifier>"), meta),
+        (raw.replace(b"</xbrli:entity>", b"<xbrli:segment/></xbrli:entity>"), meta),
+        (raw.replace(b"2025-06-20</xbrli:startDate>", b"2025-06-19</xbrli:startDate>"), meta),
+        (raw.replace(b">SIGNATURES<", b">Exhibits<"), meta),
+        (raw.replace(b"<div><table>", b"<div hidden><table>"), meta),
+        (raw.replace(b"</body>", b"<h2>Item 9.01 Exhibits</h2></body>"), meta),
+        (raw.replace(b"/s/ CFO", b"Chief Financial Officer"), meta),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+            parse_filing_document(altered, metadata)
+
+
 @pytest.mark.parametrize("form", ["8-K", "8-K/A", "10-Q"])
 def test_current_report_can_span_event_and_period_end_in_the_date_tag_context(form):
     context = (

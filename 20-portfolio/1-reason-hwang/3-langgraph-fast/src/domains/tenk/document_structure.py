@@ -471,16 +471,16 @@ def is_sec_filing_document_url(cik: str, accession_no: str, source_url: str | No
     )
 
 
-def _document_period_context_matches(
-    source_html: str, cik: str, event_date: str, start_date: str, report_date: str
-) -> bool:
-    soup = BeautifulSoup(source_html, "html.parser")
-    dates = soup.find_all(
+def _document_period_date_tags(soup: BeautifulSoup) -> list[Tag]:
+    return soup.find_all(
         "ix:nonnumeric", attrs={"name": re.compile(r"^dei:DocumentPeriodEndDate$", re.IGNORECASE)}
     )
-    if len(dates) != 1 or normalize_filing_date(_inline_date_text(soup, dates[0])) != event_date:
-        return False
-    context_ref = dates[0].get("contextref")
+
+
+def _date_tag_context_matches(
+    soup: BeautifulSoup, tag: Tag, cik: str, start_date: str, report_date: str
+) -> bool:
+    context_ref = tag.get("contextref")
     contexts = soup.find_all(id=context_ref, limit=2) if context_ref else []
     if len(contexts) != 1 or contexts[0].name != "xbrli:context":
         return False
@@ -499,6 +499,68 @@ def _document_period_context_matches(
         identifiers[0].get_text(strip=True).zfill(10) == cik
         and [tag.name for tag in period] == ["xbrli:startdate", "xbrli:enddate"]
         and [tag.get_text(strip=True) for tag in period] == [start_date, report_date]
+    )
+
+
+def _document_period_context_matches(
+    source_html: str, cik: str, event_date: str, start_date: str, report_date: str
+) -> bool:
+    soup = BeautifulSoup(source_html, "html.parser")
+    dates = _document_period_date_tags(soup)
+    return (
+        len(dates) == 1
+        and normalize_filing_date(_inline_date_text(soup, dates[0])) == event_date
+        and _date_tag_context_matches(soup, dates[0], cik, start_date, report_date)
+    )
+
+
+def _is_trailing_signature_date(tag: Tag, report_date: str) -> bool:
+    row = tag.find_parent("tr")
+    table = tag.find_parent("table")
+    if row is None or table is None:
+        return False
+    cells = row.find_all("td", recursive=False)
+    if (
+        len(cells) < 3
+        or cells[1] is not tag.find_parent("td")
+        or display_text(sanitize_html(str(cells[0]))).casefold() != "date:"
+        or normalize_filing_date(display_text(sanitize_html(str(cells[1])))) != report_date
+        or not any(display_text(sanitize_html(str(cell))).startswith("/s/ ") for cell in cells[2:])
+    ):
+        return False
+    # The table can be a direct body child or wrapped in a layout block.
+    block = table
+    while block.parent is not None and block.parent.name != "body":
+        block = block.parent
+    if block.parent is None or display_text(sanitize_html(str(row))) not in display_text(
+        sanitize_html(str(block))
+    ):
+        return False
+    for sibling in block.next_siblings:
+        if _CURRENT_REPORT_ITEM.match(display_text(sanitize_html(str(sibling)))):
+            return False
+    for sibling in block.previous_siblings:
+        text = display_text(sanitize_html(str(sibling)))
+        if text.casefold() in {"signature", "signatures"}:
+            return True
+        if _CURRENT_REPORT_ITEM.match(text):
+            return False
+    return False
+
+
+def _document_period_signature_matches(
+    source_html: str, cik: str, event_date: str, report_date: str
+) -> bool:
+    soup = BeautifulSoup(source_html, "html.parser")
+    tags = _document_period_date_tags(soup)
+    if len(tags) != 2:
+        return False
+    dates = {normalize_filing_date(_inline_date_text(soup, tag)): tag for tag in tags}
+    return (
+        dates.keys() == {event_date, report_date}
+        and _date_tag_context_matches(soup, dates[event_date], cik, event_date, event_date)
+        and _date_tag_context_matches(soup, dates[report_date], cik, report_date, report_date)
+        and _is_trailing_signature_date(dates[report_date], report_date)
     )
 
 
@@ -536,9 +598,13 @@ def matches_8k_report_dates(
     """Validate EDGAR current reports whose event and reporting period differ."""
     if form not in {"8-K", "8-K/A"} or not filing_date or not report_date:
         return False
-    if len(source_dates) != 1 or not is_sec_filing_document_url(cik, accession_no, source_url):
+    if not is_sec_filing_document_url(cik, accession_no, source_url):
         return False
-    event_date = next(iter(source_dates))
+    dual_dates = len(source_dates) == 2 and report_date in source_dates
+    event_dates = source_dates - {report_date} if dual_dates else source_dates
+    if len(event_dates) != 1:
+        return False
+    event_date = next(iter(event_dates))
     if not all(
         isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
         for value in (event_date, filing_date, report_date)
@@ -548,9 +614,16 @@ def matches_8k_report_dates(
         event, filed, period = map(datetime.fromisoformat, (event_date, filing_date, report_date))
     except ValueError:
         return False
+    late_acceptance = event < period < filed and _accepted_after_edgar_cutoff(accepted_at, report_date)
+    if dual_dates:
+        return (
+            late_acceptance
+            and bool(source_html)
+            and current_report_cover_date(display_text(sanitize_html(source_html))) == event_date
+            and _document_period_signature_matches(source_html, cik, event_date, report_date)
+        )
     if period == filed:
         return event < filed
-    late_acceptance = event < period < filed and _accepted_after_edgar_cutoff(accepted_at, report_date)
     accepted = _edgar_acceptance_eastern(accepted_at)
     accepted_on_filing_day = accepted is not None and accepted.date() == filed.date()
     delayed_filing = period < event < filed and accepted_on_filing_day
@@ -649,7 +722,10 @@ def _validate_document_identity(
         if key == cik_key:
             values = {value.zfill(10) for value in values}
         acceptable = {expected_value}
-        if key == "dei:documentperiodenddate" and values.isdisjoint(acceptable):
+        identity_mismatch = values.isdisjoint(acceptable) or (
+            not required and key != cik_key and not values <= acceptable
+        )
+        if key == "dei:documentperiodenddate" and identity_mismatch:
             # The exception depends on a declared issuer and document type.
             explicit_issuer = any(
                 element.get_text(strip=True).zfill(10) == meta.cik
