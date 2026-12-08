@@ -1,0 +1,87 @@
+# SEC 모델링 1 운영 인수인계
+
+## 이어받을 목표
+
+고정 수집 원문 **159,503건 전체**를 모델링 1로 게시한다. 대상은 티커가 있는 기업의 10-K, 10-K/A, 10-Q, 10-Q/A, 8-K, 8-K/A 공시다. 원문이 없는 메타데이터 집계는 별개이며 이 작업의 분모는 고정 스냅샷의 수집 원문이다. 모델링 2·3은 별도 운영 작업이다. 이 인수인계의 모든 제출과 재시도에 `--source-only`를 사용한다.
+
+모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
+
+## 마지막 운영 스냅샷
+
+2026-12-09 01:02:21 KST에 Neo4j에서 **49,974건 게시(31.3%)**, **109,529건 잔여**, **미복구 오류 0건**을 확인했다. 최근 1년 S&P 500 원문 **6,853건은 모두 모델링 1 게시 완료**이고, 남은 공시는 그 밖의 코호트에 있다. 에이전트 목표 상태는 일시정지이며, 아래 운영 러너는 조회 시점에 실행 중이었다.
+
+| 양식 | 고정 원문 | 검색 가능 게시 |
+|---|---:|---:|
+| 10-K | 10,516 | 2,946 |
+| 10-K/A | 1,000 | 297 |
+| 10-Q | 31,235 | 10,648 |
+| 10-Q/A | 422 | 135 |
+| 8-K | 113,841 | 35,228 |
+| 8-K/A | 2,489 | 720 |
+
+00:25 스냅샷의 활성 게시 47,868건, Item 257,250개와 Gemma 벡터 2,935,202개를 전수 검사했고 불일치는 0건이었다. 여섯 양식의 최근 표본에서 원문 발췌 검색과 활성 Item 열기도 확인했다. 인수인계 시 Neo4j `/data`의 실사용은 약 39.8 GiB, 공유 볼륨의 가용 공간은 약 113.9 GiB였다. 이전 표본 추정의 모델링 1 추가 필요 공간은 약 68.5 GiB였으며 실제 사용량과 가용 공간은 아래 명령으로 다시 확인한다. [검증 기록](2026-12-09-sec-modeling-input-validation.md)
+
+## 실행 위치와 운영 자원
+
+작업 디렉터리는 `/Users/studio/workspace/projects/reason-ball/20-portfolio/1-reason-hwang`이다. 아래 명령은 이 독립 pnpm 워크스페이스 루트에서 실행한다. `.tmp/sec-modeling-bulk-20261208/`는 같은 머신에서 공유하는 로컬 운영 디렉터리이며 Git에 포함되지 않는다. 다른 머신에서 이어받는 경우 원본 계획과 저널의 사본에 먼저 접근해야 한다. 운영 스냅샷을 새로 생성하면 날짜와 원문 해시가 달라질 수 있으므로 기록된 파일의 해시를 대조한다.
+
+| 항목 | 인수인계 시점 값 |
+|---|---|
+| 배치 태그 | `sec-bulk-20261208` |
+| 고정 계획 | `.tmp/sec-modeling-bulk-20261208/manifest.json` |
+| 계획 SHA-256 | `34991c7facd27e4b698f6d26fce6466ceeec4a47a83ef0677aa55a818a4270ae` |
+| 메인 저널과 실행 잠금 | `manifest.json.remaining.source.ndjson` 및 같은 이름의 `.lock` |
+| 메인 러너 로그 | `source-remaining-period-span-2104.log` |
+| 운영 프로세스 | 조회 시 러너 PID `23158`, 연결된 `caffeinate` PID `23163`. 재조회로 현재 PID를 확인한다. |
+| 소스 전용 BFF → FastAPI | `33064 → 33065`, `33072 → 33073`, `33078 → 33079`, `33082 → 33083` |
+| 저장소 | 수집 원문 `reason-postgres`, 게시·검색 `reason-graph-neo4j` |
+
+소스 전용 워커는 네 슬롯을 사용한다. 운영 문서 임베딩 요청 상한은 청크 128개이며 Item 압축과 묶음 쓰기가 켜져 있다. 추가 제출 중단 기준은 가용 공간 **10 GiB**다. `.env`, OAuth 토큰, 로그와 DB 볼륨은 운영 파일로 유지한다. `human-docs/` 및 기존 사용자 변경은 저장소 지침에 따라 보존한다.
+
+## 첫 확인과 운영 명령
+
+먼저 아래 읽기 전용 확인으로 스냅샷과 실제 로그 소유자를 대조한다. PID가 살아 있고 해당 소스 러너의 명령이 맞으면 기존 러너를 관찰한다.
+
+```bash
+work=.tmp/sec-modeling-bulk-20261208
+shasum -a 256 "$work/manifest.json"
+lock="$work/manifest.json.remaining.source.ndjson.lock"
+if [ -s "$lock" ]; then
+  owner=$(cat "$lock")
+  ps -p "$owner" -o pid=,stat=,etime=,command=
+fi
+tail -n 3 "$work/source-remaining-period-span-2104.log"
+for port in 33065 33073 33079 33083; do
+  curl -fsS --max-time 4 "http://127.0.0.1:$port/health"
+done
+docker exec reason-graph-neo4j df -h /data
+```
+
+실제 완료 건수와 오류는 러너의 누적 `failed` 대신 고정 원문을 활성 게시와 대조해 확인한다. 누적 실패가 재시도로 복구된 사례가 있다. 이 감사는 stdout으로 결과를 반환하고 로컬 증거 JSON을 갱신한다.
+
+```bash
+(
+  cd 3-langgraph-fast
+  PYTHONPATH=.:src uv run --no-sync --env-file .env python \
+    ../.tmp/sec-modeling-bulk-20261208/audit-stage-scope-and-source-errors.py
+) | jq '{asOf, published:([.forms[].model1]|add), forms:.forms, outstanding}'
+```
+
+이전 러너가 종료됐고 운영 재개가 승인된 경우에만 아래 명령으로 같은 계획을 이어서 실행한다. 기존 저널 잠금은 두 러너의 동시 실행을 막는다. 잠금이 남았다면 PID, 명령, PostgreSQL `sec_modeling.runs`의 해당 태그·단계 대기 및 실행 작업을 함께 확인해 소유자가 종료된 사실을 먼저 입증한다. 배치 도구는 같은 원문 해시의 활성 게시가 있으면 건너뛴다.
+
+```bash
+SEC_MODELING_WORKER_BATCH_TAG=sec-bulk-20261208 \
+  pnpm -C 2-bff-apps sec:modeling:batch run --apply --cohort remaining --source-only \
+    --bff http://127.0.0.1:33064/api/sec/modeling \
+    --fastapi http://127.0.0.1:33065 \
+    --manifest ../.tmp/sec-modeling-bulk-20261208/manifest.json
+```
+
+위 상대 경로는 `pnpm -C 2-bff-apps`의 실행 위치 기준이다. 신규 러너를 인계할 때는 별도 로그와 현재 소유자 PID를 남기고 머신 절전 설정을 확인한다. 이전 교체 스크립트는 과거 PID를 가정하므로 현재 소유권 확인에 사용하는 명령을 우선한다.
+
+## 오류 복구와 완료 판정
+
+- 감사에서 미복구 오류가 나오면 같은 공시·원문 SHA-256의 현재 활성 세대를 먼저 확인한다. 일시적 lease 중단은 기존 `watch-source-lease-retries.py`가 해당 러너에 연결돼 있으면 원래 저널의 오류를 한 번 재시도한다. 수동 복구가 필요하면 오류 원인을 확인하고 해당 계획 해시의 모델링 1 실패 행만 `--retry-from` 입력으로 사용한다. 재시도 결과는 `--journal`로 별도 파일에 기록하고 실제 활성 게시를 다시 확인한다.
+- 용량 제한에 걸리면 가용 공간부터 해결한다. 전체 DB와 기존 볼륨을 보존하고 남은 요구량을 다시 산정한다. 반복되는 원문 파싱 오류는 공시 식별자와 고정 SHA-256으로 재현하고, 수정 후 그 공시 한 건의 검색 게시부터 검증한다.
+- 완료는 고정 목록 **159,503건 전량**의 활성 게시와 양수 검색 청크를 대조한 뒤 판정한다. 마지막 전수 물리 검증은 `3-langgraph-fast`에서 `PYTHONPATH=.:src uv run --no-sync --env-file .env python ../.tmp/sec-modeling-bulk-20261208/audit-model1-full-physical-search-0025.py`로 재현할 수 있다. 이 스크립트는 같은 이름의 로컬 증거 JSON을 쓰므로 최종 실행은 새 이름의 복사본으로 별도 보존한다. 이 검사에서 `0`은 전량 완료, `1`은 물리 불일치, `2`는 스냅샷의 게시 미완료를 뜻한다. 실패 시 기존 활성 세대를 먼저 보존한다.
+- 기능 변경 검증은 `pnpm -C 3-langgraph-fast test:sec-modeling`과 [모델링 1 검색 Bruno 시나리오](../../3-langgraph-fast/bruno-api-tests/45-sec-model1-rag/)를 사용한다. 최종 보고에 양식별 게시 건수, 미복구 오류, 벡터–원문 불일치, 검색 및 근거 조회 결과를 남긴다. [공통 검증 절차](../stock/tech-shared/test-design.md)
