@@ -1,9 +1,11 @@
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
 
+from domains.tenk import document_structure
 from domains.tenk.document_structure import (
     ITEM_CODES,
     SUPPORTED_FILING_FORMS,
@@ -158,6 +160,50 @@ def test_filing_period_accepts_english_date_variations_without_relaxing_identity
 
 def test_filing_period_leaves_dotted_numeric_date_uninterpreted():
     assert normalize_filing_date("03.31.2025") == "03.31.2025"
+
+
+def test_access_newswire_original_requires_exact_source_and_metadata(monkeypatch):
+    meta = FilingMetadata(
+        "0000843006", "ACCESS Newswire Inc.", "ACCS", "0000843006-25-000018",
+        "2025-05-13", "2025-05-09",
+        "https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/accs_8k.htm", "8-K",
+    )
+    raw = (
+        b'<html><body><h1>FORM <font name="dei:DocumentType">8-K</font></h1>'
+        b'<p>Date of Report (Date of earliest event reported): '
+        b'<font name="dei:DocumentPeriodEndDate">May 13, 2025</font></p>'
+        b'<h2>Item 2.02 Results of Operations and Financial Condition</h2>'
+        b'<p>Results announced.</p></body></html>'
+    )
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setattr(document_structure, "_ACCESS_NEWSWIRE_ORIGINAL_SHA256", digest)
+    graph = parse_filing_document(raw, meta)
+    filing = graph["nodes"][1]["properties"]
+    assert filing["sourceHash"] == digest
+    assert filing["reportDate"] == "2025-05-09"
+    assert "May 13, 2025" in graph["nodes"][2]["properties"]["text"]
+
+    for altered, metadata in (
+        (raw + b"\n", meta),
+        (raw, replace(meta, report_date="2025-05-08")),
+        (raw, replace(meta, filing_date="2025-05-14")),
+        (raw, replace(meta, source_url=meta.source_url.replace("accs_8k.htm", "other.htm"))),
+        (raw, replace(meta, accession_no="0000843006-25-000019")),
+        (raw, replace(meta, form_type="8-K/A")),
+        (raw, replace(meta, cik="0000843007")),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+            parse_filing_document(altered, metadata)
+
+    for altered, field in (
+        (raw.replace(b"May 13, 2025", b"May 12, 2025"), "documentperiodenddate"),
+        (raw.replace(b">8-K</font>", b">10-Q</font>"), "documenttype"),
+        (raw.replace(b"<body>", b'<body><font name="dei:EntityCentralIndexKey">0000843007</font>'),
+         "entitycentralindexkey"),
+    ):
+        monkeypatch.setattr(document_structure, "_ACCESS_NEWSWIRE_ORIGINAL_SHA256", sha256(altered).hexdigest())
+        with pytest.raises(ValueError, match=f"Metadata does not match source dei:{field}"):
+            parse_filing_document(altered, meta)
 
 
 @pytest.mark.parametrize("source_date", [b"November 5th, 2026", b"5th November 2026"])

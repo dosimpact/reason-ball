@@ -20,6 +20,17 @@ from bs4.element import Comment, NavigableString, Tag
 
 PARSER_VERSION = "sec-model1/2.10"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
+# The conformed report period is May 9, while the original cover reports May 13.
+# https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/0000843006-25-000018.txt
+_ACCESS_NEWSWIRE_ORIGINAL_SHA256 = "bbb048afd6b20968c5294175fb1f3493612b52e4700bcf9844dcee3836351080"
+_ACCESS_NEWSWIRE_ORIGINAL_METADATA = (
+    "0000843006",
+    "0000843006-25-000018",
+    "https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/accs_8k.htm",
+    "8-K",
+    "2025-05-09",
+    "2025-05-13",
+)
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_START = r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?"
 _CURRENT_REPORT_DATE_LABEL = r"\bDate of report\s*\(\s*Date of earliest event reported\s*\)"
@@ -672,7 +683,11 @@ def normalize_filing_date(text: str) -> str:
 
 
 def _validate_document_identity(
-    soup: BeautifulSoup, meta: FilingMetadata, *, required: bool = True
+    soup: BeautifulSoup,
+    meta: FilingMetadata,
+    *,
+    required: bool = True,
+    pinned_original_cover_date: str | None = None,
 ) -> None:
     cik_key = "dei:entitycentralindexkey"
     expected = {
@@ -726,6 +741,8 @@ def _validate_document_identity(
             not required and key != cik_key and not values <= acceptable
         )
         if key == "dei:documentperiodenddate" and identity_mismatch:
+            if pinned_original_cover_date is not None and values == {pinned_original_cover_date}:
+                continue
             # The exception depends on a declared issuer and document type.
             explicit_issuer = any(
                 element.get_text(strip=True).zfill(10) == meta.cik
@@ -910,7 +927,12 @@ def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
     """Structure a primary document received from the filing store, including older layouts."""
     meta.validate()
     soup = BeautifulSoup(raw.decode("utf-8", errors="strict"), "html.parser")
-    _validate_document_identity(soup, meta, required=False)
+    pinned_original_cover_date = None
+    if (
+        meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date
+    ) == _ACCESS_NEWSWIRE_ORIGINAL_METADATA and sha256(raw) == _ACCESS_NEWSWIRE_ORIGINAL_SHA256:
+        pinned_original_cover_date = "2025-05-13"
+    _validate_document_identity(soup, meta, required=False, pinned_original_cover_date=pinned_original_cover_date)
     if soup.head is not None:
         soup.head.decompose()
     blocks = _body_blocks(soup) if soup.body is not None else list((soup.html or soup).children)
