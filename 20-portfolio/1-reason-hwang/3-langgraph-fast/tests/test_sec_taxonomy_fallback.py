@@ -162,3 +162,45 @@ def test_fallback_bounds_download_size_and_rejects_redirects(
             is None
         )
     assert len(seen) == 1 and seen[0].headers["User-Agent"] == "user-agent"
+
+
+@pytest.mark.parametrize("case", ["valid", "other-accession", "duplicate", "missing-donor"])
+def test_large_inline_document_set_uses_only_exact_indexed_documents(case, monkeypatch, tmp_path):
+    base_path = "/Archives/edgar/data/6281/000000628126000087/"
+
+    def row(name, href):
+        return f'<tr><td>1</td><td>Document</td><td><a href="{href}">{name}</a><span>iXBRL</span></td></tr>'
+
+    index = '<table summary="Document Format Files">'
+    index += row("report.htm", "/ix?doc=" + base_path + "report.htm")
+    donor_path = base_path if case != "other-accession" else base_path.replace("087/", "088/")
+    donor = row("exhibit.htm", "/ix?doc=" + donor_path + "exhibit.htm")
+    index += donor
+    if case == "duplicate":
+        index += donor
+    index += "</table>"
+    requests = []
+
+    def send(request):
+        url = str(request.url)
+        requests.append(url)
+        if url == ARCHIVE + ACCESSION + ".txt":
+            return httpx.Response(200, headers={"Content-Length": str(81 * 1024 * 1024)}, content=b"x")
+        if url == ARCHIVE + ACCESSION + "-index.htm":
+            return httpx.Response(200, text=index)
+        if url == ARCHIVE + "report.htm":
+            return httpx.Response(200, content=b"primary")
+        if url == ARCHIVE + "exhibit.htm":
+            return httpx.Response(404) if case == "missing-donor" else httpx.Response(200, content=b"donor")
+        pytest.fail(f"Unexpected SEC request: {url}")
+
+    with httpx.Client(transport=httpx.MockTransport(send)) as client:
+        monkeypatch.setattr(sec_taxonomy.httpx, "stream", client.stream)
+        archive = sec_taxonomy.SubmissionTaxonomyFallback(ARCHIVE + "report.htm", "user-agent", tmp_path)
+        expected = (b"primary", (b"donor",)) if case == "valid" else (None, ())
+        assert archive.inline_document_sources() == expected
+
+    assert requests[:2] == [ARCHIVE + ACCESSION + ".txt", ARCHIVE + ACCESSION + "-index.htm"]
+    assert requests[2:] == (
+        [ARCHIVE + "report.htm", ARCHIVE + "exhibit.htm"] if case in {"valid", "missing-donor"} else []
+    )

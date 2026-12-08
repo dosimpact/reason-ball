@@ -28,6 +28,8 @@ _INLINE_HEADER = re.compile(rb"<[A-Za-z_][\w.-]*:header(?=[\s>])")
 _HTML_FILENAME = re.compile(rb"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\.html?", re.IGNORECASE)
 _MAX_SUBMISSION_BYTES = 64 * 1024 * 1024
 _MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024
+_MAX_FILING_INDEX_BYTES = 1024 * 1024
+_MAX_INLINE_DOCUMENTS = 8
 _ROOTS = {
     ".xsd": "{http://www.w3.org/2001/XMLSchema}schema",
     ".xml": "{http://www.xbrl.org/2003/linkbase}linkbase",
@@ -48,6 +50,10 @@ def _archive_path(url):
 
 
 def _submission_bytes(url, user_agent):
+    return _download_bytes(url, user_agent, _MAX_SUBMISSION_BYTES)
+
+
+def _download_bytes(url, user_agent, limit):
     try:
         with httpx.stream(
             "GET",
@@ -57,9 +63,15 @@ def _submission_bytes(url, user_agent):
             timeout=30,
         ) as response:
             response.raise_for_status()
+            length = response.headers.get("Content-Length", "")
+            if (
+                length.isascii() and length.isdecimal()
+                and (len(length) > 20 or int(length) > limit)
+            ):
+                return None
             body = bytearray()
             for chunk in response.iter_bytes(chunk_size=64 * 1024):
-                if len(body) + len(chunk) > _MAX_SUBMISSION_BYTES:
+                if len(body) + len(chunk) > limit:
                     return None
                 body.extend(chunk)
             return bytes(body)
@@ -94,6 +106,30 @@ def _submission_attachment(submission, accession, filename):
     return found
 
 
+def _indexed_inline_names(index, archive_path):
+    document = etree.HTML(index, parser=etree.HTMLParser(no_network=True))
+    if document is None:
+        return ()
+    tables = document.xpath('//table[@summary="Document Format Files"]')
+    if len(tables) != 1:
+        return ()
+    names = []
+    for cell in tables[0].xpath('.//tr/td[3][span[normalize-space(.)="iXBRL"]]'):
+        links = cell.findall("a")
+        if len(links) != 1:
+            return ()
+        name = "".join(links[0].itertext()).strip()
+        href = links[0].get("href", "").removeprefix("/ix?doc=")
+        if not name.isascii() or not _HTML_FILENAME.fullmatch(name.encode("ascii")):
+            return ()
+        if href != archive_path + name or name in names:
+            return ()
+        names.append(name)
+        if len(names) > _MAX_INLINE_DOCUMENTS:
+            return ()
+    return tuple(names)
+
+
 class SubmissionTaxonomyFallback:
     def __init__(self, source_url, user_agent, directory):
         self.source = _archive_path(source_url)
@@ -105,15 +141,40 @@ class SubmissionTaxonomyFallback:
     def submission(self):
         digits = self.source["accession"]
         accession = f"{digits[:10]}-{digits[10:12]}-{digits[12:]}"
-        base = f"https://www.sec.gov/Archives/edgar/data/{self.source['cik']}/{digits}"
-        return accession, _submission_bytes(f"{base}/{accession}.txt", self.user_agent)
+        return accession, _submission_bytes(
+            self.archive_url + f"{accession}.txt", self.user_agent
+        )
+
+    @property
+    def archive_url(self):
+        return f"https://www.sec.gov/Archives/edgar/data/{self.source['cik']}/{self.source['accession']}/"
+
+    def _indexed_inline_document_sources(self, accession):
+        base = self.archive_url
+        index = _download_bytes(
+            base + f"{accession}-index.htm", self.user_agent, _MAX_FILING_INDEX_BYTES
+        )
+        if index is None:
+            return None, ()
+        names = _indexed_inline_names(index, urlparse(base).path)
+        primary_name = self.source["filename"]
+        if primary_name not in names or len(names) < 2:
+            return None, ()
+        documents = {
+            name: _download_bytes(base + name, self.user_agent, _MAX_ATTACHMENT_BYTES)
+            for name in names
+        }
+        if not all(documents.values()):
+            return None, ()
+        primary = documents.pop(primary_name)
+        return primary, tuple(documents.values())
 
     def inline_document_sources(self):
         if self.source is None:
             return None, ()
         accession, submission = self.submission
         if submission is None:
-            return None, ()
+            return self._indexed_inline_document_sources(accession)
         primary_name = self.source["filename"]
         primary = _submission_attachment(submission, accession, primary_name)
         if primary is None:
