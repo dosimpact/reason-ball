@@ -10,6 +10,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime, time
+from html import escape
 from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -209,6 +210,18 @@ class FilingMetadata:
             raise ValueError(f"Unsupported SEC filing form: {self.form_type}")
         if not self.name or not self.ticker:
             raise ValueError("Company name and ticker are required")
+
+
+class NoVisibleFilingText(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class ScannedPage:
+    number: int
+    text: str
+    image_url: str
+    image_sha256: str
 
 
 def sha256(value: bytes | str) -> str:
@@ -773,6 +786,32 @@ def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
     )
 
 
+def structure_scanned_filing(
+    raw: bytes, meta: FilingMetadata, pages: list[ScannedPage]
+) -> dict[str, Any]:
+    meta.validate()
+    if not pages:
+        raise NoVisibleFilingText("SEC scanned document has no OCR text")
+    html = "".join(f"<pre>{escape(page.text)}</pre>" for page in pages)
+    blocks = list(BeautifulSoup(html, "html.parser").children)
+    payload = _document_graph(
+        raw, meta, blocks,
+        [
+            (offset, "DOCUMENT", f"PAGE-{page.number:03d}", f"Scanned page {page.number} (OCR)")
+            for offset, page in enumerate(pages)
+        ],
+        coverage_policy="OCR text from the archived scan is retained by source page.",
+    )
+    items = (node for node in payload["nodes"] if node["labels"] == ["Item"])
+    for node, page in zip(items, pages, strict=True):
+        node["properties"].update(
+            sourceImageUrl=page.image_url,
+            sourceImageSha256=page.image_sha256,
+            textOrigin="ocr",
+        )
+    return payload
+
+
 def _annual_part(code: str) -> str:
     number = int(re.match(r"\d+", code)[0])
     return "I" if number <= 4 else "II" if number <= 9 else "III" if number <= 14 else "IV"
@@ -943,7 +982,7 @@ def _document_graph(
             }
         )
     if not any(item["textCharacters"] for item in summaries):
-        raise ValueError("SEC primary document has no supported visible text")
+        raise NoVisibleFilingText("SEC primary document has no supported visible text")
     excluded_text = display_text(
         sanitize_html("".join(str(block) for block in blocks[: boundaries[0][0]]))
     )

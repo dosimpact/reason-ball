@@ -231,6 +231,8 @@ def evidence(evidence_id, store):
         "itemId": item_id,
         "text": node["text"],
         "displayHtml": (item or {}).get("displayHtml", ""),
+        **({key: item[key] for key in ("textOrigin", "sourceImageUrl", "sourceImageSha256")}
+           if item and item.get("textOrigin") == "ocr" else {}),
         "supportingChunks": chunks,
         "isActive": rows[0]["isActive"],
     }

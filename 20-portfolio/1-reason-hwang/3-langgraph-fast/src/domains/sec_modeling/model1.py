@@ -6,7 +6,11 @@ from domains.sec_modeling.chunking import item_search_chunks
 from domains.sec_modeling.embedding import document_batch_size
 from domains.sec_modeling.item_storage import compress_item_body
 from domains.sec_modeling.vector import save_document_vectors
-from domains.tenk.document_structure import FilingMetadata, parse_filing_document
+from domains.tenk.document_structure import (
+    FilingMetadata,
+    NoVisibleFilingText,
+    parse_filing_document,
+)
 from infrastructure.neo4j.writer import Neo4jWriter
 
 VECTOR_WRITE_BATCH_SIZE = 32
@@ -15,21 +19,25 @@ VECTOR_WRITE_BATCH_SIZE = 32
 def build_document(request, generation, store, progress, cancelled):
     meta = request.metadata
     issuer = meta.get("name", meta.get("companyName", request.cik))
-    payload = parse_filing_document(
-        request.sourceHtml.encode(),
-        FilingMetadata(
-            cik=request.cik,
-            name=issuer,
-            ticker=meta.get("ticker", ""),
-            accession_no=request.accessionNo,
-            filing_date=meta.get("filingDate"),
-            report_date=meta.get("reportDate"),
-            source_url=meta.get("sourceUrl", ""),
-            form_type=meta.get("formType", "10-K"),
-            accepted_at=meta.get("acceptedAt"),
-            file_number=meta.get("fileNumber"),
-        ),
+    raw = request.sourceHtml.encode()
+    filing_metadata = FilingMetadata(
+        cik=request.cik,
+        name=issuer,
+        ticker=meta.get("ticker", ""),
+        accession_no=request.accessionNo,
+        filing_date=meta.get("filingDate"),
+        report_date=meta.get("reportDate"),
+        source_url=meta.get("sourceUrl", ""),
+        form_type=meta.get("formType", "10-K"),
+        accepted_at=meta.get("acceptedAt"),
+        file_number=meta.get("fileNumber"),
     )
+    try:
+        payload = parse_filing_document(raw, filing_metadata)
+    except NoVisibleFilingText:
+        from domains.sec_modeling.scanned_filing import read_scanned_filing
+
+        payload = read_scanned_filing(raw, filing_metadata, progress, cancelled)
     mapping = {}
     items = []
     for node in payload["nodes"]:
