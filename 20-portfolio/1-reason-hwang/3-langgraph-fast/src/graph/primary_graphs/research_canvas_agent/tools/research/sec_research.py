@@ -114,6 +114,23 @@ def _processed_detail(payload: dict) -> dict:
             "title", "name", "type", "itemCode", "subject", "predicate", "object",
         ) if key in payload
     }
+    image_url = payload.get("sourceImageUrl")
+    image_hash = payload.get("sourceImageSha256")
+    filing = _FILING_ID.fullmatch(str(payload.get("filingId", "")))
+    if (
+        payload.get("textOrigin") == "ocr"
+        and filing
+        and isinstance(image_url, str)
+        and isinstance(image_hash, str)
+        and re.fullmatch(r"[a-f0-9]{64}", image_hash)
+    ):
+        cik, accession = filing.groups()
+        attachment = rf"/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/"
+        if re.fullmatch(
+            r"https://(?:www\.)?sec\.gov" + attachment + r"[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\.(?i:jpe?g|png)",
+            image_url,
+        ):
+            detail.update(textOrigin="ocr", sourceImageUrl=image_url, sourceImageSha256=image_hash)
     for key in ("text", "excerpt", "quote", "rawValue"):
         if isinstance(value := payload.get(key), str):
             detail[key] = value[:3500]

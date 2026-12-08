@@ -166,7 +166,7 @@ Content-Type: application/json
 | --- | --- |
 | `list_sec_filings` | 티커·CIK 또는 회사명으로 공시를 찾는다. 회사명 검색과 발행사 식별을 도구 안에서 수행한다. |
 | `get_sec_filing_content` | 확인된 공시의 저장 원문에서 인용문의 앞뒤 문맥을 읽는다. |
-| `graph_search_evidence_sec` | 선택한 공시의 게시 근거를 검색하고 같은 공시의 상세 근거를 함께 반환한다. |
+| `graph_search_evidence_sec` | 선택한 공시의 게시 근거를 검색하고 같은 공시의 상세 근거를 함께 반환한다. OCR 근거의 이미지 URL과 체크섬을 확인하고, 같은 SEC 접수번호의 원본 스캔 페이지를 인용할 수 있게 한다. |
 | `graph_query_xbrl_facts_sec` | 선택한 공시에서 XBRL 값·단위·기간을 조회한다. |
 
 그래프나 XBRL을 지정한 단일 목적 질문에서는 위 조회 4개와 `collect_missing_sec_filings`를 SEC 도구로 제공한다. 기업과 공시 양식이 확정된 첫 페이지 목록이 비었을 때 수집할 수 있으며, 수집 후 같은 조건으로 목록을 다시 읽는다. 그래프 검색만 비었을 때는 도구가 게시 상태를 확인한다. 일반 재무 요약·보고서 요청에서는 기존 `read_company_filings`와 `read_filing_report`도 사용할 수 있다.

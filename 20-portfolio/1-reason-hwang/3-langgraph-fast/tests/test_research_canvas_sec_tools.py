@@ -17,6 +17,23 @@ async def unexpected_read(query):
     pytest.fail(f"Unexpected non-SEC lookup: {query!r}")
 
 
+@pytest.mark.parametrize("path, valid", [
+    ("https://www.sec.gov/Archives/edgar/data/797564/000079756425000003/page-13.JPG", True),
+    ("https://www.sec.gov/Archives/edgar/data/797564/000079756425000004/page-13.jpg", False),
+    ("https://www.sec.gov.example.com/Archives/edgar/data/797564/000079756425000003/page-13.jpg", False),
+    ("https://www.sec.gov/Archives/edgar/data/797564/000079756425000003/../page-13.jpg", False),
+])
+def test_canvas_ocr_detail_preserves_only_the_scoped_sec_scan_page(path, valid):
+    detail = sec_research._processed_detail({
+        "filingId": "filing:0000797564:0000797564-25-000003", "itemCode": "PAGE-013",
+        "text": "Opinion on the financial statements", "textOrigin": "ocr",
+        "sourceImageUrl": path, "sourceImageSha256": "a" * 64,
+    })
+    assert detail["itemCode"] == "PAGE-013"
+    assert (detail.get("sourceImageUrl") == path) is valid
+    assert (detail.get("textOrigin") == "ocr") is valid
+
+
 @pytest.mark.asyncio
 async def test_sec_tools_preserve_two_issuer_provenance_without_recording_invalid_facts(
     monkeypatch,

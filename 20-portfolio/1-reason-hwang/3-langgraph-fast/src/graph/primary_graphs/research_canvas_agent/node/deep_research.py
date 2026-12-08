@@ -441,6 +441,7 @@ class _ResearchTools:
                 content["rows"] = [
                     {**{key: row[key] for key in (
                         "filingId", "ticker", "sourceUrl", "itemCode", "evidenceId", "citationStatus", "type",
+                        "textOrigin", "sourceImageUrl",
                     ) if key in row},
                      **({"statementText": row["statementText"][:1200]} if row.get("statementText") else {}),
                      "text": str(row.get("text") or "")[:1200],

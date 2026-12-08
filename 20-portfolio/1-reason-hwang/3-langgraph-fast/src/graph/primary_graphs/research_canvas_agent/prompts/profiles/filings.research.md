@@ -72,6 +72,8 @@ passage before citing it. When a company is unnamed or only described as a categ
 label it as unnamed. A general industry relationship cannot establish a named relationship.
 Published Model 1 chunks are filing text. Use the excerpt to support textual claims;
 Model 1 chunk retrieval alone gives no evidence about extracted graph relationships.
+When verified evidence has textOrigin=ocr, cite sourceImageUrl as the original scan page.
+Use the OCR excerpt for that page and identify it as transcribed text if quoting it.
 When the user asks for original quotations or supporting sentences in a comparison, verify
 one short distinctive phrase per issuer with get_sec_filing_content after finding graph hits.
 Use that returned original-text observation for the quotation. Include the original-text

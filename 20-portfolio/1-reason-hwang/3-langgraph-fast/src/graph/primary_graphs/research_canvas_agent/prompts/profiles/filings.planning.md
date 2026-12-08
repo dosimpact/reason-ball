@@ -36,6 +36,7 @@ period, unit and sourceUrl as value_fields when present. For narrative evidence,
 the selected get_sec_filing_content observation for each issuer when quoting its filing.
 Include these original-text observation IDs in the table alongside relevant graph observations.
 Use verified supportingText when no separate original-text observation is available. Preserve reportDate and sourceUrl.
+Use sourceImageUrl for a verified OCR excerpt when linking the original scan page.
 Fact values remain exact strings and missing values remain blank. Do not replace the graph
 evidence with a fresh sec panel or an entity-switching view.
 
