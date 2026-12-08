@@ -368,6 +368,15 @@ importers:
 
   infra/2-codex-oauth-proxy: {}
 
+  infra/4-agy-oauth-proxy:
+    devDependencies:
+      '@types/node':
+        specifier: ^20.17.10
+        version: 20.19.43
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
 packages:
 
   '@adobe/css-tools@4.5.0':

@@ -6,7 +6,7 @@
 
 ## Package scope
 
-The root package and seven child packages are registered by `pnpm-workspace.yaml`:
+The root package and eight child packages are registered by `pnpm-workspace.yaml`:
 
 | Path | Package | Runtime |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ The root package and seven child packages are registered by `pnpm-workspace.yaml
 | `3-langgraph-fast` | `@reason-hwang/langgraph-fast-api` | FastAPI/LangGraph/Python |
 | `infra/1-infra-graph-rag` | `@10k/infra` | Docker Compose |
 | `infra/2-codex-oauth-proxy` | `@reason-hwang/codex-oauth-proxy` | Python/Docker Compose |
+| `infra/4-agy-oauth-proxy` | `@reason-hwang/agy-oauth-proxy` | Node.js/Antigravity CLI |
 
 Generated directories, local agent configuration, virtual environments, build output, and caches are excluded from workspace discovery. The parent repository workspace explicitly excludes this independent workspace.
 
@@ -81,6 +82,7 @@ Python packages use `uv`. Run `uv sync` in `3-langgraph-fast` or `infra/2-codex-
 | FastAPI/LangGraph | `http://127.0.0.1:2981` |
 | LangGraph development runtime | `http://127.0.0.1:2982` |
 | OAuth proxy | `http://127.0.0.1:2890` (Compose 기본, 컨테이너 내부18741) |
+| Antigravity CLI task service | `http://127.0.0.1:2891` ([task API](infra/4-agy-oauth-proxy/INDEX.md)) |
 | Ollama | `http://127.0.0.1:11434` ([네이티브 및 독립 Compose](infra/3-ollama/INDEX.md)) |
 | Neo4j Browser/Bolt | `http://localhost:7474`, `localhost:7687` |
 | PostgreSQL | `localhost:55432` by default |

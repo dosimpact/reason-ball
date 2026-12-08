@@ -32,7 +32,9 @@ tech-shared/
     │   └── 1-infra-l1-setup.md
     ├── 2-codex-oauth-proxy/
     │   └── 1-infra-l2-codex-proxy.md
-    └── 3-ollama/
+    ├── 3-ollama/
+    │   └── INDEX.md
+    └── 4-agy-oauth-proxy/
         └── INDEX.md
 ```
 
@@ -60,6 +62,7 @@ tech-shared/
 | `infra/1-infra-graph-rag` | [Infra setup](infra/1-infra-graph-rag/1-infra-l1-setup.md) | Graph RAG 데이터베이스와 관측 환경 |
 | `infra/2-codex-oauth-proxy` | [OAuth proxy](infra/2-codex-oauth-proxy/1-infra-l2-codex-proxy.md) | OAuth 인증 프록시 구조와 사용법 |
 | `infra/3-ollama` | [Ollama 운영 설계](infra/3-ollama/INDEX.md) | 네이티브 MLX와 Docker 임베딩 서비스 |
+| `infra/4-agy-oauth-proxy` | [Antigravity CLI 작업 위임](infra/4-agy-oauth-proxy/INDEX.md) | 개인 계정 로그인과 로컬 작업 API |
 
 ## 현재 문서와 과거 이력
 

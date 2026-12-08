@@ -1,0 +1,27 @@
+meta {
+  name: Run an independent agent task
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/tasks
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "task": "Review the following checklist. If it contains both build and test, answer only pong. Checklist: build, test."
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("returns the delegated task result", function() {
+    expect(res.getBody().result).to.equal("pong");
+  });
+}

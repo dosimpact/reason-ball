@@ -1,0 +1,16 @@
+{
+  "name": "@reason-hwang/agy-oauth-proxy",
+  "private": true,
+  "scripts": {
+    "oauth": "agy",
+    "start": "node server.mts",
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --module nodenext --target es2022 server.mts",
+    "lint": "node --check server.mts",
+    "test:api": "python3 api-test/run.py"
+  },
+  "engines": { "node": ">=24" },
+  "devDependencies": {
+    "@types/node": "^20.17.10",
+    "typescript": "^5.7.2"
+  }
+}
