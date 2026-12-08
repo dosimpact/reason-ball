@@ -12,10 +12,13 @@ from domains.sec_modeling.embedding import (
 )
 from domains.sec_modeling.item_storage import item_record
 
+EXACT_SOURCE_CHUNK_LIMIT = 512
+
 
 def search(request, store):
     generations = []
     include_statements = False
+    source_chunk_count = 0
     for filing in request.filingIds:
         first = store.active(filing, 1)
         second = store.active(filing, 2)
@@ -24,6 +27,7 @@ def search(request, store):
             include_statements = True
         elif first and first.get("searchableChunks", 0) > 0:
             generations.append(first["id"])
+            source_chunk_count += first["searchableChunks"]
     if not generations:
         return {"items": [], "total": 0}
     try:
@@ -34,7 +38,9 @@ def search(request, store):
     else:
         mode = "vector"
         rows = scoped_candidates(
-            request, store, generations, vector, include_statements=include_statements
+            request, store, generations, vector,
+            include_statements=include_statements,
+            exact_first=not include_statements and source_chunk_count <= EXACT_SOURCE_CHUNK_LIMIT,
         )
         if not rows:
             mode = "keyword"
@@ -277,13 +283,16 @@ def supporting_chunks(node, metadata, store):
     return result
 
 
-def scoped_candidates(request, store, generations, vector, *, include_statements=True):
+def scoped_candidates(
+    request, store, generations, vector, *, include_statements=True, exact_first=False
+):
     """Expand native ANN candidates; exact scoped fallback avoids starvation.
 
     Neo4j 5.26 applies the scope after ANN retrieval. Small corpora and narrow
     scopes therefore need an exact fallback rather than silently dropping hits.
     """
-    for multiplier in (4, 16, 64):
+    multipliers = () if exact_first else (4, 16, 64)
+    for multiplier in multipliers:
         try:
             rows = store.query(
                 "CALL db.index.vector.queryNodes($index,$candidates,$vector) YIELD node,score WITH node AS n,score WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.gemmaInputVersion=$version RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node,score ORDER BY score DESC",

@@ -282,10 +282,11 @@ Item HTML/text, lexical 근거, 정형 사실과 검색 시험을 제공한다. 
 | POST /api/sec-analysis/facts/query | 공시·Concept·기간·차원·단위·analysisCategory로 선별 사실 조회 |
 | GET /api/sec-analysis/evidence/{evidenceId} | 검색 근거와 해당 Item 조회 |
 
-검색은 회사·공시 필터를 강제하고 [공시별 활성 검색 범위](#sec-modeling-101-rag-모델링-1-본문-검색)만 조회한다. Chunk·Statement 검색 순위를 결합하고
-근거를 중복 제거한다. 필터 후 ANN 후보가 부족하면 최초 3개 보고서 범위에서 exact cosine을
-보완한다. topK 기본 10, 최대 50. 검색 API는 답변 문장을 생성하지 않으며 LangGraph Agent가
-반환된 근거·사실을 사용해 설명한다.
+검색은 회사·공시 필터를 강제하고 [공시별 활성 검색 범위](#sec-modeling-101-rag-모델링-1-본문-검색)만 조회한다. 모델링 1 청크만 검색하고 합계가 512개 이하면 공시 범위에서 정확한 코사인 순위를 바로 계산한다. 그 외 범위는 ANN 후보를 조회하고 현재 공시의 후보 수가 부족하면 정확한 코사인 검색으로 보완한다. Chunk·Statement 검색 순위를 결합하고 근거를 중복 제거한다. topK 기본 10, 최대 50. 검색 API가 반환한 근거와 사실을 LangGraph Agent가 설명에 사용한다.
+
+10-K·10-Q·8-K의 운영 모델링 1 게시본에서 각 질의의 임베딩을 그대로 사용해 Neo4j 후보 조회를 두 경로로 비교했다. 기존 경로는 질의당 4개 쿼리와 약 96~409ms, 범위 내 정확 검색은 1개 쿼리와 약 6~46ms였다. 세 표본의 상위 10개 후보와 순서가 같았다. 별도의 AAPL 질의에서는 같은 열 개 후보의 중간 순서가 바뀌었고, 기대 근거는 두 경로 모두 첫 결과였다. 이 측정 범위는 Neo4j 후보 조회이며 임베딩과 HTTP 대기 시간은 별도로 집계한다.
+
+회귀에서는 512개 경계와 기존 모델링 2 검색 범위를 확인했다. 운영 Neo4j에 연결한 검증 서버에서 Bruno의 AAPL 검색·근거 조회 테스트 3개, Playwright 관리 화면의 검색과 활성 원문 미리보기, 한·영 기준 문항 30개를 모두 통과했다. 기준 문항의 근거 상세 300건이 모두 해석됐고 다른 공시의 근거가 반환된 경우는 0건이었다.
 
 정형 사실의 `conceptQName`과 차원 QName은 접두사 문자열 대신 `{namespaceUri}localName`을
 사용한다. `unit` 필터에는 반환된 unit 객체(numerator/denominator measure 배열)를 JSON

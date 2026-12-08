@@ -47,6 +47,24 @@ def test_native_index_avoids_exact_scan_when_both_rankings_have_candidates():
     assert len(result) == 2
 
 
+def test_small_source_scope_uses_only_the_exact_cosine_query():
+    from domains.sec_modeling.contracts import SearchRequest
+    from domains.sec_modeling.search import scoped_candidates
+
+    class Store:
+        def query(self, query, **params):
+            assert "db.index.vector.queryNodes" not in query
+            assert "vector.similarity.cosine" in query
+            assert params["filings"] == ["f"] and params["gens"] == ["g"]
+            return [{"score": 1.0}]
+
+    result = scoped_candidates(
+        SearchRequest(query="risk", filingIds=["f"]), Store(), ["g"], [1.0],
+        include_statements=False, exact_first=True,
+    )
+    assert result == [{"score": 1.0}]
+
+
 def test_candidate_queries_project_payload_without_embedding():
     from domains.sec_modeling.contracts import SearchRequest
     from domains.sec_modeling.search import scoped_candidates

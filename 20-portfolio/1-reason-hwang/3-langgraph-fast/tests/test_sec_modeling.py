@@ -94,26 +94,28 @@ def test_stale_generations_do_not_search():
 
 
 @pytest.mark.parametrize(
-    ("model2", "generation", "expected_statements"),
+    ("model2", "chunks", "generation", "expected_statements", "expected_exact"),
     [
-        (None, "model1", False),
-        ({"id": "model2", "inputGenerationId": "old"}, "model1", False),
-        ({"id": "model2", "inputGenerationId": "model1"}, "model2", True),
+        (None, 512, "model1", False, True),
+        (None, 513, "model1", False, False),
+        ({"id": "model2", "inputGenerationId": "old"}, 2, "model1", False, True),
+        ({"id": "model2", "inputGenerationId": "model1"}, 2, "model2", True, False),
     ],
 )
 def test_search_uses_current_model1_chunks_until_model2_is_current(
-    monkeypatch, model2, generation, expected_statements
+    monkeypatch, model2, chunks, generation, expected_statements, expected_exact
 ):
     monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda _: [[1.0]])
 
     class Store:
         def active(self, filing, stage):
             assert filing == "requested"
-            return {"id": "model1", "searchableChunks": 2} if stage == 1 else model2
+            return {"id": "model1", "searchableChunks": chunks} if stage == 1 else model2
 
-    def candidates(request, store, generations, vector, *, include_statements):
+    def candidates(request, store, generations, vector, *, include_statements, exact_first):
         assert generations == [generation]
         assert include_statements is expected_statements
+        assert exact_first is expected_exact
         return [
             {
                 "score": 1.0,
@@ -164,9 +166,10 @@ def test_search_selects_one_generation_per_filing_in_mixed_scope(monkeypatch):
             }
             return publications.get((filing, stage))
 
-    def candidates(request, store, generations, vector, *, include_statements):
+    def candidates(request, store, generations, vector, *, include_statements, exact_first):
         assert generations == ["first-1", "second-2"]
         assert include_statements
+        assert not exact_first
         return []
 
     monkeypatch.setattr("domains.sec_modeling.search.scoped_candidates", candidates)
