@@ -133,6 +133,8 @@ def test_filing_period_accepts_a_line_break_before_the_inline_date_comma():
         (b"Jan. 7, 2026", "2026-01-07"),
         (b"September14,2026", "2026-09-14"),
         (b"Sept.14,2026", "2026-09-14"),
+        (b"May, 28, 2026", "2026-05-28"),
+        (b"Sept.,14,2026", "2026-09-14"),
     ],
 )
 def test_filing_period_accepts_english_date_variations_without_relaxing_identity(

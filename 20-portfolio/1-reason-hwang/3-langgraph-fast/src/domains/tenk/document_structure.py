@@ -20,7 +20,7 @@ from bs4.element import Comment, NavigableString, Tag
 
 PARSER_VERSION = "sec-model1/2.10"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
-_ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
+_ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_DATE = re.compile(
     r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?\bDate of report\s*"
     r"\(\s*Date of earliest event reported\s*\)\s*:?\s*"
@@ -554,7 +554,7 @@ def matches_8k_report_dates(
 
 def normalize_filing_date(text: str) -> str:
     value = " ".join(text.split())
-    value = re.sub(r"^([A-Za-z]+\.?)(?=\d)", r"\1 ", value)
+    value = re.sub(r"^([A-Za-z]+\.?)(?:\s*,\s*)?(?=\d)", r"\1 ", value)
     # SEC cover pages may use punctuated English month abbreviations.
     value = re.sub(r"\bSept(?=\.? )", "Sep", value, flags=re.IGNORECASE)
     value = re.sub(
