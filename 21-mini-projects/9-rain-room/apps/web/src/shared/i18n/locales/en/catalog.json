@@ -328,7 +328,8 @@
     "deep-work": "Focus & Discovery",
     "bright-energy": "Energy & Café",
     "cozy-rest": "Cozy Rest",
-    "inspired-exploration": "Inspiration & Adventure"
+    "inspired-exploration": "Inspiration & Adventure",
+    "album-2": "Album 2"
   },
   "musicTags": {
     "집중": "Focus",
@@ -374,7 +375,15 @@
     "몰입": "Immersion",
     "신명": "Exuberance",
     "소다": "Soda",
-    "고요": "Stillness"
+    "고요": "Stillness",
+    "2집": "Album 2",
+    "포커스": "Focus",
+    "여정": "Journey",
+    "차분": "Calm",
+    "평온": "Serenity",
+    "신비": "Mystery",
+    "새벽": "Dawn",
+    "차가움": "Chill"
   },
   "picker": {
     "categoryLabel": "Space categories",

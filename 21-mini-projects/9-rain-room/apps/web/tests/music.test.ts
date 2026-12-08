@@ -37,20 +37,40 @@ const suppliedTags: Record<string, string[]> = {
   'The_Quiet_Hearth.mp3': ['집중', '탐구', '의문'],
   'Wrapped_in_Felt.mp3': ['집중', '솜', '전진'],
 }
+const albumTwoTags: Record<string, string[]> = {
+  'Focus_Journeys_105.mp3': ['차분', '평온', '신비'],
+  'Focus_Journeys_120.mp3': ['새벽', '차가움', '집중'],
+}
 test('expanded catalog registers all twenty-three supplied tracks and preserves every user tag verbatim', () => {
   assert.deepEqual(validateMusicCatalog(MUSIC_TRACKS), [])
-  assert.equal(MUSIC_TRACKS.length, 23)
-  assert.deepEqual(MUSIC_TRACKS.map((t) => t.file).sort(), Object.keys(suppliedTags).sort())
-  for (const track of MUSIC_TRACKS) {
+  const original = MUSIC_TRACKS.filter((t) => t.categoryId !== 'album-2')
+  assert.equal(original.length, 23)
+  assert.deepEqual(original.map((t) => t.file).sort(), Object.keys(suppliedTags).sort())
+  for (const track of original) {
     assert.deepEqual(track.tags, suppliedTags[track.file])
     assert.equal(track.tagStatus, 'user-provided')
     assert.equal(track.title, track.file.slice(0, -4).replaceAll('_', ' '))
   }
-  assert.equal(MUSIC_CATEGORIES.length, 4)
+  assert.equal(MUSIC_CATEGORIES.length, 5)
   assert.deepEqual(
     MUSIC_CATEGORIES.map((c) => MUSIC_TRACKS.filter((t) => t.categoryId === c.id).length),
-    [10, 4, 5, 4],
+    [10, 4, 5, 4, 128],
   )
+})
+test('album 2 group registers 128 numbered Focus Journeys tracks after the original catalog', () => {
+  const album = MUSIC_TRACKS.filter((t) => t.categoryId === 'album-2')
+  assert.equal(MUSIC_CATEGORIES.at(-1)?.name, '2집 앨범')
+  assert.equal(album.length, 128)
+  assert.deepEqual(MUSIC_TRACKS.slice(23), album)
+  album.forEach((track, index) => {
+    const number = String(index + 1).padStart(3, '0')
+    assert.equal(track.id, `focus-journeys-${number}`)
+    assert.equal(track.file, `Focus_Journeys_${number}.mp3`)
+    assert.equal(track.title, `Focus Journeys ${number}`)
+    const supplied = albumTwoTags[track.file]
+    assert.deepEqual(track.tags, supplied ?? ['2집', '포커스', '여정'])
+    assert.equal(track.tagStatus, supplied ? 'user-provided' : 'provisional-context')
+  })
 })
 test('catalog validation rejects duplicate IDs, unsafe files, bad categories and tags', () => {
   assert.ok(validateMusicCatalog(null).length)
@@ -89,8 +109,9 @@ test('search covers new titles, categories and exact user tags with multiple tag
   )
   assert.equal(filterMusic(MUSIC_TRACKS, { categoryId: 'cozy-rest', tags: ['활기'] }).length, 0)
   assert.equal(filterMusic(MUSIC_TRACKS, { query: 'no-result' }).length, 0)
-  assert.equal(filterMusic(MUSIC_TRACKS, { tags: ['집중'] }).length, 16)
-  assert.equal(filterMusic(MUSIC_TRACKS, {}).length, 23)
+  assert.equal(filterMusic(MUSIC_TRACKS, { tags: ['집중'] }).length, 17)
+  assert.equal(filterMusic(MUSIC_TRACKS, { query: '2집 앨범' }).length, 128)
+  assert.equal(filterMusic(MUSIC_TRACKS, {}).length, 151)
 })
 test('200-track catalog filters before pagination and supports forty-item increments', () => {
   const tracks: MusicTrack[] = Array.from({ length: 200 }, (_, i) => ({

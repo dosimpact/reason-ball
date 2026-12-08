@@ -8,7 +8,6 @@ pnpm workspace + Turborepo 모노레포다. Node.js24 이상, pnpm12.4.1을 사�
 | --- | --- |
 | `apps/web` | React·TypeScript·Vite, PixiJS, Tailwind CSS, shadcn/ui·Radix |
 | `apps/mobile` | Expo Development Build + React Native WebView, iOS·Android 셸 |
-| `sample` | 사용자 음악 원본. 앱 실행·빌드에서 참조하지 않는 읽기 전용 반입 소스 |
 | `aidlc/spaces/default/knowledge/documents` | 현재 제품·디자인·공간·기술 스펙 |
 
 웹은 FSD `app → pages → shared` 방향과 공개 API를 지킨다. 집중 기능의 UI·모델·런타임은 `apps/web/src/pages/focus/{ui,model,lib}`에 둔다. 실제 재사용 필요 없이 빈 계층을 만들지 않는다. Steiger는 구조 검사, Biome은 포맷팅에 사용한다.
@@ -24,13 +23,11 @@ pnpm workspace + Turborepo 모노레포다. Node.js24 이상, pnpm12.4.1을 사�
 
 ## 음원 반입
 
-서비스 음악은 `apps/web/src/shared/audio/assets/music/`의 독립 복제본, 카탈로그는 `apps/web/src/pages/focus/model/music.ts`다. 곡은 고정 ID·카테고리·서로 다른 태그3개 이상을 가진다. 제목·맥락으로 추정한 분류와 사용자 제공 태그를 구분한다.
+음악의 단일 원천(SSOT)은 `apps/web/src/shared/audio/assets/music/`의 MP3이고, 카탈로그는 `apps/web/src/pages/focus/model/music.ts`다. 곡은 고정 ID·카테고리·서로 다른 태그3개 이상을 가진다. 제목·맥락으로 추정한 분류와 사용자 제공 태그를 구분한다.
 
-원본 반입은 아래 명령을 명시적으로 실행하고 카탈로그·분류를 함께 갱신한다. `sample/`은 수정하지 않는다. 이 명령은 서비스 복제본 전체를 교체하므로 파일 목록을 확인하고 실행한다.
+카테고리는 분위기 4종(`deep-work`·`bright-energy`·`cozy-rest`·`inspired-exploration`)과 앨범 그룹 `album-2`(표시명 `2집 앨범`)로 구성한다. 2집 파일은 `Focus_Journeys_001.mp3`~`128.mp3`이며 ID `focus-journeys-NNN`, 제목 `Focus Journeys NNN`을 쓴다. 사용자 태그가 없는 곡은 임시 태그 `2집,포커스,여정`과 `provisional-context` 상태를 가진다(105·120번은 사용자 제공 태그).
 
-```sh
-pnpm --filter @rain-room/web exec node scripts/copy-music-assets.mjs --replace-all
-```
+곡을 추가·삭제할 때는 `assets/music/`에 MP3(`[A-Za-z0-9_-]+.mp3`)를 직접 넣거나 빼고 카탈로그를 같은 작업에서 갱신한다. 별도 원본 폴더나 반입 스크립트는 두지 않는다. `validate:music`(빌드 선행)이 카탈로그와 파일의 1:1 일치를 검사한다.
 
 ## 실행·검사
 

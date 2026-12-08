@@ -27,7 +27,6 @@ pnpm dev:mobile:tunnel
 | --- | --- |
 | `apps/web` | React/Vite 웹앱, FSD 구조, 음악·공간 에셋과 웹 테스트 |
 | `apps/mobile` | Expo/React Native WebView, iOS·Android 설정과 EAS 프로필 |
-| `sample` | 읽기 전용 음악 원본. 앱 실행·빌드에서는 사용하지 않음 |
 | `aidlc` | 현재 제품·디자인·공간·기술 스펙과 개발 규칙 |
 
 ```sh
@@ -38,13 +37,7 @@ pnpm lint
 pnpm test:e2e    # Playwright; 브라우저 한 개, 완료/실패 시 정리
 ```
 
-음악은 `apps/web/src/shared/audio/assets/music`의 독립 복제본을 사용합니다. 원본 반입은 명시적으로만 실행합니다.
-
-```sh
-pnpm --filter @rain-room/web exec node scripts/copy-music-assets.mjs --replace-all
-```
-
-반입 후 `apps/web/src/pages/focus/model/music.ts`의 카탈로그도 갱신해야 합니다.
+음악의 단일 원천(SSOT)은 `apps/web/src/shared/audio/assets/music`입니다. 곡을 추가·삭제할 때는 이 폴더의 MP3와 `apps/web/src/pages/focus/model/music.ts` 카탈로그를 함께 갱신하고 `pnpm --filter @rain-room/web validate:music`으로 1:1 일치를 확인합니다.
 
 [최신 스펙 문서](aidlc/spaces/default/knowledge/documents/README.md) · [비즈니스 북](aidlc/spaces/default/knowledge/documents/business-book.md) · [기술 구조와 개발](aidlc/spaces/default/knowledge/documents/frontend-architecture.md)
 
