@@ -283,6 +283,45 @@ def test_current_report_uses_eastern_acceptance_day_when_edgar_dates_it_later():
         parse_filing_document(raw.replace(b"reported): December 10", b"reported): December 9"), meta)
 
 
+@pytest.mark.parametrize("form", ["8-K", "8-K/A", "10-Q"])
+def test_current_report_can_span_event_and_period_end_in_the_date_tag_context(form):
+    context = (
+        b'<xbrli:context id="report"><xbrli:entity>'
+        b'<xbrli:identifier scheme="http://www.sec.gov/CIK">0001834584</xbrli:identifier>'
+        b'</xbrli:entity><xbrli:period><xbrli:startDate>2025-12-30</xbrli:startDate>'
+        b'<xbrli:endDate>2025-12-31</xbrli:endDate></xbrli:period></xbrli:context>'
+    )
+    raw = document(
+        f"<h1>FORM {form}</h1>"
+        "<p>Date of Report (Date of earliest event reported): December 30, 2025</p>"
+        "<h2>Item 1.01 Entry into a Material Definitive Agreement</h2><p>Agreement.</p>", form,
+    ).replace(
+        b'name="dei:DocumentPeriodEndDate">December 31, 2025',
+        b'name="dei:DocumentPeriodEndDate" contextRef="report">December 30, 2025',
+    ).replace(b"</ix:hidden></ix:header>", b"</ix:hidden><ix:resources>" + context + b"</ix:resources></ix:header>")
+    meta = replace(
+        META, form_type=form, filing_date="2026-01-05", report_date="2025-12-31",
+        accepted_at="2026-01-05T12:31:00Z",
+        source_url="https://www.sec.gov/Archives/edgar/data/1834584/000183458426000024/report.htm",
+    )
+    mismatch = "Metadata does not match source dei:documentperiodenddate"
+    if form == "10-Q":
+        with pytest.raises(ValueError, match=mismatch):
+            parse_filing_document(raw, meta)
+        return
+    assert parse_filing_document(raw, meta)["nodes"][1]["properties"]["reportDate"] == "2025-12-31"
+    for altered, metadata in (
+        (raw, replace(meta, accepted_at=None)),
+        (raw, replace(meta, accepted_at="2026-01-05T01:31:00Z")),
+        (raw.replace(b"reported): December 30", b"reported): December 29"), meta),
+        (raw.replace(b"2025-12-30</xbrli:startDate>", b"2025-12-29</xbrli:startDate>"), meta),
+        (raw.replace(b"2025-12-31</xbrli:endDate>", b"2025-12-30</xbrli:endDate>"), meta),
+        (raw.replace(b"0001834584</xbrli:identifier>", b"0001834585</xbrli:identifier>"), meta),
+    ):
+        with pytest.raises(ValueError, match=mismatch):
+            parse_filing_document(altered, metadata)
+
+
 @pytest.mark.parametrize(
     ("continuations", "error"),
     [

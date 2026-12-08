@@ -466,7 +466,7 @@ def is_sec_filing_document_url(cik: str, accession_no: str, source_url: str | No
 
 
 def _document_period_context_matches(
-    source_html: str, cik: str, event_date: str, report_date: str
+    source_html: str, cik: str, event_date: str, start_date: str, report_date: str
 ) -> bool:
     soup = BeautifulSoup(source_html, "html.parser")
     dates = soup.find_all(
@@ -492,7 +492,7 @@ def _document_period_context_matches(
     return (
         identifiers[0].get_text(strip=True).zfill(10) == cik
         and [tag.name for tag in period] == ["xbrli:startdate", "xbrli:enddate"]
-        and all(tag.get_text(strip=True) == report_date for tag in period)
+        and [tag.get_text(strip=True) for tag in period] == [start_date, report_date]
     )
 
 
@@ -545,20 +545,20 @@ def matches_8k_report_dates(
     if period == filed:
         return event < filed
     late_acceptance = event < period < filed and _accepted_after_edgar_cutoff(accepted_at, report_date)
-    delayed_filing = (
-        period < event < filed
-        and (accepted := _edgar_acceptance_eastern(accepted_at)) is not None
-        and accepted.date() == filed.date()
-    )
-    if not source_html or not (late_acceptance or delayed_filing or event == filed and period < event):
+    accepted = _edgar_acceptance_eastern(accepted_at)
+    accepted_on_filing_day = accepted is not None and accepted.date() == filed.date()
+    delayed_filing = period < event < filed and accepted_on_filing_day
+    spanning_period = event < period < filed and accepted_on_filing_day
+    if not source_html or not (late_acceptance or delayed_filing or spanning_period or event == filed and period < event):
         return False
 
     visible = " ".join(display_text(sanitize_html(source_html)).split())
     if current_report_cover_date(visible) != event_date:
         return False
-    if late_acceptance or _document_period_context_matches(source_html, cik, event_date, report_date):
+    start_date = event_date if spanning_period else report_date
+    if late_acceptance or _document_period_context_matches(source_html, cik, event_date, start_date, report_date):
         return True
-    if delayed_filing:
+    if delayed_filing or spanning_period:
         return False
     headers = list(_CURRENT_REPORT_ITEM.finditer(visible))
     for start, following in zip(headers, [*headers[1:], None], strict=True):
