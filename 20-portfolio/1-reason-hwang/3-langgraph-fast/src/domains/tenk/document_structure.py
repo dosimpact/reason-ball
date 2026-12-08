@@ -21,10 +21,14 @@ from bs4.element import Comment, NavigableString, Tag
 PARSER_VERSION = "sec-model1/2.10"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
-_CURRENT_REPORT_COVER_DATE = re.compile(
-    r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?\bDate of report\s*"
-    r"\(\s*Date of earliest event reported\s*\)\s*:?\s*"
-    rf"({_ENGLISH_REPORT_DATE})\b",
+_CURRENT_REPORT_COVER_START = r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?"
+_CURRENT_REPORT_DATE_LABEL = r"\bDate of report\s*\(\s*Date of earliest event reported\s*\)"
+_CURRENT_REPORT_DATE_AFTER_LABEL = re.compile(
+    rf"{_CURRENT_REPORT_COVER_START}{_CURRENT_REPORT_DATE_LABEL}\s*:?\s*({_ENGLISH_REPORT_DATE})\b",
+    re.IGNORECASE,
+)
+_CURRENT_REPORT_DATE_BEFORE_LABEL = re.compile(
+    rf"{_CURRENT_REPORT_COVER_START}\b({_ENGLISH_REPORT_DATE})\b\s+{_CURRENT_REPORT_DATE_LABEL}",
     re.IGNORECASE,
 )
 _CURRENT_REPORT_ITEM = re.compile(r"\bItem\s+(\d{1,2})\s*\.\s*(\d{2})\b", re.IGNORECASE)
@@ -444,7 +448,9 @@ def _cover_identifies_untagged_co_filer(
 
 
 def current_report_cover_date(text: str) -> str | None:
-    dates = _CURRENT_REPORT_COVER_DATE.findall(" ".join(text.split()))
+    cover = " ".join(text.split())
+    dates = _CURRENT_REPORT_DATE_AFTER_LABEL.findall(cover)
+    dates.extend(_CURRENT_REPORT_DATE_BEFORE_LABEL.findall(cover))
     return normalize_filing_date(dates[0]) if len(dates) == 1 else None
 
 

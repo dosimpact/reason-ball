@@ -6,7 +6,15 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
-## 마지막 운영 스냅샷
+## 03:49 KST 운영 재개
+
+고정 계획과 메인 저널을 유지하고 모델링 1 전용 FastAPI 네 대에 표지 날짜 인식 보완을 적용했다. 메인 저널 잠금의 소유자는 당시 PID `51187`이며 현재 PID와 명령은 잠금 파일과 `ps`로 대조한다. 운영 로그는 `source-remaining-cover-date.log`, 읽기 전용 감시 로그는 `monitor-model1-cover-date.log`다. 이 감시기는 15분마다 감사하고, 러너가 종료된 뒤 159,503건의 활성 게시가 확인되면 최종 전수 검증과 여섯 양식 운영 검색을 실행한다.
+
+PostgreSQL 파일 접근 오류가 난 10-Q `0001558370-25-010092`는 별도 `--source-only` 재시도로 검색 청크 341개를 게시했다. 표지 사건일 오류가 난 Greenlight Capital Re 8-K `0001385613-25-000081`는 워커 적용 후 같은 방식으로 Item 4개와 검색 청크 19개를 게시했다. 두 공시 모두 활성 세대의 원문 해시가 고정 계획과 일치한다. 03:49 KST 감사에서는 전체 활성 게시 57,231건, 미복구 오류 0건이었다. [표지 날짜 검증 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
+표지 날짜 보완은 `pnpm -C 3-langgraph-fast test:sec-modeling` 132건과 `tests/test_sec_model3_filing_forms.py` 43건으로 회귀 검증했다. 운영 공시의 검색·근거 조회 Bruno 테스트 3건과 격리 `45-sec-model1-rag` 17건이 통과했다. Playwright MCP에서 접수번호 검색, 실패·성공 이력, 게시 Item 4개와 활성 원문 발췌를 확인했다. 전용 브라우저, 격리 FastAPI와 Neo4j를 종료했다.
+
+## 최초 인수 시 운영 스냅샷
 
 2026-12-09 01:02:21 KST에 Neo4j에서 **49,974건 게시(31.3%)**, **109,529건 잔여**, **미복구 오류 0건**을 확인했다. 최근 1년 S&P 500 원문 **6,853건은 모두 모델링 1 게시 완료**이고, 남은 공시는 그 밖의 코호트에 있다. 에이전트 목표 상태는 일시정지이며, 아래 운영 러너는 조회 시점에 실행 중이었다.
 
@@ -50,7 +58,7 @@ if [ -s "$lock" ]; then
   owner=$(cat "$lock")
   ps -p "$owner" -o pid=,stat=,etime=,command=
 fi
-tail -n 3 "$work/source-remaining-period-span-2104.log"
+tail -n 3 "$work/source-remaining-cover-date.log"
 for port in 33065 33073 33079 33083; do
   curl -fsS --max-time 4 "http://127.0.0.1:$port/health"
 done
