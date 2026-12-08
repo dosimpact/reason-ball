@@ -661,7 +661,7 @@ def normalize_filing_date(text: str) -> str:
     value = re.sub(r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", value, flags=re.IGNORECASE)
     value = re.sub(r"\s*,\s*", ", ", value)
     for pattern in (
-        "%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y",
+        "%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%B %d. %Y", "%b %d. %Y", "%B %d %Y", "%b %d %Y",
         "%d %B %Y", "%d %b %Y", "%m/%d/%Y", "%m/%d/%y",
     ):
         try:

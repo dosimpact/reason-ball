@@ -9,6 +9,7 @@ from domains.tenk.document_structure import (
     SUPPORTED_FILING_FORMS,
     FilingMetadata,
     display_text,
+    normalize_filing_date,
     parse_document,
     parse_filing_document,
     sanitize_html,
@@ -137,6 +138,8 @@ def test_filing_period_accepts_a_line_break_before_the_inline_date_comma():
         (b"Sept.,14,2026", "2026-09-14"),
         (b"April 29 2026", "2026-04-29"),
         (b"Apr. 29 2026", "2026-04-29"),
+        (b"March 31. 2025", "2025-03-31"),
+        (b"Mar. 31. 2025", "2025-03-31"),
     ],
 )
 def test_filing_period_accepts_english_date_variations_without_relaxing_identity(
@@ -151,6 +154,10 @@ def test_filing_period_accepts_english_date_variations_without_relaxing_identity
     parse_filing_document(raw, metadata)
     with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
         parse_filing_document(raw, replace(metadata, report_date=META.report_date))
+
+
+def test_filing_period_leaves_dotted_numeric_date_uninterpreted():
+    assert normalize_filing_date("03.31.2025") == "03.31.2025"
 
 
 @pytest.mark.parametrize("source_date", [b"November 5th, 2026", b"5th November 2026"])
