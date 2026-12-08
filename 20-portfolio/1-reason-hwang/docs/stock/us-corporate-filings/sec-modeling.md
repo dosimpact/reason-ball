@@ -317,6 +317,7 @@ measure 중복은 보존해 USD와 USD/share를 구분한다. 잘못된 단위 J
 - 모델링 1은 원문이 수집된 여섯 양식 전체를 대상으로 한다. 공개된 색인 세대의 원문 해시가 계획과 일치하면 건너뛴다.
 - 모델링 2·3은 위 원문 보유 집합 중 기준일에 고정한 S&P 500 소속 CIK이고 제출일이 기준일 직전 1년인 공시에만 요청한다. 기준일을 포함하며 전년도 동일 날짜는 제외한다. 동일 회사의 복수 주식 종목을 동일 SEC CIK로 한 번만 매칭한다. 원문이 없는 최근 공시는 별도 수치로 남긴다.
 - `2026-12-08` 기준 목록은 503개 종목·500개 CIK이며 로컬 회사 테이블에서 500개가 매칭됐다. 메타데이터 1,057,408건 중 원문 보유 159,503건이 모델링 1 범위다. 최근 1년 구성 기업의 메타데이터 8,346건 중 원문 보유 6,853건이 모델링 1·2·3 범위다. [기준일 구성 목록](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) · [S&P DJI 지수 발표](https://www.spglobal.com/spdji/en/indices/equity/sp-500/)
+- 배치 도중 같은 기준일과 구성 목록으로 계획을 읽기 전용으로 다시 생성했다. 기존 실행 계획과 바이트 단위로 일치해 공시 식별자·양식·원문 해시와 최근 1년 S&P 500 포함 여부가 모두 동일함을 확인했다.
 
 `pnpm -C 2-bff-apps sec:modeling:batch plan --as-of YYYY-MM-DD --constituents <snapshot.json> --manifest <new-path.json>`은 읽기 전용 PostgreSQL 스냅샷으로 대상·원문 해시를 고정한다. 구성 파일은 `asOf`, `source`, `constituents[{cik,ticker}]`를 포함한다. 작업용 명단·대상·실행 로그는 Git에 넣지 않는다. `run --apply --manifest <path> --cohort sp500|remaining --bff <local-bff>`는 경로별 실행을 제출한다. `audit --manifest <path> --cohort all`은 감사 시작 시 활성 게시 목록을 조회하고 계획에 속한 게시 후보의 상세 상태만 요청한다. 계획 전체를 순회해 목록에 없는 공시는 미게시로 세고, 상세 응답의 원문 해시·모델링 1 검색 청크 집계·모델링 2 입력 세대를 확인한다.
 
