@@ -391,6 +391,53 @@ def _named_co_filer_contexts(
     return matched
 
 
+def _cover_identifies_untagged_co_filer(
+    soup: BeautifulSoup, meta: FilingMetadata, issuer_contexts: dict[str, set[str]]
+) -> bool:
+    if meta.form_type not in {"8-K", "8-K/A"} or len(issuer_contexts) != 1:
+        return False
+    if not is_sec_filing_document_url(meta.cik, meta.accession_no, meta.source_url):
+        return False
+    requested = (_registrant_comparison_name(meta.name), _filing_number_parts(meta.file_number))
+    if not all(requested):
+        return False
+    (context,) = issuer_contexts
+    if len(issuer_contexts[context]) != 1:
+        return False
+    tagged = {}
+    for key in ("EntityRegistrantName", "EntityFileNumber"):
+        matches = soup.find_all("ix:nonnumeric", attrs={
+            "name": re.compile(f"^dei:{key}$", re.IGNORECASE),
+            "contextref": context,
+        })
+        if len(matches) != 1:
+            return False
+        tagged[key] = matches[0].get_text(" ", strip=True)
+    other = (
+        _registrant_comparison_name(tagged["EntityRegistrantName"]),
+        _filing_number_parts(tagged["EntityFileNumber"]),
+    )
+    if not all(other) or requested[0] == other[0] or requested[1] == other[1]:
+        return False
+
+    visible = BeautifulSoup(sanitize_html(str(soup.body or soup)), "html.parser")
+    covers = []
+    for table in visible.find_all("table"):
+        if not re.search(r"\bcommission file number\b", table.get_text(" ", strip=True), re.IGNORECASE):
+            continue
+        rows = []
+        for row in table.find_all("tr"):
+            if row.find_parent("table") is not table:
+                continue
+            cells = [text for cell in row.find_all("td", recursive=False)
+                     if (text := cell.get_text(" ", strip=True))]
+            if len(cells) >= 2:
+                rows.append((_registrant_comparison_name(cells[0].strip("()")), _filing_number_parts(cells[1])))
+        if requested in rows or other in rows:
+            covers.append(rows)
+    return len(covers) == 1 and covers[0].count(requested) == covers[0].count(other) == 1
+
+
 def current_report_cover_date(text: str) -> str | None:
     dates = _CURRENT_REPORT_COVER_DATE.findall(" ".join(text.split()))
     return normalize_filing_date(dates[0]) if len(dates) == 1 else None
@@ -545,19 +592,24 @@ def _validate_document_identity(
             issuer_contexts.setdefault(context, set()).add(element.get_text(strip=True).zfill(10))
     co_filer_contexts = {context for context, ciks in issuer_contexts.items() if meta.cik not in ciks}
     named_co_filer_contexts: set[str] = set()
+    cover_co_filer = False
     if issuer_contexts and all(meta.cik not in ciks for ciks in issuer_contexts.values()):
         named_co_filer_contexts = _named_co_filer_contexts(soup, meta, issuer_contexts)
+        cover_co_filer = not named_co_filer_contexts and _cover_identifies_untagged_co_filer(
+            soup, meta, issuer_contexts
+        )
     for key, expected_value in expected.items():
         if not expected_value and not required:
             continue
         elements = declarations[key]
         if key != cik_key:
-            if named_co_filer_contexts:
-                scoped = [element for element in elements if element.get("contextref") in named_co_filer_contexts]
+            if named_co_filer_contexts or cover_co_filer:
+                contexts = named_co_filer_contexts or set(issuer_contexts)
+                scoped = [element for element in elements if element.get("contextref") in contexts]
                 elements = scoped or elements
             else:
                 elements = [element for element in elements if element.get("contextref") not in co_filer_contexts]
-        elif named_co_filer_contexts:
+        elif named_co_filer_contexts or cover_co_filer:
             continue
         if not elements:
             if required:

@@ -439,6 +439,38 @@ def test_named_joint_registrant_requires_its_sec_archive_and_legal_context(store
         parse_filing_document(raw, replace(metadata, report_date="2025-12-30"))
 
 
+def test_joint_current_report_identifies_untagged_registrant_from_cover_table():
+    raw = b"""<html><body><ix:header><ix:hidden>
+      <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="other">0000815097</ix:nonnumeric>
+      <ix:nonnumeric name="dei:EntityRegistrantName" contextRef="other">Partner LP</ix:nonnumeric>
+      <ix:nonnumeric name="dei:EntityFileNumber" contextRef="other">000-24407</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentType" contextRef="other">8-K</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentPeriodEndDate" contextRef="other">2025-12-31</ix:nonnumeric>
+    </ix:hidden></ix:header><table>
+      <tr><td>(Registrant Trust)</td><td></td><td>001-9106</td></tr>
+      <tr><td>(Partner LP)</td><td></td><td>000-24407</td></tr>
+      <tr><td>State or Other Jurisdiction</td><td></td><td>(Commission file number)</td></tr>
+    </table><h2>Item 8.01. Other Events</h2><p>Joint registrant event.</p></body></html>"""
+    metadata = replace(
+        META, form_type="8-K", name="Registrant Trust", file_number="001-09106",
+        source_url=f"https://www.sec.gov/Archives/edgar/data/{int(META.cik)}/{META.accession_no.replace('-', '')}/joint.htm",
+    )
+    assert parse_filing_document(raw, metadata)["nodes"][0]["properties"]["cik"] == META.cik
+    for invalid in (
+        raw.replace(b"<table>", b'<table style="display:none">'),
+        raw.replace(b"001-9106", b"001-24407"),
+        raw.replace(b"(Partner LP)", b"(Unrelated Partner)"),
+        raw.replace(b"Commission file number", b"Arbitrary reference"),
+        raw.replace(b"<tr><td>(Registrant Trust)", b"<tr><td>(Registrant Trust)</td><td>001-9106</td></tr><tr><td>(Registrant Trust)"),
+    ):
+        with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+            parse_filing_document(invalid, metadata)
+    with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+        parse_filing_document(raw, replace(metadata, source_url=metadata.source_url.replace("www.sec.gov", "example.com")))
+    with pytest.raises(ValueError, match="dei:documentperiodenddate"):
+        parse_filing_document(raw, replace(metadata, report_date="2025-12-30"))
+
+
 def test_sanitizer_removes_active_and_hidden_content_preserves_inline_text():
     dirty = """<div onclick="alert(1)" style="text-align:right; background-image:url(https://bad);width:50%">
       <script>alert(1)</script><iframe src="https://bad"></iframe>
