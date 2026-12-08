@@ -51,7 +51,6 @@ from domains.sec_modeling.model2_policy import (
 )
 from domains.sec_modeling.response_cache import cached_response
 
-
 UNDERSCORE_DIVIDER_REASON = "standalone-underscore-divider"
 
 
@@ -177,9 +176,14 @@ def validate_extraction(collection, propositions):
 
 
 def reconstruct_statements(collection, propositions):
-    """Restore parser-stripped colons and exact split fragments, never missing prose."""
+    """Restore formatting and exact split fragments while preserving source prose."""
     result = copy.deepcopy(collection)
     canonical = [value.strip().rstrip(".").replace(":", "") for value in propositions]
+    single_without_blanks = None
+    if len(canonical) == 1:
+        without_blanks, count = re.subn(r"(?<!\w)_{3,}(?!\w)", " ", canonical[0])
+        if count:
+            single_without_blanks = without_blanks.split()
     matches = {i: [] for i in range(len(propositions))}
     for topic in result.get("topics", []):
         for statement in topic.get("statements", []):
@@ -187,6 +191,9 @@ def reconstruct_statements(collection, propositions):
             if not value and len(statement.get("details", [])) == 1:
                 value = statement["details"][0]
             fragment = value.strip().rstrip(".").replace(":", "")
+            if single_without_blanks and fragment.split() == single_without_blanks:
+                matches[0].append((0, len(canonical[0]), topic, statement))
+                continue
             candidates = [
                 i
                 for i, original in enumerate(canonical)

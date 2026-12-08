@@ -267,6 +267,26 @@ def test_reconstruction_restores_only_parser_colon_loss():
     assert fixed["topics"][0]["statements"][0]["value"] == "See https://example.com."
 
 
+def test_reconstruction_restores_form_blanks_without_accepting_missing_words():
+    from domains.sec_modeling.model2_topics import reconstruct_statements
+
+    source = "Filed on __________ with the commission ______."
+    value = collection()
+    statements = value["topics"][0]["statements"]
+    statements[0]["value"] = "Filed on          with the commission."
+    fixed = reconstruct_statements(value, [source])
+    assert fixed["topics"][0]["statements"][0]["value"] == source
+    assert statements[0]["value"] != source
+
+    statements.append(statements[0].copy())
+    with pytest.raises(ValueError, match="duplicate"):
+        reconstruct_statements(value, [source])
+    statements.pop()
+    statements[0]["value"] = "Filed on with the agency."
+    with pytest.raises(ValueError, match="unambiguously"):
+        reconstruct_statements(value, [source])
+
+
 @pytest.mark.parametrize("omit_singleton", [False, True])
 def test_topic_repair_splits_invalid_batches_and_still_requires_full_coverage(
     tmp_path, monkeypatch, omit_singleton
@@ -583,7 +603,10 @@ def test_empty_preamble_chunk_skips_topic_fallback_and_keeps_evidence(
 def test_standalone_underscore_divider_keeps_chunk_and_skips_topic_processing(monkeypatch):
     import asyncio
 
-    from graphrag_toolkit.lexical_graph.indexing.constants import PROPOSITIONS_KEY, TOPICS_KEY
+    from graphrag_toolkit.lexical_graph.indexing.constants import (
+        PROPOSITIONS_KEY,
+        TOPICS_KEY,
+    )
     from llama_index.core.schema import TextNode
 
     from domains.sec_modeling import model2_topics as topics
