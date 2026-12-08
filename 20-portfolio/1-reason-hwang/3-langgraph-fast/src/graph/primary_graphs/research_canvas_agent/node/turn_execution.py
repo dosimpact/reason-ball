@@ -37,6 +37,7 @@ from graph.subgraph.price_agent.tools.yahoo_finance import (
 )
 from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for_closes
 
+from ..conversation import project_conversation
 from ..diagnostics import log_failure
 from ..draft_document import draft_symbol, normalize_draft_ticker, stage_draft_edits
 from ..prompts.compose import select_prompt_profiles
@@ -220,7 +221,7 @@ def _context_summary(block: Block | CanvasBlock) -> dict:
 
 def _turn_result(
     patches: list[dict], answer: str, inline_chat_program: str | None = None
-) -> ResearchCanvasState:
+) -> dict:
     return {
         "result": {
             "patches": patches,
@@ -490,7 +491,7 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
             ]
         canvas.append(saved)
     completed = [
-        turn for turn in document["conversation"]
+        turn for turn in project_conversation({**state, "canvasDocument": document})
         if turn.get("status") in (None, "complete")
     ]
     history = [
@@ -1076,7 +1077,7 @@ def build_turn_execution(
 
         def complete(
             answer: str, inline_chat_program: str | None = None,
-        ) -> ResearchCanvasState:
+        ) -> dict:
             if answer:
                 event = {"type": "answer", "message": answer}
                 if inline_chat_program:

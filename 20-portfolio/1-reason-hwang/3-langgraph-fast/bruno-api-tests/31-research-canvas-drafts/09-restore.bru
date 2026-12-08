@@ -19,5 +19,7 @@ tests {
     expect(document.threadId).to.equal(bru.getVar("draftThread"));
     expect(document).not.to.have.property("ticker");
     expect(document.state).to.deep.equal({"$ticker": "MSFT", "$peer": "AMD"});
+    expect(document.conversation[0]).to.include({id: "restored-turn", question: "Earlier question", answer: "Earlier answer"});
+    expect(document.conversation[0].activities).to.deep.equal([{type: "status", message: "Completed lookup"}]);
   });
 }

@@ -9,7 +9,7 @@ patch {
   auth: none
 }
 body:json {
-  {"expectedRevision":0,"changes":{"id":"draft-api-document","title":"Draft","ticker":"NVDA","blocks":[],"conversation":[],"state":{"$ticker":"TSLA","$peer":"AMD"},"queryData":{"oldResult":5},"threadId":"ignored"}}
+  {"expectedRevision":0,"changes":{"id":"draft-api-document","title":"Draft","ticker":"NVDA","blocks":[],"conversation":[{"id":"restored-turn","question":"Earlier question","answer":"Earlier answer","status":"complete","answerProgram":"root = Text(\"Earlier answer\")","answerState":{"$period":12},"selectedBlocks":[{"id":"prior-block","title":"Prior title"}],"activities":[{"type":"status","message":"Completed lookup"}]}],"state":{"$ticker":"TSLA","$peer":"AMD"},"queryData":{"oldResult":5},"threadId":"ignored"}}
 }
 assert {
   res.status: eq 200
@@ -21,5 +21,7 @@ tests {
     expect(document.threadId).to.equal(bru.getVar("draftThread"));
     expect(document).not.to.have.property("ticker");
     expect(document.state).to.deep.equal({"$ticker": "NVDA", "$peer": "AMD"});
+    expect(document.conversation[0].inlineChatState).to.deep.equal({"$period": 12});
+    expect(document.conversation[0]).not.to.have.property("answerProgram");
   });
 }

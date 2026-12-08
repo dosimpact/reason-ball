@@ -119,7 +119,10 @@ async def test_fifo_queued_cancel_does_not_revoke_active_owner(queue):
     await queue.cancel(str(second["run_id"]))
     async with queue.pool.connection() as conn, conn.transaction():
         await queue.guard_write(conn, tid, authority(run))
-    await queue.finish(run, "success", {"answer": "first"})
+    await queue.finish(
+        run, "success", {"answer": "first", "result": {"patches": []}},
+        thread_values={"answer": "first"},
+    )
     next_run = await queue.claim(owner, "version")
     assert str(next_run["run_id"]) == str(third["run_id"])
     assert await queue.heartbeat(next_run)
@@ -127,6 +130,10 @@ async def test_fifo_queued_cancel_does_not_revoke_active_owner(queue):
     assert not await queue.heartbeat(next_run)
     await queue.finish(next_run, "success", {"answer": "must be interrupted"})
     async with queue.pool.connection() as conn:
+        response = await (
+            await conn.execute("SELECT result FROM runs WHERE run_id=%s", (run["run_id"],))
+        ).fetchone()
+        assert response["result"] == {"answer": "first", "result": {"patches": []}}
         status = await (
             await conn.execute(
                 "SELECT status FROM runs WHERE run_id=%s", (next_run["run_id"],)

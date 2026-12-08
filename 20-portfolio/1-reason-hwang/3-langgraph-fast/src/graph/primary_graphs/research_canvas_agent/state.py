@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TypedDict
+from langgraph.graph import MessagesState
+from typing_extensions import TypedDict
 
 from .schemas import LegacyWorkbook
 
@@ -24,7 +25,8 @@ class ResearchCanvasInput(TypedDict, total=False):
     turnId: str | None
 
 
-class ResearchCanvasState(ResearchCanvasInput, total=False):
+class ResearchCanvasState(MessagesState, ResearchCanvasInput, total=False):
+    turnMetadata: dict[str, dict]
     result: dict | None
     canvasDocument: dict
     canvasRevision: int

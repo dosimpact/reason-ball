@@ -12,7 +12,7 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 캔버스와 분석 대화
 
-인라인 채팅의 OpenUI 소스와 입력 바인딩은 작업본의 `conversation[]`에 턴별 `inlineChatProgram`·`inlineChatState`로 저장한다. 기존 저장본의 `answerProgram`·`answerState`는 읽을 때 변환한다. 두 이름이 있으면 새 필드를 우선하며 다음 저장부터 새 필드만 기록한다. LangGraph 실행 결과는 `result.inlineChatProgram`을 제공하고, SSE `answer` 이벤트의 `program`은 Host에서 `inlineChatProgram`으로 매핑한다. 작업본의 최상위 필드는 [프로젝트 용어사전](../tech-shared/glossary.md#인라인-채팅과-캔버스)의 캔버스 프로그램·상태 정의를 따른다.
+저장형 대화는 그래프의 `messages`와 `turnMetadata`에 기록한다. 작업본 API의 `conversation[]`에서 인라인 채팅의 DSL과 입력값을 각각 `inlineChatProgram`·`inlineChatState`로 읽고 편집한다. SSE `answer` 이벤트의 `program`은 Host에서 `inlineChatProgram`으로 매핑한다. [저장 및 호환 계약](#rc-conversation-001-대화-메시지와-실행-응답)
 
 화면 폭이 1024px 이상이면 왼쪽에 분석 캔버스, 오른쪽에 채팅을 표시한다. 더 좁은 화면에서는 두 영역을 세로로 배치하고 바로가기 링크를 제공한다. 기존에 저장한 리서치 캔버스를 다시 열면 ‘분석 대화’에 있던 질문과 답변이 시간순으로 채팅에 나타난다. 채팅 입력창에서는 전송 아이콘 하나로 요청을 보낸다. 선택한 블록 제목은 입력창에 참조로 표시되고 전송한 메시지에도 남는다. 예를 들어 같은 블록을 선택한 채 “이 수치가 무슨 뜻이야?”를 보내면 채팅에 답하고, “이 설명을 한 줄로 줄여줘”를 보내면 그 블록을 수정한다. 캔버스 설명을 요청하면 채팅에 답하고, 블록을 추가하거나 수정하는 요청은 왼쪽 캔버스에 반영한다.
 
@@ -115,7 +115,7 @@ SEC의 `quarterlySegments`는 사업부 축의 단독 분기 관측을 발행 �
 
 ### RC-DRAFT-001: 스레드별 서버 작업본
 
-- `ResearchCanvasState.canvasDocument`는 OpenUI 프로그램·입력 바인딩·블록 배치·대화를, `canvasRevision`은 작업본 버전을 저장한다. PostgreSQL 체크포인터를 설정하면 서버 재시작 후에도 복원한다. 메모리 체크포인터의 수명은 FastAPI 프로세스와 같다. [FastAPI 실행 모드와 체크포인터](../tech-shared/3-langgraph-fast/fastapi-runtime.md)
+- `ResearchCanvasState.canvasDocument`는 OpenUI 프로그램·입력 바인딩·블록 배치를, `canvasRevision`은 작업본 버전을 저장한다. 질문·답변과 턴 메타데이터는 같은 그래프 체크포인트에 저장한다. PostgreSQL 체크포인터를 설정하면 서버 재시작 후에도 복원한다. 메모리 체크포인터의 수명은 FastAPI 프로세스와 같다. [FastAPI 실행 모드와 체크포인터](../tech-shared/3-langgraph-fast/fastapi-runtime.md)
 - `GET /research-canvas/drafts/{thread_id}`는 최신 `{document, revision}`을 반환한다. `PATCH`는 `{expectedRevision, changes}`를 받고 변경된 최상위 필드만 교체한다. `expectedRevision: 0`은 최초 저장에 사용한다. `program`, `state`, `queryData`는 `null`을 보내 제거할 수 있다. 서버는 버전 비교와 체크포인트 쓰기를 같은 스레드 제어 안에서 수행한다. 오래된 버전이나 AI가 실행 중인 스레드에 대한 편집은 `409`로 거절하고 브라우저는 최신 작업본을 불러온다. 충돌한 편집을 적용하려면 최신 상태에서 다시 시도한다.
 - AI 실행은 질문, 턴 ID, 선택 블록, 기준 버전과 필요한 화면 조회 근거를 받는다. 그래프가 체크포인트에서 프로그램·입력값·대화를 읽고 OpenUI 검증기를 거쳐 완료 패치와 대화 턴을 함께 저장한다. 브라우저는 스트림 종료 후 체크포인트를 다시 읽는다. 처리 중 미리보기는 임시이며 커밋 전에 취소하거나 실행이 실패하면 마지막 저장본을 표시한다. 탭 연결 종료 후에도 서버 실행은 계속된다.
 - 기존 브라우저 작업본은 처음 열 때 이전한다. 기존 스레드가 있으면 연결하고 사라졌으면 새 스레드를 발급한다. 서버에 저장된 작업본은 `?thread=<thread_id>`로 같은 서버의 다른 브라우저에서 명시적으로 열 수 있다. 작업 화면을 새로고침하면 홈으로 돌아가므로 다시 열려면 저장 목록에서 선택한다. 로컬 저장소는 최근 작업본 목록과 화면 캐시를 보관한다. 서버에서 삭제된 작업본을 캐시에서 재생성하지 않는다. 이 API는 프로젝트 FastAPI의 신뢰하는 내부 사용자 범위에서 사용한다.
@@ -133,6 +133,13 @@ Content-Type: application/json
 ```
 
 브라우저는 Host의 `/api/fastapi-langgraph` 경로를 사용한다. [작업본 API](../../../3-langgraph-fast/src/server/research_canvas/drafts.py) · [OpenUI 검증 및 병합](../../../1-fe-host/src/_pages/research-canvas/model/draft-validation.ts)
+
+#### RC-CONVERSATION-001. 대화 메시지와 실행 응답
+
+- `ResearchCanvasState`는 LangGraph `MessagesState`를 확장한다. `messages`는 질문을 `{turnId}:user`, 답변을 `{turnId}:assistant` ID로 보관한다. `turnMetadata[turnId]`에는 상태, 선택 블록 ID와 질문 당시 제목, 인라인 DSL과 입력 상태, 활동 및 오류 정보를 저장한다.
+- 성공한 AI 턴은 캔버스 변경, 메시지, 메타데이터를 한 체크포인트와 리비전에 기록한다. 같은 턴의 중복 실행과 오래된 리비전을 거절한다. 모델에는 최근 네 완료 턴의 질문과 답변 텍스트를 전달한다. 캔버스만 바꾸는 PATCH는 이미 정규화된 대화 채널을 그대로 사용한다. 인라인 입력을 수정하는 PATCH는 기존 API 형태로 받아 두 채널에 반영한다.
+- 작업본 API의 `conversation[]`은 체크포인트를 읽을 때 조합한다. 이전 `canvasDocument.conversation`과 `answerProgram`·`answerState`도 읽는다. 구·신 형식에 같은 턴 ID가 있으면 메시지와 메타데이터 형식의 턴을 한 번 표시한다. 작업본을 다음에 저장할 때 현재 체크포인트를 정규화한다. 기존 공유본은 종전의 읽기 전용 스냅샷 계약으로 열리며, 과거 체크포인트나 발행본은 일괄 재작성하지 않는다.
+- 저장형 실행은 패치를 커밋에 사용하고 체크포인트의 최상위 `result`에 답변·인라인 DSL·패치 묶음을 남기지 않는다. Host의 `custom` SSE는 기존 `status`, `patch`, `answer`, `done`을 받는다. FastAPI의 저장형 `/runs/wait`와 `values`는 호환 응답으로 `conversation[]`과 `result`를 구성한다. 이 호환 결과는 실행 응답에 한해 제공하며 스레드 상태 투영과 분리한다. 작업본이 없는 직접 그래프 호출과 네이티브 `values`는 기존 `result`를 반환한다. [메시지 변환](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/conversation.py) · [HTTP 응답 변환](../../../3-langgraph-fast/src/server/research_canvas/responses.py)
 
 #### RC-TICKER-001. 공통 종목 바인딩
 
@@ -339,6 +346,8 @@ Deep Agent 조회·편집 루프는 Python 회귀 178건, Chromium 회귀 17건,
 `RC-DRAFT-001`은 격리된 PostgreSQL과 FastAPI, 실제 Host로 검증했다. [Bruno 작업본 API](../../../3-langgraph-fast/bruno-api-tests/31-research-canvas-drafts)는 요청 12건을 통과했다. 같은 버전의 동시 PATCH에서 한 요청만 성공했다. Playwright MCP에서 기존 작업본 이전, 사라진 이전 스레드의 재연결, 신규 생성, 블록 이동, 별도 브라우저 복원, 오래된 버전과 실행 중 사용자 편집의 `409`, AI 선택 편집과 취소를 확인했다. FastAPI를 재시작한 뒤 PostgreSQL의 블록 순서와 작업본 버전, 완료된 대화가 복원됐다. AI 응답은 결정적 모델 픽스처를 사용했다. 커밋 대상 소스의 Python 회귀 47건과 Chromium 회귀 13건이 통과했다. VAL-API-001과 VAL-BROWSER-001 검증을 마친 뒤 전용 Host·FastAPI·PostgreSQL·검증 브라우저를 종료했다. 테스트 포트 32991–32994가 해제됐으며 공유 Playwright MCP 서버는 유지했다.
 
 인라인 채팅 필드는 Playwright MCP의 검증용 Host에서 이전 키로 저장한 턴을 열고 입력값 변경, 새 키 재저장, 새로고침 복원, 캔버스로 복사를 확인했다. Chromium 회귀 8건과 그래프 대화 테스트 36건이 통과했다. Bruno `18-evidence-thread`·`19-selected-evidence`·`20-delete-evidence-thread` 요청 3건은 결정적 모델 픽스처를 사용한 FastAPI와 Host 검증기에서 SSE의 `answer.program`과 `result.inlineChatProgram`이 동일한지 확인했다. 전용 Host·FastAPI와 검증 브라우저를 종료하고 포트 해제를 확인했다.
+
+`RC-CONVERSATION-001`은 Python 358건, PostgreSQL 큐 12건, 작업본 Bruno 12요청과 Host Chromium 19건으로 검증했다. 실제 Host와 격리 FastAPI에서 완료 대화의 재열기와 단일 턴 복원, 인라인 DSL과 활동 저장, 캔버스 편집 시 대화 유지, `wait`·`values`의 기존 응답을 확인했다. [호환 규칙과 검증 기록](../../flow/2026-12-08-research-canvas-conversation.md)
 
 `RC-TICKER-001`은 작업본 Bruno 12요청, Python 307건, Host 모델 85건으로 검증했다. Chromium의 종목 변경·재열기·되돌리기·다시 실행·충돌 및 발행 회귀가 통과했다. Playwright MCP는 실제 작업본 API와 격리 SQLite를 사용해 AAPL·AMD 조회 유지, 신규 상태 저장, 기존 발행본의 저장 조회값 표시를 확인했다. AI 입력과 조회 데이터는 검증 픽스처를 사용했다. [실행 범위 및 전체 회귀 결과](../../flow/2026-12-08-research-canvas-ticker.md#검증-결과)
 

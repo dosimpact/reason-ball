@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent import workflow
+from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
 from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
 from graph.primary_graphs.research_canvas_agent.node import turn_execution
 from graph.primary_graphs.research_canvas_agent.node.deep_research import ResearchResult
@@ -126,7 +127,7 @@ async def test_parallel_repeat_keeps_first_staged_candidate_and_commits_once(mon
     assert commits == [candidate]
     assert result["canvasRevision"] == 2
     assert result["canvasDocument"]["program"] == candidate["program"]
-    conversation = result["canvasDocument"]["conversation"]
+    conversation = project_conversation(result)
     assert len(conversation) == 1
     if not identical:
         assert "먼저 검증한 편집만 저장했습니다" in conversation[0]["answer"]
@@ -164,7 +165,7 @@ async def test_invalid_edit_is_not_retryable_and_keeps_existing_canvas(monkeypat
     assert all(source == document for source in commits)
     assert result["canvasDocument"]["blocks"] == document["blocks"]
     assert result["canvasDocument"]["program"] == document["program"]
-    assert "적용하지 못했습니다" in result["canvasDocument"]["conversation"][-1]["answer"]
+    assert "적용하지 못했습니다" in project_conversation(result)[-1]["answer"]
 
 
 @pytest.mark.asyncio

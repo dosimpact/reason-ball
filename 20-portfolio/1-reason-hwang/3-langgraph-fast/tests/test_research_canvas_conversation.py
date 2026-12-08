@@ -7,6 +7,11 @@ from pydantic import ValidationError
 
 from domains.research_canvas.data import ResearchCanvasDataError
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
+from graph.primary_graphs.research_canvas_agent.conversation import (
+    conversation_channels,
+    managed_result_receiver,
+    project_conversation,
+)
 from graph.primary_graphs.research_canvas_agent.node.openui.program import (
     append_children,
     reachable_statements,
@@ -15,6 +20,9 @@ from graph.primary_graphs.research_canvas_agent.node.openui.program import (
 )
 from graph.primary_graphs.research_canvas_agent.node.openui.rendering import (
     _visual_program,
+)
+from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+    _draft_request,
 )
 from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan, Request
 from graph.primary_graphs.research_canvas_agent.workflow import (
@@ -149,23 +157,26 @@ async def test_auto_follow_up_reads_only_left_panel():
 
 
 @pytest.mark.asyncio
-async def test_selected_explanation_has_named_pinnable_answer_and_reports_failure():
+@pytest.mark.parametrize("values_stream", [False, True])
+async def test_selected_explanation_has_named_pinnable_answer_and_reports_failure(values_stream):
     model = ResearchCanvasModel({})
 
     async def reader(_query):
         raise ResearchCanvasDataError("응답 실패")
 
-    result = await build_research_canvas_agent(
-        model=model, reader=reader, validator=valid
-    ).ainvoke(
-        {
-            "question": "선택한 차트를 설명해줘.",
-            "canvas": CANVAS,
-            "program": PROGRAM,
-            "selectedIds": ["right"],
-            "contextMode": "answer",
-        }
-    )
+    graph = build_research_canvas_agent(model=model, reader=reader, validator=valid)
+    payload = {
+        "question": "선택한 차트를 설명해줘.",
+        "canvas": CANVAS,
+        "program": PROGRAM,
+        "selectedIds": ["right"],
+        "contextMode": "answer",
+    }
+    if values_stream:
+        results = [value async for value in graph.astream(payload, stream_mode="values")]
+        result = results[-1]
+    else:
+        result = await graph.ainvoke(payload)
     assert not model.planning
     assert result["result"]["patches"] == []
     assert "explanation = Card(" in result["result"]["inlineChatProgram"]
@@ -1117,13 +1128,13 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
         "conversation": [{"id": "first", "question": "Saved question", "status": "complete"}],
     }
     await graph.aupdate_state(
-        config, {"canvasDocument": document, "canvasRevision": 3},
+        config, {"canvasDocument": document, "canvasRevision": 3, "result": {"answer": "Old response"}},
         as_node=RESEARCH_CANVAS_COMMIT_NODE,
     )
     commits = []
 
     async def commit(source, patches, selected_ids, turn):
-        assert source == document
+        assert source == {**document, "conversation": []}
         assert patches == []
         assert selected_ids == ["saved"]
         commits.append(turn)
@@ -1167,11 +1178,16 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
             if event["type"] == "done":
                 assert commits
 
-    if commit_fails:
-        with pytest.raises(ValueError, match="작업을 마치지 못했습니다"):
+    responses = []
+    token = managed_result_receiver.set(responses.append)
+    try:
+        if commit_fails:
+            with pytest.raises(ValueError, match="작업을 마치지 못했습니다"):
+                await invoke()
+        else:
             await invoke()
-    else:
-        await invoke()
+    finally:
+        managed_result_receiver.reset(token)
     answer_context = model.answers[0]
     assert answer_context["history"] == [{"role": "user", "text": "Saved question"}]
     assert answer_context["targets"][0]["title"] == "Saved panel"
@@ -1184,13 +1200,81 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
         assert all(event["type"] != "done" for event in events)
         assert snapshot["canvasRevision"] == 3
         assert snapshot["canvasDocument"] == document
+        assert not snapshot.get("messages")
+        assert not snapshot.get("turnMetadata")
+        assert responses == []
     else:
         assert events[-1] == {"type": "done"}
         assert snapshot["canvasRevision"] == 4
-        assert snapshot["canvasDocument"]["conversation"][-1] == commits[0]
+        assert "conversation" not in snapshot["canvasDocument"]
+        assert snapshot["result"] is None
+        assert snapshot["question"] is None
+        assert [message.id for message in snapshot["messages"]] == ["first:user", "next:user", "next:assistant"]
+        assert project_conversation(snapshot) == [*document["conversation"], commits[0]]
+        assert snapshot["turnMetadata"]["next"] == {
+            field: commits[0][field] for field in ("status", "selectedBlocks", "activities", "inlineChatProgram")
+        }
+        assert len(responses) == 1
+        assert responses[0]["answer"] == commits[0]["answer"]
+        assert responses[0]["inlineChatProgram"] == commits[0]["inlineChatProgram"]
+        assert next(event["program"] for event in events if event["type"] == "answer") == commits[0]["inlineChatProgram"]
         assert commits[0]["id"] == "next"
         assert commits[0]["status"] == "complete"
         assert commits[0]["selectedBlocks"] == [{"id": "saved", "title": "Saved panel"}]
+
+        with pytest.raises(ValueError, match="이미 완료된"):
+            await graph.ainvoke({**payload, "expectedRevision": 4}, config)
+        recovered = (await graph.aget_state(config)).values
+        assert recovered["canvasRevision"] == 4
+        assert recovered["messages"] == snapshot["messages"]
+        assert recovered["turnMetadata"] == snapshot["turnMetadata"]
+
+
+def test_projects_mixed_legacy_and_current_turns_using_only_four_completed_turns_in_history():
+    document = {
+        "blocks": [],
+        "conversation": [
+            {"question": "Old turn without an ID", "answerProgram": 'root = Text("Legacy")',
+             "answerState": {"$period": 200}, "reasoningSummary": "Older activity"},
+            {"id": "1", "question": "Legacy question", "answer": "Legacy answer"},
+            {"id": "2", "question": "Question 2", "answer": "Answer 2"},
+            {"id": "6", "question": "Old question", "answer": "Old answer", "inlineChatProgram": 'root = Text("Old")'},
+        ],
+    }
+    canonical = [
+        {"id": str(index), "question": f"Question {index}", "answer": f"Answer {index}", "status": "complete"}
+        for index in [1, 3, 4, 5]
+    ]
+    canonical[0].update(
+        inlineChatProgram='root = Text("Current")', inlineChatState={"$period": 100},
+        selectedBlocks=[{"id": "old-removed-block", "title": "Original title"}],
+        activities=[{"type": "status", "message": "Current activity"}],
+    )
+    error_turn = {"id": "6", "question": "Failed question", "status": "failed", "error": "Stopped"}
+    values = {
+        "canvasDocument": document, "question": "Next question",
+        **conversation_channels([*canonical, error_turn]),
+    }
+    projected = project_conversation(values)
+    assert len(projected) == 7
+    assert projected[0] == {
+        "question": "Old turn without an ID",
+        "inlineChatProgram": 'root = Text("Legacy")', "inlineChatState": {"$period": 200},
+        "activities": [{"type": "reasoning_summary", "id": "legacy-reasoning-summary", "summary": "Older activity"}],
+    }
+    assert projected[1] == canonical[0]
+    assert projected[3] == error_turn
+    migrated = conversation_channels(projected)
+    assert project_conversation(migrated) == projected
+    assert all(not ({"question", "answer"} & fields.keys()) for fields in migrated["turnMetadata"].values())
+
+    request = _draft_request(values, document)
+    assert [entry.model_dump() for entry in request.history] == [
+        {"role": role, "text": f"{text} {index}"}
+        for index in range(2, 6)
+        for role, text in (("user", "Question"), ("assistant", "Answer"))
+    ]
+
 
 @pytest.mark.asyncio
 async def test_prose_panel_uses_one_heading_and_preserves_body_formatting():

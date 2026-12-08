@@ -2,6 +2,7 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
+from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
 from graph.primary_graphs.research_canvas_agent.tools.editing.layout_operations import (
     requested_canvas_operation,
 )
@@ -139,5 +140,5 @@ async def test_managed_operation_uses_one_authoritative_checkpoint(monkeypatch, 
     else:
         assert [event["type"] for event in events] == ["answer", "done"]
         assert checkpoint["canvasRevision"] == 3
-        assert checkpoint["canvasDocument"]["conversation"][0]["answer"] == events[0]["message"]
+        assert project_conversation(checkpoint)[0]["answer"] == events[0]["message"]
         assert [block["id"] for block in checkpoint["canvasDocument"]["blocks"]] == ["group", "sales"]

@@ -202,6 +202,72 @@ test("opening restored run activity shows reasoning summaries without a second t
   await expect(chat.getByText(followUpSummary, { exact: true })).toBeHidden();
 });
 
+test("reconciles a disconnected stream with the completed server turn", async ({ page }) => {
+  const referenceTitle = "참고 패널";
+  const recoveryQuestion = "참고 패널을 보완해 줘";
+  const recoveryAnswer = "참고 패널을 보완했습니다.";
+  const activityMessage = "참고 패널을 확인했습니다.";
+  const snapshot = indexCanvasProgram({ blocks: [] }, [
+    "root = Col([reference])",
+    'reference = Card([Title("참고 패널"), Text("초기 내용")])',
+  ].join("\n"));
+  const fixture = await mockCanvasDrafts(page, { initial: {
+    ...snapshot, id: "disconnected-stream", threadId, title: "연결 복구 검증", conversation: [],
+  } });
+  let input: DraftRunInput | undefined;
+  let running = false;
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route =>
+    route.fulfill({ json: { status: running ? "busy" : "idle" } }));
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs/stream`, route => {
+    input = route.request().postDataJSON().input as DraftRunInput;
+    running = true;
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: 'event: metadata\ndata: {"run_id":"disconnected-run"}\n\n'
+        + `event: custom\ndata: ${JSON.stringify({ type: "status", message: activityMessage })}\n\n`,
+    });
+  });
+  await page.goto(`/research-canvas?thread=${threadId}`);
+  await page.getByRole("button", { name: referenceTitle, exact: true }).click();
+  const chat = page.getByRole("complementary", { name: "분석 대화" });
+  const log = chat.getByRole("log", { name: "질문 및 답변" });
+  await chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill(recoveryQuestion);
+  await chat.getByRole("button", { name: "보내기", exact: true }).click();
+  await expect(log.getByRole("alert")).toContainText("연결이 종료되었습니다.");
+  expect(input).toMatchObject({ question: recoveryQuestion, turnId: expect.any(String), selectedIds: [snapshot.blocks[0].id] });
+
+  fixture.commit(threadId, input!, recoveryAnswer, {
+    patches: [{
+      type: "patch", selectedIds: input!.selectedIds,
+      program: 'reference = Card([Title("참고 패널"), Text("완료 내용")])',
+    }],
+    inlineChatProgram: [
+      "root = Col([inline])",
+      "$period = 14",
+      'inline = Card([Title("복원된 인라인 답변"), Slider($period, 10, 30, 1, "인라인 기간")])',
+    ].join("\n"),
+    activities: [{ type: "status", message: activityMessage }],
+  });
+  running = false;
+
+  await expect(log.getByText(recoveryAnswer, { exact: true })).toBeVisible();
+  await expect(log.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("완료 내용", { exact: true })).toBeVisible();
+  await expect(log.getByText(recoveryQuestion)).toHaveCount(1);
+  await expect(log.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText(referenceTitle);
+  expect(fixture.drafts.get(threadId)?.document.conversation.map(turn => turn.id)).toEqual([input!.turnId]);
+
+  const slider = log.getByRole("slider", { name: "인라인 기간" });
+  await expect(slider).toBeEnabled();
+  await slider.press("ArrowRight");
+  await expect.poll(() => fixture.drafts.get(threadId)?.document.conversation[0]?.inlineChatState).toEqual({ $period: 15 });
+  await reloadAndOpenSavedCanvas(page);
+  await expect(slider).toHaveAttribute("aria-valuenow", "15");
+  await expect(log.getByText(recoveryQuestion)).toHaveCount(1);
+  await log.getByRole("button", { name: "실행 활동", exact: true }).click();
+  await expect(log.getByText(activityMessage, { exact: true })).toBeVisible();
+});
+
 test("Enter sends the question and the canvas lock notice waits for blocks", async ({ page }) => {
   const fixture = await installFixture(page, { pauseFirstRun: true });
   await page.goto("/research-canvas");

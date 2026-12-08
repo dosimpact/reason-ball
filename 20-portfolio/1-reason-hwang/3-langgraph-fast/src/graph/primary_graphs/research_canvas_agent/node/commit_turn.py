@@ -6,6 +6,11 @@ from langgraph.config import get_stream_writer
 
 from graph.provider.reasoning_summary import capture_reasoning_summaries
 
+from ..conversation import (
+    conversation_channels,
+    managed_result_receiver,
+    project_conversation,
+)
 from ..diagnostics import log_failure
 from ..draft_document import commit_draft_turn
 from ..schemas import CanvasBlockLimitError, Request
@@ -75,7 +80,8 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
         stage = "execute_graph"
         try:
             selected_ids = request.selectedIds or []
-            staged = document
+            # The Host validator still accepts the original wire format.
+            staged = {**document, "conversation": []} if document is not None else None
             pilot = is_sec_pilot_turn(request.question)
             connected = canvas_agent is not None and document is not None and (pilot or (
                 request.contextMode != "answer" and not request.quote
@@ -101,12 +107,12 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
             )
             with capture_reasoning_summaries(publish_reasoning_summary):
                 if connected:
-                    update, staged = await run_connected_canvas(state, request, document, writer)
+                    update, staged = await run_connected_canvas(state, request, staged, writer)
                 else:
                     update = _turn_result([], layout.answer) if layout else await execute(request, writer)
-            if staged is not None and revision is not None:
-                result = update["result"]
-                assert result is not None
+            if document is not None and revision is not None:
+                assert staged is not None
+                result = update.pop("result")
                 selected_blocks = [
                     {"id": block["id"], "title": block["title"]}
                     for block in document["blocks"] if block["id"] in selected_ids
@@ -126,11 +132,28 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
                 committed = await commit_draft_turn(
                     staged, [] if connected else result["patches"], selected_ids, turn, **operation,
                 )
+                committed_turn = committed["conversation"][-1]
                 if layout:
-                    result["answer"] = committed["conversation"][-1]["answer"]
+                    result["answer"] = committed_turn["answer"]
                     writer({"type": "answer", "message": result["answer"]})
-                update["canvasDocument"] = committed
+                if document.get("conversation"):
+                    # One current write migrates legacy history. Older checkpoints are untouched.
+                    channels = conversation_channels(
+                        [*project_conversation(state), committed_turn],
+                        replace=bool(state.get("messages")),
+                    )
+                else:
+                    channels = conversation_channels([committed_turn])
+                    channels["turnMetadata"] = {**state.get("turnMetadata", {}), **channels["turnMetadata"]}
+                if "result" in state:
+                    update["result"] = None
+                update["question"] = None
+                update.update(channels)
+                update["canvasDocument"] = {key: value for key, value in committed.items() if key != "conversation"}
                 update["canvasRevision"] = revision + 1
+                receiver = managed_result_receiver.get()
+                if receiver is not None:
+                    receiver(result)
             stream({"type": "done"})
             return update
         except CanvasBlockLimitError:

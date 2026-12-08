@@ -24,6 +24,7 @@ tests {
     expect(document).not.to.have.property("queryData");
     expect(document.state).to.deep.equal({"$ticker": "MSFT", "$peer": "AMD"});
     expect(document.blocks).to.deep.equal([]);
-    expect(document.conversation).to.deep.equal([]);
+    expect(document.conversation).to.have.lengthOf(1);
+    expect(document.conversation[0].selectedBlocks).to.deep.equal([{id: "prior-block", title: "Prior title"}]);
   });
 }

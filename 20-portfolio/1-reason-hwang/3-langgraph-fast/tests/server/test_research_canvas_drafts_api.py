@@ -1,4 +1,6 @@
 import asyncio
+import json
+from importlib import import_module
 
 import httpx
 import pytest
@@ -13,6 +15,9 @@ from graph.identifiers import (
     RESEARCH_CANVAS_PREPARE_NODE,
 )
 from graph.primary_graphs.research_canvas_agent import workflow
+from graph.primary_graphs.research_canvas_agent.conversation import (
+    conversation_channels,
+)
 from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
 from graph.primary_graphs.research_canvas_agent.state import (
     ResearchCanvasInput,
@@ -112,7 +117,7 @@ async def test_legacy_ticker_normalizes_on_read_and_accepts_state_only_patch(mon
         assert patch.json()["revision"] == 4
         assert patch.json()["document"]["state"] == bindings
         stored = (await graph.aget_state(config)).values["canvasDocument"]
-        assert stored == patch.json()["document"]
+        assert stored == {key: value for key, value in patch.json()["document"].items() if key != "conversation"}
         assert "ticker" not in stored
         assert (await client.get(path)).json() == patch.json()
 
@@ -184,17 +189,17 @@ async def test_legacy_checkpoint_restores_and_accepts_a_new_turn(monkeypatch, in
         }, config)
         saved = await client.get(path)
         assert saved.status_code == 200
-        assert saved.json() == {
-            "document": {key: value for key, value in result["canvasDocument"].items() if key != "ticker"},
-            "revision": 5,
-        }
+        assert saved.json()["revision"] == 5
+        assert "conversation" not in result["canvasDocument"]
         assert [turn["id"] for turn in saved.json()["document"]["conversation"]] == ["earlier", "new-turn"]
+        assert [message.id for message in result["messages"]] == ["earlier:user", "new-turn:user", "new-turn:assistant"]
         assert saved.json()["document"]["blocks"] == []
 
         patched = await client.patch(path, json={"expectedRevision": 5, "changes": {"title": "Retitled"}})
         assert patched.status_code == 200
         assert patched.json()["revision"] == 6
         assert patched.json()["document"]["title"] == "Retitled"
+        assert patched.json()["document"]["conversation"] == saved.json()["document"]["conversation"]
         assert (await new_graph.aget_state(config)).next == ()
 
 
@@ -227,4 +232,94 @@ async def test_legacy_interrupt_flags_keep_the_turn_boundary(monkeypatch, flag, 
     else:
         assert snapshot.next == ()
         assert snapshot.values["canvasRevision"] == 2
-        assert snapshot.values["canvasDocument"]["conversation"][0]["id"] == "turn"
+        assert "conversation" not in snapshot.values["canvasDocument"]
+        assert list(snapshot.values["turnMetadata"]) == ["turn"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [False, True])
+async def test_saved_run_projects_legacy_response_without_checkpoint_result(monkeypatch, stream):
+    runs = import_module("server.runs.router")
+    assistants = import_module("server.assistants.router")
+
+    async def commit(source, patches, selected_ids, turn):
+        return {**source, "conversation": [*source["conversation"], turn]}
+
+    saver = InMemorySaver()
+    graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=saver)
+    runtime = Runtime()
+    registry = GraphRegistry(saver, graphs={RESEARCH_CANVAS_GRAPH_ID: graph})
+    runtime.manager = RunManager(runtime, registry)
+    monkeypatch.setattr(assistants, "_graph_schemas", registry.schemas())
+    tid = (await runtime.create_thread_persisted({"graph_id": RESEARCH_CANVAS_GRAPH_ID}))["thread_id"]
+    config = {"configurable": {"thread_id": tid}}
+    historical = {"id": "prior", "question": "historical question", "answer": "historical answer"}
+    canonical = {
+        "id": "prior", "question": "canonical question", "answer": "canonical answer",
+        "selectedBlocks": [{"id": "old", "title": "Original title"}],
+        "inlineChatProgram": 'root = Text("inline")', "inlineChatState": {"$size": 12},
+        "activities": [{"type": "status", "message": "Completed lookup"}],
+    }
+    await graph.aupdate_state(
+        config, {
+            "canvasDocument": {"id": "draft", "title": "Canvas", "blocks": [], "conversation": [historical]},
+            "canvasRevision": 1,
+            "result": {"answer": "old saved result"},
+            **conversation_channels([canonical]),
+        }, as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
+    monkeypatch.setattr(runs, "runtime", runtime)
+    monkeypatch.setattr(drafts, "runtime", runtime)
+    monkeypatch.setattr(drafts, "validate_draft_document", _copy_draft)
+    app = FastAPI()
+    app.include_router(runs.router)
+    app.include_router(drafts.router)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
+        path = f"/research-canvas/drafts/{tid}"
+        before = (await client.get(path)).json()
+        assert before["document"]["conversation"] == [canonical]
+        run_path = f"/threads/{tid}/runs"
+        payload = {
+            "assistant_id": RESEARCH_CANVAS_GRAPH_ID,
+            "input": {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "reconnect"},
+            "stream_mode": ["custom", "values"] if stream else ["custom"],
+        }
+        response = await client.post(f"{run_path}/{'stream' if stream else 'wait'}", json=payload)
+        assert response.status_code == 200, response.text
+        if stream:
+            events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+            assert [event["type"] for event in events if "type" in event] == ["answer", "done"]
+            result = next(event for event in reversed(events) if event.get("canvasRevision") == 2)
+        else:
+            result = response.json()
+        assert result["canvasRevision"] == 2
+        assert [turn["id"] for turn in result["canvasDocument"]["conversation"]] == ["prior", "reconnect"]
+        assert result["result"] == {
+            "patches": [], "inlineChatProgram": None, "answer": result["canvasDocument"]["conversation"][-1]["answer"],
+        }
+        saved = (await client.get(path)).json()
+        assert saved["document"]["conversation"] == result["canvasDocument"]["conversation"]
+        stored = (await graph.aget_state(config)).values
+        assert stored.get("result") is None
+        assert "conversation" not in stored["canvasDocument"]
+        assert [message.id for message in stored["messages"]] == [
+            "prior:user", "prior:assistant", "reconnect:user", "reconnect:assistant",
+        ]
+        assert all("question" not in meta and "answer" not in meta for meta in stored["turnMetadata"].values())
+        assert stored["turnMetadata"]["prior"]["inlineChatState"] == {"$size": 12}
+
+        payload["input"]["expectedRevision"] = 2
+        await client.post(f"{run_path}/wait", json=payload)
+        assert (await client.get(path)).json() == saved
+
+        edited = [{**canonical, "inlineChatState": {"$size": 15}}, saved["document"]["conversation"][1]]
+        changed = await client.patch(path, json={"expectedRevision": 2, "changes": {"conversation": edited}})
+        assert changed.json()["document"]["conversation"] == edited
+        raw = (await graph.aget_state(config)).values
+        assert raw["messages"] == stored["messages"]
+        assert raw["turnMetadata"]["prior"]["inlineChatState"] == {"$size": 15}
+
+
+async def _copy_draft(document):
+    return document
