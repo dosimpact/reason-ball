@@ -60,6 +60,54 @@ def test_legacy_text_report_without_inline_facts_can_be_processed():
     assert model3._filing_facts("FORM 8-K/A\nAmended report.\n", SOURCE_URL) == []
 
 
+@pytest.mark.parametrize("form", ["10-K/A", "10-Q/A", "8-K/A"])
+def test_amendment_number_is_preserved_but_detached_from_document_type(form):
+    root = etree.fromstring(f"""
+        <html xmlns:ix="http://www.xbrl.org/2013/inlineXBRL"
+              xmlns:cover="https://xbrl.sec.gov/dei/2025">
+          <body>
+            <ix:nonNumeric id="form" name="cover:DocumentType" continuedAt="amendment">
+              <span>{form}</span></ix:nonNumeric>
+            <ix:continuation id="amendment"><p>(Amendment No. 1)</p></ix:continuation>
+          </body>
+        </html>""")
+    fact, suffix = root[0]
+    source_path = model3.source_xpath(fact)
+    assert model3._normalize_amendment_document_type(root) == {
+        "form": "\n              " + form + "(Amendment No. 1)",
+    }
+    assert root.xpath(source_path) == [fact]
+    assert fact.get("continuedAt") is None
+    assert etree.QName(suffix).namespace == "http://www.w3.org/1999/xhtml"
+    assert "".join(fact.itertext()).strip() == form
+    assert "".join(suffix.itertext()) == "(Amendment No. 1)"
+
+
+@pytest.mark.parametrize(
+    "namespace, form, suffix, extra_attribute, more",
+    [
+        ("https://example.com/dei/2025", "10-K/A", "(Amendment No. 1)", "", ""),
+        ("https://xbrl.sec.gov/dei/2025", "10-K", "(Amendment No. 1)", "", ""),
+        ("https://xbrl.sec.gov/dei/2025", "10-K/A", "(Amendment No. 0)", "", ""),
+        ("https://xbrl.sec.gov/dei/2025", "10-K/A", "(Amendment No. 1) 10-Q/A", "", ""),
+        ("https://xbrl.sec.gov/dei/2025", "10-K/A", "(Amendment No. 1)", 'continuedAt="next"', ""),
+        ("https://xbrl.sec.gov/dei/2025", "10-K/A", "(Amendment No. 1)", "", '<span id="amendment"/>'),
+    ],
+)
+def test_other_document_type_continuations_remain_subject_to_schema_validation(
+    namespace, form, suffix, extra_attribute, more,
+):
+    root = etree.fromstring(f"""
+        <html xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" xmlns:cover="{namespace}">
+          <ix:nonNumeric id="form" name="cover:DocumentType" continuedAt="amendment">{form}</ix:nonNumeric>
+          <ix:continuation id="amendment" {extra_attribute}>{suffix}</ix:continuation>
+          {more}
+        </html>""")
+    original = etree.tostring(root)
+    assert model3._normalize_amendment_document_type(root) == {}
+    assert etree.tostring(root) == original
+
+
 @pytest.mark.parametrize(
     "form,document_type",
     [(form, form) for form in FORM_TYPES]

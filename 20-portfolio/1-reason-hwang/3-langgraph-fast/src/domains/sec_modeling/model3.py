@@ -5,14 +5,14 @@ import json
 import os
 import re
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 from lxml import etree  # type: ignore[attr-defined]
 
-from domains.sec_modeling.inline_document_set import resolve_document_set_header
+from domains.sec_modeling.inline_document_set import INLINE, XHTML, resolve_document_set_header
 from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
 from domains.tenk.document_structure import (
     SUPPORTED_FILING_FORMS,
@@ -29,6 +29,8 @@ _XBRL_MARKUP = re.compile(
 )
 _PLAIN_FILING_MARKUP = re.compile(r"<(?:html|body|document)(?=[\s/>])", re.IGNORECASE)
 _PLAIN_FILING_HEADER = re.compile(r"\bFORM\s+(?:10-K|10-Q|8-K)\b", re.IGNORECASE)
+_DEI_NAMESPACE = re.compile(r"https?://xbrl\.sec\.gov/dei/[0-9]{4}")
+_AMENDMENT_NUMBER = re.compile(r"\(Amendment No\. [1-9][0-9]*\)")
 
 
 def digest(value):
@@ -64,6 +66,54 @@ def _validate_source_url(source_url):
         or not origin.path.startswith("/Archives/")
     ):
         raise ValueError("sourceUrl must identify an HTTPS SEC archive document")
+
+
+def _normalize_amendment_document_type(root):
+    """Detach an unambiguous cover suffix in the temporary Arelle input only."""
+    document_types = []
+    for fact in root.iter(INLINE + "nonNumeric"):
+        if not fact.get("continuedAt") or not fact.get("id") or fact.get("format"):
+            continue
+        prefix, _, concept = fact.get("name", "").partition(":")
+        if concept == "DocumentType" and _DEI_NAMESPACE.fullmatch(
+            fact.nsmap.get(prefix, "")
+        ):
+            document_types.append(fact)
+    if not document_types:
+        return {}
+
+    ids = Counter(element.get("id") for element in root.iter())
+    references = Counter(element.get("continuedAt") for element in root.iter())
+    continuations = {
+        element.get("id"): element for element in root.iter(INLINE + "continuation")
+    }
+    raw_values = {}
+    for fact in document_types:
+        fact_id = fact.get("id")
+        reference = fact.get("continuedAt")
+        suffix = continuations.get(reference)
+        if (
+            suffix is None
+            or suffix.get("continuedAt") is not None
+            or ids[fact_id] != 1
+            or ids[reference] != 1
+            or references[reference] != 1
+            or any(fact.iterdescendants(INLINE + "exclude"))
+            or any(suffix.iterdescendants(INLINE + "*"))
+        ):
+            continue
+        form = "".join(fact.itertext())
+        label = "".join(suffix.itertext())
+        if (
+            form.strip() not in {"10-K/A", "10-Q/A", "8-K/A"}
+            or not _AMENDMENT_NUMBER.fullmatch(label.strip())
+        ):
+            continue
+        raw_values[fact_id] = form + label
+        del fact.attrib["continuedAt"]
+        # Keep its text and element position so original evidence paths remain valid.
+        suffix.tag = XHTML + "div"
+    return raw_values
 
 
 def parse_xbrl(html, source_url):
@@ -121,6 +171,7 @@ def parse_xbrl(html, source_url):
             source_url, controller.webCache.httpUserAgent, directory
         )
         resolve_document_set_header(root, archive_fallback)
+        original_document_types = _normalize_amendment_document_type(root)
         for ref in root.xpath('//*[local-name()="schemaRef"]'):
             attr = "{http://www.w3.org/1999/xlink}href"
             schema_url = urljoin(source_url, ref.get(attr, ""))
@@ -221,7 +272,7 @@ def parse_xbrl(html, source_url):
                         "dataType": qname(fact.concept.typeQname),
                         "balance": fact.concept.balance,
                         "conceptPeriodType": fact.concept.periodType,
-                        "rawValue": fact.rawValue,
+                        "rawValue": original_document_types.get(fact.id, fact.rawValue),
                         "normalizedValue": normalized,
                         "valueType": "numeric" if fact.isNumeric else "text",
                         "isNil": fact.isNil,
