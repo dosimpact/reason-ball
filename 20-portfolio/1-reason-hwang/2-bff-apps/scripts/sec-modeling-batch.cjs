@@ -232,15 +232,16 @@ async function settle(api, filing, stage, batchTag, signal) {
   }
 }
 
-async function processPage(filings, statuses, width, stop, visit) {
-  let next = 0;
+async function processFilings(entries, width, stop, visit) {
   let accepting = true;
-  await Promise.allSettled(Array.from({ length: Math.min(width, filings.length) }, async () => {
+  await Promise.allSettled(Array.from({ length: width }, async () => {
     try {
-      while (accepting && next < filings.length) {
+      while (accepting) {
         stop.signal.throwIfAborted();
-        const index = next++;
-        if (await visit(filings[index], statuses[index]) === false) accepting = false;
+        const entry = await entries.next();
+        stop.signal.throwIfAborted();
+        if (!accepting || entry.done) break;
+        if (await visit(...entry.value) === false) accepting = false;
       }
     } catch (error) {
       stop.abort(error);
@@ -248,6 +249,14 @@ async function processPage(filings, statuses, width, stop, visit) {
   }));
   stop.signal.throwIfAborted();
   return accepting;
+}
+
+function* pageEntries(filings, statuses) {
+  for (const [index, filing] of filings.entries()) yield [filing, statuses[index]];
+}
+
+function processPage(filings, statuses, width, stop, visit) {
+  return processFilings(pageEntries(filings, statuses), Math.min(width, filings.length), stop, visit);
 }
 
 async function processManifest(mode, options) {
@@ -306,57 +315,77 @@ async function processManifest(mode, options) {
     }
     async function processPass(candidates, firstPass) {
       const awaitingSource = [];
-      for (let offset = 0; offset < candidates.length; offset += 100) {
-        const page = candidates.slice(offset, offset + 100);
+      const pageSize = 100;
+      async function visit(filing, initial) {
+        stop.signal.throwIfAborted();
+        if (quotaExhausted) return false;
+        if (firstPass) stats.visited++;
+        let stages = initial;
+        const required = stagesFor(filing);
+        if (completed && required.every(stage => published(initial, filing, stage))) {
+          completed.filings++;
+          if (filing.recentSp500) completed.recentSp500++;
+        }
+        for (const stage of required) {
+          if (quotaExhausted) return false;
+          if (published(stages, filing, stage)) {
+            stats.published[stage]++;
+            continue;
+          }
+          if (mode === 'audit' || (stage === 2 && !published(stages, filing, 1))) {
+            if (waitForSource) awaitingSource.push(filing);
+            else stats.pending++;
+            continue;
+          }
+          const { bsize, bavail } = await statfs(dirname(options.manifest));
+          if (bsize * bavail < minFreeGiB * 1024 ** 3) {
+            throw new Error(`Available local disk dropped below ${minFreeGiB} GiB`);
+          }
+          if (quotaExhausted) return false;
+          let event;
+          try {
+            const run = await settle(api, filing, stage, batchTag, stop.signal);
+            [stages] = await api.status([filing]);
+            const complete = published(stages, filing, stage);
+            event = { runId: run.runId, status: complete ? 'published' : run.status,
+              observedPublication: complete, error: complete ? undefined : run.error };
+          } catch (error) {
+            stop.signal.throwIfAborted();
+            event = { status: 'request_failed', error: error.message };
+          }
+          if (stage !== 1 && event.error?.message === decisionsQuotaExhausted) quotaExhausted = true;
+          await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
+            manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
+          }) + '\n', { mode: 0o600 });
+          if (event.observedPublication) stats.published[stage]++;
+          else stats.failed++;
+        }
+        return !quotaExhausted;
+      }
+      if (mode === 'run' && stageFilter === 1) {
+        async function* sourceEntries() {
+          for (let offset = 0; offset < candidates.length; offset += pageSize) {
+            stop.signal.throwIfAborted();
+            const page = candidates.slice(offset, offset + pageSize);
+            yield* pageEntries(page, await api.status(page));
+          }
+        }
+        let processed = 0;
+        await processFilings(sourceEntries(), Math.min(width, candidates.length), stop, async (...entry) => {
+          const keepAccepting = await visit(...entry);
+          processed++;
+          if (processed % pageSize === 0) console.log(JSON.stringify({ ...stats, visited: processed }));
+          return keepAccepting;
+        });
+        if (processed % pageSize !== 0) console.log(JSON.stringify(stats));
+        return awaitingSource;
+      }
+      for (let offset = 0; offset < candidates.length; offset += pageSize) {
+        const page = candidates.slice(offset, offset + pageSize);
         const statuses = publicationKeys
           ? await auditPageStatuses(api, page, publicationKeys)
           : await api.status(page);
-        await processPage(page, statuses, width, stop, async (filing, initial) => {
-          stop.signal.throwIfAborted();
-          if (quotaExhausted) return false;
-          if (firstPass) stats.visited++;
-          let stages = initial;
-          const required = stagesFor(filing);
-          if (completed && required.every(stage => published(initial, filing, stage))) {
-            completed.filings++;
-            if (filing.recentSp500) completed.recentSp500++;
-          }
-          for (const stage of required) {
-            if (quotaExhausted) return false;
-            if (published(stages, filing, stage)) {
-              stats.published[stage]++;
-              continue;
-            }
-            if (mode === 'audit' || (stage === 2 && !published(stages, filing, 1))) {
-              if (waitForSource) awaitingSource.push(filing);
-              else stats.pending++;
-              continue;
-            }
-            const { bsize, bavail } = await statfs(dirname(options.manifest));
-            if (bsize * bavail < minFreeGiB * 1024 ** 3) {
-              throw new Error(`Available local disk dropped below ${minFreeGiB} GiB`);
-            }
-            if (quotaExhausted) return false;
-            let event;
-            try {
-              const run = await settle(api, filing, stage, batchTag, stop.signal);
-              [stages] = await api.status([filing]);
-              const complete = published(stages, filing, stage);
-              event = { runId: run.runId, status: complete ? 'published' : run.status,
-                observedPublication: complete, error: complete ? undefined : run.error };
-            } catch (error) {
-              stop.signal.throwIfAborted();
-              event = { status: 'request_failed', error: error.message };
-            }
-            if (stage !== 1 && event.error?.message === decisionsQuotaExhausted) quotaExhausted = true;
-            await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
-              manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
-            }) + '\n', { mode: 0o600 });
-            if (event.observedPublication) stats.published[stage]++;
-            else stats.failed++;
-          }
-          return !quotaExhausted;
-        });
+        await processPage(page, statuses, width, stop, visit);
         if (!waitForSource) console.log(JSON.stringify(stats));
         if (quotaExhausted) break;
       }

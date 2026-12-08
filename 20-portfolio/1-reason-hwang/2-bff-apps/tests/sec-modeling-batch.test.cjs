@@ -247,3 +247,71 @@ test('source runner recovers interrupted reads and reconciles a lost submission 
   assert.equal(event.status, 'published');
   assert.equal(event.observedPublication, true);
 });
+
+test('the source runner uses a free slot on the next status page', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-source-pages-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const manifest = join(directory, 'manifest.json');
+  const filings = Array.from({ length: 101 }, (_, index) => ({
+    cik: '0000000001', accessionNo: '0000000001-26-' + String(index + 1).padStart(6, '0'),
+    sourceHash: 'a'.repeat(64), recentSp500: false,
+  }));
+  await writeFile(manifest, JSON.stringify({ version: 1, filings }));
+  const publishedAccessions = new Set(filings.slice(0, 96).map(filing => filing.accessionNo));
+  const held = new Map();
+  const submitted = [];
+  const initialPageSizes = [];
+  let maxActive = 0;
+  let priorPageStillActive = 0;
+  const source = { generationId: 'source', sourceHash: filings[0].sourceHash, searchableChunks: 1 };
+  const run = accession => ({ runId: accession, stage: 1, status: 'SUCCEEDED', config: { batchTag: 'test' } });
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, 'http://localhost');
+    const reply = data => response.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify(data));
+    if (url.pathname === '/internal/sec-modeling/filings/status') {
+      const bytes = [];
+      for await (const chunk of request) bytes.push(chunk);
+      const { filings: requested } = JSON.parse(Buffer.concat(bytes));
+      if (requested.length === 100 || (requested[0].accessionNo === filings[100].accessionNo &&
+          !publishedAccessions.has(requested[0].accessionNo))) initialPageSizes.push(requested.length);
+      return reply({ items: requested.map(filing => ({
+        ...filing, stages: publishedAccessions.has(filing.accessionNo) ? { 1: source } : {},
+      })) });
+    }
+    if (url.pathname === '/api/sec/modeling/runs') {
+      const accession = url.searchParams.get('accessionNo');
+      return reply({ items: publishedAccessions.has(accession) ? [run(accession)] : [] });
+    }
+    const submit = url.pathname.match(/\/filings\/\d+\/([^/]+)\/model-1\/runs$/);
+    if (!submit) return response.writeHead(404).end();
+    const accession = submit[1];
+    submitted.push(accession);
+    if (accession === filings[100].accessionNo) priorPageStillActive = held.size;
+    held.set(accession, () => {
+      held.delete(accession);
+      publishedAccessions.add(accession);
+      reply(run(accession));
+    });
+    maxActive = Math.max(maxActive, held.size);
+    if (submitted.length === 4) held.get(accession)();
+    if (submitted.length === 5) for (const publish of held.values()) publish();
+  });
+  t.after(() => {
+    server.closeAllConnections();
+    return new Promise(resolve => server.close(resolve));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    require.resolve('../scripts/sec-modeling-batch.cjs'), 'run', '--apply',
+    '--cohort', 'remaining', '--source-only', '--bff', base + '/api/sec/modeling',
+    '--fastapi', base, '--manifest', manifest, '--min-free-gib', '0',
+  ], { env: { SEC_MODELING_WORKER_BATCH_TAG: 'test', SEC_MODELING_KEY: 'test' }, timeout: 5000 });
+  assert.deepEqual(initialPageSizes, [100, 1]);
+  assert.equal(maxActive, 4);
+  assert.equal(priorPageStillActive, 3);
+  assert.equal(submitted.length, 5);
+  const progress = stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(progress.map(item => [item.visited, item.published[1]]), [[100, 100], [101, 101]]);
+});
