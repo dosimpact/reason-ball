@@ -206,6 +206,65 @@ def test_access_newswire_original_requires_exact_source_and_metadata(monkeypatch
             parse_filing_document(altered, meta)
 
 
+def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(monkeypatch):
+    meta = FilingMetadata(
+        "0000931182", "ERP OPERATING LTD PARTNERSHIP", "VRMK", "0000950170-25-062853",
+        "2025-05-02", "2025-05-01",
+        "https://www.sec.gov/Archives/edgar/data/931182/000095017025062853/eqr-20250501.htm",
+        "8-K", file_number="000-24920",
+    )
+    lead = document_structure._ERP_ORIGINAL_LEAD_CONTEXT
+    member = document_structure._ERP_ORIGINAL_MEMBER_CONTEXT
+    raw = (
+        '<html><body><ix:header><ix:hidden>'
+        f'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextref="{lead}">0000906107</ix:nonnumeric>'
+        f'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextref="{member}">0001364169</ix:nonnumeric>'
+        '</ix:hidden><ix:resources>'
+        f'<xbrli:context id="{member}"><xbrli:entity>'
+        '<xbrli:identifier scheme="http://www.sec.gov/CIK">0000906107</xbrli:identifier>'
+        '<xbrli:segment><xbrldi:explicitmember dimension="dei:LegalEntityAxis">'
+        'eqr:ErpOperatingLimitedPartnershipMember</xbrldi:explicitmember></xbrli:segment>'
+        '</xbrli:entity></xbrli:context></ix:resources></ix:header>'
+        f'<h1>FORM <ix:nonnumeric name="dei:DocumentType" contextref="{lead}">8-K</ix:nonnumeric></h1>'
+        f'<ix:nonnumeric name="dei:DocumentPeriodEndDate" contextref="{lead}">May 1, 2025</ix:nonnumeric>'
+        f'<ix:nonnumeric name="dei:EntityRegistrantName" contextref="{member}">'
+        'ERP OPERATING LIMITED PARTNERSHIP</ix:nonnumeric>'
+        f'<ix:nonnumeric name="dei:EntityFileNumber" contextref="{member}">0-24920</ix:nonnumeric>'
+        '<h2>Item 8.01 Other Events</h2><p>Notes issued.</p></body></html>'
+    ).encode()
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setattr(document_structure, "_ERP_ORIGINAL_SHA256", digest)
+    graph = parse_filing_document(raw, meta)
+    assert graph["nodes"][0]["properties"]["cik"] == "0000931182"
+    assert graph["nodes"][1]["properties"]["sourceHash"] == digest
+    assert graph["nodes"][1]["properties"]["reportDate"] == "2025-05-01"
+    for altered, metadata in (
+        (raw + b"\n", meta),
+        (raw, replace(meta, cik="0000931183")),
+        (raw, replace(meta, source_url=meta.source_url.replace("eqr-20250501.htm", "other.htm"))),
+        (raw, replace(meta, accession_no="0000950170-25-062854")),
+        (raw, replace(meta, file_number="000-24921")),
+        (raw, replace(meta, report_date="2025-05-02")),
+        (raw, replace(meta, filing_date="2025-05-03")),
+        (raw, replace(meta, form_type="8-K/A")),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:entitycentralindexkey"):
+            parse_filing_document(altered, metadata)
+
+    for altered, field in (
+        (raw.replace(b"0001364169", b"0001364170"), "entitycentralindexkey"),
+        (raw.replace(b"0000906107</xbrli:identifier>", b"0000906108</xbrli:identifier>"), "entitycentralindexkey"),
+        (raw.replace(b"ErpOperatingLimitedPartnershipMember", b"WrongEntityMember"), "entitycentralindexkey"),
+        (raw.replace(b"ERP OPERATING LIMITED PARTNERSHIP", b"OTHER PARTNERSHIP"), "entitycentralindexkey"),
+        (raw.replace(b"0-24920", b"0-24921"), "entitycentralindexkey"),
+        (raw.replace(b">May 1, 2025<", b">May 2, 2025<"), "documentperiodenddate"),
+        (raw.replace(b">8-K</ix:nonnumeric>", b">10-Q</ix:nonnumeric>"), "documenttype"),
+    ):
+        monkeypatch.setattr(document_structure, "_ERP_ORIGINAL_SHA256", sha256(altered).hexdigest())
+        with pytest.raises(ValueError, match=f"Metadata does not match source dei:{field}"):
+            parse_filing_document(altered, meta)
+
+
 @pytest.mark.parametrize("source_date", [b"November 5th, 2026", b"5th November 2026"])
 def test_filing_period_accepts_english_ordinal_without_relaxing_identity(source_date):
     raw = document(

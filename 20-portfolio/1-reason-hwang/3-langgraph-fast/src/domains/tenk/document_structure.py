@@ -31,6 +31,20 @@ _ACCESS_NEWSWIRE_ORIGINAL_METADATA = (
     "2025-05-09",
     "2025-05-13",
 )
+# EDGAR's filing index confirms ERP as CIK 931182. The original XBRL member
+# declares a different CIK, as shown in the SEC-rendered R1 for this accession.
+# https://www.sec.gov/Archives/edgar/data/906107/000095017025062853/0000950170-25-062853-index.htm
+_ERP_ORIGINAL_SHA256 = "ee89b4fe6dbe8cb78071718f0ca5ad97f1dd46e0cad661893b5392a6e4fb42d7"
+_ERP_ORIGINAL_METADATA = (
+    "0000931182",
+    "0000950170-25-062853",
+    "https://www.sec.gov/Archives/edgar/data/931182/000095017025062853/eqr-20250501.htm",
+    "8-K",
+    "2025-05-01",
+    "2025-05-02",
+)
+_ERP_ORIGINAL_MEMBER_CONTEXT = "C_9fba9e1a-8eb6-4721-bc06-ded07aa2d4ab"
+_ERP_ORIGINAL_LEAD_CONTEXT = "C_0164cd08-2a46-4780-82aa-e90a4ef3fec8"
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_START = r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?"
 _CURRENT_REPORT_DATE_LABEL = r"\bDate of report\s*\(\s*Date of earliest event reported\s*\)"
@@ -377,6 +391,42 @@ def _file_number_context(soup: BeautifulSoup, meta: FilingMetadata) -> str | Non
     return None
 
 
+def _verified_erp_original_cik(
+    soup: BeautifulSoup, meta: FilingMetadata, declarations: list[Tag]
+) -> bool:
+    member_context = _ERP_ORIGINAL_MEMBER_CONTEXT
+    if _file_number_context(soup, meta) != member_context or len(declarations) != 2:
+        return False
+    declared = {tag.get("contextref"): tag for tag in declarations if tag.name == "ix:nonnumeric"}
+    member_tag = declared.get(member_context)
+    lead_tag = declared.get(_ERP_ORIGINAL_LEAD_CONTEXT)
+    if member_tag is None or lead_tag is None:
+        return False
+    if (
+        member_tag.get_text(strip=True) != "0001364169"
+        or member_tag.find_parent("ix:hidden") is None
+        or lead_tag.get_text(strip=True) != "0000906107"
+    ):
+        return False
+    contexts = soup.find_all(id=member_context, limit=2)
+    if len(contexts) != 1 or contexts[0].name != "xbrli:context":
+        return False
+    identifiers = contexts[0].find_all("xbrli:identifier")
+    axes = contexts[0].find_all("xbrldi:explicitmember", dimension="dei:LegalEntityAxis")
+    names = soup.find_all(
+        "ix:nonnumeric", attrs={"name": "dei:EntityRegistrantName", "contextref": member_context}
+    )
+    return (
+        len(identifiers) == 1
+        and identifiers[0].get("scheme") == "http://www.sec.gov/CIK"
+        and identifiers[0].get_text(strip=True) == "0000906107"
+        and len(axes) == 1
+        and axes[0].get_text(strip=True) == "eqr:ErpOperatingLimitedPartnershipMember"
+        and len(names) == 1
+        and _registrant_comparison_name(names[0].get_text()) == "erp operating limited partnership"
+    )
+
+
 def _named_co_filer_contexts(
     soup: BeautifulSoup, meta: FilingMetadata, issuer_contexts: dict[str, set[str]]
 ) -> set[str]:
@@ -688,6 +738,7 @@ def _validate_document_identity(
     *,
     required: bool = True,
     pinned_original_cover_date: str | None = None,
+    pinned_erp_original: bool = False,
 ) -> None:
     cik_key = "dei:entitycentralindexkey"
     expected = {
@@ -700,6 +751,8 @@ def _validate_document_identity(
         r"^dei:(?:EntityCentralIndexKey|DocumentType|DocumentPeriodEndDate)$", re.IGNORECASE
     )}):
         declarations[element["name"].casefold()].append(element)
+    if pinned_erp_original and not _verified_erp_original_cik(soup, meta, declarations[cik_key]):
+        raise ValueError(f"Metadata does not match source {cik_key}")
     issuer_contexts: dict[str, set[str]] = {}
     for element in declarations[cik_key]:
         context = element.get("contextref", "")
@@ -714,10 +767,15 @@ def _validate_document_identity(
             soup, meta, issuer_contexts
         )
     for key, expected_value in expected.items():
+        if pinned_erp_original and key == cik_key:
+            continue
         if not expected_value and not required:
             continue
         elements = declarations[key]
-        if key != cik_key:
+        if pinned_erp_original:
+            # The exact ERP original's common form and report date belong to the lead filer.
+            elements = [element for element in elements if element.get("contextref") == _ERP_ORIGINAL_LEAD_CONTEXT]
+        elif key != cik_key:
             if named_co_filer_contexts or cover_co_filer:
                 contexts = named_co_filer_contexts or set(issuer_contexts)
                 scoped = [element for element in elements if element.get("contextref") in contexts]
@@ -727,7 +785,7 @@ def _validate_document_identity(
         elif named_co_filer_contexts or cover_co_filer:
             continue
         if not elements:
-            if required:
+            if required or pinned_erp_original:
                 raise ValueError(f"Missing source identity: {key}")
             continue
         if key.endswith("documentperiodenddate"):
@@ -927,12 +985,24 @@ def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
     """Structure a primary document received from the filing store, including older layouts."""
     meta.validate()
     soup = BeautifulSoup(raw.decode("utf-8", errors="strict"), "html.parser")
-    pinned_original_cover_date = None
-    if (
+    metadata_key = (
         meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date
-    ) == _ACCESS_NEWSWIRE_ORIGINAL_METADATA and sha256(raw) == _ACCESS_NEWSWIRE_ORIGINAL_SHA256:
+    )
+    pinned_original_cover_date = None
+    if metadata_key == _ACCESS_NEWSWIRE_ORIGINAL_METADATA and sha256(raw) == _ACCESS_NEWSWIRE_ORIGINAL_SHA256:
         pinned_original_cover_date = "2025-05-13"
-    _validate_document_identity(soup, meta, required=False, pinned_original_cover_date=pinned_original_cover_date)
+    pinned_erp_original = (
+        metadata_key == _ERP_ORIGINAL_METADATA
+        and _filing_number_parts(meta.file_number) == ("0", "24920")
+        and sha256(raw) == _ERP_ORIGINAL_SHA256
+    )
+    _validate_document_identity(
+        soup,
+        meta,
+        required=False,
+        pinned_original_cover_date=pinned_original_cover_date,
+        pinned_erp_original=pinned_erp_original,
+    )
     if soup.head is not None:
         soup.head.decompose()
     blocks = _body_blocks(soup) if soup.body is not None else list((soup.html or soup).children)
