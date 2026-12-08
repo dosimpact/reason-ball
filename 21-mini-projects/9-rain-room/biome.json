@@ -13,7 +13,6 @@
       "!**/public/**",
       "!**/assets/**",
       "!**/generated/**",
-      "!**/sample/**",
       "!**/artifacts/**",
       "!**/aidlc/**",
       "!**/.codex/**",

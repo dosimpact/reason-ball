@@ -17,7 +17,7 @@
 
 - ALWAYS pnpm workspace + Turborepo를 사용하며 React 웹은 `apps/web`, Expo Development Build WebView 앱은 `apps/mobile`에 둔다.
 - ALWAYS 웹은 FSD 계층과 공개 API를 지키고 Steiger 구조 검사를 통과시킨다. Tailwind CSS·공용 shadcn/ui를 사용하며 Biome은 포맷팅 중심으로 유지한다.
-- NEVER `sample/` 원본을 앱 런타임·빌드·검증 음원으로 import하거나 수정하지 않는다. 명시적인 수동 반입에서만 읽고 서비스 에셋에 독립 복제본을 만든다.
+- ALWAYS 음악은 `apps/web/src/shared/audio/assets/music/`을 단일 원천으로 관리한다. 별도 원본 폴더를 두지 않으며 MP3 변경 시 `music.ts` 카탈로그를 함께 갱신한다.
 
 ## Tech Stack
 

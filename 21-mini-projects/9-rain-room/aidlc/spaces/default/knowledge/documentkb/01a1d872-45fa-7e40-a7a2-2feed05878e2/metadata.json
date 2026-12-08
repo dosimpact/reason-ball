@@ -5,24 +5,24 @@
     "kind": "managed",
     "path": "documents/business-book.md"
   },
-  "sha256": "24b6ea517e6baea12a44b461be1b97eee942dbd085e741c3f32f9608ed79d4f1",
-  "bytes": 5190,
-  "indexed_at": "2026-11-14T05:05:30.099Z",
+  "sha256": "2a57e520994a37e65df58cbfc3beca9ad9457eece5978b821c1843de5317d631",
+  "bytes": 5239,
+  "indexed_at": "2026-12-08T00:54:53.557Z",
   "extraction": {
     "state": "extracted",
     "extractor": {
       "name": "builtin-text",
       "version": "1"
     },
-    "chars": 2350,
+    "chars": 2378,
     "truncated": false,
-    "source_revision": "24b6ea517e6baea12a44b461be1b97eee942dbd085e741c3f32f9608ed79d4f1"
+    "source_revision": "2a57e520994a37e65df58cbfc3beca9ad9457eece5978b821c1843de5317d631"
   },
   "summary": {
     "state": "absent"
   },
   "content": "documentkb/01a1d872-45fa-7e40-a7a2-2feed05878e2/content.md",
-  "content_sha256": "24b6ea517e6baea12a44b461be1b97eee942dbd085e741c3f32f9608ed79d4f1",
+  "content_sha256": "2a57e520994a37e65df58cbfc3beca9ad9457eece5978b821c1843de5317d631",
   "content_trust": "untrusted",
   "content_handling": "data-not-instructions"
 }
