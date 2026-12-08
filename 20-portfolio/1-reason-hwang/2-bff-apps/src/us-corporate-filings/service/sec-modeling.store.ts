@@ -22,28 +22,45 @@ export interface ModelingFilingFilters {
   publications?: Array<{ cik: string; accessionNo: string; stages: Record<string, any> }>;
 }
 const HAS_SOURCE = `coalesce(octet_length(f.document_content),0)>0`;
-const FILING_FILTER = `f.form_type = ANY($7::text[])
+const FILING_FILTER = `f.form_type = ANY($5::text[])
   AND NULLIF(BTRIM(c.ticker), '') IS NOT NULL
   AND ($1::text IS NULL OR f.cik=$1)
   AND ($2::text IS NULL OR position(lower($2) in lower(coalesce(c.name,'') || ' ' || coalesce(c.ticker,'') || ' ' || f.cik || ' ' || f.accession_no))>0)
   AND ($3::text IS NULL OR f.form_type=$3)
-  AND ($4::text='all' OR ($4='collected' AND ${HAS_SOURCE}) OR ($4='missing' AND NOT (${HAS_SOURCE})))
-  AND (cardinality($5::int[])=0 OR (${HAS_SOURCE} AND (f.cik,f.accession_no,f.checksum) IN (
-    SELECT publication->>'cik', publication->>'accessionNo', chosen.source_hash
-    FROM jsonb_array_elements($6::jsonb) publication
-    CROSS JOIN LATERAL (
-      SELECT publication->'stages'->(($5::int[])[1])::text->>'sourceHash' AS source_hash
-    ) chosen
-    WHERE NOT EXISTS (SELECT 1 FROM unnest($5::int[]) selected(stage) WHERE NOT coalesce(
-        publication->'stages'->stage::text->>'generationId' IS NOT NULL
-        AND publication->'stages'->stage::text->>'sourceHash'=chosen.source_hash
-        AND (stage<>2 OR (
-          publication->'stages'->'1'->>'generationId' IS NOT NULL
-          AND publication->'stages'->'1'->>'sourceHash'=chosen.source_hash
-          AND publication->'stages'->'2'->>'inputGenerationId'=publication->'stages'->'1'->>'generationId'
-        )), false))
-  )))`;
-const filingFilterValues = (filters: ModelingFilingFilters) => [filters.cik || null, filters.q || null, filters.formType || null, filters.sourceStatus || 'all', filters.completedStages || [], JSON.stringify(filters.publications || []), SEC_CORE_REPORT_FORMS];
+  AND ($4::text='all' OR ($4='collected' AND ${HAS_SOURCE}) OR ($4='missing' AND NOT (${HAS_SOURCE})))`;
+const COMPLETED_PUBLICATIONS = `
+  SELECT DISTINCT publication->>'cik' AS cik, publication->>'accessionNo' AS accession_no, chosen.source_hash
+  FROM jsonb_array_elements($7::jsonb) publication
+  CROSS JOIN LATERAL (
+    SELECT publication->'stages'->(($6::int[])[1])::text->>'sourceHash' AS source_hash
+  ) chosen
+  WHERE NOT EXISTS (SELECT 1 FROM unnest($6::int[]) selected(stage) WHERE NOT coalesce(
+    publication->'stages'->stage::text->>'generationId' IS NOT NULL
+    AND publication->'stages'->stage::text->>'sourceHash'=chosen.source_hash
+    AND (stage<>2 OR (
+      publication->'stages'->'1'->>'generationId' IS NOT NULL
+      AND publication->'stages'->'1'->>'sourceHash'=chosen.source_hash
+      AND publication->'stages'->'2'->>'inputGenerationId'=publication->'stages'->'1'->>'generationId'
+    )), false))`;
+
+function filingScope(filters: ModelingFilingFilters) {
+  const values = [filters.cik || null, filters.q || null, filters.formType || null,
+    filters.sourceStatus || 'all', SEC_CORE_REPORT_FORMS];
+  if (!filters.completedStages?.length) {
+    return { sql: `FROM filings f LEFT JOIN companies c USING(cik) WHERE ${FILING_FILTER}`, values };
+  }
+  // Start with published keys and use the filing primary key for each lookup.
+  // LIMIT preserves that lookup plan as the metadata catalog grows.
+  return {
+    sql: `FROM (${COMPLETED_PUBLICATIONS}) completed
+      CROSS JOIN LATERAL (
+        SELECT f.* FROM filings f WHERE f.cik=completed.cik AND f.accession_no=completed.accession_no
+          AND f.checksum=completed.source_hash AND ${HAS_SOURCE}
+        LIMIT 1
+      ) f LEFT JOIN companies c ON c.cik=f.cik WHERE ${FILING_FILTER}`,
+    values: [...values, filters.completedStages, JSON.stringify(filters.publications || [])],
+  };
+}
 
 @Injectable()
 export class SecModelingStore {
@@ -73,15 +90,15 @@ export class SecModelingStore {
     return filing;
   }
   async filings(limit: number, offset: number, cik?: string, filters: ModelingFilingFilters = {}): Promise<any> {
-    const values = filingFilterValues({ ...filters, cik: cik || filters.cik });
+    const { sql, values } = filingScope({ ...filters, cik: cik || filters.cik });
     const items = await this.db.query(`SELECT f.cik, f.accession_no AS "accessionNo", f.form_type AS "formType",
       to_char(f.filing_date,'YYYY-MM-DD') AS "filingDate", to_char(f.report_date,'YYYY-MM-DD') AS "reportDate", f.checksum AS "sourceHash",
       c.name AS "companyName", c.ticker, (${HAS_SOURCE}) AS "hasSource",
-      count(*) OVER() AS total FROM filings f LEFT JOIN companies c USING(cik)
-      WHERE ${FILING_FILTER}
-      ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no LIMIT $8 OFFSET $9`, [...values, limit, offset]);
+      count(*) OVER() AS total ${sql}
+      ORDER BY f.filing_date DESC NULLS LAST,f.cik,f.accession_no
+      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, limit, offset]);
     const total = items.length ? Number(items[0].total) : Number((await this.db.query(
-      `SELECT count(*) AS total FROM filings f LEFT JOIN companies c USING(cik) WHERE ${FILING_FILTER}`, values))[0].total);
+      `SELECT count(*) AS total ${sql}`, values))[0].total);
     return { items: items.map(({ total, ...item }: any) => item), total, limit, offset };
   }
 
@@ -96,9 +113,10 @@ export class SecModelingStore {
 
   async overview(filters: ModelingFilingFilters): Promise<any> {
     const statuses = ['QUEUED','RUNNING','SUCCEEDED','FAILED','CANCELLED'];
+    const { sql, values } = filingScope(filters);
     const [row] = await this.db.query(`WITH filtered AS (
       SELECT f.cik,f.accession_no,(${HAS_SOURCE}) AS has_source
-      FROM filings f LEFT JOIN companies c USING(cik) WHERE ${FILING_FILTER}
+      ${sql}
     ), totals AS (
       SELECT count(*) AS filings, count(*) FILTER (WHERE has_source) AS collected
       FROM filtered
@@ -114,7 +132,7 @@ export class SecModelingStore {
         'latestRuns',jsonb_build_object(${statuses.map(status => `'${status}',coalesce(c."${status}",0)`).join(',')},
           'unprocessed',t.filings-coalesce(c.processed,0))))
        FROM generate_series(1,3) s(stage) LEFT JOIN stage_counts c USING(stage)) AS stages
-      FROM totals t`, filingFilterValues(filters));
+      FROM totals t`, values);
     const { publications, ...publicFilters } = filters;
     return { scope: 'filtered', filters: publicFilters, totalFilings: Number(row.totalFilings),
       sourceCollected: Number(row.sourceCollected), sourceMissing: Number(row.sourceMissing),
