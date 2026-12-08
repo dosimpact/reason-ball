@@ -242,10 +242,15 @@ def test_current_report_can_use_period_from_its_own_date_tag_context(form):
     )
     result = parse_filing_document(raw, meta)
     assert result["nodes"][1]["properties"]["reportDate"] == "2026-09-14"
+    delayed = replace(meta, filing_date="2026-09-29", accepted_at="2026-09-29T12:00:17Z")
+    result = parse_filing_document(raw, delayed)
+    assert result["nodes"][1]["properties"]["reportDate"] == "2026-09-14"
 
     for altered, metadata in (
         (raw, replace(meta, report_date="2026-09-13")),
         (raw, replace(meta, filing_date="2026-09-29")),
+        (raw, replace(delayed, accepted_at="2026-09-29T01:00:00Z")),
+        (raw.replace(b'contextRef="report"', b'contextRef="wrong"'), delayed),
         (raw, replace(meta, source_url=meta.source_url.replace("26000024", "26000025"))),
         (raw.replace(b'contextRef="report"', b'contextRef="wrong"'), meta),
         (raw.replace(b"</xbrli:identifier>", b"</xbrli:identifier><xbrli:segment/>"), meta),

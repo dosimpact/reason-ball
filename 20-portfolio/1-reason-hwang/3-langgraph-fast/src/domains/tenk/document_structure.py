@@ -491,16 +491,22 @@ def _document_period_context_matches(
     )
 
 
-def _accepted_after_edgar_cutoff(timestamp: str | None, report_date: str) -> bool:
+def _edgar_acceptance_eastern(timestamp: str | None) -> datetime | None:
     if not isinstance(timestamp, str):
-        return False
+        return None
     try:
         accepted = datetime.fromisoformat(timestamp)
     except ValueError:
-        return False
+        return None
     if accepted.tzinfo is None:
+        return None
+    return accepted.astimezone(ZoneInfo("America/New_York"))
+
+
+def _accepted_after_edgar_cutoff(timestamp: str | None, report_date: str) -> bool:
+    eastern = _edgar_acceptance_eastern(timestamp)
+    if eastern is None:
         return False
-    eastern = accepted.astimezone(ZoneInfo("America/New_York"))
     return eastern.date().isoformat() == report_date and time(17, 30) < eastern.time() <= time(22)
 
 
@@ -534,7 +540,12 @@ def matches_8k_report_dates(
     if period == filed:
         return event < filed
     late_acceptance = event < period < filed and _accepted_after_edgar_cutoff(accepted_at, report_date)
-    if not source_html or not (late_acceptance or event == filed and period < event):
+    delayed_filing = (
+        period < event < filed
+        and (accepted := _edgar_acceptance_eastern(accepted_at)) is not None
+        and accepted.date() == filed.date()
+    )
+    if not source_html or not (late_acceptance or delayed_filing or event == filed and period < event):
         return False
 
     visible = " ".join(display_text(sanitize_html(source_html)).split())
@@ -542,6 +553,8 @@ def matches_8k_report_dates(
         return False
     if late_acceptance or _document_period_context_matches(source_html, cik, event_date, report_date):
         return True
+    if delayed_filing:
+        return False
     headers = list(_CURRENT_REPORT_ITEM.finditer(visible))
     for start, following in zip(headers, [*headers[1:], None], strict=True):
         if start.groups() != ("2", "02"):
