@@ -24,6 +24,8 @@ _XBRL_END = re.compile(rb"(?<=\n)</XBRL>[ \t]*(?:\r?\n)?\Z")
 _ACCESSION = re.compile(
     rb"^[ \t]*ACCESSION NUMBER:[ \t]*([0-9-]+)[ \t]*\r?$", re.MULTILINE
 )
+_INLINE_HEADER = re.compile(rb"<[A-Za-z_][\w.-]*:header(?=[\s>])")
+_HTML_FILENAME = re.compile(rb"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\.html?", re.IGNORECASE)
 _MAX_SUBMISSION_BYTES = 64 * 1024 * 1024
 _MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024
 _ROOTS = {
@@ -105,6 +107,31 @@ class SubmissionTaxonomyFallback:
         accession = f"{digits[:10]}-{digits[10:12]}-{digits[12:]}"
         base = f"https://www.sec.gov/Archives/edgar/data/{self.source['cik']}/{digits}"
         return accession, _submission_bytes(f"{base}/{accession}.txt", self.user_agent)
+
+    def inline_document_sources(self):
+        if self.source is None:
+            return None, ()
+        accession, submission = self.submission
+        if submission is None:
+            return None, ()
+        primary_name = self.source["filename"]
+        primary = _submission_attachment(submission, accession, primary_name)
+        if primary is None:
+            return None, ()
+        names = set()
+        for document in _DOCUMENT.finditer(submission):
+            body = document[1]
+            start = _TEXT_START.search(body)
+            if not start or not _INLINE_HEADER.search(body, start.end()):
+                continue
+            filenames = _FILENAME.findall(body[:start.start()])
+            if len(filenames) == 1 and _HTML_FILENAME.fullmatch(filenames[0]):
+                names.add(filenames[0].decode("ascii"))
+        siblings = (
+            attachment for name in sorted(names - {primary_name})
+            if (attachment := _submission_attachment(submission, accession, name)) is not None
+        )
+        return primary, siblings
 
     def file(self, url):
         match = _archive_path(url)

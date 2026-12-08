@@ -2,8 +2,11 @@ from pathlib import Path
 
 import httpx
 import pytest
+from lxml import etree
 
 from domains.sec_modeling import sec_taxonomy
+from domains.sec_modeling.inline_document_set import INLINE, INSTANCE, resolve_document_set_header
+from domains.sec_modeling.model3 import source_xpath
 
 ARCHIVE = "https://www.sec.gov/Archives/edgar/data/6281/000000628126000087/"
 ACCESSION = "0000006281-26-000087"
@@ -100,6 +103,45 @@ def test_fallback_rejects_missing_ambiguous_or_invalid_attachments(
     )
     assert fallback.file(ARCHIVE + "label.xml") is None
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("case", ["resolved", "wrong-accession", "changed-fact", "duplicate-context", "ambiguous-donor"])
+def test_inline_document_set_preserves_primary_paths_and_uses_only_referenced_resources(
+    case, monkeypatch, tmp_path
+):
+    def document(content):
+        return (
+            '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" '
+            'xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:dei="https://xbrl.sec.gov/dei/2026">'
+            f'<body>{content}</body></html>'
+        ).encode()
+
+    primary = document('<p><ix:nonNumeric id="f-1" name="dei:DocumentType" contextRef="issuer">8-K</ix:nonNumeric></p>')
+    contexts = '<xbrli:context id="issuer"/><xbrli:context id="irrelevant"/>'
+    if case == "duplicate-context":
+        contexts += '<xbrli:context id="issuer"/>'
+    donor = document(
+        '<div style="display:none"><ix:header>'
+        '<ix:hidden><ix:nonNumeric name="dei:EntityRegistrantName" contextRef="irrelevant">Exhibit</ix:nonNumeric></ix:hidden>'
+        '<ix:references/><ix:resources>' + contexts + '</ix:resources></ix:header></div>'
+    )
+    archived = primary.replace(b"8-K", b"10-K") if case == "changed-fact" else primary
+    documents = [("report.htm", archived), ("exhibit.htm", donor)]
+    if case == "ambiguous-donor":
+        documents.append(("other.htm", donor))
+    accession = "0000006281-26-000088" if case == "wrong-accession" else ACCESSION
+    monkeypatch.setattr(sec_taxonomy, "_submission_bytes", lambda *_: submission(documents, accession))
+    fallback = sec_taxonomy.SubmissionTaxonomyFallback(ARCHIVE + "report.htm", "user-agent", tmp_path)
+    root = etree.fromstring(primary)
+    original_path = source_xpath(root.find(".//" + INLINE + "nonNumeric"))
+
+    resolve_document_set_header(root, fallback)
+
+    facts = root.findall(".//" + INLINE + "nonNumeric")
+    assert [(f.get("id"), source_xpath(f)) for f in facts] == [("f-1", original_path)]
+    resources = root.findall(".//" + INSTANCE + "context")
+    assert [r.get("id") for r in resources] == (["issuer"] if case == "resolved" else [])
+    assert bool(root.findall(".//" + INLINE + "references")) is (case == "resolved")
 
 
 @pytest.mark.parametrize("status, content", [(200, b"12345"), (302, b"x"), (404, b"x")])

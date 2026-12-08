@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlparse
 
 from lxml import etree  # type: ignore[attr-defined]
 
+from domains.sec_modeling.inline_document_set import resolve_document_set_header
 from domains.sec_modeling.sec_taxonomy import SubmissionTaxonomyFallback
 from domains.tenk.document_structure import (
     SUPPORTED_FILING_FORMS,
@@ -119,6 +120,7 @@ def parse_xbrl(html, source_url):
         archive_fallback = SubmissionTaxonomyFallback(
             source_url, controller.webCache.httpUserAgent, directory
         )
+        resolve_document_set_header(root, archive_fallback)
         for ref in root.xpath('//*[local-name()="schemaRef"]'):
             attr = "{http://www.w3.org/1999/xlink}href"
             schema_url = urljoin(source_url, ref.get(attr, ""))

@@ -167,6 +167,8 @@ ignored reference checkout에 런타임을 의존시키지 않는다. Neo4j vect
 
 SEC 아카이브의 개별 taxonomy 첨부 파일을 가져오지 못하면 같은 공시 번호의 공식 전체 제출 텍스트(`.txt`)에서 일치하는 파일명을 찾는다. 제출 헤더의 공시 번호, 유일한 파일명, XML 루트를 확인하고 파일을 임시 경로에서 Arelle에 제공한다. 전체 제출본은 64 MiB, 개별 추출 파일은 16 MiB로 제한한다. 동일 공시에서 원본 taxonomy를 확보할 수 없는 경우에는 게시를 실패 처리한다.
 
+여러 문서로 구성된 인라인 XBRL 제출에서 주 공시 문서에 사실 태그가 있고 `ix:header`가 없으면 같은 SEC 접수번호의 공식 전체 제출본을 확인한다. 저장된 문서의 인라인 사실·참조·네임스페이스가 전체 제출본의 주 문서와 일치하는 경우, 단일 첨부 문서에서 주 문서가 참조한 고유 context·unit과 schema 참조를 보완한다. 첨부 문서의 사실을 합산하지 않으며 주 문서 각 태그의 XPath를 유지한다. KeyCorp `0001628280-26-040502`에서 주 문서 사실 32개의 발행사 식별과 XPath를 확인했다. 운영 실행은 XBRL 검증 후 Decisions에 도달했고 할당량 초과 HTTP 429로 종료됐다. Bruno 테스트와 관리 화면에서 모델링 1 게시 유지와 모델링 3 실행 상태를 확인했다. [KeyCorp SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/91576/000162828026040502/0001628280-26-040502-index.htm)
+
 ### 정적 사전 제외
 
 `3-langgraph-fast/src/domains/sec_modeling/model3_policy.json`을 버전 관리한다. 정책 변경 후 worker를 재시작하여 적용한다.
