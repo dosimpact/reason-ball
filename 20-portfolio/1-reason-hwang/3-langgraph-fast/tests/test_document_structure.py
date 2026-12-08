@@ -448,6 +448,35 @@ def test_named_joint_registrant_requires_its_sec_archive_and_legal_context(store
         parse_filing_document(raw, replace(metadata, report_date="2025-12-30"))
 
 
+def test_joint_annual_report_expands_company_in_name_with_matching_file_number():
+    raw = b"""<html><body><ix:header><ix:hidden>
+      <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="lead">0001992267</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentType" contextRef="lead">10-K</ix:nonnumeric>
+      <ix:nonnumeric name="dei:DocumentPeriodEndDate" contextRef="lead">December 31, 2025</ix:nonnumeric>
+    </ix:hidden><ix:resources><xbrli:context id="co-filer"><xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001992267</xbrli:identifier>
+      <xbrli:segment><xbrldi:explicitmember dimension="dei:LegalEntityAxis">test:RegistrantMember</xbrldi:explicitmember></xbrli:segment>
+    </xbrli:entity></xbrli:context></ix:resources></ix:header>
+    <p><ix:nonnumeric name="dei:EntityRegistrantName" contextRef="co-filer">Public Service Company of New Mexico</ix:nonnumeric></p>
+    <p><ix:nonnumeric name="dei:EntityFileNumber" contextRef="co-filer">001-06986</ix:nonnumeric></p>
+    <h2>Item 1. Business</h2><p>Joint registrant annual report.</p></body></html>"""
+    metadata = FilingMetadata(
+        cik="0000081023", name="PUBLIC SERVICE CO OF NEW MEXICO", ticker="PNMXO",
+        accession_no="0001992267-26-000007", filing_date="2026-03-27", report_date="2025-12-31",
+        source_url="https://www.sec.gov/Archives/edgar/data/81023/000199226726000007/etbci-20251231.htm",
+        file_number="001-06986",
+    )
+    result = parse_filing_document(raw, metadata)
+    assert result["nodes"][0]["properties"]["cik"] == metadata.cik
+    for rejected in (
+        replace(metadata, file_number=None),
+        replace(metadata, file_number="001-06985"),
+        replace(metadata, name="PUBLIC SERVICE CO OF ARIZONA"),
+    ):
+        with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+            parse_filing_document(raw, rejected)
+
+
 def test_joint_current_report_identifies_untagged_registrant_from_cover_table():
     raw = b"""<html><body><ix:header><ix:hidden>
       <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="other">0000815097</ix:nonnumeric>

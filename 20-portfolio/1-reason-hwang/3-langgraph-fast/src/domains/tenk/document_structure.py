@@ -329,8 +329,10 @@ def _inline_date_text(soup: BeautifulSoup, element: Tag) -> str:
     return "".join(parts)
 
 
-def _registrant_comparison_name(name: str) -> str:
+def _registrant_comparison_name(name: str, *, corroborated: bool = False) -> str:
     normalized = " ".join(name.casefold().split()).replace(" & ", " and ")
+    if corroborated:
+        normalized = re.sub(r"\bco\.?(?= of )", "company", normalized)
     return re.sub(r" co\.?$", " company", normalized)
 
 
@@ -376,11 +378,14 @@ def _named_co_filer_contexts(
         return set()
     matched = set()
     file_number_context = _file_number_context(soup, meta)
+    corroborated_name = _registrant_comparison_name(meta.name, corroborated=True)
     for name in soup.find_all(attrs={"name": re.compile("^dei:EntityRegistrantName$", re.IGNORECASE)}):
         context_id = name.get("contextref")
         if not context_id or (context_id in issuer_contexts and context_id != file_number_context):
             continue
-        if _registrant_comparison_name(name.get_text()) != expected_name:
+        corroborated = context_id == file_number_context
+        expected = corroborated_name if corroborated else expected_name
+        if _registrant_comparison_name(name.get_text(), corroborated=corroborated) != expected:
             continue
         contexts = soup.find_all(id=context_id, limit=2)
         if len(contexts) != 1 or contexts[0].name != "xbrli:context":
