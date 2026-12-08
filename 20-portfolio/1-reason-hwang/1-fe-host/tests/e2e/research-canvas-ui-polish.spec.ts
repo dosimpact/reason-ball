@@ -59,7 +59,7 @@ test("applies the current ticker while the previous search result is still recen
   await input.press("Enter");
   await expect(page.getByRole("button", { name: "연결 종목 NVDA" })).toBeEnabled();
   expect(fixture.writes).toHaveLength(1);
-  expect(fixture.writes[0].changes.ticker).toBe("NVDA");
+  expect(fixture.writes[0].changes).toEqual({ state: { $ticker: "NVDA" } });
 });
 
 test("leaves a slow shared canvas without showing its late error in the workspace", async ({ page }) => {

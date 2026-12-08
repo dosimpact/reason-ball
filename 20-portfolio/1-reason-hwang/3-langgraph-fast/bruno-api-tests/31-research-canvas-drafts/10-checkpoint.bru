@@ -16,5 +16,7 @@ tests {
     const {values} = res.getBody();
     expect(values.canvasRevision).to.equal(2);
     expect(values.canvasDocument.title).to.equal("Edited");
+    expect(values.canvasDocument).not.to.have.property("ticker");
+    expect(values.canvasDocument.state).to.deep.equal({"$ticker": "MSFT", "$peer": "AMD"});
   });
 }

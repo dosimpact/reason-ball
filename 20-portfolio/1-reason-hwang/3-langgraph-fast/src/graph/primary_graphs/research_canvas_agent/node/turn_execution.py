@@ -38,7 +38,7 @@ from graph.subgraph.price_agent.tools.yahoo_finance import (
 from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for_closes
 
 from ..diagnostics import log_failure
-from ..draft_document import stage_draft_edits
+from ..draft_document import draft_symbol, normalize_draft_ticker, stage_draft_edits
 from ..prompts.compose import select_prompt_profiles
 from ..prompts.turn import (
     ANSWER_PROMPT,
@@ -260,9 +260,11 @@ def _query_line(
 def _state_binding(parts: dict[str, str], state: dict, ref: str):
     if ref in state or ref[1:] in state:
         return state.get(ref, state.get(ref[1:]))
-    line = parts.get(ref, "")
+    value = parts.get(ref, "").partition("=")[2].strip()
+    if value.startswith("'") and value.endswith("'") and "\\" not in value:
+        return value[1:-1]
     try:
-        return json.loads(line.partition("=")[2])
+        return json.loads(value)
     except ValueError:
         return None
 
@@ -382,7 +384,7 @@ def _draft_bindings(document: dict, ticker: str | None) -> dict:
     record_bytes = 0
     adapter = TypeAdapter(StateValue)
     row_adapter = TypeAdapter(Record)
-    for key, value in document.get("state", {}).items():
+    for key, value in (document.get("state") or {}).items():
         if not key.startswith("$") or key in bindings:
             continue
         if isinstance(value, dict) and "value" in value:
@@ -412,11 +414,14 @@ def _draft_bindings(document: dict, ticker: str | None) -> dict:
 
 
 def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
+    document = normalize_draft_ticker(document)
     blocks = document["blocks"]
-    program = document.get("program") if blocks else None
-    parts = statements(program) if program else {}
-    ticker = document["ticker"]
-    bindings = _draft_bindings(document, ticker if "$ticker" in parts else None)
+    saved_program = document.get("program")
+    program = saved_program if blocks else None
+    parts = statements(saved_program) if saved_program else {}
+    saved_state = document.get("state") or {}
+    ticker = saved_state.get("$ticker") or draft_symbol(_state_binding(parts, {}, "$ticker"))
+    bindings = _draft_bindings(document, ticker)
     rendered = {
         block["id"]: block
         for block in state.get("canvas") or []
@@ -424,7 +429,7 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
     }
     rich_text_state = {}
     for binding in {binding for line in parts.values() for binding in editor_bindings(line)}:
-        saved_value = document.get("state", {}).get(binding)
+        saved_value = saved_state.get(binding)
         if isinstance(saved_value, dict) and "value" in saved_value:
             saved_value = saved_value["value"]
         try:
@@ -436,6 +441,9 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
     canvas = []
     for block in blocks:
         block_id, declaration = block["id"], block.get("declaration")
+        legacy_prefix = "saved_" + "_".join(f"{ord(char):x}" for char in block_id) + "_"
+        legacy = not program or bool(declaration and declaration.startswith(legacy_prefix))
+        rendered_declaration = declaration or (f"{legacy_prefix}root" if not program else None)
         saved = CanvasBlock.model_validate({
             "id": block_id,
             "title": block["title"][:160],
@@ -452,13 +460,16 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
             context = CanvasBlock.model_validate(rendered[block_id])
         except (KeyError, ValidationError):
             context = None
-        if context and (context.statement != saved.statement or context.parentId != saved.parentId):
+        if context and (context.statement not in (saved.statement, rendered_declaration) or context.parentId != saved.parentId):
             context = None
         original_query = saved.query
         evaluated = context.query if context and context.queryIsCurrent else None
         candidate = original_query or evaluated
         if candidate:
-            if original_query and ticker and block.get("linked") is not False and isinstance(candidate, (PriceQuery, SecQuery)):
+            if legacy and evaluated is not None and type(evaluated) is type(candidate):
+                # Legacy connectors merge evaluated DSL arguments over saved metadata.
+                candidate = evaluated
+            elif legacy and ticker and block.get("linked") is not False and isinstance(candidate, (PriceQuery, SecQuery)):
                 candidate = candidate.model_copy(update={"ticker": ticker})
             saved.query = _visible_query(
                 candidate, reachable_statements(parts, declaration), bindings, evaluated,
@@ -491,7 +502,7 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
     return Request.model_validate({
         **state,
         "workbook": None,
-        "ticker": ticker or None,
+        "ticker": ticker,
         "program": program,
         "state": bindings,
         "richTextState": rich_text_state,
@@ -509,7 +520,9 @@ def _ticker_binding(
             value = _state_binding(parts, state, ref)
             if isinstance(value, str) and value.upper() == ticker.upper():
                 return ref
-    ref = f"${namespace}_ticker" if "$ticker" in parts else "$ticker"
+    saved_ticker = draft_symbol(state.get("$ticker"))
+    common_reserved = "$ticker" in parts or (saved_ticker and saved_ticker.upper() != ticker.upper())
+    ref = f"${namespace}_ticker" if common_reserved else "$ticker"
     lines.append(f"{ref} = {_literal(ticker)}")
     return ref
 

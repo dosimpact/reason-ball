@@ -2,7 +2,7 @@ import { createParser, mergeStatements, parseExpression, split, tokenize, walkAS
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import type { CanvasPatch } from "../api/research-canvas";
 import {
-  appendCanvasReferences, canvasStatements, childSlots, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
+  appendCanvasReferences, canonicalCanvasSnapshot, canvasStatements, childSlots, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
   materializeCanvas, rewriteCanvasReferences, validateCanvasObjectKeys,
 } from "./canvas-program";
 import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
@@ -72,7 +72,7 @@ function mergeEditorState(before: Snapshot, patch: CanvasPatch, targets: Map<str
 }
 
 export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetIds: string[]): Snapshot {
-  const before = materializeCanvas(snapshot);
+  const before = materializeCanvas(canonicalCanvasSnapshot(snapshot));
   const existing = canvasStatements(before.program ?? emptyProgram);
   const changes = canvasStatements(patch.program);
   if (!changes.size || changes.size !== split(tokenize(patch.program)).length) {
@@ -94,7 +94,7 @@ export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetI
   if (root && before.blocks.length) assertAppendedRoot(existing.get("root") ?? emptyProgram, root);
 
   const program = mergeStatements(before.program ?? emptyProgram, patch.program);
-  const parsed = validateCanvasProgram(program);
+  validateCanvasProgram(program);
   const merged = canvasStatements(program);
   for (const [name, expression] of changes) {
     if (merged.get(name) !== expression) throw new Error("수정 결과에 연결되지 않은 OpenUI 선언이 있습니다.");
@@ -117,11 +117,10 @@ export function mergeCanvasPatch(snapshot: Snapshot, patch: CanvasPatch, targetI
     }
   }
 
-  return researchCanvasSnapshot.parse({
+  return canonicalCanvasSnapshot(researchCanvasSnapshot.parse({
     ...next,
     ...mergeEditorState(before, patch, allowed, existing, merged),
-    ticker: before.ticker || (typeof parsed.stateDeclarations.$ticker === "string" ? parsed.stateDeclarations.$ticker : ""),
-  });
+  }));
 }
 
 export function inlineProgramIncludesAnswer(program: string, answer: string): boolean {
@@ -140,11 +139,11 @@ export function inlineProgramIncludesAnswer(program: string, answer: string): bo
 
 export function indexInlineProgram(program: string): Snapshot {
   validateCanvasProgram(program);
-  return indexCanvasProgram({ ticker: "", blocks: [] }, program);
+  return indexCanvasProgram({ blocks: [] }, program);
 }
 
 export function pinInlineBlock(snapshot: Snapshot, inline: Snapshot, id: string, state: Snapshot["state"], parentId?: string): Snapshot {
-  const before = materializeCanvas(snapshot);
+  const before = materializeCanvas(canonicalCanvasSnapshot(snapshot));
   const selected = inline.blocks.find(block => block.id === id);
   if (!selected?.declaration) throw new Error("추가할 블록을 찾을 수 없습니다.");
   const base = before.program ?? emptyProgram;
@@ -188,13 +187,14 @@ export function pinInlineBlock(snapshot: Snapshot, inline: Snapshot, id: string,
 
   const combinedState = { ...before.state };
   for (const [name, value] of Object.entries(state ?? {})) {
-    if (dependencies.has(name) && !reused.has(name)) combinedState[names.get(name) ?? name] = value;
+    const destination = names.get(name) ?? name;
+    if (destination === "$ticker" && Object.hasOwn(combinedState, "$ticker")) continue;
+    if (dependencies.has(name) && !reused.has(name)) combinedState[destination] = value;
   }
-  const result = researchCanvasSnapshot.parse({
+  const result = canonicalCanvasSnapshot(researchCanvasSnapshot.parse({
     ...indexCanvasProgram(before, program),
     state: combinedState,
-    ticker: before.ticker || (typeof inlineDefaults.$ticker === "string" ? inlineDefaults.$ticker : ""),
-  });
+  }));
   assertPreviousBlocks(before, result);
   if (result.blocks.length <= before.blocks.length) throw new Error("블록을 추가할 수 없습니다.");
   return result;

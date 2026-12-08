@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { MAX_RESEARCH_CANVAS_BLOCKS, researchCanvasBlockDraft, researchCanvasPatchEvent } from "@/shared/lib/research-canvas-snapshot";
 import {
-  canvasStatements, canNestCanvasBlock, indexCanvasProgram, materializeCanvas, moveCanvasBlock, moveCanvasBlockOneStep,
+  canonicalCanvasSnapshot, canvasStatements, canNestCanvasBlock, indexCanvasProgram, materializeCanvas, moveCanvasBlock, moveCanvasBlockOneStep,
   removeCanvasBlock, validateCanvasBlockStructure,
 } from "./canvas-program";
 import { indexInlineProgram, mergeCanvasPatch, validateCanvasProgram } from "./incremental-editing";
@@ -128,7 +128,7 @@ function applyStagedEdit(snapshot: Snapshot, edit: z.infer<typeof draftEdit>): S
 
 export function processResearchCanvasDraft(input: unknown) {
   const request = draftRequest.parse(input);
-  const { document } = request;
+  const document = canonicalCanvasSnapshot(request.document);
   if (request.mode === "validate") {
     if (!document.program && !document.blocks.length) return document;
     return researchCanvasDocument.parse({ ...document, ...validateSnapshot(materializeCanvas(document)) });

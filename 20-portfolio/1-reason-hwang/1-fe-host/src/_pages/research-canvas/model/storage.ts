@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { researchCanvasDocument, type ResearchCanvas } from "./research-canvas";
+import { canonicalCanvasSnapshot } from "./canvas-program";
 import type { Owned } from "../api/research-canvas";
 
 const canvasesKey = "research-canvas-v1";
@@ -16,7 +17,7 @@ export function readCanvases(): CachedCanvas[] {
     if (!Array.isArray(entries)) return [];
     return entries.flatMap(entry => {
       const canvas = cachedCanvas.safeParse(entry);
-      return canvas.success ? [canvas.data] : [];
+      return canvas.success ? [canonicalCanvasSnapshot(canvas.data)] : [];
     });
   } catch { return []; }
 }

@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
 import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
+import { canonicalCanvasSnapshot } from "../model/canvas-program";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
 import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
@@ -88,9 +89,9 @@ export class CanvasRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-const serverDraft = z.object({ document: researchCanvasDocument, revision: z.number().int().positive() });
+const serverDraft = z.object({ document: researchCanvasDocument.transform(canonicalCanvasSnapshot), revision: z.number().int().positive() });
 export type ServerDraft = z.infer<typeof serverDraft>;
-type DraftChanges = Partial<Omit<ResearchCanvas, "program" | "state" | "queryData">> & { program?: string | null; state?: Snapshot["state"] | null; queryData?: Snapshot["queryData"] | null };
+type DraftChanges = Partial<Omit<ResearchCanvas, "ticker" | "program" | "state" | "queryData">> & { program?: string | null; state?: Snapshot["state"] | null; queryData?: Snapshot["queryData"] | null };
 
 function draftPath(threadId: string) {
   return `${runtime}/research-canvas/drafts/${encodeURIComponent(threadId)}`;
@@ -195,7 +196,7 @@ export async function importShare(id: string) {
 }
 export async function publishShare(title: string, topic: string, listed: boolean, snapshot: Snapshot) {
   return listing.partial().extend({ id: z.string(), ownerToken: z.string() })
-    .parse(await request(shares, json("POST", { title, topic, listed, snapshot })));
+    .parse(await request(shares, json("POST", { title, topic, listed, snapshot: canonicalCanvasSnapshot(snapshot) })));
 }
 export async function updateShare(owner: Owned, patch: Pick<Owned, "title" | "topic" | "listed">) {
   await request(`${shares}/${encodeURIComponent(owner.id)}`, json("PATCH", patch, owner.ownerToken));

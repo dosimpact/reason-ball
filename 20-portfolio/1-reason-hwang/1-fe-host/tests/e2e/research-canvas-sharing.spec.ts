@@ -247,6 +247,8 @@ test("published data includes current Queries and leaves a prior private ticker 
   const response = await page.request.get(`/api/research-canvas/shares/${id}`);
   expect(response.ok()).toBe(true);
   const { snapshot } = await response.json();
+  expect(snapshot).not.toHaveProperty("ticker");
+  expect(snapshot.state.$ticker).toBe("NVDA");
   expect(Object.keys(snapshot.queryData).sort()).toEqual([
     'research_canvas_sec:{"ticker":"AMD"}',
     'research_canvas_sec:{"ticker":"NVDA"}',

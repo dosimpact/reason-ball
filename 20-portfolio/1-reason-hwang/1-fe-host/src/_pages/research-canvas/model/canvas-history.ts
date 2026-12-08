@@ -20,7 +20,6 @@ function restoreChangedValues(
 export function applyCanvasHistory(current: Snapshot, { before, after }: CanvasHistoryEntry, undo: boolean): Snapshot {
   const [from, to] = undo ? [after, before] : [before, after];
   return {
-    ticker: from.ticker === to.ticker ? current.ticker : to.ticker,
     program: from.program === to.program ? current.program : to.program,
     blocks: JSON.stringify(from.blocks) === JSON.stringify(to.blocks) ? current.blocks : to.blocks,
     state: restoreChangedValues(current.state, from.state, to.state),

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/react-lang";
 import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
+import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
 import { CanvasGridContext, CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
@@ -85,7 +86,7 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 export function ResearchCanvasGrid({
   snapshot, queryResults = noResults, busy, frozen = false, savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
 }: Props) {
-  const current = useMemo(() => materializeCanvas(snapshot), [snapshot]);
+  const current = useMemo(() => materializeCanvas(snapshot, frozen), [snapshot, frozen]);
   const projection = useMemo(() => projectCanvasPeriod({
     ...current, program: pruneCanvasProgram(current.program ?? ""),
   }), [current]);
@@ -187,7 +188,7 @@ export function ResearchCanvasGrid({
     const sourceUrls = [block, ...ancestors].flatMap(item => item.sourceUrl ? [item.sourceUrl] : []);
     const legacy = isLegacyCanvasBlock(block);
     const linked = block.linked !== false;
-    const query = block.query ? linkedQuery(block.query, linked ? current.ticker : "") : undefined;
+    const query = block.query && legacy ? linkedQuery(block.query, linked ? canvasCommonTicker({ state: initialState }) : "") : undefined;
     const queryStatements = legacy && query ? [...canvasStatements(extractBlockProgram(current, id))]
       .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
 

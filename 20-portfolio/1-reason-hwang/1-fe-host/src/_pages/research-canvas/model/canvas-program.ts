@@ -1,5 +1,5 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
-import { MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
+import { canvasCommonTicker, normalizeCanvasTicker, MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
@@ -314,25 +314,63 @@ export function isLegacyCanvasBlock(block: Block): boolean {
   return !!block.declaration?.startsWith(legacyPrefix(block.id));
 }
 
+export function canvasProgramTicker(program?: string): string {
+  const source = canvasStatements(program ?? "").get("$ticker");
+  if (!source) return "";
+  const expression = parseExpression(tokenize(source));
+  return expression.k === "Str" ? canvasCommonTicker({ ticker: expression.v }) : "";
+}
+
+export function canvasTicker(snapshot: Snapshot, frozen = false): string {
+  return canvasCommonTicker(snapshot, frozen) || canvasProgramTicker(snapshot.program);
+}
+
+function legacyTickerBinding(block: Block): string {
+  return `$${legacyPrefix(block.id)}ticker`;
+}
+
+export function canvasStateForSave(snapshot: Snapshot, state: Record<string, unknown>): Record<string, unknown> {
+  const saved = { ...state };
+  for (const block of snapshot.blocks) {
+    if (block.linked !== false && block.query && block.query.type !== "fred" && isLegacyCanvasBlock(block)) {
+      delete saved[legacyTickerBinding(block)];
+    }
+  }
+  return saved;
+}
+
+export function canonicalCanvasSnapshot<T extends Snapshot>(snapshot: T): T {
+  const normalized = normalizeCanvasTicker(snapshot);
+  const defaultTicker = canvasCommonTicker(normalized) ? "" : canvasProgramTicker(normalized.program);
+  const state = normalized.state ?? (defaultTicker ? {} : undefined);
+  if (!state) return normalized;
+  const saved = canvasStateForSave(normalized, state);
+  if (defaultTicker) saved.$ticker = defaultTicker;
+  return { ...normalized, state: saved };
+}
+
 export function canvasInitialState(snapshot: Snapshot, frozen: boolean): Record<string, unknown> {
   const state = { ...snapshot.state };
   const declarations = canvasStatements(snapshot.program ?? "");
-  if (!frozen && snapshot.ticker && declarations.has("$ticker")) state.$ticker = snapshot.ticker;
+  const ticker = canvasTicker(snapshot, frozen);
+  const legacyTicker = frozen ? snapshot.ticker ?? ticker : ticker;
+  if (ticker) state.$ticker = ticker;
 
   for (const block of snapshot.blocks) {
     if (!block.query || block.query.type === "fred") continue;
-    const name = `$${legacyPrefix(block.id)}ticker`;
+    const name = legacyTickerBinding(block);
     if (!declarations.has(name)) continue;
-    const ticker = block.linked !== false && snapshot.ticker ? snapshot.ticker : block.query.ticker;
-    if (!frozen || state[name] === undefined) state[name] = ticker;
+    const linked = block.linked !== false && legacyTicker;
+    if (!frozen || state[name] === undefined) state[name] = linked || block.query.ticker;
   }
   return state;
 }
 
-export function materializeCanvas(snapshot: Snapshot): Snapshot {
+export function materializeCanvas(snapshot: Snapshot, frozen = false): Snapshot {
   if (snapshot.program !== undefined) return snapshot;
   const statements = new Map<string, string>();
   const state = { ...snapshot.state };
+  const legacyTicker = frozen ? snapshot.ticker ?? canvasTicker(snapshot, true) : "";
   const ordered = [...snapshot.blocks].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
   const blocks = ordered.map(({ program, state: localState, ...block }) => {
     const original = canvasStatements(program ?? "");
@@ -358,7 +396,9 @@ export function materializeCanvas(snapshot: Snapshot): Snapshot {
     }
     const tickerBinding = names.get("$ticker");
     if (tickerBinding && block.query && block.query.type !== "fred") {
-      state[tickerBinding] = block.linked !== false && snapshot.ticker ? snapshot.ticker : block.query.ticker;
+      if (block.linked === false) state[tickerBinding] = block.query.ticker;
+      else if (frozen) state[tickerBinding] = legacyTicker || block.query.ticker;
+      else delete state[tickerBinding];
     }
     return { ...block, declaration, parentId: undefined };
   });

@@ -1,16 +1,31 @@
-import { canvasInitialState, canvasStatements, pruneCanvasProgram, reachableCanvasReferences } from "./canvas-program";
+import { canvasCommonTicker, normalizeCanvasTicker } from "@/shared/lib/research-canvas-snapshot";
+import { canvasInitialState, canvasProgramTicker, canvasStateForSave, canvasStatements, pruneCanvasProgram, reachableCanvasReferences } from "./canvas-program";
 import { canvasPeriodSettings, projectCanvasPeriod, withCanvasPeriodSettings } from "./canvas-period";
 import { evaluateCanvasQueries } from "./canvas-query-context";
 import type { Snapshot } from "./research-canvas";
 
-export function pruneCanvasPublication(snapshot: Snapshot): Snapshot {
+export function pruneCanvasPublication(snapshot: Snapshot, historical = false): Snapshot {
   // A legacy snapshot stores independent programs, state and frozen data per block.
-  if (snapshot.program === undefined) return snapshot;
-  const program = pruneCanvasProgram(snapshot.program);
+  if (historical && snapshot.program === undefined) return snapshot;
+  if (historical && snapshot.ticker !== undefined && snapshot.program !== undefined) {
+    const state = canvasInitialState(snapshot, true);
+    // The old frozen renderer used the saved binding or the DSL default for native Queries.
+    const ticker = canvasCommonTicker({ state: snapshot.state }) || canvasProgramTicker(snapshot.program);
+    if (ticker) state.$ticker = ticker;
+    snapshot = { ...snapshot, state };
+  }
+  snapshot = normalizeCanvasTicker(snapshot, true);
+  const source = snapshot.program;
+  if (source === undefined) return snapshot;
+  if (!canvasCommonTicker(snapshot)) {
+    const ticker = canvasProgramTicker(source);
+    if (ticker) snapshot = { ...snapshot, state: { ...snapshot.state, $ticker: ticker } };
+  }
+  const program = pruneCanvasProgram(source);
   const statements = canvasStatements(program);
   const reachable = reachableCanvasReferences(statements);
-  const state = snapshot.state && withCanvasPeriodSettings(
-    Object.fromEntries(Object.entries(snapshot.state).filter(([name]) => reachable.has(name))),
+  const storedState = snapshot.state && withCanvasPeriodSettings(
+    Object.fromEntries(Object.entries(snapshot.state).filter(([name]) => name === "$ticker" || reachable.has(name))),
     canvasPeriodSettings(snapshot.state),
   );
   const blocks = snapshot.blocks.flatMap(block => {
@@ -20,6 +35,7 @@ export function pruneCanvasPublication(snapshot: Snapshot): Snapshot {
     void _state;
     return [metadata];
   });
+  const state = historical || !storedState ? storedState : canvasStateForSave(snapshot, storedState);
   const current = { ...snapshot, program, state, blocks };
   if (!snapshot.queryData) return current;
   const { snapshot: projected } = projectCanvasPeriod(current);

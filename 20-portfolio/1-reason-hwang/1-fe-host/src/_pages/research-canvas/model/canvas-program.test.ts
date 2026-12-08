@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OpenuiSystemPromptSpec, runtimeOpenuiSchema, savedOpenuiSchema } from "@/shared/config";
 import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 import {
-  canvasInitialState, canvasGridBlocks, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
+  canonicalCanvasSnapshot, canvasInitialState, canvasGridBlocks, canvasStateForSave, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
   moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
@@ -198,9 +198,23 @@ describe("Research Canvas program and layout", () => {
     });
     expect(materialized.blocks[0]).not.toHaveProperty("program");
     expect(materialized.program).toContain('Query("canvas_legacy_saved-query"');
-    expect(Object.values(canvasInitialState(materialized, true))).toEqual(["MSFT"]);
-    expect(Object.values(canvasInitialState(materialized, false))).toEqual(["MSFT"]);
+    const [alias] = [...canvasStatements(materialized.program!).keys()].filter(name => name.startsWith("$saved_"));
+    expect(canvasInitialState(materialized, true)).toEqual({ $ticker: "MSFT", [alias]: "MSFT" });
+    expect(canvasInitialState(materialized, false)).toEqual({ $ticker: "MSFT", [alias]: "MSFT" });
+    expect(canvasStateForSave(materialized, canvasInitialState(materialized, false))).toEqual({ $ticker: "MSFT" });
     expect(parser.parse(renderCanvasProgram(materialized)).meta.errors).toEqual([]);
+  });
+
+  it("uses the historical draft and frozen ticker precedence and preserves independent state", () => {
+    const snapshot = indexCanvasProgram({ ticker: "MSFT", blocks: [], state: { $ticker: "TSLA", $peer: "AMD" } }, program);
+    expect(canvasInitialState(snapshot, false)).toEqual({ $ticker: "MSFT", $peer: "AMD" });
+    expect(canvasInitialState(snapshot, true)).toEqual({ $ticker: "TSLA", $peer: "AMD" });
+    const canonical = canonicalCanvasSnapshot(snapshot);
+    expect(canonical.state).toEqual({ $ticker: "MSFT", $peer: "AMD" });
+    expect(canonical).not.toHaveProperty("ticker");
+    expect(canonicalCanvasSnapshot({ blocks: [], program })).toMatchObject({ state: { $ticker: "NVDA" } });
+    expect(canonicalCanvasSnapshot({ blocks: [], program: program.replace('"NVDA"', "'NVDA'") })).toMatchObject({ state: { $ticker: "NVDA" } });
+    expect(canonicalCanvasSnapshot({ blocks: [], program: 'root = Col([Text("설명")])' })).not.toHaveProperty("state");
   });
 
   it("projects editable sibling grids without changing stored programs or duplicating shared queries", () => {

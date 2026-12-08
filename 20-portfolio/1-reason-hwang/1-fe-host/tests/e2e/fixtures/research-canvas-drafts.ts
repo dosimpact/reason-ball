@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { processResearchCanvasDraft } from "../../../src/_pages/research-canvas/model/draft-validation";
 import type { CanvasPatch } from "../../../src/_pages/research-canvas/api/research-canvas";
 import type { ResearchCanvas } from "../../../src/_pages/research-canvas/model/research-canvas";
+import { canonicalCanvasSnapshot } from "../../../src/_pages/research-canvas/model/canvas-program";
 
 export type DraftRunInput = {
   question: string;
@@ -54,7 +55,8 @@ export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(
     if (write.expectedRevision !== (previous?.revision ?? 0)) {
       return route.fulfill({ status: 409, json: { detail: "Research Canvas draft changed" } });
     }
-    const candidate = { ...previous?.document, ...write.changes, threadId };
+    const current = previous && canonicalCanvasSnapshot(previous.document);
+    const candidate = { ...current, ...write.changes, threadId };
     for (const key of ["program", "state", "queryData"] as const) {
       if (candidate[key] === null) delete candidate[key];
     }

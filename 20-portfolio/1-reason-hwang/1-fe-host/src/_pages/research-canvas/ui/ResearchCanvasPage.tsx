@@ -12,13 +12,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Textarea } from "@/shared/ui/textarea";
 import { ConversationText } from "@/shared/ui/agent-conversation";
 import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
+import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
 import {
   CanvasRequestError, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, researchCanvasClient,
   runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ServerDraft,
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
-import { canNestCanvasBlock, canvasInitialState, extractBlockProgram, indexCanvasProgram, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, pruneCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
+import { canNestCanvasBlock, canvasInitialState, canvasStateForSave, canvasStatements, canvasTicker, extractBlockProgram, indexCanvasProgram, isLegacyCanvasBlock, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, pruneCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
 import { queryResultMetadata } from "../model/canvas-evidence";
@@ -45,14 +46,13 @@ function canvasStateChanges(document: ResearchCanvas, state: Record<string, unkn
   const settings = canvasPeriodSettings(materialized.state);
   const panelPeriodChanged = settings.period && Object.hasOwn(state, "$period")
     && String(bindingValue(state.$period)) !== String(sharedPanelPeriod(materialized));
-  const nextState = withCanvasPeriodSettings(state, panelPeriodChanged ? { compare: false } : settings);
-  const value = bindingValue(state.$ticker);
-  const ticker = typeof value === "string" && /^[A-Z0-9.^=-]{1,24}$/.test(value) ? value : document.ticker;
-  if (ticker === document.ticker && canvasValueKey(materialized.state) === canvasValueKey(nextState)) return;
+  const nextState = withCanvasPeriodSettings(canvasStateForSave(materialized, state), panelPeriodChanged ? { compare: false } : settings);
+  const ticker = canvasCommonTicker({ state: nextState }) || canvasTicker(materialized);
+  if (ticker) nextState.$ticker = ticker;
+  if (canvasValueKey(materialized.state) === canvasValueKey(nextState)) return;
   const { program, blocks } = materialized;
   return {
     ...(program === document.program ? {} : { program, blocks }), state: nextState,
-    ...(ticker === document.ticker ? {} : { ticker }),
   };
 }
 
@@ -67,17 +67,15 @@ function isRetryableSave(failure: unknown) {
   return !(failure instanceof CanvasRequestError) || failure.status >= 500 || failure.status === 429;
 }
 
-function queryTicker(block: Block, ticker: string) {
-  return block.linked !== false && block.query?.type !== "fred" ? ticker : "";
-}
 function buildCanvasContext(before: Snapshot, blockIds: string[], nativeData: Record<string, unknown>) {
   const { snapshot } = projectCanvasPeriod(before);
   const bindings = canvasInitialState(snapshot, false);
+  const ticker = canvasCommonTicker({ state: bindings });
   const evidenceTargets = new Set(blockIds.slice(0, 4));
   let evidenceBudget = 32_000;
   return before.blocks.map(block => {
     const { id, title, query, analysisAt, declaration, parentId } = block;
-    const ticker = queryTicker(block, before.ticker);
+    const legacyLinked = isLegacyCanvasBlock(block) && block.linked !== false;
     const currentQuery = blockQueryContext(block, snapshot, bindings, nativeData);
     const meta = queryResultMetadata(currentQuery && nativeData[currentQuery.key]);
     const evidence = evidenceTargets.has(id)
@@ -90,7 +88,7 @@ function buildCanvasContext(before: Snapshot, blockIds: string[], nativeData: Re
       : undefined;
     return {
       id, title: title.slice(0, 160), analysisAt, statement: declaration, parentId,
-      query: currentQuery?.query ?? (query ? linkedQuery(query, ticker) : undefined),
+      query: currentQuery?.query ?? (query && legacyLinked ? linkedQuery(query, ticker) : query),
       queryIsCurrent: !!currentQuery,
       evidence,
       source: meta.source ?? block.source, sourceUrl: meta.sourceUrl ?? block.sourceUrl,
@@ -488,7 +486,7 @@ export function ResearchCanvasPage() {
     const baseline = snapshotResearchCanvas(current);
     try {
       const result = change(current);
-      void persist({ ...current, ticker: result.ticker, blocks: result.blocks, program: result.program, state: result.state, queryData: result.queryData },
+      void persist({ ...current, blocks: result.blocks, program: result.program, state: result.state, queryData: result.queryData },
         document => rememberEdit(baseline, document));
     } catch (failure) { setError(errorMessage(failure)); }
   }
@@ -534,14 +532,13 @@ export function ResearchCanvasPage() {
     const match = suggestions.find(symbol =>
       symbol.ticker.toLowerCase() === input.toLowerCase() || symbol.name.toLowerCase() === input.toLowerCase(),
     ) ?? (suggestions.length === 1 ? suggestions[0] : undefined);
-    const ticker = (match?.ticker ?? input).toUpperCase();
-    if (!/^[A-Z0-9.^=-]{1,24}$/.test(ticker)) { setError("검색 결과에서 종목을 선택하거나 티커를 입력하세요."); return false; }
+    const ticker = canvasCommonTicker({ state: { $ticker: (match?.ticker ?? input).toUpperCase() } });
+    if (!ticker) { setError("검색 결과에서 종목을 선택하거나 티커를 입력하세요."); return false; }
     setError("");
     setTickerInput("");
-    if (ticker === canvasRef.current.ticker) return true;
+    if (ticker === canvasTicker(canvasRef.current)) return true;
     edit(current => ({
-      ...snapshotResearchCanvas(current), ticker,
-      ...(current.program ? { state: { ...current.state, $ticker: ticker } } : {}),
+      ...snapshotResearchCanvas(current), state: { ...current.state, $ticker: ticker },
     }));
     return true;
   }
@@ -842,6 +839,8 @@ export function ResearchCanvasPage() {
   }
 
   const materialized = useMemo(() => canvas && materializeCanvas(snapshotResearchCanvas(canvas)), [canvas]);
+  const ticker = useMemo(() => canvas ? canvasTicker(canvas) : "", [canvas]);
+  const publishedTicker = useMemo(() => published ? canvasTicker(published.snapshot, true) : "", [published]);
   const projection = useMemo(() => materialized?.program
     ? projectCanvasPeriod({ ...materialized, program: pruneCanvasProgram(materialized.program) }) : undefined, [materialized]);
   const publication = useMemo(() => {
@@ -892,6 +891,7 @@ export function ResearchCanvasPage() {
   }
 
   const visible = progress ?? materialized;
+  const showTicker = ticker || !visible?.program || canvasStatements(visible.program).has("$ticker");
   const parent = materialized && selected.length === 1 && canNestCanvasBlock(materialized, selected[0])
     ? materialized.blocks.find(block => block.id === selected[0])
     : undefined;
@@ -958,13 +958,13 @@ export function ResearchCanvasPage() {
               </PopoverContent>
             </Popover>
           </div>
-          {canvas.ticker && <p className="research-canvas-document-ticker-print"><span className="sr-only">연결 종목 </span>{canvas.ticker}</p>}
+          {ticker && <p className="research-canvas-document-ticker-print"><span className="sr-only">연결 종목 </span>{ticker}</p>}
         </div>
         <div className="research-canvas-document-controls">
-          {(canvas.ticker || !visible?.program || visible.program.includes("$ticker")) && <Popover open={tickerOpen && !canvasRunning} onOpenChange={setTickerOpen}>
+          {showTicker && <Popover open={tickerOpen && !canvasRunning} onOpenChange={setTickerOpen}>
             <PopoverTrigger disabled={locked} title="연결 종목"
               render={<Button variant="secondary" size="lg" className="research-canvas-document-button research-canvas-document-ticker" />}>
-              {canvas.ticker ? <><span className="sr-only">연결 종목 </span>{canvas.ticker}</> : "연결 종목"}
+              {ticker ? <><span className="sr-only">연결 종목 </span>{ticker}</> : "연결 종목"}
               <ChevronDown aria-hidden="true" />
             </PopoverTrigger>
             <PopoverContent align="end" initialFocus={tickerField} aria-label="연결 종목 설정" className="research-canvas-ticker-popover">
@@ -973,7 +973,7 @@ export function ResearchCanvasPage() {
                 if (updateTicker(tickerInput)) setTickerOpen(false);
               }}>
                 <label htmlFor="research-canvas-ticker">연결 종목</label>
-                <Input ref={tickerField} id="research-canvas-ticker" list="research-canvas-symbols" value={tickerInput} placeholder={canvas.ticker || "종목명 또는 티커"} disabled={locked} onChange={event => setTickerInput(event.target.value)} />
+                <Input ref={tickerField} id="research-canvas-ticker" list="research-canvas-symbols" value={tickerInput} placeholder={ticker || "종목명 또는 티커"} disabled={locked} onChange={event => setTickerInput(event.target.value)} />
                 <datalist id="research-canvas-symbols">{symbols.map(symbol => <option key={symbol.ticker} value={symbol.ticker}>{symbol.name}</option>)}</datalist>
                 <Button type="submit" size="sm" variant="outline" disabled={locked || !tickerInput.trim()}>종목 적용</Button>
               </form>
@@ -1031,7 +1031,7 @@ export function ResearchCanvasPage() {
         <Button size="sm" variant="outline" onClick={() => void copyShareLink()}>링크 복사</Button>
         <p className="research-canvas-copy-status" role="status">{copyStatus}</p>
       </div>}
-      {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker: canvas?.ticker ?? "", locked, onTickerChange: updateTicker, search: searchSymbols }}>
+      {visible && <ResearchCanvasSymbolContext.Provider value={{ ticker, locked, onTickerChange: updateTicker, search: searchSymbols }}>
         <ResearchCanvasGrid key={`${canvas?.id}:${rendererVersion}`} snapshot={visible} queryResults={nativeData} busy={locked} savingState={savingState || (!!canvasStateFailure && !syncing && !canvasRunning)} selected={selected}
           onSelect={(id, mode) => {
             if (locked || execution.current) return;
@@ -1122,7 +1122,7 @@ export function ResearchCanvasPage() {
           <p className="research-canvas-kicker">공유 캔버스 · 읽기 전용</p>
           <h1>{published.title}</h1>
           {published.topic && <p>{published.topic}</p>}
-          {published.snapshot.ticker && <p className="research-canvas-document-ticker"><span className="sr-only">연결 종목 </span>{published.snapshot.ticker}</p>}
+          {publishedTicker && <p className="research-canvas-document-ticker"><span className="sr-only">연결 종목 </span>{publishedTicker}</p>}
         </div>
         <div className="research-canvas-document-controls research-canvas-block-actions">
           <Button variant="outline" onClick={() => window.print()}><ArrowDownToLine size={16} /> PDF / 인쇄</Button>

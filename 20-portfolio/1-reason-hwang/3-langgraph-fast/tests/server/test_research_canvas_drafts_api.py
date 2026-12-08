@@ -52,7 +52,10 @@ async def test_concurrent_patches_commit_only_one_revision(monkeypatch: pytest.M
         async def patch(title: str) -> httpx.Response:
             return await client.patch(path, json={
                 "expectedRevision": 0,
-                "changes": {"id": "concurrent-draft", "title": title, "ticker": "", "blocks": [], "conversation": []},
+                "changes": {
+                    "id": "concurrent-draft", "title": title, "blocks": [], "conversation": [],
+                    "state": {"$ticker": "NVDA" if title == "First" else "MSFT"},
+                },
             })
 
         responses = await asyncio.wait_for(asyncio.gather(patch("First"), patch("Second")), timeout=5)
@@ -65,6 +68,57 @@ async def test_concurrent_patches_commit_only_one_revision(monkeypatch: pytest.M
         saved = await client.get(path)
         assert saved.headers["Cache-Control"] == "no-store"
         assert saved.json() == winner.json()
+        saved_document = saved.json()["document"]
+        assert "ticker" not in saved_document
+        assert saved_document["state"]["$ticker"] == ("NVDA" if saved_document["title"] == "First" else "MSFT")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", [None, {"$ticker": "TSLA", "$peer": "AMD"}])
+async def test_legacy_ticker_normalizes_on_read_and_accepts_state_only_patch(monkeypatch, state):
+    async def validate(document):
+        assert "ticker" not in document
+        return document
+
+    runtime = Runtime()
+    saver = InMemorySaver()
+    graph = workflow.research_canvas_agent.builder.compile(checkpointer=saver)
+    runtime.manager = RunManager(runtime, GraphRegistry(saver, graphs={RESEARCH_CANVAS_GRAPH_ID: graph}))
+    thread = await runtime.create_thread_persisted({"graph_id": RESEARCH_CANVAS_GRAPH_ID})
+    tid = thread["thread_id"]
+    config = {"configurable": {"thread_id": tid}}
+    legacy = {"id": "legacy-ticker", "title": "Saved canvas", "ticker": "NVDA", "blocks": [], "conversation": []}
+    if state is not None:
+        legacy["state"] = state
+    await graph.aupdate_state(
+        config, {"canvasDocument": legacy, "canvasRevision": 3}, as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    monkeypatch.setattr(drafts, "runtime", runtime)
+    monkeypatch.setattr(drafts, "validate_draft_document", validate)
+    app = FastAPI()
+    app.include_router(drafts.router)
+    path = f"/research-canvas/drafts/{tid}"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver") as client:
+        read = await client.get(path)
+        assert read.status_code == 200
+        assert read.json()["revision"] == 3
+        assert "ticker" not in read.json()["document"]
+        assert read.json()["document"]["state"] == {**(state or {}), "$ticker": "NVDA"}
+        assert (await graph.aget_state(config)).values["canvasDocument"] == legacy
+
+        bindings = {"$ticker": "MSFT", "$peer": "AMD"}
+        patch = await client.patch(path, json={"expectedRevision": 3, "changes": {"state": bindings}})
+        assert patch.status_code == 200
+        assert patch.json()["revision"] == 4
+        assert patch.json()["document"]["state"] == bindings
+        stored = (await graph.aget_state(config)).values["canvasDocument"]
+        assert stored == patch.json()["document"]
+        assert "ticker" not in stored
+        assert (await client.get(path)).json() == patch.json()
+
+        cleared = await client.patch(path, json={"expectedRevision": 4, "changes": {"state": None}})
+        assert cleared.status_code == 200
+        assert "state" not in cleared.json()["document"]
 
 
 @pytest.mark.asyncio
@@ -122,7 +176,7 @@ async def test_legacy_checkpoint_restores_and_accepts_a_new_turn(monkeypatch, in
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver") as client:
         restored = await client.get(path)
         assert restored.status_code == 200
-        assert restored.json() == {"document": document, "revision": 4}
+        assert restored.json() == {"document": {key: value for key, value in document.items() if key != "ticker"}, "revision": 4}
 
         result = await new_graph.ainvoke({
             "question": "선택한 블록 삭제해줘", "selectedIds": ["note"],
@@ -130,7 +184,10 @@ async def test_legacy_checkpoint_restores_and_accepts_a_new_turn(monkeypatch, in
         }, config)
         saved = await client.get(path)
         assert saved.status_code == 200
-        assert saved.json() == {"document": result["canvasDocument"], "revision": 5}
+        assert saved.json() == {
+            "document": {key: value for key, value in result["canvasDocument"].items() if key != "ticker"},
+            "revision": 5,
+        }
         assert [turn["id"] for turn in saved.json()["document"]["conversation"]] == ["earlier", "new-turn"]
         assert saved.json()["document"]["blocks"] == []
 

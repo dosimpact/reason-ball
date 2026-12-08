@@ -147,8 +147,8 @@ $threshold = 4`);
     expect(statements.get("sibling_2")).toContain("Text($ticker)");
     expect(statements.get("sibling_2")).toContain("Text($period)");
     expect(statements.has("omitted")).toBe(false);
-    expect(result.state).toEqual({ $threshold: 7, $period: "60", $threshold_2: 14 });
-    expect(result.ticker).toBe("NVDA");
+    expect(result.state).toEqual({ $threshold: 7, $period: "60", $ticker: "NVDA", $threshold_2: 14 });
+    expect(result).not.toHaveProperty("ticker");
   });
 
   it("recognizes matching inline prose without suppressing unrelated response text", () => {

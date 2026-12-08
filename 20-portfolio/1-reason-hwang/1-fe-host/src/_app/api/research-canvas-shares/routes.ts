@@ -67,7 +67,7 @@ async function read(context: Context, imported: boolean) {
   if (!data) return response({ error: "Research Canvas not found" }, 404);
   const snapshot = researchCanvasSnapshot.safeParse("snapshot" in data ? data.snapshot : undefined);
   if (!snapshot.success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
-  return response({ ...data, snapshot: pruneCanvasPublication(snapshot.data) });
+  return response({ ...data, snapshot: pruneCanvasPublication(snapshot.data, true) });
 }
 export const get = (_: Request, context: Context) => read(context, false);
 export const copy = (_: Request, context: Context) => read(context, true);
