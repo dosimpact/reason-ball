@@ -9,6 +9,20 @@ Neo4j 컨테이너·볼륨·exporter provisioning은
 
 ## 결론과 책임 경계
 
+### SEC-LIGHT-V1
+
+`SecPublication`의 모델링 1 포인터에서 경량 단계별 `SecLightPublication`을 찾고, `LIGHT_ACTIVE`와 `USES_SOURCE`가 현재 입력 세대를 가리킬 때 조회한다. 게시 트랜잭션에서 입력 세대를 잠그고 SHA와 세대 ID를 확인한 뒤 관계·지표와 경량 포인터를 함께 기록한다. `rollback_light`는 예상 세대 ID가 현재 경량 포인터일 때 이전 포인터로 되돌린다. 기존 관리 화면의 완료 수는 기존 게시 포인터를 기준으로 한다. [경량 추출 업무 계약](../../us-corporate-filings/sec-modeling.md#sec-modeling-light-001-경량-본문-관계와-재무지표)
+
+- `POST /api/sec-analysis/light-v1/search`는 기존 `SearchRequest`를 받아 현재 모델링 1 Chunk를 검색하고 각 Chunk에 경량 Fact, 근거 위치, 인용, 출처 URL을 붙인다. 유효한 경량 게시본이 없는 공시는 제외한다.
+- `GET /api/sec-analysis/light-v1/filings/{cik}/{accession}/metrics?offset=0&limit=50`은 활성 경량 재무지표를 최대 200건씩 반환한다. 두 경로는 기존 SEC 모델링 서비스 키 인증을 사용한다.
+- `pnpm -C 3-langgraph-fast modeling:light:pilot --help`는 표본 선정과 10건 실행 옵션을 출력한다. `pnpm -C 3-langgraph-fast test:modeling:light`로 경량 프로필 회귀 테스트를 실행한다.
+
+#### 경량 프로필 검증 범위
+
+6종 양식을 포함한 서로 다른 발행사 10곳에서 검색 가능한 모델링 1 Chunk 738개를 참조했다. 3개 워커가 OAuth 호출 36회를 수행했고 공시 처리의 신규 임베딩 호출은 0회였다. 관계·속성 후보 198개 중 185개를 게시하고 185개 인용 위치를 Chunk에서 복원했다. 선별한 XBRL 수치 424개는 원문 XPath·개념·문맥을 검증하고 게시 후 값 전체를 다시 대조했다. 표본 10건에서 기존 게시 세대 ID를 보존했다. 작업 시작부터 완료까지 148.7초였으며, 최초 게시 쿼리 오류의 수정과 체크포인트 재시작을 포함한다. 6,853건 전체의 지속 처리량과 관계 의미 정확도는 이 표본의 검증 범위를 벗어난다.
+
+격리 Neo4j 5.26에서 동시 게시·재시도·롤백·입력 세대 변경을 검증했다. Bruno `49-sec-light-profile`에서 검색과 지표 조회를 검증했다. Swagger UI의 실제 TROW 질의에서 Gemma 검색 결과 Chunk 5개와 인용 6개의 원문 일치를 확인했다. 기본 관리 UI에서 경량 프로필 실행 및 완료 건수를 표시하는 기능은 후속 범위다.
+
 ### SEC-MODEL1-001: 세 보고서 문서 구조 PoC
 
 `domains.tenk.document_structure`와 `scripts/tenk_model1_sample.py`는 독립 실행 가능한 모델링 1 PoC 경로다. LLM을 호출하지 않는다.

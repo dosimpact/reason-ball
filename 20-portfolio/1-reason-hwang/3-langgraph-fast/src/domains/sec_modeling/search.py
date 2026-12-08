@@ -28,6 +28,10 @@ def search(request, store):
         elif first and first.get("searchableChunks", 0) > 0:
             generations.append(first["id"])
             source_chunk_count += first["searchableChunks"]
+    return search_generations(request, store, generations, source_chunk_count, include_statements)
+
+
+def search_generations(request, store, generations, source_chunk_count, include_statements):
     if not generations:
         return {"items": [], "total": 0}
     try:
