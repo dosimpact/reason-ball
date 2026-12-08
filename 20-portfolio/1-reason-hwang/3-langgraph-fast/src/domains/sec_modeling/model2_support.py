@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 
 BUILD_POLICY_VERSION = (
-    "sec-model2-support/3;chunk-id-evidence;match-existing-toolkit-ids;"
-    "all-proposition-occurrences;retain-standalone-underscore-dividers-without-statements"
+    "sec-model2-support/4;chunk-id-evidence;match-existing-toolkit-ids;"
+    "all-proposition-occurrences;retain-standalone-markers-without-statements"
 )
 BUILD_POLICY_HASH = hashlib.sha256(BUILD_POLICY_VERSION.encode()).hexdigest()
 

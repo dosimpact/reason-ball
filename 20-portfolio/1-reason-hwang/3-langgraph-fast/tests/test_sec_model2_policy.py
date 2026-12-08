@@ -600,7 +600,25 @@ def test_empty_preamble_chunk_skips_topic_fallback_and_keeps_evidence(
     assert len(list(tmp_path.glob("*.json"))) == 1
 
 
-def test_standalone_underscore_divider_keeps_chunk_and_skips_topic_processing(monkeypatch):
+@pytest.mark.parametrize(
+    ("marker", "reason", "disclosure"),
+    [
+        ("  ________________\n", "standalone-underscore-divider", "___ Revenue fell 8%."),
+        (
+            "* Incorporated by reference.\n\t\n\t",
+            "standalone-incorporation-reference",
+            "* Incorporated by reference. Revenue fell 8%.",
+        ),
+        (
+            "* INCORPORATED BY REFERENCE.",
+            "standalone-incorporation-reference",
+            "* The loan agreement is incorporated by reference.",
+        ),
+    ],
+)
+def test_standalone_marker_keeps_chunk_and_skips_topic_processing(
+    monkeypatch, marker, reason, disclosure
+):
     import asyncio
 
     from graphrag_toolkit.lexical_graph.indexing.constants import (
@@ -612,28 +630,32 @@ def test_standalone_underscore_divider_keeps_chunk_and_skips_topic_processing(mo
     from domains.sec_modeling import model2_topics as topics
 
     async def extract_topic(_, node):
-        assert node.text == "___ Revenue fell 8%."
+        assert node.text == disclosure
         return {TOPICS_KEY: collection()}
 
     def fail_model_call(*args):
-        pytest.fail("An underscore-only divider needs no repair or classification")
+        pytest.fail("A standalone marker needs no repair or classification")
 
     monkeypatch.setattr(topics.TopicExtractor, "_extract_for_node", extract_topic)
     monkeypatch.setattr(topics, "retry_topic_extraction", fail_model_call)
     monkeypatch.setattr(topics, "_fetch_topic_response", fail_model_call)
     extractor = topics.SecPropositionTopicExtractor.model_construct()
-    divider = TextNode(text="  ________________\n", metadata={PROPOSITIONS_KEY: ["__________________"]})
-    disclosure = TextNode(text="___ Revenue fell 8%.", metadata={PROPOSITIONS_KEY: ["Revenue fell 8%."]})
+    marker_node = TextNode(text=marker, metadata={PROPOSITIONS_KEY: [marker.strip()]})
+    disclosure_node = TextNode(
+        text=disclosure, metadata={PROPOSITIONS_KEY: ["Revenue fell 8%."]}
+    )
 
-    divider.metadata.update(asyncio.run(extractor._extract_for_node(divider)))
-    assert asyncio.run(extractor._extract_for_node(disclosure)) == {TOPICS_KEY: collection()}
-    topics.DecisionsTopicReclassifier()([divider])
+    marker_node.metadata.update(asyncio.run(extractor._extract_for_node(marker_node)))
+    assert asyncio.run(extractor._extract_for_node(disclosure_node)) == {
+        TOPICS_KEY: collection()
+    }
+    topics.DecisionsTopicReclassifier()([marker_node])
 
-    assert divider.text == "  ________________\n"
-    assert divider.metadata[PROPOSITIONS_KEY] == []
-    assert divider.metadata[TOPICS_KEY] == {"topics": []}
-    evidence = divider.metadata["secTopicDecisions"]
-    assert evidence["noPropositionsReason"] == "standalone-underscore-divider"
+    assert marker_node.text == marker
+    assert marker_node.metadata[PROPOSITIONS_KEY] == []
+    assert marker_node.metadata[TOPICS_KEY] == {"topics": []}
+    evidence = marker_node.metadata["secTopicDecisions"]
+    assert evidence["noPropositionsReason"] == reason
     assert evidence["assignments"] == []
 
 

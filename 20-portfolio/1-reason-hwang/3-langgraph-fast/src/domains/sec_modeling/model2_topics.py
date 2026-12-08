@@ -51,11 +51,14 @@ from domains.sec_modeling.model2_policy import (
 )
 from domains.sec_modeling.response_cache import cached_response
 
-UNDERSCORE_DIVIDER_REASON = "standalone-underscore-divider"
 
-
-def is_standalone_underscore_divider(text):
-    return re.fullmatch(r"_{3,}", text.strip()) is not None
+def standalone_marker_reason(text):
+    text = text.strip()
+    if re.fullmatch(r"_{3,}", text):
+        return "standalone-underscore-divider"
+    if re.fullmatch(r"\*\s+incorporated by reference\.", text, re.IGNORECASE):
+        return "standalone-incorporation-reference"
+    return None
 
 
 def topic_classification_workers():
@@ -558,7 +561,7 @@ class SecPropositionTopicExtractor(TopicExtractor):
 
     async def _extract_for_node(self, node):
         propositions = extracted_propositions(node)
-        if not propositions or is_standalone_underscore_divider(node.text):
+        if not propositions or standalone_marker_reason(node.text):
             return {TOPICS_KEY: {"topics": []}}
         return await super()._extract_for_node(node)
 
@@ -596,10 +599,10 @@ class DecisionsTopicReclassifier(TransformComponent):
                 )
                 unresolved_fact_alignment = False
                 propositions = extracted_propositions(node)
-                reason = node.metadata.get("secNoPropositionsReason")
-                if is_standalone_underscore_divider(node.text):
-                    reason = UNDERSCORE_DIVIDER_REASON
-                if reason in {"standalone-note-heading", UNDERSCORE_DIVIDER_REASON}:
+                reason = standalone_marker_reason(node.text)
+                if not reason and node.metadata.get("secNoPropositionsReason") == "standalone-note-heading":
+                    reason = "standalone-note-heading"
+                if reason:
                     propositions = []
                     collection = {"topics": []}
                     node.metadata[PROPOSITIONS_KEY] = propositions
