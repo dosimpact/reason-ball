@@ -274,6 +274,7 @@ async function processManifest(mode, options) {
     throw new Error('Use --wait-for-source with run --cohort sp500 --analysis-stage 2');
   }
   const retryFrom = options['retry-from'];
+  if (options['retry-order'] && !retryFrom) throw new Error('Use --retry-order with --retry-from');
   const retries = retryFrom && retryStages(await readFile(retryFrom, 'utf8'), manifestHash);
   const stagesFor = filing => requiredStages(filing).filter(stage =>
     (!stageFilter || stage === stageFilter) &&
@@ -281,6 +282,11 @@ async function processManifest(mode, options) {
   const filings = manifest.filings.filter(filing =>
     (cohort === 'all' || (cohort === 'sp500' ? filing.recentSp500 : !filing.recentSp500)) &&
     (!retries || stagesFor(filing).length));
+  if (options['retry-order']) {
+    const order = new Map(Array.from(retries.keys(), (key, index) => [key, index]));
+    filings.sort((left, right) => order.get(`${left.cik}/${left.accessionNo}`)
+      - order.get(`${right.cik}/${right.accessionNo}`));
+  }
   const limit = options.limit ? Number(options.limit) : filings.length;
   if (!Number.isSafeInteger(limit) || (options.limit && limit < 1)) throw new Error('Invalid filing limit');
   const stop = new AbortController();
@@ -415,7 +421,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(['as-of', 'constituents', 'manifest', 'cohort', 'limit', 'journal', 'bff', 'fastapi', 'min-free-gib', 'analysis-stage', 'retry-from']
-      .map(name => [name, { type: 'string' }]).concat(['apply', 'source-only', 'wait-for-source']
+      .map(name => [name, { type: 'string' }]).concat(['apply', 'source-only', 'wait-for-source', 'retry-order']
         .map(name => [name, { type: 'boolean' }]))),
   });
   const [command] = positionals;

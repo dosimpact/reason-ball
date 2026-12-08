@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { execFile } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
@@ -143,6 +144,26 @@ test('audit verifies current publication only for catalog entries and counts eve
     return true;
   });
   assert.deepEqual(requests, ['catalog', candidates.map(filing => filing.accessionNo)]);
+
+  const retries = join(directory, 'retries.ndjson');
+  const digest = createHash('sha256').update(await readFile(manifest)).digest('hex');
+  const retryOrder = [filings[3], filings[4], filings[1]];
+  await writeFile(retries, retryOrder.map(filing => JSON.stringify({
+    manifest: digest, cik: filing.cik, accessionNo: filing.accessionNo, stage: 2,
+  })).join('\n'));
+  for (const [flags, first] of [[[], filings[1]], [['--retry-order'], filings[4]]]) {
+    requests.length = 0;
+    await assert.rejects(promisify(execFile)(process.execPath, [
+      require.resolve('../scripts/sec-modeling-batch.cjs'), 'audit',
+      '--fastapi', base, '--manifest', manifest, '--cohort', 'sp500', '--analysis-stage', '2',
+      '--retry-from', retries, '--limit', '1', ...flags,
+    ], { env: { SEC_MODELING_KEY: 'test' }, timeout: 5000 }), error => {
+      assert.equal(error.code, 2);
+      assert.equal(JSON.parse(error.stdout).selected, 2);
+      return true;
+    });
+    assert.deepEqual(requests, ['catalog', [first.accessionNo]]);
+  }
 });
 
 test('stage 2 runner revisits only filings waiting for source publication', async t => {
