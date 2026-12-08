@@ -24,7 +24,9 @@ _XBRL_END = re.compile(rb"(?<=\n)</XBRL>[ \t]*(?:\r?\n)?\Z")
 _ACCESSION = re.compile(
     rb"^[ \t]*ACCESSION NUMBER:[ \t]*([0-9-]+)[ \t]*\r?$", re.MULTILINE
 )
-_INLINE_HEADER = re.compile(rb"<[A-Za-z_][\w.-]*:header(?=[\s>])")
+_INLINE_ELEMENT = re.compile(
+    rb"<[A-Za-z_][\w.-]*:(?:header|nonNumeric|nonFraction|fraction|footnote)(?=[\s/>])"
+)
 _HTML_FILENAME = re.compile(rb"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\.html?", re.IGNORECASE)
 _MAX_SUBMISSION_BYTES = 64 * 1024 * 1024
 _MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024
@@ -183,7 +185,7 @@ class SubmissionTaxonomyFallback:
         for document in _DOCUMENT.finditer(submission):
             body = document[1]
             start = _TEXT_START.search(body)
-            if not start or not _INLINE_HEADER.search(body, start.end()):
+            if not start or not _INLINE_ELEMENT.search(body, start.end()):
                 continue
             filenames = _FILENAME.findall(body[:start.start()])
             if len(filenames) == 1 and _HTML_FILENAME.fullmatch(filenames[0]):

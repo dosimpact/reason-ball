@@ -5,7 +5,13 @@ import pytest
 from lxml import etree
 
 from domains.sec_modeling import sec_taxonomy
-from domains.sec_modeling.inline_document_set import INLINE, INSTANCE, resolve_document_set_header
+from domains.sec_modeling.inline_document_set import (
+    FACT_FOOTNOTE,
+    INLINE,
+    INSTANCE,
+    RELATIONSHIP,
+    resolve_document_set,
+)
 from domains.sec_modeling.model3 import source_xpath
 
 ARCHIVE = "https://www.sec.gov/Archives/edgar/data/6281/000000628126000087/"
@@ -135,13 +141,64 @@ def test_inline_document_set_preserves_primary_paths_and_uses_only_referenced_re
     root = etree.fromstring(primary)
     original_path = source_xpath(root.find(".//" + INLINE + "nonNumeric"))
 
-    resolve_document_set_header(root, fallback)
+    resolve_document_set(root, fallback)
 
     facts = root.findall(".//" + INLINE + "nonNumeric")
     assert [(f.get("id"), source_xpath(f)) for f in facts] == [("f-1", original_path)]
     resources = root.findall(".//" + INSTANCE + "context")
     assert [r.get("id") for r in resources] == (["issuer"] if case == "resolved" else [])
     assert bool(root.findall(".//" + INLINE + "references")) is (case == "resolved")
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["resolved", "mixed-endpoints", "missing-target", "duplicate-target",
+     "split-exhibit", "changed-relationship"],
+)
+def test_exhibit_only_footnote_links_require_verified_endpoints(
+    case, monkeypatch, tmp_path,
+):
+    def document(content):
+        return (
+            '<html xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:ix="http://www.xbrl.org/2013/inlineXBRL">'
+            f'<body>{content}</body></html>'
+        ).encode()
+
+    sources = "local-fact exhibit-fact" if case == "mixed-endpoints" else "exhibit-fact"
+    primary = document(
+        '<ix:header><ix:resources>'
+        f'<ix:relationship arcrole="{FACT_FOOTNOTE}" fromRefs="local-fact" toRefs="local-note"/>'
+        f'<ix:relationship arcrole="{FACT_FOOTNOTE}" fromRefs="{sources}" toRefs="exhibit-note"/>'
+        '</ix:resources></ix:header>'
+        '<ix:nonNumeric id="local-fact">Primary fact</ix:nonNumeric>'
+        '<ix:footnote id="local-note">Local detail</ix:footnote>'
+    )
+    exhibit_fact = '<ix:nonNumeric id="exhibit-fact">Exhibit fact</ix:nonNumeric>'
+    exhibit_note = '<ix:footnote id="exhibit-note">Exhibit detail</ix:footnote>'
+    archive_primary = (
+        primary.replace(b'toRefs="exhibit-note"', b'toRefs="changed-note"')
+        if case == "changed-relationship" else primary
+    )
+    archive_exhibit = document(
+        exhibit_fact + ("" if case in {"missing-target", "split-exhibit"} else exhibit_note)
+    )
+    documents = [("report.htm", archive_primary), ("exhibit.htm", archive_exhibit)]
+    if case in {"duplicate-target", "split-exhibit"}:
+        documents.append(("other.htm", document(exhibit_note)))
+    monkeypatch.setattr(sec_taxonomy, "_submission_bytes", lambda *_: submission(documents))
+    archive = sec_taxonomy.SubmissionTaxonomyFallback(ARCHIVE + "report.htm", "test", tmp_path)
+    root = etree.fromstring(primary)
+    fact = root.find(".//" + INLINE + "nonNumeric")
+    original_path = source_xpath(fact)
+
+    resolve_document_set(root, archive)
+
+    assert root.xpath(original_path) == [fact]
+    assert [element.get("id") for element in root.iter(INLINE + "nonNumeric")] == ["local-fact"]
+    assert [link.get("toRefs") for link in root.iter(RELATIONSHIP)] == (
+        ["local-note"] if case == "resolved" else ["local-note", "exhibit-note"]
+    )
 
 
 @pytest.mark.parametrize("status, content", [(200, b"12345"), (302, b"x"), (404, b"x")])
