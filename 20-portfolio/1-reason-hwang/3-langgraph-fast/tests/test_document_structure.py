@@ -378,7 +378,15 @@ def test_joint_filing_keeps_expected_issuer_identity():
     assert result["nodes"][2]["properties"]["text"] == "Joint registrant event."
 
 
-def test_named_joint_registrant_requires_its_sec_archive_and_legal_context():
+@pytest.mark.parametrize(
+    ("stored_name", "tagged_name"),
+    [
+        ("Coupang", b"Coupang"),
+        ("PACIFIC GAS & ELECTRIC Co", b"Pacific Gas and Electric Company"),
+        ("Pacific Gas and Electric Company", b"PACIFIC GAS &amp; ELECTRIC Co."),
+    ],
+)
+def test_named_joint_registrant_requires_its_sec_archive_and_legal_context(stored_name, tagged_name):
     raw = b"""<html><body><ix:header><ix:hidden>
       <ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="lead">0000815097</ix:nonnumeric>
       <ix:nonnumeric name="dei:EntityRegistrantName" contextRef="co-filer">Coupang</ix:nonnumeric>
@@ -389,14 +397,17 @@ def test_named_joint_registrant_requires_its_sec_archive_and_legal_context():
         <xbrli:identifier scheme="http://www.sec.gov/CIK">0000815097</xbrli:identifier>
         <xbrli:segment><xbrldi:explicitmember dimension="dei:LegalEntityAxis">test:CoupangMember</xbrldi:explicitmember></xbrli:segment>
       </xbrli:entity></xbrli:context>
-    </ix:resources></ix:header><h2>Item 8.01. Other Events</h2><p>Joint registrant event.</p></body></html>"""
+    </ix:resources></ix:header><h2>Item 8.01. Other Events</h2><p>Joint registrant event.</p></body></html>""".replace(
+        b">Coupang</ix:nonnumeric>", b">" + tagged_name + b"</ix:nonnumeric>"
+    )
     metadata = replace(
-        META, form_type="8-K",
+        META, form_type="8-K", name=stored_name,
         source_url=f"https://www.sec.gov/Archives/edgar/data/{int(META.cik)}/{META.accession_no.replace('-', '')}/joint.htm",
     )
     assert parse_filing_document(raw, metadata)["nodes"][0]["properties"]["cik"] == META.cik
     for rejected in (
         replace(metadata, name="Different registrant"),
+        replace(metadata, name="Pacific Gas and Electric LLC"),
         replace(metadata, source_url=metadata.source_url.replace("1834584", "815097", 1)),
         replace(metadata, accession_no="0001834584-26-000025"),
         replace(metadata, source_url=metadata.source_url.replace("www.sec.gov", "sec.gov.invalid")),

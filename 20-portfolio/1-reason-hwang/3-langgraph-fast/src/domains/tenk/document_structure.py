@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.8"
+PARSER_VERSION = "sec-model1/2.9"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_DATE = re.compile(
@@ -315,6 +315,11 @@ def _inline_date_text(soup: BeautifulSoup, element: Tag) -> str:
     return "".join(parts)
 
 
+def _registrant_comparison_name(name: str) -> str:
+    normalized = " ".join(name.casefold().split()).replace(" & ", " and ")
+    return re.sub(r" co\.?$", " company", normalized)
+
+
 def _named_co_filer_contexts(
     soup: BeautifulSoup, meta: FilingMetadata, issuer_contexts: dict[str, set[str]]
 ) -> set[str]:
@@ -326,7 +331,7 @@ def _named_co_filer_contexts(
     if not source.path.startswith(prefix) or not source.path.removeprefix(prefix):
         return set()
 
-    expected_name = " ".join(meta.name.split()).casefold()
+    expected_name = _registrant_comparison_name(meta.name)
     if not expected_name:
         return set()
     matched = set()
@@ -334,7 +339,7 @@ def _named_co_filer_contexts(
         context_id = name.get("contextref")
         if not context_id or context_id in issuer_contexts:
             continue
-        if " ".join(name.get_text().split()).casefold() != expected_name:
+        if _registrant_comparison_name(name.get_text()) != expected_name:
             continue
         contexts = soup.find_all(id=context_id, limit=2)
         if len(contexts) != 1 or contexts[0].name != "xbrli:context":
