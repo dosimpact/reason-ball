@@ -78,7 +78,9 @@ async function plan(options) {
 function published(stages, filing, stage) {
   const current = stages[String(stage)];
   if (!current?.generationId || current.sourceHash !== filing.sourceHash) return false;
-  if (stage === 1) return Number.isInteger(current.searchableChunks);
+  if (stage === 1) {
+    return Number.isInteger(current.searchableChunks) && current.searchableChunks > 0;
+  }
   if (stage === 2) {
     return published(stages, filing, 1) && current.inputGenerationId === stages['1'].generationId;
   }

@@ -35,6 +35,9 @@ test('audit checks source, indexed model 1, and matching model 2 lineage', () =>
   assert.equal(published(stages, filing, 3), true);
   stages[2].inputGenerationId = 'new';
   assert.equal(published(stages, filing, 2), true);
+  stages[1].searchableChunks = 0;
+  assert.equal(published(stages, filing, 1), false);
+  assert.equal(published(stages, filing, 2), false);
   delete stages[1].searchableChunks;
   assert.equal(published(stages, filing, 1), false);
   assert.equal(published(stages, filing, 2), false);
@@ -218,8 +221,9 @@ test('source runner recovers interrupted reads and reconciles a lost submission 
       .end(JSON.stringify(data));
     if (pathname === '/internal/sec-modeling/filings/status') {
       if (submissions && ++publications === 1) return response.writeHead(503).end('Restarting');
-      const stages = submissions ? { 1: { generationId: 'current', sourceHash: filing.sourceHash,
-        searchableChunks: 1 } } : {};
+      const stages = { 1: submissions
+        ? { generationId: 'current', sourceHash: filing.sourceHash, searchableChunks: 1 }
+        : { generationId: 'empty', sourceHash: filing.sourceHash, searchableChunks: 0 } };
       return reply({ items: [{ ...filing, stages }] });
     }
     if (pathname === '/api/sec/modeling/runs') {
