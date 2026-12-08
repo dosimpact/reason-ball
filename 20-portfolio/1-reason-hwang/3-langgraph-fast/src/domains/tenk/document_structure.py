@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
 
-PARSER_VERSION = "sec-model1/2.9"
+PARSER_VERSION = "sec-model1/2.10"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_DATE = re.compile(
@@ -198,6 +198,7 @@ class FilingMetadata:
     source_url: str
     form_type: str = "10-K"
     accepted_at: str | None = None
+    file_number: str | None = None
 
     def validate(self) -> None:
         if not re.fullmatch(r"\d{10}", self.cik):
@@ -320,6 +321,32 @@ def _registrant_comparison_name(name: str) -> str:
     return re.sub(r" co\.?$", " company", normalized)
 
 
+def _filing_number_parts(value: str | None) -> tuple[str, str] | None:
+    if not isinstance(value, str):
+        return None
+    match = re.fullmatch(r"([0-9]+)-([0-9]+)", value.strip())
+    if match:
+        prefix, suffix = match.groups()
+        return prefix.lstrip("0") or "0", suffix.lstrip("0") or "0"
+    return None
+
+
+def _file_number_context(soup: BeautifulSoup, meta: FilingMetadata) -> str | None:
+    expected = _filing_number_parts(meta.file_number)
+    if expected is None or not is_sec_filing_document_url(meta.cik, meta.accession_no, meta.source_url):
+        return None
+    tags = soup.find_all(
+        "ix:nonnumeric", attrs={"name": re.compile(r"^dei:EntityFileNumber$", re.IGNORECASE)}
+    )
+    matches = [tag for tag in tags if _filing_number_parts(tag.get_text()) == expected]
+    if len(matches) != 1:
+        return None
+    context = matches[0].get("contextref")
+    if context and sum(tag.get("contextref") == context for tag in tags) == 1:
+        return context
+    return None
+
+
 def _named_co_filer_contexts(
     soup: BeautifulSoup, meta: FilingMetadata, issuer_contexts: dict[str, set[str]]
 ) -> set[str]:
@@ -335,9 +362,10 @@ def _named_co_filer_contexts(
     if not expected_name:
         return set()
     matched = set()
+    file_number_context = _file_number_context(soup, meta)
     for name in soup.find_all(attrs={"name": re.compile("^dei:EntityRegistrantName$", re.IGNORECASE)}):
         context_id = name.get("contextref")
-        if not context_id or context_id in issuer_contexts:
+        if not context_id or (context_id in issuer_contexts and context_id != file_number_context):
             continue
         if _registrant_comparison_name(name.get_text()) != expected_name:
             continue

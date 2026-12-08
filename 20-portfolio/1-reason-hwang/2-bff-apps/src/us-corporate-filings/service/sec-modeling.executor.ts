@@ -48,7 +48,7 @@ export class SecModelingExecutor implements OnModuleInit, OnModuleDestroy {
         extractionModel: run.config.extractionModel, metadata: {
           companyName: filing.companyName, ticker: filing.ticker, formType: filing.formType,
           filingDate: filing.filingDate, reportDate: filing.reportDate, sourceUrl: filing.sourceUrl,
-          acceptedAt: filing.acceptedAt,
+          acceptedAt: filing.acceptedAt, fileNumber: filing.fileNumber,
         },
       }, abort.signal, async (event: ModelingEvent) => {
         if (event.runId && event.runId !== run.id) throw new Error('Mismatched run event');

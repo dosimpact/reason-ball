@@ -27,6 +27,7 @@ def build_document(request, generation, store, progress, cancelled):
             source_url=meta.get("sourceUrl", ""),
             form_type=meta.get("formType", "10-K"),
             accepted_at=meta.get("acceptedAt"),
+            file_number=meta.get("fileNumber"),
         ),
     )
     mapping = {}

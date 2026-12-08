@@ -416,15 +416,25 @@ def test_named_joint_registrant_requires_its_sec_archive_and_legal_context(store
             parse_filing_document(raw, rejected)
     with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
         parse_filing_document(raw.replace(b"dei:LegalEntityAxis", b"dei:OtherAxis"), metadata)
+    conflicting_cik = raw.replace(
+        b"</ix:hidden>",
+        b'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="co-filer">0000815097</ix:nonnumeric>'
+        b"</ix:hidden>",
+    )
     with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
-        parse_filing_document(
-            raw.replace(
-                b"</ix:hidden>",
-                b'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextRef="co-filer">0000815097</ix:nonnumeric>'
-                b"</ix:hidden>",
-            ),
-            metadata,
-        )
+        parse_filing_document(conflicting_cik, metadata)
+    file_number = b'<ix:nonnumeric name="dei:EntityFileNumber" contextRef="co-filer">1-3672</ix:nonnumeric>'
+    corroborated = conflicting_cik.replace(b"</ix:hidden>", file_number + b"</ix:hidden>")
+    verified = replace(metadata, file_number="001-03672")
+    assert parse_filing_document(corroborated, verified)["nodes"][0]["properties"]["cik"] == META.cik
+    for invalid in (
+        corroborated.replace(file_number, file_number.replace(b"1-3672", b"1-14756")),
+        corroborated.replace(file_number, file_number.replace(b'contextRef="co-filer"', b'contextRef="lead"')),
+        corroborated.replace(file_number, file_number * 2),
+        corroborated.replace(b"dei:LegalEntityAxis", b"dei:OtherAxis"),
+    ):
+        with pytest.raises(ValueError, match="dei:entitycentralindexkey"):
+            parse_filing_document(invalid, verified)
     with pytest.raises(ValueError, match="dei:documentperiodenddate"):
         parse_filing_document(raw, replace(metadata, report_date="2025-12-30"))
 
