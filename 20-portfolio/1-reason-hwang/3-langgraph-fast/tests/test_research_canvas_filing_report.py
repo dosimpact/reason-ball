@@ -89,3 +89,27 @@ def test_filing_chart_and_requested_table_share_verified_values():
     assert '"영업이익률 (%)": 10.0' in summary_chart
     assert '{"series": ["영업이익률 (%)"], "format": "percent"}' in summary_chart
     assert "비교 수치" not in summary
+
+
+def test_business_excerpt_comes_from_item_one_and_reaches_narrative_model():
+    from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+        _synthesis_observation,
+    )
+    from graph.primary_graphs.research_canvas_agent.tools.research.filing_evidence import (
+        _excerpts,
+    )
+
+    filing = _filing("2026-01-25")
+    business = "Example Co. designs and sells accelerated computing systems for customers in data centers, and provides enterprise software for managing those systems."
+    risk = "The company faces potential supply delays in many major markets and might lose customers and revenue if it cannot deliver its products on time."
+    source = f"<p>Item 1. Business</p><p>{business}</p><p>Item 1A. Risk Factors</p><p>{risk}</p>"
+    excerpts = _excerpts(source, filing)
+    context = _synthesis_observation({
+        "tool": "read_filing_report",
+        "payload": {"filing": filing, "excerpts": excerpts},
+    }, "rows")
+
+    assert context["filing"]["issuer"] == "Example Co."
+    assert context["excerpts"] == [{
+        "topic": "business", "text": business, "sourceUrl": filing["sourceUrl"], "itemCode": "1",
+    }]

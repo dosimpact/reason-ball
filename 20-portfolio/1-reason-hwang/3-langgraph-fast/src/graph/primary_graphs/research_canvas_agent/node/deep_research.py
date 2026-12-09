@@ -228,6 +228,45 @@ def _sec_rows(snapshot: dict) -> dict:
             "coverage": "Latest period in the service snapshot. A filing feed check is required before claiming it is the issuer's latest public filing."}
 
 
+def _annual_revenue_evidence(snapshot: dict, years: int) -> dict:
+    currency = _label(snapshot.get("currency"), 8)
+    source = _label(snapshot.get("source"))
+    if not currency and source and source.startswith("SEC EDGAR"):
+        currency = "USD"
+    periods = {
+        row["periodEnd"]: {
+            "periodEnd": row["periodEnd"],
+            "revenueBillions": row["revenue"] / 1e9,
+            "operatingMarginPct": row["operatingMarginPct"] if _number(row.get("operatingMarginPct")) else None,
+            "filed": row["filed"] if _iso_day(row.get("filed")) else None,
+            "filingUrl": row["filingUrl"],
+        }
+        for row in _rows(snapshot, "annualFinancials")
+        if currency and _iso_day(row.get("periodEnd"))
+        and _number(row.get("revenue")) and _url(row.get("filingUrl"))
+    }
+    rows = [periods[end] for end in sorted(periods)[-years:]]
+    return {
+        "status": "ready" if rows else "no_data",
+        "evidenceKind": "annual_company_financials",
+        "source": source,
+        "sourceUrl": rows[-1]["filingUrl"] if rows else None,
+        "asOf": rows[-1]["periodEnd"] if rows else None,
+        "frequency": "annual",
+        "unit": currency,
+        "fieldUnits": {"revenueBillions": f"billion {currency}", "operatingMarginPct": "%"} if currency else {},
+        "rows": rows,
+        "sources": [{"id": row["periodEnd"], "url": row["filingUrl"]} for row in rows],
+        "requestedCount": years,
+        "observationCount": len(rows),
+        "missingCount": years - len(rows),
+        "scopeNote": (
+            f"{years}개 회계연도 요청 · 출처로 확인된 연간 연결 매출 {len(rows)}개. "
+            "영업이익률은 비교 가능한 보고 수치가 있는 경우에만 표시합니다."
+        ),
+    }
+
+
 class _ResearchTools:
     """Restrict both model-visible tools and tool execution to this request's allowlist."""
 
@@ -686,9 +725,14 @@ def prepare_research(
     async def read_company_filings(
         ticker: _Symbol,
         revenue_quarters: Annotated[int | None, Field(ge=1, le=24)] = None,
+        annual_years: Annotated[int | None, Field(ge=1, le=3)] = None,
     ) -> dict:
-        """Read reported corporate financials. Set revenue_quarters for a standalone quarterly USD revenue series."""
+        """Read reported corporate financials. Set revenue_quarters for standalone quarterly USD revenue,
+        or annual_years for fiscal-year revenue and available operating margin. Use one scope at a time.
+        """
         ticker = sec_collection_ticker(ticker)
+        if revenue_quarters is not None and annual_years is not None:
+            return {"status": "invalid_request", "reason": "Choose annual_years or revenue_quarters."}
         async with sec_locks.setdefault(ticker, asyncio.Lock()):
             query = SecQuery(ticker=ticker)
             try:
@@ -696,6 +740,8 @@ def prepare_research(
             except ResearchCanvasDataError as error:
                 snapshot = {"error": str(error), "localMissing": isinstance(error, SecLocalDataMissing)}
             evidence = observation(query, snapshot)
+            if annual_years is not None and not snapshot.get("error"):
+                evidence = _annual_revenue_evidence(snapshot, annual_years)
             read_args = ("read_company_filings", ticker)
             guard.mark_sec_rechecked(ticker, read_args)
             local_missing = (

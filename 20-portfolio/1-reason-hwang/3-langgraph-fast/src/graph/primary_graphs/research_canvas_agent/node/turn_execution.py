@@ -712,8 +712,24 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         {key: item[key][:360] for key in ("id", "url") if isinstance(item.get(key), str)}
         for item in (payload.get("sources") or [])[:16] if isinstance(item, dict)
     ]
+    report_context = {}
+    if observation.get("tool") == "read_filing_report":
+        filing = payload.get("filing") or {}
+        report_context = {
+            "filing": {
+                key: filing.get(key)
+                for key in ("issuer", "form", "reportDate", "filingDate", "sourceUrl")
+            },
+            "excerpts": [
+                {**excerpt, "text": excerpt["text"][:660]}
+                for excerpt in (payload.get("excerpts") or [])
+                if excerpt.get("topic") in {"business", "segments"}
+                and isinstance(excerpt.get("text"), str)
+            ][:6],
+        }
     return {
         **_source_metadata(payload),
+        **report_context,
         "asOf": payload.get("asOf") or payload.get("periodEnd"),
         "tool": observation.get("tool"),
         "dataset": dataset,
@@ -1462,6 +1478,7 @@ def build_turn_execution(
 
         panel_notes: list[str] = []
         graph_context = _sec_graph_render_context(observations)
+        overview_ticker = _company_introduction_ticker(original_question or "") if prepared_edit == "create" else None
         verified_ttm_symbols = _verified_ttm_symbols(observations)
 
         async def prepare_views():
@@ -1728,13 +1745,21 @@ def build_turn_execution(
                     metadata["title"] = fiscal_title
                     content = f"Col([{','.join(items)}])"
                 elif panel.type == "prose":
+                    instruction, section_brief = request.question, panel.visualization
+                    if overview_ticker:
+                        instruction = (
+                            f"Introduce {overview_ticker}'s main businesses, products and relevant changes in prose. "
+                            "Use the supplied SEC filing excerpts and cite their original links. "
+                            "This block is the business introduction; its companion financial table and chart are rendered separately."
+                        )
+                        section_brief = ""
                     response = await active_model.ainvoke([
                         SystemMessage(content=NARRATIVE_PROMPT),
                         HumanMessage(content=_literal({
                             "question": original_question or request.question,
-                            "instruction": request.question,
+                            "instruction": instruction,
                             "section": panel.title,
-                            "brief": panel.visualization,
+                            "brief": section_brief,
                             "research": brief,
                             "references": reference_context,
                             "observations": {

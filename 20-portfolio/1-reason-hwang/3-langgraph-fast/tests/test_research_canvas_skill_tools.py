@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from types import SimpleNamespace
 from typing import Annotated
 
 import pytest
@@ -19,6 +20,7 @@ from graph.primary_graphs.research_canvas_agent.node.openui.program import state
 from graph.primary_graphs.research_canvas_agent.node.openui.starter_examples import (
     STARTER_DEFINITIONS,
 )
+from graph.primary_graphs.research_canvas_agent.node.planning import _plan_turn
 from graph.primary_graphs.research_canvas_agent.schemas import (
     ClosingPriceQuery,
     SecQuarterQuery,
@@ -337,3 +339,71 @@ async def test_net_income_observation_preserves_reported_losses():
     payload = observation["payload"]
     assert payload["unit"] == "USD" and payload["rows"][0]["value"] == -300
     assert payload["observationCount"] == 1 and payload["missingPeriods"] == []
+
+
+@pytest.mark.asyncio
+async def test_standard_company_overview_repairs_missing_chart_and_keeps_one_interpretation():
+    annual = {
+        "evidenceKind": "annual_company_financials",
+        "ticker": "NVDA",
+        "rows": [{"periodEnd": "2026-01-25", "revenueBillions": 215.938, "filingUrl": "https://www.sec.gov/Archives/source"}],
+    }
+    table = {
+        "type": "observation", "title": "연간 실적", "plot": "table", "observation_id": "annual",
+        "category": "periodEnd", "value_fields": ["revenueBillions", "filingUrl"],
+    }
+    chart = {**table, "title": "매출 추이", "plot": "bar", "value_fields": ["revenueBillions"]}
+    prose = {"type": "prose", "title": "기업 소개"}
+    prompts = []
+
+    async def plan(messages):
+        prompts.append(messages[-1].text)
+        return {"panels": [prose, table, *([chart] if len(prompts) > 1 else [])], "synthesize_evidence": True}
+
+    class Model:
+        def with_structured_output(self, *_args, **_kwargs):
+            return SimpleNamespace(ainvoke=plan)
+
+    result = await _plan_turn(
+        Model(), {"question": "기업 소개, 차트, 공시 표를 추가해 주세요.", "turnContext": "NVDA에 대해서 소개하는 캔버스 만들어주세요."},
+        {"annual": {"tool": "read_company_filings", "args": {"ticker": "NVDA"}, "payload": annual}},
+        panel_destination="canvas",
+    )
+
+    assert "chart of revenueBillions by periodEnd" in prompts[1]
+    assert {(panel.observation_id, panel.plot) for panel in result.panels if panel.type == "observation"} == {
+        ("annual", "table"), ("annual", "bar"),
+    }
+    assert result.synthesize_evidence is False
+
+
+@pytest.mark.asyncio
+async def test_company_overview_uses_a_comparable_fiscal_year_series():
+    async def read(query):
+        assert query == SecQuery(ticker="NVDA")
+        return {
+            "source": "SEC EDGAR",
+            "annualFinancials": [
+                {"periodEnd": "2026-01-25", "revenue": 215.938e9, "operatingMarginPct": 60.4,
+                 "filed": "2026-02-25", "filingUrl": "https://www.sec.gov/Archives/edgar/data/1045810/2026"},
+                {"periodEnd": "2024-01-28", "revenue": 60.922e9, "operatingMarginPct": 54.1},
+                {"periodEnd": "2025-01-26", "revenue": 130.497e9,
+                 "filingUrl": "https://www.sec.gov/Archives/edgar/data/1045810/2025"},
+            ],
+        }
+
+    model = ToolModel(responses=[
+        _tool_call("read_company_filings", ticker="NVDA", annual_years=3),
+        AIMessage(content="검증된 연간 매출을 확인했습니다."),
+    ])
+    result = await research_brief(
+        model, "NVDA에 대해서 소개하는 캔버스 만들어주세요.", "NVDA", read,
+        lambda _: None, canvas={},
+    )
+    observation, = result.observations.values()
+    payload = observation["payload"]
+    assert payload["evidenceKind"] == "annual_company_financials"
+    assert payload["missingCount"] == 1
+    assert [row["revenueBillions"] for row in payload["rows"]] == [130.497, 215.938]
+    assert payload["rows"][0]["operatingMarginPct"] is None
+    assert payload["fieldUnits"]["revenueBillions"] == "billion USD"

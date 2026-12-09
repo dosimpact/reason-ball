@@ -8,6 +8,76 @@ const documentWithText = (text: string) => ({
   content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text }] }],
 });
 
+test("renders legacy Markdown rows as a table and saves a keyboard-created H1", async ({ page }) => {
+  const threadId = randomUUID();
+  const initial = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "실적 요약" }] },
+      { type: "paragraph", content: [{ type: "text", text: "매출", marks: [{ type: "bold" }] }] },
+      ...["| 회계연도 | 실적 |", "| --- | ---: |", "| 2026 | 215.94 |"]
+        .map(row => documentWithText(row).content[0]),
+      { type: "paragraph", content: [{ type: "text", text: "검토 메모" }] },
+    ],
+  };
+  const snapshot = indexCanvasProgram({ ticker: "", blocks: [] }, `root = Col([memo])
+$memo = ${JSON.stringify(initial)}
+memo = RichTextEditor($memo, "분석 메모")`);
+  const fixture = await mockCanvasDrafts(page, { initial: {
+    ...snapshot, id: "heading-shortcut", threadId, title: "문서 검증", conversation: [],
+  } });
+  await page.route(`**/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  await page.goto(`/research-canvas?thread=${threadId}`);
+
+  const editor = page.getByRole("textbox", { name: "분석 메모", exact: true });
+  await expect(editor).toBeEditable();
+  await expect(editor.getByRole("heading", { level: 3, name: "실적 요약" })).toBeVisible();
+  await expect(editor.locator("strong")).toHaveText("매출");
+  const table = editor.getByRole("table");
+  await expect(table.getByRole("columnheader", { name: "회계연도" })).toBeVisible();
+  await expect(table.getByRole("cell", { name: "215.94" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "문서 서식" })).toHaveCount(0);
+
+  await editor.getByText("검토 메모", { exact: true }).click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await editor.pressSequentially("# 새 제목");
+  const heading = editor.getByRole("heading", { level: 1, name: "새 제목" });
+  await expect(heading).toBeVisible();
+  await expect.poll(() => fixture.drafts.get(threadId)?.document.state?.$memo).toEqual({
+    type: "doc",
+    content: [
+      ...initial.content.slice(0, 2),
+      { type: "table", content: [
+        { type: "tableRow", content: ["회계연도", "실적"]
+          .map(cell => ({ type: "tableHeader", content: documentWithText(cell).content })) },
+        { type: "tableRow", content: ["2026", "215.94"]
+          .map(cell => ({ type: "tableCell", content: documentWithText(cell).content })) },
+      ] },
+      initial.content.at(-1),
+      { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "새 제목" }] },
+    ],
+  });
+  await reloadAndOpenSavedCanvas(page);
+  await expect(heading).toBeVisible();
+  await expect(table.getByRole("cell", { name: "215.94" })).toBeVisible();
+  await expect(editor.locator("strong")).toHaveText("매출");
+
+  await heading.click();
+  await editor.press("End");
+  for (const [shortcut, level, title] of [["##", 2, "두 번째 제목"], ["###", 3, "세 번째 제목"]] as const) {
+    await editor.press("Enter");
+    await editor.pressSequentially(`${shortcut} ${title}`);
+    await expect(editor.getByRole("heading", { level, name: title })).toBeVisible();
+  }
+  await editor.press("Enter");
+  await editor.pressSequentially("**굵게**");
+  const bold = editor.locator("strong").filter({ hasText: "굵게" });
+  await expect(bold).toBeVisible();
+  await editor.press("ControlOrMeta+z");
+  await expect(bold).toHaveCount(0);
+});
+
 test("retries the latest typing before an AI edit and publishes the saved document read-only", async ({ page }) => {
   const threadId = randomUUID();
   const label = "분석 메모";

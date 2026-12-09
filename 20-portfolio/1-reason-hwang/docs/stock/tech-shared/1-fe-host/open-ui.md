@@ -14,7 +14,11 @@ OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`�
 
 ## OPENUI-RICH-TEXT-001 · Tiptap 문서 편집기
 
-Library Explorer의 [RichTextEditor](https://reason-web.flin-ai.com/open-ui/catalog#components-richtexteditor)는 소제목, 문단, 굵은 글씨를 편집하는 OpenUI 컴포넌트다. `RichTextEditor($body, "분석 메모")`의 첫 인수에는 전용 상태 바인딩을 전달한다. 초기값과 편집값은 모두 Tiptap JSON 문서이며, `doc` 아래에 `heading`(레벨 3)과 `paragraph`를 두고 `text`에 `bold` 표시를 적용할 수 있다. 공용 렌더러는 읽기 전용 화면과 생성 중인 미리보기에서 편집을 잠근다.
+Library Explorer의 [RichTextEditor](https://reason-web.flin-ai.com/open-ui/catalog#components-richtexteditor)는 `RichTextEditor($body, "분석 메모")`처럼 전용 상태 바인딩을 사용한다. 본문은 Tiptap JSON으로 저장한다. 문단과 제목 1–3, 굵게, 기울임, 검증된 문서 링크 및 표를 지원한다. 생성된 마크다운 표는 행과 셀로 변환한다. 기존 문서의 완성된 파이프 표와 기존 마크다운 초기값은 열 때 변환하고, 다음 편집을 저장할 때 Tiptap JSON으로 기록한다.
+
+편집 중 문단 처음에 `#`, `##`, `###` 뒤 공백을 입력하면 제목 1, 2, 3으로 바뀐다. 굵게·기울임 입력 규칙과 되돌리기 단축키는 툴바 없이 동작한다. 읽기 전용 화면과 생성 중인 미리보기는 편집을 잠근다.
+
+검증은 Chromium Storybook 4건과 `pnpm -C 1-fe-host test:e2e research-canvas-rich-text.spec.ts`의 브라우저 5건을 통과했다. 실제 Host와 FastAPI에서도 기존 표 표시, 툴바 없는 제목 입력, 표와 제목의 JSON 저장을 확인했다.
 
 ## OPENUI-MARKDOWN-001 · Markdown 목록 표시
 

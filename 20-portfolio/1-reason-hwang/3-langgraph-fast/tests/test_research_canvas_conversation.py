@@ -1322,5 +1322,10 @@ async def test_prose_panel_uses_one_heading_and_preserves_body_formatting():
             {"type": "text", "text": "확인 기준", "marks": [{"type": "bold"}]},
             {"type": "text", "text": "을 정리합니다."},
         ]},
-        {"type": "paragraph", "content": [{"type": "text", "text": "• SEC (https://www.sec.gov/example)"}]},
+        {"type": "paragraph", "content": [
+            {"type": "text", "text": "• "},
+            {"type": "text", "text": "SEC", "marks": [
+                {"type": "link", "attrs": {"href": "https://www.sec.gov/example"}},
+            ]},
+        ]},
     ]

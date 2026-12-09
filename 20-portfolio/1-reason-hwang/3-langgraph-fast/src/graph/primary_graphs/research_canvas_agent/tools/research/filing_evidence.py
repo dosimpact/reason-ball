@@ -394,7 +394,7 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
     management_code = "2" if filing["form"].startswith("10-Q") else "7"
     management = None
     topics: dict[str, list[tuple[int, int]]] = {
-        key: [] for key in (*_TOPICS, "riskFactors")
+        key: [] for key in ("business", *_TOPICS, "riskFactors")
     }
     item = ""
     for index, line in enumerate(blocks):
@@ -408,6 +408,8 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
             re.IGNORECASE,
         ):
             continue
+        if filing["form"].startswith("10-K") and item == "1" and len(line) >= 120:
+            topics["business"].append((3 if len(line) >= 180 else 2, index))
         for topic, pattern in _TOPICS.items():
             if topic == "managementDiscussion" and (
                 item != management_code or management is None or index <= management
@@ -451,12 +453,16 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
             following = (
                 blocks[index + 1 : index + 5] if len(blocks[index]) < 180 else []
             )
+            if topic == "business":
+                next_item = next((i for i, line in enumerate(following) if ITEM_HEADER_RE.match(line)), len(following))
+                following = following[:next_item]
             excerpt = "\n".join([blocks[index], *following])[:660].strip()
             if len(excerpt) < 120:
                 continue
             used.add(index)
             excerpts.append(
-                {"topic": topic, "text": excerpt, "sourceUrl": filing["sourceUrl"]}
+                {"topic": topic, "text": excerpt, "sourceUrl": filing["sourceUrl"],
+                 **({"itemCode": "1"} if topic == "business" else {})}
             )
     return excerpts
 
