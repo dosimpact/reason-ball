@@ -245,6 +245,51 @@ def test_westwood_original_requires_exact_source_and_metadata(monkeypatch):
         parse_filing_document(altered, meta)
 
 
+def test_pinned_joint_original_date_applies_only_to_union_electric(monkeypatch):
+    union = FilingMetadata(
+        "0000100826", "UNION ELECTRIC CO", "UELMO", "0001104659-25-019378",
+        "2025-03-03", "2025-02-26",
+        "https://www.sec.gov/Archives/edgar/data/100826/000110465925019378/tm257977d1_8k.htm", "8-K",
+    )
+    ameren = replace(
+        union, cik="0001002910", name="AMEREN CORP", ticker="AEE",
+        source_url=union.source_url.replace("/100826/", "/1002910/"),
+    )
+    raw = (
+        b'<html><body><ix:header><ix:hidden>'
+        b'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextref="ameren">0001002910</ix:nonnumeric>'
+        b'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextref="union">0000100826</ix:nonnumeric>'
+        b'<ix:nonnumeric name="dei:DocumentType" contextref="union">8-K</ix:nonnumeric>'
+        b'<ix:nonnumeric name="dei:DocumentPeriodEndDate" contextref="union">2025-02-27</ix:nonnumeric>'
+        b'</ix:hidden></ix:header>'
+        b'<h1>FORM <ix:nonnumeric name="dei:DocumentType" contextref="ameren">8-K</ix:nonnumeric></h1>'
+        b'<p>Date of Report (Date of earliest event reported): '
+        b'<ix:nonnumeric name="dei:DocumentPeriodEndDate" contextref="ameren">February 26, 2025</ix:nonnumeric></p>'
+        b'<h2>Item 8.01 Other Events</h2><p>The registrants reached an agreement.</p></body></html>'
+    )
+    key = (union.cik, union.accession_no, union.source_url, union.form_type, union.report_date, union.filing_date)
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setitem(document_structure._PINNED_SOURCE_PERIOD_DATES, key, (digest, "2025-02-27"))
+    for filer, source in ((union, raw), (ameren, raw + b"\n")):
+        graph = parse_filing_document(source, filer)
+        assert graph["nodes"][0]["properties"]["cik"] == filer.cik
+        assert graph["nodes"][1]["properties"]["sourceHash"] == sha256(source).hexdigest()
+        assert graph["nodes"][1]["properties"]["reportDate"] == "2025-02-26"
+    for altered, metadata in (
+        (raw + b"\n", union),
+        (raw, replace(union, source_url=ameren.source_url)),
+        (raw, replace(union, report_date="2025-02-25")),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+            parse_filing_document(altered, metadata)
+    altered = raw.replace(b"2025-02-27</ix:nonnumeric>", b"2025-02-28</ix:nonnumeric>")
+    monkeypatch.setitem(
+        document_structure._PINNED_SOURCE_PERIOD_DATES, key, (sha256(altered).hexdigest(), "2025-02-27")
+    )
+    with pytest.raises(ValueError, match="Metadata does not match source dei:documentperiodenddate"):
+        parse_filing_document(altered, union)
+
+
 def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(monkeypatch):
     meta = FilingMetadata(
         "0000931182", "ERP OPERATING LTD PARTNERSHIP", "VRMK", "0000950170-25-062853",

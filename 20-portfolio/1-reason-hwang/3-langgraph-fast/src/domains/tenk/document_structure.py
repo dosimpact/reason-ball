@@ -42,6 +42,17 @@ _PINNED_SOURCE_PERIOD_DATES = {
         "2025-03-05",
         "2025-03-06",
     ): ("ca9cfc12f0a3107581a42c99dcc29807a2075e24f609f4da34729ef287b1b358", "2025-03-06"),
+    # Union Electric: The SEC index, common cover and issuer context report February 26.
+    # Only Union Electric's DEI report-date fact records February 27.
+    # https://www.sec.gov/Archives/edgar/data/100826/000110465925019378/0001104659-25-019378-index.htm
+    (
+        "0000100826",
+        "0001104659-25-019378",
+        "https://www.sec.gov/Archives/edgar/data/100826/000110465925019378/tm257977d1_8k.htm",
+        "8-K",
+        "2025-02-26",
+        "2025-03-03",
+    ): ("efa098a39075ee84c2b274dbf4574b94495fa354d069c332ec704557647ab0fe", "2025-02-27"),
 }
 # EDGAR's filing index confirms ERP as CIK 931182. The original XBRL member
 # declares a different CIK, as shown in the SEC-rendered R1 for this accession.

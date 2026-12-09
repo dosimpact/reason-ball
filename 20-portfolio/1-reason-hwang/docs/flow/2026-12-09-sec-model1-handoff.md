@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 10:45 KST 운영 재개
+
+공동 8-K `0001104659-25-019378`에서 Union Electric의 보고일 태그는 2025-02-27이고, SEC 제출 목록과 원문의 공통 표지 및 Item 8.01은 2025-02-26을 기록한다. 모델링 1 전용 워커 네 대에 고정 해시와 Union Electric의 CIK·제출 메타데이터로 한정한 검증을 반영했다. Union Electric과 Ameren의 별도 활성 세대에서 각각 같은 고정 해시, Item 2개와 검색 청크 10개를 확인했다. SEC 회귀 140건, 격리 Bruno 17건과 두 공동 제출자의 운영 Bruno 6건이 통과했다. Playwright MCP에서 Union Electric의 보고일·제출일과 활성 Item 근거를 확인했다. 격리 FastAPI·Neo4j와 검증용 브라우저를 종료했다. [공동 제출 날짜 검증](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
+10:43 KST PostgreSQL 백엔드 프로세스 하나가 중단됐으며 PostgreSQL이 자동 복구했다. 짧은 장애 구간의 제출 요청은 HTTP 500으로 남았다. 같은 계획·저널로 원문 전용 러너를 재개해 미게시 원문부터 처리 중이다. 10:45:13 KST 감사에서 활성 게시 76,175건과 미복구 제출 요청 1,097건을 확인했다. 당시 러너 PID는 `85822`이며, 현재 소유자는 잠금 파일과 `ps`로 확인한다. 러너 로그는 `source-remaining-pg-recovery.log`, 읽기 전용 감시 로그는 `monitor-model1-pg-recovery.log`다.
+
 ## 10:36 KST 운영 재개
 
 Westwood Holdings Group 8-K `0001165002-25-000026`의 제출 목록·표지 날짜 2025-03-05와 숨겨진 XBRL 태그 날짜 2025-03-06을 확인했다. 고정 해시와 제출 메타데이터가 일치하는 원문만 허용하는 기존 날짜 검증에 추가했다. 전용 FastAPI 네 대에 반영 후 같은 계획에서 모델링 1 Item 3개와 검색 청크 5개를 게시했다. 10:36 KST 감사에서 활성 게시 76,009건과 미복구 오류 0건을 확인했다. [원문 날짜 검증 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
@@ -90,7 +96,7 @@ if [ -s "$lock" ]; then
   owner=$(cat "$lock")
   ps -p "$owner" -o pid=,stat=,etime=,command=
 fi
-tail -n 3 "$work/source-remaining-pinned-period.log"
+tail -n 3 "$work/source-remaining-pg-recovery.log"
 for port in 33065 33073 33079 33083; do
   curl -fsS --max-time 4 "http://127.0.0.1:$port/health"
 done
