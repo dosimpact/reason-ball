@@ -405,6 +405,46 @@ def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(
             parse_filing_document(altered, meta)
 
 
+def test_spire_joint_original_accepts_sec_index_cik_only_for_exact_bytes(monkeypatch):
+    meta = FilingMetadata(
+        "0001126956", "SPIRE INC", "SR", "0001193125-24-199521",
+        "2024-08-13", "2024-08-13",
+        "https://www.sec.gov/Archives/edgar/data/1126956/000119312524199521/d845150d8k.htm",
+        "8-K", file_number="001-16681",
+    )
+    raw = document(
+        '<h1>FORM 8-K</h1><p>Date of Report: August 13, 2024</p>'
+        '<ix:nonnumeric name="dei:EntityFileNumber" contextref="P08_13_2024To08_13_2024">'
+        '1-16681</ix:nonnumeric>'
+        '<h2>Item 8.01 Other Events</h2><p>The registrants made an announcement.</p>',
+        "8-K",
+    ).replace(b"0001834584", b"0000057183").replace(b"December 31, 2025", b"August 13, 2024")
+    raw = raw.replace(b"<ix:nonNumeric name=", b'<ix:nonNumeric contextref="P08_13_2024To08_13_2024" name=')
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setattr(document_structure, "_SPIRE_ORIGINAL_SHA256", digest)
+    graph = parse_filing_document(raw, meta)
+    assert graph["nodes"][0]["properties"]["cik"] == "0001126956"
+    assert graph["nodes"][1]["properties"]["sourceHash"] == digest
+    assert graph["nodes"][1]["properties"]["reportDate"] == "2024-08-13"
+
+    for changed, metadata in (
+        (raw + b"\n", meta),
+        (raw, replace(meta, file_number="001-01822")),
+        (raw, replace(meta, source_url=meta.source_url.replace("/1126956/", "/57183/"))),
+    ):
+        with pytest.raises(ValueError, match="Metadata does not match source dei:entitycentralindexkey"):
+            parse_filing_document(changed, metadata)
+    for changed, field in (
+        (raw.replace(b"0000057183", b"0000057184"), "entitycentralindexkey"),
+        (raw.replace(b">8-K</ix:nonNumeric>", b">10-Q</ix:nonNumeric>"), "documenttype"),
+        (raw.replace(b">August 13, 2024</ix:nonNumeric>", b">August 12, 2024</ix:nonNumeric>"),
+         "documentperiodenddate"),
+    ):
+        monkeypatch.setattr(document_structure, "_SPIRE_ORIGINAL_SHA256", sha256(changed).hexdigest())
+        with pytest.raises(ValueError, match=f"Metadata does not match source dei:{field}"):
+            parse_filing_document(changed, meta)
+
+
 @pytest.mark.parametrize("source_date", [b"November 5th, 2026", b"5th November 2026"])
 def test_filing_period_accepts_english_ordinal_without_relaxing_identity(source_date):
     raw = document(

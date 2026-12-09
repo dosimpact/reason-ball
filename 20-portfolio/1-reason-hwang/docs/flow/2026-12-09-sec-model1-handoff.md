@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 19:52 KST Spire 공동 제출 복구
+
+19:48 KST Spire Inc. 8-K `0001193125-24-199521`에서 공동 공시의 공통 XBRL 문맥에 Spire Missouri Inc.의 CIK `0000057183`이 들어 있어 모델링 1이 실패했다. SEC 제출 목록, 표지와 공통 문맥의 파일 번호 `001-16681`을 대조해 Spire Inc.의 CIK `0001126956`과 공통 양식·보고일을 확인했다. 고정 원문의 해시와 메타데이터로 범위를 제한해 이 공동 제출을 지원했다. 당시 미게시 Spire Inc. 원문 19건은 보완 후 읽기 전용 파싱을 모두 통과했다. [SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/119312524199521/0001193125-24-199521-index.html) · [SEC 원문](https://www.sec.gov/Archives/edgar/data/1126956/000119312524199521/d845150d8k.htm) · [SEC XBRL 보고서](https://www.sec.gov/Archives/edgar/data/1126956/000119312524199521/R1.htm)
+
+고정 계획을 유지하고 전용 FastAPI 네 대를 교체했다. 실패 한 건의 `--source-only` 재시도에서 활성 Item 1개와 그 Item에 연결된 768차원 Gemma 벡터 18개 및 고정 해시를 확인했다. SEC 회귀 145건, 격리 Bruno 17건, 운영 Bruno 3건을 통과했다. Playwright MCP에서 성공·실패 이력과 담보부 채권 발행 본문의 활성 근거를 확인했다. favicon 404 한 건과 모델링 API 오류 0건을 관측했고 격리 FastAPI·Neo4j·브라우저를 종료했다. 19:52 KST 감사 기준 97,324건 게시, 62,179건 잔여, 미복구 오류 0건이었다. 현재 운영 로그는 `source-remaining-spire-august-2024.log`, 감시 로그는 `monitor-model1-spire-august-2024.log`다. [문서 식별 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
 ## 19:47 KST ERP 사전 파싱과 운영 게시
 
 ERP `0000931182` 고정 원문 29건을 읽기 전용으로 검사했다. 기존 리비전은 28건을 파싱했고, 공동 8-K `0000950170-24-033530`에서 원문 XBRL의 CIK `0001364169`와 SEC 제출 목록의 CIK `0000931182` 불일치를 재현했다. 당시 리비전 `ea1f00d7`의 파싱 실패를 실제 고정 원문으로 재실행해 `erp-march-2024-retry-target.ndjson`에 기록했다. 보고일·제출일 2024-03-19와 파일 번호 `000-24920`가 일치하는 이 원본을 기존 예외에 추가했다. 변경 후 29건 모두 파싱을 확인했다. [SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/906107/000095017024033530/0000950170-24-033530-index.htm) · [SEC XBRL 보고서](https://www.sec.gov/Archives/edgar/data/906107/000095017024033530/R1.htm)

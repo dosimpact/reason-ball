@@ -119,6 +119,19 @@ _PINNED_ERP_ORIGINALS = {
         "C_3d881516-232d-43b7-8a55-8325235e9d4e",
     ),
 }
+# The joint cover and SEC filing index identify Spire Inc., but the common
+# XBRL context declares the co-filer Spire Missouri Inc.'s CIK.
+# https://www.sec.gov/Archives/edgar/data/119312524199521/0001193125-24-199521-index.html
+_SPIRE_ORIGINAL_METADATA = (
+    "0001126956",
+    "0001193125-24-199521",
+    "https://www.sec.gov/Archives/edgar/data/1126956/000119312524199521/d845150d8k.htm",
+    "8-K",
+    "2024-08-13",
+    "2024-08-13",
+)
+_SPIRE_ORIGINAL_SHA256 = "18403be49e27f875c1b8d18a2ac4474c4def02002d9304f064356875b6a3240a"
+_SPIRE_ORIGINAL_CONTEXT = "P08_13_2024To08_13_2024"
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_START = r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?"
 _CURRENT_REPORT_DATE_LABEL = r"\bDate of report\s*\(\s*Date of earliest event reported\s*\)"
@@ -501,6 +514,20 @@ def _verified_erp_original_cik(
     )
 
 
+def _verified_spire_original_cik(
+    soup: BeautifulSoup, meta: FilingMetadata, declarations: list[Tag]
+) -> bool:
+    if len(declarations) != 1 or _file_number_context(soup, meta) != _SPIRE_ORIGINAL_CONTEXT:
+        return False
+    declaration = declarations[0]
+    return (
+        declaration.name == "ix:nonnumeric"
+        and declaration.get("contextref") == _SPIRE_ORIGINAL_CONTEXT
+        and declaration.get_text(strip=True) == "0000057183"
+        and declaration.find_parent("ix:hidden") is not None
+    )
+
+
 def _named_co_filer_contexts(
     soup: BeautifulSoup, meta: FilingMetadata, issuer_contexts: dict[str, set[str]]
 ) -> set[str]:
@@ -813,6 +840,7 @@ def _validate_document_identity(
     required: bool = True,
     pinned_source_period_date: str | None = None,
     pinned_erp_contexts: tuple[str, str] | None = None,
+    pinned_spire_original: bool = False,
 ) -> None:
     cik_key = "dei:entitycentralindexkey"
     expected = {
@@ -827,6 +855,11 @@ def _validate_document_identity(
         declarations[element["name"].casefold()].append(element)
     if pinned_erp_contexts and not _verified_erp_original_cik(soup, meta, declarations[cik_key], *pinned_erp_contexts):
         raise ValueError(f"Metadata does not match source {cik_key}")
+    if pinned_spire_original and not _verified_spire_original_cik(soup, meta, declarations[cik_key]):
+        raise ValueError(f"Metadata does not match source {cik_key}")
+    pinned_lead_context = _SPIRE_ORIGINAL_CONTEXT if pinned_spire_original else None
+    if pinned_erp_contexts:
+        pinned_lead_context = pinned_erp_contexts[0]
     issuer_contexts: dict[str, set[str]] = {}
     for element in declarations[cik_key]:
         context = element.get("contextref", "")
@@ -841,14 +874,14 @@ def _validate_document_identity(
             soup, meta, issuer_contexts
         )
     for key, expected_value in expected.items():
-        if pinned_erp_contexts and key == cik_key:
+        if pinned_lead_context and key == cik_key:
             continue
         if not expected_value and not required:
             continue
         elements = declarations[key]
-        if pinned_erp_contexts:
-            # The exact ERP original's common form and report date belong to the lead filer.
-            elements = [element for element in elements if element.get("contextref") == pinned_erp_contexts[0]]
+        if pinned_lead_context:
+            # The verified joint original supplies its form and report date in the common context.
+            elements = [element for element in elements if element.get("contextref") == pinned_lead_context]
         elif key != cik_key:
             if named_co_filer_contexts or cover_co_filer:
                 contexts = named_co_filer_contexts or set(issuer_contexts)
@@ -859,7 +892,7 @@ def _validate_document_identity(
         elif named_co_filer_contexts or cover_co_filer:
             continue
         if not elements:
-            if required or pinned_erp_contexts:
+            if required or pinned_lead_context:
                 raise ValueError(f"Missing source identity: {key}")
             continue
         if key.endswith("documentperiodenddate"):
@@ -1072,12 +1105,18 @@ def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
         source_digest, lead_context, member_context = erp_exception
         if _filing_number_parts(meta.file_number) == ("0", "24920") and sha256(raw) == source_digest:
             pinned_erp_contexts = (lead_context, member_context)
+    pinned_spire_original = (
+        metadata_key == _SPIRE_ORIGINAL_METADATA
+        and _filing_number_parts(meta.file_number) == ("1", "16681")
+        and sha256(raw) == _SPIRE_ORIGINAL_SHA256
+    )
     _validate_document_identity(
         soup,
         meta,
         required=False,
         pinned_source_period_date=pinned_source_period_date,
         pinned_erp_contexts=pinned_erp_contexts,
+        pinned_spire_original=pinned_spire_original,
     )
     if soup.head is not None:
         soup.head.decompose()
