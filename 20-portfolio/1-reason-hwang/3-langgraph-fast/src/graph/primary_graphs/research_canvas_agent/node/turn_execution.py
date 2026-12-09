@@ -832,7 +832,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None, skill_messages=(),
+        reference_context=None, skill_messages=(), loop=deep_research.research_loop,
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -889,7 +889,7 @@ def build_turn_execution(
 
         active_researcher = researcher or research_brief
         research_options = (
-            {"invalidate_sec": invalidate_sec, "skill_messages": skill_messages} if active_researcher is deep_research.research_brief else {}
+            {"invalidate_sec": invalidate_sec, "skill_messages": skill_messages, "loop": loop} if active_researcher is deep_research.research_brief else {}
         )
 
         async def read(query: ResearchCanvasQuery, *, verified_fred: bool = False) -> dict:
@@ -2035,7 +2035,7 @@ def build_turn_execution(
                 answer = verified_dates
         return complete(answer, inline_chat_program)
 
-    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer, *, skill_messages=()):
+    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer, *, skill_messages=(), loop=deep_research.research_loop):
         active_model = model or ModelSettings.from_env().build()
         staged = document
         inline_program = None
@@ -2114,7 +2114,7 @@ def build_turn_execution(
                                 generated, lambda event: writer(event) if event["type"] == "status" else None,
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup, original_question=request.question,
-                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages,
+                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages, loop=loop,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:
@@ -2198,7 +2198,7 @@ def build_turn_execution(
             active_model, request.question, request.ticker, lookup,
             lambda message: writer({"type": "status", "message": message}),
             canvas=canvas, stage_canvas_edit=edit_canvas, writer=writer,
-            **({"invalidate_sec": invalidate_sec, "skill_messages": skill_messages} if canvas_agent is deep_research.research_brief else {}),
+            **({"invalidate_sec": invalidate_sec, "skill_messages": skill_messages, "loop": loop} if canvas_agent is deep_research.research_brief else {}),
         )
         if not result.completed:
             raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")

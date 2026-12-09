@@ -199,6 +199,6 @@ async def test_rejection_on_last_model_call_respects_turn_budget(monkeypatch):
     monkeypatch.setenv("RESEARCH_CANVAS_PROVIDER_TOOL_SEARCH", "1")
     monkeypatch.setattr(deep_research, "_MAX_MODEL_TURNS", 1)
     model, requests = capture_model(monkeypatch, [bad_request("Unsupported tool_search.")])
-    with pytest.raises(deep_research._ResearchModelTurnLimit):
+    with pytest.raises(deep_research.ResearchModelTurnLimit):
         await run(model, research_guard())
     assert len(requests) == 1

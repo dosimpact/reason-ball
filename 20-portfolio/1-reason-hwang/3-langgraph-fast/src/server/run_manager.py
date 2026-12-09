@@ -27,10 +27,12 @@ from server.research_canvas.responses import (
     canvas_run_response,
     capture_canvas_result,
     draft_response,
+    public_graph_updates,
+    public_graph_values,
     with_canvas_result,
 )
 
-DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata", "result"}
+DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata", "result", "pendingCanvasTurn"}
 
 
 def prepare_canvas_run(graph_id, payload, assistant_config):
@@ -109,7 +111,7 @@ class RunManager:
 
     @staticmethod
     def snapshot_document(snapshot, tid):
-        return {"values": jsonable_encoder(snapshot.values), "next": list(snapshot.next),
+        return {"values": jsonable_encoder(public_graph_values(snapshot.values)), "next": list(snapshot.next),
                 "tasks": jsonable_encoder(snapshot.tasks),
                 "checkpoint": (snapshot.config or {}).get("configurable", {"thread_id": tid}),
                 "parent_checkpoint": (snapshot.parent_config or {}).get("configurable"),
@@ -182,7 +184,7 @@ class RunManager:
 
         thread = self.runtime.threads[tid]
         now = utc_now()
-        thread.update(values=jsonable_encoder(snapshot.values), state_updated_at=now, updated_at=now)
+        thread.update(values=jsonable_encoder(public_graph_values(snapshot.values)), state_updated_at=now, updated_at=now)
         await self.runtime.persist_thread(thread)
 
     async def _write_state(self, graph, tid, values, as_node, checkpoint, conn):
@@ -336,16 +338,18 @@ class RunManager:
                                 interrupt_before=payload.get("interrupt_before"), interrupt_after=payload.get("interrupt_after")):
                             namespace, kind, data = chunk if nested else ((), *chunk)
                             if kind == "values" and not namespace:
-                                data = with_canvas_result(data, canvas_results)
+                                data = with_canvas_result(public_graph_values(data), canvas_results)
                                 self.runtime.run_results[run["run_id"]] = jsonable_encoder(data)
                                 data = canvas_run_response(data)
+                            if kind == "updates" and not namespace:
+                                data = public_graph_updates(data)
                             if kind in requested and (kind != "values" or "values" in modes):
                                 name = "messages-tuple" if kind == "messages" else kind
                                 if namespace:
                                     name += "|" + "|".join(namespace)
                                 await self.publish(run, name, data)
                     snapshot = await graph.aget_state(config)
-                    output = jsonable_encoder(snapshot.values)
+                    output = jsonable_encoder(public_graph_values(snapshot.values))
                     self.runtime.run_results[run["run_id"]] = with_canvas_result(output, canvas_results)
                     thread = self.runtime.threads[tid]
                     thread.update(values=output, state_updated_at=utc_now(), updated_at=utc_now())

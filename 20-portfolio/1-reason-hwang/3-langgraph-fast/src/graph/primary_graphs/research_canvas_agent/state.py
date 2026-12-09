@@ -6,6 +6,7 @@ from langgraph.graph import MessagesState
 from typing_extensions import TypedDict
 
 from .schemas import LegacyWorkbook
+from .tools.editing.layout_operations import CanvasOperation
 
 
 class ResearchCanvasInput(TypedDict, total=False):
@@ -26,8 +27,23 @@ class ResearchCanvasInput(TypedDict, total=False):
     turnId: str | None
 
 
-class ResearchCanvasState(MessagesState, ResearchCanvasInput, total=False):
+class ResearchCanvasOutput(MessagesState, ResearchCanvasInput, total=False):
     turnMetadata: dict[str, dict]
     result: dict | None
     canvasDocument: dict
     canvasRevision: int
+
+
+class PendingCanvasTurn(TypedDict):
+    update: dict
+    staged: dict | None
+    connected: bool
+    layout: bool
+    operation: CanvasOperation | None
+    question: str
+    selectedIds: list[str]
+    activities: list[dict]
+
+
+class ResearchCanvasState(ResearchCanvasOutput, total=False):
+    pendingCanvasTurn: PendingCanvasTurn | None

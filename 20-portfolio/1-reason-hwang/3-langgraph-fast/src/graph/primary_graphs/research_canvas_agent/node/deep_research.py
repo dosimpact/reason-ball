@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from langchain.agents.middleware import TodoListMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
+from langgraph.constants import CONFIG_KEY_CHECKPOINTER
 from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
@@ -39,11 +40,8 @@ from ..prompts.compose import (
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from .openui.edit_validation import edit_deadline
-from .provider_tool_search import (
-    ResearchToolSearch,
-    ToolSearchRejected,
-    search_only_response,
-)
+from .provider_tool_search import ResearchToolSearch
+from .research_loop import ResearchLoopContext, ResearchModelTurnLimit, research_loop
 
 if TYPE_CHECKING:
     from ..schemas import ResearchCanvasQuery
@@ -213,10 +211,6 @@ def _sec_rows(snapshot: dict) -> dict:
             "annualSegments": [{key: row.get(key) for key in ("periodEnd", "member", "segment", "value", "unit", "filingUrl")}
                                for row in segments if row["periodEnd"] in latest_periods][:32],
             "coverage": "Latest period in the service snapshot. A filing feed check is required before claiming it is the issuer's latest public filing."}
-
-
-class _ResearchModelTurnLimit(TimeoutError):
-    pass
 
 
 class _ResearchTools:
@@ -465,54 +459,29 @@ class _ResearchTools:
         return result.model_copy(update={"content": json.dumps(content, ensure_ascii=False)})
 
 
-async def _run_research(model, tools, guard, prompt: str, context: dict, skill_messages=()):
+async def _run_research(model, tools, guard, prompt: str, context: dict, skill_messages=(), *, loop=research_loop):
     planning = TodoListMiddleware(system_prompt=_TODO_PROMPT)
     tools = [*tools, *planning.tools]
-    tool_node = ToolNode(tools, awrap_tool_call=guard.awrap_tool_call)
-    runtime = Runtime()
-    messages = [
-        SystemMessage(content=f"{prompt}\n\n{planning.system_prompt}"),
-        HumanMessage(content=json.dumps(context, ensure_ascii=False)),
-        *skill_messages,
-    ]
-    todos = []
-    tool_search = ResearchToolSearch(model)
-    for turn in range(_MAX_MODEL_TURNS):
-        available = guard.available_tools(tools, messages, todos)
-        required_reads = {read[0] for read in guard.sec_rechecks.values()}
-        try:
-            answer = await tool_search.ainvoke(messages, available, guard.evidence_names - required_reads)
-        except ToolSearchRejected:
-            continue
-        if search_only_response(answer):
-            messages.append(answer)
-            continue
-        if not isinstance(answer, AIMessage) or not answer.tool_calls:
-            if not guard.sec_rechecks:
-                return answer
-            messages.append(HumanMessage(content=(
-                "Complete the required filing re-read before finalizing. Replay these exact "
-                f"tool calls: {json.dumps(list(guard.sec_rechecks.values()), ensure_ascii=False)}"
-            )))
-            continue
-        if turn == _MAX_MODEL_TURNS - 1:
-            break
-        messages.append(answer)
-        rejected = planning.after_model({"messages": messages}, runtime) or {}
-        tool_state = {
-            "messages": messages,
-            "todos": todos,
-            "todo_errors": {message.tool_call_id: message for message in rejected.get("messages", [])},
-        }
-        output = await tool_node.ainvoke(tool_state, runtime=runtime)
-        for result in output if isinstance(output, list) else [output]:
-            if isinstance(result, Command):
-                todos = result.update["todos"]
-                messages.extend(result.update["messages"])
-            else:
-                messages.extend(result["messages"])
-    raise _ResearchModelTurnLimit
-
+    dependencies = ResearchLoopContext(
+        model=ResearchToolSearch(model),
+        tools=tools,
+        guard=guard,
+        planning=planning,
+        tool_node=ToolNode(tools, awrap_tool_call=guard.awrap_tool_call),
+        skill_messages=skill_messages,
+        max_model_turns=_MAX_MODEL_TURNS,
+    )
+    output = await loop.ainvoke(
+        {"messages": [
+            SystemMessage(content=f"{prompt}\n\n{planning.system_prompt}"),
+            HumanMessage(content=json.dumps(context, ensure_ascii=False)),
+        ]},
+        # Tool handles and the evidence guard belong to this invocation. Only the outer
+        # turn graph saves state; a failed research loop restarts as a unit.
+        config={"recursion_limit": 3 * _MAX_MODEL_TURNS + 3, "configurable": {CONFIG_KEY_CHECKPOINTER: None}},
+        context=dependencies,
+    )
+    return output["answer"]
 
 
 async def _run_pilot_research(model, tool, guard, context, skill_messages=()):
@@ -578,6 +547,7 @@ async def research_brief(
     prompt_selection: PromptSelection | None = None,
     skill_messages: tuple[HumanMessage, ...] | list[HumanMessage] = (),
     invalidate_sec: Callable[[str], None] | None = None,
+    loop=research_loop,
 ) -> ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
     from ..schemas import FredQuery, PriceQuery, SecQuery
@@ -898,9 +868,9 @@ async def research_brief(
                     "or unpublished modeling alone never justifies collecting a filing."
                 )
             final = (await _run_pilot_research(model, pilot_tool, guard, context, skill_messages) if pilot
-                     else await _run_research(model, tools, guard, prompt, context, skill_messages))
+                     else await _run_research(model, tools, guard, prompt, context, skill_messages, loop=loop))
     except (TimeoutError, GraphRecursionError) as error:
-        if isinstance(error, _ResearchModelTurnLimit):
+        if isinstance(error, ResearchModelTurnLimit):
             reason = "model_turn_limit"
         elif isinstance(error, GraphRecursionError):
             reason = "graph_recursion_limit"

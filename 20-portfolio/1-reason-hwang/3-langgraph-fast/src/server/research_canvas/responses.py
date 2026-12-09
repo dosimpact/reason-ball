@@ -15,7 +15,20 @@ def draft_response(values: dict) -> dict | None:
     return {**document, "conversation": project_conversation(values)}
 
 
+def public_graph_values(values):
+    if isinstance(values, dict) and "pendingCanvasTurn" in values:
+        return {key: value for key, value in values.items() if key != "pendingCanvasTurn"}
+    return values
+
+
+def public_graph_updates(updates):
+    if isinstance(updates, dict):
+        return {node: public_graph_values(values) for node, values in updates.items()}
+    return updates
+
+
 def canvas_run_response(values):
+    values = public_graph_values(values)
     if not isinstance(values, dict):
         return values
     document = draft_response(values)

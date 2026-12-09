@@ -283,10 +283,11 @@ async def test_saved_run_projects_legacy_response_without_checkpoint_result(monk
         payload = {
             "assistant_id": RESEARCH_CANVAS_GRAPH_ID,
             "input": {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "reconnect"},
-            "stream_mode": ["custom", "values"] if stream else ["custom"],
+            "stream_mode": ["custom", "values", "updates"] if stream else ["custom"],
         }
         response = await client.post(f"{run_path}/{'stream' if stream else 'wait'}", json=payload)
         assert response.status_code == 200, response.text
+        assert "pendingCanvasTurn" not in response.text
         if stream:
             events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
             assert [event["type"] for event in events if "type" in event] == ["answer", "done"]
@@ -323,3 +324,42 @@ async def test_saved_run_projects_legacy_response_without_checkpoint_result(monk
 
 async def _copy_draft(document):
     return document
+
+
+@pytest.mark.asyncio
+async def test_research_loop_is_visible_and_commit_resumes_from_staged_turn(monkeypatch):
+    async def commit(source, patches, selected_ids, turn):
+        commits.append(turn["id"])
+        return {**source, "conversation": [turn]}
+
+    commits = []
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
+    graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=InMemorySaver())
+    expanded = graph.get_graph(xray=True)
+    assert {"execute_turn:apply_skills", "execute_turn:model", "execute_turn:validate_todos",
+            "execute_turn:tools", "commit_turn"} <= expanded.nodes.keys()
+    assert any(edge.source == "execute_turn:tools" and edge.target == "execute_turn:model"
+               for edge in expanded.edges)
+
+    config = {"configurable": {"thread_id": "pause-before-commit"}}
+    document = {"id": "draft", "title": "Saved canvas", "ticker": "", "blocks": [], "conversation": []}
+    await graph.aupdate_state(
+        config, {"canvasDocument": document, "canvasRevision": 1}, as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    output = await graph.ainvoke(
+        {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "turn"},
+        config, interrupt_before=[RESEARCH_CANVAS_COMMIT_NODE],
+    )
+    staged = await graph.aget_state(config)
+    assert staged.next == (RESEARCH_CANVAS_COMMIT_NODE,)
+    assert staged.values["pendingCanvasTurn"]
+    assert "pendingCanvasTurn" not in output
+    assert "pendingCanvasTurn" not in RunManager.snapshot_document(staged, "pause-before-commit")["values"]
+    assert staged.values["canvasRevision"] == 1
+    assert not commits
+
+    await graph.ainvoke(None, config)
+    committed = await graph.aget_state(config)
+    assert committed.values["pendingCanvasTurn"] is None
+    assert committed.values["canvasRevision"] == 2
+    assert commits == ["turn"]

@@ -10,6 +10,7 @@ from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent import workflow
 from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
 from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
+from graph.primary_graphs.research_canvas_agent.node import execute_turn as execute_node
 from graph.primary_graphs.research_canvas_agent.node import turn_execution
 from graph.primary_graphs.research_canvas_agent.node.deep_research import (
     ResearchResult,
@@ -236,7 +237,7 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
         assert publish is None
         return {**source, "conversation": [*source["conversation"], turn]}
 
-    monkeypatch.setattr(commit_node, "capture_reasoning_summaries", capture)
+    monkeypatch.setattr(execute_node, "capture_reasoning_summaries", capture)
     monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(
         model=object(), canvas_agent=orchestrate,

@@ -6,7 +6,7 @@ from ..conversation import project_conversation
 from ..state import ResearchCanvasState
 
 
-def prepare_turn(state: ResearchCanvasState) -> None:
+def prepare_turn(state: ResearchCanvasState) -> ResearchCanvasState:
     document = state.get("canvasDocument")
     revision = state.get("canvasRevision")
     expected_revision = state.get("expectedRevision")
@@ -22,3 +22,4 @@ def prepare_turn(state: ResearchCanvasState) -> None:
             raise ValueError("이미 완료된 리서치 캔버스 대화입니다.")
     elif expected_revision is not None or turn_id is not None:
         raise ValueError("리서치 캔버스 작업본을 찾을 수 없습니다. 작업본을 다시 불러와 주세요.")
+    return {"pendingCanvasTurn": None}

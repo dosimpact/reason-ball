@@ -25,6 +25,8 @@ from infrastructure.postgres.fenced_saver import (
 from server.research_canvas.responses import (
     canvas_run_response,
     capture_canvas_result,
+    public_graph_updates,
+    public_graph_values,
     with_canvas_result,
 )
 from server.run_manager import RunManager, prepare_canvas_run
@@ -408,6 +410,8 @@ class PostgresRunManager(RunManager):
                         interrupt_after=payload.get("interrupt_after"),
                     ):
                         namespace, kind, data = chunk if nested else ((), *chunk)
+                        if kind == "updates" and not namespace:
+                            data = public_graph_updates(data)
                         if kind != "values" or "values" in modes:
                             if kind == "values" and not namespace:
                                 data = canvas_run_response(with_canvas_result(data, canvas_results))
@@ -418,7 +422,7 @@ class PostgresRunManager(RunManager):
                 await events.put(None)
                 await writer
                 snapshot = await graph.aget_state(config)
-                thread_values = jsonable_encoder(snapshot.values)
+                thread_values = jsonable_encoder(public_graph_values(snapshot.values))
                 result = with_canvas_result(thread_values, canvas_results)
                 if len(json.dumps(result).encode()) > int(
                     os.getenv("LANGGRAPH_MAX_RESULT_BYTES", str(64 * 1024 * 1024))
@@ -488,7 +492,7 @@ class PostgresRunManager(RunManager):
     async def _persist_state_projection(self, tid, snapshot, conn):
         await conn.execute(
             "UPDATE threads SET values=%s,state_updated_at=clock_timestamp(),updated_at=clock_timestamp() WHERE thread_id=%s",
-            (Jsonb(jsonable_encoder(snapshot.values)), tid),
+            (Jsonb(jsonable_encoder(public_graph_values(snapshot.values))), tid),
         )
 
     async def delete_thread(self, tid, automatic=False) -> bool:
