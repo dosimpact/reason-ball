@@ -6,6 +6,10 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 18:36 KST 장애 구간 복구 검증
+
+17:16 장애로 실패했던 원문 요청 1,204건의 재시도가 모두 모델링 1 활성 게시를 확인하고 종료했다. 18:35 KST Neo4j 감사에서 고정 대상 91,794건 게시, 67,709건 잔여, 실패 이력이 있는 공시 2,349건 중 미복구 0건을 확인했다. 장애 대상 전체의 물리 감사에서는 고정 SHA-256, 활성 Item 6,941개, 768차원 Gemma 검색 벡터 95,974개와 해당 Item 연결의 누락·불일치가 0건이었다. 검증 전후 활성 게시 세대가 일치했다. `audit-model1-pg-1716-physical-proof.py`로 적용 범위를 재현하며 결과는 `model1-pg-1716-physical-proof.json`에 있다. 메인 원문 전용 러너와 감시기는 계속 실행 중이다. [현재 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
+
 ## 17:16 KST PostgreSQL 연결 복구
 
 PostgreSQL은 17:16:35 KST에 WAL 파일 열기 권한 오류로 PANIC을 기록하고, 서버 프로세스를 재초기화해 17:16:39 KST에 연결 수락을 재개했다. 권한 오류의 발생 원인은 확인 중이다. FastAPI 네 대와 PostgreSQL 복구 후 BFF 네 포트의 공시 상태 조회가 모두 성공했다. 메인 저널에서 해당 구간의 모델링 1 HTTP 500 요청 1,204건을 고정 계획의 CIK·접수번호와 대조해 `pg-1716-source-retry-target.ndjson`으로 추렸다. 같은 `--source-only` 계획으로 별도 저널 `pg-1716-source-retry.ndjson`에서 재시도를 시작했고 활성 게시가 다시 생성되는 것을 확인했다. 메인 러너도 게시를 계속한다. 이 구간 전체의 복구는 미복구 오류 감사에서 확인한다.
