@@ -337,7 +337,7 @@ RC-LLM-003의 [4회차 런북](../../human-docs/3.dynamic-canvas-openui/runbook/
 
 [LLM 회귀 런북](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#llm-regression)은 테스트 자산과 회차별 리포트에 같은 그룹·질문 순서를 사용한다. 질문을 펼치면 리포트의 기준별 판정, 근거와 실행 사진을 확인할 수 있다. 공개 페이지의 Playwright Chromium 1440·390·320px에서 질문 표시, 키보드 펼침·접기, 회차 이동과 기존 바로가기, 사진 표시와 가로 넘침을 확인했다. 3개 회차의 기준별 판정 594개를 판정 JSON과 대조했고 화면 캡처 99장과 조작 전후 사진 26장을 디코딩했다. 전용 Chromium과 MCP 검증 탭, 임시 파일을 정리했고 기존 공개 서버는 유지했다. [런북 생성 절차](../../../1-fe-host/llm-e2e/README.md#공개-런북-갱신)
 
-[OpenUI 모델 비교 탭](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#openui-model-benchmark)은 1차·고난도 비교, Sol의 실패·복구 코드와 원본 보고서를 연결한다. 전용 정적 서버와 Chromium 1440·768·390·320px에서 키보드 전환, 상세 펼침, 기존 회귀 탭과 뒤로 가기, 하위 앵커를 확인했다. 결과표를 원본 판정 JSON과 대조했고 링크 4개는 HTTP 200이었다. 전용 브라우저와 정적 서버를 종료했다.
+[OpenUI 모델 비교 탭](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#openui-model-benchmark)은 1차·고난도 결과, Sol의 실패·복구 코드와 실험 실행기를 제공한다. 원본 보고서와 응답은 Git 커밋 `81306ffc`에서 확인할 수 있다. Chromium 1440·768·390·320px에서 키보드 전환, 상세 펼침, 이전 탭과 하위 앵커를 검증했다. 원본 자료 정리 후 1440·390px에서 두 결과표와 복구 코드, 실행기·문항 링크를 다시 확인했다.
 
 RC-LLM-002 실제 브라우저 검증에서는 전용 Host·FastAPI와 실제 공급자를 사용해 33문항 전체와 변경 영향 7문항의 증거를 수집했다. 33문항 최종 수동 판정은 PASS 29, PARTIAL 1, FAIL 3이다. Python 회귀 180건, Bruno 테스트 6건, RSI Storybook 1건과 Host TypeScript가 통과했다. 40개 검증 작업본 재조회는 모두 HTTP 404였고, 전용 브라우저와 서버의 종료를 확인했다. 3회차에서 남긴 AAPL 공시와 원가 전가 FAIL 세 문항은 4회차에 재검증했다. [문항별 판정과 후속 결정](../../../1-fe-host/llm-e2e/reports/rounds/03-2026-12-02-issues-verified.json)
 

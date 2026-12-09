@@ -6436,11 +6436,8 @@ Microsoft, 10-K, 2026-07-29 제출: 전력 인프라에 “increasing demand and
 
         <h3 id="openui-model-method">판정 기준과 재현</h3>
         <p>세 모델을 같은 카탈로그, 가상 조회 결과, 초기 작업본과 <code>medium</code> 추론 강도로 비교했다. 최초 응답의 문법, 카탈로그, 참조와 편집 범위를 각각 검사하고 오류가 있으면 같은 모델에 한 번의 복구 기회를 줬다. 작업본 저장·복원은 Host 함수와 JSON 왕복으로 확인했다.</p>
-        <p>문항별 반복 횟수는 2~3회다. 관측한 오류율은 이 표본에 해당한다. OAuth 프록시가 제공한 입력·출력 토큰과 지연은 각 보고서에서 확인할 수 있으며 호출별 실제 청구액은 확인할 수 없었다.</p>
-        <ul>
-          <li><a href="openui-model-benchmark-2026-12-09-advanced.md">고난도 보고서와 재현 명령</a> · <a href="openui-model-benchmark-2026-12-09-advanced-evidence.json">고난도 원본 응답과 판정</a></li>
-          <li><a href="openui-model-benchmark-2026-12-09.md">1차 실험 보고서</a> · <a href="openui-model-benchmark-2026-12-09-evidence.json">1차 원본 응답과 판정</a></li>
-        </ul>
+        <p>문항별 반복 횟수는 2~3회다. 관측한 오류율은 이 표본에 해당한다. OAuth 프록시가 제공한 입력·출력 토큰과 지연을 기록했으며 호출별 실제 청구액은 확인할 수 없었다.</p>
+        <p>이전 보고서와 원본 응답은 Git 커밋 <code>81306ffc</code>에서 확인할 수 있다. <a href="../../../../3-langgraph-fast/scripts/openui-model-benchmark/run.py">실험 실행기</a> · <a href="../../../../3-langgraph-fast/scripts/openui-model-benchmark/advanced-actions-case.json">액션 워크벤치 문항</a></p>
       </section>
       <section class="runbook-panel" id="llm-regression" aria-labelledby="llm-regression-title">
         <h2 id="llm-regression-title" tabindex="-1">리서치 캔버스 LLM 회귀</h2>
