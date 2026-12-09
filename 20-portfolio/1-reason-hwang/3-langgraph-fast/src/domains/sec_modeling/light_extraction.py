@@ -1,11 +1,17 @@
 """Bounded OAuth relation extraction and deterministic SEC XBRL metric selection."""
 
+import logging
 import re
+import time
 from collections import defaultdict
 
-from domains.sec_modeling.classification import request_structured
+from domains.sec_modeling.classification import (
+    MalformedStructuredPayload,
+    request_structured,
+)
 from domains.sec_modeling.model2_policy import TOPICS
 
+logger = logging.getLogger(__name__)
 PROFILE = "light-v1"
 MAX_CHUNKS = 24
 MAX_CHARACTERS = 42_000
@@ -120,21 +126,37 @@ def _locate(row, batch):
     }
 
 
+def _request_batch(issuer, batch, batch_number, cancelled):
+    payload = {
+        "issuer": issuer,
+        "chunks": {n: part[2] for n, part in enumerate(batch)},
+    }
+    for delay in (15, 60, None):
+        if cancelled and cancelled():
+            raise InterruptedError("Execution cancelled")
+        try:
+            return request_structured(
+                "sec_light_facts", SCHEMA, INSTRUCTIONS, payload, "sec_light_facts"
+            )
+        except MalformedStructuredPayload:
+            if delay is None:
+                raise
+            logger.warning(
+                "SEC Model 2 received an invalid OAuth response for %s batch %d. Retrying in %ds.",
+                issuer,
+                batch_number,
+                delay,
+            )
+            time.sleep(delay)
+
+
 def extract_facts(issuer, chunks, *, cancelled=None):
     """Extract one filing's graph. Exact spans are offsets into published Model 1 text."""
     facts = {}
     topics_by_chunk = defaultdict(set)
     accepted = proposed = batches = 0
     for batch in _chunk_batches(chunks):
-        if cancelled and cancelled():
-            raise InterruptedError("Execution cancelled")
-        payload = {
-            "issuer": issuer,
-            "chunks": {n: part[2] for n, part in enumerate(batch)},
-        }
-        result = request_structured(
-            "sec_light_facts", SCHEMA, INSTRUCTIONS, payload, "sec_light_facts"
-        )
+        result = _request_batch(issuer, batch, batches + 1, cancelled)
         if (
             not isinstance(result.get("facts"), list)
             or len(result["facts"]) > MAX_FACTS

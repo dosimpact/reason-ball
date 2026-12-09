@@ -110,6 +110,44 @@ def test_invalid_response_or_lineage_and_cancel(monkeypatch):
         light.extract_facts("Alpha", [chunk(1, "Text.")], cancelled=lambda: True)
 
 
+def test_only_the_batch_with_a_malformed_oauth_response_is_retried(monkeypatch):
+    monkeypatch.setattr(light, "MAX_CHUNKS", 1)
+    calls = []
+    delays = []
+    monkeypatch.setattr(light.time, "sleep", delays.append)
+
+    def request(_name, _schema, _instructions, payload, _purpose):
+        text = payload["chunks"][0]
+        calls.append(text)
+        if len(calls) == 2:
+            raise light.MalformedStructuredPayload("Incomplete OAuth response")
+        return {"facts": [relation(quote=text)]}
+
+    monkeypatch.setattr(light, "request_structured", request)
+    result = light.extract_facts("Alpha", [chunk(1, "first"), chunk(2, "second")])
+
+    assert calls == ["first", "second", "second"]
+    assert delays == [15]
+    assert (result["batches"], result["accepted"]) == (2, 2)
+
+
+def test_persistently_malformed_oauth_response_fails_after_two_retries(monkeypatch):
+    attempts = []
+    delays = []
+    monkeypatch.setattr(light.time, "sleep", delays.append)
+
+    def request(*args):
+        attempts.append(args[3])
+        raise light.MalformedStructuredPayload("Incomplete OAuth response")
+
+    monkeypatch.setattr(light, "request_structured", request)
+    with pytest.raises(light.MalformedStructuredPayload, match="Incomplete"):
+        light.extract_facts("Alpha", [chunk(1, "first")])
+
+    assert len(attempts) == 3
+    assert delays == [15, 60]
+
+
 def test_select_metrics_keeps_context_values_units_and_duplicate_occurrences():
     value = {
         "namespaceUri": "http://fasb.org/us-gaap/2025",
