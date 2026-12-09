@@ -6,7 +6,7 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 에이전트 그래프
 
-**RC-GRAPH-001. 턴 실행과 저장.** `prepare_turn`은 작업본 버전과 턴 ID를 검사한다. 스킬 준비를 마친 작업본 요청은 조사 루프에서 조회·계산·편집 도구를 사용한다. 작업본 없는 API 요청, 명시적인 답변 모드, 직접 처리할 블록 배치 요청에는 각각 공통 응답 경로가 있다. `auto` 모드의 인용은 사용자가 선택한 문장과 블록 참조를 조사 모델에 전달한다. `commit_turn`은 검증한 작업본과 대화를 한 리비전에 저장한다. [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py)
+**RC-GRAPH-001. 턴 실행과 저장.** `prepare_turn`은 작업본 버전과 턴 ID를 검사한다. 스킬 준비를 마친 작업본 요청은 조사 루프에서 조회·계산·편집 도구를 사용한다. 작업본 없는 API 호출과 명시적인 답변 모드는 공통 `model`에서 각각 기존 직접 응답 형식과 답변 전용 처리를 적용한다. 직접 해석할 수 있는 블록 배치 명령은 `prepare_research`에서 확정할 작업을 구성한다. 세 경우 모두 `finalize_research → commit_turn`을 거친다. `auto` 모드의 인용은 사용자가 선택한 문장과 블록 참조를 조사 모델에 전달한다. `commit_turn`은 검증한 작업본과 대화를 한 리비전에 저장한다. [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py)
 
 **RC-GRAPH-002. Studio 조사 루프.** `SkillsMiddleware.before_agent → SkillsMiddleware.before_model → prepare_research → model`에서 선택된 스킬 지침을 준비하고 모델이 필요한 도구를 고른다. `TodoListMiddleware.after_model → tools → model`은 모델이 요청한 도구를 실행하고, `finalize_research → commit_turn`이 결과를 저장한다. SEC 어휘 그래프 파일럿은 준비 후 `tools`에서 지정 검색기로 한 번 조회하고, 공시 발췌가 있으면 근거 기반 답변을 작성한다. 조사 객체는 실행 중에만 유지한다. FastAPI 상태·진단 이벤트는 내부 실행과 저장 준비 채널을 제외한다. [턴 노드](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py)
 
@@ -16,7 +16,7 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 Studio는 `3-langgraph-fast`에서 `LANGGRAPH_DISABLE_FILE_PERSISTENCE=true uv run langgraph dev --no-browser --port <검증 포트>`로 실행한다. 터널을 쓰는 경우 `dev:langgraph` 스크립트를 사용한다. 공식 Agent Server의 `research_canvas_agent`와 `desk_agent` 그래프 응답에서 펼치기 없이 최상위 미들웨어와 도구 루프가 표시되며, Studio 런타임에서 실제 턴이 한 리비전으로 저장되는 것을 확인했다.
 
-검증은 기존 체크포인트, 준비 결과 재개와 재조회 방지, 한 번의 리비전 증가, 커밋 실패 시 기존 작업본 보존, 인용 및 작업본 없는 응답을 포함한다. Studio의 공식 Agent Server에서 `research_canvas_agent`와 `desk_agent`의 스킬 준비·조사 도구·커밋 연결을 확인했다. API·브라우저·실모델별 증거는 [리서치 스킬 검증](skills.md#검증)에 기록한다.
+검증은 기존 체크포인트, 준비 결과 재개와 재조회 방지, 한 번의 리비전 증가, 커밋 실패 시 기존 작업본 보존, 인용 및 작업본 없는 응답을 포함한다. Studio의 공식 Agent Server에서 `research_canvas_agent`와 `desk_agent`의 스킬 준비·조사 도구·커밋 연결을 확인했다. 공통 턴 구성은 Python 회귀 374건과 Bruno 38·51의 5요청으로 확인했다. 격리 Playwright MCP에서 일반 답변과 블록 선택 없는 삭제 안내가 화면에 표시되고 각각 저장되는 것을 확인했다. Bruno 39의 추론 요약 이벤트 미수신은 같은 픽스처에서 변경 전에도 재현된다. API·브라우저·실모델별 증거는 [리서치 스킬 검증](skills.md#검증)에 기록한다.
 
 ## 캔버스와 분석 대화
 

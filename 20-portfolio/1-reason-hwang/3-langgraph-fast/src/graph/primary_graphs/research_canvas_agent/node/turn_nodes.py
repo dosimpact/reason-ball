@@ -32,8 +32,7 @@ from .turn_execution import _draft_request, _turn_result
 SKILL_METADATA_NODE = "SkillsMiddleware.before_agent"
 SKILL_PIN_NODE = "SkillsMiddleware.before_model"
 TODO_VALIDATION_NODE = "TodoListMiddleware.after_model"
-TURN_STAGE_NODES = ("finalize_research", "respond_without_draft", "answer_canvas", "apply_canvas_layout")
-
+FINALIZE_RESEARCH_NODE = "finalize_research"
 
 
 class CanvasTurnRuntime:
@@ -42,9 +41,9 @@ class CanvasTurnRuntime:
     __slots__ = (
         "activities",
         "activity_positions",
-        "connected_result",
         "document",
         "finish_canvas",
+        "pending",
         "request",
         "research",
         "skill_messages",
@@ -61,7 +60,7 @@ class CanvasTurnRuntime:
         self.activity_positions: dict[tuple[str, str | None], int] = {}
         self.skill_messages: list[HumanMessage] = []
         self.research: PreparedResearch | None = None
-        self.connected_result: tuple[dict, dict] | None = None
+        self.pending: PendingCanvasTurn | None = None
         self.finish_canvas: Callable[[ResearchResult], Awaitable[tuple[dict, dict]]] | None = None
 
     def write(self, event: dict) -> None:
@@ -95,14 +94,13 @@ class CanvasTurnRuntime:
     def draft_for_editing(self) -> dict | None:
         return {**self.document, "conversation": []} if self.document is not None else None
 
-    def stage(self, update: dict, staged: dict | None, *, connected: bool, layout: LayoutRequest | None = None) -> dict:
-        pending: PendingCanvasTurn = {
+    def stage(self, update: dict, staged: dict | None, *, connected: bool, layout: LayoutRequest | None = None) -> None:
+        self.pending = {
             "update": update, "staged": staged, "connected": connected,
             "layout": layout is not None, "operation": layout.operation if layout else None,
             "question": self.request.question, "selectedIds": self.request.selectedIds or [],
             "activities": self.activities,
         }
-        return {"pendingCanvasTurn": pending, "canvasTurnRuntime": None}
 
 
 def _turn_runtime(state: ResearchCanvasState) -> CanvasTurnRuntime:
@@ -159,35 +157,29 @@ def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
             return None
         return requested_canvas_operation(request.question, request.selectedIds or [], turn.document["blocks"])
 
-    def select_route(state: ResearchCanvasState):
-        turn = _turn_runtime(state)
-        if turn.document is None:
-            return "respond_without_draft"
-        if canvas_agent is research_brief and pilot_selected(turn):
-            return "prepare_research"
-        request = turn.request
-        if request.contextMode == "answer" or (request.quote and request.contextMode != "auto"):
-            return "answer_canvas"
-        if layout_request(turn):
-            return "apply_canvas_layout"
-        if canvas_agent is None:
-            # Dependency-injected planners use the standalone renderer with the saved context.
-            return "answer_canvas"
-        return "prepare_research"
-
     async def start_research(state: ResearchCanvasState):
         turn = await current_turn(state)
+        request = turn.request
+        pilot = canvas_agent is research_brief and pilot_selected(turn)
+        answer_only = request.contextMode == "answer" or (request.quote is not None and request.contextMode != "auto")
+        use_response_renderer = turn.document is None or canvas_agent is None or (answer_only and not pilot)
         try:
+            layout = None if pilot else layout_request(turn)
+            if layout:
+                turn.stage(_turn_result([], layout.answer), turn.draft_for_editing(), connected=False, layout=layout)
+                return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
+            if use_response_renderer:
+                return Command(update={"canvasTurnRuntime": turn}, goto="model")
             with capture_reasoning_summaries(turn.publish_reasoning_summary):
                 if canvas_agent is not research_brief:
-                    turn.connected_result = await run_connected_canvas(
-                        state, turn.request, turn.draft_for_editing(), turn.write,
-                        skill_messages=turn.skill_messages,
+                    update, staged = await run_connected_canvas(
+                        state, request, turn.draft_for_editing(), turn.write, skill_messages=turn.skill_messages,
                     )
-                    return Command(update={"canvasTurnRuntime": turn}, goto="finalize_research")
+                    turn.stage(update, staged, connected=True)
+                    return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
                 prepared, complete = await run_connected_canvas(
-                    state, turn.request, turn.draft_for_editing(), turn.write,
-                    skill_messages=turn.skill_messages, defer=True, sec_pilot=pilot_selected(turn),
+                    state, request, turn.draft_for_editing(), turn.write,
+                    skill_messages=turn.skill_messages, defer=True, sec_pilot=pilot,
                 )
                 match prepared:
                     case ResearchResult(brief=message):
@@ -200,23 +192,24 @@ def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
         except Exception as error:  # noqa: BLE001 - public execution boundary
             _execution_error(state.get("turnId"), error)
 
-    async def render_response(state: ResearchCanvasState):
-        turn = await current_turn(state)
+    async def canvas_model(state: ResearchCanvasState):
+        turn = _turn_runtime(state)
+        if turn.research is not None:
+            turn = await _research_step(state, call_model)
+            route = turn.research.state["route"]
+            goto = {"model": "model", "validate_todos": TODO_VALIDATION_NODE, END: FINALIZE_RESEARCH_NODE}[route]
+            return Command(update={"canvasTurnRuntime": turn}, goto=goto)
+
         try:
+            # Preserve the direct result and answer-only renderer contracts.
             with capture_reasoning_summaries(turn.publish_reasoning_summary):
                 update = await execute(turn.request, turn.write, skill_messages=turn.skill_messages)
-            return turn.stage(update, turn.draft_for_editing(), connected=False)
+            turn.stage(update, turn.draft_for_editing(), connected=False)
+            return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
         except Exception as error:  # noqa: BLE001 - public execution boundary
             _execution_error(state.get("turnId"), error)
 
-    async def apply_layout(state: ResearchCanvasState):
-        turn = await current_turn(state)
-        layout = layout_request(turn)
-        assert layout is not None
-        update = _turn_result([], layout.answer)
-        return turn.stage(update, turn.draft_for_editing(), connected=False, layout=layout)
-
-    return load_skills, pin_skills, start_research, render_response, apply_layout, select_route
+    return load_skills, pin_skills, start_research, canvas_model
 
 
 async def _research_step(state: ResearchCanvasState, action, *, asynchronous: bool = True):
@@ -243,13 +236,6 @@ async def _research_step(state: ResearchCanvasState, action, *, asynchronous: bo
     return turn
 
 
-async def canvas_model(state: ResearchCanvasState):
-    turn = await _research_step(state, call_model)
-    route = turn.research.state["route"]
-    goto = {"model": "model", "validate_todos": TODO_VALIDATION_NODE, END: "finalize_research"}[route]
-    return Command(update={"canvasTurnRuntime": turn}, goto=goto)
-
-
 async def canvas_validate_todos(state: ResearchCanvasState):
     turn = await _research_step(state, validate_todos, asynchronous=False)
     return {"canvasTurnRuntime": turn}
@@ -264,7 +250,7 @@ async def canvas_tools(state: ResearchCanvasState):
             return {"answer": await pilot()}
 
         turn = await _research_step(state, search_and_write_answer)
-        return Command(update={"canvasTurnRuntime": turn}, goto="finalize_research")
+        return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
     turn = await _research_step(state, run_tools)
     return Command(update={"canvasTurnRuntime": turn}, goto="model")
 
@@ -272,11 +258,10 @@ async def canvas_tools(state: ResearchCanvasState):
 async def finalize_research(state: ResearchCanvasState):
     turn = _turn_runtime(state)
     try:
-        if turn.connected_result is not None:
-            update, staged = turn.connected_result
-        else:
+        if turn.pending is None:
             assert turn.research is not None and turn.finish_canvas is not None
             update, staged = await turn.finish_canvas(turn.research.finish(turn.research.state["answer"]))
-        return turn.stage(update, staged, connected=True)
+            turn.stage(update, staged, connected=True)
+        return {"pendingCanvasTurn": turn.pending, "canvasTurnRuntime": None}
     except Exception as error:  # noqa: BLE001 - public execution boundary
         _execution_error(state.get("turnId"), error)

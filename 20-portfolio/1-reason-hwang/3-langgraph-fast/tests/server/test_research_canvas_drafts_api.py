@@ -343,11 +343,14 @@ async def test_research_loop_is_visible_and_commit_resumes_from_staged_turn(monk
     monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=InMemorySaver())
     expanded = graph.get_graph(xray=True)
-    assert {"SkillsMiddleware.before_agent", "SkillsMiddleware.before_model", "model",
-            "TodoListMiddleware.after_model", "tools", "commit_turn"} <= expanded.nodes.keys()
-    assert {"execute_turn", "run_specialized_turn"}.isdisjoint(expanded.nodes)
+    assert {"SkillsMiddleware.before_agent", "SkillsMiddleware.before_model", "prepare_research", "model",
+            "TodoListMiddleware.after_model", "tools", "finalize_research", "commit_turn"} <= expanded.nodes.keys()
+    assert {"execute_turn", "run_specialized_turn", "respond_without_draft", "answer_canvas",
+            "apply_canvas_layout"}.isdisjoint(expanded.nodes)
     assert not list(graph.get_subgraphs())
-    assert any(edge.source == "tools" and edge.target == "model" for edge in expanded.edges)
+    edges = {(edge.source, edge.target) for edge in expanded.edges}
+    assert ("tools", "model") in edges
+    assert {source for source, target in edges if target == RESEARCH_CANVAS_COMMIT_NODE} == {"finalize_research"}
 
     config = {"configurable": {"thread_id": "pause-before-commit"}}
     document = {"id": "draft", "title": "Saved canvas", "ticker": "", "blocks": [], "conversation": []}
