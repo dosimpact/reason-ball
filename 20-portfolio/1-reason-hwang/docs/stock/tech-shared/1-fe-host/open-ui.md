@@ -204,9 +204,13 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 Library Explorer는 Host 테마를 상속한다. 예제 링크의 `?theme=light`와 `?theme=dark`는 해당 페이지의 테마를 지정한다. 탐색·검색·컨트롤·코드 편집기와 렌더링 영역은 공용 프리미티브와 테마 변수를 사용한다. 차트와 금융 데이터 예제는 그림과 축을 읽을 수 있도록 미리보기 너비를 우선 확보한다.
 
+리서치 캔버스가 자식 블록 드롭을 지원하는 공용 컴포넌트 9종은 Library Explorer의 탐색 목록과 상세 제목에 **드롭 컨테이너** 배지를 표시한다. `Box`, `Card`, `Col`, `Form`, `Grid`, `Row`는 components 탭에서, `CanvasItem`, `Disclosure`, `QueryPanel`은 Canvas 탭에서 볼 수 있다. 배지와 캔버스는 [자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-child-slots.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
+
 Host의 `globals.css`가 라이트·다크의 계열 토큰 `--chart-1`부터 `--chart-8`과 방향 토큰 `--chart-up`, `--chart-down`, `--chart-neutral`을 정의한다. SVG 렌더러와 특수 차트는 CSS 토큰을 참조한다. TradingView Lightweight Charts는 현재 테마의 토큰을 브라우저가 해석한 RGB로 적용하고 테마가 바뀌면 다시 그린다. 이전에 저장한 사용자 지정 색상은 가장 가까운 팔레트 색으로 연결하고, 캔들의 상승·하락은 방향 토큰으로 표시한다.
 
 Chromium에서 Catalog Storybook 7건과 팔레트·금융·리서치 캔버스 Storybook 47건을 통과했다. 카탈로그 실제 진입점에서 검색·선택·편집·초기화 E2E 1건을 통과했다. OpenUI 생성 원본과 Host·Python 스키마의 동기화 검사도 통과했다.
+
+드롭 컨테이너 표기는 `pnpm -C 1-fe-host storybook`의 [Catalog DropContainers](../../../../1-fe-host/src/_pages/generative-ui/ui/Catalog.stories.tsx)에서 9개 배지, `Disclosure` 검색과 펼치기, 상세 배지를 확인했다. 390px 다크 화면의 실제 경로에서도 두 탭의 배지 수와 가로 넘침을 확인했다. Host 타입·변경 파일 ESLint, `generative-ui` Vitest 179건, `openui:check`를 통과했다. 격리 Chrome과 Storybook 서버를 종료했다.
 
 ## RESEARCH-CANVAS-BLOCKS-001 · 리서치 캔버스 블록 카탈로그
 

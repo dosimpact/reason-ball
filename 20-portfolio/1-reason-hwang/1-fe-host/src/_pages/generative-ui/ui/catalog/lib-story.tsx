@@ -1,8 +1,10 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
-import { ArrowUpRight, Moon, Search, Sun, X } from "lucide-react";
+import { ArrowUpRight, Moon, PackageOpen, Search, Sun, X } from "lucide-react";
+import { researchCanvasChildSlots } from "@/shared/lib/research-canvas-child-slots";
 import { useHostTheme } from "@/shared/lib/theme";
 import { Alert } from "@/shared/ui/alert";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { runLibraryAction, webUrl, Col, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
@@ -33,7 +35,7 @@ const componentGroupLabels: Record<string, string> = {
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
   canvas: [
-    { label: "Canvas 컴포넌트", names: ["CanvasItem", "FinancialSeriesChart", "QueryPanel", "FinancialChartPlot"] },
+    { label: "Canvas 컴포넌트", names: ["CanvasItem", "FinancialSeriesChart", "QueryPanel", "FinancialChartPlot", "Disclosure"] },
     { label: "리서치 캔버스 블록", names: researchCanvasStories.map(story => story.name) },
   ],
   functions: [
@@ -51,6 +53,13 @@ const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
     { label: "도구 예약 구문", names: ["Query", "Mutation"] },
   ],
 };
+
+function DropContainerBadge({ name }: { name: string }) {
+  if (!Object.hasOwn(researchCanvasChildSlots, name)) return null;
+  return <Badge variant="outline" className="story-container-badge">
+    <PackageOpen data-icon="inline-start" aria-hidden="true" />드롭 컨테이너
+  </Badge>;
+}
 
 function StoryRenderer({ code, isolated, onAction, onError }: {
   code: string; isolated: boolean; onAction: (event: ActionEvent) => void; onError: (errors: OpenUIError[]) => void;
@@ -166,7 +175,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label}</h2>
         <ul className="story-nav-items">{group.items.map(story => <li key={story.id}><a href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>
-          <span>{story.name}</span><small>{story.examples.length}</small>
+          <span className="story-nav-label"><span>{story.name}</span><DropContainerBadge name={story.name} /></span><small>{story.examples.length}</small>
         </a></li>)}</ul>
       </section>)}</nav>
       {filtered.length === 0 && <div className="story-empty">
@@ -175,7 +184,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       </div>}
     </aside><main className="story-main" id={selected.id}>
       <div className="story-heading">
-        <h2>{selected.name}</h2>
+        <div className="story-heading-title"><h2>{selected.name}</h2><DropContainerBadge name={selected.name} /></div>
         <p>{selected.description || "등록된 UI 컴포넌트의 개별 사용 예시입니다."}</p>
         <code>{selected.signature}</code>
         {selected.note && <p className="story-note">{selected.note}</p>}

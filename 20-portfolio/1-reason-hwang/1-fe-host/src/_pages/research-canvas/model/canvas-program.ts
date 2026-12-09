@@ -1,4 +1,5 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
+import { researchCanvasChildSlots } from "@/shared/lib/research-canvas-child-slots";
 import { canvasCommonTicker, normalizeCanvasTicker, MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
@@ -19,10 +20,6 @@ const componentTitles: Record<string, string> = {
   Chart: "차트", QueryPanel: "조회 패널", RadarChart: "레이더 차트", WaterfallChart: "워터폴 차트",
   SankeyDiagram: "흐름도", Heatmap: "히트맵", Treemap: "트리맵", RichTextEditor: "문서 편집",
 };
-const primaryChildSlots: Record<string, number> = {
-  Col: 0, Row: 0, Grid: 0, Box: 0, Card: 0, CanvasItem: 2, Form: 0, Disclosure: 1, QueryPanel: 0,
-};
-
 export function splitSource(source: string, separators: string): string[] {
   const pieces: string[] = [];
   let start = 0;
@@ -91,8 +88,7 @@ export function richTextEditorBinding(expression: string) {
 export function childSlots(value: string) {
   const call = componentCall(value);
   if (!call) return [];
-  const primary = primaryChildSlots[call.name];
-  const indices = call.name === "QueryPanel" ? [primary, 2] : [primary];
+  const indices = researchCanvasChildSlots[call.name] ?? [];
   return indices.flatMap(index => {
     const list = call.args[index];
     return list?.startsWith("[") && list.endsWith("]")
