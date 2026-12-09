@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { ScrollText, X } from "lucide-react";
+import { ClipboardCheck, FileSearch, GitCompareArrows, ScrollText, X, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
@@ -9,6 +9,17 @@ import { Textarea } from "@/shared/ui/textarea";
 import { readResearchCanvasSkills, type ResearchCanvasSkill } from "../api/research-canvas";
 
 type SkillPicker = { source: "button" } | { source: "slash"; start: number; end: number; query: string };
+
+const skillIcons = new Map<string, { Icon: LucideIcon; color: string }>([
+  ["compare-scenarios", { Icon: GitCompareArrows, color: "text-chart-1" }],
+  ["evidence-brief", { Icon: FileSearch, color: "text-chart-2" }],
+  ["review-assumptions", { Icon: ClipboardCheck, color: "text-chart-3" }],
+]);
+
+function SkillIcon({ id }: { id: string }) {
+  const { Icon, color } = skillIcons.get(id) ?? { Icon: ScrollText, color: "text-chart-1" };
+  return <span className={`research-canvas-skill-icon ${color}`} aria-hidden="true"><Icon size={14} /></span>;
+}
 
 function slashAtCursor(input: HTMLTextAreaElement): SkillPicker | null {
   const { value, selectionStart, selectionEnd } = input;
@@ -134,7 +145,8 @@ export function ResearchCanvasPromptInput({
     <div className="research-canvas-prompt-input">
       {!!selected.length && <ul className="research-canvas-skill-tags" aria-label="선택한 스킬">
         {selected.map(skill => <li key={skill.id}>
-          <span>{skill.label}</span>
+          <SkillIcon id={skill.id} />
+          <span className="research-canvas-skill-label">{skill.label}</span>
           <button type="button" disabled={disabled} aria-label={`${skill.label} 스킬 제거`} onClick={() => {
             onRemove(skill.id);
             inputRef.current?.focus();
@@ -177,7 +189,7 @@ export function ResearchCanvasPromptInput({
               data-active={picker?.source === "slash" && activeSkill?.id === skill.id ? "" : undefined}
               disabled={!available.includes(skill)} onClick={() => selectSkill(skill)}
               onPointerMove={() => { if (picker?.source === "slash" && available.includes(skill)) setActiveSkillId(skill.id); }}>
-              <ScrollText size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              <SkillIcon id={skill.id} />
               <span className="min-w-0 break-words">
                 <span className="block text-sm font-medium">{skill.label}</span>
                 <span className="block text-xs text-muted-foreground">/{skill.id}</span>
