@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 10:36 KST 운영 재개
+
+Westwood Holdings Group 8-K `0001165002-25-000026`의 제출 목록·표지 날짜 2025-03-05와 숨겨진 XBRL 태그 날짜 2025-03-06을 확인했다. 고정 해시와 제출 메타데이터가 일치하는 원문만 허용하는 기존 날짜 검증에 추가했다. 전용 FastAPI 네 대에 반영 후 같은 계획에서 모델링 1 Item 3개와 검색 청크 5개를 게시했다. 10:36 KST 감사에서 활성 게시 76,009건과 미복구 오류 0건을 확인했다. [원문 날짜 검증 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
+메인 저널 잠금의 소유자는 당시 PID `78031`이며 현재 PID와 명령은 잠금 파일과 `ps`로 대조한다. 러너 로그는 `source-remaining-pinned-period.log`, 읽기 전용 감시 로그는 `monitor-model1-pinned-period.log`다. SEC 회귀 테스트 139건, 격리 Bruno 검색 테스트 17건과 운영 공시 Bruno 테스트 3건이 통과했다. Playwright MCP에서 보고일·제출일과 활성 원문 근거를 확인했다. 전용 브라우저와 격리 FastAPI·Neo4j를 종료했다.
+
 ## 07:38 KST 운영 재개
 
 ERP Operating Limited Partnership의 공동 8-K `0000950170-25-062853`은 SEC 제출 목록의 CIK `0000931182`와 법인 문맥의 원문 XBRL CIK `0001364169`가 다르다. 고정 해시와 공시 메타데이터, 법인 문맥이 일치하는 원본 한 건에 제출 목록의 CIK를 사용하도록 보완했다. 같은 계획으로 모델링 1 전용 워커를 재개했고, 재실행 후 두 공동 제출자의 별도 활성 세대에서 같은 원문 해시와 각각 Item 3개·검색 청크 14개를 확인했다. 07:38 KST 감사에서 활성 게시 69,081건, 미복구 오류 0건이었다. [공동 제출 식별 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
@@ -84,7 +90,7 @@ if [ -s "$lock" ]; then
   owner=$(cat "$lock")
   ps -p "$owner" -o pid=,stat=,etime=,command=
 fi
-tail -n 3 "$work/source-remaining-verified-issuer.log"
+tail -n 3 "$work/source-remaining-pinned-period.log"
 for port in 33065 33073 33079 33083; do
   curl -fsS --max-time 4 "http://127.0.0.1:$port/health"
 done

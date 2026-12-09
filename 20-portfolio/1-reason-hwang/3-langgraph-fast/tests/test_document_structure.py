@@ -176,7 +176,8 @@ def test_access_newswire_original_requires_exact_source_and_metadata(monkeypatch
         b'<p>Results announced.</p></body></html>'
     )
     digest = sha256(raw).hexdigest()
-    monkeypatch.setattr(document_structure, "_ACCESS_NEWSWIRE_ORIGINAL_SHA256", digest)
+    key = (meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date)
+    monkeypatch.setitem(document_structure._PINNED_SOURCE_PERIOD_DATES, key, (digest, "2025-05-13"))
     graph = parse_filing_document(raw, meta)
     filing = graph["nodes"][1]["properties"]
     assert filing["sourceHash"] == digest
@@ -201,9 +202,47 @@ def test_access_newswire_original_requires_exact_source_and_metadata(monkeypatch
         (raw.replace(b"<body>", b'<body><font name="dei:EntityCentralIndexKey">0000843007</font>'),
          "entitycentralindexkey"),
     ):
-        monkeypatch.setattr(document_structure, "_ACCESS_NEWSWIRE_ORIGINAL_SHA256", sha256(altered).hexdigest())
+        monkeypatch.setitem(
+            document_structure._PINNED_SOURCE_PERIOD_DATES, key, (sha256(altered).hexdigest(), "2025-05-13")
+        )
         with pytest.raises(ValueError, match=f"Metadata does not match source dei:{field}"):
             parse_filing_document(altered, meta)
+
+
+def test_westwood_original_requires_exact_source_and_metadata(monkeypatch):
+    meta = FilingMetadata(
+        "0001165002", "WESTWOOD HOLDINGS GROUP INC", "WHG", "0001165002-25-000026",
+        "2025-03-06", "2025-03-05",
+        "https://www.sec.gov/Archives/edgar/data/1165002/000116500225000026/whg-20250306.htm", "8-K",
+    )
+    raw = document(
+        "<h1>FORM 8-K</h1><p>Date of Report (Date of earliest event reported): March 5, 2025</p>"
+        "<h2>Item 5.02 Appointment of Directors</h2><p>Directors were appointed on March 5, 2025.</p>",
+        "8-K",
+    ).replace(b"0001834584", b"0001165002").replace(b"December 31, 2025", b"3/6/2025")
+    key = (meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date)
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setitem(document_structure._PINNED_SOURCE_PERIOD_DATES, key, (digest, "2025-03-06"))
+    graph = parse_filing_document(raw, meta)
+    assert graph["nodes"][1]["properties"]["sourceHash"] == digest
+    assert graph["nodes"][1]["properties"]["reportDate"] == "2025-03-05"
+    assert "March 5, 2025" in graph["nodes"][2]["properties"]["text"]
+
+    mismatch = "Metadata does not match source dei:documentperiodenddate"
+    for altered, metadata in (
+        (raw + b"\n", meta),
+        (raw, replace(meta, source_url=meta.source_url.replace("whg-20250306.htm", "other.htm"))),
+        (raw, replace(meta, report_date="2025-03-04")),
+        (raw, replace(meta, filing_date="2025-03-07")),
+    ):
+        with pytest.raises(ValueError, match=mismatch):
+            parse_filing_document(altered, metadata)
+    altered = raw.replace(b"3/6/2025", b"3/7/2025")
+    monkeypatch.setitem(
+        document_structure._PINNED_SOURCE_PERIOD_DATES, key, (sha256(altered).hexdigest(), "2025-03-06")
+    )
+    with pytest.raises(ValueError, match=mismatch):
+        parse_filing_document(altered, meta)
 
 
 def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(monkeypatch):

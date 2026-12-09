@@ -20,17 +20,29 @@ from bs4.element import Comment, NavigableString, Tag
 
 PARSER_VERSION = "sec-model1/2.10"
 SUPPORTED_FILING_FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A")
-# The conformed report period is May 9, while the original cover reports May 13.
-# https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/0000843006-25-000018.txt
-_ACCESS_NEWSWIRE_ORIGINAL_SHA256 = "bbb048afd6b20968c5294175fb1f3493612b52e4700bcf9844dcee3836351080"
-_ACCESS_NEWSWIRE_ORIGINAL_METADATA = (
-    "0000843006",
-    "0000843006-25-000018",
-    "https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/accs_8k.htm",
-    "8-K",
-    "2025-05-09",
-    "2025-05-13",
-)
+# Exact Model 1 originals with different submitted and tagged report dates.
+_PINNED_SOURCE_PERIOD_DATES = {
+    # ACCESS: The SEC header reports May 9, while the original cover tags May 13.
+    # https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/0000843006-25-000018.txt
+    (
+        "0000843006",
+        "0000843006-25-000018",
+        "https://www.sec.gov/Archives/edgar/data/843006/000084300625000018/accs_8k.htm",
+        "8-K",
+        "2025-05-09",
+        "2025-05-13",
+    ): ("bbb048afd6b20968c5294175fb1f3493612b52e4700bcf9844dcee3836351080", "2025-05-13"),
+    # Westwood: The SEC index and cover report March 5, while the hidden tag records March 6.
+    # https://www.sec.gov/Archives/edgar/data/1165002/000116500225000026/0001165002-25-000026-index.htm
+    (
+        "0001165002",
+        "0001165002-25-000026",
+        "https://www.sec.gov/Archives/edgar/data/1165002/000116500225000026/whg-20250306.htm",
+        "8-K",
+        "2025-03-05",
+        "2025-03-06",
+    ): ("ca9cfc12f0a3107581a42c99dcc29807a2075e24f609f4da34729ef287b1b358", "2025-03-06"),
+}
 # EDGAR's filing index confirms ERP as CIK 931182. The original XBRL member
 # declares a different CIK, as shown in the SEC-rendered R1 for this accession.
 # https://www.sec.gov/Archives/edgar/data/906107/000095017025062853/0000950170-25-062853-index.htm
@@ -737,7 +749,7 @@ def _validate_document_identity(
     meta: FilingMetadata,
     *,
     required: bool = True,
-    pinned_original_cover_date: str | None = None,
+    pinned_source_period_date: str | None = None,
     pinned_erp_original: bool = False,
 ) -> None:
     cik_key = "dei:entitycentralindexkey"
@@ -799,7 +811,7 @@ def _validate_document_identity(
             not required and key != cik_key and not values <= acceptable
         )
         if key == "dei:documentperiodenddate" and identity_mismatch:
-            if pinned_original_cover_date is not None and values == {pinned_original_cover_date}:
+            if pinned_source_period_date is not None and values == {pinned_source_period_date}:
                 continue
             # The exception depends on a declared issuer and document type.
             explicit_issuer = any(
@@ -988,9 +1000,11 @@ def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
     metadata_key = (
         meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date
     )
-    pinned_original_cover_date = None
-    if metadata_key == _ACCESS_NEWSWIRE_ORIGINAL_METADATA and sha256(raw) == _ACCESS_NEWSWIRE_ORIGINAL_SHA256:
-        pinned_original_cover_date = "2025-05-13"
+    pinned_source_period_date = None
+    if period_exception := _PINNED_SOURCE_PERIOD_DATES.get(metadata_key):
+        source_digest, source_period_date = period_exception
+        if sha256(raw) == source_digest:
+            pinned_source_period_date = source_period_date
     pinned_erp_original = (
         metadata_key == _ERP_ORIGINAL_METADATA
         and _filing_number_parts(meta.file_number) == ("0", "24920")
@@ -1000,7 +1014,7 @@ def parse_filing_document(raw: bytes, meta: FilingMetadata) -> dict[str, Any]:
         soup,
         meta,
         required=False,
-        pinned_original_cover_date=pinned_original_cover_date,
+        pinned_source_period_date=pinned_source_period_date,
         pinned_erp_original=pinned_erp_original,
     )
     if soup.head is not None:
