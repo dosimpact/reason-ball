@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 14:10 KST 모델링 1 중간 검증
+
+14:08 KST 활성 게시 감사에서는 79,758건 게시, 79,745건 잔여, 미복구 오류 0건이었다. 별도의 읽기 전용 감사에서 09:43:50~14:09:24 KST 운영 저널로 게시가 확인된 공시 5,259건과 Item 42,636개, 검색 벡터 525,455개를 Neo4j와 대조했다. 고정 원문 해시, 검색 청크 수, 활성 Item 연결, 임베딩 모델·입력 버전·768차원 검증에서 누락과 불일치가 0건이었다. 라이브 BFF에서 여섯 양식의 과거 공시 각 한 건을 검색해 활성 근거 12건을 열었다. 이 시점의 러너와 모니터는 계속 운영 중이었다.
+
+`3-langgraph-fast/`에서 `PYTHONPATH=.:src uv run --no-sync --env-file .env python ../.tmp/sec-modeling-bulk-20261208/audit-model1-increment-through-halfway.py`와 같은 방식의 `check-model1-halfway-six-form-search.py`로 재현한다. 증거는 운영 디렉터리의 `model1-increment-through-halfway.json`과 `model1-halfway-six-form-search.json`에 있다. 증분 스크립트의 상한 시각은 실행 시작 시각이며 전량 검증은 배치 완료 후 실행한다. [모델링 1 현재 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
+
 ## 11:33 KST 운영 재개
 
 11:31 KST에 모델링 1 전용 BFF 네 포트가 모두 응답을 중단했다. PostgreSQL과 FastAPI 네 대는 응답했으며 메인 저널에서 접속 실패 요청 8건을 확인했다. 러너를 정지하고, 기존 BFF 포트와 FastAPI 연결에 동일 태그·`source` 레인·4슬롯 설정으로 BFF를 다시 올렸다. BFF 네 포트에서 활성 세대 조회 결과가 일치했고, 실행 중인 원문 작업이 정리된 뒤 동일 계획 해시와 저널에서 원문 전용 러너를 재개했다. 11:33 KST 감사 시 활성 게시 76,814건, 미복구 요청 458건이었다. 접속 실패의 원인은 확인되지 않았다.
