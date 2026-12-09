@@ -39,6 +39,11 @@ from ..prompts.compose import (
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from .openui.edit_validation import edit_deadline
+from .provider_tool_search import (
+    ResearchToolSearch,
+    ToolSearchRejected,
+    search_only_response,
+)
 
 if TYPE_CHECKING:
     from ..schemas import ResearchCanvasQuery
@@ -470,10 +475,17 @@ async def _run_research(model, tools, guard, prompt: str, context: dict):
         HumanMessage(content=json.dumps(context, ensure_ascii=False)),
     ]
     todos = []
+    tool_search = ResearchToolSearch(model)
     for turn in range(_MAX_MODEL_TURNS):
         available = guard.available_tools(tools, messages, todos)
-        bound = model.bind_tools(available) if available else model
-        answer = await bound.ainvoke(messages)
+        required_reads = {read[0] for read in guard.sec_rechecks.values()}
+        try:
+            answer = await tool_search.ainvoke(messages, available, guard.evidence_names - required_reads)
+        except ToolSearchRejected:
+            continue
+        if search_only_response(answer):
+            messages.append(answer)
+            continue
         if not isinstance(answer, AIMessage) or not answer.tool_calls:
             if not guard.sec_rechecks:
                 return answer

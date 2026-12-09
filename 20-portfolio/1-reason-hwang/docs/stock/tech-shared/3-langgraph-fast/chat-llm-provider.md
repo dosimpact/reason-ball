@@ -33,6 +33,10 @@ SEC 임베딩은 로컬 Ollama의 `SEC_OLLAMA_BASE_URL`을 사용한다. 추출 
 수정 후 FastAPI와 LangGraph 프로세스를 재시작한다. 모델 객체는 그래프를 로드할 때 생성될 수 있다.
 기존 실행 중인 작업에 설정을 즉시 바꾸는 기능은 제공하지 않는다.
 
+## 리서치 캔버스의 도구 검색
+
+일반 조사 루프는 OAuth Responses의 `gpt-6.1-terra`에서 공급자 도구 검색을 사용한다. 같은 질문을 기존 방식과 비교하려면 검증 서버에서 `RESEARCH_CANVAS_PROVIDER_TOOL_SEARCH=0`으로 실행한다. 다른 모델과 전용 처리 경로는 각각의 기존 도구 제공 방식을 따른다. 프록시가 검색 기능을 명시적으로 거절하면 남은 모델 호출 예산 안에서 그 턴의 허용 도구를 직접 제공한다. 이때 완료된 로컬 도구 호출과 결과는 이력에 보존한다. [캔버스 도구 검색 계약](../../research-canvas/INDEX.md#rc-tool-search-001) · [Responses Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search)
+
 ## 검증
 
 `bruno-api-tests/36-chat-provider/`의 로컬 upstream fixture로 provider 기본값, 두 provider의 SDK 요청 주소·모델·인증 헤더, 잘못된 설정과 키 누락 오류를 확인했다.
