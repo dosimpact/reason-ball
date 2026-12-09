@@ -40,6 +40,8 @@ cp -n .env.example .env
 | SDK·UI | 49 | [graphs/ui](graphs/ui) | [ui](5-langgraph-ui.json) | `pnpm dev:ui` |
 | Deep Agents | 18 | [graphs/deep_agents](graphs/deep_agents) | [deep-agents](6-langgraph-deep-agents.json) | `pnpm dev:deep-agents` |
 
+Deep Agents의 [JavaScript 미들웨어 실습 8종](graphs/deep_agents/README.md)은 CLI에서 실행하며 관련 Python 그래프와 함께 살펴볼 수 있습니다.
+
 패턴 폴더는 `graphs/patterns/ch_01_prompt_chaining`처럼 `ch_번호_주제` 형식입니다.
 
 총 **154개 그래프 등록**입니다. SDK·UI의 화면 항목은 54개입니다.
