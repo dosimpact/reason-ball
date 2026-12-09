@@ -6,6 +6,10 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 18:55 KST 최종 검색 검사 사전 실행
+
+`check-model1-handoff-six-form-search.py`에서 검증 후보의 양식과 SHA-256을 고정 계획과 즉시 대조하도록 보강했다. 운영 BFF의 여섯 양식에서 각각 두 개의 벡터 결과를 열었으며, 12개 발췌와 원문 Item의 공시·활성 세대·근거 ID·본문 일치를 확인했다. `--output ../.tmp/sec-modeling-bulk-20261208/model1-evening-six-form-search.json`으로 사전 실행 증거를 별도 보관했다. 정기 감시기는 전량 게시와 물리 감사 통과 후 같은 검사를 기본 출력 경로로 다시 실행한다. [현재 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
+
 ## 18:50 KST 모델링 1 추가 검증
 
 16:14:00~18:49:30 KST 운영 저널에서 게시를 확인한 공시 5,259건을 Neo4j 활성 결과와 대조했다. 여섯 양식의 고정 원문 해시, 검색 청크 수, Item 28,108개와 768차원 Gemma 벡터 351,434개의 연결을 검사했고 누락 및 불일치는 0건이었다. BGSF 보고일 보완과 17:16 PostgreSQL 장애의 재시도도 이 범위에 포함됐다. `audit-model1-increment-through-evening.py`로 검사했고 결과는 `model1-increment-through-evening.json`에 있다. 18:47 KST 정기 감사에서는 게시 92,794건, 잔여 66,709건, 미복구 오류 0건이었다. [현재 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
