@@ -18,12 +18,15 @@ tests {
   test("Catalog exposes display metadata only", () => {
     const catalog = res.getBody();
     expect(catalog.map(skill => skill.id)).to.deep.equal([
-      "compare-scenarios", "evidence-brief", "review-assumptions",
+      "canvas-templates", "company-overview", "compare-scenarios", "evidence-brief",
+      "macro-data", "market-data", "quarterly-financials", "review-assumptions", "sec-filing-pilot",
     ]);
     for (const skill of catalog) {
       expect(Object.keys(skill).sort()).to.deep.equal(["description", "id", "label"]);
       expect(skill.label).to.be.a("string").and.not.be.empty;
+      expect(skill.description).to.be.a("string").and.not.be.empty;
     }
+    expect(catalog.find(skill => skill.id === "quarterly-financials").label).to.equal("분기 실적과 TTM PER");
   });
 
   async function exercise() {

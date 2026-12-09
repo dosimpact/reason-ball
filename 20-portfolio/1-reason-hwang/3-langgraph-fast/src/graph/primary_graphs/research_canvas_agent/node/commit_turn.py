@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from langgraph.config import get_stream_writer
+from langgraph.types import Command
 
 from ..conversation import (
     conversation_channels,
@@ -16,13 +17,13 @@ from ..state import ResearchCanvasState
 from .prepare_turn import prepare_turn
 
 
-def build_commit_turn(resume_legacy_turn):
+def build_commit_turn(skill_metadata_node):
     async def commit_turn(state: ResearchCanvasState):
         prepare_turn(state)
         pending = state.get("pendingCanvasTurn")
         if pending is None:
-            # A checkpoint created before execute_turn was introduced can resume here.
-            pending = (await resume_legacy_turn(state))["pendingCanvasTurn"]
+            # Older checkpoints entered commit before the result was prepared.
+            return Command(goto=skill_metadata_node)
         document = state.get("canvasDocument")
         revision = state.get("canvasRevision")
         turn_id = state.get("turnId")

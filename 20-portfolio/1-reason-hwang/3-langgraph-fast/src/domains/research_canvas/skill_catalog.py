@@ -1,4 +1,4 @@
-"""Server-owned Research Canvas skills and explicit per-turn activation."""
+"""Server-owned Research Canvas skills and per-turn activation."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -52,6 +52,7 @@ def validate_skill_ids(ids: list[str]) -> None:
 
 
 def prepare_pinned_skills(ids: list[str] | None) -> SkillsState:
+    """Prepare the combined explicit and automatically selected skill IDs."""
     if not ids:
         return {}
     validate_skill_ids(ids)

@@ -75,6 +75,12 @@ from ..tools.research.verified_observations import (
     verified_observation_views,
 )
 from . import deep_research
+from .canvas_templates import (
+    CANVAS_TEMPLATE_QUESTIONS,
+    STARTER_TEMPLATES,
+    WORKBOOK_TEMPLATES,
+    CanvasTemplateId,
+)
 from .deep_research import research_brief
 from .openui.answer_evidence import (
     bounded_program,
@@ -96,9 +102,7 @@ from .openui.panels.filing_report import (
     write_filing_brief,
 )
 from .openui.panels.index_change_panel import index_change_panel
-from .openui.panels.industry_programs import oil_industry_overview, tiger_cub_overview
 from .openui.panels.kospi_mdd import kospi_ranking_panel
-from .openui.panels.market_programs import business_cycle, volume_levels
 from .openui.panels.monthly_comparison_panel import monthly_comparison_panel
 from .openui.panels.observation_panel import observation_catalog, observation_panel
 from .openui.panels.price_evidence import price_evidence_view, price_provenance
@@ -148,7 +152,6 @@ from .openui.rich_text import (
     rich_text_block,
     rich_text_excerpt,
 )
-from .openui.starter_examples import STARTER_EXAMPLES, sample_valuation_panel
 from .plan_views import reconcile_views, sec_metric_view
 from .planning import (
     _company_introduction_ticker,
@@ -172,30 +175,16 @@ logger = logging.getLogger(__name__)
 
 
 
-def _valuation_waterfall():
-    panel = sample_valuation_panel()
-    return [([panel.name], [panel.declarations])]
-
-
-# These complete prompts have predefined scope. Follow-up and expanded requests still use the planner.
-_STANDARD_WORKBOOKS = {
-    "삼성전자에서 거래량이 몰린 지지·저항 가격대를 찾고 주봉으로도 확인할 수 있게 해 줘.": (
-        lambda: volume_levels("005930.KS"),
-        "삼성전자의 거래량 가중 지지·저항을 한 패널에 정리했어요. 6개월은 일봉, 1년과 3년은 주봉으로 바꿔 볼 수 있어요.",
-    ),
-    "미국 OECD 경기선행지수와 내가 매달 기록하는 경기 판단을 비교할 체크리스트를 만들어 줘.": (
-        business_cycle, "미국 OECD CLI 추이와 같은 관측월의 사용자 경기 판단을 기록할 체크리스트를 추가했어요.",
-    ),
-    "원유가 시추 현장에서 정유소와 소비자까지 어떻게 이동하는지 배관과 유조선별로 정리해 줘.": (
-        oil_industry_overview, "유정부터 정유소와 소비처까지 배관·유조선 경로를 출처와 함께 정리했어요.",
-    ),
-    "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘": (
-        _valuation_waterfall, "가상 장부가치와 ROE 가정을 변경해 평가액을 비교하는 폭포 차트를 추가했어요.",
-    ),
-    "Tiger Cub의 투자 방식과 퀄리티 투자 원칙을 비교하고 Fundsmith의 공시 보유 종목도 보여줘.": (
-        tiger_cub_overview, "Tiger Cub과 퀄리티 투자 원칙을 비교하고 Fundsmith의 기준일이 표시된 13F 스냅샷을 추가했어요.",
-    ),
-}
+def _template_panels(template_id: CanvasTemplateId):
+    starter = STARTER_TEMPLATES.get(template_id)
+    if starter:
+        panels = [
+            ([panel.name], [panel.declarations], [{"statement": panel.name, "title": panel.title}])
+            for panel in starter.panels
+        ]
+        return panels, starter.answer, starter.inline_program
+    build_workbook, answer = WORKBOOK_TEMPLATES[template_id]
+    return [(children, lines, []) for children, lines in build_workbook()], answer, None
 
 
 def _context_summary(block: Block | CanvasBlock) -> dict:
@@ -734,8 +723,26 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         "sources": sources,
         "scopeNote": (payload.get("scopeNote") or "")[:800],
         "observationCount": len(rows),
+        **{key: payload[key] for key in ("requestedCount", "missingCount") if key in payload},
         "firstRow": sample(rows[0]) if rows else None,
         "lastRows": [sample(row) for row in rows[-8:]],
+    }
+
+
+def _verified_ttm_symbols(observations: dict) -> set[str]:
+    close_dates = {
+        (item["payload"]["ticker"], item["payload"]["asOf"])
+        for item in observations.values()
+        if item["tool"] == "read_market_closes"
+        and item["payload"].get("ticker") and item["payload"].get("asOf")
+        and item["payload"].get("autoAdjust") is False
+    }
+    return {
+        item["payload"]["ticker"]
+        for item in observations.values()
+        if item["tool"] == "read_sec_quarters"
+        and item["payload"].get("metric") == "dilutedEps"
+        and (item["payload"].get("ticker"), item["payload"].get("through")) in close_dates
     }
 
 
@@ -1191,31 +1198,23 @@ def build_turn_execution(
             not (current or context or selected_ids) and request.contextMode != "answer"
         )
         use_shortcuts = new_canvas and not skill_messages
-        starter = (
-            STARTER_EXAMPLES.get(request.question.strip())
-            if use_shortcuts and not request.history and not request.quote
+        template_id = (
+            CANVAS_TEMPLATE_QUESTIONS.get(request.question.strip())
+            if use_shortcuts and not request.history and not request.quote and prepared_edit is None
             else None
         )
-        if starter and prepared_edit is None:
-            status("선택한 예제의 패널을 구성하고 있습니다.")
-            if starter.inline_program:
-                await validate(statements(starter.inline_program))
-            for panel in starter.panels:
-                delta = await stage(current, [panel.name], [panel.declarations])
-                emit_patch(delta, blocks=[{"statement": panel.name, "title": panel.title}])
-            answer_event = {"type": "answer", "message": starter.answer}
-            if starter.inline_program:
-                answer_event["program"] = starter.inline_program
-            writer(answer_event)
-            return _turn_result(patches, starter.answer, starter.inline_program)
-
-        if use_shortcuts and not request.history and not request.quote and prepared_edit is None:
-            workbook = _STANDARD_WORKBOOKS.get(request.question.strip())
-            if workbook:
-                build_workbook, answer = workbook
-                for children, lines in build_workbook():
-                    emit_patch(await stage(current, children, lines))
-                return complete(answer)
+        if template_id:
+            panels, answer, inline = _template_panels(template_id)
+            if template_id in STARTER_TEMPLATES:
+                status("선택한 예제의 패널을 구성하고 있습니다.")
+            if inline:
+                await validate(statements(inline))
+            for children, lines, blocks in panels:
+                emit_patch(await stage(current, children, lines), blocks=blocks)
+            if inline:
+                writer({"type": "answer", "message": answer, "program": inline})
+                return _turn_result(patches, answer, inline)
+            return complete(answer)
 
         quarterly_revenue = (
             requested_quarterly_revenue(request.question, request.ticker)
@@ -1313,8 +1312,12 @@ def build_turn_execution(
 
         brief = ""
         observations = {}
-        commodity = _simple_commodity_request(request.question) if use_shortcuts else None
-        if commodity and prepared_edit is None:
+        commodity = (
+            _simple_commodity_request(original_question or request.question)
+            if use_shortcuts or (prepared_edit == "create" and new_canvas)
+            else None
+        )
+        if commodity:
             for children, lines in commodity_prices(*commodity):
                 emit_patch(await stage(current, children, lines))
             return complete(commodity_completion(*commodity))
@@ -1455,6 +1458,7 @@ def build_turn_execution(
 
         panel_notes: list[str] = []
         graph_context = _sec_graph_render_context(observations)
+        verified_ttm_symbols = _verified_ttm_symbols(observations)
 
         async def prepare_views():
             # Independent editorial panels can be composed concurrently. Apply their
@@ -1493,6 +1497,13 @@ def build_turn_execution(
                 live_ticker if isinstance(live_ticker, str) else None
             )
             async for name, panel, visual_lines in prepare_views():
+                if panel.type == "valuation" and panel.valuation_basis == "trailing":
+                    symbol = panel.ticker or default_ticker
+                    if (symbol and symbol.upper() in verified_ttm_symbols) or (
+                        not symbol and len(verified_ttm_symbols) == 1
+                    ):
+                        # Use the point-in-time observations already selected for this edit.
+                        panel = panel.model_copy(update={"type": "prose"})
                 panel_title = scenario_title(panel) if panel.type == "earnings_scenario" else panel.title
                 status(f"{panel_title} 준비 중")
                 reused = panel.query_ref
@@ -1722,6 +1733,13 @@ def build_turn_execution(
                             "brief": panel.visualization,
                             "research": brief,
                             "references": reference_context,
+                            "observations": {
+                                key: {
+                                    **_synthesis_observation(observation, "rows"),
+                                    "arguments": observation["args"],
+                                }
+                                for key, observation in list(observations.items())[:6]
+                            },
                             **graph_context,
                         })),
                     ])
@@ -2035,7 +2053,10 @@ def build_turn_execution(
                 answer = verified_dates
         return complete(answer, inline_chat_program)
 
-    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer, *, skill_messages=(), defer=False):
+    async def run_connected_canvas(
+        state: ResearchCanvasState, request: Request, document: dict, writer, *,
+        skill_messages=(), defer=False, sec_pilot=False,
+    ):
         active_model = model or ModelSettings.from_env().build()
         staged = document
         inline_program = None
@@ -2043,18 +2064,19 @@ def build_turn_execution(
         preview: list[dict] = []
         last_rejection = None
         staged_operations = None
+        staged_template = None
         preserved_rejection = False
         reference_ids = request.reference_ids
         lock = asyncio.Lock()
-        responses = {}
-        sec_response_keys: dict[str, set[str]] = {}
+        responses: dict[tuple[type, str], dict] = {}
+        sec_response_keys: dict[str, set[tuple[type, str]]] = {}
 
         def invalidate_sec(ticker: str) -> None:
             for key in sec_response_keys.pop(ticker, set()):
                 responses.pop(key, None)
 
         async def lookup(query: ResearchCanvasQuery) -> dict:
-            key = query.model_dump_json()
+            key = (type(query), query.model_dump_json())
             if isinstance(query, SecQuery):
                 ticker = sec_collection_ticker(query.ticker)
                 sec_response_keys.setdefault(ticker, set()).add(key)
@@ -2169,6 +2191,45 @@ def build_turn_execution(
                             "code": "block_limit" if isinstance(error, CanvasBlockLimitError) else "edit_rejected",
                             "retryable": False}
 
+        async def stage_canvas_template(template_id: CanvasTemplateId) -> dict:
+            nonlocal staged, inline_program, applied, preview, last_rejection, staged_template, preserved_rejection
+            async with lock:
+                if staged_template == template_id:
+                    return {"status": "staged", "templateId": template_id, "alreadyStaged": True}
+                if applied or inline_program:
+                    preserved_rejection = True
+                    return {"status": "rejected", "code": "edit_already_staged", "retryable": False,
+                            "message": "먼저 검증한 편집을 유지했습니다."}
+                if document["blocks"]:
+                    return {"status": "rejected", "code": "template_requires_empty_canvas", "retryable": False,
+                            "message": "빈 캔버스에서 예제를 시작해 주세요."}
+                try:
+                    ensure_edit_budget()
+                    panels, summary, inline = _template_panels(template_id)
+                    if inline and (errors := await check(inline)):
+                        raise validation_failure(inline, errors)
+                    current = {}
+                    patches = []
+                    for children, lines, blocks in panels:
+                        delta = append_children(current, children) + "\n" + "\n".join(lines)
+                        current.update(statements(delta))
+                        patch = {"type": "patch", "program": delta}
+                        if blocks:
+                            patch["blocks"] = blocks
+                        patches.append(patch)
+                    candidate = await stage_draft_edits(document, [{"kind": "create", "patches": patches}], [])
+                except ValueError as error:
+                    last_rejection = str(error)
+                    return {"status": "rejected", "code": "template_rejected", "retryable": False,
+                            "message": last_rejection}
+                staged = candidate
+                staged_template = template_id
+                applied = [{"kind": "create", "createdBlockIds": [block["id"] for block in candidate["blocks"]]}]
+                preview = patches
+                inline_program = inline
+                last_rejection = None
+                return {"status": "staged", "templateId": template_id, "summary": summary, "operations": applied}
+
         declarations = statements(request.program) if request.program else {}
         references = []
         evidence_budget = 16_000
@@ -2193,6 +2254,7 @@ def build_turn_execution(
             "blocks": [_context_summary(block) for block in request.canvas or []],
             "references": references,
             "history": [message.model_dump() for message in (request.history or [])[-6:]],
+            **({"quote": request.quote.model_dump()} if request.quote else {}),
         }
 
         async def finish_connected_canvas(result):
@@ -2204,11 +2266,9 @@ def build_turn_execution(
                 answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
             elif preserved_rejection:
                 answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
-            from ..tools.research.sec_research import is_sec_pilot_turn
-
             if (
-                is_sec_pilot_turn(request.question) and request.contextMode != "answer"
-                and not re.search(r"채팅(?:에|으로)(?:만)?|\bin chat\b", request.question, re.I)
+                sec_pilot and request.contextMode != "answer"
+                and not re.search(r"채팅(?:에|으로)(?:만)?|\bin chat\b", request.question, re.IGNORECASE)
             ):
                 try:
                     pilot_patch = _sec_pilot_table_patch(staged, result.observations)
@@ -2233,7 +2293,10 @@ def build_turn_execution(
         )
         kwargs = {"canvas": canvas, "stage_canvas_edit": edit_canvas, "writer": writer}
         if canvas_agent is deep_research.research_brief:
-            kwargs.update(invalidate_sec=invalidate_sec, skill_messages=skill_messages)
+            kwargs.update(
+                invalidate_sec=invalidate_sec, skill_messages=skill_messages, sec_pilot=sec_pilot,
+                stage_canvas_template=stage_canvas_template,
+            )
         if defer:
             research = deep_research.prepare_research(*args, **kwargs)
             return research, finish_connected_canvas

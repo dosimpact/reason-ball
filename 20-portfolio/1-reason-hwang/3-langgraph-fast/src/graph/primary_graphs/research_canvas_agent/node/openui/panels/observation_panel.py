@@ -47,6 +47,25 @@ def _category(value):
     return _number(value) or isinstance(value, str) and bool(value.strip())
 
 
+def _sec_filing_cell(row):
+    url = row.get("filingUrl")
+    try:
+        parsed_url = urlparse(url) if isinstance(url, str) else None
+    except ValueError:
+        parsed_url = None
+    if not (
+        parsed_url and parsed_url.scheme == "https" and parsed_url.netloc == "www.sec.gov"
+        and parsed_url.path.startswith("/Archives/edgar/data/")
+    ):
+        return literal("공시 링크 없음")
+    report = row.get("form")
+    if not isinstance(report, str) or report not in {"10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A", "20-F", "20-F/A"}:
+        report = "SEC 공시"
+    filed = row.get("filed")
+    label = f"{report} · {filed}" if isinstance(filed, str) and filed else report
+    return f"Link({literal(label)},{literal(url)})"
+
+
 def _table(columns, rows, extras=None):
     cells = [
         [row.get(key) if _category(row.get(key)) else None for key in columns]
@@ -54,6 +73,15 @@ def _table(columns, rows, extras=None):
         for index, row in enumerate(rows)
     ]
     headers = [*columns, "전체 대비 비중"] if extras is not None else columns
+    if "filingUrl" in columns:
+        source = columns.index("filingUrl")
+        headers[source] = "SEC 공시"
+        rendered = []
+        for row, cell in zip(rows, cells, strict=True):
+            fields = list(map(literal, cell))
+            fields[source] = _sec_filing_cell(row)
+            rendered.append("[" + ",".join(fields) + "]")
+        return f"Table({literal(headers)},[{','.join(rendered)}])"
     return f"Table({literal(headers)},{literal(cells)})"
 
 
@@ -91,21 +119,7 @@ def _quarterly_segment_table(rows, labels):
     cells = []
     for row in rows:
         fields = [row["periodStart"], row["periodEnd"], labels[row["member"]], row["value"]]
-        url = row.get("filingUrl")
-        try:
-            parsed_url = urlparse(url) if isinstance(url, str) else None
-        except ValueError:
-            parsed_url = None
-        if (
-            parsed_url and parsed_url.scheme == "https" and parsed_url.netloc == "www.sec.gov"
-            and parsed_url.path.startswith("/Archives/edgar/data/")
-        ):
-            report = row.get("form") if row.get("form") in {"10-Q", "10-Q/A"} else "SEC 공시"
-            filed = row.get("filed")
-            link_text = f"{report} · {filed}" if isinstance(filed, str) and filed else report
-            fields_source = f'Link({literal(link_text)},{literal(url)})'
-        else:
-            fields_source = literal("공시 링크 없음")
+        fields_source = _sec_filing_cell(row if row.get("form") in {"10-Q", "10-Q/A"} else {**row, "form": None})
         cells.append("[" + ",".join([*map(literal, fields), fields_source]) + "]")
     headers = ["분기 시작일", "분기 종료일", "사업부", "매출 (USD)", "SEC 공시"]
     return f"Table({literal(headers)},[{','.join(cells)}])"

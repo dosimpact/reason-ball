@@ -17,6 +17,19 @@ def render_panel(payload, **kwargs):
     return observation_panel(observations, model)
 
 
+def test_observation_table_links_each_verified_sec_filing():
+    source = "https://www.sec.gov/Archives/edgar/data/320193/facts.htm"
+    result = render_panel(
+        {"rows": [
+            {"periodEnd": "2026-03-28", "value": 29.578, "filingUrl": source, "form": "10-Q"},
+            {"periodEnd": "2026-06-27", "value": 29.789, "filingUrl": "https://example.com/unverified"},
+        ]},
+        plot="table", category="periodEnd", value_fields=["value", "filingUrl"],
+    )
+    assert f'["2026-03-28",29.578,Link("10-Q","{source}")]' in result
+    assert '["2026-06-27",29.789,"공시 링크 없음"]' in result
+
+
 @pytest.mark.asyncio
 async def test_drawdown_ranking_preserves_observed_dates_and_sorts_signed_declines(monkeypatch):
     data = {

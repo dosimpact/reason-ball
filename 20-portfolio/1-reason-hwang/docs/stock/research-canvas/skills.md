@@ -9,13 +9,22 @@
 - [서버 스킬 디렉터리](../../../3-langgraph-fast/src/domains/research_canvas/skills/)의 각 `SKILL.md`가 단일 원천이다. 디렉터리명과 frontmatter의 `name`은 스킬 ID로 일치시킨다. `description`과 `metadata.label`은 목록에 쓰고 본문에는 모델 지침을 둔다. 배포 후 FastAPI 프로세스를 재시작하면 카탈로그 메타데이터를 다시 읽는다.
 - `GET /research-canvas/data/skills`는 `id`, `label`, `description` 배열을 반환한다. Host는 기존 `/api/fastapi-langgraph` 프록시를 사용한다.
 - 그래프 실행 입력의 `skillIds`는 선택 순서대로 보낸다. FastAPI는 형식이 잘못되었거나 등록되지 않았거나 중복된 ID를 HTTP 422로 거절한다. 질문 원문은 기존 `question`으로 전송하고 대화에도 그대로 저장한다.
-- [스킬 카탈로그 어댑터](../../../3-langgraph-fast/src/domains/research_canvas/skill_catalog.py)는 Deep Agents `SkillsMiddleware`로 메타데이터를 읽고 `pinned_skills`를 모델용 `HumanMessage`로 변환한다. 조사 루프는 질문과 스킬 메시지를 함께 받고, 분석 대화의 설명·편집·생성 경로는 선택 지침을 해당 모델 입력에 전달한다. 스킬을 선택한 턴은 일반 템플릿 단축 경로 대신 모델 실행 경로를 탄다. 스킬 본문은 현재 실행의 모델 입력에 사용하며 저장 대화에는 질문과 답변을 기록한다.
+- [스킬 카탈로그 어댑터](../../../3-langgraph-fast/src/domains/research_canvas/skill_catalog.py)는 `SKILL.md` 본문을 모델 입력 메시지로 추가한다. 작업본 턴의 [자동 선택](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/skill_selection.py)은 기존 시작 질문과 정형 요청 패턴을 사용한다. 명시 스킬을 선택 순서대로 추가하고, 같은 ID를 한 번만 적용하며, 일치한 자동 스킬을 함께 전달한다. 예를 들어 분기 매출에 근거 브리핑을 지정하면 분기 재무 조회 지침과 브리핑 지침이 모두 들어간다. 공개 입력의 3개 제한은 명시 선택에 적용한다.
+- Deep Agent가 지침을 읽고 등록된 도구를 고른다. `read_sec_quarters`는 일반 공시 응답에 충분히 들어있지 않은 분기 연결 순이익·희석 EPS의 조회를 지원한다. `add_canvas_template`은 검증된 시작 예제와 고정 워크북을 등록 ID로 추가한다. SEC 파일럿, 시세, FRED, 계산, 일반 OpenUI 편집은 기존 도구를 사용한다. 결과의 OpenUI 검증과 턴의 리비전 저장은 공통 경로에서 처리한다. [도구 연결](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/deep_research.py)
+
+| 스킬 | 업무 및 연결 |
+| --- | --- |
+| `quarterly-financials` | 분기 매출은 `read_company_filings`의 `revenue_quarters` 옵션으로 단독 분기 자료를 읽고, 연결 순이익과 희석 EPS는 `read_sec_quarters`를 사용한다. TTM PER은 최신 완료 비수정 종가와 그날까지 공시된 연속 4분기 희석 EPS를 사용한다. 편집에는 같은 관측값을 전달해 설명용 패널에서 재조회하지 않는다. |
+| `market-data` | 가격·거래량·기술지표, 단순 원자재 시세, FRED WTI·VIX, CFTC 포지션, 코스피 낙폭 요청을 기존 시세·계산·편집 도구에 연결한다. |
+| `macro-data` | FRED 기준금리와 기대 인플레이션, CPI·PCE, 연준 순유동성, 비용 전가 요청에서 기존 관측·계산 도구를 사용한다. |
+| `company-overview` | 공시 실적·사업 구성·가격 추이를 공시와 시세 자료로 구성한다. |
+| `canvas-templates` | 시작 예제 5종과 삼성전자 거래량 지지·저항, OECD 경기 체크리스트, 원유 운송, 가치평가 폭포 차트, Tiger Cub·Fundsmith 워크북을 고정 ID로 연다. |
+| `sec-filing-pilot` | 명시 선택 또는 기존 파일럿 진입 조건이 지정 검색 도구를 활성화한다. 기존 답변 지침과 함께 적용할 수 있다. |
+| `evidence-brief`, `compare-scenarios`, `review-assumptions` | 동일한 턴의 조사·작성 지침으로 적용한다. |
 
 ## 검증
 
-- [Prompt Input Storybook](../../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPromptInput.stories.tsx)의 `SelectedSkills`와 `MobileDark`를 `pnpm -C 1-fe-host storybook`으로 열어 격리 Chrome에서 확인했다. 라이트 화면의 아이콘·색상·제거 버튼, 제거 후 입력 포커스와 본문 유지, 320px 다크 화면의 긴 이름 줄바꿈·기본 아이콘·비활성 제거 버튼을 검증했다. Host 타입 검사와 변경 파일 ESLint를 통과했으며 Playwright는 생략했다.
-- [Bruno](../../../3-langgraph-fast/bruno-api-tests/51-research-canvas-skills/)는 메타데이터 목록, 미등록·중복 ID 거절, 선택 순서대로의 본문 전달, 원문 보존, 같은 스레드의 후속 턴을 확인한다. 정상 응답은 기존 [결정적 모델 픽스처](../../../3-langgraph-fast/tests/fixtures/research_canvas_agent_tools_app.py)를 사용한다.
-- [Chromium 회귀](../../../1-fe-host/tests/e2e/research-canvas-skills.spec.ts)는 선택과 제거, 선택 후 텍스트 추가, 전송과 선택 초기화를 확인한다.
-- 슬래시 검색 변경에서는 위 회귀에 입력란 위 목록 위치, ID 부분 검색, 검색어 제거, 빈 결과와 Escape 동작을 추가했다. `pnpm -C 1-fe-host typecheck --incremental false`와 변경 파일 ESLint를 통과했다. 로컬 Host의 `/research-canvas` 응답에서 변경된 번들을 확인했고 프록시로 카탈로그 3개를 조회했다. Playwright CLI 및 MCP 브라우저 검증은 사용자 요청에 따라 생략했다.
-- 리서치 캔버스 Python 회귀 307건, Bruno 3요청, Chromium 스킬·채팅 스크롤 회귀 2건, Host 타입 검사·변경 파일 ESLint를 통과했다. Python wheel에 세 `SKILL.md`가 포함됨을 확인했다. 관련 Python 파일의 Ruff 진단 5건은 이 변경 전에도 같은 코드에서 재현됐다.
-- 격리 Playwright 브라우저와 OAuth 프록시의 `gpt-6.2-sol`로 가상 비용 비교 질문을 실행했다. 사전에 정한 기준은 12개월 단위 환산, 두 금액의 근거 구분, 설치비 가정과 손익분기점 표시였다. 화면과 답변에 B의 연환산 96만 원, A와의 차이 24만 원, 계약서·견적서 구분, 미확정 설치비가 모두 표시돼 이 문항은 통과했다. 입력 사례는 사용자가 제공한 가상 숫자만 사용한다.
+- Python은 `3-langgraph-fast`에서 `pnpm test tests/test_research_canvas*.py tests/server/test_research_canvas*.py tests/test_sec_lexical_pilot.py tests/server/test_threads_runs_api.py tests/server/test_postgres_runtime_contract.py`로 재현한다. 자동·명시 지침 병합, 원문 보존, 분기 자료 필터링, SEC 파일럿의 1회 검색·해석, 인용, 정형 예제, 기존 체크포인트와 저장 직전 재개, 커밋 실패 롤백을 확인했다. 374건이 통과했으며 wheel에 카탈로그의 `SKILL.md` 9개가 포함된다.
+- [Bruno](../../../3-langgraph-fast/bruno-api-tests/51-research-canvas-skills/) 5요청은 공개 메타데이터, 잘못된 ID 거절, 자동·명시 스킬의 공존, 원문·후속 턴 저장, SSE 조회·편집 기록을 검증한다. 분기 매출 픽스처에 연간 값과 다른 지표를 섞어 표·차트에 섞이지 않는지 확인한다.
+- 격리한 Playwright MCP 브라우저는 실제 Host와 결정적 모델 FastAPI를 사용해 시작 질문 클릭, 같은 질문 직접 입력, 분기 재무와 근거 브리핑 명시 선택을 실행했다. 세 경로의 분기 수치·USD 단위·SEC 링크·표·차트와 저장 질문을 확인했다. 작성 영역의 칩 동작은 [Chromium 회귀](../../../1-fe-host/tests/e2e/research-canvas-skills.spec.ts)에서 다룬다.
+- [실모델 회귀 절차](../../../1-fe-host/llm-e2e/README.md)에 따라 정한 문항 중 AAPL 분기 매출·순이익 및 TTM PER을 별도 Host·FastAPI와 OAuth 모델로 수집했다. 분기 매출은 확인된 두 분기의 111.184·109.417십억 USD가 표와 막대 차트에 일치했다. 공시 링크와 확인 가능한 범위는 별도 블록에 표시했다. 분기 순이익은 4개 분기와 행별 공시 링크를 확인했다. TTM PER은 2026-12-08 비수정 종가 354.05 USD와 연속 4분기 희석 EPS 합계 8.97 USD/주로 계산한 39.47배가 표·계산 설명·답변에서 일치했다. 세 문항의 기준을 모두 충족했으며 실행 활동과 실제 UI·저장 프로그램을 각각 대조했다. 이 검증 환경에는 SEC 어휘 그래프 파일럿 세대가 설정되어 있지 않아 파일럿은 지정 검색·해석·인용을 검증하는 결정적 그래프 회귀로 확인했다.

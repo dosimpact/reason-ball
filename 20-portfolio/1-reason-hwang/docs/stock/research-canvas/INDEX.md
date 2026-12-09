@@ -6,15 +6,17 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 에이전트 그래프
 
-**RC-GRAPH-001. 턴 실행과 저장.** `research_canvas_agent`는 `prepare_turn`에서 작업본 버전과 턴 ID를 확인하고, 스킬 준비 후 일반 조사와 전용 경로 중 하나로 분기한다. 두 경로 모두 검증할 변경과 응답을 준비한다. `commit_turn`은 작업본과 대화 턴을 한 리비전에 확정한다. 저장 직전 인터럽트는 준비한 결과로 재개한다. 이전 `desk_agent` 별칭과 `build_desk`·`execute_turn` 인터럽트 요청 이름을 지원한다. 이전 버전의 `execute_turn` 직전에 이미 멈춰 있던 체크포인트나 새 조사 루프 내부에서 멈춘 실행은 원래 질문부터 다시 실행해야 한다. [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py)
+**RC-GRAPH-001. 턴 실행과 저장.** `prepare_turn`은 작업본 버전과 턴 ID를 검사한다. 스킬 준비를 마친 작업본 요청은 조사 루프에서 조회·계산·편집 도구를 사용한다. 작업본 없는 API 요청, 명시적인 답변 모드, 직접 처리할 블록 배치 요청에는 각각 공통 응답 경로가 있다. `auto` 모드의 인용은 사용자가 선택한 문장과 블록 참조를 조사 모델에 전달한다. `commit_turn`은 검증한 작업본과 대화를 한 리비전에 저장한다. [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py)
 
-**RC-GRAPH-002. Studio 조사 루프.** 최상위 그래프에 `SkillsMiddleware.before_agent → SkillsMiddleware.before_model → prepare_research → model`이 표시된다. 스킬 노드는 서버 카탈로그 메타데이터를 가져오고 선택 스킬의 Deep Agents 훅을 적용한다. 모델이 도구를 요청하면 `TodoListMiddleware.after_model → tools → model`을 반복하고, 조사 완료 후 `finalize_research → commit_turn`으로 저장한다. 각각의 이름은 기존 미들웨어 훅과 도구 실행기를 연결한 노드다. 도구별 호출은 실행 트레이스 및 앱의 실행 활동에 표시한다. 정형 요청, 전용 SEC 파일럿과 다른 조사 단계는 `run_specialized_turn` 경로에서 처리한다. 조사 객체는 실행 중에만 유지하고 FastAPI 상태·진단 이벤트에는 내부 실행과 저장 준비 채널을 제외한다. [턴 실행과 미들웨어 노드](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py)
+**RC-GRAPH-002. Studio 조사 루프.** `SkillsMiddleware.before_agent → SkillsMiddleware.before_model → prepare_research → model`에서 선택된 스킬 지침을 준비하고 모델이 필요한 도구를 고른다. `TodoListMiddleware.after_model → tools → model`은 모델이 요청한 도구를 실행하고, `finalize_research → commit_turn`이 결과를 저장한다. SEC 어휘 그래프 파일럿은 준비 후 `tools`에서 지정 검색기로 한 번 조회하고, 공시 발췌가 있으면 근거 기반 답변을 작성한다. 조사 객체는 실행 중에만 유지한다. FastAPI 상태·진단 이벤트는 내부 실행과 저장 준비 채널을 제외한다. [턴 노드](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py)
+
+**RC-GRAPH-003. 중단과 호환성.** 저장 직전에 멈춘 턴은 체크포인트의 준비 결과로 재개한다. 작업본과 대화는 커밋까지 기존 리비전을 유지한다. `desk_agent` 별칭과 `build_desk`·`execute_turn` 인터럽트 요청 이름을 지원한다. 구버전 체크포인트가 준비 결과 없이 이미 `commit_turn`에서 멈춘 경우 스킬 준비부터 다시 실행한다. 조사 도중이나 배포로 삭제된 단계 앞에서 멈춘 실행은 원래 질문을 다시 제출한다.
 
 **RC-GRAPH-STRUCTURE-001. 에이전트 패키지 구조.** `workflow.py`는 그래프 노드를 연결하고 기존 실행 진입점을 제공한다. `state.py`와 `schemas.py`는 그래프 입력·체크포인트 상태와 요청·계획 스키마를 정의한다. `node/`는 턴 준비·계획·실행·커밋과 `node/openui/`의 화면 프로그램 구성을 맡는다. `prompts/`는 계획·조사·응답에 쓰는 프롬프트 원문을 담는다. `tools/research/`는 데이터 조회와 계산을, `tools/editing/`은 캔버스 편집 입력과 배치 명령 해석을 맡는다. FastAPI와 그래프는 `draft_document.py`의 작업본 검증을 공유한다.
 
 Studio는 `3-langgraph-fast`에서 `LANGGRAPH_DISABLE_FILE_PERSISTENCE=true uv run langgraph dev --no-browser --port <검증 포트>`로 실행한다. 터널을 쓰는 경우 `dev:langgraph` 스크립트를 사용한다. 공식 Agent Server의 `research_canvas_agent`와 `desk_agent` 그래프 응답에서 펼치기 없이 최상위 미들웨어와 도구 루프가 표시되며, Studio 런타임에서 실제 턴이 한 리비전으로 저장되는 것을 확인했다.
 
-검증은 리서치 캔버스·FastAPI·PostgreSQL 런타임 계약 Python 336건, Bruno 25요청, Chromium 10건에서 통과했다. 저장 직전 재개, 이전 인터럽트 요청 이름, 모델 호출 12회 상한, FastAPI 진단 이벤트의 내부 채널 제외를 확인했다. 격리 Playwright MCP의 FRED 픽스처는 도구 완료 활동과 답변을 표시했다. 실모델 비용 비교는 연간 96만 원 환산, 설치비 24만 원의 손익분기점, 두 자료의 출처 및 미확정 설치비를 표시했다.
+검증은 기존 체크포인트, 준비 결과 재개와 재조회 방지, 한 번의 리비전 증가, 커밋 실패 시 기존 작업본 보존, 인용 및 작업본 없는 응답을 포함한다. Studio의 공식 Agent Server에서 `research_canvas_agent`와 `desk_agent`의 스킬 준비·조사 도구·커밋 연결을 확인했다. API·브라우저·실모델별 증거는 [리서치 스킬 검증](skills.md#검증)에 기록한다.
 
 ## 캔버스와 분석 대화
 
@@ -170,7 +172,7 @@ Content-Type: application/json
 
 질문을 추가할 때는 [질문 목록](../../../1-fe-host/src/_pages/research-canvas/model/starter-groups.ts)의 해당 그룹에 문장을 추가한다. 새 그룹은 고유한 `id`, 화면 이름 `label`, 표시 순서대로 작성한 `questions`를 목록에 추가하면 된다. 화면과 Storybook 상호작용 테스트가 같은 목록을 읽는다.
 
-**리서치 캔버스 사용 예제**는 다섯 질문으로 실적 비교와 차트, 종목·RSI·적정가, 시세와 지표 설정, 공시와 금리 근거, 지도와 현장 조사 폼을 체험하게 한다. 가상 실적·가격·사업장에는 실습용 수치임을 표시한다. 시세, SEC, FRED 패널은 기존 데이터 연결을 사용한다. 빈 캔버스에서 해당 문장을 보내면 서버의 `STARTER_EXAMPLES`가 같은 OpenUI 검증과 스레드 저장 경로로 예제를 구성한다. 열린 캔버스에서의 후속 편집과 일반 질문은 기존 처리 경로를 사용한다.
+**리서치 캔버스 사용 예제**는 다섯 질문으로 실적 비교와 차트, 종목·RSI·적정가, 시세와 지표 설정, 공시와 금리 근거, 지도와 현장 조사 폼을 체험하게 한다. 가상 실적·가격·사업장에는 실습용 수치임을 표시한다. 시세, SEC, FRED 패널은 기존 데이터 연결을 사용한다. 빈 캔버스에서 해당 문장을 보내면 자동으로 적용된 `canvas-templates` 스킬이 `add_canvas_template`을 사용하고, 기존 OpenUI 검증과 스레드 저장 경로로 예제를 구성한다. 열린 캔버스에서의 후속 편집과 일반 질문은 기존 처리 경로를 사용한다.
 
 가상 기업 실적 예제의 오른쪽 분석 대화에는 ‘가상 기업 비교 기준’ 블록이 표시된다. 블록의 ‘캔버스에 추가’를 누르면 작업판에 새 블록이 생기고 대화의 원본도 유지된다.
 

@@ -217,10 +217,10 @@ def _field_notes() -> StarterExample:
     )
 
 
-STARTER_EXAMPLES = {
-    "예제 데이터로 가상 기업의 실적과 사업 구성을 비교해 줘.": _sample_financials(),
-    "예제 데이터로 종목을 바꾸고 RSI와 적정가 가정을 조정해 줘.": _sample_prices(),
-    "실습 예제로 AAPL 주가와 기술지표 조회 설정을 보여줘.": _technical_analysis(),
-    "실습 예제로 AAPL 공시와 FRED 금리의 조회·근거를 보여줘.": _source_observations(),
-    "예제 데이터로 가상 기업의 사업장 지도와 현장 조사 메모를 만들어 줘.": _field_notes(),
+STARTER_DEFINITIONS = {
+    "sample-financials": ("예제 데이터로 가상 기업의 실적과 사업 구성을 비교해 줘.", _sample_financials()),
+    "sample-prices": ("예제 데이터로 종목을 바꾸고 RSI와 적정가 가정을 조정해 줘.", _sample_prices()),
+    "technical-analysis": ("실습 예제로 AAPL 주가와 기술지표 조회 설정을 보여줘.", _technical_analysis()),
+    "source-observations": ("실습 예제로 AAPL 공시와 FRED 금리의 조회·근거를 보여줘.", _source_observations()),
+    "field-notes": ("예제 데이터로 가상 기업의 사업장 지도와 현장 조사 메모를 만들어 줘.", _field_notes()),
 }

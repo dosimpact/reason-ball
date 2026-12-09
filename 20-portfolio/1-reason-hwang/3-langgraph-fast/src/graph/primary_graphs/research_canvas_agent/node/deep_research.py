@@ -45,7 +45,9 @@ from ..prompts.compose import (
 )
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
+from .canvas_templates import CanvasTemplateId
 from .openui.edit_validation import edit_deadline
+from .openui.panels.sec_fiscal_views import _quarter_slots, _quarterly_rows
 from .provider_tool_search import ResearchToolSearch
 from .research_loop import (
     ResearchLoopContext,
@@ -85,6 +87,7 @@ _TOOL_ACTIVITY = {
     "list_fred_series": "FRED 시계열 목록",
     "read_fred_series": "FRED 시계열 조회",
     "read_company_filings": "기업 공시 조회",
+    "read_sec_quarters": "SEC 분기 실적 조회",
     "collect_missing_sec_filings": "누락된 SEC 공시 수집",
     "read_filing_report": "기업 공시 원문 확인",
     "list_sec_filings": "저장된 SEC 공시 목록 조회",
@@ -94,9 +97,10 @@ _TOOL_ACTIVITY = {
     "graph_query_xbrl_facts_sec": "공시 그래프 XBRL 수치 조회",
     "read_market_closes": "시장 종가 조회",
     "edit_canvas": "캔버스 편집",
+    "add_canvas_template": "캔버스 템플릿 추가",
 }
 
-
+_EDIT_TOOLS = {"edit_canvas", "add_canvas_template"}
 
 _Symbol = Annotated[str, Field(pattern=r"^[A-Za-z0-9.^=_-]{1,40}$")]
 _Series = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{1,80}$")]
@@ -258,7 +262,7 @@ class _ResearchTools:
         if not self.finalizing:
             last_edit = next(
                 (message for message in reversed(messages)
-                 if isinstance(message, ToolMessage) and message.name == "edit_canvas"),
+                 if isinstance(message, ToolMessage) and message.name in _EDIT_TOOLS),
                 None,
             )
             last = self._read_tool_result(last_edit)
@@ -280,7 +284,7 @@ class _ResearchTools:
         if call_id in request.state["todo_errors"]:
             return request.state["todo_errors"][call_id]
         names = self.finalization_tools if self.finalizing else self.names
-        editing = name == "edit_canvas"
+        editing = name in _EDIT_TOOLS
         last_message = request.state["messages"][-1]
         if (editing or name == "list_sec_filings") and isinstance(last_message, AIMessage) and any(
             call["name"] == "collect_missing_sec_filings" for call in last_message.tool_calls
@@ -296,7 +300,7 @@ class _ResearchTools:
         if name not in names or limit_reached:
             if editing:
                 reason = "tool_unavailable" if name not in names else "edit_attempt_limit"
-                log_failure("edit_canvas_failed", stage="check_tool_availability", reason=reason, tool_call_id=call_id)
+                log_failure(f"{name}_failed", stage="check_tool_availability", reason=reason, tool_call_id=call_id)
             return ToolMessage(
                 content="Tool unavailable or call limit reached. Finalize from the verified results.",
                 name=name,
@@ -338,7 +342,7 @@ class _ResearchTools:
             if token is not None:
                 tool_call_id.reset(token)
         if editing and isinstance(result, ToolMessage) and result.status == "error":
-            log_failure("edit_canvas_failed", stage="tool_execution", reason="tool_error", tool_call_id=call_id)
+            log_failure(f"{name}_failed", stage="tool_execution", reason="tool_error", tool_call_id=call_id)
         evidence = self._read_tool_result(result)
         if editing and (evidence.get("status") == "staged" or (evidence.get("status") == "rejected" and evidence.get("retryable") is False)):
             self.finalizing = True
@@ -389,7 +393,7 @@ class _ResearchTools:
         stale = {
             observation_id
             for observation_id, observation in self.observations.items()
-            if observation["tool"] in {"read_company_filings", "read_filing_report"}
+            if observation["tool"] in {"read_company_filings", "read_filing_report", "read_sec_quarters"}
             and observation["payload"].get("ticker") == ticker
         }
         for observation_id in stale:
@@ -564,13 +568,21 @@ def prepare_research(
     *,
     canvas: dict | None = None,
     stage_canvas_edit: Callable[[list[dict], dict[str, dict]], Awaitable[dict]] | None = None,
+    stage_canvas_template: Callable[[CanvasTemplateId], Awaitable[dict]] | None = None,
     writer: Callable[[dict], None] | None = None,
     prompt_selection: PromptSelection | None = None,
     skill_messages: tuple[HumanMessage, ...] | list[HumanMessage] = (),
     invalidate_sec: Callable[[str], None] | None = None,
+    sec_pilot: bool | None = None,
 ) -> PreparedResearch | ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
-    from ..schemas import FredQuery, PriceQuery, SecQuery
+    from ..schemas import (
+        ClosingPriceQuery,
+        FredQuery,
+        PriceQuery,
+        SecQuarterQuery,
+        SecQuery,
+    )
     from ..tools.research.conditional_returns import compare_conditional_monthly_returns
     from ..tools.research.filing_collection import (
         MAX_COLLECTIONS,
@@ -671,8 +683,11 @@ def prepare_research(
     collection_outcomes: dict[str, dict] = {}
 
     @tool
-    async def read_company_filings(ticker: _Symbol) -> dict:
-        """Read reported corporate financials and fiscal periods from regulatory filings."""
+    async def read_company_filings(
+        ticker: _Symbol,
+        revenue_quarters: Annotated[int | None, Field(ge=1, le=24)] = None,
+    ) -> dict:
+        """Read reported corporate financials. Set revenue_quarters for a standalone quarterly USD revenue series."""
         ticker = sec_collection_ticker(ticker)
         async with sec_locks.setdefault(ticker, asyncio.Lock()):
             query = SecQuery(ticker=ticker)
@@ -683,12 +698,43 @@ def prepare_research(
             evidence = observation(query, snapshot)
             read_args = ("read_company_filings", ticker)
             guard.mark_sec_rechecked(ticker, read_args)
-            if (
+            local_missing = (
                 not snapshot
                 or evidence.get("status") == "no_data"
                 or snapshot.get("localMissing") is True
-            ):
+            )
+            if local_missing:
                 incomplete_filings[ticker] = read_args
+            if revenue_quarters is not None and evidence.get("status") == "ready":
+                periods = {
+                    end: row for end, row in _quarterly_rows(snapshot, "revenue", "USD").items()
+                    if _url(row.get("filingUrl"))
+                }
+                recent = [periods[end] for end in sorted(periods)[-revenue_quarters:]]
+                evidence = observation(query, {
+                    "source": snapshot.get("source"),
+                    "sourceUrl": recent[-1]["filingUrl"] if recent else None,
+                    "frequency": "quarterly",
+                    "rows": recent,
+                })
+                evidence.update({
+                    "unit": "USD",
+                    "fieldUnits": {"value": "USD", "revenueUsdBillions": "billion USD"},
+                    "requestedCount": revenue_quarters,
+                    "observationCount": len(recent),
+                    "missingCount": revenue_quarters - len(recent),
+                    "scopeNote": "Standalone consolidated quarterly revenue. Annual and year-to-date figures are excluded.",
+                })
+                if recent:
+                    evidence["rows"] = [
+                        {**row, "revenueUsdBillions": row["value"] / 1e9}
+                        for row in reversed(evidence["rows"])
+                    ]
+                    evidence["sources"] = [
+                        {"id": row["periodEnd"], "url": row["filingUrl"]} for row in recent
+                    ]
+                    evidence.pop("coverage", None)
+            if local_missing:
                 evidence["localMissing"] = True
             return {"ticker": ticker, **evidence}
 
@@ -792,14 +838,53 @@ def prepare_research(
             return result
 
     @tool
+    async def read_sec_quarters(
+        ticker: _Symbol,
+        metric: Literal["netIncome", "dilutedEps"],
+        quarters: Annotated[int, Field(ge=1, le=12)] = 4,
+        through: date | None = None,
+    ) -> dict:
+        """Read standalone fiscal quarters with SEC filing links. Set through to the last permissible filing date."""
+        ticker = sec_collection_ticker(ticker)
+        query = SecQuarterQuery(ticker=ticker, metric=metric, quarters=quarters, through=through)
+        unit = "USD" if metric == "netIncome" else "USD/shares"
+        async with sec_locks.setdefault(ticker, asyncio.Lock()):
+            snapshot = await read(query)
+        if not snapshot or snapshot.get("error") or snapshot.get("status") == "unavailable":
+            return observation(query, snapshot)
+        slots = _quarter_slots(snapshot, quarters, metric, unit, through)
+        rows = [row for _, row in slots if row is not None and _url(row.get("filingUrl"))]
+        evidence = observation(query, {
+            "source": snapshot.get("source"),
+            "sourceUrl": rows[0]["filingUrl"] if rows else None,
+            "rows": rows,
+            "frequency": "quarterly",
+        })
+        missing = [period for period, row in slots if row is None or not _url(row.get("filingUrl"))]
+        return {
+            **evidence,
+            "ticker": ticker,
+            "metric": metric,
+            "unit": unit,
+            "through": through.isoformat() if through else None,
+            "requestedCount": quarters,
+            "observationCount": len(rows),
+            "missingCount": len(missing),
+            "missingPeriods": missing,
+            "sources": [{"id": row["periodEnd"], "url": row["filingUrl"]} for row in rows],
+        }
+
+    @tool
     async def read_market_closes(
         ticker: _Symbol,
         interval: Literal["1d", "1wk"] = "1d",
         count: Annotated[int, Field(ge=2, le=200)] = 63,
+        auto_adjust: bool = True,
     ) -> dict:
-        """Read completed closes and the highest-volume session (date, volume, close and prior close) over the requested window. Use this to find the largest trading day."""
+        """Read completed closes and the highest-volume session. Set auto_adjust=false for unadjusted closes."""
         ticker = ticker.upper()
-        evidence = await observe(PriceQuery(ticker=ticker, interval=interval, count=count))
+        query_type = PriceQuery if auto_adjust else ClosingPriceQuery
+        evidence = await observe(query_type(ticker=ticker, interval=interval, count=count))
         return {"ticker": ticker, "interval": interval, "requestedCount": count, **evidence}
 
     specialist_tools = [
@@ -822,16 +907,18 @@ def prepare_research(
     if graph_only:
         research_tools = [item for item in research_tools if item.name != "fundsmith_filing"]
     else:
-        research_tools.append(read_company_filings)
+        research_tools.extend([read_company_filings, read_sec_quarters])
         if filing_research:
             research_tools.append(read_filing_report)
     evidence_names = {item.name for item in research_tools} | sec_evidence_names
     connected = canvas is not None
-    recorded_names = evidence_names if connected else {item.name for item in specialist_tools} | sec_evidence_names
+    recorded_names = evidence_names if connected else {
+        read_sec_quarters.name, *(item.name for item in specialist_tools)
+    } | sec_evidence_names
     tools = [list_fred_series, *research_tools, *sec_tools, collect_missing_sec_filings]
+    edit_lock = asyncio.Lock()
     if connected and stage_canvas_edit is not None:
         stage = stage_canvas_edit
-        edit_lock = asyncio.Lock()
 
         @tool
         async def edit_canvas(operations: CanvasEdits) -> dict:
@@ -845,7 +932,19 @@ def prepare_research(
                 )
 
         tools.append(edit_canvas)
-    pilot = is_sec_pilot_turn(question)
+    if connected and stage_canvas_template is not None:
+        stage_template = stage_canvas_template
+
+        @tool
+        async def add_canvas_template(template_id: CanvasTemplateId) -> dict:
+            """Stage an existing, fixed Research Canvas starter or workbook template by ID."""
+            async with edit_lock:
+                if guard.sec_rechecks:
+                    return {"status": "rejected", "code": "filing_reread_required", "retryable": True}
+                return await stage_template(template_id)
+
+        tools.append(add_canvas_template)
+    pilot = is_sec_pilot_turn(question) if sec_pilot is None else sec_pilot
     generation = os.getenv("SEC_LEXICAL_PILOT_GENERATION", "")
     mode = os.getenv("SEC_LEXICAL_PILOT_MODE", "B")
     pilot_available = bool(generation) and mode in {"A", "B", "C"}

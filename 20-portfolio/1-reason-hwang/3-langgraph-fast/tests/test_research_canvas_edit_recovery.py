@@ -196,6 +196,71 @@ async def test_exhausted_edit_budget_stops_before_model_or_staging(monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("panel_type", ["prose", "valuation"])
+async def test_prose_generation_receives_only_observations_selected_for_the_edit(monkeypatch, panel_type):
+    source = "https://www.sec.gov/Archives/edgar/data/example.htm"
+    observed = {
+        "tool": "read_company_filings",
+        "args": {"ticker": "AAPL", "revenue_quarters": 4},
+        "payload": {
+            "status": "ready", "unit": "USD", "asOf": "2026-03-28",
+            "requestedCount": 4, "missingCount": 3, "sourceUrl": source,
+            "rows": [{"periodEnd": "2026-03-28", "value": 111184000000}],
+        },
+    }
+
+    selected = {"filing": observed}
+    if panel_type == "valuation":
+        observed["tool"] = "read_sec_quarters"
+        observed["payload"].update(ticker="AAPL", metric="dilutedEps", through="2026-03-28")
+        selected["price"] = {
+            "tool": "read_market_closes",
+            "args": {"ticker": "AAPL", "auto_adjust": False},
+            "payload": {"ticker": "AAPL", "asOf": "2026-03-28", "autoAdjust": False, "rows": [{"close": 350}]},
+        }
+
+    class Model:
+        def with_structured_output(self, *_args, **_kwargs):
+            async def plan(_messages):
+                return {"panels": [{"type": panel_type, "title": "분기 자료의 범위", "ticker": "AAPL"}]}
+
+            return SimpleNamespace(ainvoke=plan)
+
+        async def ainvoke(self, messages):
+            content = json.loads(messages[-1].text)
+            assert set(content["observations"]) == selected.keys()
+            evidence = content["observations"]["filing"]
+            assert evidence["sourceUrl"] == source
+            assert evidence["lastRows"] == observed["payload"]["rows"]
+            assert evidence["requestedCount"] == 4 and evidence["missingCount"] == 3
+            return SimpleNamespace(text="요청한 네 분기 중 한 분기를 확인했습니다.")
+
+    async def read(query):
+        pytest.fail(f"An edit with matching observations must not issue another data lookup: {query}")
+
+    async def validate(_program):
+        return []
+
+    async def stage(source, edits, _selected_ids):
+        assert edits[0]["kind"] == "create"
+        return source
+
+    async def orchestrate(*_args, stage_canvas_edit, **_kwargs):
+        result = await stage_canvas_edit(
+            [{"kind": "create", "instruction": "조회 범위를 설명해 주세요.", "observationIds": list(selected)}],
+            {**selected, "irrelevant": observed},
+        )
+        assert result["status"] == "staged"
+        return ResearchResult("범위를 정리했습니다.", {})
+
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    graph, config, payload, _ = await _connected_graph(
+        monkeypatch, orchestrate, _document(), model=Model(), validator=validate, reader=read,
+    )
+    await graph.ainvoke(payload, config)
+
+
+@pytest.mark.asyncio
 async def test_full_validation_repairs_once_then_previews_and_commits_only_fixed_candidate(monkeypatch):
     document = _document()
     invalid = "BAD_CANDIDATE"

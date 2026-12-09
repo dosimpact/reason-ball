@@ -12,10 +12,16 @@ from graph.primary_graphs.research_canvas_agent import workflow
 from graph.primary_graphs.research_canvas_agent.node.deep_research import (
     research_brief,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import FredQuery, PanelPlan
+from graph.primary_graphs.research_canvas_agent.schemas import (
+    FredQuery,
+    PanelPlan,
+    SecQuery,
+)
 from server.server import app
 
 TITLE = "미국 10년물 금리 표"
+QUARTERLY_TITLE = "AAPL 분기 매출 (USD)"
+QUARTERLY_SOURCE = "https://www.sec.gov/edgar/browse/?CIK=320193"
 
 
 def tool_response(name, arguments, call_id):
@@ -32,6 +38,18 @@ class FixtureModel(FakeMessagesListChatModel):
                 details = json.loads(messages[-1].content)
                 declaration, = details["targetDeclarations"]
                 return schema(program=f'{declaration} = Card([Title("수정된 참고 카드"),Text("새 설명")])')
+            details = json.loads(messages[-1].content)
+            if "AAPL 분기 매출" in details.get("question", ""):
+                return schema(panels=[
+                    PanelPlan(
+                        type="observation", title=QUARTERLY_TITLE, observation_id="observation_1",
+                        plot="table", category="periodEnd", value_fields=["fiscalQuarter", "value", "unit"],
+                    ),
+                    PanelPlan(
+                        type="observation", title="AAPL 매출 추이", observation_id="observation_1",
+                        plot="bar", category="periodEnd", value_fields=["value"],
+                    ),
+                ])
             return schema(panels=[PanelPlan(
                 type="observation", title=TITLE, observation_id="observation_1",
                 plot="table", category="date", value_fields=["value"]
@@ -42,6 +60,9 @@ class FixtureModel(FakeMessagesListChatModel):
         data = next(json.loads(msg.content) for msg in messages
                     if isinstance(msg, HumanMessage) and isinstance(msg.content, str) and '"question"' in msg.content)
         task = data["question"]
+        if "AAPL 분기 매출" in task:
+            result = self._quarterly_response(messages)
+            return ChatResult(generations=[ChatGeneration(message=result)])
         if task.startswith("스킬 연결 검증"):
             pinned = [
                 message for message in messages
@@ -101,8 +122,51 @@ class FixtureModel(FakeMessagesListChatModel):
             result = AIMessage(content="요청한 작업을 처리했습니다.")
         return ChatResult(generations=[ChatGeneration(message=result)])
 
+    def _quarterly_response(self, messages):
+        pinned = [
+            message.additional_kwargs["skill"]["name"] for message in messages
+            if message.additional_kwargs.get("lc_source") == "pinned_skill"
+        ]
+        if "quarterly-financials" not in pinned:
+            return AIMessage(content="분기 실적 스킬을 확인하지 못했습니다.")
+        tools = {item.name: item for item in messages if isinstance(item, ToolMessage)}
+        if "read_company_filings" not in tools:
+            return tool_response(
+                "read_company_filings", {"ticker": "AAPL", "revenue_quarters": 8}, "qa-filings",
+            )
+        if "edit_canvas" not in tools:
+            read_result = json.loads(tools["read_company_filings"].content)
+            operation = {
+                "kind": "create", "instruction": "AAPL 분기 매출을 표와 차트로 표시",
+                "observationIds": [read_result["observationId"]],
+            }
+            return tool_response("edit_canvas", {"operations": [operation]}, "qa-quarterly-edit")
+        return AIMessage(content="SEC 공시의 AAPL 분기 매출입니다. 적용 스킬: " + ", ".join(sorted(pinned)))
+
 
 async def lookup(query):
+    if isinstance(query, SecQuery):
+        assert query.ticker == "AAPL"
+        return {
+            "source": "SEC EDGAR", "sourceUrl": QUARTERLY_SOURCE,
+            "currency": "USD",
+            "annualFinancials": [{
+                "periodEnd": "2024-09-28", "revenue": 391035000000, "filingUrl": QUARTERLY_SOURCE,
+            }],
+            "rows": [
+                {"metric": "revenue", "periodStart": start, "periodEnd": end, "filed": filed,
+                 "fiscalQuarter": quarter, "fiscalYear": 2025, "form": "10-Q", "value": value,
+                 "unit": "USD", "filingUrl": QUARTERLY_SOURCE}
+                for start, end, filed, quarter, value in [
+                    ("2024-09-29", "2024-12-28", "2025-01-31", "Q1", 124300000000),
+                    ("2024-12-29", "2025-03-29", "2025-05-02", "Q2", 95359000000),
+                ]
+            ] + [{
+                "metric": "netIncome", "periodStart": "2024-12-29", "periodEnd": "2025-03-29",
+                "filed": "2025-05-02", "fiscalQuarter": "Q2", "fiscalYear": 2025,
+                "form": "10-Q", "value": 24780000000, "unit": "USD", "filingUrl": QUARTERLY_SOURCE,
+            }],
+        }
     await asyncio.sleep(1.2)
     assert isinstance(query, FredQuery) and query.series == "DGS10"
     return {

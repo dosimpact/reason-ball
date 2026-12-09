@@ -345,7 +345,7 @@ async def test_research_loop_is_visible_and_commit_resumes_from_staged_turn(monk
     expanded = graph.get_graph(xray=True)
     assert {"SkillsMiddleware.before_agent", "SkillsMiddleware.before_model", "model",
             "TodoListMiddleware.after_model", "tools", "commit_turn"} <= expanded.nodes.keys()
-    assert "execute_turn" not in expanded.nodes
+    assert {"execute_turn", "run_specialized_turn"}.isdisjoint(expanded.nodes)
     assert not list(graph.get_subgraphs())
     assert any(edge.source == "tools" and edge.target == "model" for edge in expanded.edges)
 
@@ -370,6 +370,43 @@ async def test_research_loop_is_visible_and_commit_resumes_from_staged_turn(monk
     committed = await graph.aget_state(config)
     assert committed.values["pendingCanvasTurn"] is None
     assert committed.values["canvasRevision"] == 2
+    assert commits == ["turn"]
+
+
+@pytest.mark.asyncio
+async def test_checkpoint_at_legacy_commit_rebuilds_missing_staging_once(monkeypatch):
+    commits = []
+
+    async def commit(source, patches, selected_ids, turn):
+        commits.append(turn["id"])
+        return {**source, "conversation": [turn]}
+
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
+    saver = InMemorySaver()
+    legacy = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)
+    legacy.add_node(RESEARCH_CANVAS_PREPARE_NODE, lambda _: {})
+    legacy.add_node(RESEARCH_CANVAS_COMMIT_NODE, lambda _: {})
+    legacy.add_edge(START, RESEARCH_CANVAS_PREPARE_NODE)
+    legacy.add_edge(RESEARCH_CANVAS_PREPARE_NODE, RESEARCH_CANVAS_COMMIT_NODE)
+    legacy.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)
+    old_graph = legacy.compile(checkpointer=saver)
+    config = {"configurable": {"thread_id": "legacy-checkpoint-at-commit"}}
+    await old_graph.aupdate_state(
+        config, {"canvasRevision": 1, "canvasDocument": {"blocks": [], "conversation": []}},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    await old_graph.ainvoke(
+        {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "turn"},
+        config, interrupt_before=[RESEARCH_CANVAS_COMMIT_NODE],
+    )
+    paused = await old_graph.aget_state(config)
+    assert paused.next == (RESEARCH_CANVAS_COMMIT_NODE,)
+    assert "pendingCanvasTurn" not in paused.values
+
+    graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=saver)
+    await graph.ainvoke(None, config)
+    saved = await graph.aget_state(config)
+    assert saved.values["canvasRevision"] == 2
     assert commits == ["turn"]
 
 

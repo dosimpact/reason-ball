@@ -23,28 +23,17 @@ from ..diagnostics import log_failure
 from ..schemas import CanvasBlockLimitError, Request
 from ..state import PendingCanvasTurn, ResearchCanvasState
 from ..tools.editing.layout_operations import LayoutRequest, requested_canvas_operation
-from ..tools.research.sec_research import is_sec_pilot_turn
-from ..tools.research.verified_observations import verified_observation_request
 from .deep_research import PreparedResearch, ResearchResult, research_brief
 from .openui.edit_validation import edit_deadline
-from .openui.panels.sec_fiscal_views import (
-    requested_quarterly_net_income,
-    requested_quarterly_revenue,
-    requested_ttm_per,
-)
-from .openui.starter_examples import STARTER_EXAMPLES
-from .planning import (
-    _company_introduction_ticker,
-    _market_chart_plan,
-    _simple_commodity_request,
-)
 from .research_loop import apply_skills, call_model, run_tools, validate_todos
-from .turn_execution import _STANDARD_WORKBOOKS, _draft_request, _turn_result
+from .skill_selection import active_skill_ids
+from .turn_execution import _draft_request, _turn_result
 
 SKILL_METADATA_NODE = "SkillsMiddleware.before_agent"
 SKILL_PIN_NODE = "SkillsMiddleware.before_model"
 TODO_VALIDATION_NODE = "TodoListMiddleware.after_model"
-SPECIALIZED_TURN_NODE = "run_specialized_turn"
+TURN_STAGE_NODES = ("finalize_research", "respond_without_draft", "answer_canvas", "apply_canvas_layout")
+
 
 
 class CanvasTurnRuntime:
@@ -53,6 +42,7 @@ class CanvasTurnRuntime:
     __slots__ = (
         "activities",
         "activity_positions",
+        "connected_result",
         "document",
         "finish_canvas",
         "request",
@@ -71,6 +61,7 @@ class CanvasTurnRuntime:
         self.activity_positions: dict[tuple[str, str | None], int] = {}
         self.skill_messages: list[HumanMessage] = []
         self.research: PreparedResearch | None = None
+        self.connected_result: tuple[dict, dict] | None = None
         self.finish_canvas: Callable[[ResearchResult], Awaitable[tuple[dict, dict]]] | None = None
 
     def write(self, event: dict) -> None:
@@ -121,30 +112,7 @@ def _turn_runtime(state: ResearchCanvasState) -> CanvasTurnRuntime:
     return turn
 
 
-def _connected_request(turn: CanvasTurnRuntime, canvas_agent) -> bool:
-    request = turn.request
-    if canvas_agent is None or turn.document is None:
-        return False
-    if is_sec_pilot_turn(request.question):
-        return True
-    if request.contextMode == "answer" or request.quote:
-        return False
-    if turn.skill_messages or request.program:
-        return True
-    question = request.question
-    return not (
-        (not request.history and (question.strip() in STARTER_EXAMPLES or question.strip() in _STANDARD_WORKBOOKS))
-        or _company_introduction_ticker(question)
-        or requested_quarterly_revenue(question, request.ticker)
-        or requested_quarterly_net_income(question, request.ticker)
-        or requested_ttm_per(question)
-        or _market_chart_plan(question, request.ticker)
-        or _simple_commodity_request(question)
-        or verified_observation_request(question)
-    )
-
-
-def load_canvas_skills(state: ResearchCanvasState):
+def _load_canvas_skills(state: ResearchCanvasState, *, automatic: bool):
     document = state.get("canvasDocument")
     try:
         request = Request.model_validate(state) if document is None else _draft_request(state, document)
@@ -152,19 +120,10 @@ def load_canvas_skills(state: ResearchCanvasState):
         raise ValueError("리서치 캔버스 질문과 선택한 블록 정보를 확인해 주세요.") from None
     if document is not None and len(request.selectedIds or []) > 8:
         raise ValueError("한 번에 최대 8개 블록을 선택할 수 있습니다.")
+    ids = active_skill_ids(request) if automatic and document is not None else request.skillIds
     return {"canvasTurnRuntime": CanvasTurnRuntime(
-        request, document, get_stream_writer(), prepare_pinned_skills(request.skillIds),
+        request, document, get_stream_writer(), prepare_pinned_skills(ids),
     )}
-
-
-async def pin_canvas_skills(state: ResearchCanvasState):
-    turn = state.get("canvasTurnRuntime") or load_canvas_skills(state)["canvasTurnRuntime"]
-    turn.skill_messages = await pin_prepared_skills(turn.skill_state)
-    return {"canvasTurnRuntime": turn}
-
-
-async def _resume_before_research(state: ResearchCanvasState) -> CanvasTurnRuntime:
-    return state.get("canvasTurnRuntime") or (await pin_canvas_skills(state))["canvasTurnRuntime"]
 
 
 def _execution_error(turn_id, error):
@@ -178,57 +137,86 @@ def _execution_error(turn_id, error):
 
 
 def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
+    def load_skills(state: ResearchCanvasState):
+        return _load_canvas_skills(state, automatic=canvas_agent is research_brief)
+
+    async def pin_skills(state: ResearchCanvasState):
+        turn = state.get("canvasTurnRuntime") or load_skills(state)["canvasTurnRuntime"]
+        turn.skill_messages = await pin_prepared_skills(turn.skill_state)
+        return {"canvasTurnRuntime": turn}
+
+    async def current_turn(state: ResearchCanvasState) -> CanvasTurnRuntime:
+        return state.get("canvasTurnRuntime") or (await pin_skills(state))["canvasTurnRuntime"]
+
+    def pilot_selected(turn: CanvasTurnRuntime) -> bool:
+        return "sec-filing-pilot" in (turn.skill_state.get("pinned_skills") or [])
+
+    def layout_request(turn: CanvasTurnRuntime):
+        request = turn.request
+        if turn.document is None or turn.skill_messages or request.contextMode == "answer" or request.quote:
+            return None
+        if canvas_agent is not None and request.program:
+            return None
+        return requested_canvas_operation(request.question, request.selectedIds or [], turn.document["blocks"])
+
     def select_route(state: ResearchCanvasState):
         turn = _turn_runtime(state)
-        if canvas_agent is research_brief and _connected_request(turn, canvas_agent) and not is_sec_pilot_turn(turn.request.question):
+        if turn.document is None:
+            return "respond_without_draft"
+        if canvas_agent is research_brief and pilot_selected(turn):
             return "prepare_research"
-        return SPECIALIZED_TURN_NODE
+        request = turn.request
+        if request.contextMode == "answer" or (request.quote and request.contextMode != "auto"):
+            return "answer_canvas"
+        if layout_request(turn):
+            return "apply_canvas_layout"
+        if canvas_agent is None:
+            # Dependency-injected planners use the standalone renderer with the saved context.
+            return "answer_canvas"
+        return "prepare_research"
 
     async def start_research(state: ResearchCanvasState):
-        turn = await _resume_before_research(state)
+        turn = await current_turn(state)
         try:
             with capture_reasoning_summaries(turn.publish_reasoning_summary):
+                if canvas_agent is not research_brief:
+                    turn.connected_result = await run_connected_canvas(
+                        state, turn.request, turn.draft_for_editing(), turn.write,
+                        skill_messages=turn.skill_messages,
+                    )
+                    return Command(update={"canvasTurnRuntime": turn}, goto="finalize_research")
                 prepared, complete = await run_connected_canvas(
                     state, turn.request, turn.draft_for_editing(), turn.write,
-                    skill_messages=turn.skill_messages, defer=True,
+                    skill_messages=turn.skill_messages, defer=True, sec_pilot=pilot_selected(turn),
                 )
-            assert isinstance(prepared, PreparedResearch) and prepared.pilot is None
+                match prepared:
+                    case ResearchResult(brief=message):
+                        raise RuntimeError(message)
             turn.research = prepared
             turn.finish_canvas = complete
             prepared.state.update(apply_skills(prepared.state, Runtime(context=prepared.dependencies)))
-            return {"canvasTurnRuntime": turn}
+            goto = "tools" if prepared.pilot is not None else "model"
+            return Command(update={"canvasTurnRuntime": turn}, goto=goto)
         except Exception as error:  # noqa: BLE001 - public execution boundary
             _execution_error(state.get("turnId"), error)
 
-    async def run_specialized_turn(state: ResearchCanvasState):
-        turn = await _resume_before_research(state)
-        request = turn.request
+    async def render_response(state: ResearchCanvasState):
+        turn = await current_turn(state)
         try:
-            staged = turn.draft_for_editing()
-            connected = _connected_request(turn, canvas_agent)
-            layout = (
-                requested_canvas_operation(request.question, request.selectedIds or [], turn.document["blocks"])
-                if not turn.skill_messages and not connected and turn.document is not None
-                and request.contextMode != "answer" and not request.quote else None
-            )
             with capture_reasoning_summaries(turn.publish_reasoning_summary):
-                if connected:
-                    update, staged = await run_connected_canvas(
-                        state, request, staged, turn.write, skill_messages=turn.skill_messages,
-                    )
-                else:
-                    update = _turn_result([], layout.answer) if layout else await execute(
-                        request, turn.write, skill_messages=turn.skill_messages,
-                    )
-            return turn.stage(update, staged, connected=connected, layout=layout)
+                update = await execute(turn.request, turn.write, skill_messages=turn.skill_messages)
+            return turn.stage(update, turn.draft_for_editing(), connected=False)
         except Exception as error:  # noqa: BLE001 - public execution boundary
             _execution_error(state.get("turnId"), error)
 
-    async def resume_legacy_turn(state: ResearchCanvasState):
-        # Checkpoints from before the graph was flattened may already be at commit_turn.
-        return await run_specialized_turn(state)
+    async def apply_layout(state: ResearchCanvasState):
+        turn = await current_turn(state)
+        layout = layout_request(turn)
+        assert layout is not None
+        update = _turn_result([], layout.answer)
+        return turn.stage(update, turn.draft_for_editing(), connected=False, layout=layout)
 
-    return start_research, run_specialized_turn, select_route, resume_legacy_turn
+    return load_skills, pin_skills, start_research, render_response, apply_layout, select_route
 
 
 async def _research_step(state: ResearchCanvasState, action, *, asynchronous: bool = True):
@@ -268,15 +256,27 @@ async def canvas_validate_todos(state: ResearchCanvasState):
 
 
 async def canvas_tools(state: ResearchCanvasState):
+    turn = _turn_runtime(state)
+    assert turn.research is not None
+    pilot = turn.research.pilot
+    if pilot is not None:
+        async def search_and_write_answer(_state, _runtime):
+            return {"answer": await pilot()}
+
+        turn = await _research_step(state, search_and_write_answer)
+        return Command(update={"canvasTurnRuntime": turn}, goto="finalize_research")
     turn = await _research_step(state, run_tools)
-    return {"canvasTurnRuntime": turn}
+    return Command(update={"canvasTurnRuntime": turn}, goto="model")
 
 
 async def finalize_research(state: ResearchCanvasState):
     turn = _turn_runtime(state)
-    assert turn.research is not None and turn.finish_canvas is not None
     try:
-        update, staged = await turn.finish_canvas(turn.research.finish(turn.research.state["answer"]))
+        if turn.connected_result is not None:
+            update, staged = turn.connected_result
+        else:
+            assert turn.research is not None and turn.finish_canvas is not None
+            update, staged = await turn.finish_canvas(turn.research.finish(turn.research.state["answer"]))
         return turn.stage(update, staged, connected=True)
     except Exception as error:  # noqa: BLE001 - public execution boundary
         _execution_error(state.get("turnId"), error)

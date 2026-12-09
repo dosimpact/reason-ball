@@ -66,12 +66,12 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
     payload = {**payload, "input": input_with_defaults}
     from graph.primary_graphs.research_canvas_agent.node.turn_nodes import (
         SKILL_METADATA_NODE,
-        SPECIALIZED_TURN_NODE,
+        TURN_STAGE_NODES,
     )
 
     for flag, boundary, execute_boundaries in (
         ("interrupt_before", RESEARCH_CANVAS_PREPARE_NODE, [SKILL_METADATA_NODE]),
-        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE, ["finalize_research", SPECIALIZED_TURN_NODE]),
+        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE, list(TURN_STAGE_NODES)),
     ):
         nodes = payload.get(flag)
         # Older names continue to select the same turn or staging boundary.
