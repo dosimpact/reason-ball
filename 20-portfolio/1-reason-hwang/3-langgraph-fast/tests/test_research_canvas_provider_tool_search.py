@@ -6,8 +6,9 @@ from openai import BadRequestError
 
 from graph.primary_graphs.research_canvas_agent.node import deep_research
 from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    _invoke_loop,
+    _research_inputs,
     _ResearchTools,
-    _run_research,
 )
 from graph.provider.ui_model import ModelSettings
 
@@ -76,7 +77,7 @@ def has_search(request):
 
 
 async def run(model, guard):
-    return await _run_research(model, TOOLS, guard, "Research the question.", {"question": "Find evidence."})
+    return await _invoke_loop(*_research_inputs(model, TOOLS, guard, "Research the question.", {"question": "Find evidence."}, ()))
 
 
 @pytest.mark.asyncio
@@ -123,7 +124,7 @@ async def test_pending_sec_reread_is_immediate_alongside_collection(monkeypatch)
         return {"status": "ready"}
 
     model, requests = capture_model(monkeypatch, [reread, AIMessage(content="Verified")])
-    await _run_research(model, [replay, *TOOLS[1:]], guard, "Read again.", {})
+    await _invoke_loop(*_research_inputs(model, [replay, *TOOLS[1:]], guard, "Read again.", {}, ()))
     before, after = [functions(request) for request in requests]
     assert not before["read_company_filings"].get("defer_loading")
     assert not before["collect_missing_sec_filings"].get("defer_loading")

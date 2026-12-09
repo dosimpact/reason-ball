@@ -15,16 +15,21 @@ def draft_response(values: dict) -> dict | None:
     return {**document, "conversation": project_conversation(values)}
 
 
+_PRIVATE_CANVAS_CHANNELS = {"pendingCanvasTurn", "canvasTurnRuntime"}
+
+
 def public_graph_values(values):
-    if isinstance(values, dict) and "pendingCanvasTurn" in values:
-        return {key: value for key, value in values.items() if key != "pendingCanvasTurn"}
+    if isinstance(values, dict) and _PRIVATE_CANVAS_CHANNELS & values.keys():
+        return {key: value for key, value in values.items() if key not in _PRIVATE_CANVAS_CHANNELS}
     return values
 
 
-def public_graph_updates(updates):
-    if isinstance(updates, dict):
-        return {node: public_graph_values(values) for node, values in updates.items()}
-    return updates
+def public_graph_diagnostics(value):
+    if isinstance(value, dict):
+        return {key: public_graph_diagnostics(item) for key, item in public_graph_values(value).items()}
+    if isinstance(value, (list, tuple)):
+        return [public_graph_diagnostics(item) for item in value]
+    return value
 
 
 def canvas_run_response(values):

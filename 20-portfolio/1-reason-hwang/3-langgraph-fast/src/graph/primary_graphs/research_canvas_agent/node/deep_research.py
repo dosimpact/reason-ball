@@ -14,7 +14,13 @@ from datetime import date
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from langchain.agents.middleware import TodoListMiddleware
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.tools import tool
 from langgraph.constants import CONFIG_KEY_CHECKPOINTER
 from langgraph.errors import GraphRecursionError
@@ -41,7 +47,12 @@ from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from .openui.edit_validation import edit_deadline
 from .provider_tool_search import ResearchToolSearch
-from .research_loop import ResearchLoopContext, ResearchModelTurnLimit, research_loop
+from .research_loop import (
+    ResearchLoopContext,
+    ResearchLoopState,
+    ResearchModelTurnLimit,
+    research_loop,
+)
 
 if TYPE_CHECKING:
     from ..schemas import ResearchCanvasQuery
@@ -459,29 +470,39 @@ class _ResearchTools:
         return result.model_copy(update={"content": json.dumps(content, ensure_ascii=False)})
 
 
-async def _run_research(model, tools, guard, prompt: str, context: dict, skill_messages=(), *, loop=research_loop):
+def _research_inputs(model, tools, guard, prompt, context, skill_messages):
     planning = TodoListMiddleware(system_prompt=_TODO_PROMPT)
     tools = [*tools, *planning.tools]
     dependencies = ResearchLoopContext(
-        model=ResearchToolSearch(model),
-        tools=tools,
-        guard=guard,
-        planning=planning,
+        model=ResearchToolSearch(model), tools=tools, guard=guard, planning=planning,
         tool_node=ToolNode(tools, awrap_tool_call=guard.awrap_tool_call),
-        skill_messages=skill_messages,
-        max_model_turns=_MAX_MODEL_TURNS,
+        skill_messages=skill_messages, max_model_turns=_MAX_MODEL_TURNS,
     )
-    output = await loop.ainvoke(
-        {"messages": [
-            SystemMessage(content=f"{prompt}\n\n{planning.system_prompt}"),
-            HumanMessage(content=json.dumps(context, ensure_ascii=False)),
-        ]},
-        # Tool handles and the evidence guard belong to this invocation. Only the outer
-        # turn graph saves state; a failed research loop restarts as a unit.
-        config={"recursion_limit": 3 * _MAX_MODEL_TURNS + 3, "configurable": {CONFIG_KEY_CHECKPOINTER: None}},
+    state: ResearchLoopState = {"messages": [
+        SystemMessage(content=f"{prompt}\n\n{planning.system_prompt}"),
+        HumanMessage(content=json.dumps(context, ensure_ascii=False)),
+    ]}
+    return dependencies, state
+
+
+async def _invoke_loop(dependencies, state):
+    output = await research_loop.ainvoke(
+        state,
+        config={"recursion_limit": 3 * dependencies.max_model_turns + 3,
+                "configurable": {CONFIG_KEY_CHECKPOINTER: None}},
         context=dependencies,
     )
     return output["answer"]
+
+
+@dataclass(frozen=True)
+class PreparedResearch:
+    dependencies: ResearchLoopContext
+    state: ResearchLoopState
+    deadline: float
+    finish: Callable[[BaseMessage], ResearchResult]
+    fail: Callable[[Exception], ResearchResult]
+    pilot: Callable[[], Awaitable[BaseMessage]] | None = None
 
 
 async def _run_pilot_research(model, tool, guard, context, skill_messages=()):
@@ -534,7 +555,7 @@ async def _run_pilot_research(model, tool, guard, context, skill_messages=()):
     ))
 
 
-async def research_brief(
+def prepare_research(
     model,
     question: str,
     ticker: str | None,
@@ -547,8 +568,7 @@ async def research_brief(
     prompt_selection: PromptSelection | None = None,
     skill_messages: tuple[HumanMessage, ...] | list[HumanMessage] = (),
     invalidate_sec: Callable[[str], None] | None = None,
-    loop=research_loop,
-) -> ResearchResult:
+) -> PreparedResearch | ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
     from ..schemas import FredQuery, PriceQuery, SecQuery
     from ..tools.research.conditional_returns import compare_conditional_monthly_returns
@@ -849,33 +869,29 @@ async def research_brief(
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
     if connected:
         context["canvas"] = canvas
-    deadline = asyncio.timeout(_RESEARCH_TIMEOUT_SECONDS)
-    budget_token = edit_deadline.set(time.monotonic() + _RESEARCH_TIMEOUT_SECONDS)
-    try:
-        async with deadline:
-            base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
-            prompt = compose_prompt(base, phase="research", selection=selection)
-            if pilot_available and filing_research and not pilot:
-                prompt += (
-                    "\nFor cross-issuer discovery when the user does not know the ticker, "
-                    "use search_sec_lexical_pilot. Cite its evidenceUrl with the supported filing excerpt."
-                )
-            if graph_only and not pilot:
-                prompt += (
-                    "\nFor this graph request, use list_sec_filings and the available SEC graph/original-text tools. "
-                    "Only an empty first-page filing list with localMissing=true can justify a collection. "
-                    "After collection repeat that list with the same issuer, form and filters. Empty graph evidence "
-                    "or unpublished modeling alone never justifies collecting a filing."
-                )
-            final = (await _run_pilot_research(model, pilot_tool, guard, context, skill_messages) if pilot
-                     else await _run_research(model, tools, guard, prompt, context, skill_messages, loop=loop))
-    except (TimeoutError, GraphRecursionError) as error:
+    deadline = time.monotonic() + _RESEARCH_TIMEOUT_SECONDS
+    base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
+    prompt = compose_prompt(base, phase="research", selection=selection)
+    if pilot_available and filing_research and not pilot:
+        prompt += (
+            "\nFor cross-issuer discovery when the user does not know the ticker, "
+            "use search_sec_lexical_pilot. Cite its evidenceUrl with the supported filing excerpt."
+        )
+    if graph_only and not pilot:
+        prompt += (
+            "\nFor this graph request, use list_sec_filings and the available SEC graph/original-text tools. "
+            "Only an empty first-page filing list with localMissing=true can justify a collection. "
+            "After collection repeat that list with the same issuer, form and filters. Empty graph evidence "
+            "or unpublished modeling alone never justifies collecting a filing."
+        )
+
+    def fail(error: Exception) -> ResearchResult:
         if isinstance(error, ResearchModelTurnLimit):
             reason = "model_turn_limit"
         elif isinstance(error, GraphRecursionError):
             reason = "graph_recursion_limit"
         else:
-            reason = "wall_clock_timeout" if deadline.expired() else "upstream_timeout"
+            reason = "wall_clock_timeout" if time.monotonic() >= deadline else "upstream_timeout"
         log_failure(
             "research_limit_reached", reason=reason, error_type=type(error).__name__,
             timeout_seconds=_RESEARCH_TIMEOUT_SECONDS, reads=guard.reads, edit_attempts=guard.edit_attempts,
@@ -887,34 +903,56 @@ async def research_brief(
         return ResearchResult(
             "\n\n".join([*notes[:3], message])[:2400], guard.observations, completed=False
         )
+
+    def finish(final: BaseMessage) -> ResearchResult:
+        completed = isinstance(final, AIMessage) and not final.tool_calls and bool(final.text.strip())
+        if collection_outcomes and not guard.has_evidence and completed:
+            reasons = {
+                "issuer_not_found": "SEC에 등록된 발행사 티커를 확인하지 못했습니다.",
+                "invalid_ticker": "SEC 공시를 수집할 수 있는 티커 형식이 아닙니다.",
+                "period_out_of_scope": "요청 기간이 수집 가능한 최근 2년 범위를 벗어납니다.",
+                "collection_timeout": "제한 시간 안에 SEC 공시 수집 완료를 확인하지 못했습니다.",
+                "collection_unavailable": "SEC 공시 수집 완료를 확인하지 못했습니다.",
+            }
+            brief = "\n".join(
+                f"{issuer} — {reasons.get(result.get('reason'), '수집 후 다시 조회했으나 원문 또는 보고 수치를 확인하지 못했습니다.')}"
+                for issuer, result in collection_outcomes.items()
+            )
+            return ResearchResult(brief, guard.observations)
+        if (connected or guard.has_evidence) and completed:
+            brief = final.text.strip()[:2400]
+            if not connected:
+                status("확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.")
+            return ResearchResult(brief, guard.observations)
+        if connected:
+            return ResearchResult("", guard.observations, completed=False)
+        if guard.has_evidence:
+            return ResearchResult("", guard.observations, completed=completed)
+        if guard.attempted_evidence:
+            return ResearchResult(
+                "조회한 자료에서 날짜와 단위를 확인할 수 있는 관측값을 확보하지 못했습니다.", {},
+                completed=completed,
+            )
+        return ResearchResult("", {}, completed=completed)
+
+    dependencies, state = _research_inputs(model, tools, guard, prompt, context, skill_messages)
+    return PreparedResearch(
+        dependencies, state, deadline, finish, fail,
+        (lambda: _run_pilot_research(model, pilot_tool, guard, context, skill_messages)) if pilot else None,
+    )
+
+
+async def research_brief(model, question, ticker, read, status, **kwargs) -> ResearchResult:
+    prepared = prepare_research(model, question, ticker, read, status, **kwargs)
+    if isinstance(prepared, ResearchResult):
+        return prepared
+    token = edit_deadline.set(prepared.deadline)
+    try:
+        async with asyncio.timeout(max(0, prepared.deadline - time.monotonic())):
+            final = (await prepared.pilot() if prepared.pilot is not None
+                     else await _invoke_loop(prepared.dependencies, prepared.state))
+    except (TimeoutError, GraphRecursionError) as error:
+        return prepared.fail(error)
     finally:
-        edit_deadline.reset(budget_token)
-    completed = isinstance(final, AIMessage) and not final.tool_calls and bool(final.text.strip())
-    if collection_outcomes and not guard.has_evidence and completed:
-        reasons = {
-            "issuer_not_found": "SEC에 등록된 발행사 티커를 확인하지 못했습니다.",
-            "invalid_ticker": "SEC 공시를 수집할 수 있는 티커 형식이 아닙니다.",
-            "period_out_of_scope": "요청 기간이 수집 가능한 최근 2년 범위를 벗어납니다.",
-            "collection_timeout": "제한 시간 안에 SEC 공시 수집 완료를 확인하지 못했습니다.",
-            "collection_unavailable": "SEC 공시 수집 완료를 확인하지 못했습니다.",
-        }
-        brief = "\n".join(
-            f"{issuer} — {reasons.get(result.get('reason'), '수집 후 다시 조회했으나 원문 또는 보고 수치를 확인하지 못했습니다.')}"
-            for issuer, result in collection_outcomes.items()
-        )
-        return ResearchResult(brief, guard.observations)
-    if (connected or guard.has_evidence) and completed:
-        brief = final.text.strip()[:2400]
-        if not connected:
-            status("확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.")
-        return ResearchResult(brief, guard.observations)
-    if connected:
-        return ResearchResult("", guard.observations, completed=False)
-    if guard.has_evidence:
-        return ResearchResult("", guard.observations, completed=completed)
-    if guard.attempted_evidence:
-        return ResearchResult(
-            "조회한 자료에서 날짜와 단위를 확인할 수 있는 관측값을 확보하지 못했습니다.", {},
-            completed=completed,
-        )
-    return ResearchResult("", {}, completed=completed)
+        edit_deadline.reset(token)
+    return prepared.finish(final)

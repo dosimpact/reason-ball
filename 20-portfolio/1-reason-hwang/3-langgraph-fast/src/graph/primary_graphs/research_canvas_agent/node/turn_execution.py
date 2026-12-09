@@ -832,7 +832,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None, skill_messages=(), loop=deep_research.research_loop,
+        reference_context=None, skill_messages=(),
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -889,7 +889,7 @@ def build_turn_execution(
 
         active_researcher = researcher or research_brief
         research_options = (
-            {"invalidate_sec": invalidate_sec, "skill_messages": skill_messages, "loop": loop} if active_researcher is deep_research.research_brief else {}
+            {"invalidate_sec": invalidate_sec, "skill_messages": skill_messages} if active_researcher is deep_research.research_brief else {}
         )
 
         async def read(query: ResearchCanvasQuery, *, verified_fred: bool = False) -> dict:
@@ -2035,7 +2035,7 @@ def build_turn_execution(
                 answer = verified_dates
         return complete(answer, inline_chat_program)
 
-    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer, *, skill_messages=(), loop=deep_research.research_loop):
+    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer, *, skill_messages=(), defer=False):
         active_model = model or ModelSettings.from_env().build()
         staged = document
         inline_program = None
@@ -2114,7 +2114,7 @@ def build_turn_execution(
                                 generated, lambda event: writer(event) if event["type"] == "status" else None,
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup, original_question=request.question,
-                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages, loop=loop,
+                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:
@@ -2194,40 +2194,51 @@ def build_turn_execution(
             "references": references,
             "history": [message.model_dump() for message in (request.history or [])[-6:]],
         }
-        result = await canvas_agent(
+
+        async def finish_connected_canvas(result):
+            nonlocal staged
+            if not result.completed:
+                raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
+            answer = result.brief or "요청을 완료했습니다."
+            if last_rejection and not applied and not inline_program:
+                answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
+            elif preserved_rejection:
+                answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
+            from ..tools.research.sec_research import is_sec_pilot_turn
+
+            if (
+                is_sec_pilot_turn(request.question) and request.contextMode != "answer"
+                and not re.search(r"채팅(?:에|으로)(?:만)?|\bin chat\b", request.question, re.I)
+            ):
+                try:
+                    pilot_patch = _sec_pilot_table_patch(staged, result.observations)
+                    if pilot_patch:
+                        staged = await stage_draft_edits(staged, [{"kind": "create", "patches": [pilot_patch]}], [])
+                        preview.append(pilot_patch)
+                except ValueError as error:
+                    log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
+                    answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
+            answer = _append_sec_pilot_evidence_links(answer, result.observations)
+            for patch in preview:
+                writer(patch)
+            event = {"type": "answer", "message": answer}
+            if inline_program:
+                event["program"] = inline_program
+            writer(event)
+            return _turn_result(preview, answer, inline_program), staged
+
+        args = (
             active_model, request.question, request.ticker, lookup,
             lambda message: writer({"type": "status", "message": message}),
-            canvas=canvas, stage_canvas_edit=edit_canvas, writer=writer,
-            **({"invalidate_sec": invalidate_sec, "skill_messages": skill_messages, "loop": loop} if canvas_agent is deep_research.research_brief else {}),
         )
-        if not result.completed:
-            raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
-        answer = result.brief or "요청을 완료했습니다."
-        if last_rejection and not applied and not inline_program:
-            answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
-        elif preserved_rejection:
-            answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
-        from ..tools.research.sec_research import is_sec_pilot_turn
+        kwargs = {"canvas": canvas, "stage_canvas_edit": edit_canvas, "writer": writer}
+        if canvas_agent is deep_research.research_brief:
+            kwargs.update(invalidate_sec=invalidate_sec, skill_messages=skill_messages)
+        if defer:
+            research = deep_research.prepare_research(*args, **kwargs)
+            return research, finish_connected_canvas
+        result = await canvas_agent(*args, **kwargs)
+        return await finish_connected_canvas(result)
 
-        if (
-            is_sec_pilot_turn(request.question) and request.contextMode != "answer"
-            and not re.search(r"채팅(?:에|으로)(?:만)?|\bin chat\b", request.question, re.I)
-        ):
-            try:
-                pilot_patch = _sec_pilot_table_patch(staged, result.observations)
-                if pilot_patch:
-                    staged = await stage_draft_edits(staged, [{"kind": "create", "patches": [pilot_patch]}], [])
-                    preview.append(pilot_patch)
-            except ValueError as error:
-                log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
-                answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
-        answer = _append_sec_pilot_evidence_links(answer, result.observations)
-        for patch in preview:
-            writer(patch)
-        event = {"type": "answer", "message": answer}
-        if inline_program:
-            event["program"] = inline_program
-        writer(event)
-        return _turn_result(preview, answer, inline_program), staged
 
     return execute, run_connected_canvas

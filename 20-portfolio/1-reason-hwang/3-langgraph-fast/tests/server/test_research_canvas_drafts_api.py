@@ -283,15 +283,22 @@ async def test_saved_run_projects_legacy_response_without_checkpoint_result(monk
         payload = {
             "assistant_id": RESEARCH_CANVAS_GRAPH_ID,
             "input": {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "reconnect"},
-            "stream_mode": ["custom", "values", "updates"] if stream else ["custom"],
+            "stream_mode": ["custom", "values", "updates", "debug", "tasks", "checkpoints"] if stream else ["custom"],
         }
         response = await client.post(f"{run_path}/{'stream' if stream else 'wait'}", json=payload)
         assert response.status_code == 200, response.text
         assert "pendingCanvasTurn" not in response.text
+        assert "canvasTurnRuntime" not in response.text
         if stream:
-            events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
-            assert [event["type"] for event in events if "type" in event] == ["answer", "done"]
-            result = next(event for event in reversed(events) if event.get("canvasRevision") == 2)
+            entries = []
+            for record in response.text.strip().split("\n\n"):
+                lines = record.splitlines()
+                mode = next((line[7:] for line in lines if line.startswith("event: ")), None)
+                data = next((line[6:] for line in lines if line.startswith("data: ")), None)
+                if mode and data:
+                    entries.append((mode, json.loads(data)))
+            assert [event["type"] for mode, event in entries if mode == "custom"] == ["answer", "done"]
+            result = next(event for mode, event in reversed(entries) if mode == "values" and event.get("canvasRevision") == 2)
         else:
             result = response.json()
         assert result["canvasRevision"] == 2
@@ -336,10 +343,11 @@ async def test_research_loop_is_visible_and_commit_resumes_from_staged_turn(monk
     monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=InMemorySaver())
     expanded = graph.get_graph(xray=True)
-    assert {"execute_turn:apply_skills", "execute_turn:model", "execute_turn:validate_todos",
-            "execute_turn:tools", "commit_turn"} <= expanded.nodes.keys()
-    assert any(edge.source == "execute_turn:tools" and edge.target == "execute_turn:model"
-               for edge in expanded.edges)
+    assert {"SkillsMiddleware.before_agent", "SkillsMiddleware.before_model", "model",
+            "TodoListMiddleware.after_model", "tools", "commit_turn"} <= expanded.nodes.keys()
+    assert "execute_turn" not in expanded.nodes
+    assert not list(graph.get_subgraphs())
+    assert any(edge.source == "tools" and edge.target == "model" for edge in expanded.edges)
 
     config = {"configurable": {"thread_id": "pause-before-commit"}}
     document = {"id": "draft", "title": "Saved canvas", "ticker": "", "blocks": [], "conversation": []}
@@ -363,3 +371,61 @@ async def test_research_loop_is_visible_and_commit_resumes_from_staged_turn(monk
     assert committed.values["pendingCanvasTurn"] is None
     assert committed.values["canvasRevision"] == 2
     assert commits == ["turn"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("flag", ["interrupt_before", "interrupt_after"])
+async def test_previous_execute_turn_interrupt_name_preserves_staging_boundary(monkeypatch, flag):
+    async def commit(source, patches, selected_ids, turn):
+        return {**source, "conversation": [turn]}
+
+    monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
+    graph = workflow.build_research_canvas_agent(model=object()).builder.compile(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "previous-execute-interrupt"}}
+    await graph.aupdate_state(
+        config, {"canvasRevision": 1, "canvasDocument": {"blocks": [], "conversation": []}},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    run = prepare_canvas_run(RESEARCH_CANVAS_GRAPH_ID, {
+        flag: ["execute_turn"],
+        "input": {"question": "선택한 블록 삭제해줘", "expectedRevision": 1, "turnId": "turn"},
+    }, None)
+    await graph.ainvoke(run["input"], config, **{flag: run[flag]})
+    snapshot = await graph.aget_state(config)
+    assert snapshot.values["canvasRevision"] == 1
+    if flag == "interrupt_after":
+        assert snapshot.next == (RESEARCH_CANVAS_COMMIT_NODE,)
+        assert snapshot.values["pendingCanvasTurn"]
+    else:
+        assert snapshot.next == ("SkillsMiddleware.before_agent",)
+        assert snapshot.values["pendingCanvasTurn"] is None
+    await graph.ainvoke(None, config)
+    assert (await graph.aget_state(config)).values["canvasRevision"] == 2
+
+
+@pytest.mark.asyncio
+async def test_flat_loop_reaches_research_model_budget_before_graph_recursion_limit():
+    from langchain_core.language_models.fake_chat_models import (
+        FakeMessagesListChatModel,
+    )
+    from langchain_core.messages import AIMessage
+
+    class RepeatedToolModel(FakeMessagesListChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    model = RepeatedToolModel(responses=[
+        AIMessage(content="", tool_calls=[{"name": "list_fred_series", "id": f"fred-{i}", "args": {}}])
+        for i in range(13)
+    ])
+    exported = workflow.build_research_canvas_agent(model=model, canvas_agent=workflow.research_brief)
+    graph = exported.builder.compile(checkpointer=InMemorySaver()).with_config(exported.config)
+    config = {"configurable": {"thread_id": "flat-loop-limit"}}
+    await graph.aupdate_state(
+        config, {"canvasRevision": 1, "canvasDocument": {"blocks": [], "conversation": []}},
+        as_node=RESEARCH_CANVAS_COMMIT_NODE,
+    )
+    with pytest.raises(ValueError, match="마치지 못했습니다"):
+        await graph.ainvoke({"question": "분석 가능한 자료를 조사해 주세요.", "turnId": "turn", "expectedRevision": 1}, config)
+    assert model.i == 12
+    assert (await graph.aget_state(config)).values["canvasRevision"] == 1

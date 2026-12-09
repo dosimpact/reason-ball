@@ -16,13 +16,13 @@ from ..state import ResearchCanvasState
 from .prepare_turn import prepare_turn
 
 
-def build_commit_turn(execute_turn):
+def build_commit_turn(resume_legacy_turn):
     async def commit_turn(state: ResearchCanvasState):
         prepare_turn(state)
         pending = state.get("pendingCanvasTurn")
         if pending is None:
             # A checkpoint created before execute_turn was introduced can resume here.
-            pending = (await execute_turn(state))["pendingCanvasTurn"]
+            pending = (await resume_legacy_turn(state))["pendingCanvasTurn"]
         document = state.get("canvasDocument")
         revision = state.get("canvasRevision")
         turn_id = state.get("turnId")

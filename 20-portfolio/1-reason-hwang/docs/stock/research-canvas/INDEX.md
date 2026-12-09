@@ -6,15 +6,15 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 ## 에이전트 그래프
 
-**RC-GRAPH-001. 턴 실행과 저장.** `research_canvas_agent`는 `START → prepare_turn → execute_turn → commit_turn → END`로 실행한다. `prepare_turn`은 작업본 버전과 대화 ID를 확인한다. `execute_turn`은 요청에 맞는 경로를 실행하고 기존 SSE로 조회·편집·할 일 이벤트를 보낸다. `commit_turn`은 결과를 검증하고 작업본과 대화 턴을 한 리비전에 확정한다. 실행과 저장 사이에 멈췄다면 준비한 결과를 사용해 저장부터 재개한다. 실패하거나 취소된 실행에서는 준비한 결과가 작업본의 새 리비전이 되지 않는다. 이전 `desk_agent` 별칭, 기존 작업본·리비전 및 `build_desk` 인터럽트의 실행 전후 경계를 지원한다. [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py)
+**RC-GRAPH-001. 턴 실행과 저장.** `research_canvas_agent`는 `prepare_turn`에서 작업본 버전과 턴 ID를 확인하고, 스킬 준비 후 일반 조사와 전용 경로 중 하나로 분기한다. 두 경로 모두 검증할 변경과 응답을 준비한다. `commit_turn`은 작업본과 대화 턴을 한 리비전에 확정한다. 저장 직전 인터럽트는 준비한 결과로 재개한다. 이전 `desk_agent` 별칭과 `build_desk`·`execute_turn` 인터럽트 요청 이름을 지원한다. 이전 버전의 `execute_turn` 직전에 이미 멈춰 있던 체크포인트나 새 조사 루프 내부에서 멈춘 실행은 원래 질문부터 다시 실행해야 한다. [그래프 구현](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py)
 
-**RC-GRAPH-002. Studio 조사 루프.** Studio에서 `execute_turn`을 펼치면 일반 조사 경로의 `apply_skills → model → validate_todos → tools → model`을 볼 수 있다. 스킬 노드는 선택한 지침을 모델 입력에 추가한다. 모델이 도구를 요청하면 할 일 검증을 거쳐 도구를 실행한다. 개별 도구 호출은 실행 트레이스와 앱의 실행 활동에서 확인한다. 정형 요청과 SEC 어휘 그래프 파일럿은 각 전용 경로를 탄다. 조사 중 메시지와 도구 실행 객체는 해당 호출에서 유지하고, FastAPI의 작업본 및 일반 상태 응답에는 커밋 준비용 채널을 노출하지 않는다. [조사 서브그래프](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/research_loop.py)
+**RC-GRAPH-002. Studio 조사 루프.** 최상위 그래프에 `SkillsMiddleware.before_agent → SkillsMiddleware.before_model → prepare_research → model`이 표시된다. 스킬 노드는 서버 카탈로그 메타데이터를 가져오고 선택 스킬의 Deep Agents 훅을 적용한다. 모델이 도구를 요청하면 `TodoListMiddleware.after_model → tools → model`을 반복하고, 조사 완료 후 `finalize_research → commit_turn`으로 저장한다. 각각의 이름은 기존 미들웨어 훅과 도구 실행기를 연결한 노드다. 도구별 호출은 실행 트레이스 및 앱의 실행 활동에 표시한다. 정형 요청, 전용 SEC 파일럿과 다른 조사 단계는 `run_specialized_turn` 경로에서 처리한다. 조사 객체는 실행 중에만 유지하고 FastAPI 상태·진단 이벤트에는 내부 실행과 저장 준비 채널을 제외한다. [턴 실행과 미들웨어 노드](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py)
 
 **RC-GRAPH-STRUCTURE-001. 에이전트 패키지 구조.** `workflow.py`는 그래프 노드를 연결하고 기존 실행 진입점을 제공한다. `state.py`와 `schemas.py`는 그래프 입력·체크포인트 상태와 요청·계획 스키마를 정의한다. `node/`는 턴 준비·계획·실행·커밋과 `node/openui/`의 화면 프로그램 구성을 맡는다. `prompts/`는 계획·조사·응답에 쓰는 프롬프트 원문을 담는다. `tools/research/`는 데이터 조회와 계산을, `tools/editing/`은 캔버스 편집 입력과 배치 명령 해석을 맡는다. FastAPI와 그래프는 `draft_document.py`의 작업본 검증을 공유한다.
 
-Studio 재현은 `3-langgraph-fast`에서 `LANGGRAPH_DISABLE_FILE_PERSISTENCE=true uv run langgraph dev --no-browser --port <검증 포트>`로 실행한 뒤 `research_canvas_agent`의 그래프를 확장한다. 공식 Agent Server의 `/assistants/research_canvas_agent/graph?xray=true`와 `desk_agent` 별칭에서 조사 노드와 도구 루프 엣지를 확인했다. FastAPI 서브그래프 스트림에서는 내부 노드와 개별 도구 실행을 확인했고 일반 상태와 업데이트 응답에서 준비용 채널을 제외함을 확인했다.
+Studio는 `3-langgraph-fast`에서 `LANGGRAPH_DISABLE_FILE_PERSISTENCE=true uv run langgraph dev --no-browser --port <검증 포트>`로 실행한다. 터널을 쓰는 경우 `dev:langgraph` 스크립트를 사용한다. 공식 Agent Server의 `research_canvas_agent`와 `desk_agent` 그래프 응답에서 펼치기 없이 최상위 미들웨어와 도구 루프가 표시되며, Studio 런타임에서 실제 턴이 한 리비전으로 저장되는 것을 확인했다.
 
-검증은 리서치 캔버스·FastAPI·PostgreSQL 런타임 계약 Python 333건, Bruno 25요청, Chromium 10건에서 통과했다. 저장 직전 인터럽트는 재개 시 실행을 반복하지 않고 한 리비전만 저장했다. 격리 Playwright MCP에서 결정적 FRED 조회의 도구 완료 활동과 답변을 확인했다. 실모델 비교 문항은 연간 96만 원 환산, 설치비 24만 원의 기준, 계약서·견적서 구분과 미확정 가정 표시를 충족했다. 브라우저와 검증 서버를 종료했다.
+검증은 리서치 캔버스·FastAPI·PostgreSQL 런타임 계약 Python 336건, Bruno 25요청, Chromium 10건에서 통과했다. 저장 직전 재개, 이전 인터럽트 요청 이름, 모델 호출 12회 상한, FastAPI 진단 이벤트의 내부 채널 제외를 확인했다. 격리 Playwright MCP의 FRED 픽스처는 도구 완료 활동과 답변을 표시했다. 실모델 비용 비교는 연간 96만 원 환산, 설치비 24만 원의 손익분기점, 두 자료의 출처 및 미확정 설치비를 표시했다.
 
 ## 캔버스와 분석 대화
 

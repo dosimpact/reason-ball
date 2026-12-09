@@ -51,11 +51,17 @@ def validate_skill_ids(ids: list[str]) -> None:
         raise ValueError("사용 가능한 리서치 스킬을 중복 없이 선택해 주세요.")
 
 
-async def pin_skills(ids: list[str] | None) -> list[HumanMessage]:
+def prepare_pinned_skills(ids: list[str] | None) -> SkillsState:
+    if not ids:
+        return {}
+    validate_skill_ids(ids)
+    return {"skills_metadata": _metadata(), "pinned_skills": ids}
+
+
+async def pin_prepared_skills(state: SkillsState) -> list[HumanMessage]:
+    ids = state.get("pinned_skills") or []
     if not ids:
         return []
-    validate_skill_ids(ids)
-    state: SkillsState = {"skills_metadata": _metadata(), "pinned_skills": ids}
     update = await _middleware.abefore_model(state, Runtime())
     messages = (update or {}).get("messages", [])
     if len(messages) != len(ids):

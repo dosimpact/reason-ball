@@ -39,7 +39,7 @@ class GraphRegistry:
             # Recompile the same StateGraph builder, preserving dev's exported graph.
             self.graphs[graph_id] = exported.builder.compile(
                 checkpointer=self.checkpointer, name=exported.name
-            )
+            ).with_config(exported.config)
 
     def get(self, graph_id):
         if graph_id not in self.graphs:

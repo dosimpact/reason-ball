@@ -25,7 +25,7 @@ from infrastructure.postgres.fenced_saver import (
 from server.research_canvas.responses import (
     canvas_run_response,
     capture_canvas_result,
-    public_graph_updates,
+    public_graph_diagnostics,
     public_graph_values,
     with_canvas_result,
 )
@@ -396,7 +396,8 @@ class PostgresRunManager(RunManager):
                     )
                 )
                 nested = bool(payload.get("stream_subgraphs", False))
-                canvas_compatibility = same_graph(run["graph_id"], RESEARCH_CANVAS_GRAPH_ID) and (
+                is_canvas_run = same_graph(run["graph_id"], RESEARCH_CANVAS_GRAPH_ID)
+                canvas_compatibility = is_canvas_run and (
                     "values" in modes or payload.get("_runtime_wait_for_canvas_result")
                 )
                 with capture_canvas_result(canvas_compatibility) as canvas_results:
@@ -410,8 +411,8 @@ class PostgresRunManager(RunManager):
                         interrupt_after=payload.get("interrupt_after"),
                     ):
                         namespace, kind, data = chunk if nested else ((), *chunk)
-                        if kind == "updates" and not namespace:
-                            data = public_graph_updates(data)
+                        if is_canvas_run and kind in {"updates", "debug", "tasks", "checkpoints"} and not namespace:
+                            data = public_graph_diagnostics(data)
                         if kind != "values" or "values" in modes:
                             if kind == "values" and not namespace:
                                 data = canvas_run_response(with_canvas_result(data, canvas_results))

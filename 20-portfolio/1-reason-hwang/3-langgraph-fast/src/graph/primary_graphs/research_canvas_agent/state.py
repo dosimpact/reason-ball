@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from typing import Annotated, Any
+
+from langgraph.channels import UntrackedValue
 from langgraph.graph import MessagesState
 from typing_extensions import TypedDict
 
@@ -47,3 +50,4 @@ class PendingCanvasTurn(TypedDict):
 
 class ResearchCanvasState(ResearchCanvasOutput, total=False):
     pendingCanvasTurn: PendingCanvasTurn | None
+    canvasTurnRuntime: Annotated[Any, UntrackedValue(object)]

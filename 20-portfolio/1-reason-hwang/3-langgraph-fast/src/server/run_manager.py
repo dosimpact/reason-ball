@@ -13,6 +13,7 @@ from fastapi.encoders import jsonable_encoder
 
 from domains.research_canvas.skill_catalog import skill_ids_adapter, validate_skill_ids
 from graph.identifiers import (
+    LEGACY_RESEARCH_CANVAS_EXECUTE_NODE,
     LEGACY_RESEARCH_CANVAS_TURN_NODE,
     RESEARCH_CANVAS_COMMIT_NODE,
     RESEARCH_CANVAS_GRAPH_ID,
@@ -27,12 +28,12 @@ from server.research_canvas.responses import (
     canvas_run_response,
     capture_canvas_result,
     draft_response,
-    public_graph_updates,
+    public_graph_diagnostics,
     public_graph_values,
     with_canvas_result,
 )
 
-DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata", "result", "pendingCanvasTurn"}
+DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata", "result", "pendingCanvasTurn", "canvasTurnRuntime"}
 
 
 def prepare_canvas_run(graph_id, payload, assistant_config):
@@ -63,19 +64,25 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
     input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
     input_with_defaults.update(run_input or {})
     payload = {**payload, "input": input_with_defaults}
-    for flag, boundary in (
-        ("interrupt_before", RESEARCH_CANVAS_PREPARE_NODE),
-        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE),
+    from graph.primary_graphs.research_canvas_agent.node.turn_nodes import (
+        SKILL_METADATA_NODE,
+        SPECIALIZED_TURN_NODE,
+    )
+
+    for flag, boundary, execute_boundaries in (
+        ("interrupt_before", RESEARCH_CANVAS_PREPARE_NODE, [SKILL_METADATA_NODE]),
+        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE, ["finalize_research", SPECIALIZED_TURN_NODE]),
     ):
         nodes = payload.get(flag)
-        # The Canvas previously had one node, so '*' selected the turn boundary.
+        # Older names continue to select the same turn or staging boundary.
         if nodes in ("*", LEGACY_RESEARCH_CANVAS_TURN_NODE):
             payload[flag] = [boundary]
-        elif isinstance(nodes, list) and LEGACY_RESEARCH_CANVAS_TURN_NODE in nodes:
-            payload[flag] = [
-                boundary if node == LEGACY_RESEARCH_CANVAS_TURN_NODE else node
-                for node in nodes
-            ]
+        elif nodes == LEGACY_RESEARCH_CANVAS_EXECUTE_NODE:
+            payload[flag] = execute_boundaries
+        elif isinstance(nodes, list):
+            aliases = {LEGACY_RESEARCH_CANVAS_TURN_NODE: [boundary],
+                       LEGACY_RESEARCH_CANVAS_EXECUTE_NODE: execute_boundaries}
+            payload[flag] = list(dict.fromkeys(target for node in nodes for target in aliases.get(node, [node])))
     return payload
 
 
@@ -331,7 +338,8 @@ class RunManager:
                     # Always consume values to persist thread's latest searchable projection.
                     requested = list(dict.fromkeys([*requested, "values"]))
                     nested = bool(payload.get("stream_subgraphs", False))
-                    canvas_compatibility = same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID) and (wait or "values" in modes)
+                    is_canvas_run = same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID)
+                    canvas_compatibility = is_canvas_run and (wait or "values" in modes)
                     with capture_canvas_result(canvas_compatibility) as canvas_results:
                         async for chunk in graph.astream(payload.get("input"), config=config,
                                 context=context, stream_mode=requested, subgraphs=nested,
@@ -341,8 +349,8 @@ class RunManager:
                                 data = with_canvas_result(public_graph_values(data), canvas_results)
                                 self.runtime.run_results[run["run_id"]] = jsonable_encoder(data)
                                 data = canvas_run_response(data)
-                            if kind == "updates" and not namespace:
-                                data = public_graph_updates(data)
+                            if is_canvas_run and kind in {"updates", "debug", "tasks", "checkpoints"} and not namespace:
+                                data = public_graph_diagnostics(data)
                             if kind in requested and (kind != "values" or "values" in modes):
                                 name = "messages-tuple" if kind == "messages" else kind
                                 if namespace:
