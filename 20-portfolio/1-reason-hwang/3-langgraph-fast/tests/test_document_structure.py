@@ -290,15 +290,24 @@ def test_pinned_joint_original_date_applies_only_to_union_electric(monkeypatch):
         parse_filing_document(altered, union)
 
 
-def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(monkeypatch):
+@pytest.mark.parametrize(
+    ("accession", "filename", "report_date", "filing_date"),
+    [
+        ("0000950170-25-062853", "eqr-20250501.htm", "2025-05-01", "2025-05-02"),
+        ("0001193125-24-281281", "d865931d8k.htm", "2024-12-12", "2024-12-18"),
+    ],
+)
+def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(
+    monkeypatch, accession, filename, report_date, filing_date,
+):
     meta = FilingMetadata(
-        "0000931182", "ERP OPERATING LTD PARTNERSHIP", "VRMK", "0000950170-25-062853",
-        "2025-05-02", "2025-05-01",
-        "https://www.sec.gov/Archives/edgar/data/931182/000095017025062853/eqr-20250501.htm",
+        "0000931182", "ERP OPERATING LTD PARTNERSHIP", "VRMK", accession,
+        filing_date, report_date,
+        f"https://www.sec.gov/Archives/edgar/data/931182/{accession.replace('-', '')}/{filename}",
         "8-K", file_number="000-24920",
     )
-    lead = document_structure._ERP_ORIGINAL_LEAD_CONTEXT
-    member = document_structure._ERP_ORIGINAL_MEMBER_CONTEXT
+    key = (meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date)
+    _, lead, member = document_structure._PINNED_ERP_ORIGINALS[key]
     raw = (
         '<html><body><ix:header><ix:hidden>'
         f'<ix:nonnumeric name="dei:EntityCentralIndexKey" contextref="{lead}">0000906107</ix:nonnumeric>'
@@ -310,22 +319,22 @@ def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(
         'eqr:ErpOperatingLimitedPartnershipMember</xbrldi:explicitmember></xbrli:segment>'
         '</xbrli:entity></xbrli:context></ix:resources></ix:header>'
         f'<h1>FORM <ix:nonnumeric name="dei:DocumentType" contextref="{lead}">8-K</ix:nonnumeric></h1>'
-        f'<ix:nonnumeric name="dei:DocumentPeriodEndDate" contextref="{lead}">May 1, 2025</ix:nonnumeric>'
+        f'<ix:nonnumeric name="dei:DocumentPeriodEndDate" contextref="{lead}">{report_date}</ix:nonnumeric>'
         f'<ix:nonnumeric name="dei:EntityRegistrantName" contextref="{member}">'
         'ERP OPERATING LIMITED PARTNERSHIP</ix:nonnumeric>'
         f'<ix:nonnumeric name="dei:EntityFileNumber" contextref="{member}">0-24920</ix:nonnumeric>'
         '<h2>Item 8.01 Other Events</h2><p>Notes issued.</p></body></html>'
     ).encode()
     digest = sha256(raw).hexdigest()
-    monkeypatch.setattr(document_structure, "_ERP_ORIGINAL_SHA256", digest)
+    monkeypatch.setitem(document_structure._PINNED_ERP_ORIGINALS, key, (digest, lead, member))
     graph = parse_filing_document(raw, meta)
     assert graph["nodes"][0]["properties"]["cik"] == "0000931182"
     assert graph["nodes"][1]["properties"]["sourceHash"] == digest
-    assert graph["nodes"][1]["properties"]["reportDate"] == "2025-05-01"
+    assert graph["nodes"][1]["properties"]["reportDate"] == report_date
     for altered, metadata in (
         (raw + b"\n", meta),
         (raw, replace(meta, cik="0000931183")),
-        (raw, replace(meta, source_url=meta.source_url.replace("eqr-20250501.htm", "other.htm"))),
+        (raw, replace(meta, source_url=meta.source_url.replace(filename, "other.htm"))),
         (raw, replace(meta, accession_no="0000950170-25-062854")),
         (raw, replace(meta, file_number="000-24921")),
         (raw, replace(meta, report_date="2025-05-02")),
@@ -341,10 +350,10 @@ def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(
         (raw.replace(b"ErpOperatingLimitedPartnershipMember", b"WrongEntityMember"), "entitycentralindexkey"),
         (raw.replace(b"ERP OPERATING LIMITED PARTNERSHIP", b"OTHER PARTNERSHIP"), "entitycentralindexkey"),
         (raw.replace(b"0-24920", b"0-24921"), "entitycentralindexkey"),
-        (raw.replace(b">May 1, 2025<", b">May 2, 2025<"), "documentperiodenddate"),
+        (raw.replace(f">{report_date}<".encode(), b">2025-05-03<"), "documentperiodenddate"),
         (raw.replace(b">8-K</ix:nonnumeric>", b">10-Q</ix:nonnumeric>"), "documenttype"),
     ):
-        monkeypatch.setattr(document_structure, "_ERP_ORIGINAL_SHA256", sha256(altered).hexdigest())
+        monkeypatch.setitem(document_structure._PINNED_ERP_ORIGINALS, key, (sha256(altered).hexdigest(), lead, member))
         with pytest.raises(ValueError, match=f"Metadata does not match source dei:{field}"):
             parse_filing_document(altered, meta)
 

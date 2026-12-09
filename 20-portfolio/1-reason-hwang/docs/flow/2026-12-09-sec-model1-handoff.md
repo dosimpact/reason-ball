@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 15:07 KST 모델링 1 ERP 공동 제출 복구
+
+2024년 12월 공동 8-K `0001193125-24-281281`의 ERP 법인 문맥에서 SEC 제출 목록과 XBRL 태그의 CIK가 달라 ERP 공시가 한 건 실패했다. 해당 원문의 고정 SHA-256과 제출자 문맥을 기존 모델링 1 검증에 추가했다. 같은 계획과 운영 저널에서 원문 전용 러너를 재개했고, ERP 공시 한 건의 별도 재실행에서 모델링 1 게시 성공을 확인했다. 운영 로그는 `source-remaining-erp-december-2024.log`, 모니터 로그는 `monitor-model1-erp-december-2024.log`다. [공동 제출 식별 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
+운영 Neo4j에서 두 제출자의 별도 활성 세대에 고정 원문 해시, Item 1개, 해당 Item에 연결된 768차원 Gemma 검색 벡터 25개가 각각 있음을 확인했다. SEC 회귀 141건, 격리 Bruno 17건, 운영 Bruno 6건이 통과했다. Playwright MCP에서 ERP의 보고일·제출일과 활성 원문 근거를 확인했다. 브라우저에 favicon 404 한 건이 있었으며 모델링 API 오류는 0건이었다. 검증용 브라우저와 격리 API·Neo4j를 종료했다. 15:07 KST 감사 기준 84,551건 게시, 74,952건 잔여, 미복구 오류 0건이다.
+
 ## 14:10 KST 모델링 1 중간 검증
 
 14:08 KST 활성 게시 감사에서는 79,758건 게시, 79,745건 잔여, 미복구 오류 0건이었다. 별도의 읽기 전용 감사에서 09:43:50~14:09:24 KST 운영 저널로 게시가 확인된 공시 5,259건과 Item 42,636개, 검색 벡터 525,455개를 Neo4j와 대조했다. 고정 원문 해시, 검색 청크 수, 활성 Item 연결, 임베딩 모델·입력 버전·768차원 검증에서 누락과 불일치가 0건이었다. 라이브 BFF에서 여섯 양식의 과거 공시 각 한 건을 검색해 활성 근거 12건을 열었다. 이 시점의 러너와 모니터는 계속 운영 중이었다.
@@ -110,7 +116,7 @@ if [ -s "$lock" ]; then
   owner=$(cat "$lock")
   ps -p "$owner" -o pid=,stat=,etime=,command=
 fi
-tail -n 3 "$work/source-remaining-bff-recovery.log"
+tail -n 3 "$work/source-remaining-erp-december-2024.log"
 for port in 33065 33073 33079 33083; do
   curl -fsS --max-time 4 "http://127.0.0.1:$port/health"
 done
