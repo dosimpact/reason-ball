@@ -1,0 +1,12 @@
+[
+  {
+    "id": "edit-chart-canonical",
+    "question": "매출 차트에서 기존 월별 매출 막대는 유지하면서 월별 영업이익 막대도 추가해 줘. 제목은 '월별 실적 (백만 USD)'로 바꾸고 기존 $period 연결, 두 분기 데이터, 음수와 null, 메모, 배치를 유지해 줘.",
+    "program": "root = Col([controls,sales,notes],3)\ncontrols = Card([Select($period,[\"2025-Q1\",\"2025-Q2\"],\"분기\")])\nsales = Card([Title(\"월별 매출 (백만 USD)\"),salesChart])\nsalesChart = Chart(\"bar\",data[$period],\"월\",[\"매출 (백만 USD)\"])\nnotes = Card([Title(\"메모\"),Text(\"가상 수치이며 미공개 값은 null입니다.\")])\n$period = \"2025-Q1\"\ndata = {\"2025-Q1\":[{\"월\":\"2025-01\",\"매출 (백만 USD)\":32.4,\"영업이익 (백만 USD)\":3.1},{\"월\":\"2025-02\",\"매출 (백만 USD)\":28.3,\"영업이익 (백만 USD)\":-1.8}],\"2025-Q2\":[{\"월\":\"2025-04\",\"매출 (백만 USD)\":36.2,\"영업이익 (백만 USD)\":4.5},{\"월\":\"2025-05\",\"매출 (백만 USD)\":31,\"영업이익 (백만 USD)\":null}]}",
+    "target": [
+      "sales",
+      "salesChart"
+    ],
+    "criteria": "sales와 salesChart만 수정. 부모는 기존 차트 선언 참조 유지. 제목과 두 시리즈가 정확하고 data[$period], 월 x축, 나머지 선언과 상태 유지."
+  }
+]
