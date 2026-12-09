@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 19:11 KST ERP 공동 제출 복구
+
+19:08 KST 공동 8-K `0000950170-24-105173`의 ERP 모델링 1이 CIK 불일치로 실패했다. SEC 제출 목록의 CIK `0000931182`와 XBRL 법인 문맥의 CIK `0001364169`를 대조하고 같은 SEC 파일 번호 `000-24920`를 확인했다. 기존 공동 제출 규칙에 고정 해시와 법인 문맥이 일치하는 이 원본을 추가했다. [SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/906107/000095017024105173/0000950170-24-105173-index.htm) · [SEC XBRL 보고서](https://www.sec.gov/Archives/edgar/data/906107/000095017024105173/R1.htm)
+
+같은 고정 계획을 유지하고 전용 FastAPI 네 대를 교체했다. `--source-only`로 ERP 실패 한 건을 재시도했고 두 공동 제출자의 별도 활성 세대에 각 Item 3개, 768차원 Gemma 벡터 14개와 해당 Item 연결이 있었다. SEC 회귀 143건, 격리 Bruno 17건, 운영 Bruno 6건을 통과했다. Playwright MCP에서 ERP 보고일 2024-09-09, 제출일 2024-09-10과 채권 발행 본문의 활성 근거를 열었다. 브라우저에서는 favicon 404 한 건, 모델링 API 오류 0건을 관측했다. 격리 검증용 FastAPI와 Neo4j, 브라우저를 종료했다. 19:11 KST 감사에서 95,123건 게시, 64,380건 잔여, 미복구 오류 0건이었다. 배치는 `source-remaining-erp-september-2024.log`, 정기 감사는 `monitor-model1-erp-september-2024.log`에 기록한다. [공동 제출 검증 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
 ## 18:55 KST 최종 검색 검사 사전 실행
 
 `check-model1-handoff-six-form-search.py`에서 검증 후보의 양식과 SHA-256을 고정 계획과 즉시 대조하도록 보강했다. 운영 BFF의 여섯 양식에서 각각 두 개의 벡터 결과를 열었으며, 12개 발췌와 원문 Item의 공시·활성 세대·근거 ID·본문 일치를 확인했다. `--output ../.tmp/sec-modeling-bulk-20261208/model1-evening-six-form-search.json`으로 사전 실행 증거를 별도 보관했다. 정기 감시기는 전량 게시와 물리 감사 통과 후 같은 검사를 기본 출력 경로로 다시 실행한다. [현재 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)

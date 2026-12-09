@@ -92,6 +92,19 @@ _PINNED_ERP_ORIGINALS = {
         "P12_12_2024To12_12_2024",
         "P12_12_2024To12_12_2024_ErpOperatingLimitedPartnershipMemberdeiLegalEntityAxis",
     ),
+    # https://www.sec.gov/Archives/edgar/data/906107/000095017024105173/0000950170-24-105173-index.htm
+    (
+        "0000931182",
+        "0000950170-24-105173",
+        "https://www.sec.gov/Archives/edgar/data/931182/000095017024105173/eqr-20240909.htm",
+        "8-K",
+        "2024-09-09",
+        "2024-09-10",
+    ): (
+        "824945ad613cb234b8cb7b687ec8034420209d0528212d7a9e390a913c9a7ef5",
+        "C_b617ed82-35e9-4bd7-ae2a-7c5afa0a6e62",
+        "C_78097e59-c901-4b76-9e20-8318f937615f",
+    ),
 }
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_START = r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?"
