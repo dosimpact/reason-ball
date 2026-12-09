@@ -105,6 +105,19 @@ _PINNED_ERP_ORIGINALS = {
         "C_b617ed82-35e9-4bd7-ae2a-7c5afa0a6e62",
         "C_78097e59-c901-4b76-9e20-8318f937615f",
     ),
+    # https://www.sec.gov/Archives/edgar/data/906107/000095017024033530/0000950170-24-033530-index.htm
+    (
+        "0000931182",
+        "0000950170-24-033530",
+        "https://www.sec.gov/Archives/edgar/data/931182/000095017024033530/eqr-20240319.htm",
+        "8-K",
+        "2024-03-19",
+        "2024-03-19",
+    ): (
+        "3621226033813f266cb8b588f2d9aa853245df1fc573d33a2b4a181e4ca744b4",
+        "C_1dd1547b-3ec7-4b76-8a7e-4ceb6d040866",
+        "C_3d881516-232d-43b7-8a55-8325235e9d4e",
+    ),
 }
 _ENGLISH_REPORT_DATE = r"[A-Za-z]+\.?\s*,?\s*[0-9]{1,2}(?:st|nd|rd|th)?\s*,\s*[0-9]{4}"
 _CURRENT_REPORT_COVER_START = r"\bFORM\s+8-K(?:/A)?\b.{0,2500}?"

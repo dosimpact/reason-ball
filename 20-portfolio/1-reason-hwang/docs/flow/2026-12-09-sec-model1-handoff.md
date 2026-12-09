@@ -6,6 +6,12 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 19:47 KST ERP 사전 파싱과 운영 게시
+
+ERP `0000931182` 고정 원문 29건을 읽기 전용으로 검사했다. 기존 리비전은 28건을 파싱했고, 공동 8-K `0000950170-24-033530`에서 원문 XBRL의 CIK `0001364169`와 SEC 제출 목록의 CIK `0000931182` 불일치를 재현했다. 당시 리비전 `ea1f00d7`의 파싱 실패를 실제 고정 원문으로 재실행해 `erp-march-2024-retry-target.ndjson`에 기록했다. 보고일·제출일 2024-03-19와 파일 번호 `000-24920`가 일치하는 이 원본을 기존 예외에 추가했다. 변경 후 29건 모두 파싱을 확인했다. [SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/906107/000095017024033530/0000950170-24-033530-index.htm) · [SEC XBRL 보고서](https://www.sec.gov/Archives/edgar/data/906107/000095017024033530/R1.htm)
+
+전용 FastAPI 네 대를 교체하고 고정 계획을 유지했다. 사전 파싱 실패 한 건을 별도 저널에서 `--source-only`로 게시했으며 Neo4j에서 고정 해시와 활성 Item 3개, Item에 연결된 768차원 Gemma 벡터 14개를 확인했다. SEC 회귀 144건, 격리 Bruno 17건, 운영 Bruno 3건을 통과했다. Playwright MCP에서 해당 8-K, 게시 성공 이력 및 이사 선임 본문의 활성 근거를 확인했다. favicon 404 한 건 및 모델링 API 오류 0건을 관측했다. 격리 검증용 FastAPI·Neo4j·브라우저를 종료했다. 19:47 KST Neo4j 감사에서 97,155건 게시, 62,348건 잔여, 미복구 오류 0건이었다. 운영 로그는 `source-remaining-erp-march-2024.log`, 정기 감사 로그는 `monitor-model1-erp-march-2024.log`다. [공동 제출 검증 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
 ## 19:27 KST 원문 전용 작업 범위 감사
 
 인수인계 기준인 2026-12-09 01:02:21 KST 이후 PostgreSQL에서 생성된 `sec-bulk-20261208` 태그 작업 46,392건의 단계, CIK, 접수번호, 원문 SHA-256을 고정 계획과 대조했다. 모델링 1 범위 위반은 0건이었다. 이 시점에 작업 4건이 실행 중이었으며, 별도 점검에서 `--require-terminal`이 실행 중인 작업을 검출해 종료 코드 1을 반환했다. 사전 증거는 `model1-handoff-run-scope-interim.json`이다. 전수 물리 검증이 통과하면 `audit-model1-handoff-run-scope.py --require-terminal`을 연달아 실행해 `model1-handoff-run-scope-final.json`에 최종 결과를 기록한다. [모델링 1 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)

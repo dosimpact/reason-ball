@@ -341,6 +341,7 @@ def test_pinned_joint_original_date_applies_only_to_union_electric(monkeypatch):
         ("0000950170-25-062853", "eqr-20250501.htm", "2025-05-01", "2025-05-02"),
         ("0001193125-24-281281", "d865931d8k.htm", "2024-12-12", "2024-12-18"),
         ("0000950170-24-105173", "eqr-20240909.htm", "2024-09-09", "2024-09-10"),
+        ("0000950170-24-033530", "eqr-20240319.htm", "2024-03-19", "2024-03-19"),
     ],
 )
 def test_erp_original_recognizes_sec_index_cik_only_for_the_pinned_legal_entity(
