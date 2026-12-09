@@ -245,6 +245,51 @@ def test_westwood_original_requires_exact_source_and_metadata(monkeypatch):
         parse_filing_document(altered, meta)
 
 
+def test_bgsf_original_pins_same_cover_and_signature_tag_dates(monkeypatch):
+    meta = FilingMetadata(
+        "0001474903", "BGSF, INC.", "BGSF", "0001474903-24-000087",
+        "2024-11-07", "2024-11-05",
+        "https://www.sec.gov/Archives/edgar/data/1474903/000147490324000087/bgsf-20241106.htm", "8-K",
+    )
+    tagged_date = (
+        b'<ix:nonnumeric name="dei:DocumentPeriodEndDate" contextref="c-2">'
+        b'November 6, 2024</ix:nonnumeric>'
+    )
+    raw = document(
+        "<h1>FORM 8-K</h1><p>Date of Report (Date of earliest event reported): COVER_DATE</p>"
+        "<h2>Item 2.02 Results of Operations and Financial Condition</h2><p>Results announced.</p>"
+        "<h2>SIGNATURES</h2><table><tr><td>Date:</td><td>SIGNATURE_DATE</td><td>/s/ CFO</td></tr></table>",
+        "8-K",
+    ).replace(
+        b'<ix:nonNumeric name="dei:DocumentPeriodEndDate">December 31, 2025</ix:nonNumeric>', b"",
+    ).replace(b"0001834584", b"0001474903").replace(
+        b"COVER_DATE", tagged_date,
+    ).replace(b"SIGNATURE_DATE", tagged_date)
+    key = (meta.cik, meta.accession_no, meta.source_url, meta.form_type, meta.report_date, meta.filing_date)
+    _, expected_tagged_date = document_structure._PINNED_SOURCE_PERIOD_DATES[key]
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setitem(document_structure._PINNED_SOURCE_PERIOD_DATES, key, (digest, expected_tagged_date))
+    graph = parse_filing_document(raw, meta)
+    assert graph["nodes"][1]["properties"]["sourceHash"] == digest
+    assert graph["nodes"][1]["properties"]["reportDate"] == "2024-11-05"
+    assert "November 6, 2024" in graph["nodes"][2]["properties"]["text"]
+
+    mismatch = "Metadata does not match source dei:documentperiodenddate"
+    for altered, metadata in (
+        (raw + b"\n", meta),
+        (raw, replace(meta, report_date="2024-11-04")),
+        (raw, replace(meta, source_url=meta.source_url.replace("bgsf-20241106.htm", "other.htm"))),
+    ):
+        with pytest.raises(ValueError, match=mismatch):
+            parse_filing_document(altered, metadata)
+    altered = raw.replace(b"November 6, 2024", b"November 7, 2024", 1)
+    monkeypatch.setitem(
+        document_structure._PINNED_SOURCE_PERIOD_DATES, key, (sha256(altered).hexdigest(), expected_tagged_date)
+    )
+    with pytest.raises(ValueError, match=mismatch):
+        parse_filing_document(altered, meta)
+
+
 def test_pinned_joint_original_date_applies_only_to_union_electric(monkeypatch):
     union = FilingMetadata(
         "0000100826", "UNION ELECTRIC CO", "UELMO", "0001104659-25-019378",

@@ -53,6 +53,16 @@ _PINNED_SOURCE_PERIOD_DATES = {
         "2025-02-26",
         "2025-03-03",
     ): ("efa098a39075ee84c2b274dbf4574b94495fa354d069c332ec704557647ab0fe", "2025-02-27"),
+    # BGSF: The SEC index reports November 5. The cover and signature tags both report November 6.
+    # https://www.sec.gov/Archives/edgar/data/1474903/000147490324000087/0001474903-24-000087-index.htm
+    (
+        "0001474903",
+        "0001474903-24-000087",
+        "https://www.sec.gov/Archives/edgar/data/1474903/000147490324000087/bgsf-20241106.htm",
+        "8-K",
+        "2024-11-05",
+        "2024-11-07",
+    ): ("261677c38eb9b24b693f6b855102c9a5098a235988d5aaae48ff67695c0fe869", "2024-11-06"),
 }
 # EDGAR lists ERP as CIK 931182 for these originals. Their XBRL member declares 1364169.
 _PINNED_ERP_ORIGINALS = {

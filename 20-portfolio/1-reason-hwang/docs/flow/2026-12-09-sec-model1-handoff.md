@@ -6,6 +6,10 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 17:02 KST 모델링 1 BGSF 보고일 복구
+
+BGSF 8-K `0001474903-24-000087`에서 SEC 제출 목록의 보고일 2024-11-05와 원문 표지·서명의 XBRL 날짜 2024-11-06이 달라 모델링 1 게시가 한 건 실패했다. 고정 SHA-256·제출 메타데이터와 원문 태그 값이 일치하는 공시 한 건을 기존 날짜 검증에 추가했다. 전용 FastAPI 네 대를 교체해 같은 계획과 저널에서 원문 전용 러너를 재개했다. 해당 공시 재시도 후 활성 Item 4개와 고정 해시, Item에 연결된 768차원 검색 벡터 13개를 확인했다. SEC 회귀 142건, 격리 Bruno 17건과 운영 Bruno 3건을 통과했다. Playwright MCP에서 보고일·제출일과 11월 6일 활성 원문 근거를 확인했다. 브라우저의 favicon 404 한 건과 모델링 API 오류 0건을 관측했다. 격리 FastAPI·Neo4j와 검증용 브라우저를 종료했다. 17:02 KST 기준 88,844건 게시, 70,659건 잔여, 미복구 오류 0건이었다. 최신 운영 로그는 `source-remaining-bgsf-november-2024.log`, 정기 감시 로그는 `monitor-model1-bgsf-november-2024.log`다. [보고일 검증 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
+
 ## 16:14 KST 모델링 1 추가 검증
 
 14:09:24~16:14:00 KST 운영 저널에서 게시가 관측된 공시 7,914건을 Neo4j 활성 결과와 대조했다. 이 범위의 Item 34,911개와 768차원 Gemma 검색 벡터 326,669개를 검사했고 게시 누락, 원문 해시 불일치, 청크 수와 모델·차원·입력 버전 불일치, 활성 Item 근거 연결 누락은 모두 0건이었다. 대상에는 ERP 공동 제출 재시도와 여섯 양식이 포함된다. 같은 명령 형식으로 `audit-model1-increment-after-halfway.py`를 실행하며 증거는 운영 디렉터리의 `model1-increment-after-halfway.json`에 있다. 배치는 계속 실행 중이다. [모델링 1 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
@@ -122,7 +126,7 @@ if [ -s "$lock" ]; then
   owner=$(cat "$lock")
   ps -p "$owner" -o pid=,stat=,etime=,command=
 fi
-tail -n 3 "$work/source-remaining-erp-december-2024.log"
+tail -n 3 "$work/source-remaining-bgsf-november-2024.log"
 for port in 33065 33073 33079 33083; do
   curl -fsS --max-time 4 "http://127.0.0.1:$port/health"
 done
