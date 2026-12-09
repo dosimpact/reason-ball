@@ -1,0 +1,121 @@
+[
+  {
+    "id": "advanced-javascript-translation",
+    "question": "아래 TypeScript의 포트폴리오 시나리오 분석을 OpenUI Lang으로 옮겨 줘. TypeScript 코드는 업무 산식과 null 전파를 정의한다. OpenUI가 지원하는 함수와 문법으로 번역해. 4개 입력 행과 다섯 개 계산 필드 값, 조건부 경고를 확인할 수 있는 table과 차트, scenario 선택과 floor 슬라이더를 포함해. 모든 계산을 하나의 반응형 계산 행 선언에서 수행하고, @Each에서 행만 유효한 참조는 바깥으로 빼지 마. 접근하기 전에 선택된 quote가 있는지 확인해야 하고, 원자료의 인용 키·배열 순서와 null을 보존해. 세 가지 시나리오를 화면에서 바꿀 수 있게 해. 위험 행을 고르는 추가 토글을 제공하고, 데이터 없는 대상에 임의 숫자를 넣지 마. 채팅 텍스트 없이 완전한 OpenUI 프로그램을 반환해.",
+    "evidence": {
+      "typescript": "const pick = (row) => row[\"시나리오 / 원자료\"]?.[scenario] ?? null;\nconst exposure = (row) => pick(row)?.[\"노출 (USDm)\"] ?? row[\"기본 노출 (USDm)\"] ?? null;\nconst fee = (row) => pick(row)?.[\"비용 (bp)\"] ?? null;\nconst duration = (row) => pick(row)?.[\"듀레이션 / 년\"] ?? 0;\nconst styled = rows.map(row => ({\n  \"발행자 / 이름\": row[\"발행자 / 이름\"],\n  \"계산 노출 USDm\": exposure(row),\n  \"비용 USDm\": exposure(row) !== null && fee(row) !== null ? exposure(row) * fee(row) / 10000 : null,\n  \"현재가치 USDm\": exposure(row) !== null ? exposure(row) / (1 + (fee(row) ?? 0) / 10000)**duration(row) : null,\n  \"판정 / 상태\": exposure(row) === null ? \"미공개\" : exposure(row) < 0 ? \"순부채\" : (fee(row) ?? 0) > 40 && exposure(row) >= floor ? \"비용 / 노출 경보\" : exposure(row) >= floor ? \"노출 경보\" : \"정상\",\n  \"원자료 선택\": pick(row)?.[\"근거\"]?.[0]?.[\"파일 / 출처\"] ?? row[\"대체 근거\"] ?? \"확인 불가\"\n}));\nconst visible = riskOnly ? styled.filter(row => row[\"판정 / 상태\"] !== \"정상\") : styled;",
+      "rows": [
+        {
+          "발행자 / 이름": "ALFA \"Core\"",
+          "시나리오 / 원자료": {
+            "Base": {
+              "노출 (USDm)": 8,
+              "비용 (bp)": -15,
+              "듀레이션 / 년": 0,
+              "근거": [
+                {
+                  "파일 / 출처": "원장 \"Base\""
+                }
+              ]
+            },
+            "Rates +200": null,
+            "Risk \"Stress\"": {
+              "노출 (USDm)": null,
+              "비용 (bp)": null,
+              "듀레이션 / 년": 2,
+              "근거": []
+            }
+          },
+          "기본 노출 (USDm)": -11,
+          "대체 근거": null
+        },
+        {
+          "발행자 / 이름": "BETA / A",
+          "시나리오 / 원자료": {
+            "Base": null,
+            "Rates +200": {
+              "노출 (USDm)": null,
+              "비용 (bp)": null,
+              "듀레이션 / 년": 2,
+              "근거": [
+                {
+                  "파일 / 출처": "원장 \"Rates +200\""
+                }
+              ]
+            },
+            "Risk \"Stress\"": {
+              "노출 (USDm)": 53,
+              "비용 (bp)": 75,
+              "듀레이션 / 년": 3,
+              "근거": []
+            }
+          },
+          "기본 노출 (USDm)": null,
+          "대체 근거": "예비 원장"
+        },
+        {
+          "발행자 / 이름": "감마 [C]",
+          "시나리오 / 원자료": {
+            "Base": {
+              "노출 (USDm)": null,
+              "비용 (bp)": null,
+              "듀레이션 / 년": 2,
+              "근거": [
+                {
+                  "파일 / 출처": "원장 \"Base\""
+                }
+              ]
+            },
+            "Rates +200": {
+              "노출 (USDm)": 83,
+              "비용 (bp)": 75,
+              "듀레이션 / 년": 3,
+              "근거": [
+                {
+                  "파일 / 출처": "원장 \"Rates +200\""
+                }
+              ]
+            },
+            "Risk \"Stress\"": {
+              "노출 (USDm)": 88,
+              "비용 (bp)": -15,
+              "듀레이션 / 년": 4,
+              "근거": []
+            }
+          },
+          "기본 노출 (USDm)": 85,
+          "대체 근거": null
+        },
+        {
+          "발행자 / 이름": "DELTA",
+          "시나리오 / 원자료": {
+            "Base": {
+              "노출 (USDm)": 113,
+              "비용 (bp)": 75,
+              "듀레이션 / 년": 3,
+              "근거": [
+                {
+                  "파일 / 출처": "원장 \"Base\""
+                }
+              ]
+            },
+            "Rates +200": {
+              "노출 (USDm)": 118,
+              "비용 (bp)": -15,
+              "듀레이션 / 년": 4,
+              "근거": [
+                {
+                  "파일 / 출처": "원장 \"Rates +200\""
+                }
+              ]
+            },
+            "Risk \"Stress\"": null
+          },
+          "기본 노출 (USDm)": 100,
+          "대체 근거": "요약 / 수정"
+        }
+      ]
+    },
+    "criteria": "선택 객체 인덱싱, ??와 ?. 및 === 이관, 5개 계산 필드·세 시나리오·위험 토글."
+  }
+]

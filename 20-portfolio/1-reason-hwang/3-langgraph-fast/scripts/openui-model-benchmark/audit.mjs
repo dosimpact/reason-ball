@@ -170,6 +170,45 @@ function checkCase(test, source, program) {
       }
       return { checks: fail, observed };
     }
+    case "advanced-reconciliation-edit": {
+      const badgeText = value => value?.props?.text ?? value;
+      const numberOrMissing = value => value === null || ["미공개", "—", "-"].includes(badgeText(value))
+        ? null
+        : Number(badgeText(value));
+      for (const scenario of ["Base", "Stress"]) {
+        for (const region of ["US", "EU"]) {
+          for (const floor of [5, 7.5]) {
+            const state = { $scenario: scenario, $region: region, $floor: floor };
+            const original = display(test.program, state).value("selected");
+            const switched = display(program, state);
+            const plot = switched.props("Chart");
+            const tables = switched.components.filter(item => item.typeName === "Table");
+            const computed = original.map(row => {
+              const net = row.유입 === null ? null : row.유입 - row.유출;
+              return { ...row, net, status: net === null ? "미공개" : net < floor ? "경보" : net === floor ? "경계" : "정상" };
+            });
+            const id = `${scenario}/${region}/${floor}`;
+            check(same(plot?.data?.map(row => [row[plot.x], ...(plot.series ?? []).map(dim => row[dim])]),
+              computed.map(row => [row.분기, row.유입, row.유출, row.net])), `chart arithmetic ${id}`);
+            const flow = tables[0]?.props.rows?.map(row => [row[0], numberOrMissing(row[3]), badgeText(row[4])]);
+            check(same(flow, computed.map(row => [row.분기, row.net, row.status])), `flow table values ${id}`);
+            const alerts = tables[1]?.props.rows?.filter(Array.isArray).map(row => row.map(badgeText));
+            check(same(alerts, computed.filter(row => ["미공개", "경보"].includes(row.status))
+              .map(row => [row.분기, row.메모, row.status, row.net === null ? "원자료 재확인" : row.net < 0 ? "현금 부족" : "한도 아래"])),
+            `alerts table values ${id}`);
+          }
+        }
+      }
+      break;
+    }
+    case "advanced-workbook-migration": {
+      const expected = JSON.parse(test.evidence.draft.split("\nsource = ").at(-1));
+      const migrated = view.value("source");
+      check(same(migrated, expected), "migrated source data");
+      check(view.components.filter(item => item.typeName === "Chart").length === 6, "six charts");
+      check(view.components.filter(item => item.typeName === "Table").length === 6, "six tables");
+      break;
+    }
     default:
       throw new Error(`Unknown case ${test.id}`);
   }

@@ -76,7 +76,7 @@ async def evaluate(source, case):
     if targets:
         current = statements(case["program"])
         try:
-            patch = scoped_patch(source, current, targets, set(current))
+            patch = scoped_patch(source, current, targets, set(case.get("protected", current)))
             if any(patch[name] == current[name] for name in targets):
                 raise ValueError("Every target declaration must change.")
             candidate = render({**current, **patch})
@@ -155,19 +155,20 @@ async def run(args):
     logging.getLogger("graph.subgraph.openui_output.workflow").disabled = True
     cases = json.loads(args.cases.read_text())
     messages = {case["id"]: await initial_messages(case) for case in cases}
+    model_ids = args.models or MODELS
     clients = {
         name: OAuthResponsesChatOpenAI(
             model=name, base_url=args.proxy, api_key="chatgpt-oauth-placeholder",
             use_responses_api=True, streaming=True, timeout=120, max_retries=0,
             reasoning={"effort": "medium"},
         )
-        for name in MODELS
+        for name in model_ids
     }
-    jobs = [(name, case, repetition) for name in MODELS for case in cases
+    jobs = [(name, case, repetition) for name in model_ids for case in cases
             for repetition in range(1, args.repeats + 1)]
     random.Random(20261209).shuffle(jobs)
     details = {
-        "started_utc": datetime.now(timezone.utc).isoformat(), "models": MODELS, "effort": "medium",
+        "started_utc": datetime.now(timezone.utc).isoformat(), "models": model_ids, "effort": "medium",
         "cases": cases, "repetitions": args.repeats, "seed": 20261209, "concurrency": args.concurrency,
         "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "catalog_sha256": hashlib.sha256(CATALOG_PATH.read_bytes()).hexdigest(),
@@ -223,6 +224,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--recheck", type=Path)
+    parser.add_argument("--model", dest="models", action="append", choices=MODELS)
     parser.add_argument("--cases", type=Path, default=DIRECTORY / "cases.json")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--concurrency", type=int, default=6)
