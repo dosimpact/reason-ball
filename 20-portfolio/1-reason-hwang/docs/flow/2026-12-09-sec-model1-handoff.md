@@ -12,6 +12,8 @@
 
 당시 러너는 PID `18359`, 모니터는 PID `18363`이다. 현 소유자는 잠금 파일과 `ps`로 대조한다. 운영 로그는 `source-remaining-bff-recovery.log`, 모니터 로그는 `monitor-model1-bff-recovery.log`, BFF별 로그는 `bff-recovery-<port>.log`다.
 
+12:03 KST 감사에서는 활성 게시 77,302건, 잔여 원문 82,201건이었다. PostgreSQL과 BFF 장애 구간의 실패를 포함해 저널의 실패 이력이 있는 공시 1,143건을 Neo4j 활성 게시와 대조했고, 미복구 요청은 0건이었다.
+
 ## 10:45 KST 운영 재개
 
 공동 8-K `0001104659-25-019378`에서 Union Electric의 보고일 태그는 2025-02-27이고, SEC 제출 목록과 원문의 공통 표지 및 Item 8.01은 2025-02-26을 기록한다. 모델링 1 전용 워커 네 대에 고정 해시와 Union Electric의 CIK·제출 메타데이터로 한정한 검증을 반영했다. Union Electric과 Ameren의 별도 활성 세대에서 각각 같은 고정 해시, Item 2개와 검색 청크 10개를 확인했다. SEC 회귀 140건, 격리 Bruno 17건과 두 공동 제출자의 운영 Bruno 6건이 통과했다. Playwright MCP에서 Union Electric의 보고일·제출일과 활성 Item 근거를 확인했다. 격리 FastAPI·Neo4j와 검증용 브라우저를 종료했다. [공동 제출 날짜 검증](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-문서-구조)
