@@ -5,10 +5,19 @@ import uuid
 
 from neo4j import GraphDatabase
 
+from domains.sec_modeling.embedding import CACHE_INDEX, DIMENSIONS, VECTOR_INDEX
+from domains.sec_modeling.item_storage import item_record
 from settings import AppSettings, get_settings
+
+CONSTRAINED_LABELS = ("SecGeneration", "SecRecord", "SecPublication", "SecRun", "SecVector")
+GENERATION_INDEXES = ("sec_record_generation", "sec_vector_generation")
 
 
 class RunAlreadyExecuting(RuntimeError):
+    pass
+
+
+class ModelingSchemaNotReady(ValueError):
     pass
 
 
@@ -19,7 +28,10 @@ class GraphStore:
         s = settings or get_settings()
         self.profile = s.env_profile
         self.driver = GraphDatabase.driver(
-            s.neo4j_uri, auth=(s.neo4j_user, s.neo4j_password)
+            s.neo4j_uri,
+            auth=(s.neo4j_user, s.neo4j_password),
+            # Model extraction can leave a pooled socket idle between Item writes.
+            liveness_check_timeout=30,
         )
         self.database = database or s.neo4j_database
 
@@ -31,33 +43,16 @@ class GraphStore:
             return session.run(cypher, **params).data()
 
     def initialize(self, *, allow_migration: bool = False):
-        if not allow_migration and self.profile not in (None, "local"):
-            names = {
-                r["name"] for r in self.query("SHOW CONSTRAINTS YIELD name RETURN name")
-            }
-            required = {
-                f"{label.lower()}_id"
-                for label in (
-                    "SecGeneration",
-                    "SecRecord",
-                    "SecPublication",
-                    "SecRun",
-                    "SecVector",
-                )
-            }
-            if not required.issubset(names):
-                raise ValueError(
-                    "SEC modeling schema migration required; DDL is local-only"
-                )
-            self.validate_indexes()
-            return
-        for label in (
-            "SecGeneration",
-            "SecRecord",
-            "SecPublication",
-            "SecRun",
-            "SecVector",
-        ):
+        if not allow_migration:
+            try:
+                self.validate_constraints()
+                self.validate_indexes()
+            except ModelingSchemaNotReady:
+                if self.profile not in (None, "local"):
+                    raise
+            else:
+                return
+        for label in CONSTRAINED_LABELS:
             self.query(
                 f"CREATE CONSTRAINT {label.lower()}_id IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE"
             )
@@ -65,35 +60,51 @@ class GraphStore:
             "CREATE INDEX sec_record_generation IF NOT EXISTS FOR (n:SecRecord) ON (n.generationId)"
         )
         self.query(
-            "CREATE INDEX sec_embedding_cache IF NOT EXISTS FOR (n:SecVector) ON (n.embeddingCacheKey)"
+            f"CREATE INDEX {CACHE_INDEX} IF NOT EXISTS FOR (n:SecVector) ON (n.gemmaCacheKey)"
         )
         self.query(
-            "CREATE VECTOR INDEX sec_evidence_embedding IF NOT EXISTS FOR (n:SecVector) ON n.embedding OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'cosine'}}"
+            f"""CREATE VECTOR INDEX {VECTOR_INDEX} IF NOT EXISTS FOR (n:SecVector) ON n.gemmaEmbedding
+            OPTIONS {{indexConfig: {{`vector.dimensions`: {DIMENSIONS}, `vector.similarity_function`: 'cosine'}}}}"""
         )
 
-        for name in ("sec_evidence_embedding", "sec_embedding_cache", "sec_record_generation"):
+        self.query(
+            "CREATE INDEX sec_vector_generation IF NOT EXISTS FOR (n:SecVector) ON (n.generationId)"
+        )
+
+        for name in (VECTOR_INDEX, CACHE_INDEX, *GENERATION_INDEXES):
             self.query("CALL db.awaitIndex($name, 30)", name=name)
+        self.validate_constraints()
         self.validate_indexes()
+
+    def validate_constraints(self):
+        names = {row["name"] for row in self.query("SHOW CONSTRAINTS YIELD name RETURN name")}
+        required = {f"{label.lower()}_id" for label in CONSTRAINED_LABELS}
+        if not required.issubset(names):
+            raise ModelingSchemaNotReady(
+                "SEC modeling schema migration required; DDL is local-only"
+            )
 
     def validate_indexes(self):
         rows = self.query(
             "SHOW INDEXES YIELD name,type,state,options WHERE name IN $names RETURN name,type,state,options",
-            names=["sec_evidence_embedding", "sec_embedding_cache"],
+            names=[VECTOR_INDEX, CACHE_INDEX, *GENERATION_INDEXES],
         )
         indexes = {row["name"]: row for row in rows}
-        vector = indexes.get("sec_evidence_embedding", {})
+        vector = indexes.get(VECTOR_INDEX, {})
         config = vector.get("options", {}).get("indexConfig", {})
         if (
             vector.get("type") != "VECTOR"
             or vector.get("state") != "ONLINE"
-            or config.get("vector.dimensions") != 1536
+            or config.get("vector.dimensions") != DIMENSIONS
             or str(config.get("vector.similarity_function", "")).lower() != "cosine"
         ):
-            raise ValueError(
-                "SEC vector index must be ONLINE with 1536 dimensions and cosine; explicit schema migration required"
+            raise ModelingSchemaNotReady(
+                f"SEC vector index must be ONLINE with {DIMENSIONS} dimensions and cosine; explicit schema migration required"
             )
-        if indexes.get("sec_embedding_cache", {}).get("state") != "ONLINE":
-            raise ValueError("SEC embedding cache index is missing or offline")
+        if indexes.get(CACHE_INDEX, {}).get("state") != "ONLINE":
+            raise ModelingSchemaNotReady("SEC embedding cache index is missing or offline")
+        if any(indexes.get(name, {}).get("state") != "ONLINE" for name in GENERATION_INDEXES):
+            raise ModelingSchemaNotReady("SEC generation indexes are missing or offline")
 
     def run_state(self, run_id):
         rows = self.query("MATCH (r:SecRun {id:$id}) RETURN r", id=run_id)
@@ -218,9 +229,19 @@ class GraphStore:
             g=generation,
             kind=kind,
         )
-        return [json.loads(r["data"]) for r in rows]
+        if rows or kind not in (None, "Item"):
+            return [json.loads(row["data"]) for row in rows]
+        # Older stage-1 runs saved a second copy as a SecRecord. New runs
+        # read the published Item nodes through the scoped Filing relationship.
+        items = self.query(
+            """MATCH (g:SecGeneration {id:$g,stage:1})
+            MATCH (:Filing {id:g.filingId})-[:HAS_ITEM]->(item:Item {generationId:g.id,filingId:g.filingId})
+            RETURN properties(item) AS item ORDER BY item.id""",
+            g=generation,
+        )
+        return [item_record(row["item"]) for row in items]
 
-    def publish(self, request, stage, generation, counts, config_hash):
+    def publish(self, request, stage, generation, counts, config_hash, *, model2_quality=None):
         # Serializes publication; verifies model-2 still references the active model-1.
         with self.driver.session(database=self.database) as session:
 
@@ -259,6 +280,8 @@ class GraphStore:
                     "MERGE (g:SecGeneration {id:$id}) SET g += $props",
                     id=generation,
                     props={
+                        **((model2_quality or {}) if stage == 2 else {}),
+                        **({"searchableChunks": counts.get("chunks", 0)} if stage == 1 else {}),
                         "filingId": request.filing_id,
                         "stage": stage,
                         "sourceHash": request.sourceHash or "",

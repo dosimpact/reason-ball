@@ -12,7 +12,7 @@ const meta = { title: "SEC Chat/Evidence", component: EvidenceView, args: { evid
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Published: Story = {
-  args: { evidence: { ...original, modeling: { filingId: "filing-fixture", status: "available", toolCalls: ["query_sec_xbrl_facts"], limitations: ["선택된 게시 근거만 표시합니다."], sources: [{ evidenceId: "fact-123", filingId: "filing-fixture", conceptQName: "{http://fasb.org/us-gaap/2025}Revenue", normalizedValue: "123000000", rawValue: "123", period: { startDate: "2024-10-01", endDate: "2025-09-30" }, unit: '{"numerator":["USD"],"denominator":[]}', text: "모델링 사실의 근거 설명" }] } } },
+  args: { evidence: { ...original, modeling: { filingId: "filing-fixture", status: "available", toolCalls: ["graph_query_xbrl_facts_sec"], limitations: ["선택된 게시 근거만 표시합니다."], sources: [{ evidenceId: "fact-123", filingId: "filing-fixture", conceptQName: "{http://fasb.org/us-gaap/2025}Revenue", normalizedValue: "123000000", rawValue: "123", period: { startDate: "2024-10-01", endDate: "2025-09-30" }, unit: '{"numerator":["USD"],"denominator":[]}', text: "모델링 사실의 근거 설명" }] } } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("원문 Item 인용은 별도로 유지됩니다.")).toBeVisible();

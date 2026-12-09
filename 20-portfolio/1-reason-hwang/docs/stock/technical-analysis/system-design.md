@@ -9,7 +9,7 @@
 /fastapi-chat, /technical-analysis, /technical-analysis/canvas
   → /api/fastapi-langgraph → FastAPI + PostgreSQL checkpoints
   technical_analysis_agent → Deep Agent tools → shared OpenUI LLM composition → validated inline presentation
-  technical_analysis_canvas_agent → route/tools → shared OpenUI LLM composition → validated CanvasItem presentation → explicit user pin
+  technical_analysis_canvas_agent → route/tools → shared OpenUI LLM composition → validated chart declarations and Canvas metadata → explicit user pin
 ```
 
 기존 primary graph 소유 경로는 `3-langgraph-fast/src/graph/primary_graphs/technical_analysis_agent/`, Canvas 전용 경로는 `technical_analysis_canvas_agent/`이다. 상태는 DeepAgentState를 확장하며 full prices, price_request, price_metadata, indicators, analysis_result, analysis_error, presentation을 가진다. prepare는 매 turn의 결과/표시만 지워 오래된 결과가 새 답변으로 노출되지 않게 한다.
@@ -23,9 +23,9 @@
 
 ## OpenUI와 Host 계약
 
-세 그래프(technical_analysis_agent, technical_analysis_canvas_agent, talib_agent)는 공통 `build_output_graph`로 UI를 생성한다. `library.ts`의 componentGroups와 `promptOptions.examples`를 기존 CLI로 생성한 동일 카탈로그를 사용한다. Python presentation 어댑터는 최신 질문·설명과 검증된 결과·표시 제약만 전달하며 DSL 배치를 만들지 않는다. 모델이 전체 프로그램을 생성하고 Host parser와 Canvas ID 검사를 통과해야 게시한다. 형식·DSL 오류는 전체 두 번의 호출 안에서 수정하며 공급자 오류는 계산 상태·텍스트를 보존하는 실패 안내로 처리한다.
+세 그래프(technical_analysis_agent, technical_analysis_canvas_agent, talib_agent)는 공통 `build_output_graph`로 UI를 생성한다. `library.ts`의 componentGroups와 `promptOptions.examples`를 기존 CLI로 생성한 동일 카탈로그를 사용한다. Python presentation 어댑터는 최신 질문·설명과 검증된 결과·표시 제약만 전달하며 DSL 배치를 만들지 않는다. 모델이 전체 프로그램을 생성하고 Host parser와 Canvas 선언 검사를 통과해야 게시한다. 형식·DSL 오류는 전체 두 번의 호출 안에서 수정하며 공급자 오류는 계산 상태·텍스트를 보존하는 실패 안내로 처리한다.
 
-`technical_analysis_canvas_agent`는 `presentation={id,program}`과 `canvas_reports` snapshot으로 보고서를 전달한다. 채팅은 `AgentConversation`의 OpenUI AgentInterface·Composer를 공유하고 `ChatProvider`가 LangGraph SDK 전송과 그래프 선택을 관리한다. values는 전체 snapshot으로 교체한다. 개발 채팅은 runtime assistant 목록과 각 그래프의 입력 모드를 사용한다. `technical_analysis_graph`의 메시지 테스트에는 thread state의 실제 OHLCV가 필요하다. [Host 그래프 선택 계약](../tech-shared/1-fe-host/open-ui.md#chat-graph-mode-002-개발-그래프-이름과-메시지-입력)을 따른다.
+`technical_analysis_canvas_agent`는 `presentation={id,program,canvasItems}`와 `canvas_reports` snapshot으로 보고서를 전달한다. 채팅은 `AgentConversation`의 OpenUI AgentInterface·Composer를 공유하고 `ChatProvider`가 LangGraph SDK 전송과 그래프 선택을 관리한다. values는 전체 snapshot으로 교체한다. 개발 채팅은 runtime assistant 목록과 각 그래프의 입력 모드를 사용한다. `technical_analysis_graph`의 메시지 테스트에는 thread state의 실제 OHLCV가 필요하다. [Host 그래프 선택 계약](../tech-shared/1-fe-host/open-ui.md#chat-graph-mode-002-개발-그래프-이름과-메시지-입력)을 따른다.
 
 ## 실행과 검증
 
@@ -75,13 +75,13 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 
 ## TA-CANVAS-003: 선택형 요소와 인용 문맥
 
-Canvas 전용 그래프는 계산 후 `presentation={id, program}`을 반환한다. id는 저장된 보고서 UUID다. OpenUI는 `CanvasItem(id,title,children)`으로 가격 및 지표 인스턴스별 QueryPanel·FinancialChartPlot을 각각 감싼다. 요소 ID는 보고서 UUID를 포함한다. 모델은 계산 결과를 설명하고 공유 카탈로그를 이용해 전체 UI 프로그램을 구성한다. 서버는 필요한 CanvasItem ID 집합을 제공하고 누락·중복·다른 ID를 거부한다. 브라우저는 검증된 요소를 채팅에 표시하고 고정된 패널만 Canvas에 배치한다.
+Canvas 전용 그래프는 계산 후 `presentation={id, program, canvasItems}`을 반환한다. `id`는 저장된 보고서 UUID이며, 서버가 만드는 `canvasItems`의 각 `{id, title, declaration}`은 기존 가격·지표 요소 ID를 모델의 명명된 `QueryPanel` 선언과 연결한다. 서버는 각 선언이 하나만 존재하고 `root = Col([...])`의 직접 자식으로 한 번 참조되는지 확인한다. 모델은 각 패널의 차트·조회 상태를 독립 변수와 Query로 구성한다.
 
 각 요소에는 별도 reactive 변수와 Query가 있다. 가격 전용 v2 chart는 명시적 `instances=[]`를 허용하고 지표 요소는 해당 인스턴스를 조회한다. 기존 v1 및 생략 시 기본 지표 계약은 유지한다. 요소별 조회는 독립되므로 많은 지표를 선택하면 초기 HTTP 조회 수도 늘어난다.
 
-Host `OutputView.onCanvasAdd`는 wrapper의 children과 참조하는 선언만 추출해 standalone program 및 현재 reactive state를 넘긴다. Canvas 전용 ChatPage만 이 콜백을 연결한다. `PinnedCanvas`는 요소별 Renderer를 mount하고, localStorage의 `ta-canvas-items-v1:<runtime>:<thread>` 키에 구성·배치·상태를 보존한다. 같은 원본 요소도 클릭할 때마다 UUID가 다른 패널로 추가한다. sourceElementId에 원본 요소 ID를 보존하며 패널별 초기/반응 상태를 독립 복사한다. 패널은 사용자가 추가할 때 표시한다.
+Host는 라이브 응답과 대화 복원에 같은 Canvas 메타데이터 계약을 사용한다. `OutputView`는 표시할 때만 공용 React 경계를 붙이고, `onCanvasAdd`는 선택한 선언과 그 의존 선언, 현재 reactive state를 전달한다. Canvas 전용 ChatPage만 이 콜백을 연결한다. `PinnedCanvas`는 요소별 Renderer를 mount하고, localStorage의 `ta-canvas-items-v1:<runtime>:<thread>` 키에 구성·배치·상태를 보존한다. 같은 원본 요소도 클릭할 때마다 UUID가 다른 패널로 추가한다. sourceElementId에 원본 요소 ID를 보존하며 패널별 초기/반응 상태를 독립 복사한다. 패널은 사용자가 추가할 때 표시한다.
 
-`canvas_reports[reportId]`에는 계산 결과·조건·program과 허용된 요소 ID를 보존한다. 입력 `canvas_context`는 `reportId`, `elementId`, `quote`, 선택적 구조화 `request`를 받는다. 서버는 현재 thread의 보고서 및 요소 소속을 검증하고, 인용 텍스트는 명령이 아닌 사용자 질문 문맥으로 취급한다. 설명 요청은 새 보고서 없이 채팅으로 답한다. 차트 조건을 바꾼 뒤 질문하더라도 근거는 원래 저장된 분석이며 UI에 이 차이를 명시한다.
+`canvas_reports[reportId]`에는 계산 결과·조건·program·canvasItems와 허용된 요소 ID를 보존한다. 입력 `canvas_context`는 `reportId`, `elementId`, `quote`, 선택적 구조화 `request`를 받는다. 서버는 현재 thread의 보고서 및 요소 소속을 검증하고, 인용 텍스트는 명령이 아닌 사용자 질문 문맥으로 취급한다. 설명 요청은 새 보고서 없이 채팅으로 답한다. 차트 조건을 바꾼 뒤 질문하더라도 근거는 원래 저장된 분석이며 UI에 이 차이를 명시한다.
 
 PDF는 프런트엔드 인쇄 스타일로 전체 요소를 펼친다. chart Query의 최신 요청 상태가 성공이어야 버튼을 활성화하며 오래된 요청 완료가 이 상태를 덮어쓰지 않는다. 새로고침은 데이터를 다시 조회하므로 로컬 저장을 과거 가격의 불변 스냅샷으로 해석하지 않는다. 공유 발행 API는 제공하지 않는다.
 
@@ -173,9 +173,9 @@ price_agent의 사용자 요청 입력은 messages로 통일하며 query 필드�
 
 ## TA-CANVAS-004: Grafana 방식 그리드와 반복 추가
 
-`CanvasItem`은 OpenUI children wrapper이고 React `CanvasItemFrame`이 공통 추가 버튼을 제공한다.
+추가 버튼과 패널 경계는 공용 React `withCanvasBoundary`와 `CanvasItemFrame`으로 구현한다.
 primary 버튼은 우측 상단 경계 밖으로 8px 돌출되며 여백으로 내용 겹침·잘림을 방지한다.
-DSL의 id/title/children 계약은 유지한다. Canvas 안에서는 추가 콜백을 전달하지 않는다.
+이전 대화에 저장된 `CanvasItem(id,title,children)`은 런타임 호환 경로로 표시하고 고정할 수 있다. Canvas 안에서는 추가 콜백을 전달하지 않는다.
 
 패널 instance id와 원본 sourceElementId를 구분한다. 반복 추가는 독립 조회·상태·배치·삭제를 지원하고
 인용 질문의 elementId는 원본 sourceElementId를 보낸다. 기존 storage key에서 v1 배열을 읽어
@@ -188,6 +188,8 @@ Canvas 너비600px 미만은 단일열 projection으로 표시하고 저장된 d
 이동/resize 종료 시 저장하며 초기 렌더링·단순 너비 변경은 좌표를 저장하지 않는다.
 참조의 그리드 규칙을 이식하며 기존 대화별 localStorage와 인용·PDF 기능을 유지한다.
 참조 앱의 탭·서버 저장·명령 API 전체를 도입한 것은 아니다.
+선택 메타데이터 계약은 FastAPI의 `tests/test_canvas_items.py`와 `tests/test_ta20.py`에서 검증한다. Host의 `extract-canvas-items.test.ts`는 표시용 래퍼와 고정용 Query 의존 선언을 각각 파싱하며, `tests/chat/history.test.ts`와 `tests/chat/state.test.ts`는 복원 및 실시간 snapshot에서 요소 식별자를 보존하는지 확인한다. 이번 변경에서 브라우저 시나리오는 새 응답 형식으로 갱신했다.
+
 [Canvas 브라우저 시나리오](../../../1-fe-host/tests/e2e/canvas-wrapper.spec.ts)는 통제 응답으로 반복 추가·배치 복원·원본 ID 인용·삭제·인쇄를 검증한다. 실제 Host MCP 검증은 패널 이동·크기 조절·고정과 좁은 화면에서 저장 좌표 보존을 다뤘다.
 
 ## PRICE-RESPONSE-LLM-001: 가격 답변 생성

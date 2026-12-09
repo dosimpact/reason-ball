@@ -18,9 +18,20 @@ export class CompanyFilingCountsDto {
   byFormType!: CompanyFormCountDto[];
 }
 
+export class CompanyCollectorFilingsDto {
+  @ApiProperty({ type: Number, minimum: 0, description: '해당 기업의 수집 대상 양식 공시 메타데이터 수.', example: 275 })
+  total!: number;
+
+  @ApiProperty({ type: Number, minimum: 0, description: '수집 대상 공시 중 비어 있지 않은 원문이 저장된 건수.', example: 200 })
+  content!: number;
+}
+
 export class CompanyDto {
   @ApiProperty({ type: () => CompanyFilingCountsDto })
   filingCounts!: CompanyFilingCountsDto;
+
+  @ApiProperty({ type: () => CompanyCollectorFilingsDto })
+  collectorFilings!: CompanyCollectorFilingsDto;
 
   @ApiProperty({ type: String, description: 'SEC 회사 고유 식별자(CIK). 10자리 문자열로 정규화됩니다.', example: '0000320193' })
   cik!: string;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { extractCanvasItems } from "./extract-canvas-items";
+import { createParser } from "@openuidev/lang-core";
+import { OpenuiSystemPromptSpec, runtimeOpenuiSchema } from "@/shared/config";
+import { extractCanvasItems, projectCanvasItems } from "./extract-canvas-items";
 
 describe("CanvasItem extraction", () => {
   it("retains only transitive Query and reactive dependencies for the selected child", () => {
@@ -23,4 +25,30 @@ describe("CanvasItem extraction", () => {
     const items = extractCanvasItems('root = Col([CanvasItem("one", "First", [Text("A")]), CanvasItem("one", "Second", [Text("B")]), CanvasItem("", "Empty", [Text("C")])])');
     expect(items.map(item => item.title)).toEqual(["First"]);
   });
+});
+
+it("projects metadata boundaries at render time and keeps pinned query dependencies", () => {
+  const program = [
+    'root = Col([price, indicator, Text("설명")])',
+    'price = QueryPanel([FinancialChartPlot(priceQuery)], Action([@Run(priceQuery)]), [Input($ticker,"종목")])',
+    'indicator = QueryPanel([FinancialChartPlot(indicatorQuery)], Action([@Run(indicatorQuery)]))',
+    'priceQuery = Query("technical_analysis_chart", {ticker: $ticker, instances: $instances}, null)',
+    'indicatorQuery = Query("technical_analysis_chart", {ticker: $other}, null)',
+    '$ticker = "AAPL"',
+    '$instances = "[]"',
+    '$other = "MSFT"',
+  ].join("\n");
+  const descriptors = [{ id: "report:chart", title: "가격 차트", declaration: "price" }];
+  const [price] = extractCanvasItems(program, descriptors);
+  expect(price).toMatchObject({ id: "report:chart", title: "가격 차트" });
+  expect(price.program).toContain("root = QueryPanel(");
+  expect(price.program).toContain("priceQuery = Query(");
+  expect(price.program).toContain('$ticker = "AAPL"');
+  expect(price.program).toContain('$instances = "[]"');
+  expect(price.program).not.toContain("indicatorQuery");
+  expect(price.program).not.toContain("CanvasGrid");
+  const projected = projectCanvasItems(program, descriptors);
+  expect(projected).toContain('price = CanvasGrid(["report:chart"], [QueryPanel(');
+  expect(createParser(runtimeOpenuiSchema, OpenuiSystemPromptSpec.root).parse(projected).meta.errors).toEqual([]);
+  expect(createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root).parse(price.program).meta.errors).toEqual([]);
 });

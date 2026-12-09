@@ -3,9 +3,13 @@ import json
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, ToolMessage
+from pydantic import Field
 
 from graph.primary_graphs.research_canvas_agent.node.deep_research import (
     research_brief,
+)
+from graph.primary_graphs.research_canvas_agent.tools.research import (
+    filing_collection,
 )
 from graph.primary_graphs.research_canvas_agent.tools.research.qualitative_sources import (
     read_qualitative_references,
@@ -13,7 +17,7 @@ from graph.primary_graphs.research_canvas_agent.tools.research.qualitative_sourc
 
 
 class ResearchModel(FakeMessagesListChatModel):
-    observations_seen: list[dict] = []
+    observations_seen: list[dict] = Field(default_factory=list)
 
     def bind_tools(self, tools, **kwargs):
         names = {candidate.name for candidate in tools}
@@ -38,6 +42,128 @@ def _call(name, args, call_id):
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
 
 
+class FilingRecoveryModel(ResearchModel):
+    tool_results: dict[str, dict] = Field(default_factory=dict)
+    collection_visible: list[bool] = Field(default_factory=list)
+
+    def bind_tools(self, tools, **kwargs):
+        self.collection_visible.append("collect_missing_sec_filings" in {candidate.name for candidate in tools})
+        return super().bind_tools(tools, **kwargs)
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.tool_results = {
+            message.tool_call_id: json.loads(message.content)
+            for message in messages
+            if isinstance(message, ToolMessage)
+            and message.name in {"read_company_filings", "collect_missing_sec_filings"}
+        }
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
+_FILING_SNAPSHOT = {
+    "source": "SEC EDGAR",
+    "rows": [{"metric": "Revenue", "unit": "USD", "periodEnd": "2026-09-30", "value": 100}],
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("public_fallback", [False, True])
+async def test_filing_recovery_collects_once_and_requires_verified_reread(monkeypatch, public_fallback):
+    calls = []
+    events = []
+    collected = False
+    read_cache = {}
+    public_snapshot = {
+        "source": "SEC EDGAR Company Facts",
+        "localMissing": True,
+        "rows": [{**_FILING_SNAPSHOT["rows"][0], "value": 50}],
+    }
+
+    async def read(query):
+        if query.ticker not in read_cache:
+            calls.append(("read", query.ticker))
+            read_cache[query.ticker] = _FILING_SNAPSHOT if collected else (
+                public_snapshot if public_fallback else {}
+            )
+        return read_cache[query.ticker]
+
+    async def collect(ticker, *args, **kwargs):
+        nonlocal collected
+        calls.append(("collect", ticker))
+        collected = True
+        return {"status": "collected"}
+
+    async def stage(operations, observations):
+        pytest.fail("Editing must wait for the SEC read to be repeated")
+
+    monkeypatch.setattr(filing_collection, "collect_missing_sec_filings", collect)
+    recover = "collect_missing_sec_filings"
+    model = FilingRecoveryModel(responses=[
+        _call(recover, {"ticker": "NVDA"}, "premature"),
+        _call("read_company_filings", {"ticker": "NVDA"}, "missing"),
+        _call(recover, {"ticker": "AAPL"}, "different-company"),
+        _call(recover, {"ticker": "nvda"}, "collect"),
+        _call(recover, {"ticker": "NVDA"}, "duplicate"),
+        _call("edit_canvas", {"operations": [{"kind": "delete", "blockIds": ["old"]}]}, "edit-before-reread"),
+        _call("read_company_filings", {"ticker": "NVDA"}, "verified"),
+        AIMessage(content="The filing reported 100 USD in revenue."),
+    ])
+    question = "Read NVDA's recent SEC filings and report revenue." if public_fallback else "How much does NVDA make?"
+    result = await research_brief(
+        model, question, "NVDA", read, lambda _: None,
+        canvas={}, stage_canvas_edit=stage, writer=events.append, invalidate_sec=read_cache.pop,
+    )
+
+    assert model.collection_visible[0] == public_fallback
+    assert model.collection_visible[2]
+    assert calls == [("read", "NVDA"), ("collect", "NVDA"), ("read", "NVDA")]
+    assert model.tool_results["collect"]["status"] == "collected"
+    for blocked in ("premature", "different-company", "duplicate"):
+        assert model.tool_results[blocked]["status"] == "not_collected"
+    assert result.brief == "The filing reported 100 USD in revenue."
+    evidence, = result.observations.values()
+    assert evidence["tool"] == "read_company_filings"
+    assert evidence["payload"]["rows"][0]["value"] == 100
+    assert {event["activity"]["status"] for event in events
+            if event.get("activity", {}).get("id") == "collect"} == {"running", "success"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("already_available", [True, False])
+async def test_filing_recovery_preserves_existing_data_and_never_treats_failure_as_evidence(
+    monkeypatch, already_available,
+):
+    calls = []
+
+    async def read(query):
+        return _FILING_SNAPSHOT if already_available else {}
+
+    async def collect(ticker, *args, **kwargs):
+        calls.append(ticker)
+        return {"status": "not_collected", "reason": "issuer_not_found"}
+
+    monkeypatch.setattr(filing_collection, "collect_missing_sec_filings", collect)
+    model = FilingRecoveryModel(responses=[
+        _call("read_company_filings", {"ticker": "NVDA"}, "read"),
+        _call("collect_missing_sec_filings", {"ticker": "NVDA"}, "collect"),
+        _call("collect_missing_sec_filings", {"ticker": "NVDA"}, "retry"),
+        AIMessage(content="The filing reported 100 USD in revenue."),
+    ])
+    result = await research_brief(
+        model, "Read NVDA's recent SEC filings and report revenue.", "NVDA", read, lambda _: None,
+        canvas={},
+    )
+
+    assert calls == ([] if already_available else ["NVDA"])
+    assert model.tool_results["collect"]["status"] == "not_collected"
+    if already_available:
+        assert result.observations["observation_1"]["tool"] == "read_company_filings"
+    else:
+        assert not result.observations
+        assert "100 USD" not in result.brief
+        assert "NVDA" in result.brief and "티커" in result.brief
+
+
 @pytest.mark.asyncio
 async def test_connected_agent_uses_typed_edit_and_streams_latest_real_todos():
     calls = []
@@ -51,7 +177,7 @@ async def test_connected_agent_uses_typed_edit_and_streams_latest_real_todos():
         return {"status": "staged", "blockIds": ["a"]}
 
     class EditingModel(ResearchModel):
-        bound_tool_names: list[set[str]] = []
+        bound_tool_names: list[set[str]] = Field(default_factory=list)
 
         def bind_tools(self, tools, **kwargs):
             names = {candidate.name for candidate in tools}

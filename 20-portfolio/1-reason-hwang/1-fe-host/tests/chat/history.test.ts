@@ -23,14 +23,17 @@ test("history normalizes visible roles and text blocks without exposing tools or
 });
 
 test("only the latest final assistant receives the snapshot presentation", () => {
+  const canvasItems = [{ id: "chart-2:chart", title: "가격 차트", declaration: "price" }];
   const state = { values: { messages: [
     { type: "human", content: "first" }, { type: "ai", content: "first answer" },
     { role: "user", content: "second" }, { role: "assistant", content: "second answer" },
-  ], presentation: { id: "chart-2", program: 'root = Text("Latest chart");' } } };
+  ], presentation: { id: "chart-2", program: 'root = Col([price])\nprice = Text("Latest chart")', canvasItems } } };
   const messages = normalizeThreadMessages(state);
   assert.equal(messages[1].program, undefined);
+  assert.equal(messages[1].canvasItems, undefined);
   assert.equal(messages[3].program, state.values.presentation.program);
   assert.equal(messages[3].presentationId, "chart-2");
+  assert.deepEqual(messages[3].canvasItems, canvasItems);
   assert.deepEqual(normalizeThreadMessages(state), messages);
   const pending = normalizeThreadMessages({ values: { ...state.values, messages: [...state.values.messages, { type: "human", content: "third" }] } });
   assert.equal(pending.some(message => message.program), false);

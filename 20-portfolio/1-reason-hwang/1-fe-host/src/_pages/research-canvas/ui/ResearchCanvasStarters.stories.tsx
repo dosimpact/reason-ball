@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { researchCanvasStarterGroups } from "../model/starter-groups";
+import { researchCanvasStarterGroups, secPilotStarterQuestions } from "../model/starter-groups";
 import { ResearchCanvasStarters } from "./ResearchCanvasStarters";
 import "./research-canvas.css";
 
@@ -20,6 +20,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BrowseAndRun: Story = {
+  args: { secPilotAvailable: true },
   play: async ({ canvasElement, args }) => {
     const starters = within(within(canvasElement).getByRole("region", { name: "시작 질문" }));
     for (const [index, group] of researchCanvasStarterGroups.entries()) {
@@ -60,5 +61,18 @@ export const Disabled: Story = {
     for (const button of buttons) await expect(button).toBeDisabled();
     await userEvent.click(buttons[0]);
     await expect(args.onRun).not.toHaveBeenCalled();
+  },
+};
+
+
+export const PilotUnavailable: Story = {
+  play: async ({ canvasElement }) => {
+    const starters = within(canvasElement);
+    await userEvent.click(starters.getByText("SEC 그래프로 보는 기업 관계", { selector: "summary", exact: true }));
+    for (const question of secPilotStarterQuestions) {
+      await expect(starters.queryByRole("button", { name: question })).not.toBeInTheDocument();
+    }
+    const filingGroup = researchCanvasStarterGroups.find(group => group.id === "sec-graph")!;
+    await expect(starters.getByRole("button", { name: filingGroup.questions[0] })).toBeVisible();
   },
 };

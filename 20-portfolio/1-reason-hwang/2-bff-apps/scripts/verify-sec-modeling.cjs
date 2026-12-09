@@ -160,6 +160,78 @@ async function main() {
   assert.equal(listing.items[0].filingDate, '2026-11-03');
   assert.equal((await request('/filings?offset=100')).total, 1);
   assert.ok((await request('/runs?offset=100')).total >= 4);
+  const ordinary = await request(`${route}/model-1/runs`, {}, 202);
+  const batchStore = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch' });
+  const filing = await store.filing('0000320193', '0000320193-26-000026');
+  const tagged = await batchStore.create(filing, 3, { extractionModel: 'gpt-6-luna' }, null);
+  assert.equal(tagged.config.batchTag, 'fixture-batch');
+  const batchClaim = await batchStore.claim();
+  assert.equal(batchClaim.runId, tagged.runId, 'Tagged worker skips older untagged jobs');
+  assert.equal((await store.run(ordinary.runId)).status, 'QUEUED');
+  assert.equal(await store.claim(), null, 'Global worker limit also covers tagged jobs');
+  await db.query(`UPDATE sec_modeling.runs SET lease_until=now()-interval '1 second' WHERE id=$1`, [tagged.runId]);
+  assert.deepEqual(await store.expired(), [], 'Untagged worker cannot reconcile a tagged lease');
+  assert.deepEqual((await batchStore.expired()).map(row => row.runId), [tagged.runId]);
+  await batchStore.finish(batchClaim, 'FAILED', { code: 'FIXTURE' }, true);
+  await request(`/runs/${ordinary.runId}/cancel`, {});
+  const sourceLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'source' });
+  const analysisLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'analysis' });
+  const otherAccession = '0000320193-26-000027';
+  await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+    VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, otherAccession, html, filing.sourceHash]);
+  const otherFiling = await store.filing(filing.cik, otherAccession);
+  const analysis = await analysisLane.create(filing, 3, { extractionModel: 'gpt-6-luna' }, null);
+  const sameFilingSource = await sourceLane.create(filing, 1, { extractionModel: 'gpt-5.6-sol' }, null);
+  const independentSource = await sourceLane.create(otherFiling, 1, { extractionModel: 'gpt-5.6-sol' }, null);
+  const claimedAnalysis = await analysisLane.claim();
+  assert.equal(claimedAnalysis.runId, analysis.runId);
+  assert.equal((await sourceLane.claim()).runId, independentSource.runId);
+  assert.equal((await store.run(sameFilingSource.runId)).status, 'QUEUED');
+  assert.equal(await sourceLane.claim(), null, 'Only one source lane runs per batch');
+  assert.equal(await batchStore.claim(), null, 'Unrestricted workers remain exclusive');
+  await db.query(`UPDATE sec_modeling.runs SET lease_until=now()-interval '1 second' WHERE id=$1`, [analysis.runId]);
+  assert.deepEqual(await sourceLane.expired(), [], 'Source worker cannot reconcile an analysis lease');
+  assert.deepEqual((await analysisLane.expired()).map(row => row.runId), [analysis.runId]);
+  await analysisLane.finish(claimedAnalysis, 'FAILED', { code: 'FIXTURE' }, true);
+  const statementsLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-2' });
+  const factsLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-3' });
+  const thirdAccession = '0000320193-26-000028';
+  await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+    VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, thirdAccession, html, filing.sourceHash]);
+  const thirdFiling = await store.filing(filing.cik, thirdAccession);
+  const statements = await statementsLane.create(filing, 2, { extractionModel: 'gpt-5.6-sol' }, 'fixture-input');
+  const earlierFacts = await factsLane.create(filing, 3, { extractionModel: 'gpt-6-luna' }, null);
+  const independentFacts = await factsLane.create(thirdFiling, 3, { extractionModel: 'gpt-6-luna' }, null);
+  assert.equal((await statementsLane.claim()).runId, statements.runId);
+  assert.equal((await factsLane.claim()).runId, independentFacts.runId);
+  assert.equal((await store.run(earlierFacts.runId)).status, 'QUEUED');
+  assert.equal((await store.run(independentSource.runId)).status, 'RUNNING');
+  assert.equal(await analysisLane.claim(), null, 'Combined lane remains exclusive with either analysis stage');
+  const parallelSource = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'source', secModelingSourceMaxActive: 2 });
+  const parallelCandidates = [];
+  for (const accessionNo of ['0000320193-26-000029', '0000320193-26-000030']) {
+    await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+      VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, accessionNo, html, filing.sourceHash]);
+    const candidate = await store.filing(filing.cik, accessionNo);
+    parallelCandidates.push(await parallelSource.create(candidate, 1, { extractionModel: 'gpt-5.6-sol' }, null));
+  }
+  const additionalClaims = (await Promise.all([parallelSource.claim(), parallelSource.claim()])).filter(Boolean);
+  assert.equal(additionalClaims.length, 1, 'One active source job leaves only one extra slot under concurrent claims');
+  assert.equal(additionalClaims[0].runId, parallelCandidates[0].runId);
+  assert.equal((await store.run(parallelCandidates[1].runId)).status, 'QUEUED');
+  assert.equal((await store.run(sameFilingSource.runId)).status, 'QUEUED', 'Parallel capacity does not bypass the filing lock');
+  const parallelStatements = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-2', secModelingStage2MaxActive: 2 });
+  const statementCandidates = [];
+  for (const accessionNo of ['0000320193-26-000031', '0000320193-26-000032']) {
+    await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
+      VALUES($1,$2,'8-K','https://example.invalid/fixture',$3,$4)`, [filing.cik, accessionNo, html, filing.sourceHash]);
+    const candidate = await store.filing(filing.cik, accessionNo);
+    statementCandidates.push(await parallelStatements.create(candidate, 2, { extractionModel: 'gpt-5.6-sol' }, 'fixture-input'));
+  }
+  const statementClaims = (await Promise.all([parallelStatements.claim(), parallelStatements.claim()])).filter(Boolean);
+  assert.equal(statementClaims.length, 1, 'One active model 2 leaves only one extra model 2 slot');
+  assert.equal(statementClaims[0].runId, statementCandidates[0].runId);
+  assert.equal((await store.run(statementCandidates[1].runId)).status, 'QUEUED');
   await new Promise((resolve, reject) => {
     const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));

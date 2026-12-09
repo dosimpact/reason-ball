@@ -1,0 +1,154 @@
+{
+  "baselineCommit": "2acfb7aeb0613f0340549dcfb5f8cd6cb5c3a5a7",
+  "snapshotDate": "2026-12-05",
+  "forms": [
+    "10-K"
+  ],
+  "selection": "Two most recent locally stored original 10-Ks per ticker, including the five resource benchmark accessions.",
+  "tickersWithoutStored10K": [
+    "ANET",
+    "VRT"
+  ],
+  "filings": [
+    {
+      "ticker": "AMAT",
+      "accession": "0000006951-24-000044",
+      "cik": "0000006951",
+      "date": "2024-12-13",
+      "checksum": "2494a05538fc2c1f3fb6b12370bbb8f141729437ab74db229c48bf0099fb483f"
+    },
+    {
+      "ticker": "AMAT",
+      "accession": "0001628280-25-056742",
+      "cik": "0000006951",
+      "date": "2025-12-12",
+      "checksum": "20e104a7400b72d10c87461abee11df584a81a54abaabd418f2aa696d5df520f"
+    },
+    {
+      "ticker": "AMD",
+      "accession": "0000002488-25-000012",
+      "cik": "0000002488",
+      "date": "2025-02-05",
+      "checksum": "f0bf17d0d189786ed5e6a860d613abee5c8f870fd167b4ac499de66cacdea0b6"
+    },
+    {
+      "ticker": "AMD",
+      "accession": "0000002488-26-000018",
+      "cik": "0000002488",
+      "date": "2026-02-04",
+      "checksum": "c5a2fe681c2ef7e99764a3d5e890326594156abf12ff8b1c1ae250e7789fc166"
+    },
+    {
+      "ticker": "LRCX",
+      "accession": "0000707549-25-000075",
+      "cik": "0000707549",
+      "date": "2025-08-11",
+      "checksum": "c2d9bbf469779cf71082bc915e1dd184ffcf6f53c1701c09326fae9a42051445"
+    },
+    {
+      "ticker": "LRCX",
+      "accession": "0000707549-26-000037",
+      "cik": "0000707549",
+      "date": "2026-08-07",
+      "checksum": "3a1c1129c8f16e90d1257ac92dda39b61cb55d728acacc7e5a917abbc784745e"
+    },
+    {
+      "ticker": "MSFT",
+      "accession": "0000950170-25-100235",
+      "cik": "0000789019",
+      "date": "2025-07-30",
+      "checksum": "c92fa7586cd3d8ffc62e61859db6f1b8139bf806e7608f032e2cc0a466e6d627"
+    },
+    {
+      "ticker": "MSFT",
+      "accession": "0001193125-26-323660",
+      "cik": "0000789019",
+      "date": "2026-07-29",
+      "checksum": "8280da84d81fb57b3f3684e0af6e94d581e76502a1a0bb84f8067624064faa22"
+    },
+    {
+      "ticker": "MU",
+      "accession": "0000723125-25-000028",
+      "cik": "0000723125",
+      "date": "2025-10-03",
+      "checksum": "15691c331e57e53a1a1e8e017769d4ae1efc7a083afc18f43495887abb4b541d"
+    },
+    {
+      "ticker": "MU",
+      "accession": "0000723125-26-000023",
+      "cik": "0000723125",
+      "date": "2026-10-09",
+      "checksum": "ed9d6ba2bc85c0e971eafd97ebd7ffa1356b22f0ea4dd89f5342ba840613b382"
+    },
+    {
+      "ticker": "NVDA",
+      "accession": "0001045810-25-000023",
+      "cik": "0001045810",
+      "date": "2025-02-26",
+      "checksum": "56f3f2434c32bcee67a3c1aea47dc9fb5abcb27821def7a23eed9e44284c3e15"
+    },
+    {
+      "ticker": "NVDA",
+      "accession": "0001045810-26-000021",
+      "cik": "0001045810",
+      "date": "2026-02-25",
+      "checksum": "6e5838973d56b8578587c971a92eaafa0672ab2193cbaf5f81fd4e3d115093c7"
+    },
+    {
+      "ticker": "QCOM",
+      "accession": "0000804328-25-000085",
+      "cik": "0000804328",
+      "date": "2025-11-05",
+      "checksum": "7a3b728987f1ad08f7f073c3b2ff21c455607dc2e20d5b6bab8e7889ad9fe8d3"
+    },
+    {
+      "ticker": "QCOM",
+      "accession": "0000804328-26-000128",
+      "cik": "0000804328",
+      "date": "2026-11-04",
+      "checksum": "d2097061f9783f7110833c4fa371d77db462107c504dba9e7d029a408843911e"
+    },
+    {
+      "ticker": "SNPS",
+      "accession": "0000883241-24-000024",
+      "cik": "0000883241",
+      "date": "2024-12-19",
+      "checksum": "0a7dd6eeda22b9ec71104e0b5300e6fdd5edf3af7a52f4b7a7098b18e8e030d0"
+    },
+    {
+      "ticker": "SNPS",
+      "accession": "0000883241-25-000028",
+      "cik": "0000883241",
+      "date": "2025-12-22",
+      "checksum": "491b8d5d7217175b26c891524fa96d3fae5ae0a91c76a0644c0f1493be155c2f"
+    }
+  ],
+  "activePublicationsBeforeExperiment": {
+    "filing:0000002488:0000002488-26-000018:1": "76b5078f11b7311b2da95a5743f72b27a844e465879bfbd37ca214a821d1501b",
+    "filing:0000002488:0000002488-26-000018:2": "afa831d55ffa12d12cdc2ef5b29927e66750503694f137404736d484d918870f",
+    "filing:0000002488:0000002488-26-000018:3": "41d3add62040c9482570ee8071231f189370e72266d80103218b9a0b72d71f0e",
+    "filing:0000006951:0001628280-25-056742:3": "f232ffdcfb4801b003c0cd1c2f3ab63e06abb1277efab1f618b545f8209b73f3",
+    "filing:0000097476:0000097476-26-000059:3": "4b967306f21edca98f2cb10dca16184d0258159f4c5dbc9a01d5877a9f610565",
+    "filing:0000320193:0000320193-26-000026:1": "401866e7c3a4c0b4b0fd10bbe080cc875ab35d5fd0e0c750c8c0837ab1c6d0f4",
+    "filing:0000320193:0000320193-26-000026:2": "1e700dec6c8c613babb5c862e3635d22b58b94f621f7656f8e26b0d3f0372cf3",
+    "filing:0000320193:0000320193-26-000026:3": "19b4243b8c46511cf1c946e804006c85bfb3442bd64433200a714bb7a12e3bb3",
+    "filing:0000707549:0000707549-26-000037:1": "7281784708fa181fefcd911709aab165454a5c3f0dae3a3b5ced953fe41c4dc5",
+    "filing:0000707549:0000707549-26-000037:2": "fbe4d564df466a74fa0622c51ddaa53ff6eb15246ea1acdeacc330139e7c3c01",
+    "filing:0000707549:0000707549-26-000037:3": "1142942aa67dc607ea9f83bdcf7144a86d477cf21d1374168d6076815be394c0",
+    "filing:0000723125:0000723125-26-000023:1": "27fd9fd0df90159bd0559272de5acfa03902f485653bb1cc0110f4f73b16f9b5",
+    "filing:0000723125:0000723125-26-000023:2": "07495b596f41354e03a432ff4d898f16b167d2453e607ae2619002e1fbaab41e",
+    "filing:0000723125:0000723125-26-000023:3": "6ed125b600afca30250258b27dd3fe8f57776d4ee1edb26f7ed576b6430b70f5",
+    "filing:0000804328:0000804328-26-000128:1": "ddbd6bbbaaad7cce41bd7da6a925d954d9cb381fc150077aabafbaa63ff9c64b",
+    "filing:0000804328:0000804328-26-000128:2": "5a8a149bc48ad4c17b9a91e320fb32cde2391d91764054d835a774ba2bc3e8c9",
+    "filing:0000804328:0000804328-26-000128:3": "72c2ad75c3bd4790a95ed3b87b2d270ce433b29968ddfac4db1d739d681fdf48",
+    "filing:0000883241:0000883241-25-000028:1": "9238312beaa593d364076443ffffad79012427c4157a4c367ae506909ae29569",
+    "filing:0000883241:0000883241-25-000028:2": "f234ddf2ce4f77459ac8ac827c07e5261f86d0560d10ac1c86b2066f8c981863",
+    "filing:0000883241:0000883241-25-000028:3": "8a6386b23da2785272f72952154a80847fbd7498a65c229e4603ce29151de837",
+    "filing:0001045810:0001045810-26-000021:1": "ae392893ffc0c22720e67b2f965a31015d8489b0a77c06d66f30396b0a966655",
+    "filing:0001045810:0001045810-26-000021:2": "68d8d3159bd88c3e624bcdb715321a3dd4c18a63c9744a130c2ea4eee3fe65ce",
+    "filing:0001045810:0001045810-26-000021:3": "21a9a0a301682eaf6bf86c38e9a1afa1d17c95a78c37fb34b1f66154c36ea492",
+    "filing:0001834584:0001834584-26-000024:1": "9eb27b0865ee7f25b1b33f1354a4c765448a9959df8e1ceae726bf17ffb6c1d1",
+    "filing:0001834584:0001834584-26-000024:2": "c383ed357921b11156c5fc857b77cc6f065a9ead850a3f10a6dad7629099fabb",
+    "filing:0001834584:0001834584-26-000024:3": "ecc3a04de0c2dad0036423b77c3d3bc4746cd4f0c1c4c56cc997a93257f9e8ae"
+  }
+}

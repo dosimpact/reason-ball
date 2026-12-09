@@ -98,6 +98,23 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
       cik: '0000000011', accessionNo: `0000000011-26-00000${index + 6}`, formType: '10-K',
       filingUrl: 'https://example.invalid/raw', filingDate: '2026-01-01', status,
     })));
+    const collectorOverviewFixtures = [
+      ['2', '10-K', null],
+      ['2', '10-Q/A', 'Stored document with pending status'],
+      ['3', '8-K/A', ''],
+      ['3', '20-F', 'Outside collection forms'],
+      ['21', '10-K', 'Issuer ticker is null'],
+      ['22', '10-Q', 'Issuer ticker is empty'],
+      ['23', '8-K', 'Issuer ticker contains only spaces'],
+      ['99', '10-Q', 'Issuer row is missing'],
+    ];
+    await app.get(DataSource).getRepository(Filing).save(collectorOverviewFixtures.map(([cik, formType, documentContent], index) => ({
+      cik: cik.padStart(10, '0'),
+      accessionNo: `overview-${index}`,
+      formType,
+      documentContent,
+      filingUrl: 'https://example.invalid/overview',
+    })));
     let failedOnce = false;
     app.get(SecClientService).downloadDocument = async url => {
       if (url.endsWith('/retry.htm') && !failedOnce) { failedOnce = true; throw new Error('Fixture transient document failure'); }
@@ -107,7 +124,12 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     const columns = (cik, year, doc) => ({ accessionNumber: [`${cik}-${year}-000001`], form: ['10-K'],
       filingDate: [`20${year}-01-01`], reportDate: [`20${year}-01-01`], primaryDocument: [doc] });
     app.get(SecClientService).getJson = async url => {
-      if (url.endsWith('/company_tickers.json')) return { 0: { cik_str: 1, ticker: 'AAA', title: 'Group 1' } };
+      if (url.endsWith('/company_tickers.json')) return {
+        0: { cik_str: 1, ticker: 'AAA-B', title: 'Group 1' },
+        3: { cik_str: 1, ticker: 'AAA', title: 'Group 1' },
+        1: { cik_str: 91, ticker: 'NEW', title: 'New issuer' },
+        2: { cik_str: 92, ticker: 'SKIP', title: 'Other issuer' },
+      };
       if (url.endsWith('/CIK0000000005.json')) { await delay(300); return { filings: { recent: columns('0000000005','26','fixture.htm') } }; }
       if (url.endsWith('/CIK0000000002.json')) throw new Error('Fixture SEC unavailable');
       if (url.endsWith('/CIK0000000003.json')) return { filings: { recent: columns('0000000003','26','retry.htm') } };
@@ -129,12 +151,12 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   const overview = await (await fetch(`${baseUrl}/overview`)).json();
   if (overview.companies !== (routeSuite ? 15 : 8) || overview.tickerCompanies !== (routeSuite ? 10 : 5)) throw new Error(`Unexpected overview company counts: ${JSON.stringify(overview)}`);
   if (routeSuite) {
-    if (overview.totalFilings !== 17 || overview.contentFilings !== 15 || overview.forms.find(row => row.formType === '10-K/A')?.total !== 4) throw new Error(`Unexpected overview filing counts: ${JSON.stringify(overview)}`);
+    if (overview.totalFilings !== 25 || overview.contentFilings !== 21 || overview.forms.find(row => row.formType === '10-K/A')?.total !== 4) throw new Error(`Unexpected overview filing counts: ${JSON.stringify(overview)}`);
     const page = await (await fetch(`${baseUrl}/filings?cik=6&includeAmendments=false`)).json();
     if (!page.items.length || page.items.some(row => row.hasContent !== true || 'content' in row)) throw new Error('Filing presence metadata is incorrect');
+  } else if (overview.collectorFilings.total !== 0 || overview.collectorFilings.content !== 0 || overview.collectorFilings.formTypes.length !== 6) {
+    throw new Error(`Unexpected empty collector overview: ${JSON.stringify(overview.collectorFilings)}`);
   }
-  const plan = await app.get(DataSource).query("EXPLAIN SELECT form_type, count(*), count(*) FILTER (WHERE document_content IS NOT NULL AND document_content <> '') FROM filings GROUP BY form_type");
-  console.log('Overview EXPLAIN:', plan.map(row => row['QUERY PLAN']).join(' | '));
   console.log('PASS overview counts and content flags');
   if (process.argv.includes('--serve')) {
     console.log('Waiting for browser verification; stop with Ctrl-C.');

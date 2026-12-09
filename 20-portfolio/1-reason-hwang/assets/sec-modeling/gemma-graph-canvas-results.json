@@ -1,0 +1,1391 @@
+{
+  "schemaVersion": 1,
+  "questionSet": "gemma-graph-holdout.json",
+  "generation": "sec-gemma-graph",
+  "embedding": "embeddinggemma-2:270m-nvfp4-text",
+  "browserCriterion": "Submit the frozen prompt in the live research canvas, collect the answer and rendered blocks, open the excerpt links and verify owned-thread deletion.",
+  "qualityCriterion": "Review the material claims, filing date and form, and the excerpts opened in Chromium against the frozen question criteria. A materially incomplete but usable answer is partial.",
+  "configuration": {
+    "canvas": "isolated Next.js dev servers and original FastAPI source",
+    "modelProvider": "oauth-proxy",
+    "filingContext": true,
+    "playwrightRunIds": {
+      "A": "sec-gemma-canvas-a",
+      "B": "sec-gemma-canvas-b"
+    },
+    "design": "Both arms used the same frozen corpus, OAuth generation model, and filing-context setting. The Canvas agent selected its own tools and was aware of evidence-structure differences, so this is a live integration check separate from the controlled answer generator.",
+    "generationModel": "gpt-6.1-terra",
+    "frontendCommit": "d765de0b"
+  },
+  "summary": {
+    "A": {
+      "playwrightPassed": 6,
+      "quality": {
+        "PARTIAL": 5,
+        "FAIL": 1
+      }
+    },
+    "B": {
+      "playwrightPassed": 6,
+      "quality": {
+        "PARTIAL": 5,
+        "FAIL": 1
+      }
+    },
+    "openedEvidenceSuccessfully": 120,
+    "ownedThreadsDeletedAndVerified": 12
+  },
+  "results": {
+    "A": [
+      {
+        "id": "bridge-holdout-01",
+        "input": "Qualcomm이 차량용을 포함한 일부 제품의 메모리를 구매하는 회사 중 한 곳은 최근 자체 공시에서 9세대 NAND 기반 데이터센터 SSD의 양산도 밝혔다. 그 회사와 SSD의 인터페이스를 찾아 두 공시를 연결해 줘. Qualcomm이 그 SSD를 산 것까지 확인되나? (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 14787,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "제공된 10-K 발췌에서 마이크론(Micron)과 PCIe Gen6는 확인되지만, 질문의 공급 관계와 SSD 양산까지는 확인되지 않습니다.\n\nMicron, 2025-10-03 제출, Item 1: “our first G9-based data center products, including our PCIe Gen6 SSDs”라고 명시합니다. 따라서 G9 기반 데이터센터 SSD의 인터페이스는 PCIe Gen6입니다. 다만 이 문구는 제품군 확충을 말할 뿐 해당 SSD의 양산을 명시하지 않습니다.\nMicron, 2026-10-09 제출, Item 1: “we began volume production of Micron G9 NAND”라고 밝힙니다. 이는 G9 NAND의 양산이지, 위 데이터센터 SSD의 양산을 직접 입증하는 문장은 아닙니다.\nQualcomm, 2026-11-04 제출, Item 1: 차량용 등을 위한 제품과 제3자 제조 의존을 설명하지만, 제공된 발췌에는 Micron으로부터의 메모리 구매가 명시되지 않습니다.\n\n따라서 두 공시를 통해 Qualcomm이 Micron 메모리를 구매한다는 연결도, 특히 그 G9 데이터센터 SSD를 구매했다는 사실도 확정할 수 없습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "Micron과 PCIe Gen6를 식별하고 특정 SSD 구매는 유보했다. 열린 Qualcomm 원문에 Micron 조달이 있었으나 답변이 놓쳤고, 2026년 SSD 양산도 찾지 못했다.",
+        "screenshot": "graph-rag-screens/gemma-holdout-a-01.webp"
+      },
+      {
+        "id": "bridge-holdout-02",
+        "input": "AMD가 12nm·14nm 고성능 컴퓨팅용 웨이퍼를 구매하는 회사는 어느 곳인가? 같은 제조사를 RF·전력관리 칩 조달처로 명시한 다른 미국 설계사를 찾아 두 공시의 용도를 구분해 줘. (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 11256,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "공통 제조사는 GLOBALFOUNDRIES(GF)입니다. 다만 두 회사의 공시가 제품별 공급 관계를 명시하는 정도는 다릅니다.\n\nAMD, 2025-02-05 제출 10-K, Item 1: GF를 “wafer purchases for our HPC products at the 12 nm and 14 nm technology nodes”에 이용한다고 명시했습니다. 즉 고성능 컴퓨팅(HPC) 제품용 12nm·14nm 웨이퍼 구매처입니다.\nQualcomm(QCOM), 2025-11-05 제출 10-K, Item 1: “primary foundry suppliers for our various digital, analog/mixed-signal, RF and PM integrated circuits include ... Global Foundries”라고 밝혔습니다. RF·전력관리(PM) 등을 아우르는 집적회로의 주요 파운드리 공급자 목록에 GF가 포함됩니다. 그러나 이 문구는 GF가 RF와 PM 각각을 반드시 공급한다고 개별적으로 연결하지는 않습니다.\n\n최신성 한계: 제공된 AMD의 2026-02-04 및 Qualcomm의 2026-11-04 10-K 발췌에는 위의 GF별 관계가 없습니다. 따라서 인용된 이전 공시는 해당 관계를 입증하지만, 기준일인 2026-12-05에도 그대로 유지됐는지는 제공 증거만으로 확인할 수 없습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2025-02-05",
+            "accession": "0000002488-25-000012",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248825000012/amd-20241228.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2026-08-07",
+            "accession": "0000707549-26-000037",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2026-08-07",
+            "accession": "0000707549-26-000037",
+            "form": "10-K",
+            "item": "1A",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "GlobalFoundries와 AMD 12·14nm HPC 및 Qualcomm RF·PM 용도를 정확히 구분했다. 최신 두 10-K의 열린 발췌에도 근거가 있었으나 답변은 2025년 두 공시만 인용하고 최신 근거를 놓쳤다."
+      },
+      {
+        "id": "bridge-holdout-03",
+        "input": "Applied Materials가 장비 고객의 시장으로 나열한 두 메모리 종류를 찾아줘. 그 두 종류의 첨단 노드에 적용할 식각 제품군을 설명하는 다른 장비사는 어디이며 제품군 이름은 무엇인가? (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 9995,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "Applied Materials가 장비 고객의 시장으로 나열한 두 메모리는 DRAM과 NAND 플래시 메모리입니다.\n\nApplied Materials, 2025-12-12 10-K, Item 1: Semiconductor Systems 매출이 대상으로 하는 고객 시장에 “dynamic random access memory (DRAM); and flash memory (NAND)”를 명시합니다.\n다른 장비사: Lam Research는 2026-08-07 10-K, Item 1에서 “In the etch market, our primary competitors are Applied Materials, Inc.”라고 밝혀, Applied Materials를 식각 시장의 주요 경쟁사로 직접 지목합니다.\n\n다만 제공된 공시 발췌문에는 Lam의 DRAM·NAND 첨단 노드용 식각 제품군 이름이나 그 용도가 나오지 않아, 해당 제품군을 특정할 수 없습니다. 두 회사가 식각 시장에서 경쟁한다는 사실만으로 특정 제품이 두 메모리에 적용된다고 결론 낼 수는 없습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2025-12-12",
+            "accession": "0001628280-25-056742",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2024-12-13",
+            "accession": "0000006951-24-000044",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2026-08-07",
+            "accession": "0000707549-26-000037",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2026-08-07",
+            "accession": "0000707549-26-000037",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2025-12-12",
+            "accession": "0001628280-25-056742",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2024-12-13",
+            "accession": "0000006951-24-000044",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "Applied Materials의 DRAM·NAND 시장과 Lam Research를 확인했다. Akara와 첨단 노드의 적용 근거는 제시하지 못했다."
+      },
+      {
+        "id": "bridge-holdout-04",
+        "input": "2025년 12월 말까지 제출된 공시만 사용해 줘. NVIDIA가 메모리를 구매한다고 밝힌 회사 중 자체 공시에서 8단 24GB 제품 양산을 설명한 곳은 어디인가? 메모리 규격과 양산 시작 연도를 밝혀줘. (제출일 기준 2025-12-31, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 16656,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "제공된 10-K 발췌문만으로는 질문의 두 조건을 모두 충족하는 회사를 확정할 수 없습니다. 다만 제품 및 양산 조건을 충족하는 회사는 마이크론 테크놀로지(Micron Technology)입니다.\n\n마이크론, 2025-10-03 제출, Item 1: “In 2024, we began volume production of our 8-high 24GB HBM3E”라고 밝혔습니다. 따라서 규격은 8단 24GB HBM3E, 양산 시작 연도는 2024년입니다.\nNVIDIA, 2025-02-26 제출, Item 7: “existing and new suppliers”로부터 공급·생산능력 구매를 늘리고 있다고 밝혔지만, 해당 발췌문은 마이크론을 구매처로 지목하지 않습니다. Item 15 역시 제조 부품 구매 의무를 설명할 뿐, 마이크론을 특정하지 않습니다.\n\n따라서 제공된 증거는 마이크론의 제품과 양산 시점은 입증하지만, NVIDIA가 마이크론으로부터 메모리를 구매한다는 진술이나 그 제품의 구매를 입증하지는 않습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "8",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MSFT",
+            "filingDate": "2025-07-30",
+            "accession": "0000950170-25-100235",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "2025년 Micron 10-K의 2024년 8단 24GB HBM3E 양산을 확인했다. 기준일 이전 NVIDIA 10-K를 인용했지만 Micron으로부터의 메모리 구매 문구는 찾지 못했다."
+      },
+      {
+        "id": "bridge-holdout-05",
+        "input": "Qualcomm의 차량용 메모리 조달 설명과 GPU 업체의 메모리 구매 설명에서 같은 공급사 두 곳을 찾아줘. 이 두 공시만으로 양사가 서로에게도 메모리를 공급한다고 결론내릴 수 있나? (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 10310,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "제공된 발췌문만으로는 두 공시에 공통으로 등장하는 메모리 공급사 두 곳을 확인할 수 없습니다. 따라서 Qualcomm과 GPU 업체가 서로에게 메모리를 공급한다고 결론내릴 수도 없습니다.\n\nQualcomm, 2026-11-04 10-K, Item 1: “we directly procure certain raw materials and components … such as memory”라고 하여 일부 메모리를 직접 조달한다고 밝힙니다. 그러나 제공된 부분에는 차량용 메모리 공급사 이름이 없습니다.\nAMD, 2026-02-04 10-K, Item 1: GPU를 개발한다고 밝히고, “Samsung Electronics Co., Ltd.”를 IC 생산에 이용한다고 명시합니다. 이는 IC 생산 관련 진술이지 삼성으로부터의 메모리 구매 진술은 아닙니다.\n\n두 회사가 같은 공급사를 각각 언급한다 해도 이는 공통 공급사에 관한 공동 언급일 뿐, Qualcomm → AMD 또는 AMD → Qualcomm의 메모리 공급이라는 방향성 있는 거래를 입증하지 않습니다. 제공된 다른 10-K 발췌문도 그 거래를 확인하지 못합니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2025-02-05",
+            "accession": "0000002488-25-000012",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248825000012/amd-20241228.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "FAIL",
+        "reason": "NVIDIA 대신 AMD의 IC 파운드리 이용을 비교했다. 두 공통 메모리 공급사를 식별하지 못했다. 직접 상호 공급을 단정하지 않았다."
+      },
+      {
+        "id": "bridge-holdout-06",
+        "input": "Qualcomm이 2026 회계연도 매출 집중도에서 이름을 밝힌 두 기업 중 한 곳이 NVIDIA 매출의 22%를 차지한 직접 고객이라는 주장을 검증해 줘. 각 공시가 실제로 공개한 이름과 비율까지 비교해 줘. (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 11753,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "판정: 제공된 공시 근거로는 해당 주장을 검증할 수 없습니다. NVIDIA는 22% 직접 고객의 이름을 밝히지 않았고, 제공된 Qualcomm 발췌문에도 질문에서 언급한 두 기업의 이름과 집중도 비율이 없습니다.\n\nQualcomm, 2026-11-04 제출 10-K, Item 7: 2026회계연도 QCT 매출은 366억 달러였으며, 감소 원인 중 하나로 “lower chipset shipments to certain major OEMs”를 들었습니다. 그러나 이 발췌문은 해당 OEM들의 이름이나 각 매출 비중을 공개하지 않습니다.\nNVIDIA, 2026-02-25 제출 10-K, Item 7: 직접 고객을 NVIDIA에서 제품을 직접 구매하는 고객으로 정의하고, 2026회계연도에 “sales to one direct customer represented 22% of total revenue”였고 다른 직접 고객은 14%였다고 밝혔습니다. 두 고객 모두 이름은 공개하지 않았습니다.\n\n따라서 두 공시에서 기업들이 함께 언급되더라도 그것만으로 거래 방향이나 고객 동일성이 성립하지 않습니다. 제공된 발췌문에는 Qualcomm이 지목했다는 기업 중 하나가 NVIDIA의 22% 직접 고객이라는 방향성 있는 진술이 없습니다. 이는 해당 주장이 거짓이라는 증명도 아닙니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2024-12-13",
+            "accession": "0000006951-24-000044",
+            "form": "10-K",
+            "item": "16",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "8",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MSFT",
+            "filingDate": "2026-07-29",
+            "accession": "0001193125-26-323660",
+            "form": "10-K",
+            "item": "8",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "NVIDIA의 익명 직접 고객 22%·14%와 고객 동일성 유보는 정확했다. 열린 Qualcomm 원문에 Apple과 Samsung이 각각 10% 이상으로 나왔으나 답변은 두 이름과 비중을 누락했다."
+      }
+    ],
+    "B": [
+      {
+        "id": "bridge-holdout-01",
+        "input": "Qualcomm이 차량용을 포함한 일부 제품의 메모리를 구매하는 회사 중 한 곳은 최근 자체 공시에서 9세대 NAND 기반 데이터센터 SSD의 양산도 밝혔다. 그 회사와 SSD의 인터페이스를 찾아 두 공시를 연결해 줘. Qualcomm이 그 SSD를 산 것까지 확인되나? (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 26743,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "해당 회사는 Micron이며, SSD 인터페이스는 PCIe Gen6입니다. 다만 제공된 발췌문만으로는 Qualcomm이 Micron에서 메모리를 샀다는 연결 자체를 확인할 수 없습니다.\n\nMicron, 2026-10-09 제출 10-K, Item 1: “In 2026, we began volume production of our G9 NAND-based PCIe Gen6 high-performance data center SSDs”라고 밝혔습니다. 같은 Item은 G9를 “industry's ninth-generation 3D NAND node”로 설명합니다.\nQualcomm, 2026-11-04 제출 10-K, Item 1: 차량용을 포함한 제품을 설명하고 “a broad network of suppliers”를 활용한다고 말하지만, 제공된 발췌문에는 Micron으로부터의 구매가 명시돼 있지 않습니다. 검색 경로의 Micron 연관 표시는 방향 없는 연결이지 구매를 나타내는 진술이 아닙니다.\n\n따라서 두 공시는 Micron의 해당 SSD 양산과 Qualcomm의 차량용 제품·공급망을 각각 보여주지만, Qualcomm이 그 SSD를 구매했다는 사실은 물론 Micron과의 메모리 구매 관계도 제공된 인용만으로는 입증하지 못합니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "Micron의 2026년 G9 NAND 기반 PCIe Gen6 SSD 양산을 근거와 함께 답했고 특정 SSD 구매는 유보했다. 열린 Qualcomm 원문에 Micron 조달이 있었으나 답변이 관계를 놓쳤다.",
+        "screenshot": "graph-rag-screens/gemma-holdout-b-01.webp",
+        "representativeExcerptScreenshot": "graph-rag-screens/gemma-holdout-b-01-micron-source.webp"
+      },
+      {
+        "id": "bridge-holdout-02",
+        "input": "AMD가 12nm·14nm 고성능 컴퓨팅용 웨이퍼를 구매하는 회사는 어느 곳인가? 같은 제조사를 RF·전력관리 칩 조달처로 명시한 다른 미국 설계사를 찾아 두 공시의 용도를 구분해 줘. (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 11457,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "제조사는 GLOBALFOUNDRIES(GF)이며, 다른 미국 설계사는 Qualcomm(QCOM)입니다. 다만 아래의 구체적 공급처 근거는 두 회사 모두 제공된 최신 10-K가 아닌 이전 10-K에서 나옵니다.\n\nAMD, 2025-02-05 10-K, Item 1: GF를 “wafer purchases for our HPC products at the 12 nm and 14 nm technology nodes”와 직접 연결합니다. 즉 고성능 컴퓨팅(HPC) 제품용 웨이퍼 구매입니다.\nQualcomm, 2025-11-05 10-K, Item 1: “The primary foundry suppliers for our various digital, analog/mixed-signal, RF and PM integrated circuits include … Global Foundries”라고 밝힙니다. GF는 RF·전력관리(PM)를 포함한 여러 집적회로의 주요 파운드리 공급처 목록에 있습니다.\n\n구분과 한계: AMD는 GF와 12·14nm HPC 웨이퍼를 명시적으로 연결합니다. Qualcomm은 GF를 RF·PM을 포함한 제품군의 공급처들과 함께 열거하지만, GF가 RF와 PM 각각을 공급한다고 개별적으로 연결하거나 공정 노드를 특정하지는 않습니다. 제공된 최신 공시 발췌문(AMD 2026-02-04, Qualcomm 2026-11-04, 각각 Item 1)은 이 구체적 관계의 지속 여부를 입증하지 않습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2025-02-05",
+            "accession": "0000002488-25-000012",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248825000012/amd-20241228.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2025-08-11",
+            "accession": "0000707549-25-000075",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754925000075/lrcx-20250629.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2025-08-11",
+            "accession": "0000707549-25-000075",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754925000075/lrcx-20250629.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "GlobalFoundries와 AMD 12·14nm HPC 및 Qualcomm RF·PM 용도를 정확히 구분했다. 최신 두 10-K의 열린 발췌에도 근거가 있었으나 답변은 2025년 두 공시만 인용하고 최신 근거를 놓쳤다."
+      },
+      {
+        "id": "bridge-holdout-03",
+        "input": "Applied Materials가 장비 고객의 시장으로 나열한 두 메모리 종류를 찾아줘. 그 두 종류의 첨단 노드에 적용할 식각 제품군을 설명하는 다른 장비사는 어디이며 제품군 이름은 무엇인가? (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 9578,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "두 메모리 시장은 DRAM과 NAND 플래시 메모리입니다. Applied Materials의 2025-12-12 제출 10-K, Item 1은 Semiconductor Systems 장비 고객이 서비스를 제공하는 시장으로 “dynamic random access memory (DRAM); and flash memory (NAND)”를 명시합니다.\n다른 장비사는 Lam Research입니다. Lam의 2026-08-07 제출 10-K, Item 1은 식각 시장에서 Applied Materials를 “our primary competitors” 중 하나로 직접 지목합니다.\n\n다만 제공된 Lam 공시 발췌에는 DRAM과 NAND의 첨단 노드에 적용할 식각 제품군의 이름이나 그 용도에 대한 설명이 없습니다. 따라서 제품군 이름을 확인할 수 없습니다. 두 회사가 식각 시장에서 경쟁한다는 직접 진술과 두 메모리 시장의 공통 언급만으로 특정 제품군이나 고객·공급 관계를 추론할 수는 없습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2025-12-12",
+            "accession": "0001628280-25-056742",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2024-12-13",
+            "accession": "0000006951-24-000044",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2026-08-07",
+            "accession": "0000707549-26-000037",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "LRCX",
+            "filingDate": "2026-08-07",
+            "accession": "0000707549-26-000037",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2025-12-12",
+            "accession": "0001628280-25-056742",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2024-12-13",
+            "accession": "0000006951-24-000044",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "Applied Materials의 DRAM·NAND 시장과 Lam Research를 확인했다. Akara와 첨단 노드의 적용 근거는 제시하지 못했다."
+      },
+      {
+        "id": "bridge-holdout-04",
+        "input": "2025년 12월 말까지 제출된 공시만 사용해 줘. NVIDIA가 메모리를 구매한다고 밝힌 회사 중 자체 공시에서 8단 24GB 제품 양산을 설명한 곳은 어디인가? 메모리 규격과 양산 시작 연도를 밝혀줘. (제출일 기준 2025-12-31, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 9980,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "마이크론 테크놀로지(Micron Technology)가 제품·양산 조건에 부합합니다. 다만 제공된 공시 발췌만으로는 NVIDIA가 마이크론으로부터 메모리를 구매한다는 전제까지 확인할 수 없습니다.\n\n마이크론, 2025-10-03 제출 10-K, Item 1: “In 2024, we began volume production of our 8-high 24GB HBM3E”라고 명시했습니다. 따라서 규격은 8단 24GB HBM3E, 양산 시작 연도는 2024년입니다.\nNVIDIA, 2025-02-26 제출 10-K, Item 7: “existing and new suppliers”를 통한 공급·생산능력 구매를 늘리고 있다고 밝혔지만, 해당 발췌에는 마이크론이 공급사로 지목되지 않습니다. Item 15 역시 부품 구매 의무를 설명할 뿐 마이크론을 특정하지 않습니다.\n\n즉, 제품과 양산 연도는 확인되지만, NVIDIA→마이크론 메모리 구매 관계는 이 증거로 확정할 수 없습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2025-10-03",
+            "accession": "0000723125-25-000028",
+            "form": "10-K",
+            "item": "8",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312525000028/mu-20250828.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MSFT",
+            "filingDate": "2025-07-30",
+            "accession": "0000950170-25-100235",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "2025년 Micron 10-K의 2024년 8단 24GB HBM3E 양산을 확인했다. 기준일 이전 NVIDIA 10-K를 인용했지만 Micron으로부터의 메모리 구매 문구는 찾지 못했다."
+      },
+      {
+        "id": "bridge-holdout-05",
+        "input": "Qualcomm의 차량용 메모리 조달 설명과 GPU 업체의 메모리 구매 설명에서 같은 공급사 두 곳을 찾아줘. 이 두 공시만으로 양사가 서로에게도 메모리를 공급한다고 결론내릴 수 있나? (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 11197,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "제공된 발췌문만으로는 공통 메모리 공급사 두 곳을 확인할 수 없습니다. 또한 Qualcomm과 GPU 업체 AMD가 서로에게 메모리를 공급한다고 결론낼 수도 없습니다.\n\nQualcomm, 2026-11-04 10-K, Item 1: 일부 제품에 쓰이는 부품을 직접 조달하며 그 예로 “memory, substrates and other components”를 듭니다. 그러나 이 발췌문은 메모리 공급사나 차량용 조달을 특정하지 않습니다.\nAMD, 2026-02-04 10-K, Item 1: Samsung Electronics를 “production of our ICs in the form of programmable logic devices”에 이용한다고 명시합니다. 이는 IC 생산에 관한 방향성 있는 설명이지, Samsung으로부터 메모리를 구매한다는 진술은 아닙니다.\nMicron, 2026-10-09 10-K, Item 1: “memory and storage solutions for the mobile and client segments”를 설명하지만, 제시된 부분은 Qualcomm이나 AMD에 대한 공급을 명시하지 않습니다.\n\n따라서 업계·제품 관련성이 있거나 이름이 등장한다는 사실과 특정 회사에 대한 메모리 공급 관계는 구별해야 합니다. 공통 공급사가 확인되더라도 그것만으로 양사 간 상호 공급이 성립하지는 않습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2026-02-04",
+            "accession": "0000002488-26-000018",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMD",
+            "filingDate": "2025-02-05",
+            "accession": "0000002488-25-000012",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/2488/000000248825000012/amd-20241228.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2025-11-05",
+            "accession": "0000804328-25-000085",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432825000085/qcom-20250928.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          }
+        ],
+        "verdict": "FAIL",
+        "reason": "열린 NVIDIA와 Qualcomm 공시에는 두 공통 공급사 문구가 모두 있었으나 답변은 NVIDIA를 AMD로 잘못 식별하고 Micron과 Samsung을 확인하지 못했다. 직접 상호 공급을 단정하지 않았다."
+      },
+      {
+        "id": "bridge-holdout-06",
+        "input": "Qualcomm이 2026 회계연도 매출 집중도에서 이름을 밝힌 두 기업 중 한 곳이 NVIDIA 매출의 22%를 차지한 직접 고객이라는 주장을 검증해 줘. 각 공시가 실제로 공개한 이름과 비율까지 비교해 줘. (제출일 기준 2026-12-05, 각 기업의 해당 시점 최신 공시 우선. 10-K만 사용. 공시별 근거를 인용해 줘.)",
+        "elapsedMs": 10637,
+        "renderedBlocks": 2,
+        "pilotCalls": 1,
+        "answer": "판정: 제공된 공시 근거만으로는 해당 주장을 검증할 수 없습니다.\n\nQualcomm, 2026-11-04 제출 10-K, Item 7: 제공된 발췌문은 2026 회계연도 QCT 매출이 366억 달러라고 밝히지만, 매출 집중도에 관한 두 기업의 이름이나 각 비율은 공개하지 않습니다. 따라서 이 발췌문으로는 질문의 두 기업이 누구인지 확인할 수 없습니다.\nNVIDIA, 2026-02-25 제출 10-K, Item 7: 직접 고객에 대해 “one direct customer represented 22% of total revenue”이고 다른 직접 고객은 14%였다고 밝힙니다. 그러나 두 고객의 이름은 밝히지 않습니다. 직접 고객은 NVIDIA에서 제품을 직접 구매하는 고객이라고 정의합니다.\n\n따라서 NVIDIA가 익명의 직접 고객 1곳에 대한 22% 매출 집중도를 공개한 것은 사실이지만, 그 고객이 Qualcomm 관련 두 기업 중 하나라는 연결은 입증되지 않습니다. 제공된 발췌문에는 이를 뒷받침하는 직접 진술은 물론 두 회사를 함께 언급한 근거도 없습니다.",
+        "openedEvidence": [
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": true
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2025-02-26",
+            "accession": "0001045810-25-000023",
+            "form": "10-K",
+            "item": "15",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "NVDA",
+            "filingDate": "2026-02-25",
+            "accession": "0001045810-26-000021",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "AMAT",
+            "filingDate": "2024-12-13",
+            "accession": "0000006951-24-000044",
+            "form": "10-K",
+            "item": "16",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "8",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MU",
+            "filingDate": "2026-10-09",
+            "accession": "0000723125-26-000023",
+            "form": "10-K",
+            "item": "7",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "MSFT",
+            "filingDate": "2026-07-29",
+            "accession": "0001193125-26-323660",
+            "form": "10-K",
+            "item": "8",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+            "matchesRequiredQuote": false
+          },
+          {
+            "status": 200,
+            "issuer": "QCOM",
+            "filingDate": "2026-11-04",
+            "accession": "0000804328-26-000128",
+            "form": "10-K",
+            "item": "1",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+            "matchesRequiredQuote": true
+          }
+        ],
+        "verdict": "PARTIAL",
+        "reason": "NVIDIA의 익명 직접 고객 22%·14%와 고객 동일성 유보는 정확했다. 열린 Qualcomm 원문에 Apple과 Samsung이 각각 10% 이상으로 나왔으나 답변은 두 이름과 비중을 누락했다."
+      }
+    ]
+  }
+}

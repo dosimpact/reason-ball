@@ -20,17 +20,20 @@ def test_canvas_context_has_independent_server_owned_items():
     data = presentation_input(report_state(), "saved-1")
     items = data["presentation_context"]["canvasItems"]
     assert [item["id"] for item in items] == ["saved-1:chart", "saved-1:indicator:0", "saved-1:indicator:1", "saved-1:indicator:2"]
+    assert [item["declaration"] for item in items] == ["canvasChart", "canvasIndicator0", "canvasIndicator1", "canvasIndicator2"]
     assert items[0]["instances"] == []
     assert all(len(item["instances"]) == 1 for item in items[1:])
 
 
-def test_canvas_id_guard_ignores_prose_and_rejects_missing_duplicate_and_foreign_ids():
-    valid = 'root = Col([Text("CanvasItem(fake)"), CanvasItem("saved:chart", "Price", [])], 2)'
-    assert canvas_item_errors(valid, {"saved:chart"}) == []
-    assert canvas_item_errors('root = Text("CanvasItem(\\"saved:chart\\", x, [])")', {"saved:chart"})
-    assert canvas_item_errors(valid, {"saved:chart", "saved:indicator:0"})
-    assert canvas_item_errors(valid + '\nother = CanvasItem("foreign", "", [])', {"saved:chart"})
-    assert canvas_item_errors(valid + '\nother = CanvasItem("saved:chart", "", [])', {"saved:chart"})
+def test_canvas_declaration_guard_checks_direct_children_and_disallows_wrappers():
+    valid = 'root = Col([Text("CanvasItem(fake)"), canvasChart], 2)\ncanvasChart = QueryPanel([])'
+    assert canvas_item_errors(valid, {"canvasChart"}) == []
+    assert canvas_item_errors(valid, {"canvasChart", "canvasIndicator0"})
+    assert canvas_item_errors(valid.replace("canvasChart],", "Col([canvasChart])],"), {"canvasChart"})
+    assert canvas_item_errors(valid.replace("canvasChart],", "canvasChart, canvasChart],"), {"canvasChart"})
+    assert canvas_item_errors(valid.replace("canvasChart],", "canvasChart, Col([canvasChart])],"), {"canvasChart"})
+    assert canvas_item_errors(valid + "\ncanvasChart = QueryPanel([])", {"canvasChart"})
+    assert canvas_item_errors(valid + '\nother = CanvasItem("saved:chart", "", [])', {"canvasChart"})
 
 
 @pytest.mark.asyncio
@@ -65,7 +68,7 @@ async def test_quote_rejects_element_from_other_report():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["valid", "invalid", "provider"])
-async def test_canvas_model_generation_preserves_evidence_and_validates_ids(mode):
+async def test_canvas_model_generation_preserves_evidence_and_validates_declarations(mode):
     import json
 
     class Model:
@@ -84,7 +87,13 @@ async def test_canvas_model_generation_preserves_evidence_and_validates_ids(mode
             items = payload["presentationContext"]["canvasItems"]
             if mode == "invalid":
                 return {"program": 'root = CanvasItem("foreign:chart", "Price", [])'}
-            return {"program": "root = Col([" + ",".join('CanvasItem(' + json.dumps(item["id"]) + ', "Chart", [FinancialChartPlot(chart)])' for item in items) + '], 2)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
+            names = [item["declaration"] for item in items]
+            return {"program": "\n".join([
+                f"root = Col([{','.join(names)}], 2)",
+                *(f"{name} = QueryPanel([FinancialChartPlot(chart)])" for name in names),
+                'chart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})',
+            ])}
+
 
     async def business(state):
         return {**report_state(), "messages": [AIMessage(content="검증된 설명")]}
@@ -105,6 +114,9 @@ async def test_canvas_model_generation_preserves_evidence_and_validates_ids(mode
     if mode == "valid":
         assert saved["status"] == "ready"
         assert len(saved["elements"]) == 2
+        assert state["presentation"]["canvasItems"] == saved["canvasItems"]
+        assert {item["id"] for item in saved["canvasItems"]} == set(saved["elements"])
+        assert "CanvasItem(" not in state["presentation"]["program"]
         assert model.attempts == 1
     else:
         assert saved["status"] == "error"

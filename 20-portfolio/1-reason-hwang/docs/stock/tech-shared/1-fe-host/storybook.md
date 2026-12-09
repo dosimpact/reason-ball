@@ -54,7 +54,7 @@ The `Installation/Registry smoke check` covers registry installation.
 
 ## OPENUI-FIN-STORY-002: Lib Story 금융 v2 예제
 
-앱 내부 `/open-ui/catalog`의 Canvas 탭에서 `CanvasItem`, `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`의 문법과 코드 예제를 확인한다. `/open-ui/gallery`에는 캔들·거래량, SMA·RSI·MACD, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류를 포함한 금융 쇼케이스 8개가 있다. 각 쇼케이스 hash가 Gallery의 해당 예제로 이동한다. v2 예제는 `Disclosure`와 `Table`로 지표 상태를, `Caption`으로 출처를 표시한다.
+앱 내부 `/open-ui/catalog`의 Canvas 탭에서 `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`, `Disclosure`의 문법과 코드 예제를 확인한다. `/open-ui/gallery`에는 캔들·거래량, SMA·RSI·MACD, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류를 포함한 금융 쇼케이스 8개가 있다. 각 쇼케이스 hash가 Gallery의 해당 예제로 이동한다. v2 예제는 `Disclosure`와 `Table`로 지표 상태를, `Caption`으로 출처를 표시한다. `Generative UI/Canvas Boundary` Storybook에서 새 메타데이터 및 이전 저장본을 읽는 핀 조작을 확인한다.
 
 모든 시세·지표 수치는 표시 검증용 가상 값이다. `#components-querypanel`의 조회 조건은 SMA만 포함한 축소 카탈로그를 사용한다. 지표 추가·복제·제거·기간 편집은 미리보기의 초안을 수정하며 적용 시 로컬 도구가 조회 횟수를 갱신한다. 실제 20개 지표 catalog 및 Query 계약은 [OpenUI 설계](open-ui.md#ta-indicators-002-20개-지표와-다중-인스턴스)를 따른다.
 

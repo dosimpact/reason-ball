@@ -1,6 +1,6 @@
 # 리서치 캔버스 LLM 회귀
 
-실제 모델과 데이터 경로로 시작 질문 8개 그룹을 검증한다. Playwright는 새 Chromium 컨텍스트의 빈 캔버스에서 [테스트 자산](test-assets/cases.md)의 사용자 입력을 전송한다. 입력과 문항 ID를 [시작 질문 목록](../src/_pages/research-canvas/model/starter-groups.ts)과 대조한다.
+실제 모델과 데이터 경로로 시작 질문 그룹을 검증한다. Playwright는 새 Chromium 컨텍스트의 빈 캔버스에서 [테스트 자산](test-assets/cases.md)의 사용자 입력을 전송한다. 입력과 문항 ID를 [시작 질문 목록](../src/_pages/research-canvas/model/starter-groups.ts)과 대조한다.
 
 ## 디렉터리
 
@@ -14,6 +14,7 @@
 | 4회차 | [3회차 실패 문항 3개 재검증](reports/rounds/04-2026-12-02-round04-verified.json) |
 | 5회차 | [그리드 변경 후 실모델·실조회·패널 조작 검증](reports/rounds/05-2026-12-03-round05-grafana.json) |
 | 6회차 | [1·2열 템플릿·자동 정렬과 전체 33문항 검증](reports/rounds/06-2026-12-03-round06-verified.json) |
+| 7회차 | [가격·RSI와 조회 설정 2문항, 실모델 연결 작업본 검증](reports/rounds/07-2026-12-04-round07-final.json) |
 
 ## 실행
 
@@ -108,3 +109,18 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=edit-limits-live \
 - 한 문항의 핵심 조건을 종합점수로 상쇄하지 않는 검증 5 방법과 예제. [평가 방법](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/method.md) · [회귀 판정](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/regression.md)
 - 동일 질문 재실행의 개선 비교와 실연동 증거. [검증 2](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-2/INDEX.md) · [검증 3 재검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-3/recheck.html)
 - YoY/MoM 전환 전후 실제 수치 및 차트, 최신 관측월과 계산 가능 월의 구분. [물가 검증 19](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-19/INDEX.md)
+
+### SEC Graph RAG 회귀
+
+Graph RAG 전용 Playwright 프로젝트는 실제 질문, 최종 답변, Canvas와 공시 발췌 화면을 수집한다. 사전에 고정한 기대 기업·공시·원문·기준일을 답변과 대조한 문항별 판정은 `reports/graph-rag/`에 둔다. 질문당 OAuth 환산액과 임베딩 사용액은 별도 열에 기록한다. [원본 평가 문항](../../assets/sec-modeling/industry-confirmation-gold.json) · [runbook 평가 탭](../../docs/human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-lexical-rag)
+
+EmbeddingGemma 비교는 [고정 홀드아웃 6문항](../../assets/sec-modeling/gemma-graph-holdout.json)을 사용한다. 모드마다 분리한 FastAPI와 Host를 준비한다. 양쪽 FastAPI에서 같은 `SEC_LEXICAL_PILOT_GENERATION`과 `SEC_PILOT_FILING_CONTEXT=1`을 사용하고 `SEC_LEXICAL_PILOT_MODE`를 각각 `A`, `B`로 설정한다.
+
+```sh
+SEC_PILOT_GEMMA_HOLDOUT=1 LLM_E2E_BASE_URL=http://127.0.0.1:32973 LLM_E2E_RUN_ID=sec-gemma-canvas-a \
+  pnpm -C 1-fe-host test:e2e --project=graph-rag-e2e --workers=1
+```
+
+홀드아웃은 화면에 표시된 답변의 주장과 실제로 열어 본 공시 발췌를 평가한다. Playwright의 통과는 증거 수집에 대한 결과다. [Canvas 답변·공시·판정](../../assets/sec-modeling/gemma-graph-canvas-results.json)은 [통제된 검색·답변 비교](../../assets/sec-modeling/gemma-graph-protocol.md)와 별도로 기록한다.
+
+워크스페이스 루트에서 `python3 1-fe-host/llm-e2e/reports/graph-rag/render.py --metrics-only`로 커밋된 자원 측정치만 갱신할 수 있다. 새 회차의 답변과 화면까지 반영할 때는 같은 스크립트를 옵션 없이 실행한다. 이때 해당 실행의 `reports/runs/<runId>/cases`에 실제 캡처 파일이 있어야 한다.

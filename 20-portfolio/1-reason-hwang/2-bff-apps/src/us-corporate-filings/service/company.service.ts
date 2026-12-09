@@ -1,12 +1,13 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { MAX_COMPANY_PAGE_SIZE, JobCorrelationOptions } from '../entity/company.dto';
-import { formatCik, formatCorrelation, tryNormalizeCik, tryNormalizeTicker } from '../../lib/sec/sec.utils';
+import { MAX_COMPANY_PAGE_SIZE, JobCorrelationOptions, CompanyCollectorFilingsDto, CompanyFilingCountsDto } from '../entity/company.dto';
+import { formatCik, formatCorrelation, SEC_CORE_REPORT_FORMS, tryNormalizeCik, tryNormalizeTicker } from '../../lib/sec/sec.utils';
 import { CompanyTickerRecord, SecClientService } from '../../lib/sec/sec.client';
 import { Company } from '../entity/company.entity';
 
 type CompaniesListOptions = { limit?: number; page?: number; pageSize?: number; cik?: string; ticker?: string; q?: string };
+type CompanyFilingStats = { filingCounts: CompanyFilingCountsDto; collectorFilings: CompanyCollectorFilingsDto };
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -21,6 +22,32 @@ export class CompanyService {
     @Inject(SecClientService)
     private readonly secClient: SecClientService,
   ) { }
+
+  async ensureCompany(rawTicker: string) {
+    const ticker = tryNormalizeTicker(rawTicker)?.replace(/\./g, '-');
+    if (!ticker) throw new BadRequestException('Invalid SEC ticker.');
+    const existing = await this.companyRepository.find({ where: { ticker }, take: 2 });
+    if (existing.length > 1) throw new ConflictException('Ticker matches multiple stored companies.');
+    if (existing.length) return { cik: existing[0].cik, ticker };
+
+    const directory = await this.secClient.getJson<Record<string, CompanyTickerRecord>>(CompanyService.TICKERS_URL);
+    const matches = Object.values(directory).filter(row => row?.ticker === ticker);
+    if (!matches.length) throw new NotFoundException('Ticker missing from the SEC directory.');
+    const issuer = matches[0];
+    const cik = tryNormalizeCik(String(issuer.cik_str));
+    if (!cik || Number(cik) === 0 || !issuer.title?.trim() || matches.some(row => row.cik_str !== issuer.cik_str)) {
+      throw new ConflictException('SEC ticker does not identify one issuer.');
+    }
+    // A CIK can have several share classes. Preserve an existing ticker and its filing history.
+    await this.companyRepository.createQueryBuilder().insert().values({ cik, ticker, name: issuer.title.trim() })
+      .orIgnore().execute();
+    await this.companyRepository.createQueryBuilder().update().set({ ticker })
+      .where("cik = :cik AND NULLIF(BTRIM(ticker), '') IS NULL", { cik }).execute();
+    if (!await this.companyRepository.existsBy({ cik, ticker })) {
+      throw new ConflictException('SEC issuer already uses another ticker in the local directory.');
+    }
+    return { cik, ticker };
+  }
 
   async syncCompanies(options: JobCorrelationOptions = {}): Promise<{ syncedCount: number; }> {
     // Refreshes local master company table from SEC ticker snapshot.
@@ -85,31 +112,42 @@ export class CompanyService {
     }
 
     const [items, totalItems] = await query.getManyAndCount();
-    const filingCounts = await this.loadFilingCounts(items.map(item => item.cik));
+    const filingStats = await this.loadFilingStats(items.map(item => item.cik));
     const totalPages = Math.ceil(totalItems / pageSize);
     return {
-      items: items.map(item => ({ ...item, filingCounts: filingCounts.get(item.cik) ?? { total: 0, byFormType: [] } })),
+      items: items.map(item => ({ ...item, ...(filingStats.get(item.cik) ?? emptyFilingStats()) })),
       pagination: { page, pageSize, totalItems, totalPages, hasNextPage: page < totalPages },
     };
   }
 
-  private async loadFilingCounts(ciks: string[]) {
-    const counts = new Map<string, { total: number; byFormType: { formType: string; count: number }[] }>();
-    if (!ciks.length) return counts;
-    const rows: { cik: string; formType: string; count: string }[] = await this.companyRepository.manager.query(
-      `SELECT cik, form_type AS "formType", count(*) AS count
+  private async loadFilingStats(ciks: string[]) {
+    const stats = new Map<string, CompanyFilingStats>();
+    if (!ciks.length) return stats;
+    const rows = await this.companyRepository.manager.query<{
+      cik: string;
+      formType: string;
+      count: string;
+      collectorTotal: string;
+      collectorContent: string;
+    }[]>(
+      `SELECT cik, form_type AS "formType", count(*) AS count,
+         count(*) FILTER (WHERE form_type = ANY($2::text[])) AS "collectorTotal",
+         count(*) FILTER (WHERE form_type = ANY($2::text[])
+           AND document_content IS NOT NULL AND document_content <> '') AS "collectorContent"
        FROM filings WHERE cik = ANY($1::varchar[])
        GROUP BY cik, form_type ORDER BY cik, form_type`,
-      [ciks],
+      [ciks, SEC_CORE_REPORT_FORMS],
     );
     for (const row of rows) {
       const count = Number(row.count);
-      const entry = counts.get(row.cik) ?? { total: 0, byFormType: [] };
-      entry.total += count;
-      entry.byFormType.push({ formType: row.formType, count });
-      counts.set(row.cik, entry);
+      const entry = stats.get(row.cik) ?? emptyFilingStats();
+      entry.filingCounts.total += count;
+      entry.filingCounts.byFormType.push({ formType: row.formType, count });
+      entry.collectorFilings.total += Number(row.collectorTotal);
+      entry.collectorFilings.content += Number(row.collectorContent);
+      stats.set(row.cik, entry);
     }
-    return counts;
+    return stats;
   }
 
   private normalizeLimit(raw: number | undefined): number {
@@ -134,4 +172,8 @@ export class CompanyService {
     return trimmed.length > 0 ? trimmed : undefined;
   }
 
+}
+
+function emptyFilingStats(): CompanyFilingStats {
+  return { filingCounts: { total: 0, byFormType: [] }, collectorFilings: { total: 0, content: 0 } };
 }

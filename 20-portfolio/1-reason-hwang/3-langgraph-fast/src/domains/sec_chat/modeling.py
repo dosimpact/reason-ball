@@ -136,7 +136,7 @@ async def research_modeling(
                     try:
                         if name not in tools:
                             raise ValueError("Unknown modeling tool")
-                        if name == "get_sec_evidence":
+                        if name == "graph_get_evidence_sec":
                             if args.get("evidenceId") not in allowed_ids:
                                 raise ValueError(
                                     "Evidence ID was not returned by scoped search/facts"

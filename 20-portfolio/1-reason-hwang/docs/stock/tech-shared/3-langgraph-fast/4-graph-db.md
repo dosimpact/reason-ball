@@ -9,6 +9,42 @@ Neo4j 컨테이너·볼륨·exporter provisioning은
 
 ## 결론과 책임 경계
 
+### SEC-LIGHT-V1
+
+`light-v1`은 모델링 2·3의 운영 프로필이다. `SecPublication`의 모델링 1 포인터에서 단계별 `SecLightPublication`을 찾고, `LIGHT_ACTIVE`와 `USES_SOURCE`가 현재 입력 세대를 가리킬 때 조회한다. 게시 트랜잭션에서 입력 세대를 잠그고 SHA와 세대 ID를 확인한 뒤 관계·지표와 프로필 포인터를 함께 기록한다. `rollback_light`는 예상 세대 ID가 현재 프로필 포인터일 때 이전 포인터로 되돌린다. 현재 관리 화면의 완료 수는 이전 모델링 2·3의 게시 포인터를 기준으로 한다. [모델링 2·3 운영 계약](../../us-corporate-filings/sec-modeling.md#sec-modeling-light-001-경량-본문-관계와-재무지표)
+
+- `POST /api/sec-analysis/light-v1/search`는 기존 `SearchRequest`를 받아 현재 모델링 1 Chunk를 검색하고 각 Chunk에 경량 Fact, 근거 위치, 인용, 출처 URL을 붙인다. 유효한 경량 게시본이 없는 공시는 제외한다.
+- `GET /api/sec-analysis/light-v1/filings/{cik}/{accession}/metrics?offset=0&limit=50`은 활성 경량 재무지표를 최대 200건씩 반환한다. 두 경로는 기존 SEC 모델링 서비스 키 인증을 사용한다.
+- `pnpm -C 3-langgraph-fast modeling:light:pilot --help`는 표본 선정과 10건 실행 옵션을 출력한다. `pnpm -C 3-langgraph-fast test:modeling:light`로 경량 프로필 회귀 테스트를 실행한다.
+
+#### 경량 배치 재개
+
+워크스페이스 루트에서 다음 명령을 사용한다.
+
+```sh
+# 현재 입력과 게시 및 검증 결과 조회
+pnpm -C 3-langgraph-fast modeling:light:resume
+
+# 동일한 범위의 미완료 공시 처리
+pnpm -C 3-langgraph-fast modeling:light:resume --execute
+```
+
+명령은 `.tmp/sec-modeling-bulk-20261208/manifest.json`의 고정 SHA-256과 최근 1년 S&P 500 공시 6,853건을 확인한다. 현재 모델링 1 원문 해시·세대에 연결된 두 경량 게시 세대가 `light-full` 또는 `light-pilot-ten`의 공시별 검증 결과와 일치할 때 완료로 집계한다. 인수 없는 조회는 운영 데이터를 읽는다. 전체 자료 디렉터리를 이동했으면 `--data-dir`로 위치를 지정한다.
+
+실행은 `3-langgraph-fast/.env`의 Neo4j 연결, 수집 BFF(`--bff` 기본 2980), 로컬 OAuth 프록시(`SEC_EXTRACTION_BASE_URL` 기본 2890/v1)를 사용한다. 기본 워커는 3개이며 같은 자료 디렉터리의 `light-full/run.lock`으로 중복 실행을 제한한다. 추출 체크포인트와 검증 결과는 `light-full`에 유지한다.
+
+모델링 2에서 프록시가 HTTP 성공 상태와 함께 읽을 수 없는 구조화 응답을 반환하면 해당 청크 묶음만 15초, 60초 뒤 재시도한다. 앞서 검증한 묶음은 같은 공시 처리에서 재사용한다. 일시적 통신·429·500·502·503·504 오류는 공시별 15초, 60초 뒤 재시도한다. 복구되지 않은 오류가 있으면 새 제출을 멈추고 진행 중인 공시를 마친 뒤 실패로 종료한다. 원인을 해소한 뒤 같은 명령으로 이어간다. 전체 완료 시 그래프와 보고서를 다시 대조한다.
+
+2026-12-10 KST에 재개 명령으로 읽기 전용 검증을 수행했다. 고정 공시 6,853건 중 두 단계의 게시 세대와 검증 보고서가 일치한 공시는 985건, 미완료 공시는 5,868건이었다. 격리 테스트로 기본 조회의 무기록 동작, 완료 재대조, 잠금, 체크섬, 세대 일치, 일시 오류의 재시도 상한을 검증했다.
+
+같은 날 앞서 OAuth 응답 형식 오류로 중단된 TPR `10-Q` `0001116132-26-000031`을 운영 배치에서 재실행했다. 모델링 2에서 관계 30개와 원문 인용 30개, 모델링 3에서 XBRL 지표 79개를 검증하고 게시했다. 실제 검색 API가 반환한 인용 17개를 모델링 1 청크의 원문 구간과 대조했고, 지표 API가 반환한 79개에서 원문 XPath·단위·문맥을 확인했다. `pnpm -C 3-langgraph-fast test:modeling:light`에서 실패 묶음만 재시도하는 경우와 재시도 상한을 포함해 22건이 통과했다. 격리 Neo4j를 요구하는 선택 테스트 2건은 이번 실행에 포함되지 않았다.
+
+#### 경량 프로필 검증 범위
+
+6종 양식을 포함한 서로 다른 발행사 10곳에서 검색 가능한 모델링 1 Chunk 738개를 참조했다. 3개 워커가 OAuth 호출 36회를 수행했고 공시 처리의 신규 임베딩 호출은 0회였다. 관계·속성 후보 198개 중 185개를 게시하고 185개 인용 위치를 Chunk에서 복원했다. 선별한 XBRL 수치 424개는 원문 XPath·개념·문맥을 검증하고 게시 후 값 전체를 다시 대조했다. 표본 10건에서 이전 모델링의 게시 세대 ID를 보존했다. 작업 시작부터 완료까지 148.7초였으며, 최초 게시 쿼리 오류의 수정과 체크포인트 재시작을 포함한다. 6,853건 전체의 지속 처리량과 관계 의미 정확도는 이 표본의 검증 범위를 벗어난다.
+
+격리 Neo4j 5.26에서 동시 게시·재시도·롤백·입력 세대 변경을 검증했다. Bruno `49-sec-light-profile`에서 검색과 지표 조회를 검증했다. Swagger UI의 실제 TROW 질의에서 Gemma 검색 결과 Chunk 5개와 인용 6개의 원문 일치를 확인했다. 기본 관리 UI에서 경량 프로필 실행 및 완료 건수를 표시하는 기능은 후속 범위다.
+
 ### SEC-MODEL1-001: 세 보고서 문서 구조 PoC
 
 `domains.tenk.document_structure`와 `scripts/tenk_model1_sample.py`는 독립 실행 가능한 모델링 1 PoC 경로다. LLM을 호출하지 않는다.
@@ -65,6 +101,7 @@ API 또는 제품 View 변경이 아닌 CLI와 정적 preview이며 실제 MCP �
 이 문서의 PoC 실행 결과는 통합 경로 전체의 검증 결과를 의미하지 않는다.
 
 - BFF가 PostgreSQL 원문과 실행 요청을 내부 FastAPI에 전달한다. 모델링 2는 Neo4j Item을 입력으로 사용한다.
+- 모델링 1 빌더는 공유 청커와 Neo4j 벡터 어댑터를 사용한다. Item과 본문 청크를 동일 generation에 준비하고 기존 게시 경계에서 함께 활성화한다. 공시별 검색 세대 선택은 [모델링 1 본문 검색](../../us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색)을 따른다.
 - 내부 `/internal/sec-modeling/*`은 서비스 키와 execution token으로 제어한다.
 - 검색은 `/api/sec-analysis/search`, `/api/sec-analysis/facts/query`, `/api/sec-analysis/evidence/{id}`로 분리한다.
 - 공개 BFF proxy를 사용하는 LangChain tools는 SEC Deep Agent에 등록한다. 검색 결과에는 근거와 사실을 반환하며 답변 생성은 Agent 책임이다.
@@ -79,11 +116,12 @@ Neo4j에는 원본 전체가 아닌 가공 Item HTML·text, lexical graph와 XBR
 게시된 과거 evidence ID는 인용 재현을 위해 조회할 수 있으며 `isActive`로 현재 여부를 표시한다.
 게시되지 않은 staging 근거는 조회하지 않는다.
 `SecGeneration`, `SecPublication`, `SecRun`은 결과 게시와 복구를 위한 제어 메타데이터다.
-`SecRecord`는 가공 결과의 페이지 조회 표현이고 실제 도메인 노드·관계도 별도로 저장한다.
+신규 모델링 1 결과의 원본은 `Filing`에 연결된 해당 generation의 `Item` 노드다. 같은 Item의 HTML·텍스트를 `SecRecord`에 중복 저장하지 않는다. 기존 `SecRecord` 기반 Item과 다른 단계의 결과는 이전 계약으로 계속 읽을 수 있다.
 Toolkit lexical tenant는 generation과 연결한다. 이전 PoC 노드를 삭제하거나 과거 run을 생성하지 않는다.
 
 Neo4j 5.26의 내장 벡터 인덱스를 사용한다. 임베딩은 애플리케이션에서 생성하므로 GenAI plugin,
-Qdrant, pgvector를 추가하지 않는다. Chunk와 Statement 두 종류를 검색하고 근거를 결합한다.
+Qdrant, pgvector를 추가하지 않는다. 모델링 1은 Chunk를, 모델링 2는 Chunk와 Statement를 검색용으로 게시한다.
+검색 근거의 상세 조회는 현재·과거 게시 세대에 연결된 원래 Item을 반환한다.
 외부 모델 호출 실패를 빈 추출 성공으로 처리하지 않는다.
 
 ## SEC-MODELING-102-V3: 모델링 2 정책 버전 경계
@@ -111,7 +149,7 @@ AAPL·CPNG 두 공시의 v3 실행에서 활성 generation의 명제·Topic·근
 
 ## 검증 상태
 
-모델링 1 샘플은 Neo4j 반복 적재와 69개 Item preview 링크를 검증했다. NVDA 모델링 2 게시와 전체 30문항 검색 평가는 미완료다.
+파일 기반 PoC는 Neo4j 반복 적재와 69개 Item preview 링크를 검증했다. 통합 경로의 게시·근거 검증 결과는 [도메인 모델링 검증](../../us-corporate-filings/sec-modeling.md#현재-검증-범위)에서 관리한다.
 청커 회귀 테스트는 `uv run pytest tests/test_sec_structural_chunking.py -q`로 실행한다.
 검색 gold 질문은 `assets/sec-modeling/retrieval-gold.json`의 한국어 15개·영어 15개이며,
 보고서 선택 후 Item 필터 없이 실제 근거 문장의 검색 여부를 평가한다.

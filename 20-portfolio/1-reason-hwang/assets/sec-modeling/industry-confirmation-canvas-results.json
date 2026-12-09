@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "generation": "sec-industry-v2",
+  "questionSet": "industry-confirmation-gold.json",
+  "qualityCriterion": "A final answer had to address the expected finding and link each required quote from the specified filing without an out-of-cutoff citation.",
+  "browserCriterion": "The Playwright folder records successful capture and citation navigation rather than answer quality.",
+  "results": {
+    "A": {
+      "runId": "sec-confirmation-v2-a",
+      "captures": 30,
+      "grade": {
+        "FAIL": 29,
+        "PASS": 1
+      },
+      "anchorTargets": 60,
+      "rankedAnchors": 15,
+      "openedAnchors": 15,
+      "allAnchorsOpenedQuestions": 3,
+      "canvasPhotos": 30,
+      "clickedSourcePhotos": 298,
+      "http200SourceOpenings": 298,
+      "everyAttemptedOpeningHttp200": true,
+      "postCutoffOpenedCitations": 0,
+      "answerCaptures": 30,
+      "meanBrowserCaptureSeconds": 12.994366666666666,
+      "medianBrowserCaptureSeconds": 12.1375,
+      "threadUsage": {
+        "calls": 30,
+        "usageResponses": 30,
+        "models": [
+          "gpt-6.1-terra"
+        ],
+        "inputTokens": 37513,
+        "cachedInputTokens": 0,
+        "outputTokens": 9442
+      },
+      "queryEmbedding": {
+        "requests": 30,
+        "cacheHits": 11,
+        "directInputTokens": 1898,
+        "estimatedDirectUsd": 3.796e-05,
+        "unavailablePerQueryUsage": 0
+      }
+    },
+    "B": {
+      "runId": "sec-confirmation-v2-b",
+      "captures": 30,
+      "grade": {
+        "FAIL": 29,
+        "PASS": 1
+      },
+      "anchorTargets": 60,
+      "rankedAnchors": 14,
+      "openedAnchors": 14,
+      "allAnchorsOpenedQuestions": 3,
+      "canvasPhotos": 30,
+      "clickedSourcePhotos": 298,
+      "http200SourceOpenings": 298,
+      "everyAttemptedOpeningHttp200": true,
+      "postCutoffOpenedCitations": 0,
+      "answerCaptures": 30,
+      "meanBrowserCaptureSeconds": 13.9069,
+      "medianBrowserCaptureSeconds": 12.0915,
+      "threadUsage": {
+        "calls": 30,
+        "usageResponses": 30,
+        "models": [
+          "gpt-6.1-terra"
+        ],
+        "inputTokens": 42016,
+        "cachedInputTokens": 1280,
+        "outputTokens": 9498
+      },
+      "queryEmbedding": {
+        "requests": 30,
+        "cacheHits": 19,
+        "directInputTokens": 1064,
+        "estimatedDirectUsd": 2.1280000000000003e-05,
+        "unavailablePerQueryUsage": 0
+      }
+    },
+    "C": {
+      "runId": "sec-confirmation-v2-c",
+      "captures": 30,
+      "grade": {
+        "FAIL": 29,
+        "PASS": 1
+      },
+      "anchorTargets": 60,
+      "rankedAnchors": 14,
+      "openedAnchors": 14,
+      "allAnchorsOpenedQuestions": 3,
+      "canvasPhotos": 30,
+      "clickedSourcePhotos": 298,
+      "http200SourceOpenings": 298,
+      "everyAttemptedOpeningHttp200": true,
+      "postCutoffOpenedCitations": 0,
+      "answerCaptures": 30,
+      "meanBrowserCaptureSeconds": 12.904033333333333,
+      "medianBrowserCaptureSeconds": 12.1335,
+      "threadUsage": {
+        "calls": 30,
+        "usageResponses": 30,
+        "models": [
+          "gpt-6.1-terra"
+        ],
+        "inputTokens": 42835,
+        "cachedInputTokens": 3328,
+        "outputTokens": 9550
+      },
+      "queryEmbedding": {
+        "requests": 30,
+        "cacheHits": 30,
+        "directInputTokens": 0,
+        "estimatedDirectUsd": 0.0,
+        "unavailablePerQueryUsage": 0
+      }
+    }
+  }
+}

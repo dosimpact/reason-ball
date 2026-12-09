@@ -4,18 +4,39 @@ import { defineComponent, reactive, tagSchemaId, useIsStreaming, useStateField }
 import { Bold } from "@tiptap/extension-bold";
 import { Document } from "@tiptap/extension-document";
 import { Heading } from "@tiptap/extension-heading";
+import { Italic } from "@tiptap/extension-italic";
+import { Link } from "@tiptap/extension-link";
 import { Paragraph } from "@tiptap/extension-paragraph";
+import { TableCell, TableHeader, TableKit } from "@tiptap/extension-table";
 import { Text } from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, useEditor } from "@tiptap/react";
 import { createContext, useContext, useEffect, useId, useMemo } from "react";
 import { z } from "zod/v4";
-import { richTextDocumentSchema } from "@/shared/lib/rich-text-document";
-import { Button } from "@/shared/ui/button";
+import { richTextDocumentSchema, richTextHeadingLevels } from "@/shared/lib/rich-text-document";
+import { documentLinkUrl } from "@/shared/lib/web-url";
+import { normalizeRichTextTables, richTextFromMarkdown } from "./rich-text-markdown";
 
-tagSchemaId(richTextDocumentSchema, "RichTextDocument");
+const richTextInput = z.union([richTextDocumentSchema, z.string()]);
+tagSchemaId(richTextInput, "RichTextDocument");
 
-const extensions = [Document, Paragraph, Text, Heading.configure({ levels: [3] }), Bold, UndoRedo];
+const extensions = [
+  Document, Paragraph, Text, Heading.configure({ levels: [...richTextHeadingLevels] }), Bold, Italic,
+  Link.configure({
+    autolink: false,
+    linkOnPaste: false,
+    isAllowedUri: value => documentLinkUrl(value) !== null,
+    HTMLAttributes: { class: "iui-link", target: "_blank", rel: "noopener noreferrer" },
+  }),
+  TableKit.configure({
+    table: { renderWrapper: true, HTMLAttributes: { class: "iui-table" } },
+    tableCell: false,
+    tableHeader: false,
+  }),
+  TableCell.extend({ content: "paragraph+" }),
+  TableHeader.extend({ content: "paragraph+" }),
+  UndoRedo,
+];
 const emptyDocument = { type: "doc", content: [{ type: "paragraph" }] };
 
 export const RichTextReadOnlyContext = createContext(false);
@@ -23,10 +44,10 @@ export const RichTextReadOnlyContext = createContext(false);
 export const RichTextEditor = defineComponent({
   name: "RichTextEditor",
   props: z.object({
-    value: reactive(richTextDocumentSchema),
+    value: reactive(richTextInput),
     label: z.string().optional(),
   }),
-  description: "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}].",
+  description: "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type paragraph, heading (attrs.level 1, 2 or 3), or table (tableRow > tableHeader or tableCell > paragraph). Use text nodes with bold, italic or link marks. Link marks specify attrs.href.",
   component: function RichTextEditorView({ props, statementId }) {
     const id = useId();
     const field = useStateField(statementId || id, props.value);
@@ -34,7 +55,8 @@ export const RichTextEditor = defineComponent({
     const streaming = useIsStreaming();
     const editable = !readOnly && !streaming && field.isReactive;
     const content = useMemo(() => {
-      const document = richTextDocumentSchema.safeParse(field.value).data;
+      const native = richTextDocumentSchema.safeParse(field.value).data;
+      const document = typeof field.value === "string" ? richTextFromMarkdown(field.value) : native && normalizeRichTextTables(native);
       return document?.content?.length ? document : emptyDocument;
     }, [field.value]);
     const label = props.label || "문서 편집";
@@ -53,15 +75,6 @@ export const RichTextEditor = defineComponent({
         if (document.success) field.setValue(document.data);
       },
     });
-    const active = useEditorState({
-      editor,
-      selector: ({ editor: current }) => ({
-        heading: current?.isActive("heading", { level: 3 }) ?? false,
-        paragraph: current?.isActive("paragraph") ?? false,
-        bold: current?.isActive("bold") ?? false,
-      }),
-    });
-
     useEffect(() => {
       if (!editor) return;
       editor.setEditable(editable, false);
@@ -78,14 +91,6 @@ export const RichTextEditor = defineComponent({
     }, [editor, serializedContent]);
 
     return <div className="iui-rich-text">
-      {editor && editable && <div className="iui-rich-text-toolbar" role="group" aria-label="문서 서식" onMouseDown={event => event.preventDefault()}>
-        <Button type="button" size="sm" variant="ghost" aria-pressed={active?.heading}
-          onClick={() => editor.chain().focus().setHeading({ level: 3 }).run()}>제목 3</Button>
-        <Button type="button" size="sm" variant="ghost" aria-pressed={active?.paragraph}
-          onClick={() => editor.chain().focus().setParagraph().run()}>본문</Button>
-        <Button type="button" size="sm" variant="ghost" aria-pressed={active?.bold}
-          onClick={() => editor.chain().focus().toggleBold().run()}>굵게</Button>
-      </div>}
       <EditorContent className="iui-rich-text-content" editor={editor} />
     </div>;
   },

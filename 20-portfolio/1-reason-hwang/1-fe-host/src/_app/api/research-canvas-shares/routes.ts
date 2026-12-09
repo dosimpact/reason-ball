@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { validateCanvasBlockStructure } from "@/_pages/research-canvas";
+import { pruneCanvasPublication, validateCanvasBlockStructure } from "@/_pages/research-canvas";
 import { researchCanvasSnapshot } from "@/shared/lib/research-canvas-snapshot";
 import { browse, manage, publish, view } from "./store";
 
@@ -52,18 +52,22 @@ export async function create(request: Request) {
   const result = publication.safeParse(await body(request));
   if (!result.success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
   const { title, topic, listed, snapshot } = result.data;
-  if (snapshot.program !== undefined) {
-    try {
-      validateCanvasBlockStructure(snapshot.program);
-    } catch {
-      return response({ error: "Invalid Research Canvas snapshot" }, 400);
-    }
+  let current;
+  try {
+    if (snapshot.program !== undefined) validateCanvasBlockStructure(snapshot.program);
+    current = pruneCanvasPublication(snapshot);
+  } catch {
+    return response({ error: "Invalid Research Canvas snapshot" }, 400);
   }
-  return response(publish(title, topic, listed, snapshot), 201);
+  if (!publication.shape.snapshot.safeParse(current).success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
+  return response(publish(title, topic, listed, current), 201);
 }
 async function read(context: Context, imported: boolean) {
   const data = view((await context.params).id, imported);
-  return data ? response(data) : response({ error: "Research Canvas not found" }, 404);
+  if (!data) return response({ error: "Research Canvas not found" }, 404);
+  const snapshot = researchCanvasSnapshot.safeParse("snapshot" in data ? data.snapshot : undefined);
+  if (!snapshot.success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
+  return response({ ...data, snapshot: pruneCanvasPublication(snapshot.data, true) });
 }
 export const get = (_: Request, context: Context) => read(context, false);
 export const copy = (_: Request, context: Context) => read(context, true);

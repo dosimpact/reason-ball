@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowDown, ArrowUpRight, BriefcaseBusiness, ChartCandlestick, Layers3, ListChecks, Map, TrendingDown, Waves,
 } from "lucide-react";
 
+import { readSecPilotAvailability } from "../api/research-canvas";
 import { ResearchCanvasStarters } from "./ResearchCanvasStarters";
 
 const topicExamples = [
@@ -58,6 +59,15 @@ type Props = {
 };
 
 export function ResearchCanvasHome({ composer, savedPicker, disabled, onRun }: Props) {
+  const [secPilotAvailable, setSecPilotAvailable] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void readSecPilotAvailability(controller.signal).then(available => {
+      if (!controller.signal.aborted) setSecPilotAvailable(available);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   return (
     <section className="research-canvas-home" aria-labelledby="research-canvas-home-title" lang="ko">
       <div className="research-canvas-hero">
@@ -75,7 +85,7 @@ export function ResearchCanvasHome({ composer, savedPicker, disabled, onRun }: P
         <a href="#research-canvas-workbooks-title">주제별 캔버스 <ArrowDown aria-hidden="true" /></a>
       </nav>
       <div className="research-canvas-home-resources">
-        <ResearchCanvasStarters disabled={disabled} onRun={onRun} />
+        <ResearchCanvasStarters disabled={disabled} onRun={onRun} secPilotAvailable={secPilotAvailable} />
         <section className="research-canvas-workbooks" aria-labelledby="research-canvas-workbooks-title">
           <h2 id="research-canvas-workbooks-title" tabIndex={-1}>주제별 캔버스</h2>
           <ul>

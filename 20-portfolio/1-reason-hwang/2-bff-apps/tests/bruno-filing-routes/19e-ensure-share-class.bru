@@ -1,0 +1,21 @@
+meta {
+  name: 19e-ensure-share-class
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/companies/AAA-B/ensure
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+}
+
+tests {
+  test("Selected issuer scope", function() {
+    expect(res.getBody().message).to.contain("another ticker");
+  });
+}

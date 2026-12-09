@@ -16,4 +16,15 @@ assert {
 }
 tests {
   test("Exact complete program remains valid",function(){expect(res.getBody().valid).to.equal(true);expect(res.getBody().errors).to.deep.equal([]);});
+
+  const legacyProgram = 'root = Col([CanvasItem("old:1", "저장된 카드", [Card([Text("분석")])])])';
+  const publicResult = await bru.sendRequest({ method: "POST", url: req.getUrl(), data: { program: legacyProgram } });
+  const savedResult = await bru.sendRequest({ method: "POST", url: req.getUrl(), data: { program: legacyProgram, researchCanvas: true } });
+  test("Legacy CanvasItem is accepted only by the saved canvas validator", function() {
+    expect(publicResult.status).to.equal(200);
+    expect(publicResult.data.valid).to.equal(false);
+    expect(JSON.stringify(publicResult.data.errors)).to.include("CanvasItem");
+    expect(savedResult.status).to.equal(200);
+    expect(savedResult.data.valid).to.equal(true);
+  });
 }

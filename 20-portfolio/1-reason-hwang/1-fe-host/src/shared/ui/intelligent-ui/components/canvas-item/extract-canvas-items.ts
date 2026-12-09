@@ -1,3 +1,5 @@
+export type CanvasItemDescriptor = { id: string; title: string; declaration: string };
+
 export type CanvasItemSelection = {
   id: string;
   title: string;
@@ -80,8 +82,14 @@ function dependentStatements(expression: string, statements: Statement[]): State
 }
 
 /** Extract independently renderable selections from a validated OpenUI program. */
-export function extractCanvasItems(program: string): CanvasItemSelection[] {
+export function extractCanvasItems(program: string, descriptors?: readonly CanvasItemDescriptor[]): CanvasItemSelection[] {
   const statements = statementsOf(program);
+  if (descriptors) return descriptors.flatMap(({ id, title, declaration }) => {
+    const statement = statements.find(({ name }) => name === declaration && name !== "root");
+    if (!statement) return [];
+    const dependencies = dependentStatements(statement.value, statements);
+    return [{ id, title, program: [...dependencies.map(({ name, value }) => `${name} = ${value}`), `root = ${statement.value}`].join("\n") }];
+  });
   const ids = new Set<string>();
   return statements.flatMap(statement => canvasCalls(statement.value)).flatMap(call => {
     const args = splitTopLevel(call, ",");
@@ -95,4 +103,14 @@ export function extractCanvasItems(program: string): CanvasItemSelection[] {
     const dependencies = dependentStatements(args[2], statements);
     return [{ id, title, program: [...dependencies.map(({ name, value }) => `${name} = ${value}`), `root = Col(${args[2]})`].join("\n") }];
   });
+}
+
+
+/** Project server-selected chart declarations through the runtime-only React boundary. */
+export function projectCanvasItems(program: string, descriptors: readonly CanvasItemDescriptor[]): string {
+  const ids = new Map(descriptors.map(({ declaration, id }) => [declaration, id]));
+  return statementsOf(program).map(({ name, value }) => {
+    const id = ids.get(name);
+    return `${name} = ${id ? `CanvasGrid([${JSON.stringify(id)}], [${value}])` : value}`;
+  }).join("\n");
 }

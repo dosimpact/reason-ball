@@ -78,7 +78,7 @@ def _matches(filing: dict, form: str, report_date: str, year: int | None) -> boo
 async def _stored_filings(
     client: SecClient, ticker: str, form: str, report_date: str, year: int | None
 ) -> list[dict]:
-    companies = await client.companies(ticker)
+    companies = await client.companies_by_ticker(ticker)
     company = next(
         (
             row
@@ -153,11 +153,12 @@ def _public_filings(
     return records
 
 
-async def _document(client: SecClient, filing: dict) -> str:
+async def _document(client: SecClient, filing: dict) -> tuple[str, bool | None]:
     try:
-        return await client.content(filing["cik"], filing["accession"])
-    except SecReadError:
-        return await asyncio.to_thread(read_source, filing["sourceUrl"], sec=True)
+        return await client.content(filing["cik"], filing["accession"]), True
+    except SecReadError as error:
+        stored = False if error.status_code in {404, 409} else None
+        return await asyncio.to_thread(read_source, filing["sourceUrl"], sec=True), stored
 
 
 def _facts(source: str) -> list[dict]:
@@ -393,7 +394,7 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
     management_code = "2" if filing["form"].startswith("10-Q") else "7"
     management = None
     topics: dict[str, list[tuple[int, int]]] = {
-        key: [] for key in (*_TOPICS, "riskFactors")
+        key: [] for key in ("business", *_TOPICS, "riskFactors")
     }
     item = ""
     for index, line in enumerate(blocks):
@@ -407,6 +408,8 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
             re.IGNORECASE,
         ):
             continue
+        if filing["form"].startswith("10-K") and item == "1" and len(line) >= 120:
+            topics["business"].append((3 if len(line) >= 180 else 2, index))
         for topic, pattern in _TOPICS.items():
             if topic == "managementDiscussion" and (
                 item != management_code or management is None or index <= management
@@ -450,12 +453,16 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
             following = (
                 blocks[index + 1 : index + 5] if len(blocks[index]) < 180 else []
             )
+            if topic == "business":
+                next_item = next((i for i, line in enumerate(following) if ITEM_HEADER_RE.match(line)), len(following))
+                following = following[:next_item]
             excerpt = "\n".join([blocks[index], *following])[:660].strip()
             if len(excerpt) < 120:
                 continue
             used.add(index)
             excerpts.append(
-                {"topic": topic, "text": excerpt, "sourceUrl": filing["sourceUrl"]}
+                {"topic": topic, "text": excerpt, "sourceUrl": filing["sourceUrl"],
+                 **({"itemCode": "1"} if topic == "business" else {})}
             )
     return excerpts
 
@@ -494,6 +501,7 @@ async def read_filing_evidence(
         return {
             **base,
             "status": "unavailable",
+            "reason": "invalid_request",
             "message": "유효한 SEC 티커와 공시 양식을 입력해 주세요.",
         }
     try:
@@ -511,11 +519,13 @@ async def read_filing_evidence(
         return {
             **base,
             "status": "unavailable",
+            "reason": "invalid_request",
             "message": "보고 기간 종료일 또는 보고서의 회계연도·분기를 확인해 주세요.",
         }
 
     client = FilingSourceClient(SecClient().base_url)
     candidates = {}
+    stored_checked = False
     try:
         async with asyncio.timeout(8):
             candidates = {
@@ -524,6 +534,7 @@ async def read_filing_evidence(
                     client, ticker, form, report_date, year
                 )
             }
+            stored_checked = True
     except (SecReadError, TimeoutError):
         pass
     public_checked = False
@@ -544,7 +555,7 @@ async def read_filing_evidence(
         reverse=True,
     ):
         try:
-            source = await _document(client, filing)
+            source, stored_document = await _document(client, filing)
         except ResearchCanvasDataError:
             if report_date or year is None:
                 metadata = filing
@@ -576,6 +587,7 @@ async def read_filing_evidence(
             if evidence["excerpts"] or evidence["rows"]
             else "partial",
             "sourceUrl": filing["sourceUrl"],
+            "storedDocument": stored_document,
             "asOf": filing["reportDate"],
             "limitations": limitations,
         }
@@ -591,5 +603,6 @@ async def read_filing_evidence(
     return {
         **base,
         "status": "unavailable",
+        "reason": "filing_not_found" if stored_checked or public_checked else "source_unavailable",
         "message": "지정한 양식과 보고 기간에 일치하는 SEC 원문을 확인하지 못했습니다.",
     }

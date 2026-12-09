@@ -11,15 +11,29 @@ from copy import deepcopy
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
+from domains.research_canvas.skill_catalog import skill_ids_adapter, validate_skill_ids
 from graph.identifiers import (
+    LEGACY_RESEARCH_CANVAS_EXECUTE_NODE,
     LEGACY_RESEARCH_CANVAS_TURN_NODE,
     RESEARCH_CANVAS_COMMIT_NODE,
     RESEARCH_CANVAS_GRAPH_ID,
     RESEARCH_CANVAS_PREPARE_NODE,
     same_graph,
 )
+from graph.primary_graphs.research_canvas_agent.conversation import (
+    conversation_channels,
+    project_conversation,
+)
+from server.research_canvas.responses import (
+    canvas_run_response,
+    capture_canvas_result,
+    draft_response,
+    public_graph_diagnostics,
+    public_graph_values,
+    with_canvas_result,
+)
 
-DRAFT_CHANNELS = {"canvasDocument", "canvasRevision"}
+DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata", "result", "pendingCanvasTurn", "canvasTurnRuntime"}
 
 
 def prepare_canvas_run(graph_id, payload, assistant_config):
@@ -40,23 +54,35 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
         raise HTTPException(422, "Research Canvas run input must be an object")
     if DRAFT_CHANNELS & (run_input or {}).keys():
         raise HTTPException(422, "Research Canvas drafts require the draft API")
+    skill_ids = (run_input or {}).get("skillIds")
+    if skill_ids is not None:
+        try:
+            validate_skill_ids(skill_ids_adapter.validate_python(skill_ids))
+        except ValueError as error:
+            raise HTTPException(422, "Invalid Research Canvas skill selection") from error
     # Failed runs can leave prior input in their checkpoint. Reset omitted fields.
     input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
     input_with_defaults.update(run_input or {})
     payload = {**payload, "input": input_with_defaults}
-    for flag, boundary in (
-        ("interrupt_before", RESEARCH_CANVAS_PREPARE_NODE),
-        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE),
+    from graph.primary_graphs.research_canvas_agent.node.turn_nodes import (
+        FINALIZE_RESEARCH_NODE,
+        SKILL_METADATA_NODE,
+    )
+
+    for flag, boundary, execute_boundaries in (
+        ("interrupt_before", RESEARCH_CANVAS_PREPARE_NODE, [SKILL_METADATA_NODE]),
+        ("interrupt_after", RESEARCH_CANVAS_COMMIT_NODE, [FINALIZE_RESEARCH_NODE]),
     ):
         nodes = payload.get(flag)
-        # The Canvas previously had one node, so '*' selected the turn boundary.
+        # Older names continue to select the same turn or staging boundary.
         if nodes in ("*", LEGACY_RESEARCH_CANVAS_TURN_NODE):
             payload[flag] = [boundary]
-        elif isinstance(nodes, list) and LEGACY_RESEARCH_CANVAS_TURN_NODE in nodes:
-            payload[flag] = [
-                boundary if node == LEGACY_RESEARCH_CANVAS_TURN_NODE else node
-                for node in nodes
-            ]
+        elif nodes == LEGACY_RESEARCH_CANVAS_EXECUTE_NODE:
+            payload[flag] = execute_boundaries
+        elif isinstance(nodes, list):
+            aliases = {LEGACY_RESEARCH_CANVAS_TURN_NODE: [boundary],
+                       LEGACY_RESEARCH_CANVAS_EXECUTE_NODE: execute_boundaries}
+            payload[flag] = list(dict.fromkeys(target for node in nodes for target in aliases.get(node, [node])))
     return payload
 
 
@@ -92,7 +118,7 @@ class RunManager:
 
     @staticmethod
     def snapshot_document(snapshot, tid):
-        return {"values": jsonable_encoder(snapshot.values), "next": list(snapshot.next),
+        return {"values": jsonable_encoder(public_graph_values(snapshot.values)), "next": list(snapshot.next),
                 "tasks": jsonable_encoder(snapshot.tasks),
                 "checkpoint": (snapshot.config or {}).get("configurable", {"thread_id": tid}),
                 "parent_checkpoint": (snapshot.parent_config or {}).get("configurable"),
@@ -133,9 +159,8 @@ class RunManager:
         return self.graph_for_thread(tid)
 
     @staticmethod
-    async def read_canvas_draft(graph, tid, expected_revision=None):
+    async def _canvas_checkpoint(graph, tid, expected_revision):
         snapshot = await graph.aget_state({"configurable": {"thread_id": tid}})
-        document = snapshot.values.get("canvasDocument")
         revision = snapshot.values.get("canvasRevision", 0)
         if expected_revision is not None and revision != expected_revision:
             raise HTTPException(409, {
@@ -143,7 +168,12 @@ class RunManager:
                 "revision": revision,
                 "message": "Research Canvas draft has changed",
             })
-        return document, revision
+        return snapshot.values, revision
+
+    @classmethod
+    async def read_canvas_draft(cls, graph, tid, expected_revision=None):
+        values, revision = await cls._canvas_checkpoint(graph, tid, expected_revision)
+        return draft_response(values), revision
 
     @asynccontextmanager
     async def _state_control(self, tid):
@@ -161,7 +191,7 @@ class RunManager:
 
         thread = self.runtime.threads[tid]
         now = utc_now()
-        thread.update(values=jsonable_encoder(snapshot.values), state_updated_at=now, updated_at=now)
+        thread.update(values=jsonable_encoder(public_graph_values(snapshot.values)), state_updated_at=now, updated_at=now)
         await self.runtime.persist_thread(thread)
 
     async def _write_state(self, graph, tid, values, as_node, checkpoint, conn):
@@ -174,13 +204,17 @@ class RunManager:
     async def write_canvas_draft(self, tid, expected_revision, document):
         async with self._state_control(tid) as conn:
             graph = self.graph_for_canvas_draft(tid)
-            await self.read_canvas_draft(graph, tid, expected_revision)
+            current, _ = await self._canvas_checkpoint(graph, tid, expected_revision)
             revision = expected_revision + 1
-            await self._write_state(
-                graph, tid, {"canvasDocument": document, "canvasRevision": revision},
-                RESEARCH_CANVAS_COMMIT_NODE, None, conn,
-            )
-        return {"document": document, "revision": revision}
+            canvas = {key: value for key, value in document.items() if key != "conversation"}
+            changes = {"canvasDocument": canvas, "canvasRevision": revision}
+            conversation = document["conversation"]
+            if "conversation" in (current.get("canvasDocument") or {}) or conversation != project_conversation(current):
+                changes.update(conversation_channels(conversation, replace=True))
+            if current.get("result") is not None:
+                changes["result"] = None
+            snapshot = await self._write_state(graph, tid, changes, RESEARCH_CANVAS_COMMIT_NODE, None, conn)
+        return {"document": draft_response(snapshot.values), "revision": revision}
 
     async def update_state(self, tid, values, as_node=None, checkpoint=None):
         async with self._state_control(tid) as conn:
@@ -267,10 +301,10 @@ class RunManager:
             await self.runtime.persist_run(run)
             await self.runtime.persist_thread(thread)
             await self.publish(run, "metadata", {"run_id": run["run_id"]})
-            self.tasks[run["run_id"]] = asyncio.create_task(self.execute(run, graph, graph_id, assistant, transient))
+            self.tasks[run["run_id"]] = asyncio.create_task(self.execute(run, graph, graph_id, assistant, transient, wait))
         if wait:
             await self.join(run["run_id"])
-        return run, self.runtime.run_results.get(run["run_id"])
+        return run, canvas_run_response(self.runtime.run_results.get(run["run_id"]))
 
     async def publish(self, run, kind, data):
         rid = run["run_id"]
@@ -285,7 +319,7 @@ class RunManager:
         async with self.conditions[rid]:
             self.conditions[rid].notify_all()
 
-    async def execute(self, run, graph, graph_id, assistant, transient):
+    async def execute(self, run, graph, graph_id, assistant, transient, wait=False):
         from server.runs.runtime import utc_now
         payload, tid = run["kwargs"], run["thread_id"]
         try:
@@ -304,24 +338,27 @@ class RunManager:
                     # Always consume values to persist thread's latest searchable projection.
                     requested = list(dict.fromkeys([*requested, "values"]))
                     nested = bool(payload.get("stream_subgraphs", False))
-                    async for chunk in graph.astream(payload.get("input"), config=config,
-                            context=context, stream_mode=requested, subgraphs=nested,
-                            interrupt_before=payload.get("interrupt_before"), interrupt_after=payload.get("interrupt_after")):
-                        if nested:
-                            namespace, kind, data = chunk
-                        else:
-                            kind, data = chunk
-                            namespace = ()
-                        if kind == "values" and not namespace:
-                            self.runtime.run_results[run["run_id"]] = jsonable_encoder(data)
-                        if kind in requested and (kind != "values" or "values" in modes):
-                            name = "messages-tuple" if kind == "messages" else kind
-                            if namespace:
-                                name += "|" + "|".join(namespace)
-                            await self.publish(run, name, data)
+                    is_canvas_run = same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID)
+                    canvas_compatibility = is_canvas_run and (wait or "values" in modes)
+                    with capture_canvas_result(canvas_compatibility) as canvas_results:
+                        async for chunk in graph.astream(payload.get("input"), config=config,
+                                context=context, stream_mode=requested, subgraphs=nested,
+                                interrupt_before=payload.get("interrupt_before"), interrupt_after=payload.get("interrupt_after")):
+                            namespace, kind, data = chunk if nested else ((), *chunk)
+                            if kind == "values" and not namespace:
+                                data = with_canvas_result(public_graph_values(data), canvas_results)
+                                self.runtime.run_results[run["run_id"]] = jsonable_encoder(data)
+                                data = canvas_run_response(data)
+                            if is_canvas_run and kind in {"updates", "debug", "tasks", "checkpoints"} and not namespace:
+                                data = public_graph_diagnostics(data)
+                            if kind in requested and (kind != "values" or "values" in modes):
+                                name = "messages-tuple" if kind == "messages" else kind
+                                if namespace:
+                                    name += "|" + "|".join(namespace)
+                                await self.publish(run, name, data)
                     snapshot = await graph.aget_state(config)
-                    output = jsonable_encoder(snapshot.values)
-                    self.runtime.run_results[run["run_id"]] = output
+                    output = jsonable_encoder(public_graph_values(snapshot.values))
+                    self.runtime.run_results[run["run_id"]] = with_canvas_result(output, canvas_results)
                     thread = self.runtime.threads[tid]
                     thread.update(values=output, state_updated_at=utc_now(), updated_at=utc_now())
                     run["status"] = "interrupted" if snapshot.next else "success"
@@ -382,7 +419,7 @@ class RunManager:
         rid, index = run["run_id"], 0
         if rid not in self.logs:
             yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
-            yield "event: values\ndata: " + json.dumps(self.runtime.run_results.get(rid)) + "\n\n"
+            yield "event: values\ndata: " + json.dumps(canvas_run_response(self.runtime.run_results.get(rid))) + "\n\n"
             yield "event: end\ndata: {}\n\n"
             return
         if self.logs[rid] and self.logs[rid][0][0] > 1:

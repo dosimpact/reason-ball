@@ -31,6 +31,8 @@ LangGraph 기초, Agentic Design Patterns, 고급 그래프, SDK·React UI, Deep
 
 기초 파일명은 `그룹번호_그룹내순서_이름.py`, 공개 ID는 `b_<파일 stem>`이다. 예를 들어 `02_02_runnable_config.py`는 `b_02_02_runnable_config`로 등록한다. 그룹 밖 `47_push_ui_message.py`는 기존 파일명·ID를 유지한다.
 
+JavaScript 미들웨어 실습 8개는 `graphs/deep_agents/javascript/`의 독립 pnpm 패키지다. 설치·실행 방법과 Python 실습 대응표는 [미들웨어 실습 안내](graphs/deep_agents/README.md)에 둔다. Studio 그래프 수는 Python 등록을 기준으로 센다.
+
 Deep Agents는 다음 순서로 배치하며 파일명과 공개 ID는 기존 01~18 번호를 유지한다.
 
 | 그룹 디렉터리 | 예제 | 주제 |

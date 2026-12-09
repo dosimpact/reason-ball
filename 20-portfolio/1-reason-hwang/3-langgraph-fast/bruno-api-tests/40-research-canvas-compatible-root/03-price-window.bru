@@ -1,0 +1,25 @@
+meta {
+  name: Fetch matching real 120-session chart evidence
+  type: http
+  seq: 3
+}
+get {
+  url: {{baseUrl}}/technical-analysis/chart?ticker=AAPL&interval=1d&count=120&schema_version=2&instances=%5B%5D
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Record count, dates, symbol and interval from current observations", function() {
+    const { symbol, interval, bars, source, source_url, as_of, currency } = res.getBody();
+    expect(symbol).to.equal("AAPL");
+    expect(interval).to.equal("1d");
+    expect(bars.length).to.equal(120);
+    bru.setVar("compatibleRootEvidence", {
+      symbol, interval, source, source_url, as_of, currency,
+      barCount: bars.length, firstBar: bars[0], bars: bars.slice(-12),
+    });
+  });
+}

@@ -64,7 +64,7 @@ LLM에는 원시 예외·공급자 응답·내부 URL·프롬프트·공시 본�
 
 ## SEC-DEEP-001~003 자율 조사와 도구 호출
 
-별도 `sec_deep_agent`는 BFF SEC 6개 API를 tool로 사용해 기업·공시·원문을 조사하고 Markdown 리포트를 작성한다. 기존 `/sec-chat`의 기업 검색은 확정 검색어로 실제 도구를 직접 실행하고, 기업이 확정된 뒤의 공시 준비는 SEC-PREPARE-001에 따라 서버가 동일한 실제 도구를 순서대로 실행한다. 두 경로는 공통 도구를 사용하며, 기존 채팅의 원문 인용 검증·Intelligent UI·추천 질문 계약은 유지한다. 독립 Deep Agent의 응답은 보고서·실제 도구 호출 목록·읽은 공시 출처로 구성된다. [Python 구현과 한계](../tech-shared/3-langgraph-fast/sec-intelligent-ui.md#sec-deep-001003-공통-sec-tools와-독립-deep-agent).
+별도 `sec_deep_agent`는 기업·공시·원문 조회와 수집에 공통 BFF SEC 도구 6개를 사용한다. 그래프 조회 도구 5개로 게시 상태·단계별 결과·근거·XBRL 수치를 조사해 Markdown 리포트를 작성한다. 기존 `/sec-chat`의 기업 검색은 확정 검색어로 실제 도구를 직접 실행하고, 기업이 확정된 뒤의 공시 준비는 SEC-PREPARE-001에 따라 서버가 동일한 실제 도구를 순서대로 실행한다. 두 경로는 공통 도구를 사용하며, 기존 채팅의 원문 인용 검증·Intelligent UI·추천 질문 계약은 유지한다. 독립 Deep Agent의 응답은 보고서·실제 도구 호출 목록·읽은 공시 출처로 구성된다. [Python 구현과 한계](../tech-shared/3-langgraph-fast/sec-intelligent-ui.md#sec-deep-001003-공통-sec-tools와-독립-deep-agent).
 
 `SEC-PREPARE-001`: 저장된10-K 준비에는 모델의 도구 선택이나 추가 모델 호출이 필요하지 않다. 최신 공시의 목록·다운로드 상태·원문을 순서대로 확인하며, 실패하면 분석 세션을 만들지 않고 준비 오류를 표시한다. 명시적 최신 확인 시에만 동기화하고 최신 미다운로드 공시를 과거 공시로 바꾸지 않는다. [공용 도구 실행 계약](../tech-shared/3-langgraph-fast/sec-intelligent-ui.md#sec-prepare-001-확정-기업의-결정적-10-k-준비).
 
@@ -72,7 +72,7 @@ LLM에는 원시 예외·공급자 응답·내부 URL·프롬프트·공시 본�
 
 `/sec-chat`의 화면 제목과 메뉴명은 **SEC Intelligent Research Chat**이다. 경로와 내부 식별자는 유지한다.
 공시 준비는 기업 검색·목록·원문 조회를 사용하고, 명시적 최신 확인(`refresh=true`)에는 선택 기업의 공시 동기화·다운로드 도구를 허용한다. 따라서 전체 경로가 완전히 읽기 전용인 것은 아니다.
-모델링 근거 단계는 `search_sec_evidence`, `query_sec_xbrl_facts`, `get_sec_evidence`만 사용한다. 모델링1·2·3 실행이나 별도 리포트 저장·발행 생성 API는 이 도구 목록에 없다. 분석 답변과 OpenUI는 조회한 근거로 그래프가 생성한다.
+모델링 근거 단계는 `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`, `graph_get_evidence_sec`만 사용한다. 모델링1·2·3 실행이나 별도 리포트 저장·발행 생성 API는 이 도구 목록에 없다. 분석 답변과 OpenUI는 조회한 근거로 그래프가 생성한다.
 
 ## SEC-COLLECT-CHAT-001 선택 기업 공시 수집
 
@@ -104,7 +104,7 @@ SEC API Agent의 /api/sec-deep-agent/research 및 /chat은 금융 금액·배수
 
 ## SEC-CHAT-MODELING-001: ResearchChat 게시 모델링 근거와 전용 AI Chat
 
-기존 `/sec-chat`은 준비한 공시의 원문 Item을 선택한 뒤 `search_sec_evidence`, `query_sec_xbrl_facts`, `get_sec_evidence`를 실제 호출할 수 있다. 이 읽기 전용 보강 단계는 모델이 도구를 선택하는 bounded loop이며 공시 준비나 원문 인용을 대체하지 않는다. 정확한 `filing:CIK10:accessionNo`만 요청하고, 응답 row도 같은 filingId여야 한다. 근거 상세 조회는 이번 search/facts에서 반환된 evidenceId만 허용하며 비활성 결과는 제외한다.
+기존 `/sec-chat`은 준비한 공시의 원문 Item을 선택한 뒤 `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`, `graph_get_evidence_sec`를 실제 호출할 수 있다. 이 읽기 전용 보강 단계는 모델이 도구를 선택하는 bounded loop이며 공시 준비나 원문 인용을 대체하지 않는다. 정확한 `filing:CIK10:accessionNo`만 요청하고, 응답 row도 같은 filingId여야 한다. 근거 상세 조회는 이번 search/facts에서 반환된 evidenceId만 허용하며 비활성 결과는 제외한다.
 
 모델링 문맥은 질문·해석된 task·최근 대화로 제한하고, 조회는 최대6모델 턴/8도구/60초로 제한한다. 빈 결과·외부 장애·범위 오류는 모델링 제약을 알리고 원문 Item 근거로 답한다. 모델링 부재를 공시/사실 부재로 해석하지 않는다. 답변의 `modeling_evidence_ids`는 실제 반환된 ID만 허용하고 최종 provenance에는 모델이 선택한 근거만 전달한다. 알 수 없는 선택 ID는 한 번 repair 후에도 잘못되면 실패하며 대화 기록에 저장하지 않는다.
 

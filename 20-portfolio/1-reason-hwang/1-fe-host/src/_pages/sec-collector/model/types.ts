@@ -2,7 +2,7 @@ export type Pagination = { page: number; pageSize: number; totalItems: number; t
 export type CompanyListResponse<T> = { pagination: Pagination; items: T[] };
 export type ListResponse<T> = CompanyListResponse<T> & { filters: Record<string, unknown> };
 export type CompanyFilingCounts = { total: number; byFormType: { formType: string; count: number }[] };
-export type Company = { cik: string; ticker: string | null; name: string; sic: number | null; updatedAt: string; filingCounts?: CompanyFilingCounts };
+export type Company = { cik: string; ticker: string | null; name: string; sic: number | null; updatedAt: string; filingCounts?: CompanyFilingCounts; collectorFilings?: { total: number; content: number } };
 export type FilingStatus = "pending" | "downloaded" | "failed";
 export type Filing = { cik: string; accessionNo: string; formType: string; hasContent: boolean; filingDate: string | null; reportDate: string | null; status: FilingStatus; parserStatus: string; errorMessage: string | null; retryCount: number; filingUrl: string; updatedAt: string; documentContentType?: string | null; documentDownloadedAt?: string | null; documentSizeBytes?: string | null; original?: Filing | null; amendments?: Filing[]; amendmentLinkStatus?: string };
 export type CompaniesFilters = { page: number; pageSize: number; cik?: string; ticker?: string; q?: string };
@@ -12,6 +12,14 @@ export type CollectionInput = { ciks?: string[]; tickers?: string[]; years?: num
 export type CollectionEvent = { type: "started" | "progress" | "completed" | "error"; data: Record<string, unknown> };
 export type CollectionOutcome = { status: "completed" | "partial" | "error" | "disconnected"; result?: Record<string, unknown>; message?: string };
 export type CompanySyncResult = { job: string; correlationId: string; requestedAt: string; syncedCount: number };
-export type Overview = { companies: number; tickerCompanies: number; totalFilings: number; contentFilings: number; forms: { formType: string; total: number; content: number }[]; retrievedAt: string };
+export type Overview = {
+  companies: number;
+  tickerCompanies: number;
+  totalFilings: number;
+  contentFilings: number;
+  collectorFilings: { total: number; content: number; formTypes: string[] };
+  forms: { formType: string; total: number; content: number }[];
+  retrievedAt: string;
+};
 export type RequestTrace = { method: string; url: string; status: number; durationMs: number };
 export type TraceListener = (trace: RequestTrace) => void;

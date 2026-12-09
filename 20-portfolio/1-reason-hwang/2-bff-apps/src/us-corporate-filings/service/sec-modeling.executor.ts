@@ -14,7 +14,8 @@ export class SecModelingExecutor implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     await this.store.reconcileTerminalUnits();
     if (!this.config.secModelingWorkerEnabled || !this.config.secModelingKey) return;
-    this.timer = setInterval(() => { void this.tick(); }, 2000);
+    const intervalMs = this.config.secModelingWorkerLane === 'source' ? 250 : 2000;
+    this.timer = setInterval(() => { void this.tick(); }, intervalMs);
     this.timer.unref();
   }
   onModuleDestroy(): void { this.stopped = true; clearInterval(this.timer); this.active?.abort(); }
@@ -47,6 +48,7 @@ export class SecModelingExecutor implements OnModuleInit, OnModuleDestroy {
         extractionModel: run.config.extractionModel, metadata: {
           companyName: filing.companyName, ticker: filing.ticker, formType: filing.formType,
           filingDate: filing.filingDate, reportDate: filing.reportDate, sourceUrl: filing.sourceUrl,
+          acceptedAt: filing.acceptedAt, fileNumber: filing.fileNumber,
         },
       }, abort.signal, async (event: ModelingEvent) => {
         if (event.runId && event.runId !== run.id) throw new Error('Mismatched run event');

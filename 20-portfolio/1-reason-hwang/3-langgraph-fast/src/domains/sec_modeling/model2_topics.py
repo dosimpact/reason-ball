@@ -4,14 +4,36 @@ import copy
 import hashlib
 import itertools
 import json
+import logging
 import math
+import os
+import re
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import httpx
-from llama_index.core.schema import TransformComponent
+from graphrag_toolkit.lexical_graph.indexing.constants import (
+    PROPOSITIONS_KEY,
+    TOPICS_KEY,
+)
+from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
+    TopicExtractor,
+)
+from llama_index.core.schema import BaseNode, TransformComponent
+from pydantic import Field
 
+from domains.sec_modeling.benchmark_usage import usage_enabled
+from domains.sec_modeling.chunking import is_context_dependent_negative
+from domains.sec_modeling.classification import (
+    OAUTH_PROVIDER,
+    classification_provider,
+    request_scores,
+    structured_client,
+    structured_model,
+)
 from domains.sec_modeling.decisions_client import (
     decisions_http_client,
     probability,
@@ -23,12 +45,56 @@ from domains.sec_modeling.model2_policy import (
     ENTITY_CLASSES,
     TOPICS,
     extraction_policy_hash,
+    model2_preserves_unresolved_statements,
     runtime_policy_hash,
+    topic_answer_policy_hash,
 )
+from domains.sec_modeling.response_cache import cached_response
+
+
+def standalone_marker_reason(text):
+    text = text.strip()
+    if re.fullmatch(r"_{3,}", text):
+        return "standalone-underscore-divider"
+    if re.fullmatch(r"\*\s+incorporated by reference\.", text, re.IGNORECASE):
+        return "standalone-incorporation-reference"
+    return None
+
+
+def topic_classification_workers():
+    name = "SEC_BENCHMARK_TOPIC_WORKERS" if usage_enabled() else "SEC_MODEL2_TOPIC_WORKERS"
+    setting = os.getenv(name, "1")
+    if setting not in {"1", "2", "3", "4"}:
+        raise ValueError(f"{name} must be between 1 and 4")
+    return int(setting)
+
+
+def score_chunks(chunks, workers):
+    if workers == 1:
+        for propositions, context in chunks:
+            yield classify_propositions(propositions, context)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        scores_by_key = {}
+        ordered = []
+        for propositions, context in chunks:
+            if not propositions:
+                ordered.append(None)
+                continue
+            key = topic_cache_key(propositions, context)
+            if key not in scores_by_key:
+                scores_by_key[key] = pool.submit(classify_propositions, propositions, context)
+            ordered.append(scores_by_key[key])
+        for score in ordered:
+            yield score.result() if score is not None else []
+
+
+def topic_model():
+    return structured_model() if classification_provider() == OAUTH_PROVIDER else DECISIONS_MODEL
 
 
 def validate_topic_answers(raw, count):
-    if not isinstance(raw, dict) or raw.get("model") != DECISIONS_MODEL:
+    if not isinstance(raw, dict) or raw.get("model") != topic_model():
         raise ValueError("Invalid topic Decisions model")
     answers = raw.get("answers")
     if not isinstance(answers, list):
@@ -113,9 +179,14 @@ def validate_extraction(collection, propositions):
 
 
 def reconstruct_statements(collection, propositions):
-    """Restore parser-stripped colons and exact split fragments, never missing prose."""
+    """Restore formatting and exact split fragments while preserving source prose."""
     result = copy.deepcopy(collection)
     canonical = [value.strip().rstrip(".").replace(":", "") for value in propositions]
+    single_without_blanks = None
+    if len(canonical) == 1:
+        without_blanks, count = re.subn(r"(?<!\w)_{3,}(?!\w)", " ", canonical[0])
+        if count:
+            single_without_blanks = without_blanks.split()
     matches = {i: [] for i in range(len(propositions))}
     for topic in result.get("topics", []):
         for statement in topic.get("statements", []):
@@ -123,6 +194,9 @@ def reconstruct_statements(collection, propositions):
             if not value and len(statement.get("details", [])) == 1:
                 value = statement["details"][0]
             fragment = value.strip().rstrip(".").replace(":", "")
+            if single_without_blanks and fragment.split() == single_without_blanks:
+                matches[0].append((0, len(canonical[0]), topic, statement))
+                continue
             candidates = [
                 i
                 for i, original in enumerate(canonical)
@@ -162,6 +236,38 @@ def reconstruct_statements(collection, propositions):
     return result
 
 
+def restore_exact_fact_free_details(raw: str, propositions: list[str]) -> str:
+    """Keep exact, bodyless propositions the Toolkit would otherwise discard."""
+    source = {value.strip() for value in propositions}
+    pending = None
+    topic = None
+    repaired = []
+    boundary = ("topic:", "proposition:")
+    for line in raw.split("\n"):
+        content = line.strip()
+        if pending and content.startswith(boundary):
+            repaired.append(pending)
+        repaired.append(line)
+        if not content:
+            continue
+        pending = None
+        if content.startswith("topic:"):
+            topic = content.partition(":")[2].strip()
+        elif topic in TOPICS and content.startswith("proposition:"):
+            proposition = content.partition(":")[2].strip()
+            if (
+                proposition
+                and proposition in source
+                # Toolkit interprets pipes as relationships inside a detail.
+                and "|" not in proposition
+                and not proposition.startswith((*boundary, "entities:", "entity-"))
+            ):
+                pending = proposition
+    if pending:
+        repaired.append(pending)
+    return "\n".join(repaired)
+
+
 def validated_collection(collection, propositions):
     # Legacy prompts placed this exact application-owned marker below Statements.
     # Remove only a fact-free marker absent from the actual proposition inputs.
@@ -189,7 +295,7 @@ def validated_collection(collection, propositions):
 
 
 def retry_topic_extraction(propositions):
-    """Repair uncached; split only when a response fails strict validation."""
+    """Repair exact propositions and reuse strictly validated repairs."""
     from graphrag_toolkit.lexical_graph import GraphRAGConfig
     from graphrag_toolkit.lexical_graph.indexing.extract.topic_extractor import (
         parse_extracted_topics,
@@ -203,10 +309,11 @@ def retry_topic_extraction(propositions):
         + TOPICS_PROMPT
     )
     template = PromptTemplate(prompt)
+    llm = GraphRAGConfig.extraction_llm
 
     def repair(batch):
-        raw = GraphRAGConfig.extraction_llm.predict(template, text="\n".join(batch))
-        parsed, _ = parse_extracted_topics(raw)
+        raw = llm.predict(template, text="\n".join(batch))
+        parsed, _ = parse_extracted_topics(restore_exact_fact_free_details(raw, batch))
         try:
             return validated_collection(parsed.model_dump(), batch)
         except ValueError:
@@ -220,26 +327,95 @@ def retry_topic_extraction(propositions):
         validate_extraction(combined, batch)
         return combined
 
-    return repair(propositions)
+    if usage_enabled():
+        return repair(propositions)
+    key = hashlib.sha256(json.dumps([
+        llm.to_json(), llm.api_base, extraction_policy_hash(), prompt, propositions,
+    ]).encode()).hexdigest()
+    path = Path("cache/sec-model2-topic-repair") / (key + ".json")
+    response = cached_response(path, lambda: json.dumps(repair(propositions)))
+    try:
+        collection = json.loads(response)
+        validate_extraction(collection, propositions)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return repair(propositions)
+    return collection
+
+
+TOPIC_REFUSAL_RECOVERY_VERSION = "single-required-question/1"
+
+
+def recover_refused_topic_choices(client, body, raw):
+    questions = {question["name"]: question for question in body["questions"]}
+    answers = []
+    for answer in raw["answers"]:
+        if answer["type"] == "refusal":
+            logging.getLogger(__name__).warning("SEC OAuth topic refusal retry")
+            question = questions[answer["name"]]
+            propositions = body["input"][0]["content"][0]["data"]["propositions"]
+            if propositions[answer["name"]].casefold().startswith(
+                "no extractable sec filing analysis statement"
+            ):
+                raise ValueError("Extractor returned no-evidence metatext for a substantive chunk")
+            retry = request_scores(
+                client, {**body, "questions": [question]}, require_choice=True
+            )
+            replacement, = retry["answers"]
+            if replacement["name"] != answer["name"]:
+                raise ValueError("Topic refusal retry returned the wrong proposition")
+            answer = replacement
+        answers.append(answer)
+    return {**raw, "answers": answers}
+
+
+def topic_cache_key(propositions, context):
+    return hashlib.sha256(
+        json.dumps(
+            [topic_answer_policy_hash(), context or {}, propositions], sort_keys=True
+        ).encode()
+    ).hexdigest()
+
+
+def topic_cache_path(propositions, context):
+    return Path(".tmp/sec-modeling/topic-decision-cache") / (
+        topic_cache_key(propositions, context) + ".json"
+    )
+
+
+def previous_topic_response(propositions, context, previous_item_id):
+    if (
+        not previous_item_id or not propositions
+        or topic_cache_path(propositions, context).is_file()
+    ):
+        return None
+    previous = {**context, "source": {**context["source"], "itemId": previous_item_id}}
+    try:
+        raw = json.loads(topic_cache_path(propositions, previous).read_text())
+        return previous_item_id, validate_topic_answers(raw, len(propositions))
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        return None
 
 
 def classify_propositions(propositions, context=None):
+    if not propositions:
+        return []
     context = context or {}
-    cache_key = hashlib.sha256(
-        json.dumps(
-            [runtime_policy_hash(), context, propositions], sort_keys=True
-        ).encode()
-    ).hexdigest()
-    cache_path = Path(".tmp/sec-modeling/topic-decision-cache") / (cache_key + ".json")
-    if cache_path.is_file():
-        cached = json.loads(cache_path.read_text())
-        return validate_topic_answers(cached, len(propositions))
+    cache_path = topic_cache_path(propositions, context)
+    response = cached_response(cache_path, lambda: _fetch_topic_response(propositions, context))
+    return validate_topic_answers(json.loads(response), len(propositions))
+
+
+def _fetch_topic_response(propositions, context):
+    oauth = classification_provider() == OAUTH_PROVIDER
     distributions = []
-    with decisions_http_client() as client:
-        for offset in range(0, len(propositions), 100):
-            batch = propositions[offset : offset + 100]
+    batch_size = 12 if oauth else 100
+    client_factory = structured_client("model2-topic") if oauth else decisions_http_client()
+    request = request_scores if oauth else request_decisions
+    with client_factory as client:
+        for offset in range(0, len(propositions), batch_size):
+            batch = propositions[offset : offset + batch_size]
             body = {
-                "model": DECISIONS_MODEL,
+                "model": topic_model(),
                 "input": [
                     {
                         "role": "user",
@@ -271,19 +447,20 @@ def classify_propositions(propositions, context=None):
             }
             for attempt in range(3):
                 try:
-                    raw = request_decisions(client, body)
+                    raw = request(client, body)
                     break
                 except (httpx.TransportError, ValueError) as error:
                     transient = isinstance(error, httpx.TransportError) or str(
                         error
-                    ).rsplit(" ", 1)[-1] in {"408", "429", "500", "502", "503", "504"}
+                    ).rsplit(" ", 1)[-1] in {"408", "500", "502", "503", "504"}
                     if not transient or attempt == 2:
                         raise
                     time.sleep(0.5 * (2**attempt))
+            if oauth:
+                raw = recover_refused_topic_choices(client, body, raw)
             distributions.extend(validate_topic_answers(raw, len(batch)))
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
     cached = {
-        "model": DECISIONS_MODEL,
+        "model": topic_model(),
         "answers": [
             {
                 "name": f"p{i}",
@@ -297,13 +474,18 @@ def classify_propositions(propositions, context=None):
             for i, row in enumerate(distributions)
         ],
     }
-    cache_path.write_text(json.dumps(cached))
-    return distributions
+    return json.dumps(cached)
 
 
-def regroup_topics(collection, propositions, distributions):
+def regroup_topics(collection, propositions, distributions, *, unresolved_fact_alignment=False):
     result = copy.deepcopy(collection)
-    statements = validate_extraction(result, propositions)
+    if unresolved_fact_alignment:
+        statements = [
+            {"value": proposition, "details": [proposition], "facts": []}
+            for proposition in propositions
+        ]
+    else:
+        statements = validate_extraction(result, propositions)
     if len(distributions) != len(propositions):
         raise ValueError("Topic distribution coverage mismatch")
     by_text = {
@@ -345,43 +527,148 @@ def regroup_topics(collection, propositions, distributions):
     return result
 
 
+def extracted_propositions(node):
+    propositions = node.metadata.get(PROPOSITIONS_KEY)
+    if not isinstance(propositions, list) or any(
+        not isinstance(value, str) or not value.strip() for value in propositions
+    ):
+        raise ValueError("Expected an explicit extracted proposition list")
+    return propositions
+
+
+class SecPropositionTopicExtractor(TopicExtractor):
+    """Do not fall back to raw chunk text after a successful empty extraction."""
+
+    @classmethod
+    def replace_configured(cls, components):
+        positions = [
+            position for position, component in enumerate(components)
+            if isinstance(component, TopicExtractor)
+        ]
+        if len(positions) != 1:
+            raise RuntimeError("Expected one SEC Toolkit topic extractor")
+        position = positions[0]
+        extractor = components[position]
+        components[position] = cls(
+            llm=extractor.llm,
+            prompt_template=extractor.prompt_template,
+            source_metadata_field=extractor.source_metadata_field,
+            num_workers=extractor.num_workers,
+            entity_classification_provider=extractor.entity_classification_provider,
+            topic_provider=extractor.topic_provider,
+            ontology_constraints=extractor.ontology_constraints,
+        )
+
+    async def _extract_for_node(self, node):
+        propositions = extracted_propositions(node)
+        if not propositions or standalone_marker_reason(node.text):
+            return {TOPICS_KEY: {"topics": []}}
+        return await super()._extract_for_node(node)
+
+
+class _PreparedTopic(NamedTuple):
+    node: BaseNode
+    chunk_id: str
+    propositions: list[str]
+    collection: dict
+    context: dict
+    unresolved_fact_alignment: bool
+    reason: str | None
+    previous_score: tuple[str, list[dict[str, float]]] | None
+
+
 class DecisionsTopicReclassifier(TransformComponent):
     """Runs after Toolkit extractors and before its build pipeline."""
 
     evidence_dir: str = ""
     tenant_id_value: str = ""
+    classification_workers: int = Field(default=1, ge=1, le=4)
+    previous_item_ids: dict[str, str] = Field(default_factory=dict)
 
     def __call__(self, nodes, **kwargs):
         from graphrag_toolkit.lexical_graph import TenantId
         from graphrag_toolkit.lexical_graph.indexing import IdGenerator
-        from graphrag_toolkit.lexical_graph.indexing.constants import (
-            PROPOSITIONS_KEY,
-            TOPICS_KEY,
-        )
-
         id_generator = IdGenerator(tenant_id=TenantId(self.tenant_id_value or None))
-        for node in nodes:
-            final_chunk_id = (
-                id_generator.rewrite_id_for_tenant(node.node_id)
-                if self.tenant_id_value
-                else node.node_id
-            )
-            propositions = node.metadata.get(PROPOSITIONS_KEY, [])
-            collection = node.metadata.get(TOPICS_KEY, {})
-            try:
-                collection = validated_collection(collection, propositions)
-            except ValueError:
-                collection = retry_topic_extraction(propositions)
-            context = {
-                "chunk": node.text,
-                "source": {
+
+        def prepared():
+            for node in nodes:
+                final_chunk_id = (
+                    id_generator.rewrite_id_for_tenant(node.node_id)
+                    if self.tenant_id_value
+                    else node.node_id
+                )
+                unresolved_fact_alignment = False
+                propositions = extracted_propositions(node)
+                reason = standalone_marker_reason(node.text)
+                if not reason and node.metadata.get("secNoPropositionsReason") == "standalone-note-heading":
+                    reason = "standalone-note-heading"
+                if reason:
+                    propositions = []
+                    collection = {"topics": []}
+                    node.metadata[PROPOSITIONS_KEY] = propositions
+                elif not propositions:
+                    reason = "empty-proposition-extraction"
+                    collection = {"topics": []}
+                else:
+                    collection = node.metadata.get(TOPICS_KEY, {})
+                    try:
+                        collection = validated_collection(collection, propositions)
+                    except ValueError:
+                        try:
+                            collection = retry_topic_extraction(propositions)
+                        except ValueError:
+                            if not model2_preserves_unresolved_statements():
+                                raise
+                            collection = {"topics": []}
+                            unresolved_fact_alignment = True
+                source = {
                     key: node.metadata.get(key)
                     for key in ("itemId", "filingId", "itemCode", "contentHash")
-                },
-            }
-            distributions = classify_propositions(propositions, context)
+                }
+                if is_context_dependent_negative(node.text):
+                    source["itemTitle"] = node.metadata.get("itemTitle")
+                context = {"chunk": node.text, "source": source}
+                previous_score = previous_topic_response(
+                    propositions, context, self.previous_item_ids.get(source["itemId"])
+                )
+                yield _PreparedTopic(
+                    node, final_chunk_id, propositions, collection, context,
+                    unresolved_fact_alignment, reason, previous_score,
+                )
+
+        if self.classification_workers == 1:
+            scored = (
+                (entry, entry.previous_score[1] if entry.previous_score else
+                 classify_propositions(entry.propositions, entry.context))
+                for entry in prepared()
+            )
+        else:
+            entries = list(prepared())
+            pending = score_chunks(
+                (
+                    (entry.propositions, entry.context)
+                    for entry in entries
+                    if entry.previous_score is None
+                ),
+                self.classification_workers,
+            )
+            scored = (
+                (entry, entry.previous_score[1] if entry.previous_score else next(pending))
+                for entry in entries
+            )
+        for (
+            node,
+            final_chunk_id,
+            propositions,
+            collection,
+            _,
+            unresolved_fact_alignment,
+            reason,
+            previous_score,
+        ), distributions in scored:
             node.metadata[TOPICS_KEY] = regroup_topics(
-                collection, propositions, distributions
+                collection, propositions, distributions,
+                unresolved_fact_alignment=unresolved_fact_alignment,
             )
             node.metadata["secTopicDecisionPolicyHash"] = runtime_policy_hash()
             selected_topics = tuple(
@@ -398,13 +685,20 @@ class DecisionsTopicReclassifier(TransformComponent):
                     }
                 )
             node.metadata["secTopicDecisions"] = {
-                "model": DECISIONS_MODEL,
+                "model": topic_model(),
+                "provider": classification_provider(),
                 "policyHash": runtime_policy_hash(),
                 "chunkId": final_chunk_id,
                 "selectedTopics": list(selected_topics),
                 "assignments": assignments,
                 "propositions": propositions,
                 "probabilities": distributions,
+                **({"classificationSourceItemId": previous_score[0]} if previous_score else {}),
+                **({"unresolvedFactAlignment": {
+                    "reason": "entity-fact alignment could not be validated",
+                    "affectedStatements": len(propositions),
+                }} if unresolved_fact_alignment else {}),
+                **({"noPropositionsReason": reason} if not propositions and reason else {}),
             }
             if self.evidence_dir:
                 directory = Path(self.evidence_dir)

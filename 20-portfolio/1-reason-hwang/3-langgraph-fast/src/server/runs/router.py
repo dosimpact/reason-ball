@@ -7,6 +7,8 @@ from typing import Any
 from fastapi import APIRouter, Body, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 
+from server.research_canvas.responses import canvas_run_response
+
 from .runtime import runtime
 
 router = APIRouter(tags=["Thread Runs"])
@@ -103,7 +105,7 @@ async def join_run(thread_id: str, run_id: str, cancel_on_disconnect: bool = Fal
         return await runtime.manager.join(run_id)
     if runtime.manager is not None:
         await runtime.manager.join(run_id)
-    return runtime.run_results.get(run["run_id"])
+    return canvas_run_response(runtime.run_results.get(run["run_id"]))
 
 
 @router.get("/threads/{thread_id}/runs/{run_id}/stream")

@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { Company } from '../entity/company.entity';
 import { Filing } from '../entity/filing.entity';
 import { FilingsQueryInput } from '../entity/filing.dto';
@@ -26,8 +27,49 @@ export class FilingService {
 
   async getOverview() {
     const [companies] = await this.filingRepository.query(`SELECT count(*)::int AS total, count(*) FILTER (WHERE NULLIF(BTRIM(ticker), '') IS NOT NULL)::int AS ticker FROM companies`);
-    const forms = await this.filingRepository.query(`SELECT form_type AS "formType", count(*)::int AS total, count(*) FILTER (WHERE document_content IS NOT NULL AND document_content <> '')::int AS content FROM filings GROUP BY form_type ORDER BY form_type`);
-    return { companies: companies.total, tickerCompanies: companies.ticker, totalFilings: forms.reduce((sum: number, row: { total: number }) => sum + row.total, 0), contentFilings: forms.reduce((sum: number, row: { content: number }) => sum + row.content, 0), forms, retrievedAt: new Date().toISOString() };
+    const rows = await this.filingRepository.query<{
+      formType: string;
+      total: number;
+      content: number;
+      collector_total: number;
+      collector_content: number;
+    }[]>(`
+      SELECT form_type AS "formType",
+        count(*)::int AS total,
+        count(*) FILTER (WHERE has_content)::int AS content,
+        count(*) FILTER (WHERE in_collector_scope)::int AS collector_total,
+        count(*) FILTER (WHERE in_collector_scope AND has_content)::int AS collector_content
+      FROM (
+        SELECT filing.form_type,
+          filing.document_content IS NOT NULL AND filing.document_content <> '' AS has_content,
+          company.cik IS NOT NULL AS in_collector_scope
+        FROM filings filing
+        LEFT JOIN companies company ON company.cik = filing.cik
+          AND NULLIF(BTRIM(company.ticker), '') IS NOT NULL
+          AND filing.form_type = ANY($1::text[])
+      ) scoped
+      GROUP BY form_type
+      ORDER BY form_type
+    `, [SEC_CORE_REPORT_FORMS]);
+    let totalFilings = 0;
+    let contentFilings = 0;
+    const collectorFilings = { total: 0, content: 0, formTypes: SEC_CORE_REPORT_FORMS };
+    const forms = rows.map(({ formType, total, content, collector_total, collector_content }) => {
+      totalFilings += total;
+      contentFilings += content;
+      collectorFilings.total += collector_total;
+      collectorFilings.content += collector_content;
+      return { formType, total, content };
+    });
+    return {
+      companies: companies.total,
+      tickerCompanies: companies.ticker,
+      totalFilings,
+      contentFilings,
+      collectorFilings,
+      forms,
+      retrievedAt: new Date().toISOString(),
+    };
   }
 
   async listFilings(options: FilingsQueryInput) {

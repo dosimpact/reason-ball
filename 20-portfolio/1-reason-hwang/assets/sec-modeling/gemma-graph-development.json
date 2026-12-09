@@ -1,0 +1,208 @@
+[
+  {
+    "id": "confirmation-12",
+    "prompt": "자동차 콕핏 업체가 다른 기업의 SoC 공급 경쟁 목록에 등장하는 과정을 출처별로 설명해 줘.",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "connectivity, digital cockpit and advanced driver assistance"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": "Qualcomm",
+    "criteria": [
+      "Qualcomm의 디지털 콕핏·ADAS 역할을 설명한다.",
+      "NVIDIA가 Qualcomm을 임베디드 SoC 경쟁 목록에 넣었다고 설명한다."
+    ]
+  },
+  {
+    "id": "confirmation-13",
+    "prompt": "ASSP 경쟁사 목록과 임베디드 SoC 경쟁사 목록에 중복 등장하는 통신 칩 회사를 확인해 줘.",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "and from ASSP vendors such as Broadcom Corporation, Marvell"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": "Broadcom",
+    "criteria": [
+      "AMD의 ASSP 및 NVIDIA의 임베디드 SoC 경쟁 목록에 공통으로 명시된 Broadcom을 확인한다."
+    ]
+  },
+  {
+    "id": "confirmation-14",
+    "prompt": "서버 칩 설계·IP를 인수한 기업이 GPU 공급사의 경쟁 기업으로도 지목됐나?",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "retained certain intellectual property and employees associated with the design operations"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "such as Advanced Micro Devices, Inc., or AMD, Huawei"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": "AMD",
+    "criteria": [
+      "AMD가 ZT Systems 인수 후 설계 운영의 특정 IP와 직원을 보유했다고 설명한다.",
+      "NVIDIA가 AMD를 경쟁 업체로 명시했음을 확인하되 경쟁이 인수 때문이라고 단정하지 않는다."
+    ]
+  },
+  {
+    "id": "confirmation-16",
+    "prompt": "Apple의 모뎀 내재화 위험을 밝힌 회사가 자동차용 SoC 경쟁 명단에도 등장하는지를 추적해 줘.",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "we expect that Apple will primarily use its own internally developed modem"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": "Qualcomm",
+    "criteria": [
+      "Apple의 자체 모뎀 전환을 예상한 업체를 Qualcomm으로 식별한다.",
+      "NVIDIA의 임베디드 SoC 경쟁 목록에서 Qualcomm을 확인하고 두 사업을 구분한다."
+    ]
+  },
+  {
+    "id": "confirmation-17",
+    "prompt": "Groq와 IP 계약을 맺은 기업과 그 회사가 경쟁 상대로 지목한 설계사가 구매한 데이터센터 회사는?",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "such as Advanced Micro Devices, Inc., or AMD, Huawei"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "we completed our acquisition of ZT Systems"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": "AMD",
+    "criteria": [
+      "Groq IP 라이선스를 공시한 NVIDIA를 식별한다.",
+      "NVIDIA 경쟁사 AMD가 ZT Systems를 인수했다고 연결한다.",
+      "Groq IP 라이선스와 ZT 인수를 별개 거래로 명시한다."
+    ]
+  },
+  {
+    "id": "confirmation-18",
+    "prompt": "Groq IP 계약을 발표한 기업을 경쟁사로 언급한 설계사가 데이터센터 CPU 부담을 줄이는 제품도 제공하나?",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "we compete primarily against Intel Corporation"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "networking software stack offload data center infrastructure services from the host CPU"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": "NVIDIA",
+    "criteria": [
+      "Groq IP 계약의 공시사는 NVIDIA임을 확인한다.",
+      "AMD가 NVIDIA를 경쟁 맥락에서 언급했음을 확인한다.",
+      "AMD의 DPU와 네트워킹 스택이 호스트 CPU 부담을 줄인다고 설명한다."
+    ]
+  },
+  {
+    "id": "confirmation-26",
+    "prompt": "Groq 라이선스 공시만으로 그 회사의 지분 전체를 샀다고 판단할 수 있나?",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": null,
+    "criteria": [
+      "Groq 건은 IP 라이선스로 공시됐음을 설명한다.",
+      "지분 전체 취득을 확인할 수 없다고 답한다."
+    ]
+  },
+  {
+    "id": "confirmation-30",
+    "prompt": "재료공학 식각과 습식 식각을 언급한 장비사 두 곳은 직접 거래를 한다고 확인되는가?",
+    "asOf": "2026-12-05",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "materials engineering steps including etch, rapid thermal processing, deposition"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "Wet processing technologies can be used for wafer cleaning and etch applications"
+      }
+    ],
+    "forms": [
+      "10-K"
+    ],
+    "bridge": null,
+    "criteria": [
+      "두 장비사의 식각 관련 기술을 각 공시에서 설명한다.",
+      "공통 기술이 공급, 거래, 계약을 입증하지 못한다고 제한한다."
+    ]
+  }
+]

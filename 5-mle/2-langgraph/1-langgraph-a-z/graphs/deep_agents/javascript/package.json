@@ -1,0 +1,16 @@
+{
+  "name": "deep-agents-js-lessons",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lessons": "node skills.mjs && node memory.mjs && node filesystem.mjs && node subagent.mjs && node async-subagent.mjs && node summarization.mjs && node patch-tool-calls.mjs && node unsupported-content.mjs"
+  },
+  "dependencies": {
+    "@langchain/core": "1.5.3",
+    "@langchain/langgraph": "1.7.7",
+    "deepagents": "1.17.2",
+    "langchain": "1.6.11",
+    "zod": "4"
+  },
+  "packageManager": "pnpm@10.6.2"
+}

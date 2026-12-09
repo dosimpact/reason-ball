@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { webUrl } from "./style";
+import { documentLinkUrl } from "@/shared/lib/web-url";
 
 // A small Markdown renderer that builds React elements and never injects HTML.
 // Inline: **bold**, *italic*, ~~strike~~, `code`, [text](https://...).
@@ -7,39 +7,46 @@ import { webUrl } from "./style";
 
 const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+?\*\*|__[^_\n]+?__)|(~~[^~\n]+?~~)|(\*[^*\s][^*\n]*?\*|_[^_\s][^_\n]*?_)|(\[[^\]\n]+\]\([^)\s]+\))/;
 
-export function inline(text: string, key = "i"): ReactNode {
-  const out: ReactNode[] = [];
+type InlineToken = { kind: "text" | "code" | "bold" | "strike" | "italic"; text: string }
+  | { kind: "link"; text: string; href: string | null };
+
+export function* inlineTokens(text: string): Generator<InlineToken> {
   let rest = text;
-  let n = 0;
   while (rest) {
     const m = INLINE.exec(rest);
     if (!m) {
-      out.push(rest);
+      yield { kind: "text", text: rest };
       break;
     }
-    if (m.index) out.push(rest.slice(0, m.index));
+    if (m.index) yield { kind: "text", text: rest.slice(0, m.index) };
     const token = m[0];
-    const k = `${key}-${n++}`;
-    if (m[1]) out.push(<code key={k} className="iui-code">{token.slice(1, -1)}</code>);
-    else if (m[2]) out.push(<strong key={k}>{inline(token.slice(2, -2), k)}</strong>);
-    else if (m[3]) out.push(<s key={k}>{inline(token.slice(2, -2), k)}</s>);
-    else if (m[4]) out.push(<em key={k}>{inline(token.slice(1, -1), k)}</em>);
+    if (m[1]) yield { kind: "code", text: token.slice(1, -1) };
+    else if (m[2]) yield { kind: "bold", text: token.slice(2, -2) };
+    else if (m[3]) yield { kind: "strike", text: token.slice(2, -2) };
+    else if (m[4]) yield { kind: "italic", text: token.slice(1, -1) };
     else {
       const close = token.indexOf("](");
-      const label = token.slice(1, close);
-      const href = webUrl(token.slice(close + 2, -1));
-      out.push(
-        href ? (
-          <a key={k} className="iui-link" href={href} target="_blank" rel="noopener noreferrer">
-            {inline(label, k)}
-          </a>
-        ) : (
-          <Fragment key={k}>{inline(label, k)}</Fragment>
-        ),
-      );
+      yield { kind: "link", text: token.slice(1, close), href: documentLinkUrl(token.slice(close + 2, -1)) };
     }
     rest = rest.slice(m.index + token.length);
   }
+}
+
+export function inline(text: string, key = "i"): ReactNode {
+  const out = Array.from(inlineTokens(text), (token, index) => {
+    const k = `${key}-${index}`;
+    switch (token.kind) {
+      case "text": return token.text;
+      case "code": return <code key={k} className="iui-code">{token.text}</code>;
+      case "bold": return <strong key={k}>{inline(token.text, k)}</strong>;
+      case "strike": return <s key={k}>{inline(token.text, k)}</s>;
+      case "italic": return <em key={k}>{inline(token.text, k)}</em>;
+      case "link":
+        return token.href
+          ? <a key={k} className="iui-link" href={token.href} target="_blank" rel="noopener noreferrer">{inline(token.text, k)}</a>
+          : <Fragment key={k}>{inline(token.text, k)}</Fragment>;
+    }
+  });
   return out.length === 1 ? out[0] : out;
 }
 

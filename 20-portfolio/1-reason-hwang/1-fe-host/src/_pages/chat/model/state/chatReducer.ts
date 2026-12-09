@@ -5,7 +5,7 @@ export type ChatAction =
   | { type: "historyLoading" }
   | { type: "historyLoaded"; threadId: string; messages: ChatMessage[]; running?: boolean; error?: string }
   | { type: "historyLoadFailed"; error: string | null }
-  | { type: "assistantSnapshotReceived"; messageId: string; content: string; program?: string; presentationId?: string; activities?: ChatMessage["activities"] }
+  | { type: "assistantSnapshotReceived"; messageId: string; content: string; program?: string; presentationId?: string; canvasItems?: ChatMessage["canvasItems"]; activities?: ChatMessage["activities"] }
   | {
       type: "threadCreated";
       threadId: string;
@@ -58,7 +58,7 @@ export function chatReducer(
       return { ...state, status: action.error ? "error" : "idle", error: action.error };
     case "assistantSnapshotReceived":
       return { ...state, messages: state.messages.map(message => message.id === action.messageId
-        ? { ...message, content: action.content, program: action.program, presentationId: action.presentationId, activities: action.activities }
+        ? { ...message, content: action.content, program: action.program, presentationId: action.presentationId, canvasItems: action.canvasItems, activities: action.activities }
         : message) };
 
     case "threadCreated":

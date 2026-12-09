@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { SecModelingClient } from '../../lib/sec-modeling/sec-modeling.client';
 import { SecModelingStore, ModelingFilingFilters } from './sec-modeling.store';
 
@@ -33,7 +34,7 @@ export function modelingFilters(query: Record<string, unknown>): ModelingFilingF
   const sourceStatus = text('sourceStatus') || 'all';
   if (cik && !/^\d{1,10}$/.test(cik)) throw new BadRequestException('Invalid CIK');
   if (q && q.length > 100) throw new BadRequestException('q exceeds 100 characters');
-  if (formType && !['10-K','10-K/A','10-Q'].includes(formType)) throw new BadRequestException('Unsupported formType');
+  if (formType && !SEC_CORE_REPORT_FORMS.some(form => form === formType)) throw new BadRequestException('Unsupported formType');
   if (!['all','collected','missing'].includes(sourceStatus)) throw new BadRequestException('Invalid sourceStatus');
   return { ...(completedStages ? { completedStages } : {}), ...(cik ? { cik: cik.padStart(10,'0') } : {}), ...(q ? { q } : {}), ...(formType ? { formType } : {}), sourceStatus: sourceStatus as ModelingFilingFilters['sourceStatus'] };
 }
@@ -53,9 +54,9 @@ export class SecModelingService {
     const model = body.extractionModel ?? (stage === 3 ? 'gpt-6-luna' : 'gpt-5.6-sol');
     if (!(stage === 3 ? ['gpt-6-luna'] : ['gpt-5.6-sol', 'gpt-5.6-luna']).includes(model)) throw new BadRequestException('Unsupported extractionModel');
     const filing = await this.store.filing(cik, accessionNo);
+    if (!filing.ticker?.trim()) throw new ConflictException('An issuer ticker is required');
+    if (!SEC_CORE_REPORT_FORMS.some(form => form === filing.formType)) throw new ConflictException('Unsupported SEC report form');
     if (!filing.hasSource) throw new ConflictException('Source HTML is required');
-    const supportedForms = stage === 3 ? ['10-K', '10-Q'] : ['10-K', '10-K/A'];
-    if (!supportedForms.includes(filing.formType)) throw new ConflictException(stage === 3 ? 'Model 3 supports only 10-K and 10-Q' : 'Models 1 and 2 support only 10-K reports');
     let input: string | null = null;
     if (stage === 2) {
       const status = await this.client.request(`/internal/sec-modeling/filings/${cik}/${accessionNo}/status`);
@@ -110,14 +111,13 @@ export class SecModelingService {
         const readiness = !filing.hasSource || (stage === 2 && (!published['1']?.generationId || published['1'].sourceHash !== filing.sourceHash)) ? 'input_required'
           : generation && (generation.sourceHash !== filing.sourceHash || (stage === 2 && generation.inputGenerationId !== published['1']?.generationId)) ? 'stale'
           : generation ? 'ready' : 'unprocessed';
-        const supported = (stage === 3 ? ['10-K', '10-Q'] : ['10-K', '10-K/A']).includes(filing.formType);
         const runStatus = latestRun?.status;
         const activeRun = runStatus === 'RUNNING' || runStatus === 'QUEUED';
         // Publication is authoritative: historical successful runs survive graph resets.
-        const status = !supported ? 'unsupported' : activeRun ? runStatus
+        const status = activeRun ? runStatus
           : serviceError ? 'unavailable' : generation ? readiness
           : runStatus === 'FAILED' || runStatus === 'CANCELLED' ? runStatus : readiness;
-        stages[stage] = { ...generation, readiness: !supported ? 'unsupported' : serviceError ? 'unavailable' : readiness, status, latestRun };
+        stages[stage] = { ...generation, readiness: serviceError ? 'unavailable' : readiness, status, latestRun };
       }
       return { ...filing, stages, serviceError };
     });

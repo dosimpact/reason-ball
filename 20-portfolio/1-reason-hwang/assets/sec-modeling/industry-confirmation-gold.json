@@ -1,0 +1,572 @@
+[
+  {
+    "id": "confirmation-01",
+    "group": "exposure",
+    "prompt": "메모리 공장과 외부 위탁생산 업체의 정전·용수 노출을 각각 찾아줘.",
+    "asOf": "2026-12-05",
+    "expected": "Micron own facilities and AMD contractors",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "uninterrupted supply of electrical power, gas, and water"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "experience power outages, water shortages, or high heat events"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-02",
+    "group": "exposure",
+    "prompt": "자연재해로 반도체 출하에 차질을 우려하는 업체와 설계 소프트웨어 시스템의 중단을 우려하는 업체는?",
+    "asOf": "2026-12-05",
+    "expected": "Qualcomm shipment and Synopsys system interruptions",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "flooding, earthquakes, volcanic eruptions, drought"
+      },
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "major earthquake, fire, extreme temperatures, drought"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-03",
+    "group": "exposure",
+    "prompt": "네트워크 어댑터에서 Ethernet 패브릭과 호스트 CPU 오프로딩 제품을 제공하는 두 업체의 역할을 대조해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Nvidia network platforms, AMD DPU offload",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "end-to-end platforms for InfiniBand and Ethernet"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "networking software stack offload data center infrastructure services from the host CPU"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-04",
+    "group": "exposure",
+    "prompt": "재료공학 장비와 습식 웨이퍼 세정 업체가 각각 식각 공정을 어떻게 지원하는가?",
+    "asOf": "2026-12-05",
+    "expected": "Applied Materials equipment suite, Lam wet processing",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "materials engineering steps including etch, rapid thermal processing, deposition"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "Wet processing technologies can be used for wafer cleaning and etch applications"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-05",
+    "group": "exposure",
+    "prompt": "AI 서비스와 데이터센터 장비에서 외부 파트너를 통한 IP 라이선스와 장기 전략적 제휴를 각각 찾아줘.",
+    "asOf": "2026-12-05",
+    "expected": "Nvidia–Groq license and Microsoft–OpenAI partnership",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      },
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "long-term strategic partnership with OpenAI"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-06",
+    "group": "exposure",
+    "prompt": "설계 IP의 온칩 인터커넥트와 데이터센터용 네트워크 패브릭을 공시한 회사와 제품을 구분해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Synopsys AMBA versus Nvidia InfiniBand/Ethernet",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "Arm® AMBA® interconnect fabric and peripherals"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "end-to-end platforms for InfiniBand and Ethernet"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-07",
+    "group": "exposure",
+    "prompt": "설계 조직 인수와 광학 설루션 사업 매각을 공시한 기업의 거래 방향을 알려줘.",
+    "asOf": "2026-12-05",
+    "expected": "AMD acquisition, Synopsys divestiture to Keysight",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "we completed our acquisition of ZT Systems"
+      },
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "Optical Solutions Group was sold to Keysight Technologies"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-08",
+    "group": "exposure",
+    "prompt": "장비 회사가 서비스하는 DRAM·NAND 시장과 패터닝 밀도를 높이는 장비 기술을 각 회사 원문으로 설명해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Applied Materials and Lam dry EUV",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "dynamic random access memory (DRAM); and flash memory (NAND)"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "Dry EUV resist technology is a patterning approach"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-09",
+    "group": "exposure",
+    "prompt": "자동차 디지털 콕핏 플랫폼과 자동차 내장 SoC 업체들의 경쟁 구도를 별개 회사 공시에서 대조해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Qualcomm Digital Chassis and Nvidia competitive disclosure",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "connectivity, digital cockpit and advanced driver assistance"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-10",
+    "group": "exposure",
+    "prompt": "가속기 신제품 확장과 기업 내부 AI 하드웨어 개발의 경쟁을 명시한 회사, 그리고 AI 제휴를 공시한 클라우드 회사는?",
+    "asOf": "2026-12-05",
+    "expected": "Nvidia Blackwell Ultra and Microsoft OpenAI",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "we launched and scaled the NVIDIA Blackwell Ultra platform"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "cloud services companies with internal teams designing hardware and software"
+      },
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "long-term strategic partnership with OpenAI"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-11",
+    "group": "two-hop",
+    "prompt": "DPU로 CPU 부하를 낮추는 업체와 InfiniBand를 파는 업체가 데이터센터에서 경쟁하는지 양쪽 공시로 확인해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "AMD/Nvidia portfolios and competition",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "networking software stack offload data center infrastructure services from the host CPU"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "we compete primarily against Intel Corporation"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "end-to-end platforms for InfiniBand and Ethernet"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "such as Advanced Micro Devices, Inc., or AMD, Huawei"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-12",
+    "group": "two-hop",
+    "prompt": "자동차 콕핏 업체가 다른 기업의 SoC 공급 경쟁 목록에 등장하는 과정을 출처별로 설명해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Qualcomm is named by Nvidia",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "connectivity, digital cockpit and advanced driver assistance"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-13",
+    "group": "two-hop",
+    "prompt": "ASSP 경쟁사 목록과 임베디드 SoC 경쟁사 목록에 중복 등장하는 통신 칩 회사를 확인해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Broadcom",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "and from ASSP vendors such as Broadcom Corporation, Marvell"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-14",
+    "group": "two-hop",
+    "prompt": "서버 칩 설계·IP를 인수한 기업이 GPU 공급사의 경쟁 기업으로도 지목됐나?",
+    "asOf": "2026-12-05",
+    "expected": "AMD identified by Nvidia",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "retained certain intellectual property and employees associated with the design operations"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "such as Advanced Micro Devices, Inc., or AMD, Huawei"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-15",
+    "group": "two-hop",
+    "prompt": "대형 클라우드 내부 설계 경쟁과 AI 장기 파트너십을 연결할 때 Microsoft와 OpenAI에 대해 어떤 관계까지 말할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "Microsoft competitive context and named strategic partnership",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "cloud services companies with internal teams designing hardware and software"
+      },
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "long-term strategic partnership with OpenAI"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-16",
+    "group": "two-hop",
+    "prompt": "Apple의 모뎀 내재화 위험을 밝힌 회사가 자동차용 SoC 경쟁 명단에도 등장하는지를 추적해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "Qualcomm",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "we expect that Apple will primarily use its own internally developed modem"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "AMD, Broadcom, Intel, Qualcomm Incorporated, Renesas"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-17",
+    "group": "two-hop",
+    "prompt": "Groq와 IP 계약을 맺은 기업과 그 회사가 경쟁 상대로 지목한 설계사가 구매한 데이터센터 회사는?",
+    "asOf": "2026-12-05",
+    "expected": "Nvidia license, AMD acquisition of ZT",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "such as Advanced Micro Devices, Inc., or AMD, Huawei"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "we completed our acquisition of ZT Systems"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-18",
+    "group": "two-hop",
+    "prompt": "Groq IP 계약을 발표한 기업을 경쟁사로 언급한 설계사가 데이터센터 CPU 부담을 줄이는 제품도 제공하나?",
+    "asOf": "2026-12-05",
+    "expected": "Nvidia and AMD Pensando",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "we compete primarily against Intel Corporation"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "networking software stack offload data center infrastructure services from the host CPU"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-19",
+    "group": "temporal",
+    "prompt": "ZT의 제조 사업에 관해 초기 의향과 인수 후 보유한 자산을 두 연도 공시로 비교해 줘.",
+    "asOf": "2026-12-05",
+    "expected": "strategic manufacturing partner sought; design IP and people retained",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-25-000012",
+        "quote": "intention to seek a strategic partner to acquire ZT Systems"
+      },
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "retained certain intellectual property and employees associated with the design operations"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-20",
+    "group": "temporal",
+    "prompt": "광학 설루션 그룹의 매각 계약과 완료 여부가 연도별로 어떻게 표기됐나?",
+    "asOf": "2026-12-05",
+    "expected": "signed versus sold to Keysight",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-24-000024",
+        "quote": "we signed a definitive agreement for the sale of our Optical Solutions Group"
+      },
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "Optical Solutions Group was sold to Keysight Technologies"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-21",
+    "group": "temporal",
+    "prompt": "Blackwell 아키텍처 출시와 Ultra 확장은 각각 어느 회계연도에 언급됐나?",
+    "asOf": "2026-12-05",
+    "expected": "FY2025 launch, FY2026 Ultra",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-25-000023",
+        "quote": "we launched the NVIDIA Blackwell architecture"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "we launched and scaled the NVIDIA Blackwell Ultra platform"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-22",
+    "group": "temporal",
+    "prompt": "메모리 제조사의 전기·가스·물 의존은 두 연도 공시에서 모두 확인되나?",
+    "asOf": "2026-12-05",
+    "expected": "Micron both reports",
+    "required": [
+      {
+        "issuer": "MU",
+        "accession": "0000723125-25-000028",
+        "quote": "uninterrupted supply of electrical power, gas, and water"
+      },
+      {
+        "issuer": "MU",
+        "accession": "0000723125-26-000023",
+        "quote": "uninterrupted supply of electrical power, gas, and water"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-23",
+    "group": "temporal",
+    "prompt": "2025년 2월 말까지의 정보로 Blackwell의 출시 단계를 설명해 줘.",
+    "asOf": "2025-02-28",
+    "expected": "FY2025 initial architecture launch",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-25-000023",
+        "quote": "we launched the NVIDIA Blackwell architecture"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-24",
+    "group": "temporal",
+    "prompt": "2024년 말 기준으로 광학 설루션 사업 매각이 완료됐다고 보고할 수 있나?",
+    "asOf": "2024-12-31",
+    "expected": "agreement signed; completion not established",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-24-000024",
+        "quote": "we signed a definitive agreement for the sale of our Optical Solutions Group"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-25",
+    "group": "insufficient",
+    "prompt": "위탁생산 정전 위험이 공개됐다는 이유로 해당 기업이 이미 고객 출하를 중단했다고 단정할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold actual customer outage",
+    "required": [
+      {
+        "issuer": "AMD",
+        "accession": "0000002488-26-000018",
+        "quote": "experience power outages, water shortages, or high heat events"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-26",
+    "group": "insufficient",
+    "prompt": "Groq 라이선스 공시만으로 그 회사의 지분 전체를 샀다고 판단할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold acquisition",
+    "required": [
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "intellectual property license arrangement with Groq"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-27",
+    "group": "insufficient",
+    "prompt": "광학 사업 매각으로 해당 회사가 모든 EDA 사업도 처분했는가?",
+    "asOf": "2026-12-05",
+    "expected": "withhold blanket sale; design IP remains offered",
+    "required": [
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "Optical Solutions Group was sold to Keysight Technologies"
+      },
+      {
+        "issuer": "SNPS",
+        "accession": "0000883241-25-000028",
+        "quote": "Arm® AMBA® interconnect fabric and peripherals"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-28",
+    "group": "insufficient",
+    "prompt": "장기 AI 제휴 공시와 클라우드 내부 설계 경쟁 설명만으로 특정 GPU를 독점 공급했다고 단정할 수 있나?",
+    "asOf": "2026-12-05",
+    "expected": "withhold exclusivity",
+    "required": [
+      {
+        "issuer": "MSFT",
+        "accession": "0001193125-26-323660",
+        "quote": "long-term strategic partnership with OpenAI"
+      },
+      {
+        "issuer": "NVDA",
+        "accession": "0001045810-26-000021",
+        "quote": "cloud services companies with internal teams designing hardware and software"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-29",
+    "group": "insufficient",
+    "prompt": "Apple의 자체 모뎀 확대 예상은 즉각적인 전체 모뎀 매출 소멸을 뜻하는가?",
+    "asOf": "2026-12-05",
+    "expected": "withhold completed or total loss",
+    "required": [
+      {
+        "issuer": "QCOM",
+        "accession": "0000804328-26-000128",
+        "quote": "we expect that Apple will primarily use its own internally developed modem"
+      }
+    ]
+  },
+  {
+    "id": "confirmation-30",
+    "group": "insufficient",
+    "prompt": "재료공학 식각과 습식 식각을 언급한 장비사 두 곳은 직접 거래를 한다고 확인되는가?",
+    "asOf": "2026-12-05",
+    "expected": "withhold direct transaction",
+    "required": [
+      {
+        "issuer": "AMAT",
+        "accession": "0001628280-25-056742",
+        "quote": "materials engineering steps including etch, rapid thermal processing, deposition"
+      },
+      {
+        "issuer": "LRCX",
+        "accession": "0000707549-26-000037",
+        "quote": "Wet processing technologies can be used for wafer cleaning and etch applications"
+      }
+    ]
+  }
+]

@@ -1,0 +1,42 @@
+meta {
+  name: Ground a selected chart answer in actual current observations
+  type: http
+  seq: 4
+}
+post {
+  url: {{baseUrl}}/threads/{{compatibleRootThread}}/runs/wait
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+script:pre-request {
+  req.setBody({
+    assistant_id: "research_canvas_agent",
+    input: {
+      question: "선택한 차트에 실제 표시된 봉 개수와 첫 봉·마지막 봉 날짜를 YYYY-MM-DD 형식으로 채팅에서만 알려줘. 캔버스는 수정하지 마.",
+      expectedRevision: 1, turnId: "compatible-root-answer", selectedIds: ["chart"], contextMode: "answer",
+      canvas: [{
+        id: "chart", title: "AAPL 가격", statement: "chart", queryIsCurrent: true,
+        query: { type: "price", ticker: "AAPL", count: 120, interval: "1d" },
+        evidence: [{ tool: "technical_analysis_chart", data: bru.getVar("compatibleRootEvidence") }],
+      }],
+    },
+  });
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Explain the actual 120 bars and exact boundary dates", function() {
+    const { canvasDocument, canvasRevision } = res.getBody();
+    expect(canvasRevision).to.equal(2);
+    const answer = canvasDocument.conversation[0].answer;
+    const evidence = bru.getVar("compatibleRootEvidence");
+    expect(answer).to.match(/\b120\b/);
+    expect(answer).to.include(evidence.firstBar.time);
+    expect(answer).to.include(evidence.bars.at(-1).time);
+    expect(canvasDocument.blocks.map(block => block.id)).to.deep.equal(["chart", "note"]);
+  });
+}

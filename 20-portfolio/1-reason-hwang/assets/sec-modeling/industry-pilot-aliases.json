@@ -1,0 +1,20 @@
+{
+  "cik:0000002488": ["Advanced Micro Devices"],
+  "cik:0000006951": ["Applied Materials"],
+  "cik:0000707549": ["Lam Research"],
+  "cik:0000723125": ["Micron Technology", "Micron"],
+  "cik:0000789019": ["Microsoft"],
+  "cik:0000804328": ["Qualcomm"],
+  "cik:0000883241": ["Synopsys"],
+  "cik:0001045810": ["NVIDIA"],
+  "product:accelerator": ["GPU", "GPUs", "graphics processing unit", "AI accelerator", "AI accelerators"],
+  "product:dram": ["DRAM", "dynamic random access memory"],
+  "product:hbm": ["HBM", "HBM2", "HBM3", "HBM3E", "HBM4", "high-bandwidth memory", "high bandwidth memory"],
+  "product:advanced-packaging": ["advanced packaging", "CoWoS", "chip-on-wafer-on-substrate"],
+  "product:wafer-fabrication": ["wafer fabrication equipment", "wafer fab equipment"],
+  "product:networking": ["Ethernet", "InfiniBand", "network switches"],
+  "product:eda": ["electronic design automation", "EDA tools", "EDA software"],
+  "resource:water": ["water usage", "water consumption", "water withdrawal", "water withdrawals"],
+  "resource:energy": ["electricity", "energy consumption", "power supply", "energy usage"],
+  "resource:cooling": ["liquid cooling", "air cooling", "thermal management", "cooling systems"]
+}

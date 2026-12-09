@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 
@@ -53,7 +54,16 @@ class ModelSettings:
         reasoning = {"summary": "auto"} if summary_enabled else None
         if reasoning is not None and oauth_proxy and re.match(r"^gpt-6(?:[.\-]|$)", self.model):
             reasoning["effort"] = "medium"
+        callbacks = None
+        if os.getenv("SEC_LEXICAL_PILOT_ONLY") == "1":
+            from graph.provider.pilot_usage import PilotUsage
+
+            if not oauth_proxy:
+                raise ValueError("SEC pilot requires the OAuth proxy")
+            callbacks = [PilotUsage(os.environ["SEC_BENCHMARK_USAGE_DIR"],
+                                    os.environ["SEC_LEXICAL_PILOT_MODE"], self.model)]
         model = model_class(
+            callbacks=callbacks,
             model=self.model, base_url=self.base_url, api_key=SecretStr(self.api_key),
             use_responses_api=oauth_proxy or summary_enabled,
             streaming=True, disable_streaming=False, timeout=120, max_retries=1,

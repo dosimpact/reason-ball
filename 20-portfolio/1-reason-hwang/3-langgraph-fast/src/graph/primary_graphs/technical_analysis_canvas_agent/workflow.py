@@ -174,22 +174,26 @@ def build_technical_analysis_canvas_agent(
                  **{key: state.get(key) for key in ("prices", "price_request", "price_metadata", "indicators")}}
         try:
             presentation = presentation_input(state, report_id)
-            required_ids = {item["id"] for item in presentation["presentation_context"]["canvasItems"]}
+            canvas_items = [
+                {key: item[key] for key in ("id", "title", "declaration")}
+                for item in presentation["presentation_context"]["canvasItems"]
+            ]
+            declarations = {item["declaration"] for item in canvas_items}
 
             async def check(program):
-                return [*await (validator or validate_program)(program), *canvas_item_errors(program, required_ids)]
+                return [*await (validator or validate_program)(program), *canvas_item_errors(program, declarations)]
 
             result = await build_output_graph(model, validator=check).ainvoke(presentation)
             program = result["program"]
             elements = {report_id + ":chart": {"type": "chart", "title": report["symbol"] + " · 가격 차트", "request": request, "asOf": report["dates"][-1]}}
             for index, indicator in enumerate(report["indicators"]):
                 elements[report_id + ":indicator:" + str(index)] = {"type": "indicator", "title": report["symbol"] + " · " + indicator["name"] + " 차트", "request": request, "asOf": report["dates"][-1], "name": indicator["name"], "parameters": indicator["parameters"], "signal": indicator["signal"]}
-            reports[report_id] = {**saved, "program": program, "elements": elements, "status": "ready"}
+            reports[report_id] = {**saved, "program": program, "canvasItems": canvas_items, "elements": elements, "status": "ready"}
             turn_messages = list(state["messages"])
             latest_human = next((index for index in range(len(turn_messages) - 1, -1, -1) if isinstance(turn_messages[index], HumanMessage)), -1)
             has_answer = any(isinstance(message, AIMessage) and not message.tool_calls and message.content for message in turn_messages[latest_human + 1:])
             messages = [] if has_answer else [AIMessage(content=title + " 분석 기준일 " + report["dates"][-1] + ". " + summary)]
-            return {"canvas_reports": reports, "messages": messages, "presentation": {"id": report_id, "program": program}}
+            return {"canvas_reports": reports, "messages": messages, "presentation": {"id": report_id, "program": program, "canvasItems": canvas_items}}
         except Exception as error:
             logger.exception("Canvas presentation failed")
             fallback = "시각화 생성 실패. 분석 기준일 " + report["dates"][-1] + "\n" + summary

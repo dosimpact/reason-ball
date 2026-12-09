@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasProgram, researchCanvasQuery } from "@/shared/lib/research-canvas-snapshot";
 import { canvasActivityEvent, canvasReasoningSummaryEvent, legacyReasoningSummaryId } from "./run-activity";
+import { canonicalCanvasSnapshot } from "./canvas-program";
 export { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasQuery };
 
 const researchCanvasTurn = z.preprocess(value => {
@@ -35,11 +36,12 @@ export type Draft = z.infer<typeof researchCanvasBlockDraft>;
 export type Query = z.infer<typeof researchCanvasQuery>;
 
 export function createResearchCanvas(snapshot?: Snapshot, title = "새 캔버스"): ResearchCanvas {
-  return { ticker: "", blocks: [], ...snapshot, id: crypto.randomUUID(), title, conversation: [] };
+  return canonicalCanvasSnapshot({ blocks: [], ...snapshot, id: crypto.randomUUID(), title, conversation: [] });
 }
 
 export function snapshotResearchCanvas(canvas: ResearchCanvas): Snapshot {
-  return { ticker: canvas.ticker, blocks: canvas.blocks, program: canvas.program, state: canvas.state, queryData: canvas.queryData };
+  const { ticker, blocks, program, state, queryData } = canvas;
+  return canonicalCanvasSnapshot({ ticker, blocks, program, state, queryData });
 }
 
 export function linkedQuery(query: Query, ticker: string): Query {

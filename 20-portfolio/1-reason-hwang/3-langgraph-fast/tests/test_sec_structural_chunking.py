@@ -37,14 +37,31 @@ def test_long_sentence_preserves_unicode_words_and_limit():
     assert all(len(encoder.encode(c)) <= 120 for c in chunks)
 
 
-def test_table_oversized_row_fails_instead_of_truncating():
-    with pytest.raises(ValueError, match="Table row"):
-        chunk_html(
-            "<table><tr><td>Header</td></tr><tr><td>USD</td></tr><tr><td>"
-            + "revenue " * 200
-            + "</td></tr></table>",
-            maximum=120,
-        )
+def test_oversized_table_row_preserves_full_cells_and_repeats_header():
+    detail = " ".join(f"매출 값 {index}" for index in range(130))
+    row = "Subscription\t" + detail
+    prefix = "Header\nUSD\n"
+    chunks = chunk_html(
+        "<table><tr><td>Header</td></tr><tr><td>USD</td></tr>"
+        f"<tr><td>Subscription</td><td>{detail}</td></tr></table>",
+        maximum=120,
+    )
+    assert len(chunks) > 1
+    assert all(chunk.startswith(prefix) for chunk in chunks)
+    assert "".join(chunk.removeprefix(prefix) for chunk in chunks) == row
+    encoder = tiktoken.get_encoding("cl100k_base")
+    assert all(len(encoder.encode(chunk)) <= 120 for chunk in chunks)
+
+
+def test_oversized_table_header_is_retained_before_data_rows():
+    heading = " ".join(f"기간 {index}" for index in range(120))
+    chunks = chunk_html(
+        f"<table><tr><td>{heading}</td></tr><tr><td>USD</td></tr>"
+        "<tr><td>Other revenue</td><td>420</td></tr></table>",
+        maximum=120,
+    )
+    assert "".join(chunks[:-1]) == heading + "\nUSD"
+    assert chunks[-1] == "Other revenue\t420"
 
 
 def test_no_double_extraction_of_nested_inline_text():

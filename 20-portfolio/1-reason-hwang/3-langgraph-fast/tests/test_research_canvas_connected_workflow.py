@@ -8,8 +8,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent import workflow
+from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
 from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
-from graph.primary_graphs.research_canvas_agent.node import turn_execution
+from graph.primary_graphs.research_canvas_agent.node import turn_execution, turn_nodes
 from graph.primary_graphs.research_canvas_agent.node.deep_research import (
     ResearchResult,
 )
@@ -85,7 +86,8 @@ async def test_connected_agent_commits_only_a_completed_edit_batch(monkeypatch, 
         output = await graph.ainvoke(payload, config)
         assert output["canvasRevision"] == 2
         assert commits == [candidate]
-        assert output["canvasDocument"]["conversation"][0]["answer"] == "참고 메모를 옮겼습니다."
+        assert "conversation" not in output["canvasDocument"]
+        assert project_conversation(output)[0]["answer"] == "참고 메모를 옮겼습니다."
 
 
 @pytest.mark.asyncio
@@ -234,7 +236,7 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
         assert publish is None
         return {**source, "conversation": [*source["conversation"], turn]}
 
-    monkeypatch.setattr(commit_node, "capture_reasoning_summaries", capture)
+    monkeypatch.setattr(turn_nodes, "capture_reasoning_summaries", capture)
     monkeypatch.setattr(commit_node, "commit_draft_turn", commit)
     graph = workflow.build_research_canvas_agent(
         model=object(), canvas_agent=orchestrate,
@@ -271,9 +273,12 @@ async def test_reasoning_summary_streams_and_persists_only_for_completed_turn(mo
     ]
     saved = (await graph.aget_state(config)).values
     if completed:
-        conversation = saved["canvasDocument"]["conversation"]
+        conversation = project_conversation(saved)
         assert saved["canvasRevision"] == 2
-        assert conversation[0] == document["conversation"][0]
+        assert conversation[0] == {
+            "id": "previous", "question": "이전 질문", "answer": "이전 답변",
+            "activities": [summary_event("legacy-reasoning-summary", "이전 추론 요약")],
+        }
         assert "reasoningSummary" not in conversation[1]
         assert conversation[1]["activities"] == [
             before,

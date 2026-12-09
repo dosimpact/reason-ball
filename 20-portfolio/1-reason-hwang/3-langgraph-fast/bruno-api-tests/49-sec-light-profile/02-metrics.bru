@@ -1,0 +1,37 @@
+meta {
+  name: Selected metrics retain XBRL evidence
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/sec-analysis/light-v1/filings/{{lightCik}}/{{lightAccession}}/metrics?limit=2
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 2
+}
+
+headers {
+  x-sec-modeling-key: {{lightApiKey}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.profile: eq light-v1
+}
+
+tests {
+  const rows = res.getBody().items;
+  test("returns at most two source-linked numeric metrics from a metric-bearing filing", () => {
+    expect(rows.length).to.be.within(1, 2);
+    for (const row of rows) {
+      expect(row.sourceXPath).to.be.a("string").and.not.empty;
+      expect(row.context.sourceContextIds).to.be.an("array").and.not.empty;
+      expect(row.unit.numerator).to.be.an("array").and.not.empty;
+      expect(row.normalizedValue).to.be.a("string");
+    }
+  });
+}

@@ -45,6 +45,17 @@ async def invoke(selected, args):
     )
 
 
+def test_modeling_agent_exposes_read_and_run_tools_once():
+    tools = build_sec_modeling_test_tools(Client())
+    names = [tool.name for tool in tools]
+    assert len(set(names)) == len(names)
+    assert {name for name in names if name.endswith("_sec")} == {
+        "graph_get_modeling_status_sec", "graph_get_modeling_results_sec",
+        "graph_search_evidence_sec", "graph_query_xbrl_facts_sec", "graph_get_evidence_sec",
+        "list_modeling_runs_sec", "get_modeling_run_sec",
+    }
+
+
 @pytest.mark.asyncio
 async def test_results_preserve_published_fact_provenance_and_nested_values():
     fact = {
@@ -60,7 +71,7 @@ async def test_results_preserve_published_fact_provenance_and_nested_values():
     client = Client({"generationId": "published-g1", "items": [fact], "total": 1})
     events = []
     result = await invoke(
-        tool(client, "get_sec_modeling_results", events.append),
+        tool(client, "graph_get_modeling_results_sec", events.append),
         {"cik": "320193", "accessionNo": "0000320193-26-000026", "stage": 3},
     )
     assert client.calls == [
@@ -80,7 +91,7 @@ async def test_results_preserve_published_fact_provenance_and_nested_values():
 async def test_empty_publication_remains_empty_without_starting_jobs():
     client = Client({"stages": {}})
     result = await invoke(
-        tool(client, "get_sec_modeling_status"),
+        tool(client, "graph_get_modeling_status_sec"),
         {"cik": "320193", "accessionNo": "0000320193-26-000026"},
     )
     assert json.loads(result.content) == {"stages": {}}
@@ -90,7 +101,7 @@ async def test_empty_publication_remains_empty_without_starting_jobs():
 @pytest.mark.asyncio
 async def test_invalid_filing_and_stage_do_not_reach_bff():
     client = Client({})
-    selected = tool(client, "get_sec_modeling_results")
+    selected = tool(client, "graph_get_modeling_results_sec")
     for args in [
         {"cik": "bad", "accessionNo": "0000320193-26-000026", "stage": 3},
         {"cik": "320193", "accessionNo": "0000320193-26-000026", "stage": 4},
@@ -106,7 +117,7 @@ async def test_provider_errors_do_not_expose_connection_or_credentials():
     events = []
     with pytest.raises(SecReadError) as error:
         await invoke(
-            tool(client, "get_sec_modeling_status", events.append),
+            tool(client, "graph_get_modeling_status_sec", events.append),
             {"cik": "320193", "accessionNo": "0000320193-26-000026"},
         )
     assert "secret-token" not in str(error.value)

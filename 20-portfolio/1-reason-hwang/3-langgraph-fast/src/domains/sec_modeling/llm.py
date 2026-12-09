@@ -23,3 +23,11 @@ class OAuthExtractionLLM(OpenAILike):
             + self.model
             + '"}'
         )
+
+
+
+class BenchmarkExtractionLLM(OAuthExtractionLLM):
+    """Fail closed if the Toolkit starts using a transport we do not meter."""
+
+    def _get_aclient(self):
+        raise RuntimeError("SEC benchmark extraction requires its metered sync transport")

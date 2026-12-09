@@ -50,18 +50,11 @@ class CompositionModel:
                 + ",0)"
             )
             panel = f"QueryPanel([FinancialChartPlot({name})],Action([@Run({name})]),[],{instances},catalog)"
-            children = f'Title({dumps(item["title"])},"lg"),{panel}'
-            nodes.append(
-                "CanvasItem("
-                + dumps(item["id"])
-                + ","
-                + dumps(item["title"])
-                + ",["
-                + children
-                + "])"
-                if "id" in item
-                else "Col([" + children + "],2)"
-            )
+            if "declaration" in item:
+                declarations.append(f'{item["declaration"]} = {panel}')
+                nodes.append(item["declaration"])
+            else:
+                nodes.append(f'Col([Title({dumps(item["title"])},"lg"),{panel}],2)')
         return {
             "program": "root = Col(["
             + ",".join(nodes)

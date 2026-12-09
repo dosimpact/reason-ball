@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 
 TOPICS = (
     "Business Model and Products",
@@ -53,14 +54,36 @@ def extraction_policy_hash():
     ).hexdigest()
 
 
+UNRESOLVED_FACT_POLICY = "preserve-propositions-without-edges/1"
+
+
+def model2_preserves_unresolved_statements():
+    from domains.sec_modeling.benchmark_usage import usage_enabled
+
+    benchmark = os.getenv("SEC_BENCHMARK_PRESERVE_UNRESOLVED")
+    if usage_enabled() and benchmark is not None:
+        return benchmark == "1"
+    return os.getenv("SEC_MODEL2_PRESERVE_UNRESOLVED_STATEMENTS") == "1"
+
+
+def _policy_settings():
+    from domains.sec_modeling.classification import classification_signature
+
+    signature = classification_signature()
+    return {
+        "extractionPolicy": extraction_policy_hash(),
+        **({"classification": signature} if signature else {}),
+        "validationVersion": "exact-coverage/2;drop-only-fact-free-own-legacy-marker;retry-instructions-prefix",
+        "cacheMarkerPlacement": "instruction-prefix;validated-legacy-output-reuse",
+    }
+
+
+def topic_answer_policy_hash():
+    return hashlib.sha256(json.dumps(_policy_settings(), sort_keys=True).encode()).hexdigest()
+
+
 def runtime_policy_hash():
-    return hashlib.sha256(
-        json.dumps(
-            {
-                "extractionPolicy": extraction_policy_hash(),
-                "validationVersion": "exact-coverage/2;drop-only-fact-free-own-legacy-marker;retry-instructions-prefix",
-                "cacheMarkerPlacement": "instruction-prefix;validated-legacy-output-reuse",
-            },
-            sort_keys=True,
-        ).encode()
-    ).hexdigest()
+    if not model2_preserves_unresolved_statements():
+        return topic_answer_policy_hash()
+    policy = {**_policy_settings(), "unresolvedFactPolicy": UNRESOLVED_FACT_POLICY}
+    return hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()

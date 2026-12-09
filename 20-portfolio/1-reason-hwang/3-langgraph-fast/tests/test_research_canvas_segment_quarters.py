@@ -116,7 +116,7 @@ async def test_sec_response_uses_one_filing_per_quarter_and_keeps_generic_segmen
     }
 
     class StoredFilings:
-        async def companies(self, ticker):
+        async def companies_by_ticker(self, ticker):
             return {"items": [{"ticker": ticker, "cik": CIK, "name": "NVIDIA"}]}
 
         async def filings(self, cik, **kwargs):

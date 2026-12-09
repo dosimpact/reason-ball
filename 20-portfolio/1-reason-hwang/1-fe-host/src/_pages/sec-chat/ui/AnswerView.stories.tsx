@@ -77,3 +77,17 @@ export const MarkdownProse: Story = {
   },
 };
 export const TextWithMarkdown: Story = { ...MarkdownProse, args: { program: `root = Col([Text(${JSON.stringify(prose)})])`, onError: fn() } };
+
+const pilotEvidenceUrl = "/api/fastapi-langgraph/research-canvas/data/sec-pilot-evidence?generationId=fixture&evidenceId=sec-pilot%3Afixture%3Aitem_1A";
+export const PilotEvidenceLinks: Story = {
+  args: {
+    onError: fn(),
+    program: `root = Col([Markdown(${JSON.stringify(`[공시 근거](${pilotEvidenceUrl}) [다른 경로](/api/private)`)}), Link("Item 1A", ${JSON.stringify(pilotEvidenceUrl)})])`,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: "공시 근거" })).toHaveAttribute("href", pilotEvidenceUrl);
+    await expect(canvas.getByRole("link", { name: "Item 1A" })).toHaveAttribute("href", pilotEvidenceUrl);
+    await expect(canvas.queryByRole("link", { name: "다른 경로" })).not.toBeInTheDocument();
+  },
+};

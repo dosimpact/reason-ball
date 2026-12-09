@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from graph.primary_graphs.research_canvas_agent.draft_document import (
+    normalize_draft_ticker,
     validate_draft_document,
 )
 from server.runs.runtime import runtime
@@ -34,7 +35,11 @@ async def canonical_patch(
         raise HTTPException(422, "Unknown Research Canvas draft fields")
     if "id" in current and changes.get("id", current["id"]) != current["id"]:
         raise HTTPException(422, "Research Canvas document ID is immutable")
-    candidate = {**current, **changes, "threadId": thread_id}
+    # Resolve historical conflicts before applying a new state replacement.
+    # Older clients can still send ticker in changes, where it takes precedence.
+    candidate = normalize_draft_ticker({
+        **normalize_draft_ticker(current), **changes, "threadId": thread_id,
+    })
     for field in OPTIONAL_FIELDS:
         if candidate.get(field) is None:
             candidate.pop(field, None)
@@ -63,7 +68,7 @@ async def get_draft(thread_id: str, response: Response):
     if document is None:
         raise HTTPException(404, "Research Canvas draft not found", headers=NO_STORE)
     response.headers.update(NO_STORE)
-    return {"document": document, "revision": revision}
+    return {"document": normalize_draft_ticker(document), "revision": revision}
 
 
 @router.patch("/{thread_id}")

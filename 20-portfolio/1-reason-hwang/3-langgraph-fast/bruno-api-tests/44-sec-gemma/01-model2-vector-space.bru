@@ -1,0 +1,51 @@
+meta {
+  name: SEC Gemma retrieval and legacy evidence coexist
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/sec-analysis/search
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+body:json {
+  {
+    "query": "revenue",
+    "filingIds": ["{{gemmaFilingId}}", "{{legacyFilingId}}"],
+    "topK": 10
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.retrievalMode: eq hybrid
+}
+
+tests {
+  const result = res.getBody();
+  const current = result.items.filter(item => item.filingId === bru.getEnvVar("gemmaFilingId"));
+  const gemma = current.find(item => typeof item.similarity === "number");
+  const legacy = result.items.find(item => item.filingId === bru.getEnvVar("legacyFilingId"));
+  test("Combines Gemma scores and legacy literal matches without mixing vector spaces", () => {
+    expect(gemma.similarity).to.be.a("number");
+    expect(legacy.keywordScore).to.be.a("number");
+    expect(current.some(item => typeof item.keywordScore === "number")).to.equal(true);
+  });
+
+  const response = await bru.sendRequest({
+    method: "GET",
+    url: bru.getEnvVar("baseUrl") + "/api/sec-analysis/evidence/" + encodeURIComponent(legacy.evidenceId),
+    headers: { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") }
+  });
+  test("Legacy evidence IDs still resolve to active evidence", () => {
+    expect(response.status).to.equal(200);
+    expect(response.data.id).to.equal(legacy.evidenceId);
+    expect(response.data.isActive).to.equal(true);
+  });
+}

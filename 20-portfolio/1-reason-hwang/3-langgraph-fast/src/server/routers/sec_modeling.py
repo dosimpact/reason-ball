@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from domains.sec_modeling import runtime, search
+from domains.sec_modeling import lexical_pilot, runtime, search
 from domains.sec_modeling.contracts import FactsRequest, ModelingRequest, SearchRequest
 from domains.sec_modeling.store import GraphStore
 
@@ -153,6 +153,25 @@ def search_facts(body: FactsRequest):
         return search.facts(body, graph)
 
 
+@router.post("/api/sec-analysis/light-v1/search")
+def search_light_evidence(body: SearchRequest):
+    from domains.sec_modeling.light_search import search_light
+
+    with store() as graph:
+        return search_light(body, graph)
+
+
+@router.get("/api/sec-analysis/light-v1/filings/{cik}/{accession}/metrics")
+def light_metrics(
+    cik: str, accession: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)
+):
+    from domains.sec_modeling.light_store import LIGHT_PROFILE, light_xbrl_facts
+
+    with store() as graph:
+        items = light_xbrl_facts(graph, f"filing:{cik}:{accession}", offset=offset, limit=limit)
+        return {"profile": LIGHT_PROFILE, "items": items, "offset": offset, "limit": limit}
+
+
 @router.get("/api/sec-analysis/evidence/{evidence_id:path}")
 def get_evidence(evidence_id: str):
     with store() as graph:
@@ -160,3 +179,12 @@ def get_evidence(evidence_id: str):
     if result is None:
         raise HTTPException(404, "Evidence not found")
     return result
+
+
+@router.post("/internal/sec-lexical-pilot/search")
+def search_lexical_pilot(body: lexical_pilot.PilotQuery):
+    with store() as graph:
+        try:
+            return lexical_pilot.search(graph, body)
+        except lexical_pilot.PilotUnavailable as error:
+            raise HTTPException(404, str(error)) from error

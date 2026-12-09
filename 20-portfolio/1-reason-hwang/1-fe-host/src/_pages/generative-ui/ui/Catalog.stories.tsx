@@ -15,7 +15,7 @@ export const TradingViewChart: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole("searchbox", { name: "항목 검색" }), "TradingView");
-    await expect(canvas.getByRole("link", { name: /^FinancialChartPlot\s+\d+$/ })).toHaveAttribute("href", "#components-financialchartplot");
+    await expect(canvas.getByRole("link", { name: /^FinancialChartPlot 독립 드래그 / })).toHaveAttribute("href", "#components-financialchartplot");
     await expect(canvas.getByRole("heading", { name: "FinancialChartPlot" })).toBeVisible();
     await waitFor(() => expect(canvas.getAllByTestId("financial-chart-canvas")).toHaveLength(2));
     for (const chart of canvas.getAllByTestId("financial-chart-canvas")) {
@@ -71,9 +71,9 @@ export const GeneralFinancialTypes: Story = {
     await expect(await canvas.findByRole("heading", { name: "FinancialSeriesChart" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: /^Canvas \d+$/ })).toHaveAttribute("aria-pressed", "true");
     const components = within(canvas.getByRole("region", { name: "Canvas 컴포넌트" }));
-    await expect(components.getAllByRole("link").map(link => link.getAttribute("href")).sort()).toEqual([
-      "#components-canvasitem", "#components-financialchartplot", "#components-financialserieschart", "#components-querypanel",
-    ]);
+    await expect(components.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(expect.arrayContaining([
+      "#components-disclosure", "#components-financialchartplot", "#components-financialserieschart", "#components-querypanel",
+    ]));
     const navigation = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
     await expect(navigation.queryByRole("region", { name: "금융 차트 쇼케이스" })).not.toBeInTheDocument();
     await expect(navigation.queryByRole("region", { name: "데이터 연결" })).not.toBeInTheDocument();
@@ -83,11 +83,90 @@ export const GeneralFinancialTypes: Story = {
       await waitFor(() => expect(example.getByTestId("financial-series-chart-canvas").querySelectorAll("canvas").length).toBeGreaterThan(0));
     }
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
-    window.history.replaceState(null, "", "#components-canvasitem");
+    window.history.replaceState(null, "", "#components-disclosure");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
-    await expect(await canvas.findByRole("heading", { name: "CanvasItem" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "Disclosure" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: /^components / }));
-    await expect(navigation.queryByRole("link", { name: /^CanvasItem / })).not.toBeInTheDocument();
+    await expect(navigation.queryByRole("link", { name: /^Disclosure / })).not.toBeInTheDocument();
+  },
+};
+
+export const DropContainers: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#components-col");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nav = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
+    const badge = "드롭 컨테이너";
+    for (const name of ["Box", "Card", "Col", "Form", "Grid", "Row"]) {
+      await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByText(badge)).toBeVisible();
+    }
+    await expect(nav.getAllByText(badge)).toHaveLength(6);
+
+    await userEvent.click(canvas.getByRole("button", { name: /^Canvas \d+$/ }));
+    for (const name of ["Disclosure", "QueryPanel"]) {
+      await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByText(badge)).toBeVisible();
+    }
+    await expect(nav.getAllByText(badge)).toHaveLength(2);
+
+    await userEvent.type(canvas.getByRole("searchbox", { name: "항목 검색" }), "Disclosure");
+    await userEvent.click(nav.getByRole("link", { name: /^Disclosure / }));
+    const main = within(canvas.getByRole("main"));
+    await expect(await main.findByRole("heading", { name: "Disclosure", level: 2 })).toBeVisible();
+    await expect(main.getByText(badge)).toBeVisible();
+
+    const preview = within(main.getByRole("group", { name: "렌더링 결과" }));
+    await expect(preview.getByText("최근 12개월")).not.toBeVisible();
+    await userEvent.click(preview.getByText("비교 근거 펼치기"));
+    await expect(preview.getByRole("cell", { name: "최근 12개월" })).toBeVisible();
+    await expect(main.queryByRole("alert")).not.toBeInTheDocument();
+  },
+};
+
+export const DraggableBlocks: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#components-table");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nav = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
+    const main = within(canvas.getByRole("main"));
+    const independent = "독립 드래그";
+    await expect(await main.findByRole("heading", { name: "Table", level: 2 })).toBeVisible();
+    await expect(main.getByText(independent, { exact: true })).toBeVisible();
+    await expect(main.queryByText("드롭 컨테이너", { exact: true })).not.toBeInTheDocument();
+
+    async function checkDraggableLinks(names: string[]) {
+      const links = nav.getAllByRole("link").filter(link => within(link).queryByText(independent, { exact: true }));
+      await expect(links.map(link => link.getAttribute("href")).sort()).toEqual(names.map(name => `#components-${name.toLowerCase()}`).sort());
+    }
+
+    await checkDraggableLinks(["Box", "Card", "Carousel", "Chart", "Col", "Form", "Grid", "HtmlView", "Map", "RichTextEditor", "Row", "Table"]);
+    await userEvent.click(canvas.getByRole("button", { name: /^Canvas \d+$/ }));
+    await checkDraggableLinks([
+      "DeskData", "Disclosure", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialSeriesChart",
+      "Heatmap", "QueryPanel", "RadarChart", "ResearchCanvasData", "ResearchCanvasRsi", "SankeyDiagram", "Treemap", "WaterfallChart",
+    ]);
+
+    await userEvent.click(nav.getByRole("link", { name: /^Disclosure / }));
+    await expect(await main.findByRole("heading", { name: "Disclosure", level: 2 })).toBeVisible();
+    await expect(main.getByText(independent, { exact: true })).toBeVisible();
+    await expect(main.getByText("드롭 컨테이너", { exact: true })).toBeVisible();
+
+    const legacy = within(canvas.getByRole("region", { name: "기존 저장본 호환" }));
+    await userEvent.click(legacy.getByRole("link", { name: /^DeskData / }));
+    await expect(await main.findByRole("cell", { name: "2026-01-02" })).toBeVisible();
+    await userEvent.click(legacy.getByRole("link", { name: /^FinancialChart / }));
+    await expect(await main.findByTestId("financial-chart-canvas")).toBeVisible();
+    await userEvent.click(legacy.getByRole("link", { name: /^FinancialChartSummary / }));
+    await userEvent.click(await main.findByText("지표 요약 · 1개", { exact: true }));
+    await expect(main.getByText(/^SMA\(20\)/)).toBeVisible();
+    await expect(main.queryByRole("alert")).not.toBeInTheDocument();
   },
 };
 
@@ -158,7 +237,7 @@ export const RichTextDocument: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "RichTextEditor" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: /^RichTextEditor\s+\d+$/ })).toHaveAttribute("href", "#components-richtexteditor");
+    await expect(canvas.getByRole("link", { name: /^RichTextEditor 독립 드래그 / })).toHaveAttribute("href", "#components-richtexteditor");
     const report = await canvas.findByRole("textbox", { name: "보고서 본문" });
     await expect(within(report).getByRole("heading", { level: 3 })).toHaveTextContent("실적 요약");
     const empty = await canvas.findByRole("textbox", { name: "새 문서" });

@@ -4,6 +4,7 @@
     "."
   ],
   "graphs": {
+    "agy_task": "./src/graph/primary_graphs/agy_task/workflow.py:agy_task",
     "main_graph": "./src/graph/primary_graphs/main_graph/workflow.py:main_graph",
     "simple_llm": "./src/graph/primary_graphs/simple_llm/workflow.py:simple_llm",
     "technical_analysis_graph": "./src/graph/subgraph/technical_analysis/workflow.py:technical_analysis_graph",

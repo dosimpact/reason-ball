@@ -14,7 +14,11 @@ OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`�
 
 ## OPENUI-RICH-TEXT-001 · Tiptap 문서 편집기
 
-Library Explorer의 [RichTextEditor](https://reason-web.flin-ai.com/open-ui/catalog#components-richtexteditor)는 소제목, 문단, 굵은 글씨를 편집하는 OpenUI 컴포넌트다. `RichTextEditor($body, "분석 메모")`의 첫 인수에는 전용 상태 바인딩을 전달한다. 초기값과 편집값은 모두 Tiptap JSON 문서이며, `doc` 아래에 `heading`(레벨 3)과 `paragraph`를 두고 `text`에 `bold` 표시를 적용할 수 있다. 공용 렌더러는 읽기 전용 화면과 생성 중인 미리보기에서 편집을 잠근다.
+Library Explorer의 [RichTextEditor](https://reason-web.flin-ai.com/open-ui/catalog#components-richtexteditor)는 `RichTextEditor($body, "분석 메모")`처럼 전용 상태 바인딩을 사용한다. 본문은 Tiptap JSON으로 저장한다. 문단과 제목 1–3, 굵게, 기울임, 검증된 문서 링크 및 표를 지원한다. 생성된 마크다운 표는 행과 셀로 변환한다. 기존 문서의 완성된 파이프 표와 기존 마크다운 초기값은 열 때 변환하고, 다음 편집을 저장할 때 Tiptap JSON으로 기록한다.
+
+편집 중 문단 처음에 `#`, `##`, `###` 뒤 공백을 입력하면 제목 1, 2, 3으로 바뀐다. 굵게·기울임 입력 규칙과 되돌리기 단축키는 툴바 없이 동작한다. 읽기 전용 화면과 생성 중인 미리보기는 편집을 잠근다.
+
+검증은 Chromium Storybook 4건과 `pnpm -C 1-fe-host test:e2e research-canvas-rich-text.spec.ts`의 브라우저 5건을 통과했다. 실제 Host와 FastAPI에서도 기존 표 표시, 툴바 없는 제목 입력, 표와 제목의 JSON 저장을 확인했다.
 
 ## OPENUI-MARKDOWN-001 · Markdown 목록 표시
 
@@ -85,7 +89,7 @@ chat 요청은 기존 한 번의 runs.stream에서 configured 모드를 보존�
 
 ## OPENUI-CATALOG-CHART-001: Catalog와 Gallery
 
-`/open-ui/catalog`의 Canvas 탭에서 금융과 리서치 캔버스 항목을 함께 찾는다. `CanvasItem`, `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`은 컴포넌트 항목이다. `FinancialSeriesChart` 한 항목에서 기본 차트 유형 5개와 축·마커·지표 전용 예제를 실행한다. `/open-ui/gallery`는 캔들·거래량, SMA, RSI, MACD, 지표 통합, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류의 쇼케이스 8개를 제공한다. 두 페이지의 예제는 가상 데이터를 사용한다.
+`/open-ui/catalog`의 Canvas 탭에서 금융과 리서치 캔버스 항목을 함께 찾는다. `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`, `Disclosure`는 컴포넌트 항목이다. `FinancialSeriesChart` 한 항목에서 기본 차트 유형 5개와 축·마커·지표 전용 예제를 실행한다. `/open-ui/gallery`는 캔들·거래량, SMA, RSI, MACD, 지표 통합, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류의 쇼케이스 8개를 제공한다. 두 페이지의 예제는 가상 데이터를 사용한다.
 
 ## OPENUI-CHART-001: 차트 선택과 툴팁
 
@@ -165,7 +169,7 @@ runtime/graph별 history 계약은 CHAT-RUNTIME-002를 따른다. 전용 화면�
 
 두 그래프의 시각화는 SEC Intelligent UI와 동일한 공유 `OutputView` 및
 `@openuidev/react-lang` Renderer·카탈로그를 사용한다. 인라인은 `presentation.program`을
-InlineAnalysis 안에서 렌더링하고 Canvas는 채팅의 검증된 program에서 사용자가 선택한 CanvasItem만 별도 패널에 추가한다. Canvas 프로그램은 검증 후 채팅에 표시하며 모델 없는 Query를 유지한다.
+InlineAnalysis 안에서 렌더링하고 Canvas는 채팅에서 사용자가 선택한 패널 선언을 별도 패널에 추가한다. 서버가 검증한 `presentation.canvasItems`의 ID와 선언명으로 패널을 찾고 기존 Query를 유지한다.
 일반 텍스트 요약·오류 fallback은 별도이므로 모든 메시지가 OpenUI DSL이라는 뜻은 아니다.
 
 ### TA-STARTERS-001: 분석 시작 질문
@@ -180,9 +184,11 @@ Canvas는 채팅 해석과 개별 추가 가능한 차트·표를 요청한다. 
 
 SDK의 development Inspect·배포 안내는 기본 비활성이다. `OPENUI_DEVTOOLS=true`를 설정하고 Host를 재시작하면 활성화된다. Next Turbopack/webpack 공개 alias가 선택 의존성 `@openuidev/devtools`만 no-op adapter로 교체한다. 실제 Next 컴파일과 client chunk 포함을 확인했다.
 
-## TA-CANVAS-003: CanvasItem과 Library Explorer
+<a id="ta-canvas-003-canvasitem과-library-explorer"></a>
 
-`CanvasItem(id,title,children)`은 shared OpenUI catalog와 Library Explorer에 등록한다. `OutputView`에 `onCanvasAdd`가 있을 때만 `Canvas에 추가` 버튼을 표시한다. 이 콜백은 Canvas 전용 ChatPage에서 연결하고 다른 채팅에서는 children만 표시한다. 추출기는 선택한 children이 참조하는 선언과 Query를 보존하며 다른 요소의 Query는 가져오지 않는다.
+## TA-CANVAS-003: React 캔버스 경계
+
+공개 DSL은 `Card`, `QueryPanel`, `Chart` 같은 콘텐츠를 선언한다. 렌더링 단계에서 `CanvasGrid`가 블록 ID를 전달하고, 공용 `withCanvasBoundary` HOC를 적용한 `CanvasBlockBoundary`가 호스트별 프레임을 붙인다. 리서치 캔버스는 이동 핸들과 선택·고정 도구를 표시한다. 기술적 분석 채팅은 `presentation.canvasItems`의 `{id, title, declaration}`과 `onCanvasAdd`로 추가 버튼을 활성화한다. 추출기는 선택한 선언의 Query와 상태 의존성만 보존한다. `CanvasItem`은 이전 DSL을 위한 런타임 호환 생성자로 유지한다.
 
 `onQueryStatusChange`는 chart의 loading/success/error를 전달한다. 최신 요청만 상태·성공 콜백을 갱신한다. 카탈로그 원본·생성 spec·Python prompt 사본은 generate/check로 동기화한다. 저장·인용·PDF는 [기술적 분석 Canvas 계약](../../technical-analysis/system-design.md#ta-canvas-003-선택형-요소와-인용-문맥)을 따른다.
 
@@ -190,7 +196,7 @@ SDK의 development Inspect·배포 안내는 기본 비활성이다. `OPENUI_DEV
 
 AI Chat 메뉴의 기술적 분석 인라인·Canvas, TA-Lib, SEC API Agent, SEC Intelligent Research Chat, SEC Modeling Chat은 공통 `starterGroups`로 주제별 질문을 표시한다. 첫 그룹만 기본으로 펼치며 나머지는 제목·질문 수를 보고 펼친다. 클릭하면 표시 제목에 대응하는 전체 질문을 기존 대화 전송 경로로 전달한다. 대화가 시작되면 시작 질문은 숨기며 실행 중 중복 전송 방지는 기존 공통 프레임을 따른다.
 
-질문 구성은 각 페이지의 model에서 관리한다. 기술적 분석은 추세·모멘텀·변동성·거래량·시장별 예제를 제공하며 Canvas의 설명은 채팅에, 선택 가능한 UI 요소는 CanvasItem으로 요청한다. SEC 질문은 실제 제공된 조회·검색·수집·모델링 도구의 범위 안에서 작성한다. 데이터가 없으면 미수집·미모델링 상태를 구분하고 없는 근거를 만들지 않도록 요청한다. 일반 대화 그래프에도 별도 시작 질문을 제공하고 JSON 입력 그래프는 기존 실행 폼을 유지한다.
+질문 구성은 각 페이지의 model에서 관리한다. 기술적 분석은 추세·모멘텀·변동성·거래량·시장별 예제를 제공하며 Canvas의 설명은 채팅에, 선택 가능한 UI 요소는 서버가 지정한 이름의 `QueryPanel` 선언으로 요청한다. SEC 질문은 실제 제공된 조회·검색·수집·모델링 도구의 범위 안에서 작성한다. 데이터가 없으면 미수집·미모델링 상태를 구분하고 없는 근거를 만들지 않도록 요청한다. 일반 대화 그래프에도 별도 시작 질문을 제공하고 JSON 입력 그래프는 기존 실행 폼을 유지한다.
 
 시작 질문은 화면에 정의한 질문을 기존 전송 경로에 전달한다. 도구 권한은 서버 계약을 따른다.
 
@@ -204,9 +210,15 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 Library Explorer는 Host 테마를 상속한다. 예제 링크의 `?theme=light`와 `?theme=dark`는 해당 페이지의 테마를 지정한다. 탐색·검색·컨트롤·코드 편집기와 렌더링 영역은 공용 프리미티브와 테마 변수를 사용한다. 차트와 금융 데이터 예제는 그림과 축을 읽을 수 있도록 미리보기 너비를 우선 확보한다.
 
+Library Explorer는 독립 이동을 지원하는 26종에 **독립 드래그** 배지를 표시한다. 자식 블록을 받는 8종에는 **드롭 컨테이너** 배지도 함께 표시한다. 카탈로그 배지와 실제 캔버스는 [편집 경계와 자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
+
+Canvas 탭의 컴포넌트 예제는 기존 리서치 캔버스 데모를 재사용한다. 이전 저장본을 위한 `DeskData`, `FinancialChart`, `FinancialChartSummary` 예제는 Canvas 탭의 **기존 저장본 호환**에서 확인한다. 두 레거시 차트 미리보기는 전용 확장 라이브러리로 렌더링한다.
+
 Host의 `globals.css`가 라이트·다크의 계열 토큰 `--chart-1`부터 `--chart-8`과 방향 토큰 `--chart-up`, `--chart-down`, `--chart-neutral`을 정의한다. SVG 렌더러와 특수 차트는 CSS 토큰을 참조한다. TradingView Lightweight Charts는 현재 테마의 토큰을 브라우저가 해석한 RGB로 적용하고 테마가 바뀌면 다시 그린다. 이전에 저장한 사용자 지정 색상은 가장 가까운 팔레트 색으로 연결하고, 캔들의 상승·하락은 방향 토큰으로 표시한다.
 
 Chromium에서 Catalog Storybook 7건과 팔레트·금융·리서치 캔버스 Storybook 47건을 통과했다. 카탈로그 실제 진입점에서 검색·선택·편집·초기화 E2E 1건을 통과했다. OpenUI 생성 원본과 Host·Python 스키마의 동기화 검사도 통과했다.
+
+`pnpm -C 1-fe-host storybook`을 격리 Chrome에서 열어 새 메타데이터와 기존 저장 DSL의 패널 고정·키보드 조작, 리서치 블록의 내부 드롭, [Catalog DropContainers](../../../../1-fe-host/src/_pages/generative-ui/ui/Catalog.stories.tsx)의 배지와 펼치기를 확인했다. `generative-ui` Vitest 180건, Host 타입 검사, 변경 파일 ESLint, `openui:check`, API Bruno 6요청·12테스트를 통과했다. Bruno는 기술적 분석 메타데이터의 스트림·저장 상태 복원, 공개 파서와 저장본 파서의 `CanvasItem` 처리, 리서치 예제 5종을 확인했다. 검증용 Chrome, Storybook과 API 서버를 종료했다.
 
 ## RESEARCH-CANVAS-BLOCKS-001 · 리서치 캔버스 블록 카탈로그
 
@@ -222,8 +234,8 @@ Chromium에서 Catalog Storybook 7건과 팔레트·금융·리서치 캔버스 
 
 ### RC-GRID-001: 캔버스 런타임 그리드 투영
 
-리서치 캔버스는 공용 컴포넌트의 편집 경계를 내부 `CanvasGrid` 어댑터로 묶어 `react-grid-layout`에 배치한다. 어댑터는 `runtimeLibrary`와 `runtimeOpenuiSchema`에만 존재한다. AI 프롬프트·공용 생성 카탈로그와 저장 프로그램 검증에는 노출하지 않는다. 전체 캔버스는 하나의 Renderer를 유지하므로 패널 간 Query·입력 공유가 보존된다. 1열 고정과 콘텐츠 높이로 배치하며 경계 간 12px 여백은 `react-grid-layout`의 `gridConfig.margin`에서 관리한다. 자연 높이를 그리드 단위로 환산해 내부 높이가 불필요하게 늘어나지 않도록 한다. 간격은 OpenUI 프로그램이나 컴포넌트 내부 padding으로 표현하지 않는다. 리사이징은 제공하지 않는다. 상세 조작·저장 계약은 [리서치 캔버스 RC-GRID-001](../../research-canvas/INDEX.md#rc-grid-001)을 따른다.
+리서치 캔버스는 편집 가능한 형제 블록을 내부 `CanvasGrid` 어댑터로 묶어 `react-grid-layout`에 배치한다. 그리드와 인라인 답변은 `CanvasBlockBoundary`를 공유한다. 어댑터는 `runtimeLibrary`와 `runtimeOpenuiSchema`에만 존재한다. AI 프롬프트·공용 생성 카탈로그와 저장 프로그램 검증에는 노출하지 않는다. 전체 캔버스는 하나의 Renderer를 유지하므로 패널 간 Query·입력 공유가 보존된다. 1열 고정과 콘텐츠 높이로 배치하며 경계 간 12px 여백은 `react-grid-layout`의 `gridConfig.margin`에서 관리한다. 자연 높이를 그리드 단위로 환산해 내부 높이가 불필요하게 늘어나지 않도록 한다. 간격은 OpenUI 프로그램이나 컴포넌트 내부 padding으로 표현하지 않는다. 리사이징은 제공하지 않는다. 상세 조작·저장 계약은 [리서치 캔버스 RC-GRID-001](../../research-canvas/INDEX.md#rc-grid-001)을 따른다.
 
-`canvas-program.ts`의 경계 목록에는 `Table`·`Chart`와 금융·특수 차트가 포함된다. 지원 자식 슬롯의 인라인 경계는 충돌 없는 `_canvas_inline_N` 선언으로 정규화해 독립 ID와 부모를 부여한다. `Card([Table(...), Chart(...)])`도 별도 이동 단위를 만든다. 새 공용 `defineComponent`를 추가하는 변경이 아니므로 Library Explorer의 등록 목록은 동일하다. 기존 비공개 작업본은 명시적 열기에서 프로그램·인덱스를 버전 비교로 함께 저장하며, 상한에 도달한 예전 문서는 기존 표시를 유지한다. [전체 경계 목록과 저장 계약](../../research-canvas/INDEX.md#rc-grid-001)을 따른다.
+공용 경계 목록에는 `Table`·`Chart`와 금융·특수 차트가 포함된다. 지원 자식 슬롯의 인라인 경계는 충돌 없는 `_canvas_inline_N` 선언으로 정규화해 독립 ID와 부모를 부여한다. `Card([Table(...), Chart(...)])`도 별도 이동 단위를 만든다. 기존 비공개 작업본은 명시적 열기에서 프로그램·인덱스를 버전 비교로 함께 저장하며, 상한에 도달한 예전 문서는 기존 표시를 유지한다. [전체 경계 목록과 저장 계약](../../research-canvas/INDEX.md#rc-grid-001)을 따른다.
 
-편집 화면에서는 최상위 블록에 기본 테두리를 표시한다. 중첩 블록은 1px 자리를 투명하게 유지하고, 해당 블록을 선택하거나 포인터 또는 키보드 포커스가 그 블록에 있을 때 경계를 표시한다. 자식 위의 포인터와 포커스는 조상 경계를 함께 강조하지 않는다. 드롭 위치의 파란 안내선·외곽선은 별도 상태다. `useCanvasDrag`가 모든 중첩 RGL의 포인터 거래를 조정하고 `canvas-drop.ts`가 실제 형제 슬롯 또는 프로그램 부모 변경을 계획한다. 내부 대상은 파란 외곽선, 앞·뒤와 최상위 끝은 파란 삽입선·문구를 별도 화면 레이어에 표시한다. 그리드의 자연 높이를 드래그 중 고정해 부모 크기 변동을 막고, 실제 이동 요소와 하위 트리를 hit-test에서 제외한다. 같은 그룹은 핀 슬롯을 지키며, 그룹 간 이동은 기존 화면 순서·공유 Query·블록 ID를 보존해 프로그램과 인덱스를 한 번에 저장한다. SDK·생성 카탈로그에 별도 드래그 컴포넌트를 추가하지 않는다. [드롭 계약과 검증](../../research-canvas/INDEX.md#rc-grid-001)을 따른다.
+편집 화면에서는 최상위 블록에 기본 테두리를 표시한다. 중첩 블록은 1px 자리를 투명하게 유지하고, 해당 블록을 선택하거나 포인터 또는 키보드 포커스가 그 블록에 있을 때 경계를 표시한다. 자식 위의 포인터와 포커스는 조상 경계를 함께 강조하지 않는다. 드롭 위치의 파란 안내선·외곽선은 별도 상태다. `ResearchCanvasLayout`은 그리드의 배치와 높이를 계산한다. `useCanvasDrag`는 핸들에서 시작한 포인터 이동과 취소를 처리하고, `canvas-drop.ts`가 실제 형제 슬롯 또는 프로그램 부모 변경을 계획한다. 내부 대상은 파란 외곽선, 앞·뒤와 최상위 끝은 파란 삽입선·문구를 별도 화면 레이어에 표시한다. 그리드의 자연 높이를 드래그 중 고정해 부모 크기 변동을 막고, 실제 이동 요소와 하위 트리를 hit-test에서 제외한다. 같은 그룹은 핀 슬롯을 지키며, 그룹 간 이동은 기존 화면 순서·공유 Query·블록 ID를 보존해 프로그램과 인덱스를 한 번에 저장한다. SDK·생성 카탈로그에 별도 드래그 컴포넌트를 추가하지 않는다. [드롭 계약과 검증](../../research-canvas/INDEX.md#rc-grid-001)을 따른다.

@@ -1,0 +1,27 @@
+meta {
+  name: Reject a blank task
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/tasks
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "task": "  "
+  }
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("identifies an invalid task", function() {
+    expect(res.getBody().error).to.equal("invalid_task");
+  });
+}

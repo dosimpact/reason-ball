@@ -1,0 +1,18 @@
+name: reason-hwang-ollama
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  models:

@@ -16,10 +16,18 @@ from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
 
+from graph.identifiers import RESEARCH_CANVAS_GRAPH_ID, same_graph
 from infrastructure.postgres.fenced_saver import (
     CheckpointAuthority,
     CheckpointOwnershipLost,
     checkpoint_authority,
+)
+from server.research_canvas.responses import (
+    canvas_run_response,
+    capture_canvas_result,
+    public_graph_diagnostics,
+    public_graph_values,
+    with_canvas_result,
 )
 from server.run_manager import RunManager, prepare_canvas_run
 
@@ -238,6 +246,8 @@ class PostgresRunManager(RunManager):
         saved["_runtime_transient"] = (
             thread_id is None and payload.get("on_completion", "delete") == "delete"
         )
+        if wait and same_graph(gid, RESEARCH_CANVAS_GRAPH_ID):
+            saved["_runtime_wait_for_canvas_result"] = True
         risk = gid not in getattr(self.registry, "read_only_graphs", set())
         try:
             row = await self.queue.enqueue(
@@ -318,6 +328,7 @@ class PostgresRunManager(RunManager):
     async def execute_owned(self, run):
         rid, tid = str(run["run_id"]), str(run["thread_id"])
         status, result, error = "interrupted", None, None
+        thread_values = None
         events = asyncio.Queue(maxsize=256)
         task = asyncio.current_task()
         assert task is not None
@@ -385,25 +396,35 @@ class PostgresRunManager(RunManager):
                     )
                 )
                 nested = bool(payload.get("stream_subgraphs", False))
-                async for chunk in graph.astream(
-                    payload.get("input"),
-                    config=config,
-                    context=payload["_runtime_context"],
-                    stream_mode=requested,
-                    subgraphs=nested,
-                    interrupt_before=payload.get("interrupt_before"),
-                    interrupt_after=payload.get("interrupt_after"),
-                ):
-                    namespace, kind, data = chunk if nested else ((), *chunk)
-                    if kind != "values" or "values" in modes:
-                        name = "messages-tuple" if kind == "messages" else kind
-                        if namespace:
-                            name += "|" + "|".join(namespace)
-                        await events.put((name, jsonable_encoder(data)))
+                is_canvas_run = same_graph(run["graph_id"], RESEARCH_CANVAS_GRAPH_ID)
+                canvas_compatibility = is_canvas_run and (
+                    "values" in modes or payload.get("_runtime_wait_for_canvas_result")
+                )
+                with capture_canvas_result(canvas_compatibility) as canvas_results:
+                    async for chunk in graph.astream(
+                        payload.get("input"),
+                        config=config,
+                        context=payload["_runtime_context"],
+                        stream_mode=requested,
+                        subgraphs=nested,
+                        interrupt_before=payload.get("interrupt_before"),
+                        interrupt_after=payload.get("interrupt_after"),
+                    ):
+                        namespace, kind, data = chunk if nested else ((), *chunk)
+                        if is_canvas_run and kind in {"updates", "debug", "tasks", "checkpoints"} and not namespace:
+                            data = public_graph_diagnostics(data)
+                        if kind != "values" or "values" in modes:
+                            if kind == "values" and not namespace:
+                                data = canvas_run_response(with_canvas_result(data, canvas_results))
+                            name = "messages-tuple" if kind == "messages" else kind
+                            if namespace:
+                                name += "|" + "|".join(namespace)
+                            await events.put((name, jsonable_encoder(data)))
                 await events.put(None)
                 await writer
                 snapshot = await graph.aget_state(config)
-                result = jsonable_encoder(snapshot.values)
+                thread_values = jsonable_encoder(public_graph_values(snapshot.values))
+                result = with_canvas_result(thread_values, canvas_results)
                 if len(json.dumps(result).encode()) > int(
                     os.getenv("LANGGRAPH_MAX_RESULT_BYTES", str(64 * 1024 * 1024))
                 ):
@@ -421,7 +442,7 @@ class PostgresRunManager(RunManager):
             writer.cancel()
             await asyncio.gather(monitor, writer, return_exceptions=True)
             try:
-                await self.queue.finish(run, status, result, error)
+                await self.queue.finish(run, status, result, error, thread_values=thread_values)
             except Exception:  # noqa: BLE001 - runtime authority boundary
                 # Expired/revoked owners never publish a late terminal result.
                 # The durable lease reaper alone settles an abandoned execution.
@@ -436,7 +457,7 @@ class PostgresRunManager(RunManager):
         while True:
             row = await self.raw_run(rid)
             if row["internal_status"] == "terminal":
-                return row["result"]
+                return canvas_run_response(row["result"])
             await asyncio.sleep(min(self.poll, 0.25))
 
     async def cancel(self, run, wait=False):
@@ -472,7 +493,7 @@ class PostgresRunManager(RunManager):
     async def _persist_state_projection(self, tid, snapshot, conn):
         await conn.execute(
             "UPDATE threads SET values=%s,state_updated_at=clock_timestamp(),updated_at=clock_timestamp() WHERE thread_id=%s",
-            (Jsonb(jsonable_encoder(snapshot.values)), tid),
+            (Jsonb(jsonable_encoder(public_graph_values(snapshot.values))), tid),
         )
 
     async def delete_thread(self, tid, automatic=False) -> bool:

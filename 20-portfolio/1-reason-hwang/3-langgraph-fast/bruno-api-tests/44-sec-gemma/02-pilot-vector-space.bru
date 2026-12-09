@@ -1,0 +1,39 @@
+meta {
+  name: SEC pilot uses local Gemma query vectors
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-lexical-pilot/search
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+body:json {
+  {
+    "generationId": "{{gemmaPilotGeneration}}",
+    "mode": "A",
+    "query": "revenue",
+    "asOf": "2025-12-31",
+    "forms": ["10-K"]
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const result = res.getBody();
+  test("Ranks the indexed evidence and reports local zero-cost embedding", () => {
+    expect(result.items[0].ranks.vector).to.equal(1);
+    expect(result.trace.queryEmbedding.model).to.equal("embeddinggemma-2:270m-nvfp4-text");
+    expect(result.trace.queryEmbedding.estimatedDirectUsd).to.equal(0);
+    expect(result.trace.queryEmbedding.inputVersion).to.equal("gemma-retrieval/1");
+  });
+}

@@ -13,6 +13,18 @@ const baseProgram = [
 ].join("\n");
 
 describe("Research Canvas incremental editing", () => {
+  it.each([
+    ['Row([first], 8, "start", "between", true)', 'Row([first, added], 8, "start", "between", true)'],
+    ['Card([first])', 'Card([first, added])'],
+    ['Disclosure("Reference", [first])', 'Disclosure("Reference", [first, added])'],
+  ])("appends only within the existing child slot of %s", (before, after) => {
+    const snapshot = indexInlineProgram(`root = ${before}\nfirst = Card([Text("first")])`);
+    const patch = { type: "patch" as const, program: `root = ${after}\nadded = Card([Text("added")])` };
+    expect(mergeCanvasPatch(snapshot, patch, []).blocks.map(block => block.declaration)).toEqual(["first", "added"]);
+    expect(() => mergeCanvasPatch(snapshot, { ...patch, program: patch.program.replace("first, added", "added, first") }, []))
+      .toThrow("기존 캔버스 구성을 유지");
+  });
+
   it("rejects recovered object keys before a generated chart can lose data", () => {
     const invalid =
       'root = Col([Chart("bar", [{EPS:"3달러",주가:3*20,"?":0}], "EPS", ["주가"])])';
@@ -135,8 +147,8 @@ $threshold = 4`);
     expect(statements.get("sibling_2")).toContain("Text($ticker)");
     expect(statements.get("sibling_2")).toContain("Text($period)");
     expect(statements.has("omitted")).toBe(false);
-    expect(result.state).toEqual({ $threshold: 7, $period: "60", $threshold_2: 14 });
-    expect(result.ticker).toBe("NVDA");
+    expect(result.state).toEqual({ $threshold: 7, $period: "60", $ticker: "NVDA", $threshold_2: 14 });
+    expect(result).not.toHaveProperty("ticker");
   });
 
   it("recognizes matching inline prose without suppressing unrelated response text", () => {
@@ -146,16 +158,21 @@ $threshold = 4`);
     expect(inlineProgramIncludesAnswer(program, "데이터를 가져왔습니다.")).toBe(false);
   });
 
-  it("uses one indexed boundary to render and import an authored CanvasItem", () => {
+  it("projects saved CanvasItem children and keeps their indexed IDs when pinning", () => {
     const inline = indexInlineProgram([
       "root = Col([guide])",
-      'guide = CanvasItem("example:guide", "비교 기준", [Markdown("가상 수치를 비교합니다.")])',
+      'guide = CanvasItem("example:guide", "비교 기준", [Markdown("가상 수치를 비교합니다."), detail])',
+      'detail = Card([Text("상세 기준")])',
     ].join("\n"));
-    const [guide] = inline.blocks;
-    const rendered = renderCanvasProgram(inline);
+    const [guide, detail] = inline.blocks;
+    const rendered = canvasStatements(renderCanvasProgram(inline));
 
-    expect(rendered.match(/CanvasItem\(/g)).toHaveLength(1);
-    expect(rendered).toContain(`CanvasItem("${guide.id}", "비교 기준", [Markdown("가상 수치를 비교합니다.")])`);
+    expect(guide.title).toBe("비교 기준");
+    expect(detail.parentId).toBe(guide.id);
+    expect(rendered.get("guide")).toContain('Col([Markdown("가상 수치를 비교합니다."), _canvas_grid_guide_');
+    expect([...rendered.values()]).toContain(`CanvasGrid(["${guide.id}"], [guide])`);
+    expect([...rendered.values()]).toContain(`CanvasGrid(["${detail.id}"], [detail])`);
+    expect(inline.program).toContain('CanvasItem("example:guide", "비교 기준"');
 
     const destination = indexInlineProgram(baseProgram);
     const pinned = pinInlineBlock(destination, inline, guide.id, {}, destination.blocks[0].id);
@@ -179,6 +196,16 @@ $threshold = 4`);
     const chart = canvas.blocks.find(block => block.declaration === "chart")!;
     const resolved = blockQueryContext(chart, canvas, { $ticker: "NVDA", $localTicker: "MSFT", $localPeriod: { value: "120" } });
     expect(resolved?.query).toMatchObject({ type: "price", ticker: "MSFT", count: 120 });
+  });
+
+  it("uses the price connector default count when the current Query omits a saved count", () => {
+    const canvas = indexInlineProgram([
+      'root = Col([chart])',
+      'chart = FinancialChart(localData)',
+      'localData = Query("technical_analysis_chart", {interval:"1d",ticker:"AAPL"}, {bars:[]})',
+    ].join("\n"));
+    const chart = { ...canvas.blocks[0], query: { type: "price" as const, ticker: "AAPL", count: 60, interval: "1wk" as const, instances: "[]" } };
+    expect(blockQueryContext(chart, canvas, {})?.query).toMatchObject({ ticker: "AAPL", count: 120, interval: "1d" });
   });
 
   it("freezes all current query keys and excludes historical private ticker data", () => {

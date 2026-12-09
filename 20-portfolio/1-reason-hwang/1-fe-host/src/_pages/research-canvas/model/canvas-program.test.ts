@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OpenuiSystemPromptSpec, runtimeOpenuiSchema, savedOpenuiSchema } from "@/shared/config";
 import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 import {
-  canvasInitialState, canvasGridBlocks, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
+  canonicalCanvasSnapshot, canvasInitialState, canvasGridBlocks, canvasStateForSave, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
   moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
@@ -147,6 +147,21 @@ describe("Research Canvas program and layout", () => {
       .toEqual([0, 4]);
   });
 
+  it("appends to the last movable root slot while keeping a pin at the bottom", () => {
+    const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([a, b, pin])",
+      ...["a", "b", "pin"].map(name => `${name} = Card([Title("${name}")])`),
+    ].join("\n"));
+    const [a, b, pin] = canvas.blocks;
+    pin.layout = { x: 0, y: 8, w: 24, h: 4 };
+    pin.pinned = true;
+    b.layout.y = 4;
+    const next = moveCanvasBlock(canvas, a.id, undefined, "inside");
+    expect(canvasStatements(next.program!).get("root")).toBe("Col([b, a, pin])");
+    expect(next.blocks.map(block => block.id)).toEqual([b.id, a.id, pin.id]);
+    expect(next.blocks[2]).toEqual(pin);
+  });
+
   it("promotes a child beside its parent in the visible root order", () => {
     const canvas = indexCanvasProgram({ ticker: "", blocks: [] }, [
       'root = Col([parent, first, second])',
@@ -183,9 +198,23 @@ describe("Research Canvas program and layout", () => {
     });
     expect(materialized.blocks[0]).not.toHaveProperty("program");
     expect(materialized.program).toContain('Query("canvas_legacy_saved-query"');
-    expect(Object.values(canvasInitialState(materialized, true))).toEqual(["MSFT"]);
-    expect(Object.values(canvasInitialState(materialized, false))).toEqual(["MSFT"]);
+    const [alias] = [...canvasStatements(materialized.program!).keys()].filter(name => name.startsWith("$saved_"));
+    expect(canvasInitialState(materialized, true)).toEqual({ $ticker: "MSFT", [alias]: "MSFT" });
+    expect(canvasInitialState(materialized, false)).toEqual({ $ticker: "MSFT", [alias]: "MSFT" });
+    expect(canvasStateForSave(materialized, canvasInitialState(materialized, false))).toEqual({ $ticker: "MSFT" });
     expect(parser.parse(renderCanvasProgram(materialized)).meta.errors).toEqual([]);
+  });
+
+  it("uses the historical draft and frozen ticker precedence and preserves independent state", () => {
+    const snapshot = indexCanvasProgram({ ticker: "MSFT", blocks: [], state: { $ticker: "TSLA", $peer: "AMD" } }, program);
+    expect(canvasInitialState(snapshot, false)).toEqual({ $ticker: "MSFT", $peer: "AMD" });
+    expect(canvasInitialState(snapshot, true)).toEqual({ $ticker: "TSLA", $peer: "AMD" });
+    const canonical = canonicalCanvasSnapshot(snapshot);
+    expect(canonical.state).toEqual({ $ticker: "MSFT", $peer: "AMD" });
+    expect(canonical).not.toHaveProperty("ticker");
+    expect(canonicalCanvasSnapshot({ blocks: [], program })).toMatchObject({ state: { $ticker: "NVDA" } });
+    expect(canonicalCanvasSnapshot({ blocks: [], program: program.replace('"NVDA"', "'NVDA'") })).toMatchObject({ state: { $ticker: "NVDA" } });
+    expect(canonicalCanvasSnapshot({ blocks: [], program: 'root = Col([Text("설명")])' })).not.toHaveProperty("state");
   });
 
   it("projects editable sibling grids without changing stored programs or duplicating shared queries", () => {
@@ -194,6 +223,8 @@ describe("Research Canvas program and layout", () => {
     expect(canvas.blocks.map(block => block.layout.y)).toEqual([0, 0, 10, 10]);
     expect(canvas.program).not.toContain("CanvasGrid(");
     expect(projected).toContain("CanvasGrid(");
+    expect(projected).not.toContain("CanvasItem(");
+    expect(projected).not.toContain("_canvas_view_");
     const rendered = parser.parse(projected);
     expect(rendered.meta.errors).toEqual([]);
     expect(rendered.queryStatements).toHaveLength(1);

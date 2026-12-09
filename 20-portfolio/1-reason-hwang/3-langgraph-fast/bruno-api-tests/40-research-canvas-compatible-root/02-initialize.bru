@@ -1,0 +1,24 @@
+meta {
+  name: Save a Row canvas with a reordered price Query
+  type: http
+  seq: 2
+}
+patch {
+  url: {{baseUrl}}/research-canvas/drafts/{{compatibleRootThread}}
+  body: json
+  auth: none
+}
+body:json {
+  {"expectedRevision": 0, "changes": {"id": "compatible-row", "title": "Price and reference note", "ticker": "NVDA", "program": "root = Row([chart, note], 8, \"start\", \"between\", true)\nchart = FinancialChartPlot(price)\nprice = Query(\"technical_analysis_chart\",{interval:\"1d\",count:$local_period,ticker:$local_ticker,schema_version:2,instances:\"[]\"},{bars:[]})\n$local_period = \"60\"\n$local_ticker = \"AAPL\"\nnote = Card([Text(\"참고 원문 유지\")])", "state": {"$local_period": "120", "$researchCanvasPeriod": "1y"}, "blocks": [{"id": "chart", "declaration": "chart", "title": "AAPL 가격", "pinned": false, "layout": {"x": 0, "y": 0, "w": 24, "h": 4}, "linked": false, "query": {"type": "price", "ticker": "AAPL", "count": 60, "interval": "1d", "instances": "[]"}}, {"id": "note", "declaration": "note", "title": "참고 메모", "pinned": false, "layout": {"x": 0, "y": 4, "w": 24, "h": 4}}], "conversation": []}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("The compatible root and stale saved metadata are retained", function() {
+    const { document, revision } = res.getBody();
+    expect(revision).to.equal(1);
+    expect(document.program).to.include('Row([chart, note], 8, "start", "between", true)');
+    expect(document.blocks[0].query.count).to.equal(60);
+  });
+}

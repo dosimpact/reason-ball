@@ -1,0 +1,29 @@
+meta {
+  name: Model 2 active generation quality audit
+  type: http
+  seq: 1
+}
+get {
+  url: {{model2QualityFixtureUrl}}/internal/sec-modeling/filings/0000000001/0000000001-26-000043/status
+  body: none
+  auth: none
+}
+headers {
+  X-SEC-Modeling-Key: qa-model2-quality
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Publishing keeps the verified graph counts and separate alignment audit", function () {
+    const stages = res.getBody().stages;
+    const stage = stages["2"];
+    expect(stage.inputGenerationId).to.equal(stages["1"].generationId);
+    expect(stage.unresolvedFactPolicy).to.equal("preserve-propositions-without-edges/1");
+    expect(stage.extractionPolicyHash).to.match(/^[a-f0-9]{64}$/);
+    expect(stage.lexicalPolicyHash).to.match(/^[a-f0-9]{64}$/);
+    expect(stage.unresolvedFactChunks).to.equal(4);
+    expect(stage.unresolvedFactStatements).to.equal(1);
+    expect(JSON.parse(stage.counts)).to.deep.equal({Chunk: 9, Statement: 31});
+  });
+}

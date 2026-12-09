@@ -117,10 +117,11 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 
 [디렉터리 정책](../tech-shared/2-bff-apps/directory-policy.md)이 구조의 원본이다. `AppModule`에 업무 모듈 하나를 연결한다. TypeORM 엔티티는 Company/Filing 두 개이고 DTO는 같은 entity 디렉터리에 둔다. 수집 서비스는 CompanyService, FilingService, FilingBackfillService 세 개다. 모델링 실행·저장·제어는 SEC-MODELING-001의 별도 서비스가 담당한다. 외부 SEC HTTP·타입·ZIP 처리·명세는 `src/lib/sec/`에 둔다.
 
-수집 REST API는 7개다. 행 단위 원문 다운로드는 저장된 CIK+접수번호 한 건만 처리하며 실패 건은 재시도한다. 모델링 제어 API는 SEC-MODELING-001에서 별도 확장한다. [BFF API 명세](../../../2-bff-apps/src/us-corporate-filings/.docs/api-spec.md)를 현재 API 계약으로 사용한다. Bruno 컬렉션은 각 시나리오에서 명시한 계약만 검증한다.
+행 단위 원문 다운로드는 저장된 CIK+접수번호 한 건만 처리하며 실패 건은 재시도한다. 모델링 제어 API는 SEC-MODELING-001에서 별도 확장한다. [BFF API 명세](../../../2-bff-apps/src/us-corporate-filings/.docs/api-spec.md)를 현재 API 계약으로 사용한다. Bruno 컬렉션은 각 시나리오에서 명시한 계약만 검증한다.
 
 | API | 동작 |
 | --- | --- |
+| POST /companies/:ticker/ensure | SEC 목록과 대조해 선택 기업만 준비한다. 기존 CIK에 다른 티커가 있으면 409를 반환하고 기존 매핑을 보존한다. |
 | POST /company-sync-jobs | 회사 snapshot 동기화, 201 JSON |
 | GET /companies | 응답은 pagination과 items만 포함; 페이지 조회, pageSize 기본 50·최대 100000, limit 호환 |
 | GET /filings | 공시 페이지 조회, pageSize 최대 500, includeContent 옵션 |
@@ -128,6 +129,8 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 | POST /filings/:cik/:accessionNo/download-jobs | 저장된 특정 공시 원문 다운로드·재시도, 200 SSE |
 | POST /company-filing-sync-jobs | 지정 기업 recent·역사 JSON 수집 후 원문, 200 SSE |
 | POST /all-company-filing-sync-jobs | 티커 보유 회사의 archive 메타데이터 적재 후 원문, 200 SSE |
+
+선택 기업 등록은 격리된 PostgreSQL과 SEC 목록 픽스처로 검증한다. `pnpm -C 2-bff-apps test:filing-routes:e2e`의 Bruno 58건은 신규 티커 등록, 다른 기업 미등록, SEC 미등록 티커의 404, 동일 CIK에 이미 다른 티커가 있을 때의 409를 포함한다. BFF 전체 단위 테스트에는 공시 본문 다운로드·응답 크기 관련 기존 실패 4건이 있으며 변경 전 코드에서도 재현됐다.
 
 - 회사 필터 cik/ticker/q와 공시 필터 cik/ticker/since/formType/status/parserStatus를 지원한다. pagination은 page/pageSize/totalItems/totalPages/hasNextPage이며 빈 결과 totalPages=0이다.
 - 백필 기본 기간은 20년(최대 30년), 지원 폼은 10-K/10-Q/8-K와 수정공시다. 메타데이터 단계가 먼저 끝난 후 원문을 다운로드한다. downloadDocuments=false로 원문을 생략할 수 있다.
@@ -225,12 +228,12 @@ iXBRL viewer는 수집된 PostgreSQL 원문을 읽고 다운로드 상태와 해
 
 ### SEC 수집 현황 집계
 
-GET /overview는 전체 companies·filings 행과 form_type별 원문 보유 건수를 반환한다. 원문 보유는 document_content가 null 또는 빈 문자열이 아닌 경우이며 응답에 원문은 포함하지 않는다. GET /filings의 hasContent는 동일 기준이다.
+`GET /api/sec/overview`의 `collectorFilings`는 전체 백필의 `SEC_CORE_REPORT_FORMS`를 `formTypes`로 반환한다. `total`은 현재 티커가 있는 기업의 CIK와 이 양식에 해당하는 전체 기간의 공시 메타데이터 수, `content`는 그중 원문이 저장된 수다. 기존 `totalFilings`, `contentFilings`, `forms`는 DB 전체 범위의 통계다. 원문 보유는 `document_content`가 NULL 또는 빈 문자열이 아닌 경우이며 `GET /filings`의 `hasContent`와 같은 기준을 사용한다.
 
 ## SEC-COMPANY-COUNTS-001: 기업 목록 공시 집계
 
 `GET /api/sec/companies`의 각 item은 `filingCounts: {total: number, byFormType: {formType: string, count: number}[]}`를 포함한다.
-현재 페이지의 회사 CIK들을 한 번의 grouped query로 집계하며 원문 컬럼은 읽지 않는다.
-전체 저장 기간의 모든 formType을 대상으로 하며 `/A` 수정본은 별도 건수다.
-공시가 없으면 total=0, byFormType=[]다. 페이지 총 기업 수·검색·정렬·페이지 행 수는 변경하지 않는다.
+현재 페이지에 포함된 기업의 CIK를 함께 집계하며, 각 행의 `collectorFilings: {total: number, content: number}`도 같은 조회에서 계산한다. 이 필드는 상단 카드와 동일한 백필 양식 6종의 메타데이터 수와 그중 실제 원문이 저장된 수를 제공한다. SQL은 원문의 NULL·빈 문자열 여부를 검사하고 본문을 응답으로 보내지 않는다.
+`filingCounts`는 전체 저장 기간의 모든 formType을 대상으로 하며 `/A` 수정본은 별도 건수다.
+공시가 없으면 `filingCounts`의 total=0, byFormType=[]이고 `collectorFilings`의 두 값도 0이다. 페이지 총 기업 수·검색·정렬·페이지 행 수는 변경하지 않는다.
 기업별 count는 페이지네이션된 공시 화면의 현재 필터 결과 수와 별개다. API 필드는 추가이며 기존 요청·LangGraph 클라이언트 계약은 유지한다.

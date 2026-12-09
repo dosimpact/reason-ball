@@ -32,7 +32,7 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 
 현재 Canvas는 values의 `presentation={id,program}`과 `canvas_reports`에 검증된 완성 프로그램을 게시한다. 모델의 내부 토큰 스트림을 사용자 Canvas에 게시하지 않는다. 공통 composer가 전체 프로그램을 생성하며 서버 UUID를 포함한 요소 ID 집합을 추가 검증한다. 실패 시 계산 결과 텍스트와 저장 근거를 보존한다.
 
-가격·지표 차트는 기존 `technical_analysis_chart` Query로 조회하며 ticker/주기/봉 수/수동 갱신은 모델 없이 처리한다. 기본 polling은 0이다. 분석 설명은 채팅에, 선택 가능한 CanvasItem은 같은 답변에 표시하고 사용자가 추가한다.
+가격·지표 차트는 기존 `technical_analysis_chart` Query로 조회하며 ticker/주기/봉 수/수동 갱신은 모델 없이 처리한다. 기본 polling은 0이다. 분석 설명은 채팅에 표시한다. 선택 가능한 패널은 이름 있는 `QueryPanel` 선언으로 생성하고, 서버가 `presentation.canvasItems`에 ID·제목·선언명을 담아 반환한다.
 
 
 ### TA-CANVAS-002: 기존 인라인 TA와 독립 graph 분리
@@ -55,7 +55,7 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 | tenk_subgraph | RetrievalService의 근거·텍스트 답변 | 미주입 |
 | sec_deep_agent | 원시 연구/Markdown | 업무 프롬프트에는 미주입. 별도 research UI 경로는 공유 composer 사용 |
 | technical_analysis_agent | compact 결과 → 공통 LLM composer → inline presentation | 최신 카탈로그·예시와 표시 context 제공, parser 검증 |
-| technical_analysis_canvas_agent | compact 결과 → 공통 LLM composer → CanvasItem presentation | 최신 카탈로그·예시 제공, parser와 서버 요소 ID 검증 |
+| technical_analysis_canvas_agent | compact 결과 → 공통 LLM composer → 명명된 QueryPanel과 패널 메타데이터 | 최신 카탈로그·예시 제공, 공개 파서와 패널 선언 위치 검증 |
 | talib_agent | bounded 계산 결과 → 공통 LLM composer | 최신 카탈로그·예시 제공, parser 검증 |
 | sec_modeling_agent | 모델링 도구 실행과 상태/메시지 | 미주입 |
 

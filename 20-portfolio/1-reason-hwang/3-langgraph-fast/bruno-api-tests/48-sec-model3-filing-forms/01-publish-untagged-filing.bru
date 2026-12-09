@@ -1,0 +1,78 @@
+meta {
+  name: Publish an untagged filing without XBRL facts
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-modeling/model-3/runs
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+script:pre-request {
+  const forms = ["10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"];
+  const formType = bru.getEnvVar("model3Form");
+  const index = forms.indexOf(formType);
+  if (index < 0) throw new Error("Set model3Form to one of the six SEC filing forms");
+  const cik = "0000303507";
+  const accessionNo = cik + "-26-" + String(index + 1).padStart(6, "0");
+  const runId = "bruno-model3-form-" + Date.now();
+  const payload = {
+    runId,
+    executionToken: runId + "-token",
+    cik,
+    accessionNo,
+    sourceHtml: '<html xmlns:ix="http://www.xbrl.org/2013/inlineXBRL"><body><h1>FORM '
+      + formType + "</h1><p>Reporting of a supplier event.</p></body></html>",
+    metadata: {
+      ticker: "FIXTURE",
+      formType,
+      filingDate: "2026-05-30",
+      reportDate: "2026-05-29",
+      sourceUrl: "https://www.sec.gov/Archives/edgar/data/303507/" + accessionNo.replaceAll("-", "") + "/fixture.htm"
+    }
+  };
+  bru.setVar("model3Payload", payload);
+  req.setBody(payload);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const body = res.getBody();
+  const events = typeof body === "string" ? body.trim().split("\n").map(line => JSON.parse(line)) : [body];
+  const completed = events.find(event => event.type === "completed");
+  const payload = bru.getVar("model3Payload");
+  test(payload.metadata.formType + " publishes an explicit absence of Inline XBRL", () => {
+    expect(events.filter(event => event.type === "error")).to.deep.equal([]);
+    expect(completed).to.be.an("object");
+    expect(completed.counts.hasInlineXbrl).to.equal(0);
+    expect(completed.counts.parsedFacts).to.equal(0);
+    expect(completed.counts.facts).to.equal(0);
+  });
+  bru.setVar("model3Generation", completed?.generationId);
+  const baseUrl = bru.getEnvVar("baseUrl");
+  const filingUrl = baseUrl + "/internal/sec-modeling/filings/" + payload.cik + "/" + payload.accessionNo;
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const status = await bru.sendRequest({ method: "GET", url: filingUrl + "/status", headers });
+  const results = await bru.sendRequest({ method: "GET", url: filingUrl + "/results/3", headers });
+  test("The active Model 3 result has a generation and no invented facts", () => {
+    expect(status.status).to.equal(200);
+    expect(status.data.stages["3"].generationId).to.equal(completed.generationId);
+    expect(results.status).to.equal(200);
+    expect(results.data.generationId).to.equal(completed.generationId);
+    expect(results.data.total).to.equal(0);
+    expect(results.data.items).to.deep.equal([]);
+  });
+}
+
+docs {
+  SEC-MODELING-103: an archived primary filing without Inline XBRL publishes an empty Model 3 result. Run this scenario for each supported form using model3Form.
+}

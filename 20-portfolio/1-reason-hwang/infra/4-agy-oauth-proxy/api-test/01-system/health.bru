@@ -1,0 +1,21 @@
+meta {
+  name: Inspect CLI availability
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("the CLI is available to the server", function() {
+    expect(res.getBody().cliAvailable).to.equal(true);
+  });
+}

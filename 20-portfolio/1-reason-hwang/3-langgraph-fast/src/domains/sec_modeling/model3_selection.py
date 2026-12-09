@@ -9,6 +9,14 @@ from typing import get_args
 
 from lxml import etree
 
+from domains.sec_modeling.classification import (
+    OAUTH_PROVIDER,
+    classification_provider,
+    classification_signature,
+    request_scores,
+    structured_client,
+    structured_model,
+)
 from domains.sec_modeling.contracts import AnalysisCategory
 from domains.sec_modeling.decisions_client import (
     decisions_http_client,
@@ -166,6 +174,24 @@ def link_evidence(html, facts):
     return facts
 
 
+def selection_model():
+    return structured_model() if classification_provider() == OAUTH_PROVIDER else POLICY["model"]
+
+
+def selection_policy_hash():
+    signature = classification_signature()
+    if signature is None:
+        return POLICY_HASH
+    return hashlib.sha256(json.dumps([POLICY_HASH, signature]).encode()).hexdigest()
+
+
+def selection_prompt_hash():
+    signature = classification_signature()
+    if signature is None:
+        return PROMPT_HASH
+    return hashlib.sha256(json.dumps([PROMPT_HASH, signature]).encode()).hexdigest()
+
+
 def _decision_cache_path(batch, model):
     canonical = []
     for candidate in batch:
@@ -200,7 +226,7 @@ def _decision_cache_path(batch, model):
         canonical.append(row)
     key = hashlib.sha256(
         json.dumps(
-            [POLICY_HASH, PROMPT_HASH, model, canonical],
+            [selection_policy_hash(), selection_prompt_hash(), model, canonical],
             sort_keys=True,
             ensure_ascii=False,
         ).encode()
@@ -213,7 +239,7 @@ def _read_cached_decisions(path, batch):
         if path.stat().st_size > 200000:
             return None
         raw = json.loads(path.read_text())
-        validate_answers(raw, len(batch), CATEGORIES, POLICY["model"])
+        validate_answers(raw, len(batch), CATEGORIES, selection_model())
         return raw
     except (OSError, ValueError, TypeError, KeyError, IndexError):
         return None
@@ -302,7 +328,9 @@ def _decisions_request(batch):
 
 def select_facts(candidates, model, progress, cancelled):
     # The legacy model argument stays for call compatibility; policy owns the direct model.
-    model = POLICY["model"]
+    model = selection_model()
+    oauth = classification_provider() == OAUTH_PROVIDER
+    score_basis = "OAuth 모델 추정 · " if oauth else ""
     selected = []
     batches = []
     batch = []
@@ -322,7 +350,9 @@ def select_facts(candidates, model, progress, cancelled):
     if not batches:
         return []
     processed = 0
-    with decisions_http_client() as client:
+    client_factory = structured_client("model3-selection") if oauth else decisions_http_client()
+    request = request_scores if oauth else request_decisions
+    with client_factory as client:
         for batch in batches:
             if cancelled():
                 raise InterruptedError("Execution cancelled")
@@ -330,7 +360,7 @@ def select_facts(candidates, model, progress, cancelled):
             raw = _read_cached_decisions(cache_path, batch)
             cache_hit = raw is not None
             if raw is None:
-                raw = request_decisions(client, _decisions_request(batch))
+                raw = request(client, _decisions_request(batch))
                 if cancelled():
                     raise InterruptedError("Execution cancelled")
                 validate_answers(raw, len(batch), CATEGORIES, model)
@@ -354,7 +384,7 @@ def select_facts(candidates, model, progress, cancelled):
                 fact.update(
                     analysisCategory=category["choice"],
                     selectionReason=(
-                        f"정책 기준 통과: 중요도 {importance['probability']:.3f} >= "
+                        f"{score_basis}정책 기준 통과: 중요도 {importance['probability']:.3f} >= "
                         f"{POLICY['importanceThreshold']}, 분류 신뢰도 {category['confidence']:.3f} >= "
                         f"{POLICY['categoryConfidenceThreshold']}; 직접 측정 대상 분류 {category['choice']}"
                     ),
@@ -363,10 +393,10 @@ def select_facts(candidates, model, progress, cancelled):
                     categoryConfidence=category["confidence"],
                     categoryProbabilities=category["probabilities"],
                     selectionPolicyVersion=POLICY["version"],
-                    selectionPolicyHash=POLICY_HASH,
-                    selectionPromptHash=PROMPT_HASH,
+                    selectionPolicyHash=selection_policy_hash(),
+                    selectionPromptHash=selection_prompt_hash(),
                     selectionModel=model,
-                    selectionProvider=POLICY["provider"],
+                    selectionProvider=classification_provider(),
                 )
                 selected.append(fact)
             processed += len(batch)

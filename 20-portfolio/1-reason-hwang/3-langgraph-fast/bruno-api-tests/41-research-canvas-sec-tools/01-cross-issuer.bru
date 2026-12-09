@@ -1,0 +1,95 @@
+meta {
+  name: SEC canvas turn scopes evidence across issuers
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/assistants/research_canvas_agent/schemas
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const baseUrl = req.getUrl().split("/assistants/")[0];
+  const graphId = "research_canvas_agent";
+
+  async function runTurn() {
+    const thread = await bru.sendRequest({
+      method: "POST", url: baseUrl + "/threads", data: { metadata: { graph_id: graphId } },
+    });
+    const threadUrl = baseUrl + "/threads/" + thread.data.thread_id;
+    const draftUrl = baseUrl + "/research-canvas/drafts/" + thread.data.thread_id;
+    try {
+      const initial = await bru.sendRequest({
+        method: "PATCH", url: draftUrl,
+        data: { expectedRevision: 0, changes: {
+          id: "sec-qa", title: "SEC 비교", ticker: "AAPL", blocks: [], conversation: [],
+          program: 'root = Text("기존 분석")',
+        } },
+      });
+      const run = await bru.sendRequest({
+        method: "POST", url: threadUrl + "/runs/stream",
+        data: { assistant_id: graphId, stream_mode: ["custom"], input: {
+          question: "AAPL과 NVDA의 SEC 10-K 그래프에서 공시 매출을 비교해 채팅에 알려 줘.",
+          contextMode: "auto", expectedRevision: initial.data.revision, turnId: "sec-comparison",
+        } },
+      });
+      const events = run.data.split("\n")
+        .filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+      const saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+      const trace = await bru.sendRequest({ method: "GET", url: baseUrl + "/qa/sec-trace" });
+      return { initial, run, events, saved, trace };
+    } finally {
+      await bru.sendRequest({ method: "DELETE", url: threadUrl });
+    }
+  }
+
+  const { initial, run, events, saved, trace } = await runTurn();
+
+  test("runs SEC tools in the existing canvas stream and saves the chat-only turn", function () {
+    expect(run.status).to.equal(200);
+    expect(saved.data.revision).to.equal(initial.data.revision + 1);
+    expect(saved.data.document.program).to.equal(initial.data.document.program);
+    const turn = saved.data.document.conversation.at(-1);
+    expect(turn.answer).to.include("AAPL과 NVDA");
+    const tools = events.filter(event => event.activity?.status === "success")
+      .map(event => event.activity.name);
+    expect(tools).to.include.members([
+      "list_sec_filings", "get_sec_filing_content", "graph_search_evidence_sec", "graph_query_xbrl_facts_sec",
+    ]);
+    expect(tools).to.not.include("search_sec_companies");
+    expect(tools).to.not.include("graph_get_evidence_sec");
+    expect(tools).to.not.include("graph_get_modeling_status_sec");
+    expect(tools).to.not.include("graph_get_modeling_results_sec");
+  });
+
+  test("queries two resolved filings and hydrates their citations internally", function () {
+    const requests = trace.data.requests;
+    const ids = ["filing:0000320193:0000320193-25-000079", "filing:0001045810:0001045810-25-000023"];
+    expect(requests.filter(([, path]) => path === "modeling/search").map(([, , body]) => body.filingIds))
+      .to.deep.equal([ids]);
+    expect(requests.filter(([, path]) => path === "modeling/facts/query").map(([, , body]) => body.filingIds))
+      .to.deep.equal([ids]);
+    expect(requests.filter(([, path]) => path.startsWith("modeling/evidence/")).map(([, path]) => path).sort())
+      .to.deep.equal(["modeling/evidence/ev-AAPL", "modeling/evidence/ev-NVDA"]);
+  });
+
+  test("removes out-of-scope upstream data and keeps the evidence linked to its issuer", function () {
+    const { search, facts, original } = trace.data.results;
+    expect(search.rows.map(row => row.ticker)).to.have.members(["AAPL", "NVDA"]);
+    expect(search.rows.map(row => row.reportDate)).to.have.members(["2025-09-27", "2025-01-26"]);
+    expect(facts.rows.map(row => row.ticker)).to.deep.equal(["AAPL"]);
+    expect(facts.rows[0].filingId).to.equal("filing:0000320193:0000320193-25-000079");
+    for (const row of search.rows) {
+      expect(row.supportingChunks[0].text).to.equal(row.ticker + " verified source paragraph.");
+      expect(row.supportingChunks[0].filingId).to.equal(row.filingId);
+      expect(row.sourceUrl).to.include("https://www.sec.gov/Archives/");
+    }
+    expect(original.observationId).to.match(/^observation_\d+$/);
+  });
+}

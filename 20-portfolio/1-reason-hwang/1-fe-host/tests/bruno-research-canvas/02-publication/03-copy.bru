@@ -1,0 +1,22 @@
+meta {
+  name: import reachable publication
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/research-canvas/shares/{{publicPrunedId}}/import
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("import returns the same reachable snapshot", function () {
+    expect(res.body.snapshot.state).to.deep.equal({$shared: "Edited shared"});
+    expect(JSON.stringify(res.body.snapshot)).not.to.match(/removed|deleted/i);
+  });
+}

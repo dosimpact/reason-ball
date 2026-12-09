@@ -1,6 +1,6 @@
 import { createParser, evaluate, parseExpression, tokenize, type EvaluationContext } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
-import { library } from "@/shared/ui/intelligent-ui";
+import { functions as openuiFunctions } from "@/shared/lib/openui-functions";
 import { queryEvidence } from "./canvas-evidence";
 import { canvasStatements, declarationReferences, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Block, type Snapshot } from "./research-canvas";
@@ -12,8 +12,8 @@ export function bindingValue(value: unknown): unknown {
 }
 
 type Functions = EvaluationContext["functions"];
-const canvasQueryFunctions = Object.fromEntries(Object.entries(library.toJSONSchema().functions ?? {}).flatMap(([name, signature]) => {
-  const fn = library.functions?.[name]?.fn;
+const canvasQueryFunctions = Object.fromEntries(Object.entries(savedOpenuiSchema.functions).flatMap(([name, signature]) => {
+  const fn = openuiFunctions.find(definition => definition.name === name)?.fn;
   return typeof fn === "function" ? [[name, { ...signature, fn }]] : [];
 }));
 
@@ -92,9 +92,12 @@ export function blockQueryContext(
       : tool === legacyToolPrefix + block.id ? block.query?.type
       : undefined;
     if (!type) continue;
-    const raw = { ...block.query, ...args } as Record<string, unknown>;
+    const chartDefaults = { interval: "1d", count: 120, instances: "[]" };
+    const raw = {
+      ...block.query, ...(tool === "technical_analysis_chart" || tool === "research_canvas_volume_profile" ? chartDefaults : {}),
+      ...args,
+    };
     const params = researchCanvasQuery.safeParse({
-      ...(type === "price" ? { interval: "1d", count: 60, instances: "[]" } : {}),
       ...raw, type,
       ...(typeof raw.count === "string" && /^\d+$/.test(raw.count) ? { count: Number(raw.count) } : {}),
     });

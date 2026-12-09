@@ -1,0 +1,21 @@
+meta {
+  name: 19b-ensure-company
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/companies/new/ensure
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Selected issuer scope", function() {
+    expect(res.getBody()).to.deep.equal({ cik: "0000000091", ticker: "NEW" });
+  });
+}

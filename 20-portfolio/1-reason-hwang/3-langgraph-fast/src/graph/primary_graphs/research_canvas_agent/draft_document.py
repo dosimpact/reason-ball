@@ -1,11 +1,34 @@
 """Validate draft documents with the Host's OpenUI parser and patch merger."""
 
 import os
+import re
 from typing import Literal
 
 import httpx
 
 from .tools.editing.layout_operations import CanvasOperation
+
+
+def draft_symbol(value: object) -> str | None:
+    if isinstance(value, dict):
+        value = value.get("value")
+    if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9.^=_-]{1,24}", value.strip()):
+        return value.strip()
+    return None
+
+
+def normalize_draft_ticker(document: dict) -> dict:
+    """Keep the effective editable ticker previously used by the UI and AI."""
+    normalized = {key: value for key, value in document.items() if key != "ticker"}
+    state = document.get("state")
+    if state is not None and not isinstance(state, dict):
+        return normalized  # Leave malformed state for the Host validator to reject.
+    ticker = draft_symbol(document.get("ticker")) or draft_symbol((state or {}).get("$ticker"))
+    if ticker:
+        normalized["state"] = {**(state or {}), "$ticker": ticker}
+    elif state and "$ticker" in state:
+        normalized["state"] = {key: value for key, value in state.items() if key != "$ticker"}
+    return normalized
 
 
 async def _validate_draft(mode: Literal["validate", "stage", "commit"], document: dict, **fields) -> dict:

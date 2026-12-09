@@ -19,6 +19,7 @@ from pydantic import TypeAdapter, ValidationError
 from domains.research_canvas.data import (
     FRED_CATALOG,
     ResearchCanvasDataError,
+    SecLocalDataMissing,
     read_fred,
     read_sec,
     trailing_eps,
@@ -36,10 +37,16 @@ from graph.subgraph.price_agent.tools.yahoo_finance import (
 )
 from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for_closes
 
+from ..conversation import project_conversation
 from ..diagnostics import log_failure
-from ..draft_document import stage_draft_edits
+from ..draft_document import draft_symbol, normalize_draft_ticker, stage_draft_edits
 from ..prompts.compose import select_prompt_profiles
-from ..prompts.turn import ANSWER_PROMPT, EDIT_PROMPT, NARRATIVE_PROMPT, SYNTHESIS_PROMPT
+from ..prompts.turn import (
+    ANSWER_PROMPT,
+    EDIT_PROMPT,
+    NARRATIVE_PROMPT,
+    SYNTHESIS_PROMPT,
+)
 from ..schemas import (
     BLOCK_LIMIT_MESSAGE,
     MAX_CANVAS_PROGRAM_LENGTH,
@@ -57,6 +64,7 @@ from ..schemas import (
     SecQuery,
 )
 from ..state import ResearchCanvasState
+from ..tools.research.filing_collection import sec_collection_ticker
 from ..tools.research.research_metrics import volume_profile_tool
 from ..tools.research.verified_observations import (
     FRED_CHART_SERIES,
@@ -65,6 +73,13 @@ from ..tools.research.verified_observations import (
     verified_observation_request,
     verified_observation_summary,
     verified_observation_views,
+)
+from . import deep_research
+from .canvas_templates import (
+    CANVAS_TEMPLATE_QUESTIONS,
+    STARTER_TEMPLATES,
+    WORKBOOK_TEMPLATES,
+    CanvasTemplateId,
 )
 from .deep_research import research_brief
 from .openui.answer_evidence import (
@@ -87,9 +102,7 @@ from .openui.panels.filing_report import (
     write_filing_brief,
 )
 from .openui.panels.index_change_panel import index_change_panel
-from .openui.panels.industry_programs import oil_industry_overview, tiger_cub_overview
 from .openui.panels.kospi_mdd import kospi_ranking_panel
-from .openui.panels.market_programs import business_cycle, volume_levels
 from .openui.panels.monthly_comparison_panel import monthly_comparison_panel
 from .openui.panels.observation_panel import observation_catalog, observation_panel
 from .openui.panels.price_evidence import price_evidence_view, price_provenance
@@ -115,7 +128,9 @@ from .openui.panels.volume_panel import volume_panel
 from .openui.program import (
     NAME,
     append_children,
+    argument_ranges,
     company_overview,
+    new_canvas_item_errors,
     reachable_statements,
     render,
     scoped_patch,
@@ -138,7 +153,6 @@ from .openui.rich_text import (
     rich_text_block,
     rich_text_excerpt,
 )
-from .openui.starter_examples import STARTER_EXAMPLES, sample_valuation_panel
 from .plan_views import reconcile_views, sec_metric_view
 from .planning import (
     _company_introduction_ticker,
@@ -162,30 +176,16 @@ logger = logging.getLogger(__name__)
 
 
 
-def _valuation_waterfall():
-    panel = sample_valuation_panel()
-    return [([panel.name], [panel.declarations])]
-
-
-# These complete prompts have predefined scope. Follow-up and expanded requests still use the planner.
-_STANDARD_WORKBOOKS = {
-    "삼성전자에서 거래량이 몰린 지지·저항 가격대를 찾고 주봉으로도 확인할 수 있게 해 줘.": (
-        lambda: volume_levels("005930.KS"),
-        "삼성전자의 거래량 가중 지지·저항을 한 패널에 정리했어요. 6개월은 일봉, 1년과 3년은 주봉으로 바꿔 볼 수 있어요.",
-    ),
-    "미국 OECD 경기선행지수와 내가 매달 기록하는 경기 판단을 비교할 체크리스트를 만들어 줘.": (
-        business_cycle, "미국 OECD CLI 추이와 같은 관측월의 사용자 경기 판단을 기록할 체크리스트를 추가했어요.",
-    ),
-    "원유가 시추 현장에서 정유소와 소비자까지 어떻게 이동하는지 배관과 유조선별로 정리해 줘.": (
-        oil_industry_overview, "유정부터 정유소와 소비처까지 배관·유조선 경로를 출처와 함께 정리했어요.",
-    ),
-    "밸류에이션 가정을 바꾸는 폭포 차트를 만들어 줘": (
-        _valuation_waterfall, "가상 장부가치와 ROE 가정을 변경해 평가액을 비교하는 폭포 차트를 추가했어요.",
-    ),
-    "Tiger Cub의 투자 방식과 퀄리티 투자 원칙을 비교하고 Fundsmith의 공시 보유 종목도 보여줘.": (
-        tiger_cub_overview, "Tiger Cub과 퀄리티 투자 원칙을 비교하고 Fundsmith의 기준일이 표시된 13F 스냅샷을 추가했어요.",
-    ),
-}
+def _template_panels(template_id: CanvasTemplateId):
+    starter = STARTER_TEMPLATES.get(template_id)
+    if starter:
+        panels = [
+            ([panel.name], [panel.declarations], [{"statement": panel.name, "title": panel.title}])
+            for panel in starter.panels
+        ]
+        return panels, starter.answer, starter.inline_program
+    build_workbook, answer = WORKBOOK_TEMPLATES[template_id]
+    return [(children, lines, []) for children, lines in build_workbook()], answer, None
 
 
 def _context_summary(block: Block | CanvasBlock) -> dict:
@@ -211,7 +211,7 @@ def _context_summary(block: Block | CanvasBlock) -> dict:
 
 def _turn_result(
     patches: list[dict], answer: str, inline_chat_program: str | None = None
-) -> ResearchCanvasState:
+) -> dict:
     return {
         "result": {
             "patches": patches,
@@ -251,51 +251,77 @@ def _query_line(
 def _state_binding(parts: dict[str, str], state: dict, ref: str):
     if ref in state or ref[1:] in state:
         return state.get(ref, state.get(ref[1:]))
-    line = parts.get(ref, "")
+    value = parts.get(ref, "").partition("=")[2].strip()
+    if value.startswith("'") and value.endswith("'") and "\\" not in value:
+        return value[1:-1]
     try:
-        return json.loads(line.partition("=")[2])
+        return json.loads(value)
+    except ValueError:
+        return None
+
+
+_VISIBLE_QUERY = re.compile(r"""^Query\s*\(\s*(["'])([a-z_]+)\1\s*,\s*\{""")
+_CONNECTOR_TYPES = {
+    "research_canvas_fred": FredQuery,
+    "research_canvas_sec": SecQuery,
+    "technical_analysis_chart": PriceQuery,
+}
+
+
+def _query_fields(line: str) -> tuple[str, dict[str, str]] | None:
+    source = line.partition("=")[2].strip()
+    header = _VISIBLE_QUERY.match(source)
+    if not header:
+        return None
+    fields = {}
+    for start, end in argument_ranges(source, header.end()):
+        key, colon, value = source[start:end].partition(":")
+        key = key.strip().strip("\"'")
+        if not colon or not key or not value.strip():
+            return None
+        fields[key] = value.strip()
+    return header[2], fields
+
+
+def _query_value(value: str, parts: dict[str, str], state: dict):
+    if re.fullmatch(rf"\${NAME}", value):
+        return _state_binding(parts, state, value)
+    if value.startswith("'") and value.endswith("'") and "\\" not in value:
+        return value[1:-1]
+    return json.loads(value)
+
+
+def _resolved_query(
+    tool: str, fields: dict[str, str], parts: dict[str, str], state: dict,
+) -> ResearchCanvasQuery | None:
+    model = _CONNECTOR_TYPES.get(tool)
+    if model is None:
+        return None
+    fields = {key: value for key, value in fields.items() if key in model.model_fields and key != "type"}
+    scope = state.get("$researchCanvasPeriod")
+    if (
+        model is PriceQuery and scope in ("3m", "1y")
+        and fields.get("ticker") == "$ticker" and fields.get("count") == "$period"
+        and fields.get("interval") in ('"1d"', '"1wk"', "'1d'", "'1wk'")
+    ):
+        count, interval = (63, "1d") if scope == "3m" else (52, "1wk")
+        fields.update(count=str(count), interval=json.dumps(interval))
+    try:
+        args = {key: _query_value(value, parts, state) for key, value in fields.items()}
+        if isinstance(args.get("ticker"), str):
+            args["ticker"] = args["ticker"].upper()
+        return model.model_validate(args)
     except ValueError:
         return None
 
 
 def _existing_queries(parts: dict[str, str], state: dict) -> dict[str, ResearchCanvasQuery]:
     """Resolve reusable connector calls with literal arguments or current state bindings."""
-    tools = {
-        "research_canvas_fred": FredQuery,
-        "research_canvas_sec": SecQuery,
-        "technical_analysis_chart": PriceQuery,
-    }
-    scalar = rf'"(?:\\.|[^"\\])*"|\${NAME}|true|false|null|\d+'
-    field = re.compile(rf'\s*"?({NAME})"?\s*:\s*({scalar})\s*(,|$)')
     collected = {}
     for name, line in reachable_statements(parts, "root").items():
-        source = line.partition("=")[2].strip()
-        header = re.match(r'^Query\s*\(\s*"([a-z_]+)"\s*,\s*\{', source)
-        if not header or header[1] not in tools:
-            continue
-        end = tokens(source).find("}", header.end())
-        if end < 0:
-            continue
-        raw = source[header.end():end].strip()
-        args = {}
-        offset = 0
-        while offset < len(raw):
-            match = field.match(raw, offset)
-            if not match or match[1] in args:
-                break
-            value = match[2]
-            try:
-                args[match[1]] = _state_binding(parts, state, value) if value.startswith("$") else json.loads(value)
-            except json.JSONDecodeError:
-                break
-            offset = match.end()
-        if offset != len(raw):
-            continue
-        args.pop("schema_version", None)
-        try:
-            collected[name] = tools[header[1]].model_validate(args)
-        except ValidationError:
-            continue
+        parsed = _query_fields(line)
+        if parsed and (query := _resolved_query(*parsed, parts, state)) is not None:
+            collected[name] = query
     return collected
 
 
@@ -303,85 +329,44 @@ def _price_bindings(
     parts: dict[str, str], state: dict
 ) -> dict[tuple, tuple[str, str, str]]:
     bindings = {}
-    schema = re.compile(
-        rf'^Query\("technical_analysis_chart",\{{ticker:(\${NAME}),count:(\${NAME}),interval:"(1d|1wk)",schema_version:2(?:,instances:"\[\]")?\}},'
-    )
     for name, line in parts.items():
-        query = schema.match(re.sub(r"\s+", "", line.partition("=")[2]))
-        if query:
-            ticker_ref, count_ref, interval = query.groups()
-            ticker = _state_binding(parts, state, ticker_ref)
-            count = _state_binding(parts, state, count_ref)
-            if isinstance(ticker, str) and str(count).isdigit():
-                key = (ticker.upper(), interval, int(str(count)))
-                bindings.setdefault(key, (name, ticker_ref, count_ref))
+        parsed = _query_fields(line)
+        if not parsed or parsed[0] != "technical_analysis_chart":
+            continue
+        tool, fields = parsed
+        ticker_ref, count_ref = fields.get("ticker", ""), fields.get("count", "")
+        if (
+            not re.fullmatch(rf"\${NAME}", ticker_ref)
+            or not re.fullmatch(rf"\${NAME}", count_ref)
+            or fields.get("schema_version") != "2"
+        ):
+            continue
+        query = _resolved_query(tool, fields, parts, state)
+        if isinstance(query, PriceQuery) and query.instances == "[]":
+            bindings.setdefault((query.ticker, query.interval, query.count), (name, ticker_ref, count_ref))
+
     return bindings
 
 
-def _uses_common_price_period(source: str) -> bool:
-    query = re.match(r"""^Query\((["'])technical_analysis_chart\1,\{""", source)
-    if not query:
-        return False
-    values = {}
-    start = query.end()
-    depth = 0
-    for index, token in enumerate(tokens(source)[start:], start):
-        if not depth and token in ",}":
-            key, _, value = source[start:index].partition(":")
-            values[key.strip("\"'")] = value
-            if token == "}":
-                break
-            start = index + 1
-        elif token in "({[":
-            depth += 1
-        elif token in ")}]":
-            depth -= 1
-    return (
-        values.get("ticker") == "$ticker"
-        and values.get("count") == "$period"
-        and values.get("interval", "").strip("\"'") in ("1d", "1wk")
-    )
-
-
 def _visible_query(
-    query: ResearchCanvasQuery, parts: dict[str, str], state: dict
-) -> ResearchCanvasQuery:
-    params = query.model_dump()
-    if isinstance(query, (SecQuery, PriceQuery)):
-        tool = (
-            "research_canvas_sec"
-            if isinstance(query, SecQuery)
-            else "technical_analysis_chart"
-        )
-        binding = re.compile(
-            rf'Query\("{tool}",\{{ticker:(\${NAME})(?:,count:(\${NAME}))?'
-        )
-        scope = state.get("$researchCanvasPeriod")
-        for line in parts.values():
-            source = re.sub(r"\s+", "", line.partition("=")[2])
-            if isinstance(query, PriceQuery) and scope in ("3m", "1y") and _uses_common_price_period(source):
-                count, interval = (63, "1d") if scope == "3m" else (52, "1wk")
-                params.update(count=count, interval=interval)
-                ticker = _state_binding(parts, state, "$ticker")
-                if isinstance(ticker, str):
-                    params["ticker"] = ticker.upper()
-                break
-            match = binding.match(source)
-            if match is None:
-                continue
-            ticker_ref, count_ref = match.groups()
-            ticker = _state_binding(parts, state, ticker_ref)
-            if isinstance(ticker, str):
-                params["ticker"] = ticker.upper()
-            if isinstance(query, PriceQuery) and count_ref:
-                count = _state_binding(parts, state, count_ref)
-                if str(count).isdigit():
-                    params["count"] = int(str(count))
-            break
-    try:
-        return type(query).model_validate(params)
-    except ValueError:
+    query: ResearchCanvasQuery, parts: dict[str, str], state: dict,
+    evaluated: ResearchCanvasQuery | None = None,
+) -> ResearchCanvasQuery | None:
+    matching = []
+    for line in parts.values():
+        parsed = _query_fields(line)
+        if parsed and _CONNECTOR_TYPES.get(parsed[0]) is type(query):
+            matching.append(_resolved_query(*parsed, parts, state))
+    if not matching:
         return query
+    for candidate in (evaluated, query):
+        if candidate is not None and candidate in matching:
+            return candidate
+    # The renderer evaluates expressions outside the server's scalar resolver.
+    # A current evaluated query is scoped to the same saved declaration by the caller.
+    if evaluated is not None and type(evaluated) is type(query) and None in matching:
+        return evaluated
+    return matching[0] if len(matching) == 1 else None
 
 
 def _draft_bindings(document: dict, ticker: str | None) -> dict:
@@ -390,7 +375,7 @@ def _draft_bindings(document: dict, ticker: str | None) -> dict:
     record_bytes = 0
     adapter = TypeAdapter(StateValue)
     row_adapter = TypeAdapter(Record)
-    for key, value in document.get("state", {}).items():
+    for key, value in (document.get("state") or {}).items():
         if not key.startswith("$") or key in bindings:
             continue
         if isinstance(value, dict) and "value" in value:
@@ -420,11 +405,14 @@ def _draft_bindings(document: dict, ticker: str | None) -> dict:
 
 
 def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
+    document = normalize_draft_ticker(document)
     blocks = document["blocks"]
-    program = document.get("program") if blocks else None
-    parts = statements(program) if program else {}
-    ticker = document["ticker"]
-    bindings = _draft_bindings(document, ticker if "$ticker" in parts else None)
+    saved_program = document.get("program")
+    program = saved_program if blocks else None
+    parts = statements(saved_program) if saved_program else {}
+    saved_state = document.get("state") or {}
+    ticker = saved_state.get("$ticker") or draft_symbol(_state_binding(parts, {}, "$ticker"))
+    bindings = _draft_bindings(document, ticker)
     rendered = {
         block["id"]: block
         for block in state.get("canvas") or []
@@ -432,7 +420,7 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
     }
     rich_text_state = {}
     for binding in {binding for line in parts.values() for binding in editor_bindings(line)}:
-        saved_value = document.get("state", {}).get(binding)
+        saved_value = saved_state.get(binding)
         if isinstance(saved_value, dict) and "value" in saved_value:
             saved_value = saved_value["value"]
         try:
@@ -444,6 +432,9 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
     canvas = []
     for block in blocks:
         block_id, declaration = block["id"], block.get("declaration")
+        legacy_prefix = "saved_" + "_".join(f"{ord(char):x}" for char in block_id) + "_"
+        legacy = not program or bool(declaration and declaration.startswith(legacy_prefix))
+        rendered_declaration = declaration or (f"{legacy_prefix}root" if not program else None)
         saved = CanvasBlock.model_validate({
             "id": block_id,
             "title": block["title"][:160],
@@ -456,26 +447,41 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
             ) if key in block},
             **block["layout"],
         })
-        if saved.query:
-            if ticker and block.get("linked") is not False and isinstance(saved.query, (PriceQuery, SecQuery)):
-                saved.query = saved.query.model_copy(update={"ticker": ticker})
-            saved.query = _visible_query(
-                saved.query, reachable_statements(parts, declaration), bindings,
-            )
-            saved.queryIsCurrent = True
         try:
             context = CanvasBlock.model_validate(rendered[block_id])
         except (KeyError, ValidationError):
             context = None
-        if context and (
-            context.statement == saved.statement
-            and context.parentId == saved.parentId
-            and (context.query == saved.query or saved.query is None)
-        ):
-            saved.evidence = context.evidence
+        if context and (context.statement not in (saved.statement, rendered_declaration) or context.parentId != saved.parentId):
+            context = None
+        original_query = saved.query
+        evaluated = context.query if context and context.queryIsCurrent else None
+        candidate = original_query or evaluated
+        if candidate:
+            if legacy and evaluated is not None and type(evaluated) is type(candidate):
+                # Legacy connectors merge evaluated DSL arguments over saved metadata.
+                candidate = evaluated
+            elif legacy and ticker and block.get("linked") is not False and isinstance(candidate, (PriceQuery, SecQuery)):
+                candidate = candidate.model_copy(update={"ticker": ticker})
+            saved.query = _visible_query(
+                candidate, reachable_statements(parts, declaration), bindings, evaluated,
+            )
+            saved.queryIsCurrent = saved.query is not None
+        if context and (original_query is None or context.query == saved.query):
+            saved.evidence = [
+                item for item in context.evidence
+                if item.tool != "technical_analysis_chart" or (
+                    isinstance(saved.query, PriceQuery)
+                    and saved.query == context.query
+                    and isinstance(item.data.get("symbol"), str)
+                    and item.data["symbol"].upper() == saved.query.ticker.upper()
+                    and item.data.get("interval") == saved.query.interval
+                    and type(item.data.get("barCount")) is int
+                    and 0 < item.data["barCount"] <= saved.query.count
+                )
+            ]
         canvas.append(saved)
     completed = [
-        turn for turn in document["conversation"]
+        turn for turn in project_conversation({**state, "canvasDocument": document})
         if turn.get("status") in (None, "complete")
     ]
     history = [
@@ -487,7 +493,7 @@ def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
     return Request.model_validate({
         **state,
         "workbook": None,
-        "ticker": ticker or None,
+        "ticker": ticker,
         "program": program,
         "state": bindings,
         "richTextState": rich_text_state,
@@ -505,7 +511,9 @@ def _ticker_binding(
             value = _state_binding(parts, state, ref)
             if isinstance(value, str) and value.upper() == ticker.upper():
                 return ref
-    ref = f"${namespace}_ticker" if "$ticker" in parts else "$ticker"
+    saved_ticker = draft_symbol(state.get("$ticker"))
+    common_reserved = "$ticker" in parts or (saved_ticker and saved_ticker.upper() != ticker.upper())
+    ref = f"${namespace}_ticker" if common_reserved else "$ticker"
     lines.append(f"{ref} = {_literal(ticker)}")
     return ref
 
@@ -704,8 +712,24 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         {key: item[key][:360] for key in ("id", "url") if isinstance(item.get(key), str)}
         for item in (payload.get("sources") or [])[:16] if isinstance(item, dict)
     ]
+    report_context = {}
+    if observation.get("tool") == "read_filing_report":
+        filing = payload.get("filing") or {}
+        report_context = {
+            "filing": {
+                key: filing.get(key)
+                for key in ("issuer", "form", "reportDate", "filingDate", "sourceUrl")
+            },
+            "excerpts": [
+                {**excerpt, "text": excerpt["text"][:660]}
+                for excerpt in (payload.get("excerpts") or [])
+                if excerpt.get("topic") in {"business", "segments"}
+                and isinstance(excerpt.get("text"), str)
+            ][:6],
+        }
     return {
         **_source_metadata(payload),
+        **report_context,
         "asOf": payload.get("asOf") or payload.get("periodEnd"),
         "tool": observation.get("tool"),
         "dataset": dataset,
@@ -716,9 +740,104 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         "sources": sources,
         "scopeNote": (payload.get("scopeNote") or "")[:800],
         "observationCount": len(rows),
+        **{key: payload[key] for key in ("requestedCount", "missingCount") if key in payload},
         "firstRow": sample(rows[0]) if rows else None,
         "lastRows": [sample(row) for row in rows[-8:]],
     }
+
+
+def _verified_ttm_symbols(observations: dict) -> set[str]:
+    close_dates = {
+        (item["payload"]["ticker"], item["payload"]["asOf"])
+        for item in observations.values()
+        if item["tool"] == "read_market_closes"
+        and item["payload"].get("ticker") and item["payload"].get("asOf")
+        and item["payload"].get("autoAdjust") is False
+    }
+    return {
+        item["payload"]["ticker"]
+        for item in observations.values()
+        if item["tool"] == "read_sec_quarters"
+        and item["payload"].get("metric") == "dilutedEps"
+        and (item["payload"].get("ticker"), item["payload"].get("through")) in close_dates
+    }
+
+
+def _sec_graph_render_context(observations: dict) -> dict:
+    """Carry the selected filing evidence into the separate model call that writes the panel."""
+    by_observation = {}
+    keys = ("filingId", "ticker", "reportDate", "formType", "sourceUrl", "itemCode", "type", "citationStatus",
+            "conceptQName", "normalizedValue", "unit", "instantDate", "startDate", "endDate",
+            "dimensions", "isNil", "conflict", "selectionReason", "evidenceUrl", "filingDate", "form")
+    for key, observation in observations.items():
+        payload = observation["payload"]
+        if payload.get("evidenceKind") != "sec_filing_graph":
+            continue
+        text_limit = 4500 if observation["tool"] == "get_sec_filing_content" else 2100
+        rows = []
+        for row in payload.get("rows", []):
+            sample = {field: row[field] for field in keys if row.get(field) is not None}
+            for field in ("text", "excerpt", "quote"):
+                if isinstance(row.get(field), str):
+                    sample[field] = row[field][:text_limit]
+            if observation["tool"] == "search_sec_lexical_pilot":
+                sample["paths"] = row.get("paths", [])
+            if chunks := row.get("supportingChunks"):
+                sample["supportingExcerpts"] = [chunk["text"][:2500] for chunk in chunks if chunk.get("text")]
+            rows.append(sample)
+        by_observation[key] = {"tool": observation["tool"], "rows": rows, "sources": payload.get("sources", [])}
+    return {"secFilingEvidence": by_observation} if by_observation else {}
+
+
+
+def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
+    links = {}
+    for observation in observations.values():
+        if observation["tool"] != "search_sec_lexical_pilot":
+            continue
+        for row in observation["payload"]["rows"]:
+            evidence_url = row["evidenceUrl"]
+            label = f"{row['ticker']} · {row['form']} · {row['filingDate']} · Item {row['itemCode']}"
+            links.setdefault(row["filingId"], (evidence_url, label))
+    missing = [f"- [{label}]({url})" for url, label in links.values() if f"]({url})" not in answer]
+    if not missing:
+        return answer
+    return answer + "\n\n**공시 조회 근거**\n" + "\n".join(missing[:8])
+
+
+
+def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
+    rows = {}
+    for observation in observations.values():
+        if observation["tool"] == "search_sec_lexical_pilot":
+            for row in observation["payload"]["rows"]:
+                rows.setdefault(row["evidenceUrl"], row)
+    if not rows:
+        return None
+    current = document.get("program")
+    parts = statements(current) if current else {}
+    stem = "secPilotEvidence"
+    name = next(f"{stem}{ordinal}" for ordinal in range(1, len(parts) + 2) if f"{stem}{ordinal}" not in parts)
+    table = []
+    for row in list(rows.values())[:10]:
+        directions = "; ".join(
+            f"{path['source']} → {path['target']} ({path['relation']}): {path['quote']}"
+            if path["direction"] == "directed" else f"공통 개체 언급: {path['entity']}"
+            for path in row.get("paths", [])
+        )
+        cells = [row["ticker"], f"{row['form']} · {row['filingDate']} · Item {row['itemCode']}",
+                 row["excerpt"], directions or "—"]
+        links = (("공시 발췌문", row["evidenceUrl"]), ("SEC 원문", row["sourceUrl"]))
+        table.append("[" + ",".join([
+            *map(_literal, cells),
+            *(f"Link({_literal(label)},{_literal(url)})" for label, url in links),
+        ]) + "]")
+    headers = _literal(["기업", "공시", "공시 발췌", "관계 근거", "발췌문", "SEC 원문"])
+    title = "SEC 공시 조회 근거"
+    program = append_children(parts, [name]) + (
+        f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),Table({headers},[{','.join(table)}])])"
+    )
+    return {"type": "patch", "program": program, "blocks": [{"statement": name, "title": title}]}
 
 
 def build_turn_execution(
@@ -737,7 +856,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None,
+        reference_context=None, skill_messages=(),
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -772,11 +891,13 @@ def build_turn_execution(
         canvas = {block.id: block for block in request.canvas or []}
         context = {**{block.id: block for block in request.blocks or []}, **canvas}
         normalized = request.model_dump(
-            exclude={"canvas", "blocks", "program", "supportsExtendedCharts", "workbook", "richTextState"},
+            exclude={"canvas", "blocks", "program", "supportsExtendedCharts", "workbook", "richTextState", "skillIds"},
             exclude_none=True,
         )
         normalized["canvas"] = [_context_summary(block) for block in context.values()]
         normalized["hasProgram"] = bool(current)
+        skill_context = {"selectedSkills": [message.text for message in skill_messages]} if skill_messages else {}
+        normalized.update(skill_context)
         if original_question:
             normalized["turnContext"] = original_question
         if reference_context:
@@ -784,6 +905,16 @@ def build_turn_execution(
         read_cache: dict[tuple[type, str], dict] = {}
         consulted: list[ResearchCanvasQuery] = []
         patches = []
+
+        def invalidate_sec(ticker: str) -> None:
+            for query in consulted:
+                if isinstance(query, SecQuery) and sec_collection_ticker(query.ticker) == ticker:
+                    read_cache.pop((type(query), query.model_dump_json()), None)
+
+        active_researcher = researcher or research_brief
+        research_options = (
+            {"invalidate_sec": invalidate_sec, "skill_messages": skill_messages} if active_researcher is deep_research.research_brief else {}
+        )
 
         async def read(query: ResearchCanvasQuery, *, verified_fred: bool = False) -> dict:
             key = (type(query), query.model_dump_json())
@@ -804,6 +935,8 @@ def build_turn_execution(
                         read_cache[key] = await read_tool(name, lambda: reader(query))
                 except (ResearchCanvasDataError, PriceProviderError) as error:
                     read_cache[key] = {"error": str(error)}
+                    if isinstance(error, SecLocalDataMissing):
+                        read_cache[key]["localMissing"] = True
             return read_cache[key]
 
         followup_brief = ""
@@ -842,13 +975,11 @@ def build_turn_execution(
                     rf"ResearchCanvasRsi\(\w+,(\${NAME})\)",
                     "\n".join(relevant.values()),
                 )
-                if block.query and (not observed or targets_rsi):
+                query = block.query
+                if query and not block.queryIsCurrent:
+                    query = _visible_query(query, relevant, state)
+                if query and (not observed or targets_rsi):
                     try:
-                        query = (
-                            block.query
-                            if getattr(block, "queryIsCurrent", False)
-                            else _visible_query(block.query, relevant, state)
-                        )
                         target["activeQuery"] = _context_summary(
                             CanvasBlock(id=block.id, title=block.title, query=query)
                         )["query"]
@@ -921,6 +1052,7 @@ def build_turn_execution(
                                 ],
                                 "targets": targets,
                                 "freshResearch": followup_brief,
+                                **skill_context,
                                 "history": normalized.get("history", []),
                                 "quote": normalized.get("quote"),
                             }
@@ -930,11 +1062,11 @@ def build_turn_execution(
             )
             return response.text
 
-        async def validate(parts: dict[str, str]):
+        async def validate(parts: dict[str, str], *, new_program: bool = False):
             program = render(parts)
             if len(program.encode("utf-16-le", errors="surrogatepass")) // 2 > MAX_CANVAS_PROGRAM_LENGTH:
                 raise validation_failure(program, [])
-            errors = await check(program)
+            errors = (new_canvas_item_errors(program) if new_program else []) or await check(program)
             if BLOCK_LIMIT_MESSAGE in errors:
                 raise CanvasBlockLimitError(BLOCK_LIMIT_MESSAGE)
             if errors:
@@ -943,7 +1075,10 @@ def build_turn_execution(
         async def stage(
             parts: dict[str, str], children: list[str], lines: list[str], *, allow_repair: bool = False,
         ) -> str:
-            delta = append_children(parts, children) + "\n" + "\n".join(lines)
+            new_content = "\n".join(lines)
+            if errors := new_canvas_item_errors(new_content):
+                raise validation_failure(new_content, errors)
+            delta = append_children(parts, children) + "\n" + new_content
             additions = statements(delta)
             if (set(additions) - {"root"}) & set(parts):
                 raise ValueError("기존 리서치 캔버스 선언과 이름이 충돌합니다.")
@@ -972,7 +1107,7 @@ def build_turn_execution(
 
         def complete(
             answer: str, inline_chat_program: str | None = None,
-        ) -> ResearchCanvasState:
+        ) -> dict:
             if answer:
                 event = {"type": "answer", "message": answer}
                 if inline_chat_program:
@@ -1001,6 +1136,7 @@ def build_turn_execution(
                         {
                             "question": request.question,
                             "targetDeclarations": sorted(targets),
+                            **skill_context,
                             "editableRichTextBindings": sorted(editable),
                             "richTextState": {
                                 binding: rich_state[binding].model_dump(exclude_none=True)
@@ -1081,35 +1217,28 @@ def build_turn_execution(
         new_canvas = (
             not (current or context or selected_ids) and request.contextMode != "answer"
         )
-        starter = (
-            STARTER_EXAMPLES.get(request.question.strip())
-            if new_canvas and not request.history and not request.quote
+        use_shortcuts = new_canvas and not skill_messages
+        template_id = (
+            CANVAS_TEMPLATE_QUESTIONS.get(request.question.strip())
+            if use_shortcuts and not request.history and not request.quote and prepared_edit is None
             else None
         )
-        if starter and prepared_edit is None:
-            status("선택한 예제의 패널을 구성하고 있습니다.")
-            if starter.inline_program:
-                await validate(statements(starter.inline_program))
-            for panel in starter.panels:
-                delta = await stage(current, [panel.name], [panel.declarations])
-                emit_patch(delta, blocks=[{"statement": panel.name, "title": panel.title}])
-            answer_event = {"type": "answer", "message": starter.answer}
-            if starter.inline_program:
-                answer_event["program"] = starter.inline_program
-            writer(answer_event)
-            return _turn_result(patches, starter.answer, starter.inline_program)
-
-        if new_canvas and not request.history and not request.quote and prepared_edit is None:
-            workbook = _STANDARD_WORKBOOKS.get(request.question.strip())
-            if workbook:
-                build_workbook, answer = workbook
-                for children, lines in build_workbook():
-                    emit_patch(await stage(current, children, lines))
-                return complete(answer)
+        if template_id:
+            panels, answer, inline = _template_panels(template_id)
+            if template_id in STARTER_TEMPLATES:
+                status("선택한 예제의 패널을 구성하고 있습니다.")
+            if inline:
+                await validate(statements(inline), new_program=True)
+            for children, lines, blocks in panels:
+                emit_patch(await stage(current, children, lines), blocks=blocks)
+            if inline:
+                writer({"type": "answer", "message": answer, "program": inline})
+                return _turn_result(patches, answer, inline)
+            return complete(answer)
 
         quarterly_revenue = (
             requested_quarterly_revenue(request.question, request.ticker)
-            if new_canvas and prepared_edit is None and not request.quote
+            if use_shortcuts and prepared_edit is None and not request.quote
             else None
         )
         if quarterly_revenue:
@@ -1129,7 +1258,7 @@ def build_turn_execution(
                 return complete(f"{ticker} 분기 매출 자료를 확인하지 못했어요. {coverage}")
             return complete(f"{ticker} 분기 매출 표와 추이 차트, 공시 출처를 캔버스에 정리했어요. {coverage}")
 
-        if new_canvas and prepared_edit is None and not request.quote:
+        if use_shortcuts and prepared_edit is None and not request.quote:
             net_income = requested_quarterly_net_income(request.question, request.ticker)
             ttm_symbol = requested_ttm_per(request.question)
             if net_income or ttm_symbol:
@@ -1157,7 +1286,7 @@ def build_turn_execution(
 
         verified_request = (
             verified_observation_request(request.question)
-            if new_canvas and prepared_edit is None and request.contextMode != "answer"
+            if use_shortcuts and prepared_edit is None and request.contextMode != "answer"
             and not request.quote else None
         )
         active_model = None if verified_request else connected_model or model or ModelSettings.from_env().build()
@@ -1167,9 +1296,15 @@ def build_turn_execution(
         normalized["newCanvas"] = new_canvas
         user_question = original_question or request.question
         prompt_selection = select_prompt_profiles(user_question)
+        has_sec_graph_observations = any(
+            item["payload"].get("evidenceKind") == "sec_filing_graph"
+            for item in (observed or {}).values()
+        )
 
         if (
             prepared_edit == "create"
+            and not skill_messages
+            and not has_sec_graph_observations
             and new_canvas
             and (prompt_selection.primary, prompt_selection.scope) == ("filings", "broad")
             and (payload := select_filing_evidence(user_question, observed or {}))
@@ -1197,16 +1332,20 @@ def build_turn_execution(
 
         brief = ""
         observations = {}
-        commodity = _simple_commodity_request(request.question) if new_canvas else None
-        if commodity and prepared_edit is None:
+        commodity = (
+            _simple_commodity_request(original_question or request.question)
+            if use_shortcuts or (prepared_edit == "create" and new_canvas)
+            else None
+        )
+        if commodity:
             for children, lines in commodity_prices(*commodity):
                 emit_patch(await stage(current, children, lines))
             return complete(commodity_completion(*commodity))
 
         market_plan = (
-            _market_chart_plan(request.question, request.ticker) if new_canvas else None
+            _market_chart_plan(request.question, request.ticker) if use_shortcuts else None
         )
-        company_ticker = _company_introduction_ticker(request.question) if new_canvas else None
+        company_ticker = _company_introduction_ticker(request.question) if use_shortcuts else None
         if prepared_edit == "update":
             plan = Plan(edit_selected=True, edit_ids=edit_target_ids or [])
         elif prepared_edit:
@@ -1218,6 +1357,7 @@ def build_turn_execution(
                 }
             plan = await _plan_turn(
                 active_model, normalized, observations, panel_destination="inline" if prepared_edit == "inline" else "canvas",
+                selection=prompt_selection if has_sec_graph_observations else None,
             )
             if prepared_edit == "create" and len(plan.panels) == 1:
                 panel = plan.panels[0]
@@ -1260,8 +1400,8 @@ def build_turn_execution(
         else:
             status("질문을 해석하고 리서치 범위를 정하고 있습니다.")
             if new_canvas:
-                investigation = await (researcher or research_brief)(
-                    active_model, request.question, request.ticker, read, status
+                investigation = await active_researcher(
+                    active_model, request.question, request.ticker, read, status, **research_options
                 )
                 brief = investigation.brief
                 observations = investigation.observations
@@ -1283,8 +1423,8 @@ def build_turn_execution(
                     "retrievalDateUTC": datetime.now(UTC).date().isoformat(),
                     "previousTurns": normalized.get("history", [])[-4:],
                 })
-                investigation = await (researcher or research_brief)(
-                    active_model, context_prompt, request.ticker, read, status
+                investigation = await active_researcher(
+                    active_model, context_prompt, request.ticker, read, status, **research_options
                 )
                 followup_brief = brief = investigation.brief
                 observations = investigation.observations
@@ -1337,6 +1477,9 @@ def build_turn_execution(
         )
 
         panel_notes: list[str] = []
+        graph_context = _sec_graph_render_context(observations)
+        overview_ticker = _company_introduction_ticker(original_question or "") if prepared_edit == "create" else None
+        verified_ttm_symbols = _verified_ttm_symbols(observations)
 
         async def prepare_views():
             # Independent editorial panels can be composed concurrently. Apply their
@@ -1357,7 +1500,8 @@ def build_turn_execution(
                         status(f"{panel.title} 구성 중")
                         task = group.create_task(_visual_program(
                             name, panel, request.question, None, "", [],
-                            {"researchBrief": brief, **({"references": reference_context} if reference_context else {})},
+                            {"researchBrief": brief, **graph_context,
+                             **({"references": reference_context} if reference_context else {})},
                             model=active_model, check=check,
                         ))
                         pending.append((name, panel, task))
@@ -1374,6 +1518,13 @@ def build_turn_execution(
                 live_ticker if isinstance(live_ticker, str) else None
             )
             async for name, panel, visual_lines in prepare_views():
+                if panel.type == "valuation" and panel.valuation_basis == "trailing":
+                    symbol = panel.ticker or default_ticker
+                    if (symbol and symbol.upper() in verified_ttm_symbols) or (
+                        not symbol and len(verified_ttm_symbols) == 1
+                    ):
+                        # Use the point-in-time observations already selected for this edit.
+                        panel = panel.model_copy(update={"type": "prose"})
                 panel_title = scenario_title(panel) if panel.type == "earnings_scenario" else panel.title
                 status(f"{panel_title} 준비 중")
                 reused = panel.query_ref
@@ -1517,8 +1668,18 @@ def build_turn_execution(
                             "title": panel.title,
                             "observationSample": _synthesis_observation(observed, panel.dataset),
                         })
+                    selected_graph_rows = _sec_graph_render_context({
+                        key: observations[key] for key in (panel.observation_ids or [panel.observation_id])
+                        if key in observations
+                    }) if panel.plot == "table" and graph_context else {}
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
+                    if selected_graph_rows:
+                        lines.extend(await _visual_program(
+                            name, panel, request.question, None, "", [], selected_graph_rows,
+                            model=active_model, check=check,
+                        ))
+                        content = f"{name}_content"
+                    elif observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
                         lines.extend(index_change_panel(name, payload, panel.dataset))
                         content = f"{name}_index_changes"
                     elif observed.get("tool") == "compare_monthly_series" and payload.get(panel.dataset):
@@ -1584,15 +1745,31 @@ def build_turn_execution(
                     metadata["title"] = fiscal_title
                     content = f"Col([{','.join(items)}])"
                 elif panel.type == "prose":
+                    instruction, section_brief = request.question, panel.visualization
+                    if overview_ticker:
+                        instruction = (
+                            f"Introduce {overview_ticker}'s main businesses, products and relevant changes in prose. "
+                            "Use the supplied SEC filing excerpts and cite their original links. "
+                            "This block is the business introduction; its companion financial table and chart are rendered separately."
+                        )
+                        section_brief = ""
                     response = await active_model.ainvoke([
                         SystemMessage(content=NARRATIVE_PROMPT),
                         HumanMessage(content=_literal({
                             "question": original_question or request.question,
-                            "instruction": request.question,
+                            "instruction": instruction,
                             "section": panel.title,
-                            "brief": panel.visualization,
+                            "brief": section_brief,
                             "research": brief,
                             "references": reference_context,
+                            "observations": {
+                                key: {
+                                    **_synthesis_observation(observation, "rows"),
+                                    "arguments": observation["args"],
+                                }
+                                for key, observation in list(observations.items())[:6]
+                            },
+                            **graph_context,
                         })),
                     ])
                     prose = response.text.strip()[:2400]
@@ -1624,7 +1801,7 @@ def build_turn_execution(
                                 list(reachable_statements(parts, reused).values()) if reused
                                 else lines or ([parts[data_name]] if data_name in parts else []),
                                 (_bounded_evidence(snapshot) if "error" not in snapshot else snapshot)
-                                if query or not brief else {"researchBrief": brief},
+                                if query else {"researchBrief": brief, **graph_context},
                                 model=active_model,
                                 check=check,
                             )
@@ -1827,7 +2004,7 @@ def build_turn_execution(
                     + _literal(answer)
                     + ")])"
                 )
-                await validate(statements(inline_chat_program))
+                await validate(statements(inline_chat_program), new_program=True)
         elif can_edit:
             await edit_blocks(edit_ids)
             titles = ", ".join(f"‘{canvas[block_id].title}’" for block_id in edit_ids)
@@ -1905,7 +2082,10 @@ def build_turn_execution(
                 answer = verified_dates
         return complete(answer, inline_chat_program)
 
-    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer):
+    async def run_connected_canvas(
+        state: ResearchCanvasState, request: Request, document: dict, writer, *,
+        skill_messages=(), defer=False, sec_pilot=False,
+    ):
         active_model = model or ModelSettings.from_env().build()
         staged = document
         inline_program = None
@@ -1913,18 +2093,29 @@ def build_turn_execution(
         preview: list[dict] = []
         last_rejection = None
         staged_operations = None
+        staged_template = None
         preserved_rejection = False
         reference_ids = request.reference_ids
         lock = asyncio.Lock()
-        responses = {}
+        responses: dict[tuple[type, str], dict] = {}
+        sec_response_keys: dict[str, set[tuple[type, str]]] = {}
+
+        def invalidate_sec(ticker: str) -> None:
+            for key in sec_response_keys.pop(ticker, set()):
+                responses.pop(key, None)
 
         async def lookup(query: ResearchCanvasQuery) -> dict:
-            key = query.model_dump_json()
+            key = (type(query), query.model_dump_json())
+            if isinstance(query, SecQuery):
+                ticker = sec_collection_ticker(query.ticker)
+                sec_response_keys.setdefault(ticker, set()).add(key)
             if key not in responses:
                 try:
                     responses[key] = await reader(query)
                 except (ResearchCanvasDataError, PriceProviderError) as error:
                     responses[key] = {"error": str(error)}
+                    if isinstance(error, SecLocalDataMissing):
+                        responses[key]["localMissing"] = True
             return responses[key]
 
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
@@ -1974,7 +2165,7 @@ def build_turn_execution(
                                 generated, lambda event: writer(event) if event["type"] == "status" else None,
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup, original_question=request.question,
-                                edit_target_ids=sources, reference_context=references,
+                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:
@@ -2029,6 +2220,48 @@ def build_turn_execution(
                             "code": "block_limit" if isinstance(error, CanvasBlockLimitError) else "edit_rejected",
                             "retryable": False}
 
+        async def stage_canvas_template(template_id: CanvasTemplateId) -> dict:
+            nonlocal staged, inline_program, applied, preview, last_rejection, staged_template, preserved_rejection
+            async with lock:
+                if staged_template == template_id:
+                    return {"status": "staged", "templateId": template_id, "alreadyStaged": True}
+                if applied or inline_program:
+                    preserved_rejection = True
+                    return {"status": "rejected", "code": "edit_already_staged", "retryable": False,
+                            "message": "먼저 검증한 편집을 유지했습니다."}
+                if document["blocks"]:
+                    return {"status": "rejected", "code": "template_requires_empty_canvas", "retryable": False,
+                            "message": "빈 캔버스에서 예제를 시작해 주세요."}
+                try:
+                    ensure_edit_budget()
+                    panels, summary, inline = _template_panels(template_id)
+                    if inline and (errors := new_canvas_item_errors(inline) or await check(inline)):
+                        raise validation_failure(inline, errors)
+                    current = {}
+                    patches = []
+                    for children, lines, blocks in panels:
+                        new_content = "\n".join(lines)
+                        if errors := new_canvas_item_errors(new_content):
+                            raise validation_failure(new_content, errors)
+                        delta = append_children(current, children) + "\n" + new_content
+                        current.update(statements(delta))
+                        patch = {"type": "patch", "program": delta}
+                        if blocks:
+                            patch["blocks"] = blocks
+                        patches.append(patch)
+                    candidate = await stage_draft_edits(document, [{"kind": "create", "patches": patches}], [])
+                except ValueError as error:
+                    last_rejection = str(error)
+                    return {"status": "rejected", "code": "template_rejected", "retryable": False,
+                            "message": last_rejection}
+                staged = candidate
+                staged_template = template_id
+                applied = [{"kind": "create", "createdBlockIds": [block["id"] for block in candidate["blocks"]]}]
+                preview = patches
+                inline_program = inline
+                last_rejection = None
+                return {"status": "staged", "templateId": template_id, "summary": summary, "operations": applied}
+
         declarations = statements(request.program) if request.program else {}
         references = []
         evidence_budget = 16_000
@@ -2045,6 +2278,7 @@ def build_turn_execution(
                 "state": related_state(related, request.state or {}),
                 **({"currentRichText": current_text} if current_text is not None else {}),
                 "displayedEvidence": evidence,
+                **({"activeQuery": _context_summary(block)["query"]} if block.query else {}),
             })
         canvas = {
             "newCanvas": not request.program,
@@ -2052,25 +2286,54 @@ def build_turn_execution(
             "blocks": [_context_summary(block) for block in request.canvas or []],
             "references": references,
             "history": [message.model_dump() for message in (request.history or [])[-6:]],
+            **({"quote": request.quote.model_dump()} if request.quote else {}),
         }
-        result = await canvas_agent(
+
+        async def finish_connected_canvas(result):
+            nonlocal staged
+            if not result.completed:
+                raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
+            answer = result.brief or "요청을 완료했습니다."
+            if last_rejection and not applied and not inline_program:
+                answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
+            elif preserved_rejection:
+                answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
+            if (
+                sec_pilot and request.contextMode != "answer"
+                and not re.search(r"채팅(?:에|으로)(?:만)?|\bin chat\b", request.question, re.IGNORECASE)
+            ):
+                try:
+                    pilot_patch = _sec_pilot_table_patch(staged, result.observations)
+                    if pilot_patch:
+                        staged = await stage_draft_edits(staged, [{"kind": "create", "patches": [pilot_patch]}], [])
+                        preview.append(pilot_patch)
+                except ValueError as error:
+                    log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
+                    answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
+            answer = _append_sec_pilot_evidence_links(answer, result.observations)
+            for patch in preview:
+                writer(patch)
+            event = {"type": "answer", "message": answer}
+            if inline_program:
+                event["program"] = inline_program
+            writer(event)
+            return _turn_result(preview, answer, inline_program), staged
+
+        args = (
             active_model, request.question, request.ticker, lookup,
             lambda message: writer({"type": "status", "message": message}),
-            canvas=canvas, stage_canvas_edit=edit_canvas, writer=writer,
         )
-        if not result.completed:
-            raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
-        answer = result.brief or "요청을 완료했습니다."
-        if last_rejection and not applied and not inline_program:
-            answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
-        elif preserved_rejection:
-            answer = "먼저 검증한 편집만 저장했습니다. 이후의 별도 편집은 적용하지 않았습니다. 여러 변경은 한 요청에 묶어 다시 지정해 주세요."
-        for patch in preview:
-            writer(patch)
-        event = {"type": "answer", "message": answer}
-        if inline_program:
-            event["program"] = inline_program
-        writer(event)
-        return _turn_result(preview, answer, inline_program), staged
+        kwargs = {"canvas": canvas, "stage_canvas_edit": edit_canvas, "writer": writer}
+        if canvas_agent is deep_research.research_brief:
+            kwargs.update(
+                invalidate_sec=invalidate_sec, skill_messages=skill_messages, sec_pilot=sec_pilot,
+                stage_canvas_template=stage_canvas_template,
+            )
+        if defer:
+            research = deep_research.prepare_research(*args, **kwargs)
+            return research, finish_connected_canvas
+        result = await canvas_agent(*args, **kwargs)
+        return await finish_connected_canvas(result)
+
 
     return execute, run_connected_canvas

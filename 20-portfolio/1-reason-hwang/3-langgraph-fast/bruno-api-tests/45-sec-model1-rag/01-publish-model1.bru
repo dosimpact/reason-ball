@@ -1,0 +1,88 @@
+meta {
+  name: Publish model 1 Items and search chunks
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-modeling/model-1/runs
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+script:pre-request {
+  const cik = "0000009319";
+  const accessionNo = "0000009319-26-000001";
+  const reportDate = "2025-12-31";
+  const runId = "bruno-model1-rag-" + Date.now();
+  const itemCodes = ["1", "1A", "1B", "1C", "2", "3", "4", "5", "6", "7", "7A", "8", "9", "9A", "9B", "9C", "10", "11", "12", "13", "14", "15", "16"];
+  const quote = "Our optical interconnects depend on a single supplier for high-speed photonic assemblies.";
+  const items = itemCodes.map(code => {
+    const title = code === "1A" ? "Risk Factors" : "Disclosure";
+    const body = code === "1A" ? quote : "Ordinary business disclosures for section " + code + ".";
+    return "<div>Item " + code + ". " + title + "</div><p>" + body + "</p>";
+  }).join("");
+  const sourceHtml = "<html><body><ix:header><ix:hidden>"
+    + '<ix:nonNumeric name="dei:EntityCentralIndexKey">' + cik + "</ix:nonNumeric>"
+    + '<ix:nonNumeric name="dei:DocumentType">10-K</ix:nonNumeric>'
+    + '<ix:nonNumeric name="dei:DocumentPeriodEndDate">' + reportDate + "</ix:nonNumeric>"
+    + "</ix:hidden></ix:header>" + items + "</body></html>";
+  const payload = {
+    runId,
+    executionToken: runId + "-token",
+    cik,
+    accessionNo,
+    sourceHtml,
+    metadata: {
+      name: "Boreal Switch Systems",
+      ticker: "BOREAL",
+      filingDate: "2026-02-15",
+      reportDate,
+      formType: "10-K",
+      sourceUrl: "https://www.sec.gov/Archives/edgar/data/9319/model1-fixture.htm"
+    }
+  };
+  bru.setVar("model1Payload", payload);
+  bru.setVar("model1FilingId", "filing:" + cik + ":" + accessionNo);
+  bru.setVar("model1Quote", quote);
+  req.setBody(payload);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const events = String(res.getBody()).split("\n").filter(Boolean).map(line => JSON.parse(line));
+  const completed = events.find(event => event.type === "completed");
+  test("The modeling 1 run publishes documents and chunks together", () => {
+    expect(events.filter(event => event.type === "error")).to.deep.equal([]);
+    expect(completed).to.be.an("object");
+    expect(completed.counts.items).to.equal(23);
+    expect(completed.counts.chunks).to.be.greaterThan(0);
+  });
+  bru.setVar("model1Generation", completed.generationId);
+  const payload = bru.getVar("model1Payload");
+  const baseUrl = req.getUrl().split("/internal/")[0];
+  const filingUrl = baseUrl + "/internal/sec-modeling/filings/" + payload.cik + "/" + payload.accessionNo;
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const status = await bru.sendRequest({ method: "GET", url: filingUrl + "/status", headers });
+  const results = await bru.sendRequest({ method: "GET", url: filingUrl + "/results/1", headers });
+  test("The published filing has model 1 only, with Item-shaped preview results", () => {
+    expect(status.status).to.equal(200);
+    expect(Object.keys(status.data.stages)).to.deep.equal(["1"]);
+    expect(status.data.stages["1"].id).to.equal(completed.generationId);
+    expect(status.data.stages["1"].searchableChunks).to.equal(completed.counts.chunks);
+    expect(results.status).to.equal(200);
+    expect(results.data.total).to.equal(23);
+    expect(results.data.items.every(item => item.type === "Item")).to.equal(true);
+  });
+}
+
+docs {
+  SEC-MODELING-101: Publish a fixture through the normal modeling 1 execution route.
+}

@@ -298,3 +298,95 @@ test("keeps chart editing controls on hover and updates RSI without rerunning th
   await expect(region.getByText("NVDA RSI (15봉)", { exact: true })).toBeVisible();
   expect(requests).toHaveLength(1);
 });
+
+test("keeps sibling Disclosure and editor undo across Escape and the next drop", async ({ page }) => {
+  const program = [
+    "root = Col([first, second, third, disclosure, memo])",
+    'first = Card([Title("첫 근거"), Text("첫 값")])',
+    'second = Card([Title("둘째 근거"), Text("둘째 값")])',
+    'third = Card([Title("셋째 근거"), Text("셋째 값")])',
+    'disclosure = Disclosure("펼침 상태", [Text("펼친 내용")])',
+    'memo = RichTextEditor($memo, "편집기 기록")',
+    '$memo = {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"초기 메모"}]}]}',
+  ].join("\n");
+  const { region, actions, fixture } = await openGrid(page, program);
+  const article = (name: string) => region.getByRole("article", { name, exact: true });
+  const handle = article("첫 근거").getByRole("button", { name: "첫 근거 이동", exact: true });
+  const editor = region.getByRole("textbox", { name: "편집기 기록", exact: true });
+  const body = region.getByText("펼친 내용", { exact: true });
+  await article("펼침 상태").locator("summary").click();
+  await expect(body).toBeVisible();
+  await editor.fill("수정된 메모");
+  await expect.poll(() => fixture.writes.length).toBeGreaterThan(0);
+  await expect(actions).toBeEnabled();
+  const before = fixture.writes.length;
+
+  await drag(page, handle, article("셋째 근거"), "after", { cancel: true, inspect: async () => {
+    await expect(region.getByRole("status", { name: "드롭 위치", exact: true })).toHaveText("셋째 근거 뒤로 이동");
+  } });
+  await expect(region.getByRole("status", { name: "드롭 위치", exact: true })).toHaveCount(0);
+  await expect(body).toBeVisible();
+  await expect(editor).toHaveText("수정된 메모");
+  expect(fixture.writes).toHaveLength(before);
+  expect((await bounds(article("첫 근거"))).y).toBeLessThan((await bounds(article("셋째 근거"))).y);
+
+  await drag(page, handle, article("셋째 근거"), "after");
+  await expect.poll(() => fixture.writes.length).toBe(before + 1);
+  await expect(actions).toBeEnabled();
+  await expect(body).toBeVisible();
+  await expect(editor).toHaveText("수정된 메모");
+  await expect.poll(async () => (await bounds(article("첫 근거"))).y > (await bounds(article("셋째 근거"))).y).toBe(true);
+
+  await editor.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  await expect(editor).toHaveText("초기 메모");
+});
+
+test("uses visible order for Alt and preserves a pinned slot on a root-bottom drop", async ({ page }) => {
+  const program = [
+    "root = Col([first, second, third])",
+    'first = Card([Title("첫 근거"), Text("첫 값")])',
+    'second = Card([Title("둘째 근거"), Text("둘째 값")])',
+    'third = Card([Title("셋째 근거"), Text("셋째 값")])',
+  ].join("\n");
+  const { region, actions, fixture, stored } = await openGrid(page, program);
+  const article = (name: string) => region.getByRole("article", { name, exact: true });
+  const first = article("첫 근거");
+  const handle = first.getByRole("button", { name: "첫 근거 이동", exact: true });
+  const second = article("둘째 근거");
+  const third = article("셋째 근거");
+  await expect.poll(async () => gapError(await bounds(second), await bounds(third))).toBeLessThanOrEqual(1);
+  await drag(page, handle, third, "after", { inspect: async () => {
+    await expect(third).toHaveAttribute("data-drop-position", "after");
+  } });
+  await expect.poll(() => [stored("second")?.layout.y, stored("third")?.layout.y, stored("first")?.layout.y]).toEqual([0, 4, 8]);
+  await expect(actions).toBeEnabled();
+
+  await handle.press("Alt+ArrowUp");
+  await expect.poll(() => [stored("second")?.layout.y, stored("first")?.layout.y, stored("third")?.layout.y]).toEqual([0, 4, 8]);
+  await expect(actions).toBeEnabled();
+  await expect(handle).toBeFocused();
+  expect(fixture.writes).toHaveLength(2);
+
+  await third.hover();
+  await third.getByRole("button", { name: "고정", exact: true }).click();
+  await expect.poll(() => stored("third")?.pinned).toBe(true);
+  await expect(actions).toBeEnabled();
+  const secondHandle = second.getByRole("button", { name: "둘째 근거 이동", exact: true });
+  const from = await bounds(secondHandle);
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(x + 12, y + 5);
+    const rootDrop = region.locator("[data-canvas-root-drop]");
+    const bottom = await bounds(rootDrop);
+    await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height / 2, { steps: 8 });
+    await expect(rootDrop).toHaveAttribute("data-drop-position", "after");
+  } finally {
+    await page.mouse.up();
+  }
+  await expect.poll(() => [stored("first")?.layout.y, stored("second")?.layout.y, stored("third")?.layout.y]).toEqual([0, 4, 8]);
+  expect(stored("third")?.pinned).toBe(true);
+  expect(fixture.writes).toHaveLength(4);
+});

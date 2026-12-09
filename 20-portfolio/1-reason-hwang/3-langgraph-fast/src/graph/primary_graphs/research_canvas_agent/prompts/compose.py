@@ -18,14 +18,16 @@ _GUIDES = {
     for profile in ("filings", "macro", "valuation")
 }
 _FILING_TERMS = re.compile(
-    r"(?<![A-Za-z0-9])(?:sec|edgar|dart|10-[kq]|20-f|6-k|8-k|13f)"
+    r"(?<![A-Za-z0-9])(?:sec|edgar|dart|10-[kq]|20-f|6-k|8-k|13f|i?xbrl)"
     r"(?![A-Za-z0-9])|\b(?:filings?|fiscal|"
     r"(?:annual|quarterly|earnings|business)\s+reports?|"
     r"earnings (?:release|results|call)|financial statements?|"
     r"(?:annual|quarterly)\s+(?:revenue|earnings|results|net income)|"
     r"operating margin|company (?:profile|overview|introduction)|"
+    r"suppliers?|supply[- ]chain|customer concentration|major customers?|key customers?|"
     r"introduce\s+[\w.-]+)\b|"
-    r"공시|(?:사업|반기|분기)\s*보고서|재무\s*제표|회계\s*(?:분기|연도)|"
+    r"공시|공급업체|공급사|고객사|거래\s*관계|공급망.{0,14}(?:의존|위험)|"
+    r"(?:사업|반기|분기)\s*보고서|재무\s*제표|회계\s*(?:분기|연도)|"
     r"실적|분기.{0,10}(?:매출|이익|eps)|영업\s*이익률|기업\s*(?:개요|소개|분석)|"
     r"회사\s*(?:개요|소개|분석)|주요\s*사업|비즈니스\s*모델|에\s*(?:대해|대한).{0,20}소개",
     re.IGNORECASE,
@@ -82,6 +84,23 @@ class PromptSelection:
     primary: Profile
     scope: Scope
     supporting: tuple[Profile, ...] = ()
+
+
+_GRAPH_SOURCE = re.compile(
+    r"(?<![A-Za-z0-9])i?xbrl(?![A-Za-z0-9])|knowledge graph|graph\s*(?:db|database)|"
+    r"(?:sec|10-[kq]|공시|모델링)\s*(?:공시\s*)?(?:지식\s*)?그래프(?:에서|로|를?\s*(?:검색|조회|기반))|"
+    r"(?:from|in|using|search|query)\s+(?:the\s+)?(?:sec|10-[kq]|filing)\s+graph",
+    re.IGNORECASE,
+)
+
+
+def focused_sec_graph(question: str, selection: PromptSelection) -> bool:
+    return (
+        selection.primary == "filings" and selection.scope == "focused" and not selection.supporting
+        and bool(_GRAPH_SOURCE.search(question))
+        and not re.search(r"원문\s*보고서.{0,12}요약|보고서.{0,8}(?:요약|개요)|"
+                          r"(?:filing|annual report)\s+(?:summary|overview)|fundsmith|13f", question, re.I)
+    )
 
 
 def select_prompt_profiles(question: str) -> PromptSelection:

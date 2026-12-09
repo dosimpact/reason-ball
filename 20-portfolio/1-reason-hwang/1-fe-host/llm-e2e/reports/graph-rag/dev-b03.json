@@ -1,0 +1,4 @@
+{
+  "runId":"graph-dev-b03","mode":"B","generation":"sec-industry-v1",
+  "cases":[{"id":"pilot-starter","outcome":"BLOCKED","finding":"링크 수정 후 실제 시작 질문을 클릭했다. 검색 5회와 편집 1회 중 연구 에이전트 시간 한도 90초에 걸려 서버 실행이 종료됐다. 화면에 최종 답이 없어 인용 링크를 판정할 수 없었다.","criteria":{"검색 호출":"5회","작업 완료":"시간 초과","답변 및 인용":"미판정"}}]
+}

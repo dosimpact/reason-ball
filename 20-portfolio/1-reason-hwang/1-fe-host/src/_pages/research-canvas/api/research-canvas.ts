@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
 import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
+import { canonicalCanvasSnapshot } from "../model/canvas-program";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
 import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
 
@@ -16,6 +17,21 @@ const supportsExtendedCharts = ["lineSeries", "focusAxis"].every(key =>
 const shares = "/api/research-canvas/shares";
 export const researchCanvasChartEndpoint = `${runtime}/technical-analysis/chart`;
 export const researchCanvasCatalogEndpoint = `${runtime}/technical-analysis/catalog`;
+const researchCanvasSkill = z.object({ id: z.string(), label: z.string(), description: z.string() });
+export type ResearchCanvasSkill = z.infer<typeof researchCanvasSkill>;
+
+export async function readResearchCanvasSkills(signal: AbortSignal): Promise<ResearchCanvasSkill[]> {
+  const response = await fetch(withBase(`${runtime}/research-canvas/data/skills`), { signal });
+  if (!response.ok) throw new Error("리서치 스킬 목록을 불러오지 못했습니다.");
+  return z.array(researchCanvasSkill).parse(await response.json());
+}
+
+export async function readSecPilotAvailability(signal: AbortSignal) {
+  const response = await fetch(withBase(`${runtime}/research-canvas/data/sec-pilot-availability`), { signal });
+  if (!response.ok) return false;
+  const result = z.object({ available: z.boolean() }).safeParse(await response.json());
+  return result.success && result.data.available;
+}
 export function researchCanvasClient() {
   return new Client({ apiUrl: new URL(withBase(runtime), window.location.origin).href });
 }
@@ -38,10 +54,10 @@ const researchCanvasEvent = z.discriminatedUnion("type", [
 type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
 
 export async function runResearchCanvas({
-  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, signal, onActivity, onRun, onPatch,
+  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds, signal, onActivity, onRun, onPatch,
 }: {
   client: Client; threadId: string; question: string; expectedRevision: number; turnId: string;
-  canvas?: CanvasContext[]; selectedIds?: string[];
+  canvas?: CanvasContext[]; selectedIds?: string[]; skillIds?: string[];
   quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
   onPatch: (patch: CanvasPatch) => void;
 }) {
@@ -51,7 +67,7 @@ export async function runResearchCanvas({
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
       supportsExtendedCharts,
-      question, expectedRevision, turnId, quote, canvas, selectedIds, contextMode: "auto",
+      question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds, contextMode: "auto",
     },
     streamMode: ["custom"], signal, onDisconnect: "continue",
   })) {
@@ -82,9 +98,9 @@ export class CanvasRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-const serverDraft = z.object({ document: researchCanvasDocument, revision: z.number().int().positive() });
+const serverDraft = z.object({ document: researchCanvasDocument.transform(canonicalCanvasSnapshot), revision: z.number().int().positive() });
 export type ServerDraft = z.infer<typeof serverDraft>;
-type DraftChanges = Partial<Omit<ResearchCanvas, "program" | "state" | "queryData">> & { program?: string | null; state?: Snapshot["state"] | null; queryData?: Snapshot["queryData"] | null };
+type DraftChanges = Partial<Omit<ResearchCanvas, "ticker" | "program" | "state" | "queryData">> & { program?: string | null; state?: Snapshot["state"] | null; queryData?: Snapshot["queryData"] | null };
 
 function draftPath(threadId: string) {
   return `${runtime}/research-canvas/drafts/${encodeURIComponent(threadId)}`;
@@ -189,7 +205,7 @@ export async function importShare(id: string) {
 }
 export async function publishShare(title: string, topic: string, listed: boolean, snapshot: Snapshot) {
   return listing.partial().extend({ id: z.string(), ownerToken: z.string() })
-    .parse(await request(shares, json("POST", { title, topic, listed, snapshot })));
+    .parse(await request(shares, json("POST", { title, topic, listed, snapshot: canonicalCanvasSnapshot(snapshot) })));
 }
 export async function updateShare(owner: Owned, patch: Pick<Owned, "title" | "topic" | "listed">) {
   await request(`${shares}/${encodeURIComponent(owner.id)}`, json("PATCH", patch, owner.ownerToken));

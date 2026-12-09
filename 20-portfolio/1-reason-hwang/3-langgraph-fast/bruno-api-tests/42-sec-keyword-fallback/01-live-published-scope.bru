@@ -1,0 +1,67 @@
+meta {
+  name: SEC keyword fallback searches only active filings
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/sec-analysis/search
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{secModelingKey}}
+}
+
+body:json {
+  {
+    "query": "revenue",
+    "filingIds": ["filing:0000320193:0000320193-26-000026"],
+    "topK": 5
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.retrievalMode: eq keyword
+}
+
+tests {
+  const url = req.getUrl();
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const aapl = "filing:0000320193:0000320193-26-000026";
+  const nvda = "filing:0001045810:0001045810-26-000021";
+  const unpublished = "filing:0000320193:0000320193-25-000079";
+
+  async function lookup(query, filingIds) {
+    return (await bru.sendRequest({
+      method: "POST", url, headers, data: { query, filingIds, topK: 5 },
+    })).data;
+  }
+
+  const nvidia = await lookup("revenue", [nvda, unpublished]);
+  const missing = await lookup("revenue", [unpublished]);
+  const irrelevant = await lookup("zzzxqvnoedgarfixture", [aapl, nvda]);
+
+  test("returns matching keyword passages for each published issuer with filing and generation provenance", function () {
+    for (const [result, id] of [[res.getBody(), aapl], [nvidia, nvda]]) {
+      expect(result.retrievalMode).to.equal("keyword");
+      expect(result.items).to.have.length.greaterThan(0);
+      for (const hit of result.items) {
+        expect(hit.filingId).to.equal(id);
+        expect(hit.generationId).to.be.a("string").and.not.empty;
+        expect(hit.evidenceId).to.equal(hit.id);
+        expect(hit.text.toLowerCase()).to.include("revenue");
+      }
+    }
+  });
+
+  test("returns no evidence for a filing without an active publication or an irrelevant query", function () {
+    expect(missing.items).to.deep.equal([]);
+    expect(missing.total).to.equal(0);
+    expect(irrelevant.retrievalMode).to.equal("keyword");
+    expect(irrelevant.items).to.deep.equal([]);
+    expect(irrelevant.total).to.equal(0);
+  });
+}

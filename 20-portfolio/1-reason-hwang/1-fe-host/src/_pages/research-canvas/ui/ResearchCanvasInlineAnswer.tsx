@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import { ConversationText } from "@/shared/ui/agent-conversation";
 import { Button } from "@/shared/ui/button";
-import { CanvasBoundaryContext, OutputView } from "@/shared/ui/intelligent-ui";
+import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView } from "@/shared/ui/intelligent-ui";
 import { createCanvasTools } from "../model/canvas-tools";
 import { renderCanvasProgram } from "../model/canvas-program";
 import { indexInlineProgram, inlineProgramIncludesAnswer } from "../model/incremental-editing";
@@ -25,7 +26,7 @@ export function ResearchCanvasInlineAnswer({ program, answer, state, busy, desti
   const source = useMemo(() => inline ? renderCanvasProgram(inline) : "", [inline]);
   const tools = useMemo(() => inline ? createCanvasTools(() => inline) : undefined, [inline]);
   const needsText = useMemo(() => answer && (!inline || !inlineProgramIncludesAnswer(program, answer)), [answer, inline, program]);
-  const prose = needsText && <p className="research-canvas-chat-answer"><span className="sr-only">답변 </span>{answer}</p>;
+  const prose = answer && needsText && <div className="research-canvas-chat-answer"><span className="sr-only">답변 </span><ConversationText text={answer} /></div>;
   const currentState = useRef(state);
   currentState.current = state;
 
@@ -33,13 +34,19 @@ export function ResearchCanvasInlineAnswer({ program, answer, state, busy, desti
   return <div className="research-canvas-inline-answer">
     {prose}
     {inline.blocks.length > 0 && <p className="research-canvas-source">추가 위치 · {destination ?? "캔버스 최상위"}</p>}
-    <CanvasBoundaryContext.Provider value={(id, title, children) => <section className="iui-canvas-item" aria-label={title}>
-      <Button className="mb-2" type="button" variant="outline" size="xs" disabled={busy}
-        onClick={() => onPin(inline, id, currentState.current)}>캔버스에 추가</Button>
-      {children}
-    </section>}>
-      <OutputView program={source} tools={tools} initialState={state} busy={busy} onMessage={onMessage}
-        onStateUpdate={value => { currentState.current = value; onState(value); }} />
-    </CanvasBoundaryContext.Provider>
+    <CanvasGridContext.Provider value={(ids, children) => ids.map((id, index) =>
+      <CanvasBlockBoundary key={id} id={id} title={inline.blocks.find(block => block.id === id)?.title ?? ""}>
+        {children[index]}
+      </CanvasBlockBoundary>
+    )}>
+      <CanvasBoundaryContext.Provider value={(id, title, children) => <section className="iui-canvas-item" aria-label={title}>
+        <Button className="mb-2" type="button" variant="outline" size="xs" disabled={busy}
+          onClick={() => onPin(inline, id, currentState.current)}>캔버스에 추가</Button>
+        {children}
+      </section>}>
+        <OutputView program={source} tools={tools} initialState={state} busy={busy} onMessage={onMessage}
+          onStateUpdate={value => { currentState.current = value; onState(value); }} />
+      </CanvasBoundaryContext.Provider>
+    </CanvasGridContext.Provider>
   </div>;
 }

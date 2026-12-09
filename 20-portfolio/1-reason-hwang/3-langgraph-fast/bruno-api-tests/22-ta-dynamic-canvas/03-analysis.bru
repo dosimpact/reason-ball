@@ -31,9 +31,11 @@ tests {
     expect(report.analysis.dates).to.have.lengthOf(60);
     expect(report.program).to.equal(state.presentation.program);
     expect(report.program).to.include('Query("technical_analysis_chart"');
-    expect(report.program).to.include("CanvasItem(");
+    expect(report.program).not.to.include("CanvasItem(");
     expect(Object.keys(report.elements)).to.have.lengthOf(4);
-    expect(report.program.match(/CanvasItem\(/g)).to.have.lengthOf(4);
+    expect(state.presentation.canvasItems).to.have.lengthOf(4);
+    expect(state.presentation.canvasItems.map(item=>item.id)).to.have.members(Object.keys(report.elements));
+    expect(state.presentation.canvasItems).to.deep.equal(report.canvasItems);
     const answer=state.messages.filter(message=>message.type==="ai" && message.content).at(-1)?.content;
     expect(answer).to.include("AAPL");
     if ((bru.getVar("canvasFailedReport") ?? bru.getEnvVar("canvasFailedReport"))) expect(state.canvas_reports[(bru.getVar("canvasFailedReport") ?? bru.getEnvVar("canvasFailedReport"))].status).to.equal("error");

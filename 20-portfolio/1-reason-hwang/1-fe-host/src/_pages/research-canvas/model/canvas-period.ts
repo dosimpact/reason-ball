@@ -1,7 +1,7 @@
 import { parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
 import type { FinancialSnapshot } from "@/shared/ui/intelligent-ui";
 import { bindingValue } from "./canvas-query-context";
-import { canvasStatements, declarationReferences, splitSource } from "./canvas-program";
+import { canvasStatements, reachableCanvasReferences, splitSource } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
 
 export const canvasPeriods = {
@@ -70,14 +70,7 @@ function windowQuery(query: NonNullable<ReturnType<typeof sharedPriceQuery>>, pe
 export function projectCanvasPeriod(snapshot: Snapshot) {
   const settings = canvasPeriodSettings(snapshot.state);
   const statements = canvasStatements(snapshot.program ?? "");
-  const reachable = new Set<string>();
-  function visit(name: string) {
-    const source = statements.get(name);
-    if (!source || reachable.has(name)) return;
-    reachable.add(name);
-    for (const reference of declarationReferences(source)) visit(reference);
-  }
-  visit("root");
+  const reachable = reachableCanvasReferences(statements);
 
   const queries = [...statements].flatMap(([id, source]) => {
     const query = reachable.has(id) ? sharedPriceQuery(source) : undefined;

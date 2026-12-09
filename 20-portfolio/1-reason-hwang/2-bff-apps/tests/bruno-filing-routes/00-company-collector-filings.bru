@@ -1,0 +1,30 @@
+meta {
+  name: company-collector-filings
+  type: http
+  seq: 0
+}
+
+get {
+  url: {{baseUrl}}/companies?q=Group&page=1&pageSize=3
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Company collector counts use the supported forms and stored document presence", function() {
+    const body = res.getBody();
+    const companies = Object.fromEntries(body.items.map(item => [item.ticker, item]));
+    expect(body.pagination).to.deep.equal({page: 1, pageSize: 3, totalItems: 3, totalPages: 1, hasNextPage: false});
+    expect(companies.AAA.collectorFilings).to.deep.equal({total: 0, content: 0});
+    expect(companies.BBB.collectorFilings).to.deep.equal({total: 2, content: 1});
+    expect(companies.CCC.collectorFilings).to.deep.equal({total: 1, content: 0});
+    expect(companies.CCC.filingCounts).to.deep.equal({
+      total: 2,
+      byFormType: [{formType: "20-F", count: 1}, {formType: "8-K/A", count: 1}]
+    });
+  });
+}

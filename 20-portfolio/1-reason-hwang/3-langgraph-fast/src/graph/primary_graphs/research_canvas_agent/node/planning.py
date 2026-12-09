@@ -158,6 +158,14 @@ def _view_errors(plan, observations):
             if panel.plot not in ("line", "bar", "table") or not comparison_available(observations, panel):
                 issues.append(f"{panel.title}: comparison needs two compatible observations and exact field names.")
         elif panel.type in ("observation", "volume_profile"):
+            if panel.type == "observation" and panel.plot == "table" and panel.observation_ids:
+                selected = [observations.get(key, {}).get("payload", {}) for key in panel.observation_ids]
+                if any(item.get("evidenceKind") == "sec_filing_graph" for item in selected):
+                    if panel.dataset != "rows" or any(
+                        item.get("evidenceKind") != "sec_filing_graph" or not item.get("rows") for item in selected
+                    ):
+                        issues.append(f"{panel.title}: choose SEC graph observations with verified rows.")
+                    continue
             item = observations.get(panel.observation_id)
             if not item and panel.type == "volume_profile" and panel.ticker:
                 continue
@@ -199,11 +207,42 @@ async def _plan_turn(
             "Do not plan other operations from the request, update existing panels, or return a chat-only answer."
         )
 
+    overview_ticker = _company_introduction_ticker(normalized.get("turnContext") or "")
+    annual_evidence = {
+        key for key, item in (observations or {}).items()
+        if item["payload"].get("evidenceKind") == "annual_company_financials"
+        and item["payload"].get("ticker") == overview_ticker.upper()
+        and item["payload"].get("rows")
+    } if panel_destination == "canvas" and overview_ticker else set()
+
     def issues_for(plan: Plan) -> list[str]:
         issues = _view_errors(plan, observations or {})
+        if annual_evidence:
+            if not any(panel.type == "prose" for panel in plan.panels):
+                issues.append("Add an editable business introduction with its SEC source.")
+            annual_panels = [
+                panel for panel in plan.panels
+                if panel.type == "observation" and panel.observation_id in annual_evidence
+                and panel.dataset == "rows" and panel.category == "periodEnd"
+                and "revenueBillions" in panel.value_fields
+            ]
+            if not any(panel.plot in {"bar", "line"} for panel in annual_panels):
+                issues.append("Add a chart of revenueBillions by periodEnd from the verified annual observation.")
+            if not any(panel.plot == "table" and "filingUrl" in panel.value_fields for panel in annual_panels):
+                issues.append("Add a visible table from the same annual observation with filingUrl.")
         if panel_destination and not plan.panels:
             issues.append("Return at least one new panel for the current creation instruction in question.")
         return issues
+    def prepare_plan(raw: dict) -> Plan:
+        plan = Plan.model_validate(raw)
+        if observations:
+            plan.panels = reconcile_views(normalized["question"], plan.panels, observations)
+            plan = monthly_index_views(plan, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
+        if annual_evidence and any(panel.type == "prose" for panel in plan.panels):
+            # The business introduction already interprets the filing and the annual observations.
+            plan.synthesize_evidence = False
+        return plan
+
     messages = [
         SystemMessage(content=prompt + "\nFRED catalog (ID: description): " + _literal(FRED_CATALOG)),
         HumanMessage(content=_literal(normalized)),
@@ -212,10 +251,7 @@ async def _plan_turn(
         Plan, method="function_calling", strict=False
     )
     try:
-        first = Plan.model_validate(await planner.ainvoke(messages))
-        if observations:
-            first.panels = reconcile_views(normalized["question"], first.panels, observations)
-            first = monthly_index_views(first, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
+        first = prepare_plan(await planner.ainvoke(messages))
         issues = issues_for(first)
         if not issues:
             return first
@@ -230,10 +266,7 @@ async def _plan_turn(
             )
         )
     try:
-        repaired = Plan.model_validate(await planner.ainvoke(messages))
-        if observations:
-            repaired.panels = reconcile_views(normalized["question"], repaired.panels, observations)
-            repaired = monthly_index_views(repaired, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
+        repaired = prepare_plan(await planner.ainvoke(messages))
         if not issues_for(repaired):
             return repaired
     except (OutputParserException, ValidationError):

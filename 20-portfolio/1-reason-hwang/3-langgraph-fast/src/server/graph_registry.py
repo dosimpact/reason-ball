@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import LEGACY_RESEARCH_CANVAS_GRAPH_ID, RESEARCH_CANVAS_GRAPH_ID
+from graph.provider.agy_task import agy_tasks_enabled
 from server.assistants.models import AssistantCreate, GraphSchemaNoId
 
 
@@ -22,6 +23,9 @@ class GraphRegistry:
     })
 
     def __init__(self, checkpointer=None, graphs=None):
+        if agy_tasks_enabled():
+            # A delegated CLI task may already have run when a worker is interrupted.
+            self.read_only_graphs = self.read_only_graphs - {"simple_llm"}
         self.checkpointer = checkpointer or InMemorySaver()
         self.graphs = {}
         if graphs is not None:
@@ -35,7 +39,7 @@ class GraphRegistry:
             # Recompile the same StateGraph builder, preserving dev's exported graph.
             self.graphs[graph_id] = exported.builder.compile(
                 checkpointer=self.checkpointer, name=exported.name
-            )
+            ).with_config(exported.config)
 
     def get(self, graph_id):
         if graph_id not in self.graphs:

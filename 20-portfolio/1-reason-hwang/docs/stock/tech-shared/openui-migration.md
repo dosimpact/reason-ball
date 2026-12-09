@@ -6,6 +6,8 @@
 
 PoC의 컴포넌트·함수 카탈로그와 Lib Story 탐색·편집 코드를 이관했다. 호스트 FSD 통합, 업무 action, 서버 상태, SSE 프록시, 최종 출력 서브그래프는 이 저장소의 구현이다. 형제 PoC를 실행하거나 런타임 import하지 않는다. SEC 공시 저장·조회 API와 DB 스키마는 유지한다.
 
+공개 OpenUI 프로그램은 콘텐츠와 배치를 표현한다. 캔버스 호스트가 공용 React HOC `withCanvasBoundary`로 선택·고정·드래그 경계를 렌더링한다. 리서치 캔버스는 공용 편집 컴포넌트 목록으로 경계를 찾고, 기술적 분석은 서버가 검증해 반환한 선언명과 패널 ID를 사용한다. 이전 `CanvasItem` 선언은 저장본 호환 경로에서 읽는다. [Host의 캔버스 경계](1-fe-host/open-ui.md#ta-canvas-003-react-캔버스-경계)
+
 ## OPENUI-MIG-002 최종 출력과 상태 계약
 
 ```text

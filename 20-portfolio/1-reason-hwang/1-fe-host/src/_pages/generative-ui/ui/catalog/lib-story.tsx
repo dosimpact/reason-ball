@@ -1,16 +1,19 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
-import { ArrowUpRight, Moon, Search, Sun, X } from "lucide-react";
+import { ArrowUpRight, GripVertical, Moon, PackageOpen, Search, Sun, X } from "lucide-react";
+import { researchCanvasBlockComponents, researchCanvasChildSlots } from "@/shared/lib/research-canvas-components";
 import { useHostTheme } from "@/shared/lib/theme";
 import { Alert } from "@/shared/ui/alert";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { runLibraryAction, webUrl, Col, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
+import { runLibraryAction, webUrl, Col, legacyFinancialLibrary, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
 import { canvasBlockExamples } from "../canvas-block-examples";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import libraryStories from "./stories.json";
+import { canvasComponentStories, legacyCanvasComponentStories } from "./canvas-component-stories";
 import { financialQueryStory } from "../financial-examples";
 import { financialSeriesStory } from "./financial-series-stories";
 import builtinStories from "./builtins.json";
@@ -22,7 +25,7 @@ const researchCanvasStories = canvasBlockExamples.map(example => ({
   description: example.note, note: "화면 확인용 가상 데이터입니다.",
   examples: [{ title: example.title, code: example.code }],
 }));
-const stories = [...libraryStories, ...builtinStories, financialQueryStory, financialSeriesStory, ...researchCanvasStories];
+const stories = [...libraryStories, ...builtinStories, financialQueryStory, financialSeriesStory, ...canvasComponentStories, ...legacyCanvasComponentStories, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
 const categories = ["components", "canvas", "functions", "actions", "builtins"];
@@ -33,7 +36,8 @@ const componentGroupLabels: Record<string, string> = {
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
   canvas: [
-    { label: "Canvas 컴포넌트", names: ["CanvasItem", "FinancialSeriesChart", "QueryPanel", "FinancialChartPlot"] },
+    { label: "Canvas 컴포넌트", names: ["FinancialSeriesChart", "QueryPanel", "FinancialChartPlot", "Disclosure", ...canvasComponentStories.map(story => story.name)] },
+    { label: "기존 저장본 호환", names: legacyCanvasComponentStories.map(story => story.name) },
     { label: "리서치 캔버스 블록", names: researchCanvasStories.map(story => story.name) },
   ],
   functions: [
@@ -52,11 +56,24 @@ const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   ],
 };
 
-function StoryRenderer({ code, isolated, onAction, onError }: {
-  code: string; isolated: boolean; onAction: (event: ActionEvent) => void; onError: (errors: OpenUIError[]) => void;
+function CanvasCapabilityBadges({ name }: { name: string }) {
+  if (!researchCanvasBlockComponents.has(name)) return null;
+  return <>
+    <Badge variant="outline" className="story-drag-badge" title="캔버스에서 독립 블록으로 이동할 수 있습니다.">
+      <GripVertical data-icon="inline-start" aria-hidden="true" />독립 드래그
+    </Badge>
+    {Object.hasOwn(researchCanvasChildSlots, name) && <Badge variant="outline" className="story-container-badge"
+      title="다른 블록을 내부에 놓을 수 있습니다.">
+      <PackageOpen data-icon="inline-start" aria-hidden="true" />드롭 컨테이너
+    </Badge>}
+  </>;
+}
+
+function StoryRenderer({ code, previewLibrary, onAction, onError }: {
+  code: string; previewLibrary: typeof library | typeof colOnlyLibrary; onAction: (event: ActionEvent) => void; onError: (errors: OpenUIError[]) => void;
 }) {
   const [tools] = useState(createBuiltinDemoTools);
-  return <Renderer response={code} library={isolated ? colOnlyLibrary : library} isStreaming={false} onAction={onAction} onError={onError} toolProvider={tools} />;
+  return <Renderer response={code} library={previewLibrary} isStreaming={false} onAction={onAction} onError={onError} toolProvider={tools} />;
 }
 function StoryExample({ example, item, onAction }: {
   example: Story["examples"][number]; item: Story; onAction: (event: ActionEvent) => void;
@@ -68,6 +85,8 @@ function StoryExample({ example, item, onAction }: {
   const [errors, setErrors] = useState<OpenUIError[]>([]);
   const onError = useCallback((next: OpenUIError[]) => setErrors(next), []);
   const widePreview = item.category === "canvas" || item.name === "Chart";
+  const previewLibrary = item.name === "Col" && item.category === "components" ? colOnlyLibrary
+    : "legacyFinancial" in item && item.legacyFinancial ? legacyFinancialLibrary : library;
 
   function apply(next: string) {
     setCode(next);
@@ -84,7 +103,7 @@ function StoryExample({ example, item, onAction }: {
       <div className="story-render">
         <p className="story-pane-label" id={`${id}-preview`}>렌더링 결과</p>
         <div className="story-preview" role="group" aria-labelledby={`${id}-preview`}>
-          <StoryRenderer key={revision} code={code} isolated={item.name === "Col" && item.category === "components"} onAction={onAction} onError={onError} />
+          <StoryRenderer key={revision} code={code} previewLibrary={previewLibrary} onAction={onAction} onError={onError} />
           {errors.length > 0 && <Alert variant="destructive" className="mt-3 wrap-anywhere">
             <ul className="list-disc ps-4">{errors.map((error, index) => <li key={index}>{error.message}</li>)}</ul>
           </Alert>}
@@ -160,13 +179,13 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       </div>
       <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <Button key={id} type="button" size="lg"
         variant={category === id ? "secondary" : "ghost"} aria-pressed={category === id}
-        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-canvasitem"; }}>
+        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-disclosure"; }}>
         {id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{stories.filter(story => story.category === id).length}</small>
       </Button>)}</div>
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label}</h2>
         <ul className="story-nav-items">{group.items.map(story => <li key={story.id}><a href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>
-          <span>{story.name}</span><small>{story.examples.length}</small>
+          <span className="story-nav-label"><span>{story.name}</span><CanvasCapabilityBadges name={story.name} /></span><small>{story.examples.length}</small>
         </a></li>)}</ul>
       </section>)}</nav>
       {filtered.length === 0 && <div className="story-empty">
@@ -175,7 +194,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       </div>}
     </aside><main className="story-main" id={selected.id}>
       <div className="story-heading">
-        <h2>{selected.name}</h2>
+        <div className="story-heading-title"><h2>{selected.name}</h2><CanvasCapabilityBadges name={selected.name} /></div>
         <p>{selected.description || "등록된 UI 컴포넌트의 개별 사용 예시입니다."}</p>
         <code>{selected.signature}</code>
         {selected.note && <p className="story-note">{selected.note}</p>}

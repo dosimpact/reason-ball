@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SecModelingService, modelingFilters, pageLimit } = require('../dist/us-corporate-filings/service/sec-modeling.service');
+const { SecModelingStore } = require('../dist/us-corporate-filings/service/sec-modeling.store');
 
-const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', formType:'10-K', hasSource:true, sourceHash:'current' };
+const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', ticker:'FIXTURE', formType:'10-K', hasSource:true, sourceHash:'current' };
 const B = { ...A, cik:'0000000002', accessionNo:'0000000002-26-000001', formType:'10-Q' };
 function fixture(items, runs, publications) {
   const calls=[];
@@ -23,7 +24,7 @@ test('one page uses one latest-run batch and one publication batch; historical s
   assert.equal(result.total,99);
   assert.equal(result.items[0].stages[1].status,'ready');
   assert.equal(result.items[0].stages[2].status,'stale');
-  assert.equal(result.items[1].stages[1].status,'unsupported');
+  assert.equal(result.items[1].stages[1].status,'unprocessed');
   assert.equal(result.items[1].stages[3].status,'unprocessed');
   assert.equal(calls.filter(c=>c[0]==='latestRuns').length,1);
   assert.equal(calls.filter(c=>c[0]==='published').length,1);
@@ -69,6 +70,27 @@ test('invalid action body never reaches source reads or job creation',async()=>{
   await assert.rejects(service.create(A.cik,A.accessionNo,3,{extractionModel:'gpt-5.6-sol'}),error=>error.status===400);
 });
 
+test('all collected report forms admit each stage while stage 2 still needs a current stage 1', async () => {
+  for (const formType of ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A']) {
+    let publication = {};
+    const queued = [];
+    const store = {
+      filing: async () => ({ ...A, formType }),
+      create: async (filing, stage, config, input) => {
+        queued.push({ stage, input });
+        return { id: String(stage), status: 'QUEUED' };
+      },
+    };
+    const service = new SecModelingService(store, { request: async () => ({ stages: publication }) });
+    await assert.rejects(service.create(A.cik, A.accessionNo, 2), error => error.status === 409);
+    await service.create(A.cik, A.accessionNo, 1);
+    publication = { '1': { generationId: 'g1', sourceHash: A.sourceHash } };
+    await service.create(A.cik, A.accessionNo, 2);
+    await service.create(A.cik, A.accessionNo, 3);
+    assert.deepEqual(queued, [{ stage: 1, input: null }, { stage: 2, input: 'g1' }, { stage: 3, input: null }]);
+  }
+});
+
 test('retry projects existing extraction config without sending historical metadata as public body',async()=>{
   for(const stage of [1,3]){
     const model=stage===3?'gpt-6-luna':'gpt-5.6-luna';
@@ -102,4 +124,33 @@ test('completion filter rejects changed publication instead of returning nonmatc
       :{items:[{...A,stages}]}};
     await assert.rejects(new SecModelingService(store,client).filings(20,0,undefined,{completedStages:[1]}),error=>error.status===503);
   }
+});
+
+test('completion reads disable parallel queries only inside their read-only transaction', async () => {
+  const queries = [];
+  const db = {
+    query: async () => [{ totalFilings: '9', sourceCollected: '6', sourceMissing: '3' }],
+    transaction: async read => read({
+      query: async sql => {
+        queries.push(sql);
+        if (sql.startsWith('SELECT count(*)')) return [{ total: '2' }];
+        if (sql.startsWith('WITH filtered')) return [{ totalFilings: '2', sourceCollected: '2', sourceMissing: '0' }];
+        return [];
+      },
+    }),
+  };
+  const store = new SecModelingStore(db, {});
+  const filters = { completedStages: [1], publications: [] };
+  const settings = ['SET TRANSACTION READ ONLY', 'SET LOCAL max_parallel_workers_per_gather = 0'];
+  assert.deepEqual(await store.filings(20, 100, undefined, filters), { items: [], total: 2, limit: 20, offset: 100 });
+  assert.deepEqual(queries.slice(0, 2), settings);
+  assert.match(queries[2], /^SELECT f\.cik/);
+  assert.match(queries[3], /^SELECT count\(\*\)/);
+  queries.length = 0;
+  assert.equal((await store.overview(filters)).totalFilings, 2);
+  assert.deepEqual(queries.slice(0, 2), settings);
+  assert.match(queries[2], /^WITH filtered/);
+  queries.length = 0;
+  assert.equal((await store.overview({})).totalFilings, 9);
+  assert.deepEqual(queries, []);
 });

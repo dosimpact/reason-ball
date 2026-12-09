@@ -27,14 +27,47 @@ OpenAI 모드는 기존 `OPENAI_BASE_URL`과 `OPENAI_MODEL`을 읽지 않으며 
 
 채팅·도구 호출은 기존 Chat Completions 방식, OAuth OpenUI 출력은 기존 Responses 방식과
 system→developer 호환 변환을 유지한다. provider 통합은 API 전송 형식을 전부 같게 만든다는 뜻이 아니다.
-임베딩 `SEC_EMBEDDING_*`, 추출 `SEC_EXTRACTION_*`, 직접 Decisions API는 별도 설정이다.
+SEC 임베딩은 로컬 Ollama의 `SEC_OLLAMA_BASE_URL`을 사용한다. 추출 `SEC_EXTRACTION_*`과 직접 Decisions API는 별도 설정이다.
 `OPENAI_API_KEY`를 다른 직접 API 클라이언트가 사용하고 있다면 그 키를 보존한다.
 
 수정 후 FastAPI와 LangGraph 프로세스를 재시작한다. 모델 객체는 그래프를 로드할 때 생성될 수 있다.
 기존 실행 중인 작업에 설정을 즉시 바꾸는 기능은 제공하지 않는다.
+
+## 리서치 캔버스의 도구 검색
+
+일반 조사 루프는 OAuth Responses의 `gpt-6.1-terra`에서 공급자 도구 검색을 사용한다. 같은 질문을 기존 방식과 비교하려면 검증 서버에서 `RESEARCH_CANVAS_PROVIDER_TOOL_SEARCH=0`으로 실행한다. 다른 모델과 전용 처리 경로는 각각의 기존 도구 제공 방식을 따른다. 프록시가 검색 기능을 명시적으로 거절하면 남은 모델 호출 예산 안에서 그 턴의 허용 도구를 직접 제공한다. 이때 완료된 로컬 도구 호출과 결과는 이력에 보존한다. [캔버스 도구 검색 계약](../../research-canvas/INDEX.md#rc-tool-search-001) · [Responses Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search)
 
 ## 검증
 
 `bruno-api-tests/36-chat-provider/`의 로컬 upstream fixture로 provider 기본값, 두 provider의 SDK 요청 주소·모델·인증 헤더, 잘못된 설정과 키 누락 오류를 확인했다.
 `uv run pytest tests/test_chat_model_settings.py`로 Terra 기본값과 세 모델 선택의 우선순위를 확인했다.
 실제 OAuth 프록시에서 서버 설정으로 선택한 세 모델이 각각 응답했고, 리서치 캔버스와 같은 Responses 클라이언트의 기본 응답 모델은 `gpt-6.1-terra`였다. FastAPI와 LangGraph 재시작 후 상태 응답 및 프로세스의 Terra 환경값을 확인했다.
+
+## AGY-TASK-001 Antigravity 작업 provider
+
+개인 로컬 환경에서 Antigravity에 독립된 작업을 맡길 때 아래 변수를 `3-langgraph-fast/.env`에 설정한다. `AGENT_TASK_PROVIDER=disabled`가 배포 예시와 미설정 시 기본값이다.
+
+```dotenv
+AGENT_TASK_PROVIDER=agy-oauth-proxy
+AGY_TASK_BASE_URL=http://127.0.0.1:2891
+```
+
+1. 로그인한 OS 사용자로 `pnpm -C infra/4-agy-oauth-proxy start`를 실행한다.
+2. 설정을 바꾼 뒤 사용할 FastAPI 또는 LangGraph 서버를 재시작한다. 개인 로컬 LangGraph 서버는 `cd 3-langgraph-fast && uv run langgraph dev --no-browser --port 2982`로 실행한다.
+3. 모델 호출을 전부 Antigravity에 맡길 단일 작업은 `agy_task` 그래프로 보낸다. LangGraph 개발 서버 예시:
+
+```sh
+curl --fail-with-body http://127.0.0.1:2982/runs/wait \
+  -H 'Content-Type: application/json' \
+  -d '{"assistant_id":"agy_task","input":{"task":"화요일 점검 담당자가 민수라는 메모를 공지 한 문장으로 정리해 줘."}}'
+```
+
+완료 결과는 `result` 문자열이다. 기존 일반 채팅에서는 `simple_llm`에 “이 메모 요약을 agy에 위임해 줘”라고 요청한다. 이 경우 대화를 처리하고 도구를 선택하는 모델에는 `CHAT_LLM_PROVIDER`가 적용되며, 위임한 작업은 Antigravity가 처리한다. OpenUI와 다른 그래프의 공통 모델 설정은 독립적이다. 스위치를 끄면 일반 채팅 도구 목록에서 위임 도구를 제외하고 `agy_task` 실행은 프록시 호출 전에 설정 오류를 반환한다.
+
+호출자는 단일 작업과 필요한 맥락만 보내며 프록시의 동시 작업 제한(HTTP 429)·로그인 오류 등을 호출자에게 전달한다. 자동 재시도하지 않는다. 계정 로그인·사용량·프록시 동작은 [Antigravity 작업 위임 계약](../infra/4-agy-oauth-proxy/INDEX.md)을 따른다.
+
+### 작업 위임 검증
+
+로그인된 실제 CLI와 임시 로컬 서버에서 `50-agy-task` Bruno 요청과 브라우저의 `POST /runs/wait` 요청이 각각 HTTP 200을 반환했고, 결과에 각 메모의 담당자와 요일이 포함됐다. `simple_llm`에 명시적으로 위임을 요청했을 때 실제 `delegate_agy_task` 도구 메시지에서도 해당 작업의 담당자·요일을 확인했다. 검증용 프로세스는 실행 후 종료했다. 사용량 청구 내역은 검증 범위 밖이다.
+
+재현하려면 위 두 서비스를 실행한 뒤 `3-langgraph-fast/bruno-api-tests`에서 `../node_modules/.bin/bru run 50-agy-task --env-var baseUrl=http://127.0.0.1:2982`를 실행한다.

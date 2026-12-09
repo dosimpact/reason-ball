@@ -93,6 +93,56 @@ def test_stale_generations_do_not_search():
     }
 
 
+@pytest.mark.parametrize(
+    ("model2", "chunks", "generation", "expected_statements", "expected_exact"),
+    [
+        (None, 512, "model1", False, True),
+        (None, 513, "model1", False, False),
+        ({"id": "model2", "inputGenerationId": "old"}, 2, "model1", False, True),
+        ({"id": "model2", "inputGenerationId": "model1"}, 2, "model2", True, False),
+    ],
+)
+def test_search_uses_current_model1_chunks_until_model2_is_current(
+    monkeypatch, model2, chunks, generation, expected_statements, expected_exact
+):
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda _: [[1.0]])
+
+    class Store:
+        def active(self, filing, stage):
+            assert filing == "requested"
+            return {"id": "model1", "searchableChunks": chunks} if stage == 1 else model2
+
+    def candidates(request, store, generations, vector, *, include_statements, exact_first):
+        assert generations == [generation]
+        assert include_statements is expected_statements
+        assert exact_first is expected_exact
+        return [
+            {
+                "score": 1.0,
+                "node": {
+                    "id": "evidence",
+                    "generationId": generation,
+                    "filingId": "requested",
+                    "kind": "statement" if include_statements else "chunk",
+                    "text": "Supplier concentration",
+                    "metadata": '{"itemId":"original-item","itemCode":"1A"}',
+                },
+            }
+        ]
+
+    monkeypatch.setattr("domains.sec_modeling.search.scoped_candidates", candidates)
+    monkeypatch.setattr(
+        "domains.sec_modeling.search.keyword_candidates", lambda *args, **kwargs: []
+    )
+    result = search(
+        SearchRequest(query="supplier", filingIds=["requested"], itemCodes=["1A"]),
+        Store(),
+    )
+    assert result["retrievalMode"] == "vector"
+    assert [hit["generationId"] for hit in result["items"]] == [generation]
+    assert [hit["itemId"] for hit in result["items"]] == ["original-item"]
+
+
 def test_evidence_requires_published_generation():
     class Store:
         def query(self, cypher, **kwargs):
@@ -102,8 +152,62 @@ def test_evidence_requires_published_generation():
     assert evidence("draft", Store()) is None
 
 
+def test_search_selects_one_generation_per_filing_in_mixed_scope(monkeypatch):
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda _: [[1.0]])
+
+    class Store:
+        def active(self, filing, stage):
+            publications = {
+                ("first", 1): {"id": "first-1", "searchableChunks": 2},
+                ("first", 2): {"id": "first-2", "inputGenerationId": "superseded"},
+                ("second", 1): {"id": "second-1", "searchableChunks": 3},
+                ("second", 2): {"id": "second-2", "inputGenerationId": "second-1"},
+                ("legacy", 1): {"id": "legacy-1"},
+            }
+            return publications.get((filing, stage))
+
+    def candidates(request, store, generations, vector, *, include_statements, exact_first):
+        assert generations == ["first-1", "second-2"]
+        assert include_statements
+        assert not exact_first
+        return []
+
+    monkeypatch.setattr("domains.sec_modeling.search.scoped_candidates", candidates)
+    monkeypatch.setattr(
+        "domains.sec_modeling.search.keyword_candidates", lambda *args, **kwargs: []
+    )
+    request = SearchRequest(query="supplier", filingIds=["first", "second", "legacy"])
+    assert search(request, Store())["items"] == []
+
+
+def test_missing_embedding_uses_keywords_in_current_requested_filings(monkeypatch):
+    def unavailable(_):
+        raise ValueError("Ollama unavailable")
+
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", unavailable)
+
+    class Store:
+        def active(self, filing, stage):
+            return {"id": "g1"} if stage == 1 else {"id": "g2", "inputGenerationId": "g1"}
+
+        def query(self, cypher, **params):
+            assert params == {"gens": ["g2"], "filings": ["requested"], "terms": ["supplier", "risk"]}
+            assert "n.generationId IN $gens AND n.filingId IN $filings" in cypher
+            base = {"id": "chunk", "generationId": "g2", "kind": "chunk", "text": "Supplier risk",
+                    "metadata": '{"itemCode":"1A"}'}
+            return [{"node": {**base, "filingId": filing}, "score": 1.0}
+                    for filing in ("requested", "unrelated")]
+
+    request = SearchRequest(query="supplier and risk", filingIds=["requested"], itemCodes=["1A"])
+    result = search(request, Store())
+    assert result["retrievalMode"] == "keyword"
+    assert [(hit["filingId"], hit["keywordScore"]) for hit in result["items"]] == [("requested", 1.0)]
+    assert search(request.model_copy(update={"itemCodes": ["7"]}), Store())["items"] == []
+    assert search(request.model_copy(update={"query": "and the"}), Store())["items"] == []
+
+
 def test_scoped_retrieval_uses_only_selected_compatible_generations(monkeypatch):
-    monkeypatch.setattr("domains.sec_modeling.search.embed", lambda text: [[1.0]])
+    monkeypatch.setattr("domains.sec_modeling.search.embed_queries", lambda text: [[1.0]])
 
     class Store:
         def active(self, filing, stage):
@@ -116,6 +220,9 @@ def test_scoped_retrieval_uses_only_selected_compatible_generations(monkeypatch)
 
         def query(self, cypher, **kwargs):
             assert kwargs["gens"] == ["second"]
+            if "terms" in kwargs:
+                assert "n.gemmaInputVersion=$version" in cypher
+                return []
             return [
                 {
                     "score": 1.0,
@@ -151,15 +258,20 @@ def test_extraction_model_never_serializes_credentials():
     assert "sec-extraction/2" in model.to_json()
 
 
-def test_vector_cache_reuses_same_model_and_text(monkeypatch):
+@pytest.mark.parametrize("compact", [False, True])
+def test_vector_cache_reuses_same_model_and_text(monkeypatch, compact):
     from llama_index.core.schema import TextNode
 
     from domains.sec_modeling.vector import Neo4jVectorIndex
 
+    if compact:
+        monkeypatch.setenv("SEC_MODELING_COMPACT_VECTOR_WRITES", "1")
+    else:
+        monkeypatch.delenv("SEC_MODELING_COMPACT_VECTOR_WRITES", raising=False)
     calls = []
     monkeypatch.setattr(
         "domains.sec_modeling.vector.embed",
-        lambda texts: calls.append(texts) or [[0.5] * 1536 for _ in texts],
+        lambda texts: calls.append(texts) or [[0.5] * 768 for _ in texts],
     )
 
     class Store:
@@ -167,13 +279,20 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
             self.rows = []
 
         def query(self, cypher, **kwargs):
-            if "RETURN v.embeddingCacheKey" in cypher:
+            if "RETURN key, vector" in cypher:
                 return [
-                    {"key": r["embeddingCacheKey"], "vector": r["embedding"]}
+                    {"key": r["gemmaCacheKey"], "vector": r["gemmaEmbedding"]}
                     for r in self.rows
-                    if r["embeddingCacheKey"] in kwargs["keys"]
+                    if r["gemmaCacheKey"] in kwargs["keys"]
                 ]
-            self.rows.extend(kwargs["rows"])
+            if compact:
+                assert "CALL db.create.setNodeVectorProperty(n, 'gemmaEmbedding', row.vector)" in cypher
+                for row in kwargs["rows"]:
+                    assert "gemmaEmbedding" not in row["properties"]
+                    self.rows.append({**row["properties"], "gemmaEmbedding": row["vector"]})
+            else:
+                assert "SET n += row" in cypher
+                self.rows.extend(kwargs["rows"])
             return []
 
     store = Store()
@@ -186,15 +305,57 @@ def test_vector_cache_reuses_same_model_and_text(monkeypatch):
     second.add_embeddings([node])
     assert len(calls) == 1
     assert {r["generationId"] for r in store.rows} == {"first", "second"}
-    assert all(r["embeddingDimensions"] == 1536 for r in store.rows)
+    assert all(r["gemmaDimensions"] == 768 for r in store.rows)
+
+
+def test_vector_cache_rechecks_only_invalid_first_hits(monkeypatch):
+    from domains.sec_modeling import vector
+
+    zero = [0.0] * 768
+    valid = [0.5] * 768
+    recovered = [0.3] * 768
+    embedded = [0.1] * 768
+    looked_up = []
+    sent_to_model = []
+
+    class Store:
+        def query(self, cypher, *, keys, model, version, dimensions):
+            assert (model, version, dimensions) == (
+                vector.MODEL, vector.INPUT_VERSION, vector.DIMENSIONS
+            )
+            looked_up.append(keys)
+            if "LIMIT 1" in cypher:
+                return [
+                    {"key": "hit", "vector": valid},
+                    {"key": "recoverable", "vector": zero},
+                    {"key": "damaged", "vector": zero},
+                ]
+            return [
+                {"key": "recoverable", "vector": zero},
+                {"key": "recoverable", "vector": recovered},
+                {"key": "damaged", "vector": zero},
+            ]
+
+    def embed(texts):
+        sent_to_model.extend(texts)
+        return [embedded for _ in texts]
+
+    monkeypatch.setattr(vector, "embed", embed)
+    request = {key: f"text for {key}" for key in ("hit", "recoverable", "damaged", "miss")}
+
+    assert vector.document_vectors(Store(), request) == {
+        "hit": valid, "recoverable": recovered, "damaged": embedded, "miss": embedded,
+    }
+    assert looked_up == [list(request), ["recoverable", "damaged"]]
+    assert sent_to_model == ["text for damaged", "text for miss"]
 
 
 @pytest.mark.parametrize(
     "dimension,similarity,state",
     [
         (1024, "COSINE", "ONLINE"),
-        (1536, "EUCLIDEAN", "ONLINE"),
-        (1536, "COSINE", "POPULATING"),
+        (768, "EUCLIDEAN", "ONLINE"),
+        (768, "COSINE", "POPULATING"),
     ],
 )
 def test_wrong_vector_schema_rejected(dimension, similarity, state):
@@ -203,7 +364,7 @@ def test_wrong_vector_schema_rejected(dimension, similarity, state):
     store = object.__new__(GraphStore)
     store.query = lambda *args, **kwargs: [
         {
-            "name": "sec_evidence_embedding",
+            "name": "sec_evidence_embedding_gemma",
             "type": "VECTOR",
             "state": state,
             "options": {
@@ -213,10 +374,58 @@ def test_wrong_vector_schema_rejected(dimension, similarity, state):
                 }
             },
         },
-        {"name": "sec_embedding_cache", "state": "ONLINE"},
+        {"name": "sec_embedding_cache_gemma", "state": "ONLINE"},
     ]
     with pytest.raises(ValueError, match="schema migration"):
         store.validate_indexes()
+
+
+@pytest.mark.parametrize(
+    "profile, ready, ddl_allowed",
+    [("local", True, False), ("local", False, True), ("stage", False, False)],
+)
+def test_modeling_schema_bootstraps_only_when_local_schema_is_missing(
+    profile, ready, ddl_allowed
+):
+    from domains.sec_modeling.store import GraphStore, ModelingSchemaNotReady
+
+    store = object.__new__(GraphStore)
+    store.profile = profile
+    queries = []
+    constraint_names = (
+        "secgeneration_id", "secrecord_id", "secpublication_id", "secrun_id", "secvector_id"
+    )
+
+    def query(cypher, **params):
+        nonlocal ready
+        queries.append(cypher)
+        if cypher.startswith("SHOW CONSTRAINTS"):
+            return [{"name": name} for name in constraint_names] if ready else []
+        if cypher.startswith("SHOW INDEXES"):
+            return [
+                {"name": name, "state": "ONLINE", "type": "VECTOR",
+                 "options": {"indexConfig": {
+                     "vector.dimensions": 768, "vector.similarity_function": "cosine",
+                 }}}
+                for name in params["names"]
+            ]
+        if cypher.startswith("CALL db.awaitIndex"):
+            ready = True
+        return []
+
+    store.query = query
+    if profile == "stage" and not ready:
+        with pytest.raises(ModelingSchemaNotReady, match="schema migration"):
+            store.initialize()
+    else:
+        store.initialize()
+
+    if ddl_allowed:
+        assert sum(cypher.startswith("CREATE") for cypher in queries) == 9
+        assert sum(cypher.startswith("CALL db.awaitIndex") for cypher in queries) == 4
+    else:
+        assert all(cypher.startswith("SHOW") for cypher in queries)
+        assert len(queries) == (2 if ready else 1)
 
 
 def test_extraction_credentials_never_inherit_embedding_key(monkeypatch):

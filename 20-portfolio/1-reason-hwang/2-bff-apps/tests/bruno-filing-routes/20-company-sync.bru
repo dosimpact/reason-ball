@@ -25,6 +25,6 @@ assert {
 tests {
   test("BFF-DIR-001 company-sync", function() {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().syncedCount).to.equal(1);
+    expect(res.getBody().syncedCount).to.equal(3);
   });
 }

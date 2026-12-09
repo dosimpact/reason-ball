@@ -8,7 +8,8 @@ import { Fragment } from "react";
 import { z } from "zod/v4";
 import { Glyph } from "./glyph";
 import { inline, MarkdownBlocks } from "./markdown";
-import { children, color, cx, fg, webUrl } from "./style";
+import { documentLinkUrl } from "@/shared/lib/web-url";
+import { children, color, cx, fg } from "./style";
 
 const str = (value: unknown) => (value == null ? "" : String(value));
 const HEADING_LEVEL: Record<string, number> = { "3xl": 1, "2xl": 2, xl: 2, lg: 2, md: 3, sm: 4 };
@@ -122,11 +123,11 @@ export const Link = defineComponent({
   props: z.object({ text: z.string(), url: z.string() }),
   description: "Opens an http(s) URL in a new tab.",
   component: ({ props }) => {
-    const href = webUrl(props.url);
+    const href = documentLinkUrl(props.url);
     if (!href) return <span>{str(props.text)}</span>;
     return (
       <a className="iui-link" href={href} target="_blank" rel="noopener noreferrer">
-        {str(props.text) || new URL(href).hostname}
+        {str(props.text) || (href.startsWith("/") ? "공시 근거" : new URL(href).hostname)}
         <ArrowUpRight aria-hidden className="iui-link-arrow" />
       </a>
     );

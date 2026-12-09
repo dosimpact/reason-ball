@@ -451,7 +451,7 @@ class RuntimeQueue:
             )
 
     async def _terminal(
-        self, conn, row, status, result=None, error=None, block=False, revoke=False
+        self, conn, row, status, result=None, error=None, block=False, revoke=False, *, thread_values=None
     ):
         tid = str(row["thread_id"])
         if row["cancel_requested_at"]:
@@ -495,7 +495,7 @@ class RuntimeQueue:
         if result is not None:
             await conn.execute(
                 "UPDATE threads SET values=%s,state_updated_at=clock_timestamp(),updated_at=clock_timestamp(),status=%s WHERE thread_id=%s",
-                (Jsonb(result), thread_status, tid),
+                (Jsonb(result if thread_values is None else thread_values), thread_status, tid),
             )
         else:
             await conn.execute(
@@ -511,7 +511,7 @@ class RuntimeQueue:
             conn, row["run_id"], row["execution_epoch"] + (1 if revoke else 0), events
         )
 
-    async def finish(self, run, status, result=None, error=None):
+    async def finish(self, run, status, result=None, error=None, *, thread_values=None):
         async with self.transaction(str(run["thread_id"])) as conn:
             row = await (
                 await conn.execute(
@@ -544,6 +544,7 @@ class RuntimeQueue:
                 status,
                 result,
                 error,
+                thread_values=thread_values,
                 block=bool(
                     row["side_effect_risk"]
                     and (row["cancel_requested_at"] or status != "success")

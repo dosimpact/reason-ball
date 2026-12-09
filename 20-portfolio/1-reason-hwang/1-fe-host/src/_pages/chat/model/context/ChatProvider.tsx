@@ -17,13 +17,14 @@ import {
   streamChatRun,
 } from "@/_pages/chat/api/chatRunApi";
 import { discoverGraphs, graphOption, runGraphInput, type GraphOption } from "../../api/chatGraphApi";
-import { listChatHistory, normalizeThreadMessages, visibleMessageText, type ChatHistoryItem } from "../../api/chatHistoryApi";
+import { listChatHistory, normalizeChatPresentation, normalizeThreadMessages, visibleMessageText, type ChatHistoryItem } from "../../api/chatHistoryApi";
 import { developmentChatRuntime, type ChatRuntime } from "../runtime";
 import { readRunSnapshot, waitForSnapshot } from "../../api/runRecovery";
 import { createLangGraphClient } from "@/_pages/chat/api/langgraphClient";
 import type {
   ChatMessage,
   ChatStatus,
+  ChatPresentation,
 } from "@/_pages/chat/model/chatTypes";
 import { extractToolActivity, type ChatToolActivity } from "../toolActivity";
 import { toChatStreamEvent } from "@/_pages/chat/model/langgraphEventAdapter";
@@ -304,7 +305,7 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
           onSnapshot: (content, presentation, activities) => {
             if (!isCurrentRequest()) return;
             dispatch({ type: "assistantSnapshotReceived", messageId: currentMessageId, content,
-              program: presentation?.program, presentationId: presentation?.id, activities });
+              program: presentation?.program, presentationId: presentation?.id, canvasItems: presentation?.canvasItems, activities });
           },
           onDelta: (delta) => {
             if (!isCurrentRequest()) return;
@@ -432,7 +433,7 @@ async function consumeStream(params: {
   onCanvas?: (event: CanvasEvent) => void;
   onRun?: (runId: string) => void;
   onDelta: (content: string) => void;
-  onSnapshot: (content: string, presentation?: { id: string; program: string }, activities?: ChatToolActivity[]) => void;
+  onSnapshot: (content: string, presentation?: ChatPresentation, activities?: ChatToolActivity[]) => void;
 }) {
   let trackedRunId: string | undefined;
   const stream = streamChatRun({
@@ -456,12 +457,12 @@ async function consumeStream(params: {
     if (event.event === "metadata") { const runId = (event.data as { run_id?: string }).run_id; if (runId) { trackedRunId = runId; params.onRun?.(runId); } }
     if (event.event === "custom") { const canvasEvent = parseCanvasEvent(event.data); if (canvasEvent) params.onCanvas?.(canvasEvent); continue; }
     if (event.event === "values") {
-      const data = event.data as { messages?: { type?: string; role?: string; content?: unknown; tool_calls?: unknown[] }[]; presentation?: { id: string; program: string } | null };
+      const data = event.data as { messages?: { type?: string; role?: string; content?: unknown; tool_calls?: unknown[] }[]; presentation?: unknown };
       const messages = data.messages ?? [];
       // Only the current turn's final assistant prose, never tool calls or prior turn output.
       const last = messages.at(-1);
       const content = last && (last.type === "ai" || last.role === "assistant") && !last.tool_calls?.length ? visibleMessageText(last.content) : "";
-      params.onSnapshot(content, data.presentation ?? undefined, extractToolActivity(messages));
+      params.onSnapshot(content, normalizeChatPresentation(data.presentation), extractToolActivity(messages));
       continue;
     }
 

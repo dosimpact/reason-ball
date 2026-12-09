@@ -27,6 +27,10 @@ class ResearchCanvasDataError(Exception):
         self.status = status
 
 
+class SecLocalDataMissing(ResearchCanvasDataError):
+    """The local SEC service returned no usable data for the issuer."""
+
+
 SEC_FILE = "https://www.sec.gov/files/company_tickers.json"
 FRED_HOST = "https://fred.stlouisfed.org"
 FRED_MONTHLY_PRICE_INDEXES = {
@@ -300,18 +304,26 @@ async def _read_us_sec(ticker: str) -> dict:
     ticker = ticker.upper().replace(".", "-")
     try:
         local = await _local_sec(ticker, SecClient())
+    except SecReadError:
+        local_missing = False
+        if not os.getenv("SEC_USER_AGENT", "").strip():
+            raise ResearchCanvasDataError("저장된 SEC 공시에 연결할 수 없습니다.") from None
+    else:
         if local:
             return local
-    except SecReadError:
-        if not os.getenv("SEC_USER_AGENT", "").strip():
-            raise ResearchCanvasDataError(
-                "저장된 SEC 공시에 연결할 수 없습니다."
-            ) from None
+        local_missing = True
+
     if not os.getenv("SEC_USER_AGENT", "").strip():
-        raise ResearchCanvasDataError(
+        raise SecLocalDataMissing(
             "저장된 SEC 실적 데이터가 없으며 공개 SEC 조회 설정을 확인해야 합니다.", 404
         )
-    return await asyncio.to_thread(_public_sec, ticker)
+    try:
+        public = await asyncio.to_thread(_public_sec, ticker)
+    except ResearchCanvasDataError as error:
+        if local_missing:
+            raise SecLocalDataMissing(str(error), error.status) from error
+        raise
+    return {**public, "localMissing": local_missing}
 
 
 def _segment_timeline(segments: list[dict]) -> dict:
@@ -497,7 +509,7 @@ async def _read_dart_overview(ticker: str) -> dict:
 
 
 async def _local_sec(ticker: str, client: SecClient) -> dict | None:
-    result = await client.companies(ticker)
+    result = await client.companies_by_ticker(ticker)
     company = next(
         (row for row in result["items"] if row.get("ticker") == ticker), None
     )

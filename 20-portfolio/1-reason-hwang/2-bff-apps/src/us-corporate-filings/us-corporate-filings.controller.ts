@@ -41,6 +41,19 @@ export class UsCorporateFilingsController {
     };
   }
 
+  @Post('companies/:ticker/ensure')
+  @HttpCode(200)
+  @ApiOperation({ summary: '선택 티커 한 곳의 SEC 기업 식별자 준비' })
+  @ApiParam({ name: 'ticker', example: 'AAPL' })
+  @ApiOkResponse({ schema: { type: 'object', required: ['cik', 'ticker'], properties: {
+    cik: { type: 'string', example: '0000320193' }, ticker: { type: 'string', example: 'AAPL' },
+  } } })
+  @ApiNotFoundResponse({ description: 'SEC 기업 목록에 없는 티커' })
+  @ApiConflictResponse({ description: '복수 법인 또는 다른 티커와 CIK 충돌' })
+  ensureCompany(@Param('ticker') ticker: string) {
+    return this.companies.ensureCompany(ticker);
+  }
+
   @Get('companies')
   @ApiOperation({ summary: '회사 목록 조회', description: 'DB ticker가 비어 있지 않은 회사만 조회. 집계에도 동일 조건 적용.' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -56,7 +69,30 @@ export class UsCorporateFilingsController {
 
   @Get('overview')
   @ApiOperation({ summary: '전체 기업 및 공시 원문 집계' })
-  @ApiOkResponse({ schema: { type: 'object', required: ['companies', 'tickerCompanies', 'totalFilings', 'contentFilings', 'forms', 'retrievedAt'], properties: { companies: { type: 'integer' }, tickerCompanies: { type: 'integer' }, totalFilings: { type: 'integer' }, contentFilings: { type: 'integer' }, forms: { type: 'array', items: { type: 'object', properties: { formType: { type: 'string' }, total: { type: 'integer' }, content: { type: 'integer' } } } }, retrievedAt: { type: 'string', format: 'date-time' } } } })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['companies', 'tickerCompanies', 'totalFilings', 'contentFilings', 'collectorFilings', 'forms', 'retrievedAt'],
+      properties: {
+        companies: { type: 'integer' },
+        tickerCompanies: { type: 'integer' },
+        totalFilings: { type: 'integer' },
+        contentFilings: { type: 'integer' },
+        collectorFilings: {
+          type: 'object',
+          description: '티커 보유 기업의 수집 대상 양식에 대한 메타데이터 및 저장 원문 집계',
+          required: ['total', 'content', 'formTypes'],
+          properties: {
+            total: { type: 'integer' },
+            content: { type: 'integer' },
+            formTypes: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        forms: { type: 'array', items: { type: 'object', properties: { formType: { type: 'string' }, total: { type: 'integer' }, content: { type: 'integer' } } } },
+        retrievedAt: { type: 'string', format: 'date-time' },
+      },
+    },
+  })
   getOverview() { return this.filings.getOverview(); }
 
   @Get('filings')

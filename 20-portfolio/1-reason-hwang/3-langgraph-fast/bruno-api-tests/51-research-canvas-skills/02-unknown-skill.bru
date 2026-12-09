@@ -1,0 +1,20 @@
+meta {
+  name: RC-SKILL-001 Reject unknown-skill
+  type: http
+  seq: 2
+}
+post {
+  url: {{baseUrl}}/runs/wait
+  body: json
+  auth: none
+}
+body:json {
+  {
+    "assistant_id": "research_canvas_agent",
+    "input": { "question": "스킬 연결 검증 질문", "skillIds": ["missing-skill"] }
+  }
+}
+assert {
+  res.status: eq 422
+  res.body.detail: eq Invalid Research Canvas skill selection
+}

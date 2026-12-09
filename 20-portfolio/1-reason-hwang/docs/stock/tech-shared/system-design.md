@@ -125,6 +125,8 @@ Services communicate on the `graph-rag` Docker network. Persistent data is bind-
 
 `infra/2-codex-oauth-proxy` provides `/v1/responses`, `/v1/chat/completions`, `/v1/models`, and `/health`. It uses a local ChatGPT OAuth token rather than an API key. The token at `.config/chatgpt_auth.json` is secret local state and must never be committed. Its Docker image contains only the `aiohttp` runtime dependency and proxy code; OpenAI SDK and LangGraph example dependencies remain in the local development dependency group. The container listens on port `18741`, while its standalone Compose file publishes it to loopback port `2890` by default and supports overriding the host port with `CODEX_OAUTH_PROXY_PORT`.
 
+`infra/3-ollama` provides an optional local model service with native Ollama and OpenAI-compatible APIs. On Apple Silicon the native runtime provides MLX GPU inference. The standalone Compose runtime uses a Linux image with its own model volume and loopback port. See [Ollama operations](infra/3-ollama/INDEX.md).
+
 ## Security boundaries
 
 - Keep browser access to remotes and LangGraph behind the Next.js proxy unless an explicit architecture change is accepted.
@@ -157,10 +159,11 @@ Host `src` 전체는 FSD 레이어와 Steiger 권장 규칙을 적용한다. Nex
 
 ## SEC-MODELING-001: 분석 작업과 검색 경계
 
-Host `/sec-modeling` → same-origin BFF proxy → `/api/sec/modeling/*`이 작업을 제어한다.
-BFF PostgreSQL의 `sec_modeling` schema가 실행 이력을 보존하고 FastAPI가 모델링을 실행한다.
-Neo4j는 원본 전체가 아닌 가공 결과·lexical graph·XBRL 사실·벡터를 저장한다.
-검색·근거 조회 시 BFF 원문 조회 의존성을 만들지 않는다. 모델링2 추출·임베딩과 모델링3의 직접 Decisions API 호출은 채팅 provider와 별도 설정이다. Qdrant·pgvector·Redis는 이 경로에 도입하지 않는다.
+모델링 2·3의 운영 경로는 `light-v1`이다. 공시별 결과를 Neo4j에 게시하고 `/api/sec-analysis/light-v1/*`로 조회한다. 모델링 2 추출은 GPT OAuth를 사용하고 모델링 3 지표는 Arelle로 선별한다.
+
+관리 화면 `/sec-modeling`은 same-origin BFF proxy의 `/api/sec/modeling/*`를 통해 모델링 1과 이전 모델링 2·3의 작업을 제어한다. BFF PostgreSQL의 `sec_modeling` schema가 이 경로의 실행 이력을 보존하고 FastAPI가 작업을 수행한다. 이전 경로의 추출·임베딩·Decisions API 설정은 채팅 provider와 별도로 관리한다.
+
+Neo4j는 가공 결과·lexical graph·XBRL 사실·벡터를 저장한다. 검색과 근거 조회는 저장된 가공 결과를 사용한다.
 [도메인 계약](../us-corporate-filings/sec-modeling.md),
 [Python 구현 경계](3-langgraph-fast/4-graph-db.md),
 [BFF 소유 경계](2-bff-apps/directory-policy.md#sec-modeling-001-모델링-실행-확장)를 따른다.

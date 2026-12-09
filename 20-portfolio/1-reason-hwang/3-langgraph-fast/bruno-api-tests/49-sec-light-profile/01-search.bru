@@ -1,0 +1,44 @@
+meta {
+  name: Lightweight search resolves Model 1 citations
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/sec-analysis/light-v1/search
+  body: json
+  auth: none
+}
+
+headers {
+  x-sec-modeling-key: {{lightApiKey}}
+}
+
+body:json {
+  {
+    "query": "{{lightQuery}}",
+    "filingIds": ["{{lightFiling}}"],
+    "topK": 50
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.profile: eq light-v1
+}
+
+tests {
+  const rows = res.getBody().items;
+  test("finds Model 1 chunks with a published lightweight relation", () => {
+    expect(rows.some(row => row.facts.length > 0)).to.equal(true);
+    for (const row of rows) {
+      expect(row.filingId).to.equal(bru.getEnvVar("lightFiling"));
+      expect(row.type).to.equal("Chunk");
+      for (const fact of row.facts) {
+        expect(fact.chunkId).to.equal(row.id);
+        expect([...row.text].slice(fact.start, fact.end).join("")).to.equal(fact.quote);
+        expect(fact.topic).to.be.a("string").and.not.empty;
+      }
+    }
+  });
+}

@@ -1,0 +1,85 @@
+{
+  "before": {
+    "A": {
+      "matched": 24,
+      "returned": 120,
+      "unresolved": 0,
+      "wrongFiling": 0,
+      "misses": [
+        "SEC-GOLD-004",
+        "SEC-GOLD-010",
+        "SEC-GOLD-014",
+        "SEC-GOLD-020",
+        "SEC-GOLD-026",
+        "SEC-GOLD-028"
+      ]
+    },
+    "B": {
+      "matched": 24,
+      "returned": 120,
+      "unresolved": 0,
+      "wrongFiling": 0,
+      "misses": [
+        "SEC-GOLD-004",
+        "SEC-GOLD-010",
+        "SEC-GOLD-014",
+        "SEC-GOLD-020",
+        "SEC-GOLD-026",
+        "SEC-GOLD-028"
+      ]
+    },
+    "C": {
+      "matched": 24,
+      "returned": 120,
+      "unresolved": 0,
+      "wrongFiling": 0,
+      "misses": [
+        "SEC-GOLD-004",
+        "SEC-GOLD-010",
+        "SEC-GOLD-014",
+        "SEC-GOLD-020",
+        "SEC-GOLD-026",
+        "SEC-GOLD-028"
+      ]
+    }
+  },
+  "after": {
+    "A": {
+      "matched": 26,
+      "returned": 300,
+      "unresolved": 0,
+      "wrongFiling": 0,
+      "misses": [
+        "SEC-GOLD-010",
+        "SEC-GOLD-014",
+        "SEC-GOLD-020",
+        "SEC-GOLD-028"
+      ]
+    },
+    "B": {
+      "matched": 26,
+      "returned": 300,
+      "unresolved": 0,
+      "wrongFiling": 0,
+      "misses": [
+        "SEC-GOLD-010",
+        "SEC-GOLD-014",
+        "SEC-GOLD-020",
+        "SEC-GOLD-028"
+      ]
+    },
+    "C": {
+      "matched": 26,
+      "returned": 300,
+      "unresolved": 0,
+      "wrongFiling": 0,
+      "misses": [
+        "SEC-GOLD-010",
+        "SEC-GOLD-014",
+        "SEC-GOLD-020",
+        "SEC-GOLD-028"
+      ]
+    }
+  },
+  "method": "One pinned filing per isolated generation. All 30 existing bilingual prompts, top 10, exact normalized quote in resolved evidence. Before cap four, after cap ten for a one-filing candidate pool."
+}

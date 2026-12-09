@@ -1,28 +1,64 @@
 import json
+import re
 
+from httpx import HTTPError
 from neo4j.exceptions import Neo4jError
 
-from domains.sec_modeling.embedding import embed
+from domains.sec_modeling.embedding import (
+    DIMENSIONS,
+    INPUT_VERSION,
+    VECTOR_INDEX,
+    embed_queries,
+)
+from domains.sec_modeling.item_storage import item_record
+
+EXACT_SOURCE_CHUNK_LIMIT = 512
 
 
 def search(request, store):
     generations = []
+    include_statements = False
+    source_chunk_count = 0
     for filing in request.filingIds:
         first = store.active(filing, 1)
         second = store.active(filing, 2)
         if second and first and second["inputGenerationId"] == first["id"]:
             generations.append(second["id"])
+            include_statements = True
+        elif first and first.get("searchableChunks", 0) > 0:
+            generations.append(first["id"])
+            source_chunk_count += first["searchableChunks"]
+    return search_generations(request, store, generations, source_chunk_count, include_statements)
+
+
+def search_generations(request, store, generations, source_chunk_count, include_statements):
     if not generations:
         return {"items": [], "total": 0}
-    vector = embed([request.query])[0]
-    rows = scoped_candidates(request, store, generations, vector)
-    ranked = {"chunk": [], "statement": []}
+    try:
+        vector = embed_queries([request.query])[0]
+    except (HTTPError, ValueError):
+        mode = "keyword"
+        rows = keyword_candidates(request, store, generations)
+    else:
+        mode = "vector"
+        rows = scoped_candidates(
+            request, store, generations, vector,
+            include_statements=include_statements,
+            exact_first=not include_statements and source_chunk_count <= EXACT_SOURCE_CHUNK_LIMIT,
+        )
+        if not rows:
+            mode = "keyword"
+            rows = keyword_candidates(request, store, generations)
+        elif legacy := keyword_candidates(request, store, generations, only_legacy=True):
+            mode = "hybrid"
+            rows = [*rows, *({**row, "keyword": True} for row in legacy)]
+    ranked = {(kind, keyword): [] for kind in ("chunk", "statement") for keyword in (False, True)}
     for row in rows:
         node = row["node"]
         if (
             node["generationId"] not in generations
             or node["filingId"] not in request.filingIds
-            or node["kind"] not in ranked
+            or node["kind"] not in {"chunk", "statement"}
         ):
             continue
         metadata = json.loads(node.get("metadata", "{}"))
@@ -34,7 +70,8 @@ def search(request, store):
             not in request.itemCodes
         ):
             continue
-        ranked[node["kind"]].append(
+        is_keyword = mode == "keyword" or row.get("keyword", False)
+        ranked[node["kind"], is_keyword].append(
             {
                 "id": node["id"],
                 "evidenceId": node["id"],
@@ -44,7 +81,7 @@ def search(request, store):
                 "generationId": node["generationId"],
                 "itemId": item_id,
                 "itemCode": source.get("itemCode") or metadata.get("itemCode"),
-                "similarity": row["score"],
+                ("keywordScore" if is_keyword else "similarity"): row["score"],
             }
         )
     fused = []
@@ -58,7 +95,33 @@ def search(request, store):
     return {
         "items": list(unique.values())[: request.topK],
         "total": min(len(unique), request.topK),
+        "retrievalMode": mode,
     }
+
+
+def keyword_candidates(request, store, generations, *, only_legacy=False):
+    """Rank literal terms in the same published chunks and statements as vector retrieval."""
+    stop_words = {"and", "are", "for", "from", "how", "into", "its", "of", "or", "the", "their", "to", "with"}
+    terms = list(dict.fromkeys(
+        word for word in re.findall(r"[^\W_]+", request.query.casefold())
+        if 2 <= len(word) <= 80 and word not in stop_words
+    ))[:24]
+    if not terms:
+        return []
+    legacy_scope = """AND NOT coalesce(n.gemmaInputVersion=$version AND size(n.gemmaEmbedding)=$dimensions,false)""" if only_legacy else ""
+    return store.query(
+        f"""MATCH (n:SecVector)
+        WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.kind IN ['chunk', 'statement']
+        {legacy_scope}
+        WITH n, toLower(n.text) AS body
+        WITH n, size([term IN $terms WHERE body CONTAINS term]) AS matches
+        WHERE matches > 0
+        RETURN n{{.id,.kind,.text,.filingId,.generationId,.metadata}} AS node,
+               toFloat(matches) / size($terms) AS score
+        ORDER BY score DESC, size(n.text), n.id""",
+        gens=generations, filings=request.filingIds, terms=terms,
+        **({"version": INPUT_VERSION, "dimensions": DIMENSIONS} if only_legacy else {}),
+    )
 
 
 def canonical_unit(value):
@@ -117,11 +180,25 @@ def facts(request, store):
 
 def evidence(evidence_id, store):
     rows = store.query(
-        "MATCH (r:SecRecord {id:$id}) MATCH (g:SecGeneration {id:r.generationId}) RETURN r.data AS data, EXISTS { MATCH (:SecPublication)-[:ACTIVE]->(g) } AS isActive",
+        """CALL {
+            MATCH (r:SecRecord {id:$id}) MATCH (g:SecGeneration {id:r.generationId})
+            RETURN r.data AS data, null AS item, g
+            UNION ALL
+            MATCH (i:Item {id:$id}) MATCH (g:SecGeneration {id:i.generationId,stage:1,filingId:i.filingId})
+            WHERE NOT EXISTS { MATCH (:SecRecord {id:$id}) }
+            RETURN null AS data, properties(i) AS item, g
+        }
+        RETURN data,item,EXISTS { MATCH (:SecPublication)-[:ACTIVE]->(g) } AS isActive""",
         id=evidence_id,
     )
     if rows:
-        return {**json.loads(rows[0]["data"]), "isActive": rows[0]["isActive"]}
+        row = rows[0]
+        record = (
+            json.loads(row["data"])
+            if row["data"] is not None
+            else item_record(row["item"])
+        )
+        return {**record, "isActive": row["isActive"]}
     if evidence_id.endswith(":evidence"):
         rows = store.query(
             "MATCH (r:SecRecord {id:$id}) MATCH (g:SecGeneration {id:r.generationId}) RETURN r.data AS data, EXISTS { MATCH (:SecPublication)-[:ACTIVE]->(g) } AS isActive",
@@ -158,6 +235,8 @@ def evidence(evidence_id, store):
         "itemId": item_id,
         "text": node["text"],
         "displayHtml": (item or {}).get("displayHtml", ""),
+        **({key: item[key] for key in ("textOrigin", "sourceImageUrl", "sourceImageSha256")}
+           if item and item.get("textOrigin") == "ocr" else {}),
         "supportingChunks": chunks,
         "isActive": rows[0]["isActive"],
     }
@@ -210,16 +289,20 @@ def supporting_chunks(node, metadata, store):
     return result
 
 
-def scoped_candidates(request, store, generations, vector):
+def scoped_candidates(
+    request, store, generations, vector, *, include_statements=True, exact_first=False
+):
     """Expand native ANN candidates; exact scoped fallback avoids starvation.
 
     Neo4j 5.26 applies the scope after ANN retrieval. Small corpora and narrow
     scopes therefore need an exact fallback rather than silently dropping hits.
     """
-    for multiplier in (4, 16, 64):
+    multipliers = () if exact_first else (4, 16, 64)
+    for multiplier in multipliers:
         try:
             rows = store.query(
-                "CALL db.index.vector.queryNodes('sec_evidence_embedding',$candidates,$vector) YIELD node,score WITH node AS n,score WHERE n.generationId IN $gens AND n.filingId IN $filings RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node,score ORDER BY score DESC",
+                "CALL db.index.vector.queryNodes($index,$candidates,$vector) YIELD node,score WITH node AS n,score WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.gemmaInputVersion=$version RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node,score ORDER BY score DESC",
+                index=VECTOR_INDEX, version=INPUT_VERSION,
                 candidates=min(request.topK * multiplier, 3200),
                 vector=vector,
                 gens=generations,
@@ -228,7 +311,9 @@ def scoped_candidates(request, store, generations, vector):
         except Neo4jError:
             break  # Index unavailable/offline: authoritative scoped query below.
         valid = []
-        counts = {"chunk": 0, "statement": 0}
+        counts = {"chunk": 0}
+        if include_statements:
+            counts["statement"] = 0
         for row in rows:
             node = row["node"]
             if (
@@ -245,11 +330,12 @@ def scoped_candidates(request, store, generations, vector):
                 continue
             valid.append(row)
             counts[node["kind"]] += 1
-        if all(count >= request.topK for count in counts.values()):
+        covered = {row["node"]["generationId"] for row in valid}
+        if covered == set(generations) and all(count >= request.topK for count in counts.values()):
             return valid
     return store.query(
-        "MATCH (n:SecVector) WHERE n.generationId IN $gens AND n.filingId IN $filings RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node, vector.similarity.cosine(n.embedding,$vector) AS score ORDER BY score DESC",
+        "MATCH (n:SecVector) WHERE n.generationId IN $gens AND n.filingId IN $filings AND n.gemmaInputVersion=$version AND size(n.gemmaEmbedding)=$dimensions RETURN n{.id,.kind,.text,.filingId,.generationId,.metadata,.toolkitId,.chunkId} AS node, vector.similarity.cosine(n.gemmaEmbedding,$vector) AS score ORDER BY score DESC",
         gens=generations,
         filings=request.filingIds,
-        vector=vector,
+        vector=vector, version=INPUT_VERSION, dimensions=DIMENSIONS,
     )

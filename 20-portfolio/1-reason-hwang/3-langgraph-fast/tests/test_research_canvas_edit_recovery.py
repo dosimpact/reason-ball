@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.primary_graphs.research_canvas_agent import workflow
+from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
 from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
 from graph.primary_graphs.research_canvas_agent.node import turn_execution
 from graph.primary_graphs.research_canvas_agent.node.deep_research import ResearchResult
@@ -126,7 +127,7 @@ async def test_parallel_repeat_keeps_first_staged_candidate_and_commits_once(mon
     assert commits == [candidate]
     assert result["canvasRevision"] == 2
     assert result["canvasDocument"]["program"] == candidate["program"]
-    conversation = result["canvasDocument"]["conversation"]
+    conversation = project_conversation(result)
     assert len(conversation) == 1
     if not identical:
         assert "먼저 검증한 편집만 저장했습니다" in conversation[0]["answer"]
@@ -164,7 +165,7 @@ async def test_invalid_edit_is_not_retryable_and_keeps_existing_canvas(monkeypat
     assert all(source == document for source in commits)
     assert result["canvasDocument"]["blocks"] == document["blocks"]
     assert result["canvasDocument"]["program"] == document["program"]
-    assert "적용하지 못했습니다" in result["canvasDocument"]["conversation"][-1]["answer"]
+    assert "적용하지 못했습니다" in project_conversation(result)[-1]["answer"]
 
 
 @pytest.mark.asyncio
@@ -192,6 +193,71 @@ async def test_exhausted_edit_budget_stops_before_model_or_staging(monkeypatch):
     assert all(source == document for source in commits)
     assert result["canvasDocument"]["program"] == document["program"]
     assert result["canvasDocument"]["blocks"] == document["blocks"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("panel_type", ["prose", "valuation"])
+async def test_prose_generation_receives_only_observations_selected_for_the_edit(monkeypatch, panel_type):
+    source = "https://www.sec.gov/Archives/edgar/data/example.htm"
+    observed = {
+        "tool": "read_company_filings",
+        "args": {"ticker": "AAPL", "revenue_quarters": 4},
+        "payload": {
+            "status": "ready", "unit": "USD", "asOf": "2026-03-28",
+            "requestedCount": 4, "missingCount": 3, "sourceUrl": source,
+            "rows": [{"periodEnd": "2026-03-28", "value": 111184000000}],
+        },
+    }
+
+    selected = {"filing": observed}
+    if panel_type == "valuation":
+        observed["tool"] = "read_sec_quarters"
+        observed["payload"].update(ticker="AAPL", metric="dilutedEps", through="2026-03-28")
+        selected["price"] = {
+            "tool": "read_market_closes",
+            "args": {"ticker": "AAPL", "auto_adjust": False},
+            "payload": {"ticker": "AAPL", "asOf": "2026-03-28", "autoAdjust": False, "rows": [{"close": 350}]},
+        }
+
+    class Model:
+        def with_structured_output(self, *_args, **_kwargs):
+            async def plan(_messages):
+                return {"panels": [{"type": panel_type, "title": "분기 자료의 범위", "ticker": "AAPL"}]}
+
+            return SimpleNamespace(ainvoke=plan)
+
+        async def ainvoke(self, messages):
+            content = json.loads(messages[-1].text)
+            assert set(content["observations"]) == selected.keys()
+            evidence = content["observations"]["filing"]
+            assert evidence["sourceUrl"] == source
+            assert evidence["lastRows"] == observed["payload"]["rows"]
+            assert evidence["requestedCount"] == 4 and evidence["missingCount"] == 3
+            return SimpleNamespace(text="요청한 네 분기 중 한 분기를 확인했습니다.")
+
+    async def read(query):
+        pytest.fail(f"An edit with matching observations must not issue another data lookup: {query}")
+
+    async def validate(_program):
+        return []
+
+    async def stage(source, edits, _selected_ids):
+        assert edits[0]["kind"] == "create"
+        return source
+
+    async def orchestrate(*_args, stage_canvas_edit, **_kwargs):
+        result = await stage_canvas_edit(
+            [{"kind": "create", "instruction": "조회 범위를 설명해 주세요.", "observationIds": list(selected)}],
+            {**selected, "irrelevant": observed},
+        )
+        assert result["status"] == "staged"
+        return ResearchResult("범위를 정리했습니다.", {})
+
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    graph, config, payload, _ = await _connected_graph(
+        monkeypatch, orchestrate, _document(), model=Model(), validator=validate, reader=read,
+    )
+    await graph.ainvoke(payload, config)
 
 
 @pytest.mark.asyncio

@@ -147,7 +147,8 @@ async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
     ]
     async def validator(program):
         assert 'FinancialChartPlot(' in program
-        assert ('CanvasItem(' in program) == canvas
+        assert 'CanvasItem(' not in program
+        assert ('canvasChart = QueryPanel(' in program) == canvas
         assert 'IndicatorControls(' not in program
         assert 'Query("technical_analysis_catalog"' in program
         assert ',"instances":$chart0_instances}' in program

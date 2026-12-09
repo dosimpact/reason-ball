@@ -26,7 +26,8 @@ tests {
     expect(reportId).to.match(/^[0-9a-f-]{36}$/);
     expect(state.canvas_reports[reportId].status).to.equal("ready");
     expect(state.canvas_reports[reportId].request.ticker).to.equal("MSFT");
-    expect(state.presentation.program).to.include("CanvasItem(");
+    expect(state.presentation.program).not.to.include("CanvasItem(");
+    expect(state.presentation.canvasItems.map(item=>item.id)).to.have.members(Object.keys(state.canvas_reports[reportId].elements));
     expect(state.presentation.program).to.equal(state.canvas_reports[reportId].program);
     expect(Object.keys(state.canvas_reports[reportId].elements).length).to.be.greaterThan(1);
     bru.setVar("splitReportId",reportId);

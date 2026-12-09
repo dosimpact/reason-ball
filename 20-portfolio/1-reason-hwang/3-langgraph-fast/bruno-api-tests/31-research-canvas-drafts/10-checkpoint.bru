@@ -16,5 +16,12 @@ tests {
     const {values} = res.getBody();
     expect(values.canvasRevision).to.equal(2);
     expect(values.canvasDocument.title).to.equal("Edited");
+    expect(values.canvasDocument).not.to.have.property("ticker");
+    expect(values.canvasDocument.state).to.deep.equal({"$ticker": "MSFT", "$peer": "AMD"});
+    expect(values.canvasDocument).not.to.have.property("conversation");
+    expect(values.messages.map(message => message.id)).to.deep.equal(["restored-turn:user", "restored-turn:assistant"]);
+    expect(values.turnMetadata["restored-turn"]).not.to.have.property("question");
+    expect(values.turnMetadata["restored-turn"]).not.to.have.property("answer");
+    expect(values.turnMetadata["restored-turn"].inlineChatProgram).to.include("root = Text");
   });
 }

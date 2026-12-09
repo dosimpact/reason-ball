@@ -11,13 +11,31 @@ from graph.identifiers import (
     RESEARCH_CANVAS_GRAPH_ID,
     RESEARCH_CANVAS_PREPARE_NODE,
 )
-
-from .node.commit_turn import build_commit_turn
-from .node.deep_research import research_brief
-from .node.prepare_turn import prepare_turn
-from .node.turn_execution import _data_reader, build_turn_execution
-from .schemas import ResearchCanvasQuery
-from .state import ResearchCanvasInput, ResearchCanvasState
+from graph.primary_graphs.research_canvas_agent.node.commit_turn import (
+    build_commit_turn,
+)
+from graph.primary_graphs.research_canvas_agent.node.deep_research import research_brief
+from graph.primary_graphs.research_canvas_agent.node.prepare_turn import prepare_turn
+from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+    _data_reader,
+    build_turn_execution,
+)
+from graph.primary_graphs.research_canvas_agent.node.turn_nodes import (
+    FINALIZE_RESEARCH_NODE,
+    SKILL_METADATA_NODE,
+    SKILL_PIN_NODE,
+    TODO_VALIDATION_NODE,
+    build_turn_nodes,
+    canvas_tools,
+    canvas_validate_todos,
+    finalize_research,
+)
+from graph.primary_graphs.research_canvas_agent.schemas import ResearchCanvasQuery
+from graph.primary_graphs.research_canvas_agent.state import (
+    ResearchCanvasInput,
+    ResearchCanvasOutput,
+    ResearchCanvasState,
+)
 
 
 def build_research_canvas_agent(
@@ -31,17 +49,29 @@ def build_research_canvas_agent(
     execute, run_connected_canvas = build_turn_execution(
         model=model, validator=validator, researcher=researcher, canvas_agent=canvas_agent, reader=reader,
     )
-    commit_turn = build_commit_turn(
+    load_skills, pin_skills, start_research, canvas_model = build_turn_nodes(
         canvas_agent=canvas_agent, execute=execute, run_connected_canvas=run_connected_canvas,
     )
-
-    graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput)
+    graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput, output_schema=ResearchCanvasOutput)
     graph.add_node(RESEARCH_CANVAS_PREPARE_NODE, prepare_turn)
-    graph.add_node(RESEARCH_CANVAS_COMMIT_NODE, commit_turn)
+    graph.add_node(SKILL_METADATA_NODE, load_skills)
+    graph.add_node(SKILL_PIN_NODE, pin_skills)
+    graph.add_node("prepare_research", start_research, destinations=("model", "tools", FINALIZE_RESEARCH_NODE))
+    graph.add_node("model", canvas_model, destinations=("model", TODO_VALIDATION_NODE, FINALIZE_RESEARCH_NODE))
+    graph.add_node(TODO_VALIDATION_NODE, canvas_validate_todos)
+    graph.add_node("tools", canvas_tools, destinations=("model", FINALIZE_RESEARCH_NODE))
+    graph.add_node(FINALIZE_RESEARCH_NODE, finalize_research)
+    graph.add_node(RESEARCH_CANVAS_COMMIT_NODE, build_commit_turn(SKILL_METADATA_NODE), destinations=(SKILL_METADATA_NODE,))
     graph.add_edge(START, RESEARCH_CANVAS_PREPARE_NODE)
-    graph.add_edge(RESEARCH_CANVAS_PREPARE_NODE, RESEARCH_CANVAS_COMMIT_NODE)
+    graph.add_edge(RESEARCH_CANVAS_PREPARE_NODE, SKILL_METADATA_NODE)
+    graph.add_edge(SKILL_METADATA_NODE, SKILL_PIN_NODE)
+    graph.add_edge(SKILL_PIN_NODE, "prepare_research")
+    graph.add_edge(TODO_VALIDATION_NODE, "tools")
+    graph.add_edge(FINALIZE_RESEARCH_NODE, RESEARCH_CANVAS_COMMIT_NODE)
     graph.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)
-    return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID)
+    # The model-call budget remains enforced by the research loop. Leave room for
+    # validation and tool nodes to execute between model calls.
+    return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=48)
 
 
 research_canvas_agent = build_research_canvas_agent(canvas_agent=research_brief)

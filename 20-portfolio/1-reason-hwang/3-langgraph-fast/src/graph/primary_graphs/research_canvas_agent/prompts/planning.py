@@ -91,9 +91,15 @@ number of completed trading sessions.
 Combine economic series, price and reported financials when the request calls for it.
 Use internal knowledge for qualitative context; do not present it as observed numbers.
 Do not combine unlike units or infer causal links from coincident moves.
-For a request to create a broad company introduction Canvas, set overview_ticker to its known
-stock ticker and leave panels empty. A ticker used as a comparison asset NEVER implies a company
-introduction. Explicit comparisons across sources require separate panels and no overview_ticker. A request for a chart of price or a technical indicator
+For a standalone broad company introduction without a resolved edit operation, set overview_ticker
+to its known stock ticker and leave panels empty. For a resolved canvas creation using
+annual_company_financials evidence, leave overview_ticker empty and create the requested panels.
+For an ordinary introduction include an editable business summary, an observation bar chart of
+revenueBillions by periodEnd, and a visible observation table including filingUrl and the requested
+metrics. Use the same annual observation ID for the chart and table. Plot operatingMarginPct on
+a separate scale if requested and available. A ticker used as a comparison asset never implies a
+company introduction. Explicit comparisons across sources require separate panels and no overview_ticker.
+A request for a chart of price or a technical indicator
 uses price panels, even when it names a company. ETFs, indices, and futures are market symbols,
 not companies with SEC filings. Daily price for three months normally means about 63 completed
 daily bars. Use 52 weekly bars for a year when no sampling frequency is specified.

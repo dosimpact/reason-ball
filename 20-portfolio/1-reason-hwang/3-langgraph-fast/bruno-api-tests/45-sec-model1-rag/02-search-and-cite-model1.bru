@@ -1,0 +1,94 @@
+meta {
+  name: Search and cite model 1-only filings
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/sec-analysis/search
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+body:json {
+  {
+    "query": "single supplier optical photonic assemblies",
+    "filingIds": ["{{model1FilingId}}", "filing:0000009319:0000009319-26-000002"],
+    "itemCodes": ["1A"],
+    "topK": 3
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.retrievalMode: eq vector
+}
+
+tests {
+  const body = res.getBody();
+  const quote = bru.getVar("model1Quote");
+  const filingId = bru.getVar("model1FilingId");
+  const generationId = bru.getVar("model1Generation");
+  const hit = body.items.find(item => item.text.includes(quote));
+  test("Gemma scores stay scoped to the requested filing and risk Item", () => {
+    expect(hit).to.be.an("object");
+    expect(hit.similarity).to.be.a("number");
+    for (const item of body.items) {
+      expect(item.filingId).to.equal(filingId);
+      expect(item.generationId).to.equal(generationId);
+      expect(item.itemCode).to.equal("1A");
+      expect(item.type).to.equal("Chunk");
+    }
+  });
+  const baseUrl = req.getUrl().split("/api/sec-analysis/")[0];
+  const headers = { "X-SEC-Modeling-Key": req.getHeader("X-SEC-Modeling-Key") };
+  const evidence = await bru.sendRequest({
+    method: "GET", url: baseUrl + "/api/sec-analysis/evidence/" + encodeURIComponent(hit.evidenceId), headers
+  });
+  test("The model 1 evidence resolves to its original Item and supporting chunk", () => {
+    expect(evidence.status).to.equal(200);
+    expect(evidence.data.id).to.equal(hit.evidenceId);
+    expect(evidence.data.isActive).to.equal(true);
+    expect(evidence.data.generationId).to.equal(generationId);
+    expect(evidence.data.itemId).to.equal(hit.itemId);
+    expect(evidence.data.displayHtml).to.include(quote);
+    expect(evidence.data.supportingChunks.map(chunk => chunk.id)).to.deep.equal([hit.evidenceId]);
+    expect(evidence.data.supportingChunks[0].text).to.include(quote);
+  });
+  const item = await bru.sendRequest({
+    method: "GET", url: baseUrl + "/api/sec-analysis/evidence/" + encodeURIComponent(hit.itemId), headers
+  });
+  test("The current Item itself retains the original citation shape", () => {
+    expect(item.status).to.equal(200);
+    expect(item.data.id).to.equal(hit.itemId);
+    expect(item.data.type).to.equal("Item");
+    expect(item.data.generationId).to.equal(generationId);
+    expect(item.data.itemCode).to.equal("1A");
+    expect(item.data.isActive).to.equal(true);
+    expect(item.data.displayHtml).to.include(quote);
+    expect(item.data.text).to.include(quote);
+  });
+  const [, cik, accession] = filingId.split(":");
+  const listing = await bru.sendRequest({
+    method: "GET",
+    url: baseUrl + `/internal/sec-modeling/filings/${cik}/${accession}/results/1`,
+    headers
+  });
+  test("Stage results expose the same Item body as the original citation", () => {
+    expect(listing.status).to.equal(200);
+    const listed = listing.data.items.find(row => row.id === hit.itemId);
+    expect(listed.displayHtml).to.equal(item.data.displayHtml);
+    expect(listed.text).to.equal(item.data.text);
+    expect(listed).not.to.have.any.keys("displayHtmlZlib", "textZlib");
+  });
+  bru.setVar("model1EvidenceId", hit.evidenceId);
+  bru.setVar("model1OriginalItemId", hit.itemId);
+}
+
+docs {
+  SEC-MODELING-101: The standard search and evidence routes support model 1 alone.
+}

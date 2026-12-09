@@ -1,7 +1,7 @@
 import type { Client } from "@langchain/langgraph-sdk";
 
 import { extractToolActivity } from "../model/toolActivity";
-import type { ChatMessage } from "../model/chatTypes";
+import type { ChatMessage, ChatPresentation } from "../model/chatTypes";
 
 export type ChatHistoryItem = {
   threadId: string;
@@ -53,7 +53,7 @@ export function normalizeThreadMessages(state: unknown, running = false): ChatMe
   if (!isRecord(state) || !isRecord(state.values) || !Array.isArray(state.values.messages)) return [];
   const values = state.values;
   const sourceMessages = state.values.messages;
-  const presentation = isRecord(values.presentation) ? values.presentation : {};
+  const presentation = normalizeChatPresentation(values.presentation);
   const messages: ChatMessage[] = [];
   const createdAt = textValue(state.created_at) || "1970-01-01T00:00:00.000Z";
   const finalAssistantIndex = sourceMessages.findLastIndex((message: unknown) =>
@@ -64,7 +64,7 @@ export function normalizeThreadMessages(state: unknown, running = false): ChatMe
     const question = sourceMessages[start];
     const push = (message: Record<string, unknown>, index: number, role: "user" | "assistant", activities?: ChatMessage["activities"]) => {
       const content = visibleMessageText(message.content);
-      const program = index === finalAssistantIndex ? textValue(presentation.program) : "";
+      const program = index === finalAssistantIndex ? presentation?.program ?? "" : "";
       if (!content.trim() && !program.trim() && !activities?.length) return;
       messages.push({ id: textValue(message.id) || `history-${role}-${index}`, role, content,
         createdAt: textValue(message.created_at) || textValue(message.createdAt) || createdAt, status: running && role === "assistant" && index === finalAssistantIndex ? "streaming" : "complete",
@@ -87,11 +87,24 @@ export function normalizeThreadMessages(state: unknown, running = false): ChatMe
   }
   // A snapshot contains only the latest presentation, never one per historic turn.
   const latest = messages.at(-1);
-  if (latest?.role === "assistant" && typeof presentation.program === "string" && presentation.program.trim()) {
+  if (latest?.role === "assistant" && presentation) {
     latest.program = presentation.program;
-    if (typeof presentation.id === "string") latest.presentationId = presentation.id;
+    if (presentation.id) latest.presentationId = presentation.id;
+    if (presentation.canvasItems) latest.canvasItems = presentation.canvasItems;
   }
   return messages;
+}
+
+export function normalizeChatPresentation(value: unknown): ChatPresentation | undefined {
+  if (!isRecord(value) || typeof value.program !== "string" || !value.program.trim()) return undefined;
+  const canvasItems = Array.isArray(value.canvasItems) ? value.canvasItems.flatMap(item => {
+    if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim()
+      || typeof item.title !== "string" || !item.title.trim()
+      || typeof item.declaration !== "string" || !/^[A-Za-z_][A-Za-z_0-9]*$/.test(item.declaration)
+      || item.declaration === "root") return [];
+    return [{ id: item.id, title: item.title, declaration: item.declaration }];
+  }) : undefined;
+  return { program: value.program, id: typeof value.id === "string" ? value.id : undefined, canvasItems };
 }
 
 function visibleRole(message: Record<string, unknown>): "user" | "assistant" | undefined {

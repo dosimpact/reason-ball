@@ -52,9 +52,9 @@ async def test_all_three_read_tools_execute_and_preserve_scoped_compact_provenan
     client = Client()
     model = Model(
         [
-            [call("search_sec_evidence", {"query": "revenue", "filingIds": [FID]})],
-            [call("query_sec_xbrl_facts", {"filingIds": [FID]})],
-            [call("get_sec_evidence", {"evidenceId": "row1"})],
+            [call("graph_search_evidence_sec", {"query": "revenue", "filingIds": [FID]})],
+            [call("graph_query_xbrl_facts_sec", {"filingIds": [FID]})],
+            [call("graph_get_evidence_sec", {"evidenceId": "row1"})],
         ]
     )
     result = await research_modeling(model, {"filing": FILING}, "sales", client=client)
@@ -63,7 +63,7 @@ async def test_all_three_read_tools_execute_and_preserve_scoped_compact_provenan
     assert result["sources"][0]["filingId"] == FID
     assert len(result["sources"][0]["text"]) == 3000
     assert "SECRET_HTML" not in json.dumps(result)
-    assert result["sources"][0]["sourceTool"] == "get_sec_evidence"
+    assert result["sources"][0]["sourceTool"] == "graph_get_evidence_sec"
 
 
 @pytest.mark.asyncio
@@ -71,8 +71,8 @@ async def test_cross_filing_requests_and_unguessed_evidence_are_rejected_before_
     client = Client()
     model = Model(
         [
-            [call("search_sec_evidence", {"query": "x", "filingIds": ["other"]})],
-            [call("get_sec_evidence", {"evidenceId": "guessed"})],
+            [call("graph_search_evidence_sec", {"query": "x", "filingIds": ["other"]})],
+            [call("graph_get_evidence_sec", {"evidenceId": "guessed"})],
         ]
     )
     result = await research_modeling(model, {"filing": FILING}, "sales", client=client)
@@ -85,7 +85,7 @@ async def test_cross_filing_requests_and_unguessed_evidence_are_rejected_before_
 async def test_bad_response_or_outage_falls_back_without_sources_or_secret(wrong, fail):
     client = Client(wrong, fail)
     result = await research_modeling(
-        Model([[call("query_sec_xbrl_facts", {"filingIds": [FID]})]]),
+        Model([[call("graph_query_xbrl_facts_sec", {"filingIds": [FID]})]]),
         {"filing": FILING},
         "sales",
         client=client,
@@ -102,7 +102,7 @@ async def test_empty_results_are_not_absence_of_filing():
             return {"items": []}
 
     result = await research_modeling(
-        Model([[call("query_sec_xbrl_facts", {"filingIds": [FID]})]]),
+        Model([[call("graph_query_xbrl_facts_sec", {"filingIds": [FID]})]]),
         {"filing": FILING},
         "sales",
         client=Empty(),

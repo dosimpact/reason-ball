@@ -68,6 +68,7 @@ def test_quarterly_revenue_route_preserves_the_requested_scope():
     assert requested_quarterly_revenue("AAPL과 MSFT의 분기 매출 비교 표") is None
     assert requested_quarterly_revenue("AAPL 2025년 1분기 매출을 표로 보여줘") is None
     assert requested_quarterly_revenue("AAPL 분기 매출과 순이익을 표로 보여줘") is None
+    assert requested_quarterly_revenue("AAPL 공시가 없으면 수집하고 분기 매출 표를 보여줘") is None
 
 
 def test_quarterly_net_income_route_preserves_the_requested_scope():
@@ -75,6 +76,7 @@ def test_quarterly_net_income_route_preserves_the_requested_scope():
     assert requested_quarterly_net_income("AAPL 분기 주당순이익 표") is None
     assert requested_quarterly_net_income("AAPL과 MSFT의 분기 순이익 비교 표") is None
     assert requested_quarterly_net_income("AAPL의 분기 매출과 순이익을 표로 보여줘") is None
+    assert requested_quarterly_net_income("Download missing AAPL filings and show quarterly net income in a table") is None
 
 
 def test_ttm_per_calculates_only_from_the_four_displayed_contiguous_quarters():

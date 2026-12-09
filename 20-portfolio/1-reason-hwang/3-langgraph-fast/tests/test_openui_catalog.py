@@ -73,6 +73,6 @@ async def test_actual_model_prompt_contains_catalog_and_rereads_updates(tmp_path
         assert "taLayout" not in last
 
 
-def test_catalog_does_not_expand_canvas_identity_permissions():
-    assert canvas_item_errors('root = CanvasItem("saved:chart", "Price", [])', {"saved:chart"}) == []
-    assert canvas_item_errors('root = CanvasItem("foreign", "Price", [])', {"saved:chart"})
+def test_catalog_requires_host_owned_canvas_boundaries():
+    assert canvas_item_errors('root = Col([canvasChart])\ncanvasChart = QueryPanel([])', {"canvasChart"}) == []
+    assert canvas_item_errors('root = CanvasItem("foreign", "Price", [])', {"canvasChart"})

@@ -1,0 +1,21 @@
+meta {
+  name: SEC-MODELING-ADMIN-002 queue 8-K/A model 1
+  type: http
+  seq: 28
+}
+post {
+  url: {{baseUrl}}/modeling/filings/0001045810/0001045810-26-000010/model-1/runs
+  body: json
+  auth: none
+}
+body:json {
+  {}
+}
+assert {
+  res.status: eq 202
+}
+tests {
+  test("The date-less stored 8-K/A can queue stage 1", function () {
+    expect(res.getBody().status).to.equal("QUEUED");
+  });
+}

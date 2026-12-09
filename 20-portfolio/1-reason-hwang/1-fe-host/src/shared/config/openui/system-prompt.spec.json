@@ -37,10 +37,6 @@
       "signature": "Spacer()",
       "description": "Fills the free space in a Row."
     },
-    "CanvasItem": {
-      "signature": "CanvasItem(id: string, title: string, children: Node[])",
-      "description": "A selectable inline result. Canvas users can pin this child UI by clicking Add to Canvas; id must be stable and unique within the response. Keep controls, chart, and explanatory content needed by this item together in children."
-    },
     "Title": {
       "signature": "Title(text: string, size?: \"sm\" | \"md\" | \"lg\" | \"xl\" | \"2xl\" | \"3xl\", color?: Color)",
       "description": "Heading; md for a card title, lg for a section, 2xl for a big number."
@@ -111,7 +107,7 @@
     },
     "RichTextEditor": {
       "signature": "RichTextEditor(value: $binding<RichTextDocument>, label?: string)",
-      "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}]."
+      "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type paragraph, heading (attrs.level 1, 2 or 3), or table (tableRow > tableHeader or tableCell > paragraph). Use text nodes with bold, italic or link marks. Link marks specify attrs.href."
     },
     "Select": {
       "signature": "Select(value: $binding<string>, options: (string | {value: string, label: string})[], label?: string, placeholder?: string)",
@@ -361,7 +357,6 @@
     {
       "name": "Canvas",
       "components": [
-        "CanvasItem",
         "FinancialSeriesChart",
         "FinancialChartPlot",
         "QueryPanel",
@@ -378,12 +373,12 @@
       "notes": [
         "- Use FinancialSeriesChart only for complex series with at least 10 distinct dates with verified values. OHLC, mixed chart types, different axes, baselines, markers or reference lines qualify as complex. Use Chart for simple trends or fewer than 10 observed dates. Whitespace, duplicated dates across series and invented values do not increase the count.",
         "- FinancialChartPlot draws a verified technical analysis snapshot with price, volume and indicator panes. Fetch it with data = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, indicators: \"SMA,RSI,MACD\"}, {bars: [], status: \"loading\"}). The Host uses ordinary charts if fewer than 10 completed bars are available.",
-        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each CanvasItem.",
+        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each pinnable panel.",
         "- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.",
         "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.",
         "- Use ResearchCanvasData(\"sec\", result) or ResearchCanvasData(\"fred\", result) with verified connector observations from Query(\"research_canvas_sec\", ...) or Query(\"research_canvas_fred\", ...). Preserve source, as-of date and units.",
         "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
-        "- Keep a scenario Slider and the reactive WaterfallChart together in one CanvasItem. Mark scenario calculations as assumptions and distinguish them from observed values.",
+        "- Keep a scenario Slider and the reactive WaterfallChart together in one Card. Mark scenario calculations as assumptions and distinguish them from observed values.",
         "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available."
       ]
     },
@@ -690,9 +685,6 @@
       "Spacer": {
         "$ref": "#/$defs/Spacer"
       },
-      "CanvasItem": {
-        "$ref": "#/$defs/CanvasItem"
-      },
       "Title": {
         "$ref": "#/$defs/Title"
       },
@@ -884,7 +876,6 @@
       "Popover",
       "Divider",
       "Spacer",
-      "CanvasItem",
       "Title",
       "Text",
       "Caption",
@@ -1216,30 +1207,6 @@
         "properties": {},
         "additionalProperties": false,
         "description": "Fills the free space in a Row."
-      },
-      "CanvasItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1
-          },
-          "children": {
-            "type": "array",
-            "items": {}
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "children"
-        ],
-        "additionalProperties": false,
-        "description": "A selectable inline result. Canvas users can pin this child UI by clicking Add to Canvas; id must be stable and unique within the response. Keep controls, chart, and explanatory content needed by this item together in children."
       },
       "Title": {
         "type": "object",
@@ -1782,138 +1749,385 @@
         "type": "object",
         "properties": {
           "value": {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "doc"
-              },
-              "content": {
-                "type": "array",
-                "items": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "type": "string",
-                          "const": "heading"
-                        },
-                        "attrs": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "doc"
+                  },
+                  "content": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
                           "type": "object",
                           "properties": {
-                            "level": {
-                              "type": "number",
-                              "const": 3
+                            "type": {
+                              "type": "string",
+                              "const": "paragraph"
+                            },
+                            "content": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "text"
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "marks": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "type": {
+                                              "type": "string",
+                                              "const": "bold"
+                                            }
+                                          },
+                                          "required": [
+                                            "type"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "type": {
+                                              "type": "string",
+                                              "const": "italic"
+                                            }
+                                          },
+                                          "required": [
+                                            "type"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "type": {
+                                              "type": "string",
+                                              "const": "link"
+                                            },
+                                            "attrs": {
+                                              "type": "object",
+                                              "properties": {
+                                                "href": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "href"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "type",
+                                            "attrs"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
-                            "level"
+                            "type"
                           ],
                           "additionalProperties": false
                         },
-                        "content": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "text"
-                              },
-                              "text": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "marks": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "type": {
-                                      "type": "string",
-                                      "const": "bold"
-                                    }
-                                  },
-                                  "required": [
-                                    "type"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              }
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "heading"
                             },
-                            "required": [
-                              "type",
-                              "text"
-                            ],
-                            "additionalProperties": false
-                          }
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "attrs"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "type": "string",
-                          "const": "paragraph"
+                            "attrs": {
+                              "type": "object",
+                              "properties": {
+                                "level": {
+                                  "type": "number",
+                                  "enum": [
+                                    1,
+                                    2,
+                                    3
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "level"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "content": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "text"
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "marks": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "type": {
+                                              "type": "string",
+                                              "const": "bold"
+                                            }
+                                          },
+                                          "required": [
+                                            "type"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "type": {
+                                              "type": "string",
+                                              "const": "italic"
+                                            }
+                                          },
+                                          "required": [
+                                            "type"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "type": {
+                                              "type": "string",
+                                              "const": "link"
+                                            },
+                                            "attrs": {
+                                              "type": "object",
+                                              "properties": {
+                                                "href": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "href"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "type",
+                                            "attrs"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "attrs"
+                          ],
+                          "additionalProperties": false
                         },
-                        "content": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "text"
-                              },
-                              "text": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "marks": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "type": {
-                                      "type": "string",
-                                      "const": "bold"
-                                    }
-                                  },
-                                  "required": [
-                                    "type"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              }
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "table"
                             },
-                            "required": [
-                              "type",
-                              "text"
-                            ],
-                            "additionalProperties": false
-                          }
+                            "content": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "tableRow"
+                                  },
+                                  "content": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": [
+                                            "tableHeader",
+                                            "tableCell"
+                                          ]
+                                        },
+                                        "content": {
+                                          "minItems": 1,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "type": "string",
+                                                "const": "paragraph"
+                                              },
+                                              "content": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "const": "text"
+                                                    },
+                                                    "text": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "marks": {
+                                                      "type": "array",
+                                                      "items": {
+                                                        "oneOf": [
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "type": {
+                                                                "type": "string",
+                                                                "const": "bold"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "type"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "type": {
+                                                                "type": "string",
+                                                                "const": "italic"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "type"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "type": {
+                                                                "type": "string",
+                                                                "const": "link"
+                                                              },
+                                                              "attrs": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                  "href": {
+                                                                    "type": "string"
+                                                                  }
+                                                                },
+                                                                "required": [
+                                                                  "href"
+                                                                ],
+                                                                "additionalProperties": false
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "type",
+                                                              "attrs"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "type",
+                                                    "text"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "content"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "content"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "content"
+                          ],
+                          "additionalProperties": false
                         }
-                      },
-                      "required": [
-                        "type"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
-                  ]
-                }
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string"
               }
-            },
-            "required": [
-              "type"
-            ],
-            "additionalProperties": false
+            ]
           },
           "label": {
             "type": "string"
@@ -1923,7 +2137,7 @@
           "value"
         ],
         "additionalProperties": false,
-        "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type heading (attrs: {level: 3}) or paragraph. Each block may contain text nodes, and text nodes may have marks: [{type: \"bold\"}]."
+        "description": "Editable rich text bound to a native Tiptap JSON document. Use a dedicated $binding with type doc and content blocks of type paragraph, heading (attrs.level 1, 2 or 3), or table (tableRow > tableHeader or tableCell > paragraph). Use text nodes with bold, italic or link marks. Link marks specify attrs.href."
       },
       "Select": {
         "type": "object",

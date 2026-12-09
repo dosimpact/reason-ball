@@ -11,6 +11,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Ready: Story = { play: async ({ canvasElement, args }) => {
   const canvas = within(canvasElement);
+  await expect(canvas.getByRole("combobox", { name: "모델링 2 추출 모델" })).toBeVisible();
+  await userEvent.click(canvas.getByRole("button", { name: "모델링 1 실행" }));
+  await expect(args.start).toHaveBeenCalledWith(1, undefined);
   await userEvent.click(canvas.getByRole("button", { name: "모델링 2 실행" }));
   await expect(args.start).toHaveBeenCalledWith(2, "gpt-5.6-sol");
   await userEvent.click(canvas.getByText("1 Business", { exact: true }));
@@ -102,5 +105,30 @@ export const ResultsRefreshFailed: Story = {
     await expect(canvas.getByRole("button", { name: "이전 결과" })).toBeEnabled();
     await userEvent.click(canvas.getByRole("button", { name: "다시 조회" }));
     await expect(args.refresh).toHaveBeenCalled();
+  },
+};
+
+const currentReport: ModelingFiling = {
+  ...filing,
+  formType: "8-K/A",
+  stages: {
+    "1": { status: "unprocessed" },
+    "2": { status: "input_required" },
+    "3": { status: "unprocessed" },
+  },
+};
+export const CollectedFormWithoutModeling: Story = {
+  args: { filings: [currentReport], selected: currentReport, result: null },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const form = canvas.getByRole("combobox", { name: "공시 양식" });
+    const options = within(form).getAllByRole("option").map(option => option.textContent);
+    await expect(options).toEqual(["전체 양식", "10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"]);
+    await userEvent.selectOptions(form, "8-K/A");
+    await userEvent.click(canvas.getByRole("button", { name: "공시 필터 적용" }));
+    await expect(args.applyFilters).toHaveBeenCalledWith(expect.objectContaining({ formType: "8-K/A" }));
+    await expect(canvas.getByRole("button", { name: "모델링 1 실행" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "모델링 2 실행" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "모델링 3 실행" })).toBeEnabled();
   },
 };

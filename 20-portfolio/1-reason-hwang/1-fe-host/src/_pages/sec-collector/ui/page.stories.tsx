@@ -10,7 +10,15 @@ const filings: Filing[] = [{ cik: "0000320193", accessionNo: "0000320193-26-0000
 function list<T>(items: T[], filters: { page: number; pageSize: number }) { return { filters, items, pagination: { page: filters.page, pageSize: filters.pageSize, totalItems: items.length, totalPages: items.length ? 1 : 0, hasNextPage: false } }; }
 const fixture: CollectorServices = {
   ...collectorServices,
-  fetchOverview: async () => ({ companies: 2, tickerCompanies: 2, totalFilings: 2, contentFilings: 1, forms: [{ formType: "10-K", total: 1, content: 1 }, { formType: "10-K/A", total: 1, content: 0 }], retrievedAt: "2026-11-14T00:00:00Z" }),
+  fetchOverview: async () => ({
+    companies: 3,
+    tickerCompanies: 2,
+    totalFilings: 5,
+    contentFilings: 4,
+    collectorFilings: { total: 2, content: 1, formTypes: ["10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"] },
+    forms: [{ formType: "10-K", total: 1, content: 1 }, { formType: "10-K/A", total: 1, content: 0 }, { formType: "S-1", total: 3, content: 3 }],
+    retrievedAt: "2026-11-14T00:00:00Z",
+  }),
   fetchCompanies: async filters => { const { items, pagination } = list(companies.filter(company => !filters.q || `${company.name} ${company.ticker}`.toLowerCase().includes(filters.q.toLowerCase())), filters); return { items, pagination }; },
   fetchFilings: async filters => list(filings.filter(filing => (!filters.cik || filing.cik === filters.cik) && (!filters.status || filing.status === filters.status) && (!filters.formType || filing.formType === filters.formType) && (!filters.since || (filing.filingDate ?? "") >= filters.since) && (!filters.until || (filing.filingDate ?? "") <= filters.until) && (filters.hasContent === undefined || filing.hasContent === filters.hasContent)), filters),
   syncCompanies: fn(async () => ({ job: "companies:sync", correlationId: "test", requestedAt: "2026-11-14", syncedCount: 2 })),
@@ -32,15 +40,69 @@ const fixture: CollectorServices = {
 const meta = { title: "SEC Collector/Dashboard", component: SecCollectorPage, args: { services: fixture } } satisfies Meta<typeof SecCollectorPage>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const MetricScopes: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const metrics = within(canvas.getByRole("region", { name: "수집 현황" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const targetHelp = metrics.getByRole("button", { name: "수집 대상 공시 집계 기준" });
+    const contentHelp = metrics.getByRole("button", { name: "수집 대상 중 원문 보유 공시 집계 기준" });
+
+    await expect(await metrics.findByText("1", { exact: true })).toBeVisible();
+    await expect(metrics.getByRole("img", { name: /원문 보유율 50%/ })).toBeVisible();
+    await expect(metrics.getByText("원문 보유 50%")).toBeVisible();
+    await expect(metrics.getAllByText("2", { exact: true })).toHaveLength(2);
+    await expect(metrics.queryByText("5", { exact: true })).not.toBeInTheDocument();
+    await expect(metrics.queryByText("4", { exact: true })).not.toBeInTheDocument();
+    await expect(metrics.getAllByRole("button", { name: /집계 기준$/ })).toHaveLength(4);
+
+    await userEvent.click(targetHelp);
+    const targetTooltip = await body.findByRole("tooltip");
+    await expect(targetTooltip).toHaveTextContent("티커 보유 기업");
+    await expect(targetTooltip).toHaveTextContent("10-K, 10-K/A, 10-Q, 10-Q/A, 8-K, 8-K/A");
+    await expect(targetHelp).toHaveAccessibleDescription(/티커 보유 기업/);
+    await userEvent.tab();
+    await expect(contentHelp).toHaveFocus();
+    await waitFor(() => expect(body.getByText(/비어 있지 않은 원문이 저장된/)).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    await userEvent.click(canvas.getByText("전체 공시 양식별 통계"));
+    await expect(canvas.getByText("S-1: 메타데이터 3 / 원문 보유 3")).toBeVisible();
+  },
+};
+export const NoCollectionTargets: Story = {
+  args: {
+    services: {
+      ...fixture,
+      fetchOverview: async () => {
+        const overview = await fixture.fetchOverview();
+        return {
+          ...overview,
+          collectorFilings: { ...overview.collectorFilings, total: 0, content: 0 },
+        };
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const metrics = within(canvas.getByRole("region", { name: "수집 현황" }));
+
+    await expect(await metrics.findByText("수집 대상 없음")).toBeVisible();
+    await expect(metrics.queryByRole("img", { name: /원문 보유율/ })).not.toBeInTheDocument();
+  },
+};
 export const OverviewAndDetail: Story = { play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByRole("checkbox", { name: "일괄 수집 대상 AAPL" })).toBeVisible());
-  await userEvent.click(canvas.getByRole("button", { name: "공시 상세 0000320193-26-000001" }));
-  await expect(canvas.getByRole("link", { name: /저장 원문/ })).toHaveAttribute("target", "_blank");
-  await expect(canvas.getByRole("link", { name: /저장 원문/ })).toHaveAttribute("rel", "noopener noreferrer");
-  await userEvent.click(canvas.getByRole("button", { name: "공시 보기 AAPL" }));
-  await waitFor(() => expect(canvas.getByText(/기업 필터: CIK 0000320193/)).toBeVisible());
-  await expect(canvas.getByLabelText("CIK")).toHaveValue("0000320193");
+  const expandApple = await canvas.findByRole("button", { name: "Apple Inc. (AAPL) 공시 펼치기" });
+  await expect(canvas.getByRole("cell", { name: "AAPL 수집 대상 현황" })).toHaveTextContent("집계 미제공");
+  await userEvent.click(expandApple);
+  await expect(expandApple).toHaveAttribute("aria-expanded", "true");
+  const appleFilings = within(await canvas.findByRole("table", { name: "Apple Inc. 공시" }));
+  await expect(appleFilings.getByRole("cell", { name: "0000320193-26-000001" })).toBeVisible();
+  const source = appleFilings.getByRole("link", { name: "원문 보기" });
+  await expect(source).toHaveAttribute("target", "_blank");
+  await expect(source).toHaveAttribute("rel", "noopener noreferrer");
 } };
 export const SelectedCollection: Story = { play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
@@ -53,8 +115,9 @@ export const SelectedCollection: Story = { play: async ({ canvasElement }) => {
   await expect(confirmation.getByText("최근 20년")).toBeVisible();
   await userEvent.click(confirmation.getByRole("checkbox", { name: "수집 대상과 기간을 확인했습니다." }));
   await userEvent.click(confirmation.getByRole("button", { name: "수집 시작" }));
-  await waitFor(() => expect(canvas.getByText("완료", { exact: true })).toBeVisible());
-  await expect(canvas.getByRole("region", { name: "현재 수집 작업" })).toHaveTextContent("Apple Inc.");
+  const recentRun = within(await canvas.findByRole("region", { name: "최근 수집 작업" }));
+  await expect(recentRun.getByText("완료", { exact: true })).toBeVisible();
+  await expect(recentRun.getByText(/대상: Apple Inc\./)).toBeVisible();
 } };
 
 export const CompanyActionsAndFilters: Story = { play: async ({ canvasElement }) => {
@@ -101,18 +164,30 @@ export const Empty: Story = { args: { services: { ...fixture, fetchCompanies: as
 export const ApiFailure: Story = { args: { services: { ...fixture, fetchOverview: async () => { throw new Error("BFF 연결 실패"); } } }, play: async ({ canvasElement }) => { await waitFor(() => expect(within(canvasElement).getByRole("alert")).toHaveTextContent("BFF 연결 실패")); } };
 export const ScopeAndFilterReset: Story = { play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByRole("button", { name: "공시 보기 MSFT" })).toBeVisible());
-  await userEvent.type(canvas.getByLabelText("티커", { exact: true }), "AAPL");
-  await userEvent.click(canvas.getByRole("button", { name: "공시 조회" }));
-  await userEvent.click(canvas.getByRole("button", { name: "공시 보기 MSFT" }));
-  await waitFor(() => expect(canvas.getByLabelText("CIK", { exact: true })).toHaveValue("0000789019"));
-  await expect(canvas.getByLabelText("티커", { exact: true })).toHaveValue("");
-  await userEvent.type(canvas.getByLabelText("양식", { exact: true }), "10-K/A");
-  await userEvent.selectOptions(canvas.getByLabelText("다운로드 상태"), "failed");
-  await userEvent.click(canvas.getByRole("button", { name: "전체 공시" }));
-  await waitFor(() => expect(canvas.getByLabelText("CIK", { exact: true })).toHaveValue(""));
-  await expect(canvas.getByLabelText("양식", { exact: true })).toHaveValue("");
-  await expect(canvas.getByLabelText("다운로드 상태")).toHaveValue("");
+  await userEvent.click(await canvas.findByRole("button", { name: "Apple Inc. (AAPL) 공시 펼치기" }));
+  await expect(await canvas.findByRole("table", { name: "Apple Inc. 공시" })).toBeVisible();
+  await userEvent.type(canvas.getByLabelText("공시 양식"), "10-K");
+  await userEvent.selectOptions(canvas.getByLabelText("원문 보유"), "true");
+  await userEvent.click(canvas.getByRole("button", { name: "공시 검색" }));
+
+  await userEvent.click(canvas.getByRole("button", { name: "Microsoft Corporation (MSFT) 공시 펼치기" }));
+  await expect(canvas.queryByRole("table", { name: "Apple Inc. 공시" })).not.toBeInTheDocument();
+  const microsoftFilings = await canvas.findByRole("table", { name: "Microsoft Corporation 공시" });
+  await expect(microsoftFilings).toHaveTextContent("0000789019-26-000002");
+  await expect(canvas.getByLabelText("공시 양식")).toHaveValue("");
+  await expect(canvas.getByLabelText("원문 보유")).toHaveValue("");
+
+  await userEvent.type(canvas.getByLabelText("공시 양식"), "10-Q");
+  await userEvent.selectOptions(canvas.getByLabelText("원문 보유"), "true");
+  await userEvent.click(canvas.getByRole("button", { name: "공시 검색" }));
+  await expect(await canvas.findByText("공시가 없습니다.")).toBeVisible();
+  await userEvent.click(canvas.getByRole("button", { name: "공시 조건 초기화" }));
+  await expect(await canvas.findByRole("table", { name: "Microsoft Corporation 공시" })).toHaveTextContent("0000789019-26-000002");
+  await expect(canvas.getByLabelText("공시 양식")).toHaveValue("");
+  await expect(canvas.getByLabelText("원문 보유")).toHaveValue("");
+
+  await userEvent.click(canvas.getByRole("button", { name: "Microsoft Corporation (MSFT) 공시 접기" }));
+  await expect(canvas.queryByRole("table", { name: "Microsoft Corporation 공시" })).not.toBeInTheDocument();
 } };
 
 const apiExecutor = fn<ApiTestExecutor>(async (request, onEvent, signal) => {
@@ -178,24 +253,46 @@ export const ApiStreamConnectionAbort: Story = { args: { apiExecutor }, play: as
 export const CompanyFilingCounts: Story = {
   args: { services: { ...fixture, fetchCompanies: async filters => ({
     items: [
-      { ...companies[0], filingCounts: { total: 275, byFormType: [{ formType: "10-K", count: 21 }, { formType: "10-K/A", count: 1 }, { formType: "8-K", count: 253 }] } },
-      { ...companies[1], filingCounts: { total: 0, byFormType: [] } },
+      { ...companies[0], collectorFilings: { total: 275, content: 220 }, filingCounts: { total: 278, byFormType: [{ formType: "10-K", count: 21 }, { formType: "10-K/A", count: 1 }, { formType: "8-K", count: 253 }, { formType: "S-1", count: 3 }] } },
+      { ...companies[1], collectorFilings: { total: 0, content: 0 }, filingCounts: { total: 0, byFormType: [] } },
     ],
     pagination: { page: filters.page, pageSize: filters.pageSize, totalItems: 2, totalPages: 1, hasNextPage: false },
   }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("275"));
+    await waitFor(() => expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("278"));
     const breakdown = canvas.getByRole("cell", { name: "AAPL 양식별 수집" });
     await expect(breakdown).toHaveTextContent("10-K 21");
     await expect(breakdown).toHaveTextContent("10-K/A 1");
     await expect(breakdown).toHaveTextContent("8-K 253");
+    await expect(breakdown).toHaveTextContent("S-1 3");
+    const appleCoverage = within(canvas.getByRole("cell", { name: "AAPL 수집 대상 현황" }));
+    await expect(appleCoverage.getByText("수집 대상 공시").nextElementSibling).toHaveTextContent(/^275$/);
+    await expect(appleCoverage.getByText("수집 대상 중 원문 보유 공시").nextElementSibling).toHaveTextContent(/^220$/);
+    await expect(appleCoverage.getByText("원문 보유율").nextElementSibling).toHaveTextContent(/^80%$/);
     await expect(canvas.getByRole("cell", { name: "MSFT 수집 공시 전체" })).toHaveTextContent("0");
     await expect(canvas.getByRole("cell", { name: "MSFT 양식별 수집" })).toHaveTextContent("수집 공시 없음");
+    const microsoftCoverage = within(canvas.getByRole("cell", { name: "MSFT 수집 대상 현황" }));
+    await expect(microsoftCoverage.getAllByText("0", { exact: true })).toHaveLength(2);
+    await expect(microsoftCoverage.getByText("원문 보유율").nextElementSibling).toHaveTextContent(/^—$/);
     const appleRow = canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" }).closest("tr")!;
     await userEvent.click(within(appleRow).getByRole("button", { name: /공시 펼치기/ }));
     await waitFor(() => expect(canvas.getByRole("table", { name: "Apple Inc. 공시" })).toBeVisible());
     await expect(canvas.getByRole("link", { name: "원문 보기" })).toBeVisible();
-    await expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("275");
+    await expect(canvas.getByRole("cell", { name: "AAPL 수집 공시 전체" })).toHaveTextContent("278");
+  },
+};
+
+export const CompanyCoverageRounding: Story = {
+  args: { services: { ...fixture, fetchCompanies: async filters => list([
+    { ...companies[0], collectorFilings: { total: 1_001, content: 1_000 } },
+    { ...companies[1], collectorFilings: { total: 1_001, content: 1 } },
+  ], filters) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const apple = within(await canvas.findByRole("cell", { name: "AAPL 수집 대상 현황" }));
+    const microsoft = within(canvas.getByRole("cell", { name: "MSFT 수집 대상 현황" }));
+    await expect(apple.getByText(">99.9%", { exact: true })).toBeVisible();
+    await expect(microsoft.getByText("<0.1%", { exact: true })).toBeVisible();
   },
 };

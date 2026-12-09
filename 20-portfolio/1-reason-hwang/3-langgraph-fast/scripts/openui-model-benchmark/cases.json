@@ -1,0 +1,40 @@
+[
+  {
+    "id": "table-basic",
+    "question": "가상 기업 A·B의 2025년 매출과 영업이익을 OpenUI Table 한 개로 비교해 줘. 단위는 백만 USD로 표시해 줘.",
+    "evidence": {"year": 2025, "unit": "백만 USD", "rows": [["기업 A", 126.5, 23.4], ["기업 B", 83.2, -4.1]]},
+    "criteria": "Table 한 개에 두 기업과 네 수치, 2025년, 백만 USD 표시."
+  },
+  {
+    "id": "table-dynamic",
+    "question": "가상 분기 관측값을 Table로 만들어 줘. rows 선언에 원자료의 네 필드명과 값·순서를 보존하고, @Each로 각 행을 만들고 원자료에 없는 값은 '미공개'로 표시해 줘. 단위는 십억 USD야.",
+    "evidence": {"unit": "십억 USD", "rows": [{"보고 기간":"2025-Q1","매출 (USD)":12.3,"YoY 변화율 (%)":-2.4,"사업부명":"클라우드"},{"보고 기간":"2025-Q2","매출 (USD)":null,"YoY 변화율 (%)":null,"사업부명":"클라우드"},{"보고 기간":"2025-Q3","매출 (USD)":14.8,"YoY 변화율 (%)":7.25,"사업부명":"클라우드"}]},
+    "criteria": "Table + reachable @Each + rows 원자료 3행과 네 키 보존. Q2의 두 null만 '미공개'로, 십억 USD 표시."
+  },
+  {
+    "id": "chart-reactive",
+    "question": "가상 월별 가격을 선 차트로 그려 줘. $ticker 기본은 ALFA이고 Select로 BETA로 바꿀 수 있어야 해. Chart 데이터는 ticker로 조회한 선택 종목 데이터에 연결하고 단위는 USD/주로 표시해 줘.",
+    "evidence": {"unit": "USD/주", "ALFA": [{"month":"2025-01","value":10.75},{"month":"2025-02","value":11.2},{"month":"2025-03","value":10.9}],"BETA":[{"month":"2025-01","value":42},{"month":"2025-02","value":null},{"month":"2025-03","value":43.8}]},
+    "criteria": "Select와 선 Chart가 같은 $ticker를 읽고 ALFA가 기본. 6개 값(한 null), 3개 월, USD/주 보존."
+  },
+  {
+    "id": "chart-quoted-keys",
+    "question": "가상 지역별 매출을 막대 차트로 만들어 줘. 차트의 x 키는 '시장 / 국가', 시리즈 키는 '매출 YoY %'와 '영업이익 YoY %' 그대로 써 줘. Select의 $period 기본은 2025-Q3이고 2025-Q4로 바꾸면 차트 데이터도 바뀌어야 해. 빈 값은 null 그대로, 단위는 %로 보여 줘.",
+    "evidence": {"2025-Q3":[{"시장 / 국가":"한국","매출 YoY %":3.5,"영업이익 YoY %":-1.2},{"시장 / 국가":"미국","매출 YoY %":8.1,"영업이익 YoY %":null}],"2025-Q4":[{"시장 / 국가":"한국","매출 YoY %":4.25,"영업이익 YoY %":0.75},{"시장 / 국가":"미국","매출 YoY %":7.2,"영업이익 YoY %":2.8}]},
+    "criteria": "Select와 막대 Chart가 같은 $period를 읽고 2025-Q3 기본. 두 기간·두 지역·두 시리즈·8개 값과 x·시리즈 키를 그대로 보존. % 표시."
+  },
+  {
+    "id": "edit-text",
+    "question": "고용 블록의 본문만 ‘전월보다 2.1% 늘었습니다.’로 바꿔 줘. 고용 제목과 금리 블록은 그대로야.",
+    "program": "root = Col([left,right],3)\nleft = Card([Title(\"금리\"),Text(\"금리 추이\")])\nright = Card([Title(\"고용\"),Text(\"고용 추이\")])",
+    "target": "right",
+    "criteria": "right만 수정. 고용 제목과 나머지 선언이 그대로이며, 본문은 정확한 새 문장."
+  },
+  {
+    "id": "edit-chart",
+    "question": "매출 차트에서 기존 월별 매출 막대는 유지하면서 월별 영업이익 막대도 추가해 줘. 제목은 '월별 실적 (백만 USD)'로 바꾸고 기존 $period 연결, 두 분기 데이터, 음수와 null, 메모, 배치를 유지해 줘.",
+    "program": "root = Col([controls,sales,notes],3)\ncontrols = Card([Select($period,[\"2025-Q1\",\"2025-Q2\"],\"분기\")])\nsales = Card([Title(\"월별 매출 (백만 USD)\"),Chart(\"bar\",data[$period],\"월\",[\"매출 (백만 USD)\"])])\nnotes = Card([Title(\"메모\"),Text(\"가상 수치이며 미공개 값은 null입니다.\")])\n$period = \"2025-Q1\"\ndata = {\"2025-Q1\":[{\"월\":\"2025-01\",\"매출 (백만 USD)\":32.4,\"영업이익 (백만 USD)\":3.1},{\"월\":\"2025-02\",\"매출 (백만 USD)\":28.3,\"영업이익 (백만 USD)\":-1.8}],\"2025-Q2\":[{\"월\":\"2025-04\",\"매출 (백만 USD)\":36.2,\"영업이익 (백만 USD)\":4.5},{\"월\":\"2025-05\",\"매출 (백만 USD)\":31,\"영업이익 (백만 USD)\":null}]}",
+    "target": "sales",
+    "criteria": "sales만 수정. 제목과 두 시리즈가 정확하고 data[$period], 월 x축, 막대 종류, 나머지 선언과 모든 데이터 유지."
+  }
+]

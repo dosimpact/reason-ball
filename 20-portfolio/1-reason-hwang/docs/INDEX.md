@@ -24,6 +24,8 @@
 | FastAPI·LangGraph | [LangGraph INDEX](stock/tech-shared/3-langgraph-fast/INDEX.md) |
 | DB·모니터링 | [Infrastructure](stock/tech-shared/infra/1-infra-graph-rag/1-infra-l1-setup.md) |
 | OAuth proxy | [OAuth proxy](stock/tech-shared/infra/2-codex-oauth-proxy/1-infra-l2-codex-proxy.md) |
+| Antigravity CLI 작업 위임 | [로컬 작업 API](stock/tech-shared/infra/4-agy-oauth-proxy/INDEX.md) |
+| Ollama | [Ollama 운영 설계](stock/tech-shared/infra/3-ollama/INDEX.md) |
 
 ## 도메인 문서
 

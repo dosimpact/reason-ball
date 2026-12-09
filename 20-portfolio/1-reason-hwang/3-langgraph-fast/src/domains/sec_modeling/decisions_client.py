@@ -2,13 +2,33 @@
 
 import math
 import os
+import time
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 
 DECISIONS_URL = "https://api.openai.com/v1/decisions"
+RATE_LIMIT_RETRY_DELAYS = (5, 15)
+MAX_RATE_LIMIT_WAIT_SECONDS = 60
+PERMANENT_RATE_LIMIT_CODES = {"billing_hard_limit_reached", "insufficient_quota"}
+
+
+class DecisionsRateLimitError(ValueError):
+    def __init__(self, reason):
+        super().__init__(f"OpenAI Decisions API failed with HTTP 429 ({reason})")
+
+
+def _require_direct_mode():
+    if (
+        os.getenv("SEC_BENCHMARK_USAGE_DIR")
+        or os.getenv("SEC_CLASSIFICATION_PROVIDER") == "oauth-responses"
+    ):
+        raise ValueError("Direct Decisions is disabled in the SEC OAuth classification profile")
 
 
 def decisions_api_key():
+    _require_direct_mode()
     key = os.getenv("SEC_DECISIONS_API_KEY") or os.getenv("OPENAI_API_KEY", "")
     if not key.startswith("sk-"):
         raise ValueError(
@@ -86,8 +106,51 @@ def validate_answers(raw, count, categories, model):
     return answers
 
 
+def _rate_limit_delay(response, default):
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict) and any(
+        error.get(field) in PERMANENT_RATE_LIMIT_CODES
+        for field in ("code", "type")
+        if isinstance(error.get(field), str)
+    ):
+        raise DecisionsRateLimitError("quota exhausted")
+
+    retry_after = response.headers.get("Retry-After")
+    if not retry_after:
+        return default
+    try:
+        delay = float(retry_after)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(retry_after)
+            if retry_at.tzinfo is None:
+                return default
+            delay = (retry_at - datetime.now(UTC)).total_seconds()
+        except (ValueError, TypeError, OverflowError):
+            return default
+    if not math.isfinite(delay):
+        return default
+    if delay > MAX_RATE_LIMIT_WAIT_SECONDS:
+        raise DecisionsRateLimitError("retry window exceeds 60 seconds")
+    return max(1, delay)
+
+
 def request_decisions(client, body):
+    _require_direct_mode()
     response = client.post(DECISIONS_URL, json=body)
+    for default_delay in RATE_LIMIT_RETRY_DELAYS:
+        if response.status_code != 429:
+            break
+        delay = _rate_limit_delay(response, default_delay)
+        time.sleep(delay)
+        response = client.post(DECISIONS_URL, json=body)
+    if response.status_code == 429:
+        _rate_limit_delay(response, RATE_LIMIT_RETRY_DELAYS[-1])
+        raise DecisionsRateLimitError("transient retries exhausted")
     if not response.is_success:
         # Never include upstream bodies/headers, credentials, or filing payloads in errors.
         raise ValueError(

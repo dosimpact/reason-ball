@@ -1,0 +1,21 @@
+meta {
+  name: Create isolated canvas thread
+  type: http
+  seq: 1
+}
+post {
+  url: {{baseUrl}}/threads
+  body: json
+  auth: none
+}
+body:json {
+  {"metadata": {"graph_id": "research_canvas_agent", "source": "canvas-compatible-root-validation"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Keep the isolated thread ID", function() {
+    bru.setVar("compatibleRootThread", res.getBody().thread_id);
+  });
+}
