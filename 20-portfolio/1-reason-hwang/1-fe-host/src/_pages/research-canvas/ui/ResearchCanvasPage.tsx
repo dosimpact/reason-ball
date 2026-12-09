@@ -9,7 +9,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import { Input } from "@/shared/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
-import { Textarea } from "@/shared/ui/textarea";
 import { ConversationText } from "@/shared/ui/agent-conversation";
 import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
@@ -28,7 +27,7 @@ import { applyCanvasHistory, type CanvasHistoryEntry } from "../model/canvas-his
 import { pruneCanvasPublication } from "../model/canvas-publication";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
 import { retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
-import { ResearchCanvasSkillPicker, ResearchCanvasSkillTags } from "./ResearchCanvasSkillPicker";
+import { ResearchCanvasPromptInput } from "./ResearchCanvasPromptInput";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
@@ -914,32 +913,17 @@ export function ResearchCanvasPage() {
             }}><X size={14} aria-hidden="true" /></button>
           </li>)}
         </ul>}
-        <div className="research-canvas-prompt-input">
-          <ResearchCanvasSkillTags skills={selectedSkills} disabled={composerDisabled} onRemove={id => {
-            setSelectedSkills(previous => previous.filter(skill => skill.id !== id));
-            questionInput.current?.focus();
-          }} />
-          <Textarea ref={questionInput} id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000}
-            disabled={composerDisabled} onChange={event => setPrompt(event.target.value)}
-            onKeyDown={event => {
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
-              event.preventDefault();
-              if (canSubmit && !event.repeat) event.currentTarget.form?.requestSubmit();
-            }}
-            placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
-        </div>
-        <div className="research-canvas-composer-footer">
-          <ResearchCanvasSkillPicker disabled={composerDisabled} selected={selectedSkills} onSelect={skill => {
-            setSelectedSkills(previous => [...previous, skill]);
-            questionInput.current?.focus();
-          }} />
-          {running
+        <ResearchCanvasPromptInput disabled={composerDisabled} selected={selectedSkills} inputRef={questionInput}
+          prompt={prompt} onPromptChange={setPrompt} rows={canvas ? 2 : 3}
+          onRemove={id => setSelectedSkills(previous => previous.filter(skill => skill.id !== id))}
+          onSelect={skill => setSelectedSkills(previous => [...previous, skill])}
+          placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]}
+          footerAction={running
             ? <Button disabled={!cancellable} type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>
             : <Button type="submit" size={canvas ? "icon" : "default"} aria-label={canvas ? "보내기" : undefined}
                 title={canvas ? "보내기" : undefined} disabled={!canSubmit}>
                 {canvas ? <ArrowUp aria-hidden="true" /> : <>캔버스 만들기 <ArrowRight aria-hidden="true" /></>}
-              </Button>}
-        </div>
+              </Button>} />
       </form>;
   const savedPicker = !canvas && canvases.length > 0 ? (
     <div className="research-canvas-saved">
