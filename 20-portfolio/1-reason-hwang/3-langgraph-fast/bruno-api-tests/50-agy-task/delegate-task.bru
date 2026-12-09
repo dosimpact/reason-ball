@@ -1,0 +1,33 @@
+meta {
+  name: Delegate a maintenance memo to Antigravity
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/runs/wait
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "assistant_id": "agy_task",
+    "input": {
+      "task": "점검 메모를 한국어 한 문장으로 요약해 주세요. 화요일에 서버를 점검합니다. 담당자는 민수입니다. 담당자와 요일은 원문대로 유지하세요."
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("the delegated memo includes both the operator and the scheduled day", () => {
+    const { result } = res.getBody();
+    expect(result).to.be.a("string");
+    expect(result).to.include("민수");
+    expect(result).to.include("화요일");
+  });
+}

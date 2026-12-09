@@ -2,7 +2,7 @@
 
 ## AGY-TASK-001 개인 로컬 작업 위임
 
-호출자가 독립된 작업 하나를 제출하면 로컬 서버가 공식 `agy` CLI를 헤드리스 모드로 실행하고 에이전트의 최종 응답을 반환한다. LangGraph 등에서 연결할 때는 작업 하나를 맡기는 도구로 등록한다. Google은 외부 에이전트에 범용 추론 백엔드를 제공하거나 여러 사용자가 개인 구독을 공유하는 사용을 제한한다. [Google FAQ](https://antigravity.google/docs/faq/) · [헤드리스 실행](https://antigravity.google/docs/cli/headless/)
+호출자가 독립된 작업 하나를 제출하면 로컬 서버가 공식 `agy` CLI를 헤드리스 모드로 실행하고 에이전트의 최종 응답을 반환한다. 프로젝트의 LangGraph 연결은 [작업 provider 설정·호출 예시](../../3-langgraph-fast/chat-llm-provider.md#agy-task-001-antigravity-작업-provider)를 따른다. Google은 외부 에이전트에 범용 추론 백엔드를 제공하거나 여러 사용자가 개인 구독을 공유하는 사용을 제한한다. [Google FAQ](https://antigravity.google/docs/faq/) · [헤드리스 실행](https://antigravity.google/docs/cli/headless/)
 
 서버는 `127.0.0.1:2891`에서 수신한다. `AGY_PROXY_PORT`로 포트를 변경할 수 있다. CLI 로그인과 서버 실행에는 같은 OS 사용자 계정을 사용한다. 개인 Google 계정에 적용되는 구독·사용 한도·초과 크레딧은 Google이 결정한다. 서버는 요금제를 조회하거나 확인하지 않는다. [인증 문서](https://antigravity.google/docs/cli/install/) · [패키지 실행 안내](../../../../../infra/4-agy-oauth-proxy/README.md)
 
