@@ -6,6 +6,10 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 19:27 KST 원문 전용 작업 범위 감사
+
+인수인계 기준인 2026-12-09 01:02:21 KST 이후 PostgreSQL에서 생성된 `sec-bulk-20261208` 태그 작업 46,392건의 단계, CIK, 접수번호, 원문 SHA-256을 고정 계획과 대조했다. 모델링 1 범위 위반은 0건이었다. 이 시점에 작업 4건이 실행 중이었으며, 별도 점검에서 `--require-terminal`이 실행 중인 작업을 검출해 종료 코드 1을 반환했다. 사전 증거는 `model1-handoff-run-scope-interim.json`이다. 전수 물리 검증이 통과하면 `audit-model1-handoff-run-scope.py --require-terminal`을 연달아 실행해 `model1-handoff-run-scope-final.json`에 최종 결과를 기록한다. [모델링 1 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
+
 ## 19:11 KST ERP 공동 제출 복구
 
 19:08 KST 공동 8-K `0000950170-24-105173`의 ERP 모델링 1이 CIK 불일치로 실패했다. SEC 제출 목록의 CIK `0000931182`와 XBRL 법인 문맥의 CIK `0001364169`를 대조하고 같은 SEC 파일 번호 `000-24920`를 확인했다. 기존 공동 제출 규칙에 고정 해시와 법인 문맥이 일치하는 이 원본을 추가했다. [SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/906107/000095017024105173/0000950170-24-105173-index.htm) · [SEC XBRL 보고서](https://www.sec.gov/Archives/edgar/data/906107/000095017024105173/R1.htm)
