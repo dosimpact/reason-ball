@@ -341,6 +341,8 @@ Host 실행 명령과 포트는 [로컬 환경 설정](#local-ports-002-hostremo
 `api/modelingApi`는 기존 same-origin `/api/remote-proxy/api/sec/modeling` 통신을 담당한다.
 서버 키나 직접 Neo4j 연결은 브라우저에 전달하지 않는다.
 
+이 화면의 2·3단계 실행과 집계는 이전 모델링 경로를 사용한다. 운영 모델링 2·3의 `light-v1` 진행률은 [배치 조회 명령](../../us-corporate-filings/sec-modeling.md#sec-modeling-light-001-경량-본문-관계와-재무지표)에서 확인한다.
+
 공시별 테이블은 기업·티커·CIK·양식·제출/보고일·접수번호·원문 수집 여부와 단계별 현재 게시 상태/최근 실행 상태를 분리한다. CIK·검색·양식·원문 필터와 서버 total/limit/offset 기준 페이지를 제공한다. 행을 펼치면 해당 공시의 세 단계 실행, 결과·이력·오류·취소·재시도·검색을 같은 위치에서 확인한다. 원문이 없거나 모델링2의 현재 모델링1 게시 결과가 확인되지 않으면 실행 불가 이유를 표시한다. 집계는 동일 필터의 전체 PostgreSQL 범위이며 최근 단계 작업 건수를 현재 게시 완료 공시 수로 표시하지 않는다.
 
 약2초 polling은 run별 event cursor를 유지하고 배경 갱신 시 기존 결과를 불필요하게 비우지 않는다. 화면 해제·선택 변경은 소유 AbortController를 정리하며 늦은 action 응답을 다른 공시/실행에 반영하지 않는다. Item은 sandbox iframe HTML와 text, XBRL은 지표·값·단위·기간을 표시한다. 기존 `/sec-collector`는 별도 수집 업무 화면으로 유지한다.
