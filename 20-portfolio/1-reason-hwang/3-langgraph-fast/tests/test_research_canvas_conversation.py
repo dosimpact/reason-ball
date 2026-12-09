@@ -380,6 +380,22 @@ second = Card([])"""
         )
 
 
+def test_scoped_patch_edits_the_named_content_of_a_legacy_canvas_item():
+    parts = statements(
+        'root = CanvasItem("saved:note", "메모", [note])\n'
+        'note = Card([Markdown("원본")])'
+    )
+    replacement = 'note = Card([Markdown("수정")])'
+    assert scoped_patch(replacement, parts, {"note"}, {"note"}) == {"note": replacement}
+    with pytest.raises(ValueError, match="조회와 액션"):
+        scoped_patch(
+            'note = CanvasItem("new:note", "메모", [Markdown("수정")])',
+            parts,
+            {"note"},
+            {"note"},
+        )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("ticker", "question", "profile"), [
     ("NVDA", "NVDA에 대해서 소개하는 캔버스 만들어주세요.", "CUDA"),
@@ -502,7 +518,11 @@ async def test_inline_request_generates_visualization_only_in_answer():
 @pytest.mark.asyncio
 async def test_visual_content_and_component_root_have_distinct_names():
     model = ResearchCanvasModel(
-        {}, ['root = Col([content])\ncontent = Card([Text("설명")])']
+        {},
+        [
+            'root = Col([content])\ncontent = CanvasItem("new:note", "메모", [Text("설명")])',
+            'root = Col([content])\ncontent = Card([Text("설명")])',
+        ],
     )
     lines = await _visual_program(
         "panel",
@@ -519,6 +539,7 @@ async def test_visual_content_and_component_root_have_distinct_names():
         "panel_content": "panel_content = Col([panel_nested_content])",
         "panel_nested_content": 'panel_nested_content = Card([Text("설명")])',
     }
+    assert any("CanvasItem" in error for error in model.edits[1]["parserErrors"])
 
 
 @pytest.mark.asyncio

@@ -10,6 +10,7 @@ from .panels.price_evidence import price_provenance
 NAME = r"[a-zA-Z_][a-zA-Z0-9_]*"
 _ASSIGNMENT = re.compile(rf"^(\$?{NAME})\s*=(?!=)")
 _STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.DOTALL)
+_LEGACY_CANVAS_ITEM = re.compile(r"\bCanvasItem\s*\(")
 _UNSAFE = re.compile(
     r"\b(?:CanvasItem|Query|Mutation|Action|Image|SearchImage|Map|YouTube)\s*\(|@(?:Run|ToAssistant|Set|BusinessAction)\s*\("
 )
@@ -82,6 +83,7 @@ def reachable_statements(
 
 
 # Positional child arrays exposed by the Host's canvas tree.
+# CanvasItem is retained for appending to older saved roots.
 _CHILD_SLOTS = {
     "Col": (0,), "Row": (0,), "Grid": (0,), "Box": (0,), "Card": (0,),
     "CanvasItem": (2,), "Form": (0,), "Disclosure": (1,), "QueryPanel": (0, 2),
@@ -131,6 +133,12 @@ def presentation_errors(program: str) -> list[str]:
         return [
             "Use only presentation components and existing data references. Never author CanvasItem, queries, action or external-media calls."
         ]
+    return []
+
+
+def new_canvas_item_errors(program: str) -> list[str]:
+    if _LEGACY_CANVAS_ITEM.search(tokens(program)):
+        return ["Use native presentation components such as Card or Col for new canvas content."]
     return []
 
 

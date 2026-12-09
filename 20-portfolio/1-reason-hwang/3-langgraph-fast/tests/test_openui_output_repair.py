@@ -135,8 +135,8 @@ async def test_output_graph_forwards_trusted_context_through_repair():
     from graph.subgraph.openui_output.workflow import build_output_graph
 
     model = Model([GeneratedUI(program=PROGRAM), GeneratedUI(program=PROGRAM)])
-    validator = AsyncMock(side_effect=[["Missing server-owned CanvasItem ID"], []])
-    context = {"kind": "technical_analysis", "canvasItems": [{"id": "report:chart"}]}
+    validator = AsyncMock(side_effect=[["Missing server-owned canvas declaration"], []])
+    context = {"kind": "technical_analysis", "canvasItems": [{"id": "report:chart", "declaration": "canvasChart"}]}
     result = await build_output_graph(model, validator=validator).ainvoke({
         "question": "주봉 비교", "answer": {"symbol": "AAPL"},
         "presentation_context": context, "host_evidence": False,
@@ -146,4 +146,4 @@ async def test_output_graph_forwards_trusted_context_through_repair():
     for messages in model.messages:
         assert json.loads(messages[1].content)["presentationContext"] == context
         assert "server-supplied presentationContext" in messages[0].content
-    assert "Missing server-owned CanvasItem ID" in model.messages[1][-1].content
+    assert "Missing server-owned canvas declaration" in model.messages[1][-1].content

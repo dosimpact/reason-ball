@@ -403,22 +403,6 @@ export function extractBlockProgram(snapshot: Snapshot, id: string): string {
 
 export function renderCanvasProgram(snapshot: Snapshot): string {
   const statements = canvasStatements(snapshot.program ?? "");
-  for (const block of snapshot.blocks) {
-    if (!block.declaration) continue;
-    const content = statements.get(block.declaration);
-    if (!content) continue;
-    const item = componentCall(content);
-    const boundary = `CanvasItem(${JSON.stringify(block.id)}, ${JSON.stringify(block.title)}, `;
-    if (item?.name === "CanvasItem" && item.args[2]) {
-      // An authored CanvasItem already supplies the boundary's children.
-      statements.set(block.declaration, `${boundary}${item.args[2]})`);
-      continue;
-    }
-    let view = `_canvas_view_${block.declaration}`;
-    while (statements.has(view)) view += "_";
-    statements.set(view, content);
-    statements.set(block.declaration, `${boundary}[${view}])`);
-  }
   // Project contiguous editable siblings into runtime-only grids. Noneditable headings,
   // controls and prose remain in their authored layout and outside grid coordinates.
   const byDeclaration = new Map(snapshot.blocks.map(block => [block.declaration, block.id]));
@@ -437,6 +421,12 @@ export function renderCanvasProgram(snapshot: Snapshot): string {
         items.push(grid);
       }
       updated = replaceSlot(updated, slot.index, items);
+    }
+    // Keep the original declaration and its children. The surrounding grid
+    // supplies the React boundary with the saved block ID and title.
+    const call = componentCall(updated);
+    if (call?.name === "CanvasItem" && byDeclaration.has(owner)) {
+      updated = `Col(${call.args[2] ?? "[]"}, 0)`;
     }
     statements.set(owner, updated);
   }

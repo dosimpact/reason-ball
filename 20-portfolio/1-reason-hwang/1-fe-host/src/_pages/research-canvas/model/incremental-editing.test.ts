@@ -158,16 +158,21 @@ $threshold = 4`);
     expect(inlineProgramIncludesAnswer(program, "데이터를 가져왔습니다.")).toBe(false);
   });
 
-  it("uses one indexed boundary to render and import an authored CanvasItem", () => {
+  it("projects saved CanvasItem children and keeps their indexed IDs when pinning", () => {
     const inline = indexInlineProgram([
       "root = Col([guide])",
-      'guide = CanvasItem("example:guide", "비교 기준", [Markdown("가상 수치를 비교합니다.")])',
+      'guide = CanvasItem("example:guide", "비교 기준", [Markdown("가상 수치를 비교합니다."), detail])',
+      'detail = Card([Text("상세 기준")])',
     ].join("\n"));
-    const [guide] = inline.blocks;
-    const rendered = renderCanvasProgram(inline);
+    const [guide, detail] = inline.blocks;
+    const rendered = canvasStatements(renderCanvasProgram(inline));
 
-    expect(rendered.match(/CanvasItem\(/g)).toHaveLength(1);
-    expect(rendered).toContain(`CanvasItem("${guide.id}", "비교 기준", [Markdown("가상 수치를 비교합니다.")])`);
+    expect(guide.title).toBe("비교 기준");
+    expect(detail.parentId).toBe(guide.id);
+    expect(rendered.get("guide")).toContain('Col([Markdown("가상 수치를 비교합니다."), _canvas_grid_guide_');
+    expect([...rendered.values()]).toContain(`CanvasGrid(["${guide.id}"], [guide])`);
+    expect([...rendered.values()]).toContain(`CanvasGrid(["${detail.id}"], [detail])`);
+    expect(inline.program).toContain('CanvasItem("example:guide", "비교 기준"');
 
     const destination = indexInlineProgram(baseProgram);
     const pinned = pinInlineBlock(destination, inline, guide.id, {}, destination.blocks[0].id);

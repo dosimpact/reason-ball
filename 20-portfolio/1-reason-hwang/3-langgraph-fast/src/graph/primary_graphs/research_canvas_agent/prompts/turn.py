@@ -22,8 +22,10 @@ with one program field containing exactly those assignments, one per line. Omit 
 other declaration. The supplied references help interpret the requested changes. Keep names, all existing named visual child references and their
 layout. For a wording request preserve the title, other elements and data references unless
 explicitly requested. Keep all controls and refresh actions already present; if necessary
-use an inner content block as the edit target instead. Never author CanvasItem, new Query, Action, Mutation or
-external media. Use only presentation components, existing values and available evidence. Never
+use an inner content block as the edit target instead. Compose content directly with presentation components
+such as Card, Col, Markdown and Chart. Preserve any legacy CanvasItem calls already in the target declaration
+exactly as supplied. Never create CanvasItem, new Query, Action, Mutation or external media calls.
+Use only existing values and available evidence. Never
 invent data. Use the supplied quotation to locate the requested text when applicable.
 For an existing RichTextEditor, retain its reactive binding and declaration. To change its
 body, include a richTextChanges item with that binding and the complete updated Tiptap document.

@@ -63,7 +63,7 @@ def _sample_financials() -> StarterExample:
         ),
         inline_program=dedent(r'''
             root = Col([inlineComparison])
-            inlineComparison = CanvasItem("starter:comparison","가상 기업 비교 기준",[Card([Title("가상 기업 비교 기준"),Markdown("같은 분기의 가상 실적을 비교해 보세요.\n\n- 매출은 **백만 USD**로 맞춥니다.\n- 영업이익률은 **%**로 비교합니다.")])])
+            inlineComparison = Card([Title("가상 기업 비교 기준"),Markdown("같은 분기의 가상 실적을 비교해 보세요.\n\n- 매출은 **백만 USD**로 맞춥니다.\n- 영업이익률은 **%**로 비교합니다.")])
         ''').strip(),
     )
 

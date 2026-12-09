@@ -77,15 +77,15 @@ SEC의 `quarterlySegments`는 사업부 축의 단독 분기 관측을 발행 �
 
 `researchCanvasBlockComponents`로 인식한 선언이 선택·드래그·핀의 단위다. 모든 형제 그룹은 한 행에 하나씩 전체 폭으로 배치한다. 열 선택 컨트롤은 제공하지 않는다. 이전 작업본의 `state.$researchCanvasColumns` 값이2여도1열로 표시하며 새 편집은 이 설정을 저장하지 않는다. 같은 자식 슬롯의 연속된 경계 그룹과 중첩 그룹에 같은 배치 규칙을 적용한다. 경계 안의 표·차트·입력 자체 형식은 유지한다.
 
-편집 경계로 지원하는 OpenUI 컴포넌트는 다음 27종이다. [공용 편집 경계 정의](../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 캔버스와 Library Explorer의 **독립 드래그** 배지가 함께 사용한다.
+공개 카탈로그의 편집 경계는 다음 23종이다. [공용 편집 경계 정의](../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 캔버스와 Library Explorer의 **독립 드래그** 배지가 함께 사용한다. 이전 프로그램용 컴포넌트도 읽을 때 편집 경계로 해석한다.
 
 | 분류 | 컴포넌트 |
 | --- | --- |
-| 컨테이너·그룹 | `CanvasItem`, `Card`, `Col`, `Row`, `Box`, `Grid`, `Form`, `QueryPanel`, `Disclosure` |
+| 컨테이너·그룹 | `Card`, `Col`, `Row`, `Box`, `Grid`, `Form`, `QueryPanel`, `Disclosure` |
 | 표·데이터·편집기 | `Table`, `ResearchCanvasData`, `RichTextEditor` |
 | 차트 | `Chart`, `FinancialChartPlot`, `FinancialSeriesChart`, `ResearchCanvasRsi`, `RadarChart`, `WaterfallChart`, `SankeyDiagram`, `Heatmap`, `Treemap` |
 | 기타 표시 | `Map`, `Carousel`, `HtmlView` |
-| 이전 프로그램 호환 | `FinancialChart`, `FinancialChartSummary`, `DeskData` |
+| 이전 프로그램 호환 | `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData` |
 
 이름 있는 선언과 지원 자식 배열에 직접 작성한 인라인 경계를 모두 인덱싱한다. 예를 들어 `Card([Table(...), Chart(...)])`의 표·차트도 독립 이동·선택·핀 대상이며 부모 카드와 별도의 ID를 갖는다. 인라인 컨테이너도 같은 방식으로 순회하되 문자열·데이터 인자·Query 선언은 복제하지 않는다. 임의 조건식이나 간접 자식 배열의 내용을 새로 해석하지 않는다.
 
@@ -101,7 +101,11 @@ SEC의 `quarterlySegments`는 사업부 축의 단독 분기 관측을 발행 �
 
 드래그 중에는 원래 그리드 높이를 유지하고 이동한 하위 트리를 hit-test에서 제외한다. 모든 그리드가 하나의 드롭 계획을 공유하며 부모·슬롯·연속 그룹으로 같은 그룹을 판정한다. 같은 그룹의 핀 규칙이 도착 위치를 바꾸면 실제 적용할 위치에 안내선을 표시한다. 이동 중인 요소에 가리지 않도록 안내선·외곽선은 별도 화면 레이어에 표시한다. 유효한 드롭 전에는 저장하지 않으며 Escape·대상 밖·자기 하위 트리·고정 블록 이동을 취소한다. 창 포커스 상실·pointer/touch 취소·작업본 전환·실행 잠금에서도 드래그 상태와 안내를 정리한다.
 
-렌더링할 때만 내부 `CanvasGrid` 어댑터를 투영한다. 저장 프로그램과 AI 생성 카탈로그에 그리드 래퍼를 추가하지 않으며 단일 OpenUI Renderer의 공유 Query·입력 상태를 유지한다. 실행·저장 중에는 배치와 선택을 잠근다.
+렌더링할 때는 편집 가능한 선언의 블록 ID를 내부 `CanvasGrid` 어댑터에 전달한다. 편집 그리드와 인라인 답변이 모두 공유 React HOC(`withCanvasBoundary`)를 통해 각 블록을 감싸고, 단일 OpenUI Renderer에서 Query·입력 상태를 공유한다. 저장된 `CanvasItem`은 렌더링 시 자식 배열을 꺼내 사용하며 기존 블록 ID, 제목, 계층을 보존한다. 실행·저장 중에는 배치와 선택을 잠근다.
+
+`pnpm -C 1-fe-host exec vitest run --project generative-ui canvas-program.test.ts incremental-editing.test.ts`의 31건이 통과했다. 새 렌더 프로그램의 `CanvasItem` 부재, 공유 Query 유지, 이전 프로그램의 중첩 블록 ID 보존과 인라인 핀을 검증했다.
+
+2026-12-10 통합 검증에서 공개 프롬프트와 스키마를 동기화하고 BFF·FastAPI·LangGraph dev·Host 네 서비스의 재시작 후 HTTP 응답을 확인했다. 리서치 캔버스·기술적 분석 Python 회귀 388건, Bruno 시작 예제 5종을 통과했다. 격리 Chrome에서 포인터의 내부 드롭 안내와 해제를 확인했다. OAuth 모델로 가상 구독비 표를 생성하고 저장된 DSL에 `CanvasItem`·`CanvasGrid` 호출이 없으며, 화면에서 세 열과 연간 비용 120·96만 원, 차이 24만 원을 확인했다. 카드 요청으로 먼저 실행한 문항에서는 같은 값을 담은 `RichTextEditor`가 생성돼 지정된 컴포넌트 조건은 미충족이었다. 검증 스레드와 임시 브라우저는 정리했다.
 
 ### RC-LAYOUT-001. AI로 선택 블록 이동과 삭제
 

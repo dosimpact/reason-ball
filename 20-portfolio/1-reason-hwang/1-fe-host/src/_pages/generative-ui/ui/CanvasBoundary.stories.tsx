@@ -4,16 +4,22 @@ import { useState } from "react";
 import { CanvasItemFrame } from "@/shared/ui/intelligent-ui";
 import { OutputView, type CanvasItemSelection } from "@/shared/ui/intelligent-ui";
 
-function CanvasItemExample() {
+function CanvasPinExample({ legacy = false }: { legacy?: boolean }) {
   const [selection, setSelection] = useState<CanvasItemSelection | null>(null);
   const [addCount, setAddCount] = useState(0);
-  return <div><OutputView program={'root = Col([CanvasItem("demo:chart", "차트", [Text("선택할 차트")]), CanvasItem("demo:note", "메모", [Text("별도 메모")])])'} onCanvasAdd={item => { setSelection(item); setAddCount(count => count + 1); }} />
+  const program = legacy ? 'root = Col([CanvasItem("demo:chart", "차트", [Text("선택할 차트")]), CanvasItem("demo:note", "메모", [Text("별도 메모")])])'
+    : 'root = Col([canvasChart, canvasNote])\ncanvasChart = Card([Text("선택할 차트")])\ncanvasNote = Card([Text("별도 메모")])';
+  const canvasItems = legacy ? undefined : [
+    { id: "demo:chart", title: "차트", declaration: "canvasChart" },
+    { id: "demo:note", title: "메모", declaration: "canvasNote" },
+  ];
+  return <div><OutputView program={program} canvasItems={canvasItems} onCanvasAdd={item => { setSelection(item); setAddCount(count => count + 1); }} />
     <output aria-label="추가 횟수">{addCount}</output>
     {selection && <div data-testid="selected-canvas"><strong>{selection.title}</strong><OutputView program={selection.program} /></div>}
   </div>;
 }
 
-const meta = { title: "Generative UI/CanvasItem", component: CanvasItemExample } satisfies Meta<typeof CanvasItemExample>;
+const meta = { title: "Generative UI/Canvas Boundary", component: CanvasPinExample } satisfies Meta<typeof CanvasPinExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -33,6 +39,8 @@ export const PinInlineItem: Story = {
     expect(canvas.getByLabelText("추가 횟수")).toHaveTextContent("2");
   },
 };
+
+export const LegacyPinInlineItem: Story = { ...PinInlineItem, args: { legacy: true } };
 
 
 export const ReusableFrame: Story = {

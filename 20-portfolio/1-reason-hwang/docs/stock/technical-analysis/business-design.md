@@ -40,7 +40,7 @@ Query 차트는 조회 조건 패널에 ticker·주기·봉 수 편집과 새로
 
 ## TA-CANVAS-003 선택형 Canvas
 
-`기술적 분석 · Canvas`는 해석을 채팅에 표시하고 가격·지표별 차트를 `CanvasItem`으로 제공한다. 사용자가 **Canvas에 추가**를 누른 요소만 옆 Canvas에 들어간다. 보고서 전체가 자동으로 열리지 않는다. 각 차트의 조회 조건·지표·새로고침은 해당 요소와 함께 이동하며 추가 이후 채팅과 Canvas의 상태는 독립적이다.
+`기술적 분석 · Canvas`는 해석을 채팅에 표시하고 가격·지표별 차트에 React 공용 Canvas 경계를 적용한다. 사용자가 **Canvas에 추가**를 누른 요소만 옆 Canvas에 들어간다. 보고서 전체가 자동으로 열리지 않는다. 각 차트의 조회 조건·지표·새로고침은 해당 요소와 함께 이동하며 추가 이후 채팅과 Canvas의 상태는 독립적이다.
 
 같은 요소를 여러 개 추가해 조회 조건과 배치를 독립적으로 편집할 수 있다. 각 패널은 제거·이동·크기 조절·위치 고정을 지원한다. 키보드로 이동·크기를 조절할 수 있으며 좁은 화면에서는 한 열로 표시한다. localStorage에 런타임·thread별 배치와 상태를 저장하고 같은 브라우저에서 대화를 열면 복원한다. 서버는 근거 보고서를 별도로 저장한다.
 
@@ -50,7 +50,7 @@ Query 차트는 조회 조건 패널에 ticker·주기·봉 수 편집과 새로
 
 ## TA-CANVAS-002 기존 분석과 Canvas 분석 분리
 
-`technical_analysis_agent`는 인라인 출력으로 제공한다. `technical_analysis_canvas_agent`는 사용자가 선택해 추가하는 wrapper 요소와 원본 요소 인용을 제공한다. TA-Lib·SEC 채팅에는 Canvas 추가 버튼이 없다.
+`technical_analysis_agent`는 인라인 출력으로 제공한다. `technical_analysis_canvas_agent`는 사용자가 선택해 추가하는 차트 패널과 원본 요소 인용을 제공한다. TA-Lib·SEC 채팅에는 Canvas 추가 버튼이 없다.
 
 ## TALIB-AGENT-001: 전체 함수 탐색과 자유 계산
 

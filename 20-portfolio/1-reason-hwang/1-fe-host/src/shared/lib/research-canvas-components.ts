@@ -1,6 +1,6 @@
 /** Argument positions of editable child arrays in OpenUI container calls. */
 export const researchCanvasChildSlots: Readonly<Record<string, readonly number[] | undefined>> = {
-  CanvasItem: [2],
+  CanvasItem: [2], // Saved program compatibility.
   Card: [0],
   Col: [0],
   Row: [0],

@@ -6,7 +6,7 @@ import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/
 import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
-import { CanvasGridContext, CanvasBoundaryContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
+import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
   canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
@@ -95,6 +95,7 @@ export function ResearchCanvasGrid({
   const evidenceDeclarations = useMemo(() => declarationsWithQueries(projected.program ?? ""), [projected.program]);
   const results = frozen ? current.queryData ?? noResults : queryResults;
   const presentation = useMemo(() => canvasBlockPresentation(current), [current]);
+  const blocksById = useMemo(() => new Map(current.blocks.map(block => [block.id, block])), [current.blocks]);
   const initialState = useMemo(() => withCanvasPeriodSettings(canvasInitialState(current, frozen), { compare: false }), [current, frozen]);
   const latest = useRef({ current, onData, onQueryData });
   latest.current = { current, onData, onQueryData };
@@ -179,7 +180,7 @@ export function ResearchCanvasGrid({
   }
 
   function boundary(id: string, title: string, children: ReactNode) {
-    const block = current.blocks.find(item => item.id === id);
+    const block = blocksById.get(id);
     const display = presentation.get(id);
     if (!block || !display) return <section aria-label={title}>{children}</section>;
     const { ancestors, compact, card, label } = display;
@@ -284,14 +285,18 @@ export function ResearchCanvasGrid({
       <span>{landingText}</span>
     </div>, document.body)}
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
-    {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks}
-      layouts={layouts}>{children}</ResearchCanvasLayout>}>
+    {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks} layouts={layouts}>
+      {ids.map((id, index) => <CanvasBlockBoundary key={id} id={id} title={blocksById.get(id)?.title ?? ""}>
+        {children[index]}
+      </CanvasBlockBoundary>)}
+    </ResearchCanvasLayout>}>
       <CanvasBoundaryContext.Provider value={boundary}>
-      <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={inputsLocked} inert={(busy && !savingState) || undefined}>
-        <OutputView program={program} tools={tools} readOnly={inputsLocked} initialState={initialState}
-          onStateUpdate={state => { if (!inputsLocked) onStateUpdate?.(state); }} />
-      </fieldset>
-    </CanvasBoundaryContext.Provider></CanvasGridContext.Provider>}
+        <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={inputsLocked} inert={(busy && !savingState) || undefined}>
+          <OutputView program={program} tools={tools} readOnly={inputsLocked} initialState={initialState}
+            onStateUpdate={state => { if (!inputsLocked) onStateUpdate?.(state); }} />
+        </fieldset>
+      </CanvasBoundaryContext.Provider>
+    </CanvasGridContext.Provider>}
     {drag.sourceId && <div className="research-canvas-root-drop" data-canvas-root-drop
       data-drop-position={landing && !landing.id ? "after" : undefined}>캔버스 맨 아래로 이동</div>}
   </div>;

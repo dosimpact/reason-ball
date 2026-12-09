@@ -223,6 +223,8 @@ describe("Research Canvas program and layout", () => {
     expect(canvas.blocks.map(block => block.layout.y)).toEqual([0, 0, 10, 10]);
     expect(canvas.program).not.toContain("CanvasGrid(");
     expect(projected).toContain("CanvasGrid(");
+    expect(projected).not.toContain("CanvasItem(");
+    expect(projected).not.toContain("_canvas_view_");
     const rendered = parser.parse(projected);
     expect(rendered.meta.errors).toEqual([]);
     expect(rendered.queryStatements).toHaveLength(1);

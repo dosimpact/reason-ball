@@ -36,7 +36,7 @@ const componentGroupLabels: Record<string, string> = {
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
   canvas: [
-    { label: "Canvas 컴포넌트", names: ["CanvasItem", "FinancialSeriesChart", "QueryPanel", "FinancialChartPlot", "Disclosure", ...canvasComponentStories.map(story => story.name)] },
+    { label: "Canvas 컴포넌트", names: ["FinancialSeriesChart", "QueryPanel", "FinancialChartPlot", "Disclosure", ...canvasComponentStories.map(story => story.name)] },
     { label: "기존 저장본 호환", names: legacyCanvasComponentStories.map(story => story.name) },
     { label: "리서치 캔버스 블록", names: researchCanvasStories.map(story => story.name) },
   ],
@@ -179,7 +179,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       </div>
       <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <Button key={id} type="button" size="lg"
         variant={category === id ? "secondary" : "ghost"} aria-pressed={category === id}
-        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-canvasitem"; }}>
+        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-disclosure"; }}>
         {id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{stories.filter(story => story.category === id).length}</small>
       </Button>)}</div>
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>

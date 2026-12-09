@@ -16,6 +16,7 @@
 | 블록 배치 작업 | `CanvasOperation` | 선택한 블록과 이동 위치 또는 삭제 대상을 구조화한 서버 검증 입력. |
 | 이전 캔버스 열 설정 | `$researchCanvasColumns` | 과거 작업본의 열 수 메타데이터. 현재는 값과 관계없이1열로 표시하고 새 편집에 이 설정을 추가하지 않는다. 픽셀 높이는 콘텐츠에 맞춰 측정한다. |
 | 캔버스 그리드 | `CanvasGrid` | 편집 경계를 같은 자식 슬롯의 연속 그룹별로 배치하는 내부 렌더링 어댑터. AI 생성 카탈로그와 저장 프로그램에는 노출하지 않는다. |
+| 캔버스 경계 | `withCanvasBoundary`, `CanvasBlockBoundary` | 블록 ID·제목과 렌더된 콘텐츠를 호스트의 이동·선택·고정 UI에 연결하는 공용 React HOC와 적용 컴포넌트. |
 | 공통 기간 | `$researchCanvasPeriod` | 연결된 가격 패널에 같은 조회 기간과 봉 빈도를 적용하는 작업본 설정. |
 | 이전 기간 비교 | `$researchCanvasComparePrevious` | 동일한 관측 기준의 두 연속 기간을 비교하는 작업본 설정. |
 

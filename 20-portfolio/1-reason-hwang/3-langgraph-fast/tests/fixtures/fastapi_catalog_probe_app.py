@@ -64,8 +64,8 @@ async def capture_status():
         "serverContextConstraints": all("Follow the server-supplied presentationContext constraints" in p for p in prompts),
         "modelOwnsCompleteProgram": all("complete OpenUI program" in p for p in prompts),
         "allowedScope": all("presentationContext" in p for p in prompts),
-        "invalidQueryBlocked": bool(canvas_item_errors('root = CanvasItem("foreign", "", [])', {"saved:chart"})),
-        "extraAssignmentBlocked": bool(canvas_item_errors('root = CanvasItem("saved:chart", "", [])\nother = CanvasItem("saved:chart", "", [])', {"saved:chart"})),
+        "invalidQueryBlocked": bool(canvas_item_errors('root = CanvasItem("foreign", "", [])', {"canvasChart"})),
+        "extraAssignmentBlocked": bool(canvas_item_errors('root = Col([canvasChart])\ncanvasChart = QueryPanel([])\ncanvasChart = QueryPanel([])', {"canvasChart"})),
     }
 
 

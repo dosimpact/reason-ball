@@ -46,6 +46,9 @@ async def test_prepares_example_without_model_or_prefetch(question, example, mon
     assert {panel.name for panel in example.panels}.issubset(statements(checked[-1]))
     answer = next(event for event in events if event["type"] == "answer")
     assert answer.get("program") == example.inline_program
+    if example.inline_program:
+        assert statements(answer["program"])["inlineComparison"].startswith("inlineComparison = Card(")
+    assert all("CanvasItem(" not in program for program in checked)
     assert events[-1] == {"type": "done"}
 
 

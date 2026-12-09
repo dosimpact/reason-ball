@@ -70,6 +70,7 @@ async def _visual_program(
     )
     instruction = (
         "Use a single root = Col([content]) with the named statement content. "
+        "Compose the named content directly with presentation components such as Card, Col, Markdown or Chart. "
         "Use only display components and safe built-ins. Never author CanvasItem, Query, "
         "Mutation, Action, Image or external media. The question describes the whole research "
         "canvas; compose only this panel's title and visualization brief. The outer card already "

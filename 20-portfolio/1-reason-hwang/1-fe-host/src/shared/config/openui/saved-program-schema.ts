@@ -3,6 +3,7 @@ import spec from "./system-prompt.spec.json";
 const { schema } = spec;
 const plot = schema.$defs.FinancialChartPlot;
 const settings = schema.$defs.QueryPanel.properties;
+const children = schema.$defs.Col.properties.children;
 
 function savedComponent(properties: Record<string, object>, required: string[]) {
   return { type: "object", properties, required, additionalProperties: false };
@@ -11,6 +12,7 @@ function savedComponent(properties: Record<string, object>, required: string[]) 
 // Saved canvas programs may contain these constructors from the former catalog.
 // Reuse the current property schemas shared with FinancialChartPlot and QueryPanel.
 const savedComponents = {
+  CanvasItem: savedComponent({ id: { type: "string", minLength: 1 }, title: { type: "string", minLength: 1 }, children }, ["id", "title", "children"]),
   FinancialChart: savedComponent({ snapshot: plot.properties.snapshot }, ["snapshot"]),
   FinancialChartSummary: savedComponent({ snapshot: plot.properties.snapshot, visibilityKey: plot.properties.visibilityKey }, ["snapshot"]),
   FinancialChartMetadata: savedComponent({ snapshot: plot.properties.snapshot }, ["snapshot"]),
@@ -36,6 +38,6 @@ export const runtimeOpenuiSchema = {
   required: [...savedOpenuiSchema.required, "CanvasGrid"],
   $defs: { ...savedOpenuiSchema.$defs, CanvasGrid: savedComponent({
     ids: { type: "array", items: { type: "string" } },
-    children: schema.$defs.CanvasItem.properties.children,
+    children,
   }, ["ids", "children"]) },
 };

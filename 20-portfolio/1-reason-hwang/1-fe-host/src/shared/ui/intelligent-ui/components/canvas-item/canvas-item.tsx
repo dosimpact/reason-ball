@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { children } from "../style";
@@ -43,16 +43,27 @@ export function CanvasItemFrame({ title, children, onAdd }: CanvasItemFrameProps
   </div>;
 }
 
-export const CanvasItem = defineComponent({
-  name: "CanvasItem",
-  props: z.object({ id: z.string().min(1), title: z.string().min(1), children }),
-  description: "A selectable inline result. Canvas users can pin this child UI by clicking Add to Canvas; id must be stable and unique within the response. Keep controls, chart, and explanatory content needed by this item together in children.",
-  component: function CanvasItemView({ props, renderNode }) {
+type CanvasBlockBoundaryProps = Omit<CanvasItemFrameProps, "onAdd"> & { id: string };
+
+export function withCanvasBoundary(Frame: ComponentType<CanvasItemFrameProps>) {
+  return function CanvasBoundary({ id, title, children }: CanvasBlockBoundaryProps) {
     const onAdd = useContext(CanvasAddContext);
     const boundary = useContext(CanvasBoundaryContext);
-    if (boundary) return boundary(props.id, props.title, renderNode(props.children));
-    return <CanvasItemFrame title={props.title} onAdd={onAdd ? () => onAdd(props.id) : undefined}>
+    if (boundary) return boundary(id, title, children);
+    return <Frame title={title} onAdd={onAdd ? () => onAdd(id) : undefined}>{children}</Frame>;
+  };
+}
+
+export const CanvasBlockBoundary = withCanvasBoundary(CanvasItemFrame);
+
+/** Compatibility adapter for saved programs authored before React owns the boundary. */
+export const LegacyCanvasItem = defineComponent({
+  name: "CanvasItem",
+  props: z.object({ id: z.string().min(1), title: z.string().min(1), children }),
+  description: "Read-only catalog compatibility for saved CanvasItem calls.",
+  component: function CanvasItemView({ props, renderNode }) {
+    return <CanvasBlockBoundary id={props.id} title={props.title}>
       {renderNode(props.children)}
-    </CanvasItemFrame>;
+    </CanvasBlockBoundary>;
   },
 });

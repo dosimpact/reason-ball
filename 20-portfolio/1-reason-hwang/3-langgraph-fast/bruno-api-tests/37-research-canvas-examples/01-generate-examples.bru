@@ -29,7 +29,8 @@ tests {
     {
       question: "실습 예제로 AAPL 주가와 기술지표 조회 설정을 보여줘.",
       titles: ["가격·거래량", "기술지표 구성 실습"],
-      declarations: ['Query("technical_analysis_chart"', 'Query("technical_analysis_catalog"', "FinancialChartPlot(", "Disclosure(", "QueryPanel(", "$exampleInstances,indicatorCatalog", "@Run("],
+      declarations: ['Query("technical_analysis_chart"', 'Query("technical_analysis_catalog"', "FinancialChartPlot(", "Disclosure(", "QueryPanel(", "@Run("],
+      patterns: [/\$exampleInstances\s*,\s*indicatorCatalog\)/],
     },
     {
       question: "실습 예제로 AAPL 공시와 FRED 금리의 조회·근거를 보여줘.",
@@ -85,13 +86,17 @@ tests {
       expect(events.filter(event => event.type === "done")).to.have.length(1);
       const answer = events.find(event => event.type === "answer");
       expect(answer.message).to.be.a("string").and.not.to.be.empty;
-      if (example.inline) expect(answer.program).to.include('CanvasItem("starter:comparison"');
+      if (example.inline) {
+        expect(answer.program).to.include('inlineComparison = Card([Title("가상 기업 비교 기준")');
+        expect(answer.program).not.to.include("CanvasItem(");
+      }
 
       expect(saved.status).to.equal(200);
       expect(saved.data.revision).to.equal(2);
       const document = saved.data.document;
       expect(document.blocks.filter(block => !block.parentId).map(block => block.title)).to.deep.equal(example.titles);
       for (const declaration of example.declarations) expect(document.program).to.include(declaration);
+      for (const pattern of example.patterns ?? []) expect(document.program).to.match(pattern);
       for (const declaration of example.excludes ?? []) expect(document.program).not.to.include(declaration);
       expect(document.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|IndicatorControls)\s*\(/);
       expect(document.program.match(/^root\s*=/gm)).to.have.length(1);

@@ -130,6 +130,7 @@ from .openui.program import (
     append_children,
     argument_ranges,
     company_overview,
+    new_canvas_item_errors,
     reachable_statements,
     render,
     scoped_patch,
@@ -1045,11 +1046,11 @@ def build_turn_execution(
             )
             return response.text
 
-        async def validate(parts: dict[str, str]):
+        async def validate(parts: dict[str, str], *, new_program: bool = False):
             program = render(parts)
             if len(program.encode("utf-16-le", errors="surrogatepass")) // 2 > MAX_CANVAS_PROGRAM_LENGTH:
                 raise validation_failure(program, [])
-            errors = await check(program)
+            errors = (new_canvas_item_errors(program) if new_program else []) or await check(program)
             if BLOCK_LIMIT_MESSAGE in errors:
                 raise CanvasBlockLimitError(BLOCK_LIMIT_MESSAGE)
             if errors:
@@ -1058,7 +1059,10 @@ def build_turn_execution(
         async def stage(
             parts: dict[str, str], children: list[str], lines: list[str], *, allow_repair: bool = False,
         ) -> str:
-            delta = append_children(parts, children) + "\n" + "\n".join(lines)
+            new_content = "\n".join(lines)
+            if errors := new_canvas_item_errors(new_content):
+                raise validation_failure(new_content, errors)
+            delta = append_children(parts, children) + "\n" + new_content
             additions = statements(delta)
             if (set(additions) - {"root"}) & set(parts):
                 raise ValueError("기존 리서치 캔버스 선언과 이름이 충돌합니다.")
@@ -1208,7 +1212,7 @@ def build_turn_execution(
             if template_id in STARTER_TEMPLATES:
                 status("선택한 예제의 패널을 구성하고 있습니다.")
             if inline:
-                await validate(statements(inline))
+                await validate(statements(inline), new_program=True)
             for children, lines, blocks in panels:
                 emit_patch(await stage(current, children, lines), blocks=blocks)
             if inline:
@@ -1975,7 +1979,7 @@ def build_turn_execution(
                     + _literal(answer)
                     + ")])"
                 )
-                await validate(statements(inline_chat_program))
+                await validate(statements(inline_chat_program), new_program=True)
         elif can_edit:
             await edit_blocks(edit_ids)
             titles = ", ".join(f"‘{canvas[block_id].title}’" for block_id in edit_ids)
@@ -2206,12 +2210,15 @@ def build_turn_execution(
                 try:
                     ensure_edit_budget()
                     panels, summary, inline = _template_panels(template_id)
-                    if inline and (errors := await check(inline)):
+                    if inline and (errors := new_canvas_item_errors(inline) or await check(inline)):
                         raise validation_failure(inline, errors)
                     current = {}
                     patches = []
                     for children, lines, blocks in panels:
-                        delta = append_children(current, children) + "\n" + "\n".join(lines)
+                        new_content = "\n".join(lines)
+                        if errors := new_canvas_item_errors(new_content):
+                            raise validation_failure(new_content, errors)
+                        delta = append_children(current, children) + "\n" + new_content
                         current.update(statements(delta))
                         patch = {"type": "patch", "program": delta}
                         if blocks:

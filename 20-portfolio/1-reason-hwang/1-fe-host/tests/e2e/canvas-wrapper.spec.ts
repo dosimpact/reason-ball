@@ -1,11 +1,15 @@
 import { test, expect, type Page } from '@playwright/test';
 async function install(page: Page) {
   const reportId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-  const program = 'price = CanvasItem("price", "가격 차트", [Text("AAPL 가격 근거")])\nrsi = CanvasItem("rsi", "RSI 차트", [Text("RSI 55 — 중립 구간")])\nroot = Col([price, rsi])';
+  const program = 'price = Text("AAPL 가격 근거")\nrsi = Text("RSI 55 — 중립 구간")\nroot = Col([price, rsi])';
+  const canvasItems = [
+    { id: "price", title: "가격 차트", declaration: "price" },
+    { id: "rsi", title: "RSI 차트", declaration: "rsi" },
+  ];
   const calls: {path: string; body: Record<string, unknown>}[] = [];
   const metadata = {source:'host-chat', graph_id:'technical_analysis_canvas_agent',runtime:'fastapi',title:'Canvas 검증 대화'};
   let created = false;
-  const values = {messages:[{id:'question',type:'human',content:'AAPL 분석'},{id:'answer',type:'ai',content:'설명은 채팅에 유지됩니다.'}],presentation:{id:reportId,program}};
+  const values = {messages:[{id:'question',type:'human',content:'AAPL 분석'},{id:'answer',type:'ai',content:'설명은 채팅에 유지됩니다.'}],presentation:{id:reportId,program,canvasItems}};
   await page.route('**/api/fastapi-langgraph/**', async route => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().method()==='POST' ? route.request().postDataJSON()??{} : {};
@@ -54,6 +58,7 @@ test('TA-CANVAS-004: repeated panels, grid restore, source quote and removal', a
   await page.getByText('대화 기록', {exact:true}).last().click();
   await page.getByRole('button', {name:/Canvas 검증 대화/}).click();
   await expect(panel.locator('article')).toHaveCount(4);
+  await expect(add).toHaveCount(2);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('ta-canvas-items-v1:fastapi:canvas-fixture')!))).toEqual(saved);
   const quote = panel.getByText('RSI 55 — 중립 구간', {exact:true});
   await quote.evaluate(element => {
