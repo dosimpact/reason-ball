@@ -6,6 +6,10 @@
 
 모델링 1은 PostgreSQL에서 수집 원문을 읽어 Item을 만들고 본문을 청킹한다. 로컬 Ollama의 `POST /api/embed`에서 `embeddinggemma-2:270m-nvfp4-text`로 768차원 벡터를 만든 뒤 Neo4j에 Item과 함께 게시한다. 완료 조건은 원문 SHA-256이 계획과 일치하고, 양수의 `searchableChunks` 및 유효한 활성 원문 연결을 가진 모델링 1 게시가 있는 것이다. [업무 계약과 검증 기준](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-101-rag-모델링-1-본문-검색) · [대량 실행 계약](../stock/us-corporate-filings/sec-modeling.md#sec-modeling-106-대량-실행)
 
+## 19:54 KST 모델링 1 추가 검증
+
+18:49:30~19:54:22 KST 주 저널과 ERP 두 건·Spire 한 건의 별도 저널에서 게시가 관측된 여섯 양식의 공시 4,402건을 Neo4j 활성 세대와 대조했다. 고정 원문 SHA-256, 검색 청크 수, Item 19,290개 및 Gemma 768차원 벡터 182,668개의 모델·입력 버전·Item 연결에서 누락과 불일치는 0건이었다. 검증 전후 대상 활성 세대가 일치했다. `audit-model1-increment-after-evening.py`의 결과는 `model1-increment-after-evening.json`에 있으며 전량 게시는 진행 중이다. [모델링 1 검증 범위](../stock/us-corporate-filings/sec-modeling.md#현재-검증-범위)
+
 ## 19:52 KST Spire 공동 제출 복구
 
 19:48 KST Spire Inc. 8-K `0001193125-24-199521`에서 공동 공시의 공통 XBRL 문맥에 Spire Missouri Inc.의 CIK `0000057183`이 들어 있어 모델링 1이 실패했다. SEC 제출 목록, 표지와 공통 문맥의 파일 번호 `001-16681`을 대조해 Spire Inc.의 CIK `0001126956`과 공통 양식·보고일을 확인했다. 고정 원문의 해시와 메타데이터로 범위를 제한해 이 공동 제출을 지원했다. 당시 미게시 Spire Inc. 원문 19건은 보완 후 읽기 전용 파싱을 모두 통과했다. [SEC 제출 목록](https://www.sec.gov/Archives/edgar/data/119312524199521/0001193125-24-199521-index.html) · [SEC 원문](https://www.sec.gov/Archives/edgar/data/1126956/000119312524199521/d845150d8k.htm) · [SEC XBRL 보고서](https://www.sec.gov/Archives/edgar/data/1126956/000119312524199521/R1.htm)
