@@ -11,6 +11,7 @@ from copy import deepcopy
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
+from domains.research_canvas.skill_catalog import skill_ids_adapter, validate_skill_ids
 from graph.identifiers import (
     LEGACY_RESEARCH_CANVAS_TURN_NODE,
     RESEARCH_CANVAS_COMMIT_NODE,
@@ -50,6 +51,12 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
         raise HTTPException(422, "Research Canvas run input must be an object")
     if DRAFT_CHANNELS & (run_input or {}).keys():
         raise HTTPException(422, "Research Canvas drafts require the draft API")
+    skill_ids = (run_input or {}).get("skillIds")
+    if skill_ids is not None:
+        try:
+            validate_skill_ids(skill_ids_adapter.validate_python(skill_ids))
+        except ValueError as error:
+            raise HTTPException(422, "Invalid Research Canvas skill selection") from error
     # Failed runs can leave prior input in their checkpoint. Reset omitted fields.
     input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
     input_with_defaults.update(run_input or {})

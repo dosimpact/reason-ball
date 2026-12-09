@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from langgraph.config import get_stream_writer
 
+from domains.research_canvas.skill_catalog import pin_skills
 from graph.provider.reasoning_summary import capture_reasoning_summaries
 
 from ..conversation import (
@@ -45,6 +46,7 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
             ) from None
         if document is not None and len(request.selectedIds or []) > 8:
             raise ValueError("한 번에 최대 8개 블록을 선택할 수 있습니다.")
+        skill_messages = await pin_skills(request.skillIds)
         stream = get_stream_writer()
         activities = []
         activity_positions = {}
@@ -85,7 +87,7 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
             pilot = is_sec_pilot_turn(request.question)
             connected = canvas_agent is not None and document is not None and (pilot or (
                 request.contextMode != "answer" and not request.quote
-                and not (
+                and (skill_messages or not (
                     not request.program and (
                         (not request.history and (
                             request.question.strip() in STARTER_EXAMPLES or request.question.strip() in _STANDARD_WORKBOOKS
@@ -98,18 +100,18 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
                         or _simple_commodity_request(request.question)
                         or verified_observation_request(request.question)
                     )
-                )
+                ))
             ))
             layout = (
                 requested_canvas_operation(request.question, selected_ids, document["blocks"])
-                if not connected and document is not None and request.contextMode != "answer" and not request.quote
+                if not skill_messages and not connected and document is not None and request.contextMode != "answer" and not request.quote
                 else None
             )
             with capture_reasoning_summaries(publish_reasoning_summary):
                 if connected:
-                    update, staged = await run_connected_canvas(state, request, staged, writer)
+                    update, staged = await run_connected_canvas(state, request, staged, writer, skill_messages=skill_messages)
                 else:
-                    update = _turn_result([], layout.answer) if layout else await execute(request, writer)
+                    update = _turn_result([], layout.answer) if layout else await execute(request, writer, skill_messages=skill_messages)
             if document is not None and revision is not None:
                 assert staged is not None
                 result = update.pop("result")
@@ -154,6 +156,8 @@ def build_commit_turn(*, canvas_agent, execute, run_connected_canvas):
                 receiver = managed_result_receiver.get()
                 if receiver is not None:
                     receiver(result)
+            if request.skillIds is not None:
+                update["skillIds"] = None
             stream({"type": "done"})
             return update
         except CanvasBlockLimitError:

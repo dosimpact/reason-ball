@@ -15,7 +15,7 @@ import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-u
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
 import {
   CanvasRequestError, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, researchCanvasClient,
-  runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ServerDraft,
+  runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ResearchCanvasSkill, type ServerDraft,
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
 import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
@@ -28,6 +28,7 @@ import { applyCanvasHistory, type CanvasHistoryEntry } from "../model/canvas-his
 import { pruneCanvasPublication } from "../model/canvas-publication";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
 import { retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
+import { ResearchCanvasSkillPicker, ResearchCanvasSkillTags } from "./ResearchCanvasSkillPicker";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
@@ -176,6 +177,7 @@ export function ResearchCanvasPage() {
   const [published, setPublished] = useState<Published>();
   const shareRequest = useRef<AbortController | null>(null);
   const [prompt, setPrompt] = useState("");
+  const [selectedSkills, setSelectedSkills] = useState<ResearchCanvasSkill[]>([]);
   const [selection, setSelection] = useState<CanvasSelection>({ ids: [] });
   const selected = selection.ids;
   const questionInput = useRef<HTMLTextAreaElement>(null);
@@ -667,7 +669,7 @@ export function ResearchCanvasPage() {
     void persist({ ...current, conversation: current.conversation.map(turn => turn.id === id ? { ...turn, ...patch } : turn) });
   }
 
-  async function handleRun(question: string, quote?: { id: string; text: string }) {
+  async function handleRun(question: string, quote?: { id: string; text: string }, skills: ResearchCanvasSkill[] = []) {
     const text = question.trim();
     if (!text || composerLocked || readOnly || execution.current || loadRequest.current || loadFailed) return;
     const stateSave = flushCanvasState();
@@ -712,6 +714,7 @@ export function ResearchCanvasPage() {
         await runResearchCanvas({
           client: active.client, threadId: active.thread, question: text, expectedRevision: revision, turnId,
           quote, canvas: canvasContext.length ? canvasContext : undefined, selectedIds: blockIds.length ? blockIds : undefined,
+          skillIds: skills.length ? skills.map(skill => skill.id) : undefined,
           signal: active.controller.signal,
           onActivity: event => {
             if (execution.current !== active || active.controller.signal.aborted || active.cancellation) return;
@@ -749,6 +752,7 @@ export function ResearchCanvasPage() {
       if (committedTurn) {
         setLocalTurn(undefined);
         if (committedTurn.status === "failed") setPrompt(text);
+        if (committedTurn.status === "complete" && skills.length) setSelectedSkills([]);
       } else if (cancelled) {
         setLocalTurn({ ...turn, status: "cancelled", activities: active.activities });
       } else {
@@ -899,7 +903,7 @@ export function ResearchCanvasPage() {
   const conversation = localTurn ? [...(canvas?.conversation ?? []), localTurn] : canvas?.conversation ?? [];
   const composerDisabled = composerLocked || readOnly || loadFailed || !ready;
   const canSubmit = !composerDisabled && !!prompt.trim();
-  const composer = <form className="research-canvas-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt); }}>
+  const composer = <form className="research-canvas-composer" onSubmit={event => { event.preventDefault(); void handleRun(prompt, undefined, selectedSkills); }}>
         <label className={canvas ? "sr-only" : undefined} htmlFor="research-canvas-question">{canvas ? "새 블록 추가 또는 질문" : "어떤 분석을 시작할까요?"}</label>
         {selectedBlocks.length > 0 && <ul className="research-canvas-selection" aria-label="참조 블록">
           {selectedBlocks.map(block => <li className="research-canvas-selection-chip" key={block.id}>
@@ -910,15 +914,25 @@ export function ResearchCanvasPage() {
             }}><X size={14} aria-hidden="true" /></button>
           </li>)}
         </ul>}
-        <Textarea ref={questionInput} id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000}
-          disabled={composerDisabled} onChange={event => setPrompt(event.target.value)}
-          onKeyDown={event => {
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
-            event.preventDefault();
-            if (canSubmit && !event.repeat) event.currentTarget.form?.requestSubmit();
-          }}
-          placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
+        <div className="research-canvas-prompt-input">
+          <ResearchCanvasSkillTags skills={selectedSkills} disabled={composerDisabled} onRemove={id => {
+            setSelectedSkills(previous => previous.filter(skill => skill.id !== id));
+            questionInput.current?.focus();
+          }} />
+          <Textarea ref={questionInput} id="research-canvas-question" value={prompt} rows={canvas ? 2 : 3} maxLength={4000}
+            disabled={composerDisabled} onChange={event => setPrompt(event.target.value)}
+            onKeyDown={event => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              if (canSubmit && !event.repeat) event.currentTarget.form?.requestSubmit();
+            }}
+            placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]} />
+        </div>
         <div className="research-canvas-composer-footer">
+          <ResearchCanvasSkillPicker disabled={composerDisabled} selected={selectedSkills} onSelect={skill => {
+            setSelectedSkills(previous => [...previous, skill]);
+            questionInput.current?.focus();
+          }} />
           {running
             ? <Button disabled={!cancellable} type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>
             : <Button type="submit" size={canvas ? "icon" : "default"} aria-label={canvas ? "보내기" : undefined}

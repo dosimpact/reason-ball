@@ -301,3 +301,20 @@ p.research-canvas-source { justify-content: flex-start; }
   font-size: inherit;
   line-height: inherit;
 }
+
+.research-canvas-prompt-input { display: grid; }
+.research-canvas-prompt-input:has(.research-canvas-skill-tags) {
+  border: 1px solid var(--input); border-radius: 6px; background: color-mix(in srgb, var(--input) 20%, transparent);
+}
+.research-canvas-prompt-input:has(textarea:focus-visible):has(.research-canvas-skill-tags) {
+  border-color: var(--ring); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 30%, transparent);
+}
+.research-canvas-prompt-input:has(.research-canvas-skill-tags) textarea {
+  border: 0; background: transparent; box-shadow: none;
+}
+.research-canvas-skill-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px 0; }
+.research-canvas-skill-tags li {
+  display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 2px 6px;
+  color: var(--chart-1); background: color-mix(in srgb, var(--chart-1) 12%, var(--card)); font-size: .8rem;
+}
+.research-canvas-skill-tags button { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; justify-content: center; }

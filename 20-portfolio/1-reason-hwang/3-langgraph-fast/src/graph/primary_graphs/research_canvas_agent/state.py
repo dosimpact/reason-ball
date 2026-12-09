@@ -12,6 +12,7 @@ class ResearchCanvasInput(TypedDict, total=False):
     workbook: LegacyWorkbook | None
     supportsExtendedCharts: bool | None
     question: str | None
+    skillIds: list[str] | None
     ticker: str | None
     program: str | None
     state: dict | None

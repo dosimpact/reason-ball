@@ -1,0 +1,68 @@
+meta {
+  name: RC-SKILL-001 List skills and apply selected instructions for one turn
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/skills
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  const baseUrl = req.getUrl().split("/research-canvas/")[0];
+  const graph = "research_canvas_agent";
+
+  test("Catalog exposes display metadata only", () => {
+    const catalog = res.getBody();
+    expect(catalog.map(skill => skill.id)).to.deep.equal([
+      "compare-scenarios", "evidence-brief", "review-assumptions",
+    ]);
+    for (const skill of catalog) {
+      expect(Object.keys(skill).sort()).to.deep.equal(["description", "id", "label"]);
+      expect(skill.label).to.be.a("string").and.not.be.empty;
+    }
+  });
+
+  async function exercise() {
+    const thread = await bru.sendRequest({
+      method: "POST", url: baseUrl + "/threads", data: { metadata: { graph_id: graph } },
+    });
+    expect(thread.status).to.equal(200);
+    const threadUrl = baseUrl + "/threads/" + thread.data.thread_id;
+    const draftUrl = baseUrl + "/research-canvas/drafts/" + thread.data.thread_id;
+    const ask = (revision, turnId, skillIds) => bru.sendRequest({
+      method: "POST", url: threadUrl + "/runs/wait",
+      data: { assistant_id: graph, input: {
+        expectedRevision: revision, turnId, question: "스킬 연결 검증 질문", skillIds,
+      } },
+    });
+    try {
+      const initial = await bru.sendRequest({
+        method: "PATCH", url: draftUrl, data: { expectedRevision: 0, changes: {
+          id: "skills-e2e", title: "스킬 검증", ticker: "", blocks: [], conversation: [],
+        } },
+      });
+      expect(initial.status).to.equal(200);
+      const revision = initial.data.revision;
+      const selected = await ask(revision, "selected", ["evidence-brief", "compare-scenarios"]);
+      const plain = await ask(revision + 1, "plain");
+      const saved = await bru.sendRequest({ method: "GET", url: draftUrl });
+      return { selected, plain, saved };
+    } finally {
+      await bru.sendRequest({ method: "DELETE", url: threadUrl });
+    }
+  }
+
+  const { selected, plain, saved } = await exercise();
+
+  test("Instructions are pinned in order without changing the question or the next turn", () => {
+    expect(selected.status).to.equal(200);
+    expect(selected.data.result.answer).to.equal("적용 스킬: evidence-brief, compare-scenarios");
+    expect(saved.data.document.conversation[0].question).to.equal("스킬 연결 검증 질문");
+    expect(plain.status).to.equal(200);
+    expect(plain.data.result.answer).to.equal("적용 스킬: 없음");
+  });
+}

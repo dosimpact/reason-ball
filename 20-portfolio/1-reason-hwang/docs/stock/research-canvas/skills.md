@@ -1,0 +1,17 @@
+# RC-SKILL-001 리서치 스킬
+
+홈과 분석 대화의 질문 작성 영역에서 **스킬**을 열면 서버 카탈로그를 조회한다. 선택한 스킬은 질문 입력란 위에 색상 칩으로 나타난다. 칩을 최대 3개 선택하거나 개별 제거하면서 같은 질문을 계속 편집할 수 있다. 작성 영역에서 전송한 스킬은 해당 요청에만 적용된다. 완료되면 선택을 비우며 실패한 질문을 재시도할 때는 선택을 유지한다.
+
+## 서버 계약
+
+- [서버 스킬 디렉터리](../../../3-langgraph-fast/src/domains/research_canvas/skills/)의 각 `SKILL.md`가 단일 원천이다. 디렉터리명과 frontmatter의 `name`은 스킬 ID로 일치시킨다. `description`과 `metadata.label`은 목록에 쓰고 본문에는 모델 지침을 둔다. 배포 후 FastAPI 프로세스를 재시작하면 카탈로그 메타데이터를 다시 읽는다.
+- `GET /research-canvas/data/skills`는 `id`, `label`, `description` 배열을 반환한다. Host는 기존 `/api/fastapi-langgraph` 프록시를 사용한다.
+- 그래프 실행 입력의 `skillIds`는 선택 순서대로 보낸다. FastAPI는 형식이 잘못되었거나 등록되지 않았거나 중복된 ID를 HTTP 422로 거절한다. 질문 원문은 기존 `question`으로 전송하고 대화에도 그대로 저장한다.
+- [스킬 카탈로그 어댑터](../../../3-langgraph-fast/src/domains/research_canvas/skill_catalog.py)는 Deep Agents `SkillsMiddleware`로 메타데이터를 읽고 `pinned_skills`를 모델용 `HumanMessage`로 변환한다. 조사 루프는 질문과 스킬 메시지를 함께 받고, 분석 대화의 설명·편집·생성 경로는 선택 지침을 해당 모델 입력에 전달한다. 스킬을 선택한 턴은 일반 템플릿 단축 경로 대신 모델 실행 경로를 탄다. 스킬 본문은 현재 실행의 모델 입력에 사용하며 저장 대화에는 질문과 답변을 기록한다.
+
+## 검증
+
+- [Bruno](../../../3-langgraph-fast/bruno-api-tests/51-research-canvas-skills/)는 메타데이터 목록, 미등록·중복 ID 거절, 선택 순서대로의 본문 전달, 원문 보존, 같은 스레드의 후속 턴을 확인한다. 정상 응답은 기존 [결정적 모델 픽스처](../../../3-langgraph-fast/tests/fixtures/research_canvas_agent_tools_app.py)를 사용한다.
+- [Chromium 회귀](../../../1-fe-host/tests/e2e/research-canvas-skills.spec.ts)는 선택과 제거, 선택 후 텍스트 추가, 전송과 선택 초기화를 확인한다.
+- 리서치 캔버스 Python 회귀 307건, Bruno 3요청, Chromium 스킬·채팅 스크롤 회귀 2건, Host 타입 검사·변경 파일 ESLint를 통과했다. Python wheel에 세 `SKILL.md`가 포함됨을 확인했다. 관련 Python 파일의 Ruff 진단 5건은 이 변경 전에도 같은 코드에서 재현됐다.
+- 격리 Playwright 브라우저와 OAuth 프록시의 `gpt-6.2-sol`로 가상 비용 비교 질문을 실행했다. 사전에 정한 기준은 12개월 단위 환산, 두 금액의 근거 구분, 설치비 가정과 손익분기점 표시였다. 화면과 답변에 B의 연환산 96만 원, A와의 차이 24만 원, 계약서·견적서 구분, 미확정 설치비가 모두 표시돼 이 문항은 통과했다. 입력 사례는 사용자가 제공한 가상 숫자만 사용한다.

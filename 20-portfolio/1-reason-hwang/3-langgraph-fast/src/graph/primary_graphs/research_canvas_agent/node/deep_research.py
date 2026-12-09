@@ -465,7 +465,7 @@ class _ResearchTools:
         return result.model_copy(update={"content": json.dumps(content, ensure_ascii=False)})
 
 
-async def _run_research(model, tools, guard, prompt: str, context: dict):
+async def _run_research(model, tools, guard, prompt: str, context: dict, skill_messages=()):
     planning = TodoListMiddleware(system_prompt=_TODO_PROMPT)
     tools = [*tools, *planning.tools]
     tool_node = ToolNode(tools, awrap_tool_call=guard.awrap_tool_call)
@@ -473,6 +473,7 @@ async def _run_research(model, tools, guard, prompt: str, context: dict):
     messages = [
         SystemMessage(content=f"{prompt}\n\n{planning.system_prompt}"),
         HumanMessage(content=json.dumps(context, ensure_ascii=False)),
+        *skill_messages,
     ]
     todos = []
     tool_search = ResearchToolSearch(model)
@@ -514,7 +515,7 @@ async def _run_research(model, tools, guard, prompt: str, context: dict):
 
 
 
-async def _run_pilot_research(model, tool, guard, context):
+async def _run_pilot_research(model, tool, guard, context, skill_messages=()):
     """Retrieve once over the full question and leave the only model turn for synthesis."""
     question = context["question"]
     dates = re.findall(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", question)
@@ -551,6 +552,7 @@ async def _run_pilot_research(model, tool, guard, context):
             summary = await model.ainvoke([
                 SystemMessage(content=prompt),
                 HumanMessage(content=json.dumps({"question": question, "evidence": evidence}, ensure_ascii=False)),
+                *skill_messages,
             ])
         if isinstance(summary, AIMessage) and not summary.tool_calls and summary.text.strip():
             return summary
@@ -574,6 +576,7 @@ async def research_brief(
     stage_canvas_edit: Callable[[list[dict], dict[str, dict]], Awaitable[dict]] | None = None,
     writer: Callable[[dict], None] | None = None,
     prompt_selection: PromptSelection | None = None,
+    skill_messages: tuple[HumanMessage, ...] | list[HumanMessage] = (),
     invalidate_sec: Callable[[str], None] | None = None,
 ) -> ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
@@ -894,8 +897,8 @@ async def research_brief(
                     "After collection repeat that list with the same issuer, form and filters. Empty graph evidence "
                     "or unpublished modeling alone never justifies collecting a filing."
                 )
-            final = (await _run_pilot_research(model, pilot_tool, guard, context) if pilot
-                     else await _run_research(model, tools, guard, prompt, context))
+            final = (await _run_pilot_research(model, pilot_tool, guard, context, skill_messages) if pilot
+                     else await _run_research(model, tools, guard, prompt, context, skill_messages))
     except (TimeoutError, GraphRecursionError) as error:
         if isinstance(error, _ResearchModelTurnLimit):
             reason = "model_turn_limit"

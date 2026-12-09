@@ -832,7 +832,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None,
+        reference_context=None, skill_messages=(),
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -867,11 +867,13 @@ def build_turn_execution(
         canvas = {block.id: block for block in request.canvas or []}
         context = {**{block.id: block for block in request.blocks or []}, **canvas}
         normalized = request.model_dump(
-            exclude={"canvas", "blocks", "program", "supportsExtendedCharts", "workbook", "richTextState"},
+            exclude={"canvas", "blocks", "program", "supportsExtendedCharts", "workbook", "richTextState", "skillIds"},
             exclude_none=True,
         )
         normalized["canvas"] = [_context_summary(block) for block in context.values()]
         normalized["hasProgram"] = bool(current)
+        skill_context = {"selectedSkills": [message.text for message in skill_messages]} if skill_messages else {}
+        normalized.update(skill_context)
         if original_question:
             normalized["turnContext"] = original_question
         if reference_context:
@@ -887,7 +889,7 @@ def build_turn_execution(
 
         active_researcher = researcher or research_brief
         research_options = (
-            {"invalidate_sec": invalidate_sec} if active_researcher is deep_research.research_brief else {}
+            {"invalidate_sec": invalidate_sec, "skill_messages": skill_messages} if active_researcher is deep_research.research_brief else {}
         )
 
         async def read(query: ResearchCanvasQuery, *, verified_fred: bool = False) -> dict:
@@ -1026,6 +1028,7 @@ def build_turn_execution(
                                 ],
                                 "targets": targets,
                                 "freshResearch": followup_brief,
+                                **skill_context,
                                 "history": normalized.get("history", []),
                                 "quote": normalized.get("quote"),
                             }
@@ -1106,6 +1109,7 @@ def build_turn_execution(
                         {
                             "question": request.question,
                             "targetDeclarations": sorted(targets),
+                            **skill_context,
                             "editableRichTextBindings": sorted(editable),
                             "richTextState": {
                                 binding: rich_state[binding].model_dump(exclude_none=True)
@@ -1186,9 +1190,10 @@ def build_turn_execution(
         new_canvas = (
             not (current or context or selected_ids) and request.contextMode != "answer"
         )
+        use_shortcuts = new_canvas and not skill_messages
         starter = (
             STARTER_EXAMPLES.get(request.question.strip())
-            if new_canvas and not request.history and not request.quote
+            if use_shortcuts and not request.history and not request.quote
             else None
         )
         if starter and prepared_edit is None:
@@ -1204,7 +1209,7 @@ def build_turn_execution(
             writer(answer_event)
             return _turn_result(patches, starter.answer, starter.inline_program)
 
-        if new_canvas and not request.history and not request.quote and prepared_edit is None:
+        if use_shortcuts and not request.history and not request.quote and prepared_edit is None:
             workbook = _STANDARD_WORKBOOKS.get(request.question.strip())
             if workbook:
                 build_workbook, answer = workbook
@@ -1214,7 +1219,7 @@ def build_turn_execution(
 
         quarterly_revenue = (
             requested_quarterly_revenue(request.question, request.ticker)
-            if new_canvas and prepared_edit is None and not request.quote
+            if use_shortcuts and prepared_edit is None and not request.quote
             else None
         )
         if quarterly_revenue:
@@ -1234,7 +1239,7 @@ def build_turn_execution(
                 return complete(f"{ticker} 분기 매출 자료를 확인하지 못했어요. {coverage}")
             return complete(f"{ticker} 분기 매출 표와 추이 차트, 공시 출처를 캔버스에 정리했어요. {coverage}")
 
-        if new_canvas and prepared_edit is None and not request.quote:
+        if use_shortcuts and prepared_edit is None and not request.quote:
             net_income = requested_quarterly_net_income(request.question, request.ticker)
             ttm_symbol = requested_ttm_per(request.question)
             if net_income or ttm_symbol:
@@ -1262,7 +1267,7 @@ def build_turn_execution(
 
         verified_request = (
             verified_observation_request(request.question)
-            if new_canvas and prepared_edit is None and request.contextMode != "answer"
+            if use_shortcuts and prepared_edit is None and request.contextMode != "answer"
             and not request.quote else None
         )
         active_model = None if verified_request else connected_model or model or ModelSettings.from_env().build()
@@ -1279,6 +1284,7 @@ def build_turn_execution(
 
         if (
             prepared_edit == "create"
+            and not skill_messages
             and not has_sec_graph_observations
             and new_canvas
             and (prompt_selection.primary, prompt_selection.scope) == ("filings", "broad")
@@ -1307,16 +1313,16 @@ def build_turn_execution(
 
         brief = ""
         observations = {}
-        commodity = _simple_commodity_request(request.question) if new_canvas else None
+        commodity = _simple_commodity_request(request.question) if use_shortcuts else None
         if commodity and prepared_edit is None:
             for children, lines in commodity_prices(*commodity):
                 emit_patch(await stage(current, children, lines))
             return complete(commodity_completion(*commodity))
 
         market_plan = (
-            _market_chart_plan(request.question, request.ticker) if new_canvas else None
+            _market_chart_plan(request.question, request.ticker) if use_shortcuts else None
         )
-        company_ticker = _company_introduction_ticker(request.question) if new_canvas else None
+        company_ticker = _company_introduction_ticker(request.question) if use_shortcuts else None
         if prepared_edit == "update":
             plan = Plan(edit_selected=True, edit_ids=edit_target_ids or [])
         elif prepared_edit:
@@ -2029,7 +2035,7 @@ def build_turn_execution(
                 answer = verified_dates
         return complete(answer, inline_chat_program)
 
-    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer):
+    async def run_connected_canvas(state: ResearchCanvasState, request: Request, document: dict, writer, *, skill_messages=()):
         active_model = model or ModelSettings.from_env().build()
         staged = document
         inline_program = None
@@ -2108,7 +2114,7 @@ def build_turn_execution(
                                 generated, lambda event: writer(event) if event["type"] == "status" else None,
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup, original_question=request.question,
-                                edit_target_ids=sources, reference_context=references,
+                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:
@@ -2192,7 +2198,7 @@ def build_turn_execution(
             active_model, request.question, request.ticker, lookup,
             lambda message: writer({"type": "status", "message": message}),
             canvas=canvas, stage_canvas_edit=edit_canvas, writer=writer,
-            **({"invalidate_sec": invalidate_sec} if canvas_agent is deep_research.research_brief else {}),
+            **({"invalidate_sec": invalidate_sec, "skill_messages": skill_messages} if canvas_agent is deep_research.research_brief else {}),
         )
         if not result.completed:
             raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")

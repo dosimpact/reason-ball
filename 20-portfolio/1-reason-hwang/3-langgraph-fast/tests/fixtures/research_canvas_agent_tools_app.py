@@ -42,6 +42,18 @@ class FixtureModel(FakeMessagesListChatModel):
         data = next(json.loads(msg.content) for msg in messages
                     if isinstance(msg, HumanMessage) and isinstance(msg.content, str) and '"question"' in msg.content)
         task = data["question"]
+        if task.startswith("스킬 연결 검증"):
+            pinned = [
+                message for message in messages
+                if message.additional_kwargs.get("lc_source") == "pinned_skill"
+            ]
+            names = [
+                message.additional_kwargs["skill"]["name"] for message in pinned
+                if "directly verified observations" in message.text or "comparability limitations" in message.text
+            ]
+            return ChatResult(generations=[ChatGeneration(
+                message=AIMessage(content=f"적용 스킬: {', '.join(names) or '없음'}"),
+            )])
         canvas = data["canvas"]
         selected = canvas["selectedIds"]
         tools = [message for message in messages if isinstance(message, ToolMessage)]

@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from domains.research_canvas.skill_catalog import SkillIds
 from domains.technical_analysis.catalog import instance_id
 from domains.technical_analysis.report import AgentIndicator
 
@@ -107,6 +108,7 @@ class Quote(BaseModel):
 
 
 class Request(BaseModel):
+    skillIds: SkillIds | None = None
     workbook: LegacyWorkbook | None = None
     supportsExtendedCharts: bool | None = None
     question: str = Field(min_length=1, max_length=4000)

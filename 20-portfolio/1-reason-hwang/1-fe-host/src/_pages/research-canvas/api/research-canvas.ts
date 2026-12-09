@@ -17,6 +17,15 @@ const supportsExtendedCharts = ["lineSeries", "focusAxis"].every(key =>
 const shares = "/api/research-canvas/shares";
 export const researchCanvasChartEndpoint = `${runtime}/technical-analysis/chart`;
 export const researchCanvasCatalogEndpoint = `${runtime}/technical-analysis/catalog`;
+const researchCanvasSkill = z.object({ id: z.string(), label: z.string(), description: z.string() });
+export type ResearchCanvasSkill = z.infer<typeof researchCanvasSkill>;
+
+export async function readResearchCanvasSkills(signal: AbortSignal): Promise<ResearchCanvasSkill[]> {
+  const response = await fetch(withBase(`${runtime}/research-canvas/data/skills`), { signal });
+  if (!response.ok) throw new Error("리서치 스킬 목록을 불러오지 못했습니다.");
+  return z.array(researchCanvasSkill).parse(await response.json());
+}
+
 export async function readSecPilotAvailability(signal: AbortSignal) {
   const response = await fetch(withBase(`${runtime}/research-canvas/data/sec-pilot-availability`), { signal });
   if (!response.ok) return false;
@@ -45,10 +54,10 @@ const researchCanvasEvent = z.discriminatedUnion("type", [
 type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
 
 export async function runResearchCanvas({
-  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, signal, onActivity, onRun, onPatch,
+  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds, signal, onActivity, onRun, onPatch,
 }: {
   client: Client; threadId: string; question: string; expectedRevision: number; turnId: string;
-  canvas?: CanvasContext[]; selectedIds?: string[];
+  canvas?: CanvasContext[]; selectedIds?: string[]; skillIds?: string[];
   quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
   onPatch: (patch: CanvasPatch) => void;
 }) {
@@ -58,7 +67,7 @@ export async function runResearchCanvas({
   for await (const event of client.runs.stream(threadId, graphId, {
     input: {
       supportsExtendedCharts,
-      question, expectedRevision, turnId, quote, canvas, selectedIds, contextMode: "auto",
+      question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds, contextMode: "auto",
     },
     streamMode: ["custom"], signal, onDisconnect: "continue",
   })) {

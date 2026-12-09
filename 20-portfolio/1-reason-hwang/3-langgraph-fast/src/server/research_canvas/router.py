@@ -1,9 +1,9 @@
 """Model-free SEC, FRED and company search routes for Research Canvas OpenUI queries."""
 
 import asyncio
-from html import escape
 import os
 import re
+from html import escape
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -23,6 +23,7 @@ from domains.research_canvas.monthly_comparison import (
     read_monthly_comparison,
 )
 from domains.research_canvas.positioning import read_positions
+from domains.research_canvas.skill_catalog import SkillSummary, list_skills
 
 router = APIRouter(tags=["research-canvas"])
 
@@ -33,6 +34,11 @@ async def _query(response: Response, read, value: str):
         return await read(value)
     except ResearchCanvasDataError as error:
         raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/skills")
+def skills() -> list[SkillSummary]:
+    return list_skills()
 
 
 @router.get("/sec")
