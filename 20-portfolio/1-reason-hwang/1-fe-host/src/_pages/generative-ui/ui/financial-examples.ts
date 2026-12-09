@@ -22,16 +22,17 @@ const examples = [
   { name: "캔들 · 지표 통합", id: "combined", indicators: ["SMA", "RSI", "MACD"], description: "캔들·거래량과 SMA, RSI, MACD를 같은 시간 축에서 함께 살펴봅니다." },
 ];
 
-const legacyShowcases = examples.map(({ name, id, indicators, description }) => {
+export function legacyFinancialSnapshot(indicators: string[]) {
   const selectedBars = bars.map(({ sma, rsi, macd, signal, histogram, ...bar }) => ({ ...bar,
     ...(indicators.includes("SMA") ? { sma } : {}), ...(indicators.includes("RSI") ? { rsi } : {}),
     ...(indicators.includes("MACD") ? { macd, signal, histogram } : {}) }));
-  const snapshot = { symbol: "DEMO", interval: "1d", currency: "USD", source: "가상 데이터", indicators, parameters: { sma_period: 20, rsi_period: 14, macd_fast: 12, macd_slow: 26, macd_signal: 9 }, bars: selectedBars };
-  return {
-    id: `financial-${id}`, title: name, note: `${description} ${syntheticDataNotice}`,
-    code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot)]);`,
-  };
-});
+  return { symbol: "DEMO", interval: "1d", currency: "USD", source: "가상 데이터", indicators, parameters: { sma_period: 20, rsi_period: 14, macd_fast: 12, macd_slow: 26, macd_signal: 9 }, bars: selectedBars };
+}
+
+const legacyShowcases = examples.map(({ name, id, indicators, description }) => ({
+  id: `financial-${id}`, title: name, note: `${description} ${syntheticDataNotice}`,
+  code: `snapshot = ${JSON.stringify(legacyFinancialSnapshot(indicators))};\nroot = Col([FinancialChartPlot(snapshot)]);`,
+}));
 
 // Deliberately synthetic series: these examples exercise rendering, not TA calculations.
 const indicator = (name: string, period: number): IndicatorInstance => ({

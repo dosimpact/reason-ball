@@ -1,4 +1,4 @@
-export { library } from "./library";
+export { legacyFinancialLibrary, library } from "./library";
 export { runLibraryAction } from "./actions";
 export { OutputView, type BusinessRequest } from "./OutputView";
 export { extractCanvasItems, type CanvasItemSelection } from "./components/canvas-item/extract-canvas-items";

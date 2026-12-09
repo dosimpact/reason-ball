@@ -1,18 +1,11 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
-import { researchCanvasChildSlots } from "@/shared/lib/research-canvas-child-slots";
+import { researchCanvasBlockComponents, researchCanvasChildSlots } from "@/shared/lib/research-canvas-components";
 import { canvasCommonTicker, normalizeCanvasTicker, MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
 export type CanvasDropPosition = "before" | "after" | "inside";
 const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
-const boundaryComponents = new Set([
-  "CanvasItem", "Card", "Col", "Row", "Box", "Grid", "Form", "QueryPanel", "Disclosure",
-  "Chart", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialSeriesChart",
-  "ResearchCanvasRsi", "Table", "ResearchCanvasData", "DeskData", "RadarChart", "WaterfallChart",
-  "SankeyDiagram", "Heatmap", "Treemap", "Map", "Carousel", "HtmlView", "RichTextEditor",
-]);
-
 const componentTitles: Record<string, string> = {
   Card: "분석 카드", Col: "분석 그룹", Row: "가로 그룹", Box: "분석 상자", Grid: "그리드",
   FinancialChart: "가격 차트", FinancialChartPlot: "가격 차트", ResearchCanvasRsi: "RSI",
@@ -118,7 +111,7 @@ export function normalizeCanvasProgram(program: string): string {
     for (const slot of childSlots(expression)) {
       const items = slot.items.map(item => {
         if (identifier.test(item)) { walk(item); return item; }
-        if (!available || !boundaryComponents.has(componentCall(item)?.name ?? "")) return item;
+        if (!available || !researchCanvasBlockComponents.has(componentCall(item)?.name ?? "")) return item;
         let name: string;
         do { name = `_canvas_inline_${++sequence}`; } while (statements.has(name));
         statements.set(name, item);
@@ -149,7 +142,7 @@ function locations(statements: Map<string, string>) {
     for (const { index, items } of childSlots(statements.get(owner) ?? "")) {
       let run = -1;
       let runIndex = 0;
-      const editable = items.map(name => identifier.test(name) && boundaryComponents.has(componentCall(statements.get(name) ?? "")?.name ?? ""));
+      const editable = items.map(name => identifier.test(name) && researchCanvasBlockComponents.has(componentCall(statements.get(name) ?? "")?.name ?? ""));
       for (const [position, name] of items.entries()) {
         if (editable[position]) {
           if (!editable[position - 1]) { run++; runIndex = 0; }
@@ -158,7 +151,7 @@ function locations(statements: Map<string, string>) {
         if (!identifier.test(name)) continue;
         const component = componentCall(statements.get(name) ?? "")?.name;
         if (!component) continue;
-        const boundary = boundaryComponents.has(component);
+        const boundary = researchCanvasBlockComponents.has(component);
         if (!boundary && !childSlots(statements.get(name) ?? "").length) continue;
         if (seen.has(name)) throw new Error("편집할 선언은 캔버스에서 한 번만 참조할 수 있습니다.");
         seen.add(name);
@@ -381,7 +374,7 @@ export function materializeCanvas(snapshot: Snapshot, frozen = false): Snapshot 
       statements.set(names.get(name)!, expression);
     }
     if (!names.has("root")) {
-      const fallback = [...original].find(([, value]) => boundaryComponents.has(componentCall(value)?.name ?? ""));
+      const fallback = [...original].find(([, value]) => researchCanvasBlockComponents.has(componentCall(value)?.name ?? ""));
       statements.set(declaration, fallback
         ? `Col([${names.get(fallback[0])}])`
         : 'Col([Text("저장된 블록을 표시할 수 없습니다.")])');

@@ -133,10 +133,13 @@
   gap: 0.625rem;
 }
 
-.story-container-badge {
-  border-color: color-mix(in srgb, var(--chart-1) 35%, var(--border));
-  background: color-mix(in srgb, var(--chart-1) 10%, var(--background));
-  color: var(--chart-1);
+.story-container-badge { --story-badge-accent: var(--chart-1); }
+.story-drag-badge { --story-badge-accent: var(--chart-2); }
+
+:is(.story-container-badge, .story-drag-badge) {
+  border-color: color-mix(in srgb, var(--story-badge-accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--story-badge-accent) 10%, var(--background));
+  color: var(--story-badge-accent);
 }
 
 .story-brand:focus-visible,

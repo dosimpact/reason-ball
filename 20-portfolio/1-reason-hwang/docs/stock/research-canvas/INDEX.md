@@ -75,14 +75,14 @@ SEC의 `quarterlySegments`는 사업부 축의 단독 분기 관측을 발행 �
 
 ### RC-GRID-001: 1열 고정 Grafana 방식 그리드
 
-`boundaryComponents`로 인식한 선언이 선택·드래그·핀의 단위다. 모든 형제 그룹은 한 행에 하나씩 전체 폭으로 배치한다. 열 선택 컨트롤은 제공하지 않는다. 이전 작업본의 `state.$researchCanvasColumns` 값이2여도1열로 표시하며 새 편집은 이 설정을 저장하지 않는다. 같은 자식 슬롯의 연속된 경계 그룹과 중첩 그룹에 같은 배치 규칙을 적용한다. 경계 안의 표·차트·입력 자체 형식은 유지한다.
+`researchCanvasBlockComponents`로 인식한 선언이 선택·드래그·핀의 단위다. 모든 형제 그룹은 한 행에 하나씩 전체 폭으로 배치한다. 열 선택 컨트롤은 제공하지 않는다. 이전 작업본의 `state.$researchCanvasColumns` 값이2여도1열로 표시하며 새 편집은 이 설정을 저장하지 않는다. 같은 자식 슬롯의 연속된 경계 그룹과 중첩 그룹에 같은 배치 규칙을 적용한다. 경계 안의 표·차트·입력 자체 형식은 유지한다.
 
-편집 경계로 지원하는 OpenUI 컴포넌트는 다음 26종이다. [경계 등록과 인덱싱](../../../1-fe-host/src/_pages/research-canvas/model/canvas-program.ts)이 단일 원본이다.
+편집 경계로 지원하는 OpenUI 컴포넌트는 다음 27종이다. [공용 편집 경계 정의](../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 캔버스와 Library Explorer의 **독립 드래그** 배지가 함께 사용한다.
 
 | 분류 | 컴포넌트 |
 | --- | --- |
 | 컨테이너·그룹 | `CanvasItem`, `Card`, `Col`, `Row`, `Box`, `Grid`, `Form`, `QueryPanel`, `Disclosure` |
-| 표·데이터 | `Table`, `ResearchCanvasData` |
+| 표·데이터·편집기 | `Table`, `ResearchCanvasData`, `RichTextEditor` |
 | 차트 | `Chart`, `FinancialChartPlot`, `FinancialSeriesChart`, `ResearchCanvasRsi`, `RadarChart`, `WaterfallChart`, `SankeyDiagram`, `Heatmap`, `Treemap` |
 | 기타 표시 | `Map`, `Carousel`, `HtmlView` |
 | 이전 프로그램 호환 | `FinancialChart`, `FinancialChartSummary`, `DeskData` |

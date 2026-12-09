@@ -101,8 +101,10 @@ export const library = createLibrary({
 });
 
 // Saved programs can still render retired constructors. New composition uses the public library.
+const legacyFinancialComponents = [FinancialChart, FinancialChartSummary];
+export const legacyFinancialLibrary = library.extend({ components: { add: legacyFinancialComponents } });
 export const runtimeLibrary = library.extend({
-  components: { add: [CanvasGrid, FinancialChart, FinancialChartSummary, FinancialChartMetadata, IndicatorControls] },
+  components: { add: [CanvasGrid, ...legacyFinancialComponents, FinancialChartMetadata, IndicatorControls] },
 });
 
 /** openui generate discovers this export and passes it to library.prompt(). */
