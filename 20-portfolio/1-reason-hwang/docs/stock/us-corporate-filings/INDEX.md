@@ -21,7 +21,7 @@ This domain owns the lifecycle of US corporate disclosure documents, including 1
 - Prepare 10-K Neo4j uniqueness constraints automatically during local FastAPI startup; non-local
   profiles verify the constraints without modifying the database.
 
-The SEC analysis chat has its own filing scope. See [Modeling 2 and 3 operations](sec-modeling.md#sec-modeling-light-001-경량-본문-관계와-재무지표) for the `light-v1` workflow and [batch scope](sec-modeling.md#sec-modeling-106-대량-실행) for the fixed cohort.
+Users can investigate SEC filings and published modeling results in [Deep Agent Chat](../tech-shared/unified-chat.md). See [Modeling 2 and 3 operations](sec-modeling.md#sec-modeling-light-001-경량-본문-관계와-재무지표) for the `light-v1` workflow and [batch scope](sec-modeling.md#sec-modeling-106-대량-실행) for the fixed cohort.
 
 ## Documentation routing
 

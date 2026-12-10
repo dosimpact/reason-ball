@@ -6,8 +6,8 @@ from fastapi_parity_app import app, validation_lifespan
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 
 from domains.technical_analysis.presentation import canvas_item_errors
-from graph.primary_graphs.technical_analysis_canvas_agent.workflow import (
-    build_technical_analysis_canvas_agent,
+from graph.primary_graphs.unified_chat_agent.workflow import (
+    build_unified_chat_agent as build_technical_analysis_canvas_agent,
 )
 from graph.subgraph.openui_output.catalog import load_openui_catalog
 from graph.subgraph.openui_output.workflow import validate_program

@@ -9,7 +9,11 @@ from uuid import NAMESPACE_URL, uuid5
 from fastapi import HTTPException
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.identifiers import LEGACY_RESEARCH_CANVAS_GRAPH_ID, RESEARCH_CANVAS_GRAPH_ID
+from graph.identifiers import (
+    LEGACY_RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_GRAPH_ID,
+    canonical_chat_graph,
+)
 from graph.provider.agy_task import agy_tasks_enabled
 from server.assistants.models import AssistantCreate, GraphSchemaNoId
 
@@ -18,7 +22,7 @@ class GraphRegistry:
     # Unknown/new graphs fail safe: interruption may require manual review.
     read_only_graphs = frozenset({
         "main_graph", "simple_llm", "technical_analysis_graph", "price_agent",
-        "starter_graph", "technical_analysis_agent", "technical_analysis_canvas_agent",
+        "starter_graph",
         LEGACY_RESEARCH_CANVAS_GRAPH_ID, RESEARCH_CANVAS_GRAPH_ID,
     })
 
@@ -42,6 +46,8 @@ class GraphRegistry:
             ).with_config(exported.config)
 
     def get(self, graph_id):
+        if graph_id not in self.graphs:
+            graph_id = canonical_chat_graph(graph_id)
         if graph_id not in self.graphs:
             raise HTTPException(404, "Graph not found")
         return self.graphs[graph_id]

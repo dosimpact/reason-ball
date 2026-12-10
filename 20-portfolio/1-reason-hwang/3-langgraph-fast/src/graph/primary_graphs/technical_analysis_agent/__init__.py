@@ -1,1 +1,1 @@
-"""Technical analysis Deep Agent."""
+"""Technical analysis chart calculation tools."""

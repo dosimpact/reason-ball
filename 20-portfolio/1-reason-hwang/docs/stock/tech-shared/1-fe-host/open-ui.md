@@ -29,7 +29,7 @@ OpenUI의 `Markdown`, 블록 마크다운을 포함한 `Text`, 채팅의 `Conver
 
 ## OPENUI-AGENT-001: 공통 에이전트 인터페이스
 
-`shared/ui/agent-conversation/`은 `@openuidev/react-ui`의 `AgentInterface`를 사용하는 공통 채팅 UI다. `/langgraph-dev-chat`, `/sec-chat`에서 표준 Composer·메시지 목록·헤더를 사용한다. `/sec-api-agent`는 `fetchLLM`·`agUIAdapter` 전송을 공통 `AgentChatFrame`에 연결한다. 카탈로그와 대화가 아닌 화면은 전환 대상이 아니다.
+`shared/ui/agent-conversation/`은 `@openuidev/react-ui`의 `AgentInterface`를 사용하는 공통 채팅 UI다. `/langgraph-dev-chat`, `/deep-agent-chat`에서 표준 Composer·메시지 목록·헤더를 사용한다. 기존 SEC 관리자 어댑터는 `fetchLLM`·`agUIAdapter` 전송을 공통 `AgentChatFrame`에 연결한다. 카탈로그와 대화가 아닌 화면은 전환 대상이 아니다.
 
 `ChatLLM.send`는 기존 화면 controller의 전송 함수를 호출하고, 표준 중단 신호는 해당 controller의 AbortController로 연결한다. 기존 SDK/SSE 파서가 전송을 소비하므로 공통 adapter의 parser는 추가 이벤트를 만들지 않는다. `SyncMessages`는 domain controller가 관리하는 메시지를 OpenUI thread에 반영한다. OpenUI 내부 사이드바는 숨기고 호스트 내비게이션을 유지한다. Host 테마를 공유하며 첫 client mount 후 렌더링한다.
 
@@ -39,7 +39,7 @@ AssistantMessage 확장 렌더러는 화면별 검증 결과를 표시한다. SE
 
 ## OPENUI-CHAT-DS-001: 공통 채팅 디자인 시스템
 
-`shared/ui/agent-conversation`은 모든 채팅이 공유하는 표현 계층이다. `/sec-api-agent`, `/sec-chat`, `/langgraph-dev-chat` 등은 동일한 프레임·토큰·반응형 배치·Welcome·메시지 목록·Composer·헤더 액션을 사용한다. 페이지별 CSS로 프레임이나 입력창을 다시 정의하지 않는다. 카탈로그와 비채팅 화면은 이 계약의 대상이 아니다.
+`shared/ui/agent-conversation`은 모든 채팅이 공유하는 표현 계층이다. `/deep-agent-chat`, `/langgraph-dev-chat` 등은 동일한 프레임·토큰·반응형 배치·Welcome·메시지 목록·Composer·헤더 액션을 사용한다. 페이지별 CSS로 프레임이나 입력창을 다시 정의하지 않는다. 카탈로그와 비채팅 화면은 이 계약의 대상이 아니다.
 
 - `AgentChatFrame`: OpenUI `AgentInterface`를 소유하는 공통 프레임. native `ChatLLM`, 선택적 `storage`, `componentLibrary`, `onAction`을 받는다. SEC API Agent는 기존 AG-UI adapter와 메모리 대화 보관을 이 프레임에 연결한다.
 - `AgentConversation`: 기존 domain controller의 메시지·전송·AbortController를 공통 프레임에 연결하는 adapter. SEC Intelligent UI, 일반 Chat, 기술적 분석은 서버 계약을 바꾸지 않고 이 adapter를 사용한다.
@@ -63,7 +63,7 @@ Host RootLayout은 공통 상단 헤더를 표시하지 않는다. AgentChatFram
 ## OPENUI-SEC-REMOVE-001: SEC 화면 범위
 
 Generative UI 진입 화면은 카탈로그와 갤러리를 제공한다. 리서치 캔버스는 `/research-canvas`에서 사용한다.
-SEC 전용 데모 경로와 메뉴는 제거했으며 회사·공시 업무는 `/sec-api-agent`와 `/sec-chat`에서 제공한다.
+SEC 전용 데모 경로와 메뉴는 제거했으며 회사·공시 업무는 `/deep-agent-chat`에서 제공한다.
 SEC 채팅이 공유하는 renderer·카탈로그·채팅 프레임은 유지한다.
 
 ## TA-QUERY-001: 금융 Query provider
@@ -120,13 +120,13 @@ checkpoint가 보유한 최신 presentation만 마지막 assistant에 복원하�
 
 기존 LangGraph SDK assistants search를100개씩 offset pagination하고 graph_id별 중복을 제거한다. 각 assistant의 input_schema를 조회하고 모든 graph를 표시한다. schema실패도 graph를 숨기지 않고 오류를 안내한다. 새로운알수없는graph도 기본JSON모드로 노출하므로 고정목록이 등록범위를 제한하지 않는다.
 
-`starter_graph`, `simple_llm`, `technical_analysis_agent`, `technical_analysis_canvas_agent`, `talib_agent`, `sec_deep_agent`, `sec_modeling_agent`, `price_agent`, `technical_analysis_graph`는 messages 채팅을 사용한다. `main_graph`, `tenk_subgraph` 및 미분류 그래프는 JSON 객체·입력 스키마·편집 가능한 예시와 원본 values를 제공한다.
+`unified_chat_agent`, `starter_graph`, `simple_llm`, `technical_analysis_agent`, `technical_analysis_canvas_agent`, `talib_agent`, `sec_deep_agent`, `sec_modeling_agent`, `price_agent`, `technical_analysis_graph`는 messages 채팅을 사용한다. `main_graph`, `tenk_subgraph` 및 미분류 그래프는 JSON 객체·입력 스키마·편집 가능한 예시와 원본 values를 제공한다.
 
 JSON실행은 새thread를 만들고 입력을변형없이runs.stream(values)로전달한다. 문법오류·배열/null은 전송하지않으며 streamerror·values없는종료를성공으로표시하지않는다. metadata의 run_id로 기존 runs.get을 조회해 status가 success인 경우에만 완료 처리한다. 결과는 100,000자까지 미리 보고 생략을 명시하며 전체 결과 복사는 원본 전체 JSON을 복사한다. 그래프/대화전환과 새실행은 이전요청을구분해늦은결과가섞이지않게한다. 실제시장·SEC·DB변경여부는 선택graph에따르며 자동실행하지않는다. SDK fetch 경계에서 취소 오류를 표준 AbortError로 정규화하여 이미 취소된 요청의 retry가 다음 실행을 막지 않게 한다. 일반 네트워크 retry 정책은 유지한다.
 
 ## CHAT-RUNTIME-002: 개발 및 FastAPI 채팅 분리
 
-`/langgraph-dev-chat`와 기존 `/chat` 별칭은 개발 런타임 2982를 유지하고 `/fastapi-chat`과 `/technical-analysis`·`/technical-analysis/canvas`는 자체 FastAPI 2981을 사용한다. 이 화면들은 동일한 ChatProvider/ChatPage·기본 도구 타임라인·인라인 차트·Canvas UI를 재사용하며 페이지가 불변 runtime context를 주입한다. 메뉴와 헤더는 런타임을 구분하고 모바일 메뉴는 헤더에서 연다.
+`/langgraph-dev-chat`와 기존 `/chat` 별칭은 개발 런타임 2982를 유지하고 `/fastapi-chat`과 `/deep-agent-chat`은 자체 FastAPI 2981을 사용한다. 이 화면들은 동일한 ChatProvider/ChatPage·기본 도구 타임라인·인라인 차트·Canvas UI를 재사용하며 페이지가 불변 runtime context를 주입한다. 메뉴와 헤더는 런타임을 구분하고 모바일 메뉴는 헤더에서 연다.
 
 개발 화면은 `/api/langgraph-runtime/*` → `LANGGRAPH_RUNTIME_API_URL`(기본2982), FastAPI 화면은 `/api/fastapi-langgraph/*` → `FASTAPI_RUNTIME_API_URL`(기본2981)로 전달한다. 실행·graph discovery/schema·history·state·run 상태·cancel과 금융 차트 Query가 모두 해당 페이지 proxy를 사용한다. client의 숨은 URL 치환과 서버 간 자동 fallback은 없다. 기존 비채팅 OutputView의 기본 chart endpoint는 변경하지 않는다. proxy는 요청 signal을 전달하고 캐시하지 않는다.
 
@@ -160,26 +160,15 @@ allowlisted `technical_analysis_catalog`는 해당 runtime의 `/technical-analys
 
 OpenUI 컴포넌트 catalog와 Renderer의 Query toolProvider는 별도 계약이다. generate는 runtime handler를 등록하지 않는다. 현재 chart/catalog handler 등록이 포함된 최신 JS와 예전 탭의 번들은 다를 수 있으므로 오류에 Available: technical_analysis_chart만 보이면 현재 제공 JS와 열린 탭의 버전을 먼저 확인한다. 지표 catalog API는 20개 지표 정의를 반환하는 단일 조회 도구이며 컴포넌트 개수와 다르다.
 
-## TA-NAV-001: 기술적 분석 전용 진입과 OpenUI Lang
+## TA-NAV-001: 통합 분석 진입과 OpenUI Lang
 
-AI Chat의 인라인 메뉴는 `/technical-analysis` → `technical_analysis_agent`, Canvas 메뉴는
-`/technical-analysis/canvas` → `technical_analysis_canvas_agent`로 연결한다. 두 화면은 FastAPI 런타임의
-동일한 ChatProvider/ChatPage를 재사용하되 `fixedGraphId`로 discovery 결과와 전환·실행을 제한한다.
-대상 미등록 시 다른 에이전트로 fallback하지 않으며 목록 재시도를 제공한다. 실행 중·기록 복원·새 대화와
-runtime/graph별 history 계약은 CHAT-RUNTIME-002를 따른다. 전용 화면의 새 thread는 `runtime=fastapi`로 생성하며 기존 개발 기록은 `/langgraph-dev-chat`에서 확인한다. 자동 기록 이관이나 개발 런타임 fallback은 하지 않는다.
+AI Chat의 [Deep Agent Chat](../unified-chat.md)은 `/deep-agent-chat`에서 `unified_chat_agent`를 사용한다. 고정 그래프 화면은 공통 ChatProvider와 ChatPage를 사용하고 대화와 조회를 FastAPI로 전달한다. 새 thread는 `runtime=fastapi`로 생성한다.
 
-두 그래프의 시각화는 SEC Intelligent UI와 동일한 공유 `OutputView` 및
-`@openuidev/react-lang` Renderer·카탈로그를 사용한다. 인라인은 `presentation.program`을
-InlineAnalysis 안에서 렌더링하고 Canvas는 채팅에서 사용자가 선택한 패널 선언을 별도 패널에 추가한다. 서버가 검증한 `presentation.canvasItems`의 ID와 선언명으로 패널을 찾고 기존 Query를 유지한다.
-일반 텍스트 요약·오류 fallback은 별도이므로 모든 메시지가 OpenUI DSL이라는 뜻은 아니다.
+`presentation.program`은 공유 `OutputView`와 Renderer로 표시한다. 서버가 검증한 `presentation.canvasItems`의 ID와 선언명으로 요소를 찾고, 사용자가 선택한 패널만 별도 Canvas에 추가한다. 패널은 원래 조회 계약을 사용한다.
 
 ### TA-STARTERS-001: 분석 시작 질문
 
-두 기술적 분석 그래프는 각각 12개의 시작 질문을 제공한다. 미국·한국 종목 및 ETF, 일봉·주봉,
-추세·모멘텀·변동성·거래량, RSI/SMA의 복수 기간 비교와 지원 지표 20개 종합 분석을 포함한다.
-질문은 `chat/model/technicalAnalysisStarters.ts`에서 관리하며 인라인은 대화 내 차트,
-Canvas는 채팅 해석과 개별 추가 가능한 차트·표를 요청한다. 개발 채팅에서 같은 그래프를 선택해도 동일한 질문을 사용한다.
-지원 범위인 일봉·주봉·현재 20개 지표만 제안하며 엘리엇 파동·분봉·통합 매매 점수는 제안하지 않는다.
+통합 채팅은 기존 분석 질문 중 가격이 포함된 인라인·Canvas 예시를 골라 네이티브 TA-Lib 비교와 함께 제공한다. 전체 공통 시작 질문은 `chat/model/unifiedChatStarters.ts`에서 정의한다.
 
 ### OPENUI-DEVTOOLS-001: 선택적 개발 진단 도구
 

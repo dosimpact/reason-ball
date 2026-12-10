@@ -16,6 +16,23 @@ test("discovers every page, deduplicates graphs and keeps unknown/schema failure
  assert.ok(graphs.find(item => item.id === "last_graph")?.schemaError);
  assert.equal(graphOption("technical_analysis_graph").mode, "chat");
 });
+test("prefers unified chat over seeded legacy assistants while retaining old runtime support", async () => {
+ const legacyIds = ["technical_analysis_agent", "technical_analysis_canvas_agent", "talib_agent", "sec_deep_agent", "sec_modeling_agent"];
+ const graphIds = ["starter_graph", ...legacyIds, "unified_chat_agent"];
+ const schemaRequests: string[] = [];
+ const client = { assistants: {
+  search: async () => graphIds.map(id => ({ graph_id: id, assistant_id: id })),
+  getSchemas: async (id: string) => {
+   schemaRequests.push(id);
+   return { input_schema: {} };
+  },
+ } } as unknown as Client;
+ assert.deepEqual((await discoverGraphs(client)).map(graph => graph.id), ["starter_graph", "unified_chat_agent"]);
+ assert.deepEqual(schemaRequests, ["starter_graph", "unified_chat_agent"]);
+ graphIds.pop();
+ assert.deepEqual((await discoverGraphs(client)).map(graph => graph.id), ["starter_graph", ...legacyIds]);
+});
+
 test("nonchat input passes unchanged into a fresh isolated thread and returns latest values", async () => {
  const inputs: unknown[] = []; let threads = 0;
  const client = { threads: { create: async (args: unknown) => { inputs.push(args); return { thread_id: `thread_${++threads}` }; } }, runs: { get: async () => ({ status: "success" }), stream: async function* (id: string, graph: string, options: { input: unknown; streamMode: string }) { inputs.push({ id, graph, options }); yield { event: "metadata", data: { run_id: "run-test" } }; yield { event: "values", data: { response: "initial" } }; yield { event: "values", data: { response: "final" } }; } } } as unknown as Client;

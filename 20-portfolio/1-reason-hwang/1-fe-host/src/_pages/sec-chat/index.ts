@@ -1,1 +1,1 @@
-export { default as PagesecChat } from "./ui/page";
+export { SecChat as PagesecChat } from "./ui/SecChat";

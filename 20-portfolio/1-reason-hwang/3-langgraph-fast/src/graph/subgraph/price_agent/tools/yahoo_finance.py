@@ -284,6 +284,31 @@ fetch_origin_prices = cached_price_data(
 )(_fetch_origin_uncached)
 
 
+def load_prices(ticker, interval, count, warmup, fetcher, *, auto_adjust=True):
+    """Load complete price bars with indicator warmup and chart provenance."""
+    if warmup >= 5000 and fetcher is fetch_historical_prices:
+        cached = fetch_origin_prices(ticker, interval, 5000, auto_adjust)
+    else:
+        cached = fetcher(ticker, interval, min(5000, count + warmup + 1), auto_adjust)
+    prices = [price for price in cached.prices if not price.is_partial]
+    if not prices:
+        raise PriceProviderError("empty_data", "완료된 가격 봉이 없습니다.")
+    last = prices[-1]
+    metadata = {
+        "source": "Yahoo Finance",
+        "symbol": last.symbol,
+        "currency": last.currency,
+        "exchange": last.exchange,
+        "timezone": last.timezone,
+        "auto_adjust": auto_adjust,
+        "fetched_at": last.fetched_at.isoformat() if last.fetched_at else None,
+        "cache_hit": cached.cache_hit,
+        "interval": interval,
+        "source_url": f"https://finance.yahoo.com/quote/{last.symbol}/history/",
+    }
+    return prices, metadata
+
+
 def _artifact_content(artifact: PriceToolArtifact) -> str:
     payload = {
         "symbol": artifact.symbol,

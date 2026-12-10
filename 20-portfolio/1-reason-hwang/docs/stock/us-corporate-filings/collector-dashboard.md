@@ -2,7 +2,7 @@
 
 ## SEC-COLLECTOR-001: 목적과 경계
 
-Host `/sec-collector`는 기존 SEC BFF API를 명시적으로 호출해 기업·공시 수집 상태를 조회하고 수집을 실행하는 내부 운영 화면이다. 별도 Agent/LLM을 거치지 않는다. 기존 `/sec-api-agent`·`/sec-chat` 분석 화면과 별개다. BFF API와 DB schema는 [공시 시스템 설계](system-design.md)의 계약을 유지한다.
+Host `/sec-collector`는 기존 SEC BFF API를 명시적으로 호출해 기업·공시 수집 상태를 조회하고 수집을 실행하는 내부 운영 화면이다. 별도 Agent/LLM을 거치지 않는다. `/deep-agent-chat`의 공시 분석과 별도의 운영 화면이다. BFF API와 DB schema는 [공시 시스템 설계](system-design.md)의 계약을 유지한다.
 
 ## 조회와 선택
 

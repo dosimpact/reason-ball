@@ -180,7 +180,7 @@ def price_dataset(ticker, interval, display_count, fetched_count, fetcher):
     }
 
 
-def build_tools(*, fetcher=None, engine=None):
+def build_tools(*, fetcher=None, engine=None, price_tool_name="get_price_ohlcv"):
     fetcher = fetcher or fetch_historical_prices
     engine = engine or execute_batch
 
@@ -214,7 +214,7 @@ def build_tools(*, fetcher=None, engine=None):
             {"error": "Unknown TA-Lib function", "name": name},
         )
 
-    @tool
+    @tool(price_tool_name)
     def get_price_ohlcv(
         ticker: str,
         state: Annotated[dict, InjectedState],
@@ -234,7 +234,7 @@ def build_tools(*, fetcher=None, engine=None):
                 ticker: dataset,
             }
             return reply(
-                "get_price_ohlcv",
+                price_tool_name,
                 tool_call_id,
                 {
                     "dataset": dataset_id,
@@ -262,7 +262,7 @@ def build_tools(*, fetcher=None, engine=None):
             }
             preserved, request_map = invalidate_dataset_names(state, dataset_id, ticker)
             return reply(
-                "get_price_ohlcv",
+                price_tool_name,
                 tool_call_id,
                 {"error": str(error)},
                 datasets=datasets,

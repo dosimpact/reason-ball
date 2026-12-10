@@ -5,12 +5,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.primary_graphs.talib_agent.workflow import build_talib_agent
-from graph.primary_graphs.technical_analysis_agent.workflow import (
-    build_technical_analysis_agent,
+from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
+from graph.primary_graphs.unified_chat_agent.workflow import (
+    build_unified_chat_agent as build_technical_analysis_agent,
 )
-from graph.primary_graphs.technical_analysis_canvas_agent.workflow import (
-    build_technical_analysis_canvas_agent,
+from graph.primary_graphs.unified_chat_agent.workflow import (
+    build_unified_chat_agent as build_technical_analysis_canvas_agent,
 )
 from server.assistants import router as assistants_router
 from server.assistants.repository import InMemoryAssistantRepository

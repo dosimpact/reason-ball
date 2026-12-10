@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 
+from graph.identifiers import canonical_chat_graph
 from server.assistants.models import (
     Assistant,
     AssistantCountRequest,
@@ -87,8 +88,11 @@ def _not_found(message: str) -> HTTPException:
 async def _assistant_or_graph(identifier: str) -> tuple[str, Assistant | None]:
     try:
         assistant = await _invoke("get", UUID(identifier))
-        return assistant.graph_id, assistant
+        graph_id = assistant.graph_id
+        return (graph_id if graph_id in _graph_schemas else canonical_chat_graph(graph_id)), assistant
     except (ValueError, AssistantNotFoundError):
+        if identifier not in _graph_schemas:
+            identifier = canonical_chat_graph(identifier)
         if identifier in _graph_schemas:
             return identifier, None
         raise _not_found(f"Assistant or graph '{identifier}' not found") from None

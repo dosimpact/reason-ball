@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { graphOption } from "../api/chatGraphApi";
 import { InlineAnalysis } from "./InlineAnalysis";
 import { PinnedCanvas } from "./canvas/PinnedCanvas";
 import { CanvasSplitter } from "./canvas/CanvasSplitter";
@@ -17,12 +18,15 @@ import { projectNativeToolMessages } from "../model/nativeToolMessages";
 import { GraphSelector } from "./GraphSelector";
 import { AgentConversation, ChatNotice, ConversationText } from "@/shared/ui/agent-conversation";
 import { OutputView } from "@/shared/ui/intelligent-ui";
+import { supportsChatCanvas, unifiedChatGraphId } from "../model/chatGraphs";
+import { unifiedChatStarterGroups } from "../model/unifiedChatStarters";
 import { useChat } from "../model/context/useChat";
 import { pinItem, restorePinnedItems, serializePinnedItems, storageKey, type CanvasItemSelection, type PinnedCanvasItem } from "../model/pinnedCanvas";
 
 export function ChatPage() {
-  const { fixedGraphId, runtime, runNotice, error, messages, resetThread, cancelRun, sendMessage, status, graphId, graphs, selectGraph, history, historyLoading, historyError, refreshHistory, openThread, threadId, conversationVersion, runGraph, graphResult, graphDiscoveryError, reloadGraphs } = useChat();
-  const taMode = graphId === "technical_analysis_canvas_agent";
+  const { fixedGraphId, runtime, runNotice, error, messages, resetThread, cancelRun, sendMessage, status, graphId, graphs, selectGraph, history, historyLoading, historyError, refreshHistory, openThread, threadId, conversationVersion, runGraph, graphResult, graphDiscoveryLoading, graphDiscoveryError, reloadGraphs } = useChat();
+  const taMode = supportsChatCanvas(graphId);
+  const unifiedMode = graphId === unifiedChatGraphId;
   const [pinned, setPinned] = useState<{ threadId: string | null; items: PinnedCanvasItem[] }>({ threadId: null, items: [] });
   const [canvasCollapsed, setCanvasCollapsed] = useState(false);
   const pinnedItems = pinned.threadId === threadId ? pinned.items : [];
@@ -46,11 +50,13 @@ export function ChatPage() {
     setCanvasCollapsed(false);
   };
   const canvasVisible = taMode && pinnedItems.length > 0 && !canvasCollapsed;
-  const busy = status === "streaming" || status === "creating_thread" || status === "loading_history";
+  const connecting = Boolean(fixedGraphId && graphDiscoveryLoading);
+  const busy = connecting || status === "streaming" || status === "creating_thread" || status === "loading_history";
   const selected = graphs.find(graph => graph.id === graphId);
   const jsonMode = selected?.mode === "json";
   const discoveryNotice = graphDiscoveryError ?? selected?.schemaError;
-  const starterGroups = graphId === "talib_agent" ? talibStarterGroups
+  const starterGroups = unifiedMode ? unifiedChatStarterGroups
+    : graphId === "talib_agent" ? talibStarterGroups
     : graphId === "technical_analysis_agent" ? inlineAnalysisStarterGroups
     : taMode ? canvasAnalysisStarterGroups
     : graphId === "sec_modeling_agent" ? secModelingStarterGroups
@@ -64,15 +70,15 @@ export function ChatPage() {
   }));
   const conversation = <AgentConversation key={`${graphId}:${conversationVersion}`} title={runtime.label} resetLabel={jsonMode ? "새 실행" : "새 대화"}
     welcomeTitle={graphId === "talib_agent" ? "어떤 분석부터 해볼까요?" : jsonMode ? `${selected?.name ?? graphId} 테스트` : "무엇을 도와드릴까요?"}
-    description={graphId === "sec_modeling_agent" ? "수집된 공시의 모델링 상태와 결과를 조회하고 근거를 검색합니다. 실행은 요청한 범위에서만 진행합니다." : graphId === "talib_agent" ? "237개 TA-Lib 함수를 8개 주제로 탐색하세요. 질문을 선택하면 바로 분석을 시작합니다." : jsonMode ? "입력 스키마와 예시를 확인하고 JSON으로 그래프를 실행하세요." : `${selected?.name ?? graphId} 에이전트와 대화하세요.`}
+    description={unifiedMode ? (selected ?? graphOption(unifiedChatGraphId)).description : graphId === "sec_modeling_agent" ? "수집된 공시의 모델링 상태와 결과를 조회하고 근거를 검색합니다. 실행은 요청한 범위에서만 진행합니다." : graphId === "talib_agent" ? "237개 TA-Lib 함수를 8개 주제로 탐색하세요. 질문을 선택하면 바로 분석을 시작합니다." : jsonMode ? "입력 스키마와 예시를 확인하고 JSON으로 그래프를 실행하세요." : `${selected?.name ?? graphId} 에이전트와 대화하세요.`}
     starterGroups={jsonMode ? undefined : starterGroups}
     headerLeading={<SidebarTrigger className="md:hidden" aria-label="메뉴 열기" />}
     headerControls={<div className="agent-conversation__header-controls">
-      {fixedGraphId ? ["talib_agent", "sec_modeling_agent"].includes(graphId) ? null : <p className="text-sm font-medium">{selected?.name ?? graphId}</p> : <GraphSelector showGraphIds={runtime.id === "development"} graphs={graphs} value={graphId} onChange={selectGraph} disabled={busy} />}
+      {!fixedGraphId && <GraphSelector showGraphIds={runtime.id === "development"} graphs={graphs} value={graphId} onChange={selectGraph} disabled={busy} />}
       {taMode && pinnedItems.length > 0 && canvasCollapsed && <Button size="sm" variant="outline" onClick={() => setCanvasCollapsed(false)}>Canvas ({pinnedItems.length})</Button>}
       {<ChatHistory label={jsonMode ? "실행 기록" : "대화 기록"} items={history} loading={historyLoading} error={historyError} disabled={busy} selectedId={threadId} onRefresh={refreshHistory} onSelect={openThread} />}
     </div>}
-    status={(error || discoveryNotice || runNotice || graphId === "technical_analysis_graph") ? <ChatNotice tone={error || discoveryNotice ? "error" : "status"}>{error ?? discoveryNotice ?? runNotice ?? selected?.description ?? ""}{discoveryNotice && <Button variant="link" onClick={() => void reloadGraphs()}>목록 다시 불러오기</Button>}</ChatNotice> : undefined}
+    status={(error || discoveryNotice || runNotice || connecting || graphId === "technical_analysis_graph") ? <ChatNotice tone={error || discoveryNotice ? "error" : "status"}>{error ?? discoveryNotice ?? runNotice ?? (connecting ? "에이전트 연결 확인 중…" : selected?.description) ?? ""}{discoveryNotice && <Button variant="link" onClick={() => void reloadGraphs()}>목록 다시 불러오기</Button>}</ChatNotice> : undefined}
     composer={jsonMode ? <GraphTestInput key={graphId} description={selected?.description} schema={selected?.inputSchema} example={selected?.exampleInput} busy={busy} onRun={runGraph} onCancel={cancelRun} /> : undefined}
     nativeMessages={jsonMode ? undefined : nativeProjection.messages} executingToolCallIds={jsonMode ? undefined : nativeProjection.executingToolCallIds}
     busy={busy} messages={conversationMessages} onSend={sendMessage} onCancel={cancelRun} onReset={resetThread} />;

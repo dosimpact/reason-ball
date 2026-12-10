@@ -1,10 +1,11 @@
-"""Canvas state extends the original TA calculation contract."""
+"""Saved report, selected element and presentation state."""
+
 from typing import NotRequired
 
-from graph.primary_graphs.technical_analysis_agent.state import TechnicalAgentState
+from typing_extensions import TypedDict
 
 
-class TechnicalCanvasAgentState(TechnicalAgentState):
+class CanvasData(TypedDict):
     canvas_context: NotRequired[dict | None]
     canvas_reports: NotRequired[dict]
     canvas_route: NotRequired[str]

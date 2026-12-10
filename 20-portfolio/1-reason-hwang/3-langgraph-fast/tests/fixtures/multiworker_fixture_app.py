@@ -129,18 +129,18 @@ class FixtureRegistry(registry_module.GraphRegistry):
         self.read_only_graphs = set(getattr(self, "read_only_graphs", ())) | {
             "qa_read_graph"
         }
-        from graph.primary_graphs.technical_analysis_canvas_agent.workflow import (
-            build_technical_analysis_canvas_agent,
+        from graph.primary_graphs.unified_chat_agent.workflow import (
+            build_unified_chat_agent,
         )
         from graph.subgraph.openui_output.workflow import validate_program
         from tests.test_technical_analysis_agent import fixture_fetcher
 
-        canvas = build_technical_analysis_canvas_agent(
+        canvas = build_unified_chat_agent(
             model=CanvasSpy(responses=[]),
             fetcher=fixture_fetcher,
             validator=validate_program,
         )
-        self.graphs["technical_analysis_canvas_agent"] = canvas.builder.compile(
+        self.graphs["unified_chat_agent"] = canvas.builder.compile(
             checkpointer=self.checkpointer
         )
 

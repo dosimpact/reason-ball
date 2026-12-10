@@ -2,8 +2,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
-  ChartCandlestick,
-  FileSearch,
+  MessagesSquare,
   LayoutTemplate,
   ListTodo,
   PanelsTopLeft,
@@ -14,16 +13,10 @@ import styles from "./home.module.css";
 
 const researchTools = [
   {
-    name: "기술적 분석",
-    href: "/technical-analysis/canvas",
-    description: "가격 흐름과 기술 지표를 대화형 차트에서 살펴보세요.",
-    icon: ChartCandlestick,
-  },
-  {
-    name: "SEC 리서치",
-    href: "/sec-chat",
-    description: "미국 기업에 대해 질문하고 답변의 근거가 된 공시를 살펴보세요.",
-    icon: FileSearch,
+    name: "Deep Agent Chat",
+    href: "/deep-agent-chat",
+    description: "시장 데이터와 기술 지표, 미국 기업 공시와 모델링 결과를 한 대화에서 분석하세요.",
+    icon: MessagesSquare,
   },
   {
     name: "OpenUI Gallery",

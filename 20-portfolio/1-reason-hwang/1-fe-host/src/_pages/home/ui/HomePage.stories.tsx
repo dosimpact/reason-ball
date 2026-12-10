@@ -17,8 +17,7 @@ export const Workspace: Story = {
     for (const [name, href] of [
       ["리서치 캔버스 열기", "/research-canvas"],
       ["도구 둘러보기", "#research-tools"],
-      ["기술적 분석", "/technical-analysis/canvas"],
-      ["SEC 리서치", "/sec-chat"],
+      ["Deep Agent Chat", "/deep-agent-chat"],
       ["OpenUI Gallery", "/open-ui/gallery"],
       ["Template", "/remotes/template"],
       ["Todo", "/remotes/todo"],

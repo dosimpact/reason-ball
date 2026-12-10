@@ -2,7 +2,7 @@
 
 ## TA-001 진입과 범위
 
-Host의 `/technical-analysis`(인라인)와 `/technical-analysis/canvas`(Canvas)는 각 전용 FastAPI 그래프를 실행한다. 그래프는 `/fastapi-chat`과 `/langgraph-dev-chat`의 목록에서도 선택할 수 있다. Yahoo ticker의 일봉(`1d`) 또는 주봉(`1wk`) OHLCV를 분석한다. 기본은 최근 완료 일봉 120개다. Yahoo가 인식하는 `.KS`, `.KQ` 등의 ticker도 조회할 수 있다. 공급자별 실제 데이터 가용성은 조회 결과로 판단한다.
+Host의 [Deep Agent Chat](../tech-shared/unified-chat.md)은 `/deep-agent-chat`의 같은 스레드에서 인라인 분석과 선택형 Canvas를 제공한다. 이전 분석 경로는 이 화면으로 이동한다. Yahoo ticker의 일봉(`1d`) 또는 주봉(`1wk`) OHLCV를 분석한다. 기본은 최근 완료 일봉 120개다. Yahoo가 인식하는 `.KS`, `.KQ` 등의 ticker도 조회할 수 있다. 공급자별 실제 데이터 가용성은 조회 결과로 판단한다.
 
 ## TA-002 계산
 
@@ -22,7 +22,7 @@ SMA, EMA, MACD, PSAR, CCI, STOCH, RSI, STOCHRSI, WILLIAMS_R, AO, TSI, UO, TRIX, 
 
 ## TA-004 표현과 오류
 
-Lightweight Charts의 캔들·거래량과 지표별 overlay/밴드/PSAR 점·oscillator pane을 공통 시간축으로 제공한다. 기본 RSI(30/70), MACD/Signal·histogram 표현을 유지한다. 모든 선택 인스턴스의 데이터를 반환하고, 화면의 동시 표시 oscillator pane 한도4는 명시적으로 조절하며 데이터를 잘라내지 않는다. 날짜 범위·통화·수정주가 여부·기준일·조회 시각·Yahoo 출처를 함께 표시한다. 최초 값은 서버의 TA-Lib 스냅샷이며 OpenUI `Query`가 같은 계산 API에서 갱신한다. 공급자 실패 시 기존 분석을 최신 결과로 재출력하지 않는다. UI 검증 실패 시 계산 시그널을 텍스트로 제공한다. Canvas 전용 에이전트는 TA-CANVAS-003에 따라 해석을 채팅에 남기고, 가격·지표별 차트를 선택 가능한 UI로 제공한다.
+Lightweight Charts의 캔들·거래량과 지표별 overlay/밴드/PSAR 점·oscillator pane을 공통 시간축으로 제공한다. 기본 RSI(30/70), MACD/Signal·histogram 표현을 유지한다. 모든 선택 인스턴스의 데이터를 반환하고, 화면의 동시 표시 oscillator pane 한도4는 명시적으로 조절하며 데이터를 잘라내지 않는다. 날짜 범위·통화·수정주가 여부·기준일·조회 시각·Yahoo 출처를 함께 표시한다. 최초 값은 서버의 TA-Lib 스냅샷이며 OpenUI `Query`가 같은 계산 API에서 갱신한다. 공급자 실패 시 기존 분석을 최신 결과로 재출력하지 않는다. UI 검증 실패 시 계산 시그널을 텍스트로 제공한다. 통합 에이전트의 차트 보고서는 TA-CANVAS-003에 따라 해석을 채팅에 남기고, 가격·지표별 차트를 선택 가능한 UI로 제공한다.
 
 ## TA-005 대화 격리
 
@@ -40,7 +40,7 @@ Query 차트는 조회 조건 패널에 ticker·주기·봉 수 편집과 새로
 
 ## TA-CANVAS-003 선택형 Canvas
 
-`기술적 분석 · Canvas`는 해석을 채팅에 표시하고 가격·지표별 차트에 React 공용 Canvas 경계를 적용한다. 사용자가 **Canvas에 추가**를 누른 요소만 옆 Canvas에 들어간다. 보고서 전체가 자동으로 열리지 않는다. 각 차트의 조회 조건·지표·새로고침은 해당 요소와 함께 이동하며 추가 이후 채팅과 Canvas의 상태는 독립적이다.
+Deep Agent Chat은 해석을 채팅에 표시하고 가격·지표별 차트에 React 공용 Canvas 경계를 적용한다. 사용자가 **Canvas에 추가**를 누른 요소만 옆 Canvas에 들어간다. 보고서 전체가 자동으로 열리지 않는다. 각 차트의 조회 조건·지표·새로고침은 해당 요소와 함께 이동하며 추가 이후 채팅과 Canvas의 상태는 독립적이다.
 
 같은 요소를 여러 개 추가해 조회 조건과 배치를 독립적으로 편집할 수 있다. 각 패널은 제거·이동·크기 조절·위치 고정을 지원한다. 키보드로 이동·크기를 조절할 수 있으며 좁은 화면에서는 한 열로 표시한다. localStorage에 런타임·thread별 배치와 상태를 저장하고 같은 브라우저에서 대화를 열면 복원한다. 서버는 근거 보고서를 별도로 저장한다.
 
@@ -48,13 +48,13 @@ Query 차트는 조회 조건 패널에 ticker·주기·봉 수 편집과 새로
 
 분할선 크기 저장·접기·다시 열기와 브라우저 인쇄를 통한 PDF 저장을 지원한다. 가격 Query가 로딩 중이거나 실패한 요소가 있으면 PDF 버튼을 비활성화한다. PDF는 현재 Canvas 화면을 인쇄하며 서버에 고정된 스냅샷을 발행하는 기능은 아니다. 공유 링크와 기기 간 저장은 후속 범위다.
 
-## TA-CANVAS-002 기존 분석과 Canvas 분석 분리
+## TA-CANVAS-002 인라인 표시와 차트 보고서
 
-`technical_analysis_agent`는 인라인 출력으로 제공한다. `technical_analysis_canvas_agent`는 사용자가 선택해 추가하는 차트 패널과 원본 요소 인용을 제공한다. TA-Lib·SEC 채팅에는 Canvas 추가 버튼이 없다.
+같은 채팅에서 일반 답변과 OpenUI 결과를 표시한다. 차트 보고서가 식별자를 부여한 요소에서 **Canvas에 추가**와 원본 요소 인용을 제공한다.
 
 ## TALIB-AGENT-001: 전체 함수 탐색과 자유 계산
 
-별도 `/talib-chat`는 설치된 TA-Lib 0.8.3의 237개 함수를 탐색·설명·계산한다. 사용자는 기존 20종
+Deep Agent Chat은 설치된 TA-Lib 0.8.3의 237개 함수를 탐색·설명·계산한다. 사용자는 기존 20종
 지표에 제한되지 않고 수학·통계·변환·패턴·다중 입력·이전 결과 조합을 요청할 수 있다. 모호한 입력은
 확인하고 설치되지 않은 함수를 임의로 대체하지 않는다. 모든 함수를 매 턴 계산하지 않는다.
 한 번에 최대 40개를 실행하고 큰 요청은 순차 호출로 나눈다. 다른 티커와 이전 계산을 후속 대화에서

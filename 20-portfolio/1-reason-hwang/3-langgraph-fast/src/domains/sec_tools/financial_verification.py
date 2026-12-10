@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Literal
@@ -110,7 +111,7 @@ def date_matches(value: date, text: str) -> bool:
     return any(v.lower() in text.lower() for v in choices)
 
 
-def verify_financials(evidence: FinancialEvidence, sources: dict[str, str | list[str]]) -> dict:
+def verify_financials(evidence: FinancialEvidence, sources: Mapping[str, str | list[str]]) -> dict:
     rows, calculations, errors, values = [], [], [], {}
     seen = set()
     for fact in evidence.facts:
@@ -302,7 +303,7 @@ def safe_report(report: str, verification: dict, sources: list[dict]) -> str:
 
 
 async def verify_research_answer(
-    answer: dict, source_texts: dict[str, str | list[str]], model
+    answer: dict, source_texts: Mapping[str, str | list[str]], model
 ) -> dict:
     report = answer["report"]
     if not financial_scope(report):
@@ -316,7 +317,7 @@ async def verify_research_answer(
                     ),
                     HumanMessage(
                         content=json.dumps(
-                            {"report": report, "sources": source_texts},
+                            {"report": report, "sources": dict(source_texts)},
                             ensure_ascii=False,
                         )
                     ),

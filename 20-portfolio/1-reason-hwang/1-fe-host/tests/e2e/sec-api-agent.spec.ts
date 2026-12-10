@@ -1,39 +1,38 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from "@playwright/test";
+import { mockUnifiedChat } from "./unified-chat-fixture";
 
-const events = [
-  { type: 'RUN_STARTED', threadId: 't', runId: 'r' },
-  { type: 'TOOL_CALL_START', toolCallId: 'lookup', toolCallName: 'search_sec_companies' },
-  { type: 'TOOL_CALL_ARGS', toolCallId: 'lookup', delta: '{"ticker":"AAPL"}' },
-  { type: 'TOOL_CALL_END', toolCallId: 'lookup' },
-  { type: 'TOOL_CALL_RESULT', toolCallId: 'lookup', messageId: 'tool-result', content: '{"status":"completed"}' },
-  { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer', delta: 'root = Col([Title("기업 조회 결과", "lg"), Markdown("**Apple Inc.** · 0000320193")])' },
-  { type: 'RUN_FINISHED', threadId: 't', runId: 'r' },
-];
-
-test('admin: OpenUI answer, actual transport timeline and responsive shell', async ({ page }) => {
-  await page.route('**/api/sec-api-agent', route => route.fulfill({ contentType: 'text/event-stream', body: events.map(e => `data: ${JSON.stringify(e)}\n\n`).join('') }));
-  await page.goto('/sec-api-agent');
-  await page.getByRole('button', { name: '기업 검색', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '기업 조회 결과' })).toBeVisible();
-  await page.getByRole('button', { name: 'Behind the scenes', exact: true }).click();
-  await expect(page.getByText('Used search sec companies').first()).toBeVisible();
-  await page.getByRole('button', { name: '새 대화', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'SEC 데이터로 무엇을 할까요?' })).toBeVisible();
-  await page.locator('.agent-conversation__history:visible summary').click();
-  await page.locator('.agent-conversation__history:visible').getByRole('button', { name: '저장된 SEC 기업에서 AAPL을 찾아줘.', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '기업 조회 결과' })).toBeVisible();
-  await page.locator('.agent-conversation__history:visible summary').click();
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await expect(page.getByRole('textbox')).toBeVisible();
-  }
+test("SEC company search shows the tool activity, answer, and filing source", async ({ page }) => {
+  await mockUnifiedChat(page, {
+    reply: {
+      event: "values",
+      data: {
+        messages: [
+          { type: "human", id: "question", content: "저장된 SEC 기업에서 AAPL을 찾아 CIK와 회사명을 확인해 줘." },
+          { type: "ai", id: "call", content: "", tool_calls: [{ id: "lookup", name: "search_sec_companies", args: { ticker: "AAPL" } }] },
+          { type: "tool", id: "result", name: "search_sec_companies", tool_call_id: "lookup", content: '{"ticker":"AAPL","cik":"0000320193"}' },
+          { type: "ai", id: "answer", content: "**Apple Inc.** · 0000320193 · [SEC 10-K](https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm)" },
+        ],
+        presentation: { id: "apple", program: 'root = Title("기업 조회 결과", "lg")' },
+      },
+    },
+  });
+  await page.goto("/deep-agent-chat");
+  await page.getByText("기업 · 공시 찾기", { exact: true }).click();
+  await page.getByRole("button", { name: "AAPL 기업 찾기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "기업 조회 결과" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "SEC 10-K", exact: true })).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\/Archives/);
+  await page.getByRole("button", { name: "Behind the scenes", exact: true }).click();
+  await expect(page.getByText("Used search sec companies").first()).toBeVisible();
 });
 
-test('admin: upstream failure is visible', async ({ page }) => {
-  await page.route('**/api/sec-api-agent', route => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"RUN_ERROR","message":"SEC test failure"}\n\n' }));
-  await page.goto('/sec-api-agent');
-  await page.getByRole('button', { name: '기업 검색', exact: true }).click();
-  await expect(page.getByText('SEC test failure', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('textbox')).toBeVisible();
+test("upstream SEC failure is visible and a new conversation remains available", async ({ page }) => {
+  await mockUnifiedChat(page, { reply: { event: "error", data: { message: "SEC test failure" } } });
+  await page.goto("/deep-agent-chat");
+  await page.getByText("기업 · 공시 찾기", { exact: true }).click();
+  await page.getByRole("button", { name: "AAPL 기업 찾기", exact: true }).click();
+  await expect(page.getByText(/SEC test failure/).first()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "메시지를 입력하세요", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "새 대화", exact: true }).click();
+  await page.getByText("기업 · 공시 찾기", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "AAPL 기업 찾기", exact: true })).toBeVisible();
 });

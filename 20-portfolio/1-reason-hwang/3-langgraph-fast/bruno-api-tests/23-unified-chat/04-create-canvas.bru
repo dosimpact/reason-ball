@@ -1,5 +1,5 @@
 meta {
-  name: TA-CANVAS-002 Create owned canvas thread
+  name: UNIFIED-CHAT Create owned canvas thread
   type: http
   seq: 4
 }
@@ -9,7 +9,7 @@ post {
   auth: none
 }
 body:json {
-  {"metadata":{"validation":"ta-agent-split","kind":"canvas"}}
+  {"metadata":{"validation":"unified-chat","kind":"canvas"}}
 }
 assert {
   res.status: eq 200

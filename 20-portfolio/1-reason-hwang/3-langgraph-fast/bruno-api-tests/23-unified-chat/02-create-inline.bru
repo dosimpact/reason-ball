@@ -1,5 +1,5 @@
 meta {
-  name: TA-CANVAS-002 Create owned inline thread
+  name: UNIFIED-CHAT Create thread with legacy inline metadata
   type: http
   seq: 2
 }
@@ -9,7 +9,7 @@ post {
   auth: none
 }
 body:json {
-  {"metadata":{"validation":"ta-agent-split","kind":"inline"}}
+  {"metadata":{"validation":"unified-chat","kind":"inline","graph_id":"technical_analysis_agent"}}
 }
 assert {
   res.status: eq 200

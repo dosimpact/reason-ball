@@ -1,5 +1,5 @@
 meta {
-  name: TA-CANVAS-002 inline snapshot stays isolated
+  name: UNIFIED-CHAT inline snapshot stays isolated
   type: http
   seq: 6
 }
@@ -14,7 +14,7 @@ assert {
 tests {
   test("inline state contract", function () {
     const state=res.getBody().values;
-    expect(Object.keys(state.canvas_reports||{})).to.have.lengthOf(0);
+    expect(state.canvas_reports[state.presentation.id].request.ticker).to.equal("AAPL");
     expect(require("crypto").createHash("sha256").update(state.presentation.program).digest("hex")).to.equal(bru.getVar("inlineProgramHash"));
   });
 }

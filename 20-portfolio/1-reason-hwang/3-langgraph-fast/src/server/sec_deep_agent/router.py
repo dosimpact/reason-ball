@@ -1,4 +1,4 @@
-"""Independent graph endpoint; standard LangGraph entry is also in langgraph.json."""
+"""Compatibility transport for SEC research through the unified chat graph."""
 from __future__ import annotations
 
 import asyncio
@@ -9,16 +9,14 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from langchain.agents.middleware.types import InputAgentState
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, Field
 
 from domains.sec_chat.conversation import ConversationMessage, ConversationRequest
-from domains.sec_tools.agent import artifacts
-from domains.sec_tools.financial_verification import verify_research_answer
-from domains.sec_tools.tools import html_to_text, normalize_text
+from domains.sec_tools.research_answer import build_verified_research_answer
 from graph.primary_graphs.sec_deep_agent.presentation import build_research_ui_graph
-from graph.primary_graphs.sec_deep_agent.workflow import build_sec_deep_agent
+from graph.primary_graphs.unified_chat_agent.state import UnifiedChatInput
+from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent
 from graph.primary_graphs.sec_intelligent_ui.workflow import chat_model
 from server.sec_chat.activity_stream import activity_stream
 from server.sec_chat.router import event
@@ -29,31 +27,12 @@ router = APIRouter(prefix='/api/sec-deep-agent', tags=['SEC Deep Agent'])
 async def research(body, sink=None):
     messages = [HumanMessage(content=item.text) if item.role == 'user' else AIMessage(content=item.text) for item in body.history]
     messages.append(HumanMessage(content=body.message))
-    result = await asyncio.wait_for(build_sec_deep_agent(activity=sink).ainvoke(cast(InputAgentState, {'messages': messages}), {'recursion_limit': 80}), timeout=900)
-    final = result['messages'][-1]
-    if not isinstance(final, AIMessage) or final.tool_calls:
-        raise ValueError('Agent did not finish its report')
-    calls = artifacts(result)
-    sources = {}
-    for record in calls:
-        if record['tool'] == 'list_sec_filings':
-            for row in record['result']['items']:
-                sources[(row['cik'], row['accessionNo'])] = {key: row.get(key) for key in ('cik', 'accessionNo', 'formType', 'filingDate', 'filingUrl')}
-    read = {(row['args']['cik'], row['args']['accessionNo']) for row in calls if row['tool'] == 'get_sec_filing_content'}
-    source_texts: dict[str, str | list[str]] = {}
-    for row in calls:
-        if row['tool'] == 'get_sec_filing_content' and isinstance(row['result'], str):
-            args = row['args']
-            text = normalize_text(html_to_text(row['result']))
-            query = args.get('query') or ''
-            start = args.get('offset') or max(0, text.lower().find(query.lower()))
-            excerpt = text[start:start + args.get('limit', 12000)]
-            key = f"{args['cik']}:{args['accessionNo']}"
-            existing = source_texts.get(key, [])
-            source_texts[key] = [*(existing if isinstance(existing, list) else [existing]), excerpt]
-    answer = {'report': final.text, 'toolCalls': [{'name': row['tool'], 'args': row['args']} for row in calls],
-            'sources': [value for key, value in sources.items() if key in read]}
-    return await verify_research_answer(answer, source_texts, chat_model())
+    graph = build_unified_chat_agent(activity=sink)
+    result = await asyncio.wait_for(
+        graph.ainvoke(cast(UnifiedChatInput, {'messages': messages}), {'recursion_limit': 80}),
+        timeout=900,
+    )
+    return result.get('sec_report') or await build_verified_research_answer(result['messages'], chat_model())
 
 
 @router.post('/research')

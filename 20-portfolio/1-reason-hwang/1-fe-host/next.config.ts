@@ -23,7 +23,16 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: true,
   async redirects() {
+    const retiredChatRoutes = [
+      "/technical-analysis",
+      "/technical-analysis/canvas",
+      "/talib-chat",
+      "/sec-api-agent",
+      "/sec-chat",
+      "/sec-modeling-chat",
+    ];
     return [
+      ...retiredChatRoutes.map(source => ({ source, destination: "/deep-agent-chat", permanent: false })),
       { source: "/chat", destination: "/langgraph-dev-chat", permanent: false },
       { source: "/desk", destination: "/research-canvas", permanent: true },
     ];

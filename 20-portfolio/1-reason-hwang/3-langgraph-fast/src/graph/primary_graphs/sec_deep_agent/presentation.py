@@ -16,6 +16,17 @@ class ResearchUIState(TypedDict, total=False):
     program: str
 
 
+async def verified_financial_program(answer, validator=None):
+    """Render the server-verified report verbatim, preserving figures and warnings."""
+    from graph.subgraph.openui_output.workflow import validate_program
+
+    program = 'root = Markdown(' + json.dumps(answer['report'], ensure_ascii=False) + ')'
+    errors = await (validator or validate_program)(program)
+    if errors:
+        raise ValueError('Financial report OpenUI validation failed')
+    return program
+
+
 def build_research_ui_graph(research, model, *, activity=None, validator=None):
     async def investigate(state: ResearchUIState):
         request = state.get('request')
@@ -33,14 +44,7 @@ def build_research_ui_graph(research, model, *, activity=None, validator=None):
             raise ValueError('Research answer is required')
         if 'financialVerification' not in answer:
             return await ordinary_output.ainvoke({'question': state.get('question', ''), 'answer': answer, 'host_evidence': False})
-        # Financial results are server-owned: a second model must not alter the
-        # checked amounts, their basis, or the explicit unverified warnings.
-        from graph.subgraph.openui_output.workflow import validate_program
-        program = 'root = Markdown(' + json.dumps(answer['report'], ensure_ascii=False) + ')'
-        errors = await (validator or validate_program)(program)
-        if errors:
-            raise ValueError('Financial report OpenUI validation failed')
-        return {'program': program}
+        return {'program': await verified_financial_program(answer, validator)}
 
     graph.add_node('openui_output', present)
     graph.add_edge(START, 'research')

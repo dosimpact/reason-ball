@@ -14,9 +14,9 @@ async function install(page: Page) {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().method()==='POST' ? route.request().postDataJSON()??{} : {};
     calls.push({path,body});
-    if(path.endsWith('/assistants/search')) return route.fulfill({json:[{assistant_id:'technical_analysis_canvas_agent',graph_id:'technical_analysis_canvas_agent'}]});
+    if(path.endsWith('/assistants/search')) return route.fulfill({json:[{assistant_id:'unified_chat_agent',graph_id:'unified_chat_agent'}]});
     if(path.endsWith('/schemas')) return route.fulfill({json:{input_schema:{type:'object',properties:{messages:{type:'array'}}}}});
-    if(path.endsWith('/threads/search')) return route.fulfill({json:created?[{thread_id:'canvas-fixture',metadata,updated_at:'2026-11-17T00:00:00Z',status:'idle'}]:[]});
+    if(path.endsWith('/threads/search')) return route.fulfill({json:created && (body.metadata as {graph_id?: string})?.graph_id === metadata.graph_id ? [{thread_id:'canvas-fixture',metadata,updated_at:'2026-11-17T00:00:00Z',status:'idle'}]:[]});
     if(path.endsWith('/threads')) {created=true;return route.fulfill({json:{thread_id:'canvas-fixture',metadata}});}
     if(path.endsWith('/state')) return route.fulfill({json:{values}});
     if(path.endsWith('/runs')) return route.fulfill({json:[{run_id:'fixture-run',status:'success'}]});
@@ -33,10 +33,10 @@ async function install(page: Page) {
 }
 
 
-test('TA-CANVAS-004: repeated panels, grid restore, source quote and removal', async ({ page }) => {
+test('TA-CANVAS-004: repeated panels, grid restore, source quote and removal', async ({ page }, testInfo) => {
   const { calls, reportId } = await install(page);
   await page.setViewportSize({width:1920,height:1080});
-  await page.goto('/technical-analysis/canvas');
+  await page.goto('/deep-agent-chat');
   await page.getByRole('button', {name:'AAPL 일봉 분석', exact:true}).click();
   const add = page.getByRole('button', {name:'Canvas에 추가', exact:true});
   await expect(add).toHaveCount(2);
@@ -71,9 +71,9 @@ test('TA-CANVAS-004: repeated panels, grid restore, source quote and removal', a
   const input = calls.filter(call => call.path.endsWith('/runs/stream')).at(-1)?.body.input as Record<string,unknown>;
   expect(input.canvas_context).toMatchObject({reportId, elementId:'rsi',quote:'RSI 55 — 중립 구간'});
   await expect(panel.locator('article')).toHaveCount(4);
-  await page.screenshot({path:'test-results/canvas-wrapper-pinned.png',fullPage:true});
+  await page.screenshot({path:testInfo.outputPath('canvas-wrapper-pinned.png'),fullPage:true});
   await page.emulateMedia({media:'print'});
-  await page.screenshot({path:'test-results/canvas-wrapper-print.png',fullPage:true});
+  await page.screenshot({path:testInfo.outputPath('canvas-wrapper-print.png'),fullPage:true});
   await page.emulateMedia({media:'screen'});
   await panel.getByRole('button', {name:'가격 차트 제거', exact:true}).first().click();
   await expect(panel.locator('article')).toHaveCount(3);

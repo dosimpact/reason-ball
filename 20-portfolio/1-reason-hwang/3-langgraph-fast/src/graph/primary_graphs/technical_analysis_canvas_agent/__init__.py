@@ -1,1 +1,1 @@
-"""Technical analysis Dynamic Canvas agent."""
+"""Technical analysis report selection and pinnable OpenUI presentation."""

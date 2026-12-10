@@ -20,6 +20,7 @@
 | 검증 범위·증거·자원 정리 | [Test design](stock/tech-shared/test-design.md), [검증 절차](validation/INDEX.md) |
 | 프런트엔드 | [Host architecture](stock/tech-shared/1-fe-host/2-frontend-side-architecture.md) |
 | OpenUI 공통 계약 | [OpenUI](stock/tech-shared/openui-migration.md) |
+| 기술 분석·SEC 통합 대화 | [Deep Agent Chat](stock/tech-shared/unified-chat.md) |
 | BFF | [BFF INDEX](stock/tech-shared/2-bff-apps/INDEX.md) |
 | FastAPI·LangGraph | [LangGraph INDEX](stock/tech-shared/3-langgraph-fast/INDEX.md) |
 | DB·모니터링 | [Infrastructure](stock/tech-shared/infra/1-infra-graph-rag/1-infra-l1-setup.md) |

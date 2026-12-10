@@ -17,7 +17,7 @@ from domains.sec_tools.agent import (
 )
 from domains.sec_tools.tools import SecBffClient, build_sec_tools
 from domains.tenk.sec_client import SecReadError
-from graph.primary_graphs.sec_deep_agent.workflow import build_sec_deep_agent
+from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_sec_deep_agent
 from tests.test_sec_intelligent_ui import FILING, HTML
 
 
@@ -190,9 +190,9 @@ async def test_prepare_does_not_replace_latest_pending_with_old_downloaded():
 async def test_independent_deep_agent_uses_sec_tools_and_returns_report():
     log = []
     model = ToolModel(responses=[call('search_sec_companies', ticker='AAPL'), call('list_sec_filings', cik=FILING['cik'], formType='10-K'), call('get_sec_filing_content', cik=FILING['cik'], accessionNo=FILING['accessionNo']), AIMessage(content='# SEC Report\nEvidence-backed fixture report')])
-    result = await build_sec_deep_agent(model, client_with(log)).ainvoke({'messages': [HumanMessage(content='Report')]})
+    result = await build_sec_deep_agent(model=model, client=client_with(log)).ainvoke({'messages': [HumanMessage(content='Report')]})
     assert len(artifacts(result)) == 3
-    assert result['messages'][-1].text.startswith('# SEC Report')
+    assert result["sec_report"]["report"].startswith("# SEC Report")
     assert len(log) == 3
 
 
@@ -215,7 +215,7 @@ async def test_independent_deep_agent_dispatches_five_published_graph_reads():
     ]
     model = ToolModel(responses=[*calls, AIMessage(content='done')])
     result = await build_sec_deep_agent(
-        model, SecBffClient(transport=httpx.MockTransport(respond)),
+        model=model, client=SecBffClient(transport=httpx.MockTransport(respond)),
     ).ainvoke({'messages': [HumanMessage(content='Read the published stages.')]})
     assert len(artifacts(result)) == 5
     assert log == [

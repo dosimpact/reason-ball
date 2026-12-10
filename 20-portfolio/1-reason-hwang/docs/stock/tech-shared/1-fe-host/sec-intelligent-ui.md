@@ -2,9 +2,9 @@
 
 ## OPENUI-DOC-001: 사용 사례와 코드 안내
 
-SEC 대화 화면은 `/sec-chat`과 `/sec-api-agent`다. 두 화면은 [Generative UI](../openui-migration.md)의 Dynamic·Fixed·Catalog와 출력 카탈로그를 공유한다. OpenUI는 모델이 생성한 UI 프로그램을 React 컴포넌트로 표현하고, AG-UI는 답변·도구 실행 이벤트를 전달한다. 두 화면은 공통 AgentChatFrame과 출력 카탈로그를 사용하며 업무 controller와 전송 adapter의 책임이 다르다.
+현재 SEC 대화 진입점은 [Deep Agent Chat](../unified-chat.md)의 `/deep-agent-chat`이다. 아래는 이전 SEC 화면에서 사용한 공통 OpenUI 구현과 유지 중인 SEC HTTP 프록시의 계약이다. 해당 어댑터는 [Generative UI](../openui-migration.md)의 Dynamic·Fixed·Catalog와 출력 카탈로그를 공유한다. OpenUI는 모델이 생성한 UI 프로그램을 React 컴포넌트로 표현하고, AG-UI는 답변·도구 실행 이벤트를 전달한다. 두 구현은 공통 AgentChatFrame과 출력 카탈로그를 사용하며 업무 controller와 전송 adapter의 책임이 다르다.
 
-| 구분 | `/sec-chat` | `/sec-api-agent` |
+| 구분 | SEC 근거 렌더러 | SEC 관리자 AG-UI 어댑터 |
 | --- | --- | --- |
 | 용도 | 기업 확인과 SEC 10-K 근거 기반 대화 | SEC 기업·공시 조회, 원문 리서치와 수집 요청 |
 | 채팅 화면 | `SecChat` controller → 공통 `AgentConversation` → `AgentChatFrame` | native `ChatLLM` → 공통 `AgentChatFrame`; 도구 타임라인·대화 기록 확장 |
@@ -32,14 +32,14 @@ pnpm -C 1-fe-host sec-ui:generate
 
 ## SEC Chat 구현과 운영
 
-- 경로: `/sec-chat` → `src/_pages/sec-chat/ui/SecChat.tsx`.
+- 기존 렌더러: `src/_pages/sec-chat/ui/SecChat.tsx`. 이전 Host 경로는 통합 화면으로 이동한다.
 - 전송: `/api/sec-chat/[...path]`가 `SEC_CHAT_API_URL`(기본 `http://127.0.0.1:8000`)로 제한된 SEC 경로만 중계한다. 서버 API 키는 브라우저에 전달하지 않는다.
 - 화면: 상시 채팅 입력 → `/resolve`로 일반 답변/기업 확인/분석 분기 → 필요 시 자동 최신 10-K 준비 → 원문 답변. 후보 선택은 공통 toolbar에 표시하며 원래 질문을 유지한다. 회사 변경 시 공시 세션을 교체하고 화면의 기존 메시지는 유지한다. 새 대화로 세션/메시지를 초기화한다. Enter 전송, Shift+Enter 줄바꿈, IME 조합 보호, 진행 표시와 중단/오류 복구를 지원한다. 공시 메타데이터는 공통 footer의 접이식 표시다. 화면 제목·Welcome·Composer·새 대화·상태·오류는 공통 디자인 시스템이 소유한다.
 - `stream.ts`는 AG-UI RUN_FINISHED, TEXT_MESSAGE_CONTENT, RUN_ERROR를 처리한다. 현재 카탈로그 `library.toJSONSchema()`로 검증한 OpenUI만 `AnswerView`의 공유 OutputView에 전달한다. 클라이언트는 런타임 카탈로그를 사용하며 서버 검증 API는 같은 카탈로그에서 생성된 spec을 사용한다.
 - `intelligent-ui/`는 6-3의 OpenUI 컴포넌트·함수·스타일 카탈로그를 복사한 소스다. SEC 페이지·전송·근거 프로그램은 새 구현이다. 형제 프로젝트에 런타임 의존하지 않는다. 범용 카탈로그의 지도/이미지 API는 이 페이지의 답변 생성 경로에서 사용하지 않는다.
 - 새 OpenUI는 Zod 4.4.3, 기존 호스트 스키마는 `zod3` 별칭으로 원래 3.25.76을 유지한다. Playwright CLI와 test를 같은 1.64.1로 고정한다.
 - `대화 기록`에서 최근 50개 완료 대화를 다시 연다. 현재 브라우저에 메시지·기업·준비 공시·후보를 보관하며 서버 세션은 별도 수명과 만료 정책을 따른다. 계정 간 동기화나 서버에서 진행 중인 답변 복원은 지원하지 않는다.
-- Host는 `pnpm -C 1-fe-host dev`로 실행한다. 검증에는 [SEC 대화 시나리오](../../../../1-fe-host/tests/e2e/sec-conversation.spec.ts)와 [응답 표시 Storybook](../../../../1-fe-host/src/_pages/sec-chat/ui/AnswerView.stories.tsx)을 사용한다.
+- Host는 `pnpm -C 1-fe-host dev`로 실행한다. 통합 화면의 SEC 도구 진행과 원문 링크는 [브라우저 fixture](../../../../1-fe-host/tests/e2e/sec-api-agent.spec.ts)로 검증한다. `SEC_LIVE_BASE_URL`을 지정한 소유 환경에서는 [실제 공시·모델링 조회](../../../../1-fe-host/tests/e2e/sec-intelligent-ui.spec.ts)도 실행할 수 있다. 기존 응답 렌더러는 [AnswerView Storybook](../../../../1-fe-host/src/_pages/sec-chat/ui/AnswerView.stories.tsx)을 사용한다.
 - 도메인 계약과 완료 상태는 [SEC 설계](../../us-corporate-filings/intelligent-ui.md)를 따른다.
 
 ## 로컬 실행
@@ -52,7 +52,7 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate pnpm -C 3-la
 SEC_CHAT_API_URL=http://127.0.0.1:2981 pnpm -C 1-fe-host dev
 ```
 
-접속 주소는 `http://127.0.0.1:2983/sec-chat`이다. LangGraph의 `SEC_CHAT_MODEL_BASE_URL`, `SEC_CHAT_MODEL`, `SEC_CHAT_API_KEY`는 사용하는 provider에 맞춘다. 주소 프로필은 [Workspace](../workspace.md)를 따른다.
+현재 화면 주소는 `http://127.0.0.1:2983/deep-agent-chat`이다. LangGraph의 `SEC_CHAT_MODEL_BASE_URL`, `SEC_CHAT_MODEL`, `SEC_CHAT_API_KEY`는 사용하는 provider에 맞춘다. 주소 프로필은 [Workspace](../workspace.md)를 따른다.
 
 - SEC-IUI-005: `FollowUpQuestions`는 각 assistant 메시지 아래 다음 질문 버튼 3개를 표시한다. `/resolve.followUps`와 SSE CUSTOM `sec.follow-ups`를 메시지별로 보존하며 클릭 시 기존 send 경로를 사용한다. 이전 답변의 추천과 요청 처리 중 추천은 비활성화한다. 추천이 없으면 영역을 생략한다. `readAnswer`는 본문/정상 종료 검증 후 `{program, followUps}`를 반환한다. Storybook은 선택·이전 턴·추천 없음 상태를 검증한다.
 
@@ -73,15 +73,15 @@ SEC_CHAT_API_URL=http://127.0.0.1:2981 pnpm -C 1-fe-host dev
 
 ## SEC-ADMIN-001 독립 관리자 채팅
 
-`/sec-api-agent`는 공통 `AgentChatFrame`의 OpenUI `AgentInterface`와 공유 `shared/ui/intelligent-ui` 카탈로그를 사용한다. Next 프록시가 Python `/api/sec-deep-agent/chat`의 표준 AG-UI SSE를 전달한다. `TOOL_CALL_START/ARGS/END/RESULT`는 기본 Behind the scenes에, 최종 `TEXT_MESSAGE_CONTENT`는 OpenUI 렌더러에 연결된다. 자세한 기능·문맥 제한·권한 범위는 [SEC stock](../../sec-chat.md#sec-api-관리자-채팅)을 따른다.
+기존 SEC 관리자 어댑터는 공통 `AgentChatFrame`의 OpenUI `AgentInterface`와 공유 `shared/ui/intelligent-ui` 카탈로그를 사용한다. Next 프록시가 Python `/api/sec-deep-agent/chat`의 표준 AG-UI SSE를 전달한다. `TOOL_CALL_START/ARGS/END/RESULT`는 기본 Behind the scenes에, 최종 `TEXT_MESSAGE_CONTENT`는 OpenUI 렌더러에 연결된다. 자세한 기능·문맥 제한·권한 범위는 [SEC stock](../../sec-chat.md#sec-api-관리자-채팅)을 따른다.
 
-`/sec-chat`의 표준 채팅 UI와 domain renderer 연결은 [OPENUI-AGENT-001](open-ui.md#openui-agent-001-공통-에이전트-인터페이스)을 따른다. SEC 근거와 추천 질문은 AssistantMessage 확장 화면에 남으며 관리자 채팅의 기본 Behind the scenes와 구분한다.
+기존 SEC 채팅 어댑터의 domain renderer 연결은 [OPENUI-AGENT-001](open-ui.md#openui-agent-001-공통-에이전트-인터페이스)을 따른다. SEC 근거와 추천 질문은 AssistantMessage 확장 화면에 남으며 관리자 채팅의 기본 Behind the scenes와 구분한다.
 
 두 SEC 화면의 디자인 소유권은 [OPENUI-CHAT-DS-001](open-ui.md#openui-chat-ds-001-공통-채팅-디자인-시스템)을 따른다. native/controlled 전송 방식 차이가 화면별 프레임·입력창·헤더 스타일 차이를 만들지 않는다.
 
 ## SEC-REFRESH-DEFAULT-001: 저장 공시 우선
 
-`/sec-chat`의 기본 prepare 흐름은 refresh=false로 저장된 최신10-K를 사용한다.
+별도 SEC HTTP API의 기본 prepare 흐름은 refresh=false로 저장된 최신10-K를 사용한다.
 resolve의 명시적 refresh=true만 FE에서 그대로 전달하여 수집을 실행한다.
 기본 상태에서는 새 기업 선택도 자동 수집하지 않으며 최신 원문 미보유는 오류로 표시한다.
 읽기 준비 중에는 다운로드 안내 대신 저장된10-K 확인 문구를 표시한다. 서버 PrepareRequest·FilingSourceClient·대화 의도의 생략 기본값도 false다.
@@ -96,7 +96,7 @@ resolve의 명시적 refresh=true만 FE에서 그대로 전달하여 수집을 �
 
 진행 중 임시 assistant의 SDK content는 실제 busy 문자열을 JSON 이스케이프한 OpenUI Markdown 프로그램이다. 설치 SDK가 실행 중인 custom AssistantMessage를 Lang syntax가 있을 때만 표시하므로, 이를 통해 기존 ActivityTimeline과 ChatNotice가 대기 중에도 답변 위치에 표시된다. 저장 메시지·사용자 입력·서버 답변 계약에는 이 임시 프로그램을 저장하지 않는다.
 
-검증: `tests/sec-chat/failure-reply.test.ts`, `tests/e2e/sec-conversation.spec.ts`와 실제 모델/MCP의 실패 주입 시나리오.
+실패 응답 검증은 [프런트 단위 테스트](../../../../1-fe-host/tests/sec-chat/failure-reply.test.ts)와 기존 HTTP API 검증을 사용한다.
 
 ## SEC-ACTIVITY-STYLE-001: SEC 전용 실행 타임라인
 

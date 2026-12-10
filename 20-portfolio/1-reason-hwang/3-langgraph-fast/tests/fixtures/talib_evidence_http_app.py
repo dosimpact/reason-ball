@@ -10,7 +10,7 @@ from talib_http_app import prices
 
 from domains.talib_agent.catalog import describe
 from graph.primary_graphs.talib_agent.tools import build_tools
-from graph.primary_graphs.talib_agent.workflow import build_talib_agent
+from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
 from server.assistants import router as assistants_router
 from server.assistants.repository import InMemoryAssistantRepository
 from server.assistants.router import configure_graph_registry, set_assistant_repository

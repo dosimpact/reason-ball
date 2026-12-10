@@ -1,5 +1,5 @@
 meta {
-  name: TA-CANVAS-002 canvas behavior
+  name: UNIFIED-CHAT canvas behavior
   type: http
   seq: 5
 }
@@ -9,7 +9,7 @@ post {
   auth: none
 }
 body:json {
-  {"assistant_id": "technical_analysis_canvas_agent", "input": {"messages": [{"role": "user", "content": "이 조건으로 새 Canvas 분석 보고서를 만들어 주세요."}], "canvas_context": {"request": {"ticker": "MSFT", "interval": "1d", "count": 60}}}, "stream_mode": ["values", "custom"]}
+  {"assistant_id": "unified_chat_agent", "input": {"messages": [{"role": "user", "content": "이 조건으로 새 Canvas 분석 보고서를 만들어 주세요."}], "canvas_context": {"request": {"ticker": "MSFT", "interval": "1d", "count": 60}}}, "stream_mode": ["values", "custom"]}
 }
 assert {
   res.status: eq 200

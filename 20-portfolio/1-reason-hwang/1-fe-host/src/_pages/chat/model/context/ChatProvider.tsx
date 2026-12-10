@@ -28,8 +28,9 @@ import type {
 } from "@/_pages/chat/model/chatTypes";
 import { extractToolActivity, type ChatToolActivity } from "../toolActivity";
 import { toChatStreamEvent } from "@/_pages/chat/model/langgraphEventAdapter";
+import { supportsChatCanvas } from "../chatGraphs";
 import { analysisRequestFromQuery } from "../analysisRequest";
-import { initialCanvas, reduceCanvas, parseCanvasEvent, type CanvasContext, type CanvasEvent, type CanvasState } from "../canvas";
+import { initialCanvas, reduceCanvas, parseCanvasEvent, type CanvasContext, type CanvasEvent } from "../canvas";
 import {
   chatReducer,
   initialChatState,
@@ -54,13 +55,6 @@ type ChatContextValue = {
   status: ChatStatus;
   error: string | null;
   sendMessage: (content: string, context?: CanvasContext) => Promise<void>;
-  canvas: CanvasState;
-  selectCanvas: (id: string) => void;
-  closeCanvas: (id: string) => void;
-  collapseCanvas: (value: boolean) => void;
-  saveCanvasState: (id: string, state: Record<string, unknown>) => void;
-  saveCanvasQuery: (id: string, args: Record<string, unknown>) => void;
-  reanalyzeCanvas: (id: string) => Promise<void>;
   reanalyzeInline: (args: Record<string, unknown>) => Promise<void>;
   resetThread: () => void;
   cancelRun: () => void;
@@ -80,11 +74,6 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const [canvas, dispatchCanvas] = useReducer(reduceCanvas, initialCanvas);
   const canvasRef = useRef(canvas); canvasRef.current = canvas;
-  const selectCanvas = useCallback((id: string) => dispatchCanvas({ type: "select", id }), []);
-  const closeCanvas = useCallback((id: string) => dispatchCanvas({ type: "close", id }), []);
-  const collapseCanvas = useCallback((value: boolean) => dispatchCanvas({ type: "collapse", value }), []);
-  const saveCanvasState = useCallback((id: string, state: Record<string, unknown>) => dispatchCanvas({ type: "state", id, state }), []);
-  const saveCanvasQuery = useCallback((id: string, args: Record<string, unknown>) => dispatchCanvas({ type: "query", id, args }), []);
   const stateRef = useRef(state);
   const [history, setHistory] = useState<ChatHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -104,7 +93,7 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
   }, [runtime.apiUrl]);
   const [graphId, setGraphId] = useState(fixedGraphId ?? configResult.config?.assistantId ?? "starter_graph");
   const [graphs, setGraphs] = useState<GraphOption[]>([graphOption(fixedGraphId ?? configResult.config?.assistantId ?? "starter_graph")]);
-  const [graphDiscoveryLoading, setGraphDiscoveryLoading] = useState(Boolean(fixedGraphId));
+  const [graphDiscoveryLoading, setGraphDiscoveryLoading] = useState(Boolean(fixedGraphId && configResult.config));
   const [graphDiscoveryError, setGraphDiscoveryError] = useState<string | null>(null);
   const [graphRevision, setGraphRevision] = useState(0);
   const [graphResult, setGraphResult] = useState<unknown>();
@@ -154,13 +143,12 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
     if (!client) return;
     const controller = new AbortController();
     setGraphDiscoveryLoading(true); setGraphDiscoveryError(null);
-    discoverGraphs(client, controller.signal).then(items => {
+    discoverGraphs(client, controller.signal, fixedGraphId).then(available => {
       if (!controller.signal.aborted) {
-        const available = fixedGraphId ? items.filter(item => item.id === fixedGraphId) : items;
         setGraphs(available);
         if (fixedGraphId) {
           setGraphId(fixedGraphId);
-          if (!available.length) setGraphDiscoveryError("이 화면의 기술적 분석 에이전트가 실행 서버에 등록되어 있지 않습니다.");
+          if (!available.length) setGraphDiscoveryError(`${graphOption(fixedGraphId).name}이 실행 서버에 등록되어 있지 않습니다.`);
         } else if (available.length) setGraphId(current => available.some(item => item.id === current) ? current : available[0].id);
         else setGraphDiscoveryError("등록된 에이전트가 없습니다.");
       }
@@ -213,7 +201,7 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
         if (running && run) trackRun(threadId, run.run_id, controller, jsonMode);
         setGraphResult(jsonMode ? snapshot.values : undefined);
         const restored = jsonMode ? [] : normalizeThreadMessages(snapshot, running);
-        if (graphId === "technical_analysis_canvas_agent") dispatchCanvas({ type: "restore", values: snapshot.values, threadId, runId: run?.run_id ?? `history-${threadId}`, messageId: restored.findLast(message => message.role === "assistant")?.id ?? "recovered-report", running });
+        if (supportsChatCanvas(graphId)) dispatchCanvas({ type: "restore", values: snapshot.values, threadId, runId: run?.run_id ?? `history-${threadId}`, messageId: restored.findLast(message => message.role === "assistant")?.id ?? "recovered-report", running });
         dispatch({ type: "historyLoaded", threadId, messages: restored, running,
           error: !running && run && run.status !== "success" ? `저장된 실행 상태: ${run.status}` : undefined });
         setRunNotice(running ? "서버에서 실행 중입니다. 저장된 상태를 갱신합니다. 놓친 토큰은 재생하지 않습니다." : null);
@@ -292,6 +280,10 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
           },
         });
 
+        const lastLegacyReportId = graphId === "technical_analysis_canvas_agent" ? canvasRef.current.selectedId : null;
+        const canvasContext = supportsChatCanvas(graphId)
+          ? requestedCanvas ?? (lastLegacyReportId ? { reportId: lastLegacyReportId } : undefined)
+          : undefined;
         await consumeStream({
           config: { ...configResult.config, assistantId: graphId, streamMode: ["talib_agent", "technical_analysis_agent", "technical_analysis_canvas_agent", "sec_modeling_agent"].includes(graphId) ? "values" : configResult.config.streamMode },
           client,
@@ -299,8 +291,8 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
           content: trimmedContent,
           onRun: runId => trackRun(threadId, runId, requestController),
           analysisRequest: graphId === "technical_analysis_agent" ? analysisRequest ?? null : undefined,
-          canvasContext: graphId === "technical_analysis_canvas_agent" ? requestedCanvas ?? (canvasRef.current.selectedId ? { reportId: canvasRef.current.selectedId } : {}) : undefined,
-          onCanvas: event => { if (graphId === "technical_analysis_canvas_agent" && isCurrentRequest()) dispatchCanvas({ type: "event", threadId, runId: currentMessageId, messageId: currentMessageId, event }); },
+          canvasContext,
+          onCanvas: event => { if (supportsChatCanvas(graphId) && isCurrentRequest()) dispatchCanvas({ type: "event", threadId, runId: currentMessageId, messageId: currentMessageId, event }); },
           signal: requestController.signal,
           onSnapshot: (content, presentation, activities) => {
             if (!isCurrentRequest()) return;
@@ -362,15 +354,6 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
     } finally { operationBusy.current = false; if (abortControllerRef.current === controller) { activeRunRef.current = null; stopRequested.current = false; setRunNotice(null); } }
   }, [client, graphId, refreshHistory, runtime.id, trackRun]);
 
-  const reanalyzeCanvas = useCallback(async (id: string) => {
-    if (graphId !== "technical_analysis_canvas_agent") return;
-    const report = canvasRef.current.reports.find(item => item.id === id);
-    if (!report?.successfulArgs || report.status !== "ready" || !report.request) return;
-    try {
-      const request = analysisRequestFromQuery(report.successfulArgs, report.request.indicators);
-      await sendMessage("현재 조회에 성공한 조건으로 새 보고서를 분석해 주세요.", { reportId: report.id, request });
-    } catch (error) { setCancelError(`재분석 조건을 읽지 못했습니다: ${getErrorMessage(error)}`); }
-  }, [sendMessage, graphId]);
   const reanalyzeInline = useCallback(async (args: Record<string, unknown>) => {
     if (graphId !== "technical_analysis_agent") return;
     try { await sendMessage("현재 조회에 성공한 조건으로 다시 분석해 주세요.", undefined, analysisRequestFromQuery(args)); }
@@ -402,11 +385,11 @@ export function ChatProvider({ children, runtime = developmentChatRuntime, fixed
       threadId: state.threadId, conversationVersion, history, historyLoading, historyError, refreshHistory, openThread,
       status: configResult.error ? "error" : state.status,
       error: configResult.error ?? cancelError ?? state.error,
-      sendMessage, canvas, selectCanvas, closeCanvas, collapseCanvas, saveCanvasState, saveCanvasQuery, reanalyzeCanvas, reanalyzeInline,
+      sendMessage, reanalyzeInline,
       cancelRun: () => { void cancelRun(); },
       resetThread, graphId, graphs, selectGraph, graphDiscoveryLoading, graphDiscoveryError, reloadGraphs, graphResult, runGraph,
     }),
-    [fixedGraphId, runtime, runNotice, cancelError, cancelRun, canvas, selectCanvas, closeCanvas, collapseCanvas, saveCanvasState, saveCanvasQuery, reanalyzeCanvas, reanalyzeInline, configResult.error, resetThread, sendMessage, state.error, state.messages, state.status, state.threadId, graphId, graphs, selectGraph, conversationVersion, history, historyLoading, historyError, refreshHistory, openThread, graphDiscoveryLoading, graphDiscoveryError, reloadGraphs, graphResult, runGraph],
+    [fixedGraphId, runtime, runNotice, cancelError, cancelRun, reanalyzeInline, configResult.error, resetThread, sendMessage, state.error, state.messages, state.status, state.threadId, graphId, graphs, selectGraph, conversationVersion, history, historyLoading, historyError, refreshHistory, openThread, graphDiscoveryLoading, graphDiscoveryError, reloadGraphs, graphResult, runGraph],
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

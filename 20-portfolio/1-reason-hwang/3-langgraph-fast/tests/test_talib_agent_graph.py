@@ -10,10 +10,9 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.primary_graphs.talib_agent.tools import build_tools, invalidate_results
-from graph.primary_graphs.talib_agent.workflow import (
-    build_talib_agent,
-    business_input,
-    business_update,
+from graph.primary_graphs.unified_chat_agent.workflow import (
+    _business_update,
+    build_unified_chat_agent as build_talib_agent,
 )
 from graph.shared.value_objects import PriceData
 
@@ -187,7 +186,7 @@ async def test_messages_only_public_input_and_private_agent_adapter_multi_turn()
     graph = build_talib_agent(
         model=model, agent=Agent(), validator=validator, followups=follows
     )
-    assert set(graph.get_input_jsonschema()["properties"]) == {"messages"}
+    assert set(graph.get_input_jsonschema()["properties"]) == {"messages", "canvas_context", "analysis_request"}
     persisted = graph.builder.compile(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "owned-talib"}}
     first = await persisted.ainvoke(
@@ -220,12 +219,10 @@ def test_message_adapter_keeps_ids_and_excludes_private_fields():
         "messages": [HumanMessage(id="h", content="hi")],
         "datasets": {"A": {"close": [1, 2]}},
     }
-    supplied = business_input(state)
-    assert supplied["messages"][0].id == "h"
-    output = business_update(
+    output = _business_update(
         state,
         {
-            "messages": supplied["messages"] + [AIMessage(id="a", content="hello")],
+            "messages": state["messages"] + [AIMessage(id="a", content="hello")],
             "files": {"x": "y"},
         },
     )
@@ -260,7 +257,7 @@ async def test_validation_failure_does_not_publish_unvalidated_program():
         model=PresentationModel(), agent=Agent(), validator=validator, followups=follows
     ).ainvoke({"messages": [HumanMessage(content="go")]})
     assert result["presentation"] is None
-    assert "검증" in result["messages"][-1].content
+    assert "시각화" in result["messages"][-1].content
 
 
 @pytest.mark.asyncio
@@ -289,7 +286,7 @@ async def test_missing_request_id_uses_engine_assigned_id():
 async def test_oversized_presentation_falls_back_without_discarding_results(
     monkeypatch,
 ):
-    from graph.primary_graphs.talib_agent import workflow
+    from graph.primary_graphs.unified_chat_agent import workflow
 
     def oversized(state):
         raise ValueError("too large")
@@ -311,7 +308,7 @@ async def test_oversized_presentation_falls_back_without_discarding_results(
         {"messages": [HumanMessage(content="calculate")]}
     )
     assert result["presentation"] is None and result["results"]["x"]["id"] == "x"
-    assert "검증" in result["messages"][-1].content
+    assert "시각화" in result["messages"][-1].content
 
 
 @pytest.mark.asyncio

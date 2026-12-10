@@ -115,7 +115,7 @@ async def fixed_followups(*args):
 
 @asynccontextmanager
 async def lifespan(app):
-    from graph.primary_graphs.talib_agent.workflow import build_talib_agent
+    from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
 
     runtime.reset()
     repository = InMemoryAssistantRepository()

@@ -1,9 +1,11 @@
+"""Technical analysis calculations and structured request state."""
+
 from typing import NotRequired
 
-from deepagents.graph import DeepAgentState
+from typing_extensions import TypedDict
 
 
-class TechnicalAgentState(DeepAgentState):
+class TechnicalAnalysisData(TypedDict):
     prices: NotRequired[list[dict]]
     price_request: NotRequired[dict]
     price_metadata: NotRequired[dict]

@@ -1,14 +1,14 @@
 """Regression: the explicit daily/weekly task cannot end at a promise."""
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from graph.primary_graphs.talib_agent.completion import (
     comparison_requirements,
     missing_comparisons,
 )
 from graph.primary_graphs.talib_agent.tools import build_tools
-from graph.primary_graphs.talib_agent.workflow import build_talib_agent
+from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
 from tests.test_talib_agent_graph import PresentationModel, call, fetcher
 
 
@@ -113,6 +113,7 @@ async def test_incomplete_comparison_is_bounded_and_explicit_not_a_success_claim
             return {
                 "messages": [
                     *state["messages"],
+                    ToolMessage(content="RSI available", name="describe_talib_function", tool_call_id="catalog"),
                     AIMessage(content="곧 주봉을 계산하겠습니다."),
                 ]
             }
@@ -125,7 +126,7 @@ async def test_incomplete_comparison_is_bounded_and_explicit_not_a_success_claim
         followups=no_followups,
     ).ainvoke({"messages": [HumanMessage(content="AAPL daily and weekly RSI 비교")]})
     assert agent.calls == 2
-    assert "완료되지 않았습니다" in result["messages"][-1].content
+    assert "미계산 항목" in result["messages"][-1].content
     assert result["presentation"] is None
 
 
@@ -146,7 +147,7 @@ async def test_actual_data_error_does_not_repeat_the_failed_fetch():
         {"messages": [HumanMessage(content="AAPL 일봉 주봉 RSI 계산")]}
     )
     assert agent.calls == 1
-    assert "미계산 항목" in result["messages"][-1].content
+    assert "가격 조회 실패" in result["messages"][-1].content
 
 
 def test_completion_guard_only_applies_to_explicit_two_interval_requests():

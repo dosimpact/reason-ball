@@ -312,6 +312,8 @@ WTI 현물은 EIA의 공개 일별 관측치를, 금·은·구리는 Yahoo Finan
 
 ## 검증
 
+리서치 캔버스 그래프의 가격 근거와 `/technical-analysis/chart` HTTP 조회는 [Yahoo Finance 어댑터](../../../3-langgraph-fast/src/graph/subgraph/price_agent/tools/yahoo_finance.py)의 `load_prices`를 공유한다. 어댑터가 완료 봉, 지표 준비 구간, 출처 메타데이터를 제공한다. `3-langgraph-fast`에서 `pnpm test -q tests/test_research_canvas*.py tests/server/test_research_canvas*.py tests/test_technical_analysis_agent.py tests/graph/subgraph/price_agent`로 404건을 검증했다. 고정 시세를 사용한 격리 HTTP 서버에서 Bruno로 기존 v1, v2 가격 전용, 잘못된 요청의 422 응답, 리서치 캔버스 120일봉 조회를 확인했다.
+
 공유와 저장 회귀에서는 Chromium 8건, 공유 API Bruno 13개 요청, 기존 SQLite 공유본의 조회·가져오기를 검증했다. 삭제한 메모와 조회 데이터가 공개 응답에서 제거되고, 저장 응답이 유실되거나 다른 버전과 충돌해도 최신 입력을 보존했다. 고정 실행 취소·다시 실행 후에도 저장한 본문이 유지됐다. [편집기 회귀](../../../1-fe-host/tests/e2e/research-canvas-rich-text.spec.ts) · [공유 API 회귀](../../../1-fe-host/tests/bruno-research-canvas/02-publication/)
 
 배치 회귀에서는 Chromium 14건과 Grid Storybook 8건을 통과했다. 실제 포인터로 드래그한 뒤 취소하면 저장 요청은 0회, 드롭하면 1회였다. 같은 그룹에서 이동한 뒤 펼친 패널과 편집기의 실행 취소 기록이 유지됐고, 키보드·포인터·AI 이동에서 화면 순서와 고정 슬롯을 확인했다. [그리드 회귀](../../../1-fe-host/tests/e2e/research-canvas-grid.spec.ts)

@@ -11,8 +11,8 @@ from pydantic import ValidationError
 from domains.sec_modeling_agent.tools import build_sec_modeling_test_tools
 from domains.sec_tools.tools import SecBffClient
 from domains.tenk.sec_client import SecReadError
-from graph.primary_graphs.sec_modeling_agent.state import SecModelingAgentState
-from graph.primary_graphs.sec_modeling_agent.workflow import build_sec_modeling_agent
+from graph.primary_graphs.unified_chat_agent.state import UnifiedBusinessState
+from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_sec_modeling_agent
 
 
 class Client:
@@ -146,7 +146,7 @@ async def test_native_messages_survive_and_previous_presentation_is_cleared():
         assert state["messages"][-1].content == "저장된 모델링 상태를 알려줘"
         return {"messages": [AIMessage(content="게시된 근거가 없습니다.")]}
 
-    business = StateGraph(SecModelingAgentState)
+    business = StateGraph(UnifiedBusinessState)
     business.add_node("respond", respond)
     business.add_edge(START, "respond")
     business.add_edge("respond", END)

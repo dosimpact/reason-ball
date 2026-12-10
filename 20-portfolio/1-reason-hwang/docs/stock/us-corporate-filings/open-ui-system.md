@@ -6,13 +6,7 @@
 전용 `generative_ui` SEC mode/action은 제공하지 않는다. 해당 화면의
 `SEC-OPEN-UI-01`~`09` 요구사항은 현재 구현 범위에서 폐기한다.
 
-현재 SEC 업무 화면은 다음과 같다.
-
-- `/sec-api-agent`: SEC 도구를 사용하는 대화형 기업·공시 조회, 수집·분석 업무.
-- `/sec-chat`: 기업 확인과 최신 10-K 근거를 사용하는 대화형 분석.
-
-이 변경은 BFF의 SEC 수집·저장·조회 API와 DB, LangGraph의 10-K 파싱·조회,
-공유 원문 클라이언트·보고서 계획·인용 검증, 공통 OpenUI 출력 계층을 제거하지 않는다.
+현재 SEC 업무 화면은 [Deep Agent Chat](../tech-shared/unified-chat.md)의 `/deep-agent-chat`이다. 공통 OpenUI 출력으로 기업·공시 근거와 모델링 결과를 제공한다.
 
 ## 관련 설계
 

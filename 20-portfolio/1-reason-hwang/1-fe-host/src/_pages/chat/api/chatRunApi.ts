@@ -8,6 +8,7 @@ import type {
 
 import type { LangGraphChatInputMessage } from "@/_pages/chat/model/chatTypes";
 import type { LangGraphConfig } from "@/shared/config";
+import { supportsChatCanvas } from "../model/chatGraphs";
 
 export type LangGraphStreamEvent =
   | { event: "custom"; data: unknown }
@@ -44,10 +45,10 @@ export function streamChatRun(params: {
     {
       input: {
         messages: params.messages,
-        ...(params.canvasContext ? { canvas_context: params.canvasContext } : {}),
+        ...(params.canvasContext && Object.keys(params.canvasContext).length ? { canvas_context: params.canvasContext } : {}),
         ...(params.analysisRequest !== undefined ? { analysis_request: params.analysisRequest } : {}),
       },
-      streamMode: params.config.assistantId === "technical_analysis_canvas_agent" ? ["values", "custom"] : params.config.streamMode === "values" ? ["values"] : ["messages-tuple", "values"],
+      streamMode: supportsChatCanvas(params.config.assistantId) ? ["values", "custom"] : params.config.streamMode === "values" ? ["values"] : ["messages-tuple", "values"],
       onDisconnect: "continue",
       onRunCreated: params.onRunCreated,
       signal: params.signal,

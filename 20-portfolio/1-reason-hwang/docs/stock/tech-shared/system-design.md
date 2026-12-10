@@ -144,19 +144,17 @@ Services communicate on the `graph-rag` Docker network. Persistent data is bind-
 - OAuth proxy: `infra/2-codex-oauth-proxy/docs/Design.md`.
 - Package-specific technical detail and preserved reference notes: [tech-shared map](INDEX.md).
 
-## SEC Intelligent UI 경로
+## Deep Agent Chat
 
-`/sec-chat` → `/api/sec-chat/*` → FastAPI `/api/sec-chat/*` → SEC BFF + 모델 provider. AG-UI 전송과 OpenUI 렌더링을 사용하며 [Generative UI 통합](openui-migration.md)의 공통 최종 출력 서브그래프와 카탈로그를 공유한다. [도메인 설계](../us-corporate-filings/intelligent-ui.md)를 따른다.
-
-SEC Chat의 기업/공시 조회는 공통 SEC tool calling으로 실행하며, 독립 `sec_deep_agent` 그래프는 자율 조사와 리포트를 제공한다. [구현 계약](3-langgraph-fast/sec-intelligent-ui.md#sec-deep-001003-공통-sec-tools와-독립-deep-agent).
+Host `/deep-agent-chat` → `/api/fastapi-langgraph` → FastAPI의 `unified_chat_agent`. 기술 분석·SEC 원문·모델링을 한 스레드에서 다루고 공통 OpenUI로 시각화한다. SEC 도구는 기존 SEC BFF 경계를 사용한다. [통합 채팅 계약](unified-chat.md)과 [SEC 도메인 설계](../us-corporate-filings/intelligent-ui.md)를 따른다.
 
 ## FE-FSD-001 / SEC-ADMIN-001
 
-Host `src` 전체는 FSD 레이어와 Steiger 권장 규칙을 적용한다. Next 라우트 진입점은 루트 `app/`, 구현은 `_app`, `_pages`, `widgets`, `shared`에 둔다. [Host 구조](1-fe-host/2-frontend-side-architecture.md#fe-fsd-001-host의-feature-sliced-design)를 따른다. `/sec-api-agent`는 독립 SEC Deep Agent를 OpenUI `AgentInterface`와 연결한 관리자 업무용 채팅이다. 기존 `/sec-chat`의 인용 검증과 추천 질문 흐름은 유지한다. [SEC 기능 원본](../sec-chat.md#sec-api-관리자-채팅).
+Host `src` 전체는 FSD 레이어와 Steiger 권장 규칙을 적용한다. Next 라우트 진입점은 루트 `app/`, 구현은 `_app`, `_pages`, `widgets`, `shared`에 둔다. [Host 구조](1-fe-host/2-frontend-side-architecture.md#fe-fsd-001-host의-feature-sliced-design)를 따른다. 별도 SEC 관리자 HTTP API의 계약은 [SEC 기능 원본](../sec-chat.md#sec-api-관리자-채팅)에 둔다.
 
 ## TA-QUERY-001: 모델 없는 금융 데이터 조회
 
-전용 기술적 분석 OpenUI는 Host `/api/fastapi-langgraph` 프록시로 Python `GET /technical-analysis/chart`를 조회한다. 이 API는 FastAPI와 LangGraph development custom `http.app`에 같은 router를 등록하며 Yahoo·TA-Lib를 재사용한다. 차트 조건 변경·polling은 그래프 run과 모델 provider를 호출하지 않는다. 초기 분석과 해석의 모델 경계는 유지한다. 구체 계약은 [기술적 분석 시스템 설계](../technical-analysis/system-design.md#ta-query-001-조회-api와-차트-runtime), Host provider는 [OpenUI Host](1-fe-host/open-ui.md#ta-query-001-금융-query-provider)를 따른다.
+통합 채팅의 기술 분석 OpenUI는 Host `/api/fastapi-langgraph` 프록시로 Python `GET /technical-analysis/chart`를 조회한다. 이 API는 FastAPI와 LangGraph development custom `http.app`에 같은 router를 등록하며 Yahoo·TA-Lib를 재사용한다. 차트 조건 변경·polling은 그래프 run과 모델 provider를 호출하지 않는다. 초기 분석과 해석의 모델 경계는 유지한다. 구체 계약은 [기술적 분석 시스템 설계](../technical-analysis/system-design.md#ta-query-001-조회-api와-차트-runtime), Host provider는 [OpenUI Host](1-fe-host/open-ui.md#ta-query-001-금융-query-provider)를 따른다.
 
 ## SEC-MODELING-001: 분석 작업과 검색 경계
 

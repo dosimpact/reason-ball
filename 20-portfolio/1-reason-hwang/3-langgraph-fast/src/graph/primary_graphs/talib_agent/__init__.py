@@ -1,1 +1,1 @@
-"""Full TA-Lib native chat graph."""
+"""Native TA-Lib tools, comparison checks and presentation evidence."""

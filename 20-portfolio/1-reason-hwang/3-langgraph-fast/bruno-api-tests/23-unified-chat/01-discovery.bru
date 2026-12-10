@@ -1,0 +1,23 @@
+meta {
+  name: UNIFIED-CHAT Unified assistant and independent research canvas are discoverable
+  type: http
+  seq: 1
+}
+post {
+  url: {{baseUrl}}/assistants/search
+  body: json
+  auth: none
+}
+body:json {
+  {"limit":100,"offset":0}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Unified registration and independent research canvas exist", function () {
+    const ids=res.getBody().map(row=>row.graph_id);
+    expect(ids).to.include("unified_chat_agent");
+    expect(ids).to.include("research_canvas_agent");
+  });
+}

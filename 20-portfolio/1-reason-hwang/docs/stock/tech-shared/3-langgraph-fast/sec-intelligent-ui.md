@@ -83,7 +83,7 @@ SelectedSyncInput으로 `ciks=[CIK]`, tickers=[], 요청 years/since, downloadDo
 
 ## SEC-RESEARCH-MODELING-001: 기존 Research Chat의 게시 모델링 조회
 
-`/sec-chat`의 기존 공시 분석 그래프는 원문 Item 선택 뒤 실제 `bind_tools` 루프로 `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`, `graph_get_evidence_sec`를 사용할 수 있다. 모델이 질문·최근6개 대화(각2000자)·해석된 task를 보고 조회를 선택한다. prepared source의 CIK10/접수번호로 만든 정확한 단일 filingId만 허용하며, 응답 행도 같은 filingId인지 검증한다. evidence 상세는 이번 조회에서 반환된 ID만 접근한다. 수집/모델링 실행 도구는 노출하지 않는다.
+별도 SEC HTTP API의 공시 분석 그래프는 원문 Item 선택 뒤 실제 `bind_tools` 루프로 `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`, `graph_get_evidence_sec`를 사용할 수 있다. 모델이 질문·최근6개 대화(각2000자)·해석된 task를 보고 조회를 선택한다. prepared source의 CIK10/접수번호로 만든 정확한 단일 filingId만 허용하며, 응답 행도 같은 filingId인지 검증한다. evidence 상세는 이번 조회에서 반환된 ID만 접근한다. 수집/모델링 실행 도구는 노출하지 않는다.
 
 조회는 최대6번 모델 라운드/8tool calls/60초, 결과는 최대40개 packet이고 각 응답의20행까지만 선택한다. 모델 입력은 text3000자/metadata필드4000자 상한으로 제한하며 HTML·embedding·원본 전체 배열을 전달하지 않는다. 실제 artifact는 범위 검증 뒤 compact packet으로만 답변 단계에 들어간다. XBRL context·단위·dimension·선택이유는 가능한 원래 구조를 보존하고 잘린 metadata는 표시한다. 빈 결과/장애/잘못된 범위는 원문 Item 답변으로 fallback하며 미모델링을 공시나 사실 부재로 해석하지 않는다. 취소는 전파한다.
 

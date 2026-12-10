@@ -11,10 +11,10 @@ from pydantic import ValidationError
 
 from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.report import AgentIndicator, crossing, indicator_signal
-from graph.primary_graphs.technical_analysis_agent.state import TechnicalAgentState
+from graph.primary_graphs.unified_chat_agent.state import UnifiedBusinessState
 from graph.primary_graphs.technical_analysis_agent.tools import build_tools
-from graph.primary_graphs.technical_analysis_agent.workflow import (
-    build_technical_analysis_agent,
+from graph.primary_graphs.unified_chat_agent.workflow import (
+    build_unified_chat_agent as build_technical_analysis_agent,
 )
 from graph.shared.cache import CachedPriceData
 from graph.subgraph.price_agent.tools.yahoo_finance import (
@@ -167,7 +167,7 @@ async def test_graph_presents_then_clears_stale_result():
             return {"messages": [AIMessage(content="hello")]}
         return {**report_state(), "messages": [AIMessage(content="analysis")]}
 
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -215,7 +215,7 @@ async def test_invalid_openui_has_text_fallback():
     async def business(state):
         return {**report_state(), "messages": [AIMessage(content="analysis")]}
 
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -226,7 +226,7 @@ async def test_invalid_openui_has_text_fallback():
     app = build_technical_analysis_agent(model=PresentationModel(), agent=graph.compile(), validator=reject)
     state = await app.ainvoke({"messages": [HumanMessage(content="analyze")]})
     assert state["presentation"] is None
-    assert "시각화 생성에 실패" in state["messages"][-1].content
+    assert "시각화 생성 실패" in state["messages"][-1].content
     assert state["analysis_result"]["dates"][-1] in state["messages"][-1].content
 
 
@@ -242,14 +242,15 @@ class PresentationModel:
         self.messages.append(list(messages))
         if self.error:
             raise self.error
-        return {"program": 'root = Col([FinancialChartPlot(chart)], 3)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
+        from tests.fixtures.openui_composition_model import CompositionModel
+        return await CompositionModel().ainvoke(messages)
 
 
 @pytest.mark.asyncio
 async def test_model_receives_actual_question_explanation_and_compact_data():
     async def business(state):
         return {**report_state(), "messages": [AIMessage(content="RSI 근거 설명")]}
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -270,7 +271,7 @@ async def test_model_receives_actual_question_explanation_and_compact_data():
 async def test_provider_failure_preserves_analysis_and_falls_back():
     async def business(state):
         return report_state()
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -278,4 +279,4 @@ async def test_provider_failure_preserves_analysis_and_falls_back():
     result = await app.ainvoke({"messages": [HumanMessage(content="TEST 분석")]})
     assert result["analysis_result"]
     assert result["presentation"] is None
-    assert "시각화 생성에 실패" in result["messages"][-1].content
+    assert "시각화 생성 실패" in result["messages"][-1].content

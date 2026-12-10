@@ -91,7 +91,7 @@ class Model:
         return SimpleNamespace(ainvoke=invoke)
 
 
-routes.build_sec_deep_agent = lambda **kwargs: Agent()
+routes.build_unified_chat_agent = lambda **kwargs: Agent()
 routes.chat_model = Model
 app = FastAPI()
 app.include_router(routes.router)

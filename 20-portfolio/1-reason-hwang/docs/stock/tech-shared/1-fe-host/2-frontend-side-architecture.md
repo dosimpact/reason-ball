@@ -79,9 +79,9 @@ todo     -> /api/remote-proxy/remotes/todo/remoteEntry.js
 
 ### HOST-HOME-001. 리서치 워크스페이스 홈
 
-사이드바의 `Overview → Home`은 `/`를 연다. 상단에서 리서치 캔버스로 바로 갈 수 있고, 분석 도구에서 기술적 분석 Canvas, SEC 리서치, OpenUI Gallery를 연다. Template과 Todo 링크는 하단의 Remote Apps에 실행 요건과 함께 표시한다. 도구 카드 배열은 사이드바를 제외한 홈의 가용 너비에 따라 바뀌며 라이트·다크 모드는 공용 Host 테마를 사용한다. [홈 View](../../../../1-fe-host/src/_pages/home/ui/page.tsx)
+사이드바의 `Overview → Home`은 `/`를 연다. 상단에서 리서치 캔버스로 바로 갈 수 있고, 분석 도구에서 Deep Agent Chat과 OpenUI Gallery를 연다. Template과 Todo 링크는 하단의 Remote Apps에 실행 요건과 함께 표시한다. 도구 카드 배열은 사이드바를 제외한 홈의 가용 너비에 따라 바뀌며 라이트·다크 모드는 공용 Host 테마를 사용한다. [홈 View](../../../../1-fe-host/src/_pages/home/ui/page.tsx)
 
-`VAL-VIEW-001`은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 HomePage.stories`에서 `Host/Home`의 `Workspace`, `MobileDark` 2건을 통과했다. 소유한 Host의 Chromium에서 라이트 1440px·320px와 다크 390px를 확인했다. 여섯 대상 경로의 HTTP 200 응답, 히어로 이미지 로드, 도구 섹션으로 이동, 가로 넘침이 없는 레이아웃을 검증했다. 전용 브라우저·서버를 종료하고 임시 출력을 정리했다.
+`VAL-VIEW-001`의 홈 검증은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 HomePage.stories`로 재현한다. 통합 채팅 진입점 변경은 홈과 사이드바 Storybook을 포함해 검증했다. [통합 채팅 검증](../unified-chat.md#검증)
 
 ## 4. Remote 앱
 
@@ -308,12 +308,9 @@ Host의 FastAPI 프록시는 2981, `REMOTE_BFF_URL`은 BFF 2980이다.
 
 ## HOST-NAV-001: 사이드바 그룹
 
-개발 채팅의 주소는 `/langgraph-dev-chat`이며 `/chat`은 이 경로로 리다이렉트한다. 사이드바는 Overview(Home), Remote Apps(Template·Todo), Operations(SEC 수집 관리·SEC 모델링 관리·DART API Testing), AI Chat(기술적 분석 인라인·Canvas, TA-Lib, SEC API Agent·Intelligent Research·Modeling), Debugging(Langgraph dev chat·FastAPI 채팅), Generative UI(UI Demos·OpenUI Lang Catalog·OpenUI Gallery)로 구성한다. 현재 URL의 경로 구간과 일치하는 항목 중 가장 구체적인 경로 하나를 활성화한다.
+개발 채팅의 주소는 `/langgraph-dev-chat`이며 `/chat`은 이 경로로 리다이렉트한다. 사이드바는 Overview(Home), Remote Apps(Template·Todo), Operations(SEC 수집 관리·SEC 모델링 관리·DART API Testing), AI Chat(Deep Agent Chat), Debugging(Langgraph dev chat·FastAPI 채팅), Generative UI(UI Demos·OpenUI Lang Catalog·OpenUI Gallery)로 구성한다. 현재 URL의 경로 구간과 일치하는 항목 중 가장 구체적인 경로 하나를 활성화한다.
 
-기술적 분석 전용 경로는 `/technical-analysis`(인라인)와 `/technical-analysis/canvas`(Canvas)다.
-각 화면은 FastAPI 런타임의 `technical_analysis_agent`·`technical_analysis_canvas_agent` 하나로 고정되며 그래프 선택기는 표시하지 않는다. 대화·기록·실행 상태·취소와 차트/카탈로그 Query는 `/api/fastapi-langgraph`를 사용한다. 기존 개발 런타임 기록은 자동 이관하지 않는다.
-대상 그래프가 미등록이면 오류·목록 재시도를 제공하고 다른 그래프로 대체 실행하지 않는다.
-기존 `/langgraph-dev-chat`의 전체 그래프 선택 기능과 runtime·graph별 기록은 유지한다.
+[Deep Agent Chat](../unified-chat.md)의 `/deep-agent-chat`은 FastAPI의 `unified_chat_agent`에 고정된다. 그래프 탐색과 런타임별 기록은 `/langgraph-dev-chat`과 `/fastapi-chat`에서 제공한다.
 모바일은 채팅 헤더의 메뉴 열기를 사용하며 메뉴 링크 선택 후 Sidebar를 닫는다.
 
 ## OPENUI-CHAT-DS-001: 공통 채팅 디자인 시스템
@@ -428,13 +425,11 @@ Chat 그래프 선택기는 등록된 그래프의 역할과 입력 방식을 �
 
 ### CHAT-RUNTIME-002: 런타임 주입형 채팅
 
-`app/fastapi-chat`는 기존 `_pages/chat` 공개 진입점의 FastAPI 변형을 export한다. 별도 도메인 화면 복제 없이 `model/runtime.ts`의 고정 context로 provider의 SDK URL·history namespace·차트 Query endpoint·헤더를 함께 선택한다. 개발 채팅은 2982, FastAPI 채팅과 두 기술적 분석 전용 화면은 2981이며 자동 fallback하지 않는다. runtime별 proxy는 `_app/api`가 소유한다. 실행 취소·저장 상태 재조회는 `api`에, 화면 상태·Canvas 복원은 `model`에 둔다. 상세 계약은 [Host OpenUI](open-ui.md#chat-runtime-002-개발-및-fastapi-채팅-분리)를 따른다.
+`app/fastapi-chat`는 기존 `_pages/chat` 공개 진입점의 FastAPI 변형을 export한다. 별도 도메인 화면 복제 없이 `model/runtime.ts`의 고정 context로 provider의 SDK URL·history namespace·차트 Query endpoint·헤더를 함께 선택한다. 개발 채팅은 2982, FastAPI 채팅과 Deep Agent Chat은 2981이며 자동 fallback하지 않는다. runtime별 proxy는 `_app/api`가 소유한다. 실행 취소·저장 상태 재조회는 `api`에, 화면 상태·Canvas 복원은 `model`에 둔다. 상세 계약은 [Host OpenUI](open-ui.md#chat-runtime-002-개발-및-fastapi-채팅-분리)를 따른다.
 
-### SEC-MODELING-CHAT-001: 전용 채팅과 선택된 모델링 근거
+### SEC-MODELING-CHAT-001: 통합 채팅의 SEC 모델링
 
-AI Chat의 `SEC Modeling Chat`은 `/sec-modeling-chat`에서 공용 ChatProvider/ChatPage를 재사용한다. 별도 route 모듈이 `fastApiChatRuntime`과 `fixedGraphId="sec_modeling_agent"`를 전달하므로 선택기를 표시하지 않고2981 FastAPI의 graph discovery·실행·이력·도구 상태를 사용한다. graph 누락 시 기존 명시 오류·재조회 동작을 유지하며 개발 runtime이나 다른 graph로 대체하지 않는다. 모바일 메뉴 트리거도 전용 채팅 헤더를 사용한다.
-
-`/sec-chat`의 원문 Item 인용과 게시 모델링 근거는 분리한다. `sec.evidence.modeling`의 선택된 sources만 QName·값·원문 값·기간·단위·공시/근거 ID·근거 텍스트로 표시한다. `empty`·`unavailable`은 공시 부재와 구분하고 limitations를 함께 표시한다. 단위 JSON은 구조화된 읽기용 표기로 바꾸며 raw JSON·실행 HTML을 표시하지 않는다. 회귀 Story 정의는 추가하되 모델링 근거 표시의 브라우저·Storybook 실행은 사용자가 별도 수행하도록 지정한 범위다.
+Deep Agent Chat은 공용 ChatProvider와 ChatPage로 SEC 모델링 메시지와 도구 진행 상태를 표시한다. 공시 원문과 게시 모델링 근거의 도메인 계약은 [SEC 조사 설계](../../us-corporate-filings/intelligent-ui.md)를 따른다.
 
 ## OPENUI-FOLDERS-001: 컴포넌트별 관련 파일 배치
 

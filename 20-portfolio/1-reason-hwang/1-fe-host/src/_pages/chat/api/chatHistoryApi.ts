@@ -1,5 +1,6 @@
 import type { Client } from "@langchain/langgraph-sdk";
 
+import { unifiedChatGraphId, unifiedChatHistoryGraphIds } from "../model/chatGraphs";
 import { extractToolActivity } from "../model/toolActivity";
 import type { ChatMessage, ChatPresentation } from "../model/chatTypes";
 
@@ -17,26 +18,31 @@ export async function listChatHistory(
   signal?: AbortSignal,
   runtimeId?: string,
 ): Promise<ChatHistoryItem[]> {
-  const threads = await client.threads.search({
-    metadata: { source: "host-chat", graph_id: graphId, ...(runtimeId === "fastapi" ? { runtime: runtimeId } : {}) },
-    limit: 50,
-    sortBy: "updated_at",
-    sortOrder: "desc",
-    signal,
-  });
-  if (!Array.isArray(threads)) throw new Error("대화 기록 응답 형식이 올바르지 않습니다.");
-  return threads.flatMap((thread) => {
-    if (!isRecord(thread) || typeof thread.thread_id !== "string") return [];
-    const metadata = isRecord(thread.metadata) ? thread.metadata : {};
-    if (metadata.source !== "host-chat" || metadata.graph_id !== graphId || (runtimeId && metadata.runtime && metadata.runtime !== runtimeId)) return [];
-    return [{
-      threadId: thread.thread_id,
-      title: textValue(metadata.title).trim() || "제목 없는 대화",
-      graphId,
-      updatedAt: textValue(thread.updated_at) || textValue(thread.created_at),
-      status: textValue(thread.status) || "unknown",
-    }];
-  });
+  const historyGraphIds = graphId === unifiedChatGraphId ? unifiedChatHistoryGraphIds : [graphId];
+  const results = await Promise.all(historyGraphIds.map(async sourceGraphId => {
+    const threads = await client.threads.search({
+      metadata: { source: "host-chat", graph_id: sourceGraphId, ...(runtimeId === "fastapi" ? { runtime: runtimeId } : {}) },
+      limit: 50,
+      sortBy: "updated_at",
+      sortOrder: "desc",
+      signal,
+    });
+    if (!Array.isArray(threads)) throw new Error("대화 기록 응답 형식이 올바르지 않습니다.");
+    return threads.flatMap((thread) => {
+      if (!isRecord(thread) || typeof thread.thread_id !== "string") return [];
+      const metadata = isRecord(thread.metadata) ? thread.metadata : {};
+      if (metadata.source !== "host-chat" || metadata.graph_id !== sourceGraphId || (runtimeId && metadata.runtime && metadata.runtime !== runtimeId)) return [];
+      return [{
+        threadId: thread.thread_id,
+        title: textValue(metadata.title).trim() || "제목 없는 대화",
+        graphId,
+        updatedAt: textValue(thread.updated_at) || textValue(thread.created_at),
+        status: textValue(thread.status) || "unknown",
+      }];
+    });
+  }));
+  const unique = new Map(results.flat().map(item => [item.threadId, item]));
+  return [...unique.values()].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)).slice(0, 50);
 }
 
 export async function loadChatHistory(

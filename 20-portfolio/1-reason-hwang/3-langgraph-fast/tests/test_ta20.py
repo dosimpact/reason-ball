@@ -125,13 +125,12 @@ def test_signal_boundaries_positions_and_previous_channel_breakout():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('canvas',[False,True])
-async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
+async def test_unified_chat_calculates_all20_with_or_without_empty_canvas_context(canvas):
     from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
     from langchain_core.messages import AIMessage,HumanMessage
     from tests.fixtures.openui_composition_model import CompositionModel
     from tests.test_technical_analysis_agent import fixture_fetcher
-    from graph.primary_graphs.technical_analysis_agent.workflow import build_technical_analysis_agent
-    from graph.primary_graphs.technical_analysis_canvas_agent.workflow import build_technical_analysis_canvas_agent
+    from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent
 
     class ToolModel(FakeMessagesListChatModel):
         def bind_tools(self,*args,**kwargs):
@@ -140,7 +139,7 @@ async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
         def with_structured_output(self, schema):
             return CompositionModel().with_structured_output(schema)
 
-    responses=([AIMessage(content='ANALYSIS')] if canvas else [])+[
+    responses=[
         AIMessage(content='',tool_calls=[{'name':'get_price_ohlcv','args':{'ticker':'TEST','count':60},'id':'prices'}]),
         AIMessage(content='',tool_calls=[{'name':'analyze_ohlcv_with_talib','args':{'all_indicators':True},'id':'all20'}]),
         AIMessage(content='전체20개 계산 완료'),
@@ -148,7 +147,7 @@ async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
     async def validator(program):
         assert 'FinancialChartPlot(' in program
         assert 'CanvasItem(' not in program
-        assert ('canvasChart = QueryPanel(' in program) == canvas
+        assert 'canvasChart = QueryPanel(' in program
         assert 'IndicatorControls(' not in program
         assert 'Query("technical_analysis_catalog"' in program
         assert ',"instances":$chart0_instances}' in program
@@ -156,9 +155,8 @@ async def test_scripted_model_all20_tool_route_through_each_agent(canvas):
         assert 'schema_version' in program
         return []
     model=ToolModel(responses=responses)
-    builder=build_technical_analysis_canvas_agent if canvas else build_technical_analysis_agent
-    graph=builder(model=model,fetcher=fixture_fetcher,validator=validator)
-    result=await graph.ainvoke({'messages':[HumanMessage(content='TEST 전체 20개 지표로 분석해줘')]})
+    graph=build_unified_chat_agent(model=model,fetcher=fixture_fetcher,validator=validator)
+    result=await graph.ainvoke({'messages':[HumanMessage(content='TEST 전체 20개 지표로 분석해줘')], **({'canvas_context': {}} if canvas else {})})
     assert len(result['analysis_result']['indicators'])==20
     assert {i['name'] for i in result['analysis_result']['indicators']}==set(NAMES)
     if canvas:

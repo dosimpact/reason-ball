@@ -4,9 +4,8 @@ import { expect, test } from '@playwright/test';
 test('host content starts without a duplicate global header', async ({ page }) => {
   test.setTimeout(90_000);
   for (const [path, title] of [
-    ['/langgraph-dev-chat', 'Chat'],
-    ['/sec-chat', 'SEC Intelligent Research Chat'],
-    ['/sec-api-agent', 'SEC API Agent'],
+    ['/langgraph-dev-chat', 'LangGraph 개발 채팅'],
+    ['/deep-agent-chat', 'Deep Agent Chat'],
   ]) {
     await page.goto(path);
     const content = page.locator('[data-slot="sidebar-inset"]');
@@ -30,17 +29,17 @@ test('sidebar retains desktop controls and mobile menu and theme access', async 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('[data-slot="sidebar"][data-state]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Toggle Sidebar', exact: true }).click();
+  await page.getByRole('button', { name: '메뉴 열기', exact: true }).click();
   const menu = page.getByRole('dialog', { name: 'Sidebar', exact: true });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'SEC API Agent', exact: true })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Deep Agent Chat', exact: true })).toBeVisible();
   await menu.getByRole('button', { name: '다크 모드로 전환', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(menu.getByRole('button', { name: '라이트 모드로 전환', exact: true })).toBeVisible();
   await menu.getByRole('button', { name: 'Toggle Sidebar', exact: true }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Toggle Sidebar', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Chat', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '메뉴 열기', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'LangGraph 개발 채팅', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
 });
 

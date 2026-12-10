@@ -37,10 +37,9 @@ Host 입력/BusinessAction
 | 화면 | 업무와 사용자 action |
 | --- | --- |
 | `/open-ui/catalog` | 등록 컴포넌트·함수·action 검색, 예제 조작, OpenUI 코드 편집·적용·초기화, 테마·해시 탐색. 예제는 실제 업무를 실행하지 않음 |
-| `/sec-chat` | 기존 대화·기업 확인·최신 10-K 준비·근거/추천 질문 유지. answer → after_answer → present 순서로 최종 UI 생성 |
-| `/sec-api-agent` | 기존 AgentInterface와 SEC tools 유지. research → 공통 출력 서브그래프. `/research`의 원시 Markdown API는 유지 |
+| `/deep-agent-chat` | TA20·네이티브 TA-Lib·SEC 조사와 모델링 대화, 공통 출력 및 선택형 차트 Canvas |
 
-업무 action API는 최신 revision의 요청을 받는다. 일반 `ToAssistant`는 후속 질문을 보내고 OpenURL·클립보드 등 카탈로그 action은 공유 처리한다. SEC 조회·분석과 보고서 기능은 SEC API Agent 및 SEC Intelligent UI에서 제공한다. 경계는 [SEC 화면 범위](../us-corporate-filings/open-ui-system.md)를 따른다.
+업무 action API는 최신 revision의 요청을 받는다. 일반 `ToAssistant`는 후속 질문을 보내고 OpenURL·클립보드 등 카탈로그 action은 공유 처리한다. SEC 조회·분석과 보고서 기능은 Deep Agent Chat에서 제공한다. 경계는 [SEC 화면 범위](../us-corporate-filings/open-ui-system.md)를 따른다.
 
 ## 패키지 소유권
 
