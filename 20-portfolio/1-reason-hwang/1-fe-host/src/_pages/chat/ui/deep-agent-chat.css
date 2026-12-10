@@ -1,0 +1,249 @@
+.deep-agent-chat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.deep-agent-chat__main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  container: deep-agent-main / inline-size;
+}
+
+.deep-agent-chat__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.deep-agent-chat__header h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deep-agent-chat__mobile-history {
+  display: none;
+}
+
+.deep-agent-chat .ta-canvas-workspace,
+.deep-agent-chat .agent-conversation {
+  height: 100%;
+}
+
+@container deep-agent-main (width < 900px) {
+  .ta-canvas-workspace.ta-canvas-open {
+    --ta-canvas-split-direction: row;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--ta-chat-height, 42dvh) 8px minmax(0, 1fr);
+  }
+
+  .ta-canvas-workspace .ta-canvas-panel {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .ta-canvas-workspace .ta-canvas-splitter {
+    cursor: row-resize;
+  }
+
+  .ta-canvas-workspace .ta-canvas-splitter span {
+    top: 2px;
+    left: calc(50% - 21px);
+    width: 42px;
+    height: 3px;
+  }
+}
+
+.deep-agent-chat__sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 40%, var(--background));
+}
+
+.deep-agent-chat__sidebar[data-expanded="false"] {
+  width: 56px;
+  padding-inline: 8px;
+}
+
+.deep-agent-chat__sidebar-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.deep-agent-chat__sidebar[data-expanded="false"] .deep-agent-chat__sidebar-actions {
+  flex-direction: column;
+}
+
+.deep-agent-chat__sidebar[data-expanded="true"] .deep-agent-chat__new-chat,
+.deep-agent-chat__history-sheet .deep-agent-chat__new-chat {
+  flex: 1;
+  justify-content: flex-start;
+  padding-inline: 12px;
+  font-weight: 600;
+}
+
+.deep-agent-chat__history-panel {
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.deep-agent-chat__history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.deep-agent-chat__history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-left: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.deep-agent-chat__history > p {
+  margin: 6px 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.deep-agent-chat__history > p[role="alert"] {
+  color: var(--destructive);
+}
+
+.deep-agent-chat__history-list {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 3px 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.deep-agent-chat__history-list li {
+  min-width: 0;
+}
+
+.deep-agent-chat__history-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+.deep-agent-chat__history-item:not(:disabled):hover,
+.deep-agent-chat__history-item[aria-current="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.deep-agent-chat__history-item[aria-current="true"] {
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+.deep-agent-chat__history-item:disabled {
+  opacity: .65;
+  cursor: default;
+}
+
+.deep-agent-chat__history-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.deep-agent-chat__history-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deep-agent-chat__history-meta {
+  display: flex;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.deep-agent-chat__history-sheet {
+  gap: 14px;
+  width: min(320px, 86vw);
+  max-width: 100%;
+  padding: 12px;
+  background: var(--background);
+}
+
+@media (max-width: 1023px) {
+  .deep-agent-chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deep-agent-chat__header {
+    gap: 3px;
+    padding: 3px 8px;
+  }
+
+  .deep-agent-chat__sidebar {
+    display: none;
+  }
+
+  .deep-agent-chat__mobile-history {
+    display: inline-flex;
+  }
+
+  .deep-agent-chat__header :is(.deep-agent-chat__host-menu, .deep-agent-chat__mobile-history) {
+    inline-size: 40px;
+    block-size: 40px;
+    flex-shrink: 0;
+  }
+}
+
+@media print {
+  .deep-agent-chat:has(.ta-canvas-panel),
+  .deep-agent-chat__main:has(.ta-canvas-panel) {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .deep-agent-chat:has(.ta-canvas-panel) .deep-agent-chat__sidebar,
+  .deep-agent-chat:has(.ta-canvas-panel) .deep-agent-chat__header {
+    display: none;
+  }
+}

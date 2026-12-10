@@ -10,6 +10,8 @@ Host의 `/deep-agent-chat`은 FastAPI 런타임의 `unified_chat_agent`에 고�
 
 이전 SEC Intelligent Research Chat의 브라우저 localStorage 기록과 SEC API Agent의 페이지 메모리 기록은 FastAPI 통합 기록으로 이관하지 않는다.
 
+Deep Agent Chat은 화면 왼쪽에서 새 대화를 시작하고 저장된 대화를 연다. 데스크톱의 대화 사이드바는 접어서 본문 공간을 넓힐 수 있고, 모바일에서는 왼쪽 패널로 연다. 대화 헤더는 제목과 필요한 탐색 버튼만 표시하며 본문 위의 별도 행을 차지한다. 빈 대화는 OpenUI의 기본 시작 질문 카드로 시장 분석과 SEC 업무 예시를 제공한다.
+
 ## UNIFIED-CHAT-002 업무 도구와 화면 출력
 
 하나의 Deep Agent 모델이 질문을 보고 업무 도구를 선택한다. 같은 턴에서 여러 도메인의 도구를 쓸 수 있다. TA20은 `get_price_ohlcv`와 `analyze_ohlcv_with_talib`를, 네이티브 TA-Lib는 카탈로그 도구와 `get_talib_price_ohlcv`, `run_talib_functions`를 사용한다. 차트 조건 변경과 선택 요소 후속 질문에는 구조화된 `analysis_request` 또는 `canvas_context`를 사용한다.
@@ -29,6 +31,8 @@ FastAPI는 기존 `/api/sec-chat/*`의 기업 조회, 저장 공시 준비, 수�
 ## 검증
 
 Studio에서는 `pnpm -C 3-langgraph-fast dev:langgraph`로 개발 서버를 열고 `unified_chat_agent`를 선택한다. CLI는 그래프를 Python 패키지 경로로 불러온다. 터널을 통한 그래프 조회에서 노드 8개와 간선 9개를 확인했다.
+
+대화 사이드바, 48px 헤더와 OpenUI 시작 화면은 Storybook과 Chromium에서 검증한다. 실제 Host의 Playwright MCP에서 데스크톱 접기·펼치기, 저장 대화 복원, 새 대화로 전환, 390px 화면의 패널 열기 및 Escape로 닫은 뒤 초점 복귀를 확인했다. Chromium 회귀의 모델 응답은 고정된 테스트 데이터를 사용한다. 재현 명령은 Host에서 `pnpm test:e2e --project=chromium deep-agent-chat.spec.ts shared-chat-design.spec.ts canvas-wrapper.spec.ts chat-history.spec.ts`이다.
 
 격리한 FastAPI와 실제 모델을 연결한 Bruno [23-unified-chat](../../../3-langgraph-fast/bruno-api-tests/23-unified-chat/) 9개 요청을 통과했다. 통합 그래프 탐색, AAPL 인라인 분석과 MSFT Canvas 분석, 별도 스레드의 결과 격리와 정리를 확인했다. Host는 Storybook 5건과 타입 검사·린트를 통과했다. 리서치 캔버스·기술 분석 Python 회귀 404건과 격리 시세 fixture의 차트 HTTP 4건을 통과했다. 차트 검증은 v1 지표, v2 가격 전용, 잘못된 봉 수, 리서치 캔버스 120일봉 조회를 포함한다.
 

@@ -17,14 +17,16 @@ for (const path of ['/langgraph-dev-chat', '/deep-agent-chat']) {
     const frame = page.locator('[data-slot="agent-chat-frame"]');
     await expect(frame).toHaveCount(1);
     const input = frame.locator('textarea:visible').first();
+    const actions = path === '/deep-agent-chat' ? page.getByRole('navigation', { name: '대화 탐색' }) : frame;
+    const newChat = actions.getByRole('button', { name: '새 대화', exact: true }).first();
     await expect(input).toBeVisible();
-    await expect(frame.getByRole('button', { name: '새 대화', exact: true }).first()).toBeVisible();
+    await expect(newChat).toBeVisible();
     await input.fill('공통 UI 확인');
     await input.press('Enter');
     await expect(frame.getByRole('heading', { name: answer, exact: true })).toBeVisible();
     await expect(frame.locator('strong').filter({ hasText: '업무 결과' })).toBeVisible();
     await frame.locator('textarea:visible').first().fill('작성 중 초안');
-    await frame.getByRole('button', { name: '새 대화', exact: true }).first().click();
+    await newChat.click();
     await expect(frame.getByRole('heading', { name: answer, exact: true })).toHaveCount(0);
     await expect(frame.locator('textarea:visible').first()).toHaveValue('');
     await page.setViewportSize({ width: 390, height: 844 });

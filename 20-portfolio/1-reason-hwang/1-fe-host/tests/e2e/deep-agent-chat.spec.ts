@@ -10,7 +10,9 @@ test("one sidebar entry serves market and SEC questions in the same thread", asy
   await expect(aiChat.getByRole("link")).toHaveCount(1);
   await aiChat.getByRole("link", { name: "Deep Agent Chat", exact: true }).click();
   await expect(page).toHaveURL("/deep-agent-chat");
-  await expect(page.getByRole("heading", { name: "Deep Agent Chat", exact: true })).toBeVisible();
+  const title = page.getByRole("heading", { level: 1, name: "Deep Agent Chat", exact: true });
+  await expect(title).toBeVisible();
+  expect(await title.evaluate(node => node.closest("header")?.getBoundingClientRect().height)).toBeLessThan(60);
   await expect(page.getByRole("combobox", { name: "LangGraph 에이전트" })).toHaveCount(0);
   const composer = page.getByRole("textbox", { name: "메시지를 입력하세요", exact: true });
   try {
@@ -68,5 +70,14 @@ test("legacy bookmarks redirect and the unified entry is usable on mobile", asyn
   await expect(sidebar.getByRole("link", { name: "리서치 캔버스", exact: true })).toHaveAttribute("href", "/research-canvas");
   await sidebar.getByRole("link", { name: "Deep Agent Chat", exact: true }).click();
   await expect(sidebar).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "메시지를 입력하세요", exact: true })).toBeVisible();
+  const composer = page.getByRole("textbox", { name: "메시지를 입력하세요", exact: true });
+  await expect(composer).toBeVisible();
+  await composer.fill("모바일에서 작성한 초안");
+  await page.getByRole("button", { name: "대화 기록 열기", exact: true }).click();
+  const history = page.getByRole("dialog", { name: "대화 기록", exact: true });
+  await expect(history).toBeVisible();
+  await history.getByRole("button", { name: "새 대화", exact: true }).click();
+  await expect(history).toBeHidden();
+  await expect(composer).toHaveValue("");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
 });

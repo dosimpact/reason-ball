@@ -55,8 +55,15 @@ test('TA-CANVAS-004: repeated panels, grid restore, source quote and removal', a
   expect(saved.version).toBe(2);
   expect(saved.items.find((item: {sourceElementId:string})=>item.sourceElementId==='rsi').layout.w).toBe(13);
   await page.reload();
-  await page.getByText('대화 기록', {exact:true}).last().click();
-  await page.getByRole('button', {name:/Canvas 검증 대화/}).click();
+  const navigation = page.getByRole('navigation', {name:'대화 탐색'});
+  const savedThread = navigation.getByRole('button', {name:/Canvas 검증 대화/});
+  await expect(savedThread).toBeVisible();
+  await navigation.getByRole('button', {name:'대화 기록 접기', exact:true}).click();
+  await expect(savedThread).toBeHidden();
+  await expect(navigation.getByRole('button', {name:'새 대화', exact:true})).toBeVisible();
+  await navigation.getByRole('button', {name:'대화 기록 펼치기', exact:true}).click();
+  await savedThread.click();
+  await expect(savedThread).toHaveAttribute('aria-current', 'true');
   await expect(panel.locator('article')).toHaveCount(4);
   await expect(add).toHaveCount(2);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('ta-canvas-items-v1:fastapi:canvas-fixture')!))).toEqual(saved);
@@ -78,4 +85,9 @@ test('TA-CANVAS-004: repeated panels, grid restore, source quote and removal', a
   await panel.getByRole('button', {name:'가격 차트 제거', exact:true}).first().click();
   await expect(panel.locator('article')).toHaveCount(3);
   await expect(page.getByRole('button', {name:'Canvas에 추가',exact:true})).toHaveCount(2);
+  const splitter = page.getByRole('separator', {name:'채팅과 Canvas 크기 조절'});
+  await expect(splitter).toHaveAttribute('aria-orientation', 'vertical');
+  await page.setViewportSize({width:1100,height:900});
+  await expect(splitter).toHaveAttribute('aria-orientation', 'horizontal');
+  await expect(panel.locator('article')).toHaveCount(3);
 });

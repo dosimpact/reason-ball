@@ -114,6 +114,11 @@
 .agent-conversation--compact .openui-agent-thread-chat-panel,
 .agent-conversation--compact .openui-agent-thread-scroll-container { min-height: 0; }
 
+/* OpenUI supplies built-in headers when the consumer does not provide slots. */
+.agent-conversation--external-header .openui-agent-container .openui-agent-thread-header,
+.agent-conversation--external-header .openui-agent-container .openui-agent-mobile-header { display: none; }
+.agent-conversation--external-header .openui-agent-container .openui-agent-thread-chat-panel { --openui-agent-floating-top: 0px; }
+
 .agent-conversation__grouped-heading { width: 100%; max-width: 760px; }
 .agent-conversation__grouped-heading h2 { margin: 0; font-size: 24px; font-weight: 600; }
 .agent-conversation__grouped-heading p { color: var(--muted-foreground); margin-top: 8px; }

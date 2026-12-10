@@ -42,6 +42,7 @@ type ConversationPresentation = {
   toolbar?: ReactNode;
   headerControls?: ReactNode;
   headerLeading?: ReactNode;
+  externalHeader?: boolean;
   composer?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
@@ -141,30 +142,32 @@ function GroupedStarters({ groups, busy }: { groups: ConversationStarterGroup[];
 
 /** One shell for native AG-UI transports and domain-controlled conversations. */
 export function AgentChatFrame({ title, description, welcomeTitle, starters, starterGroups, toolbar, status, footer,
-  children, busy = false, onCancel, onReset, placeholder, history = false, headerControls, headerLeading, composer, resetLabel, ...agentProps }: AgentChatFrameProps) {
+  children, busy = false, onCancel, onReset, placeholder, history = false, headerControls, headerLeading, externalHeader = false, composer, resetLabel, ...agentProps }: AgentChatFrameProps) {
   const [mounted, setMounted] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const { mode } = useHostTheme();
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
 
-  return <section className={`agent-conversation${headerControls ? " agent-conversation--compact" : ""}`} data-slot="agent-chat-frame" aria-label={title}>
+  const compact = externalHeader || Boolean(headerControls);
+  const className = `agent-conversation${compact ? " agent-conversation--compact" : ""}${externalHeader ? " agent-conversation--external-header" : ""}`;
+  return <section className={className} data-slot="agent-chat-frame" aria-label={title}>
     {toolbar && <div className="agent-conversation__toolbar">{toolbar}</div>}
     {status && <div className="agent-conversation__status">{status}</div>}
     <div className="agent-conversation__interface">
       <AgentInterface {...agentProps} theme={{ mode }} agentName={title} starters={starterGroups?.length ? [] : starters} starterVariant="card" scrollVariant="always">
         <AgentInterface.Sidebar>{null}</AgentInterface.Sidebar>
-        <AgentInterface.ThreadHeader
+        {!externalHeader && <AgentInterface.ThreadHeader
           start={<div className="agent-conversation__header-start">{headerLeading}<div className="agent-conversation__heading"><h1 className="agent-conversation__title">{title}</h1>{!headerControls && description && <span className="agent-conversation__description">{description}</span>}</div></div>}
           center={headerControls}
           showChatTitle={false} showChatActions={false}
           end={<ConversationActions busy={busy} history={history} onReset={onReset} resetLabel={resetLabel} onDidReset={() => setEpoch(value => value + 1)} />}
-        />
-        <AgentInterface.MobileHeader>
+        />}
+        {!externalHeader && <AgentInterface.MobileHeader>
           <div className="agent-conversation__header-start">{headerLeading}<div className="agent-conversation__heading"><h1 className="agent-conversation__title">{title}</h1>{!headerControls && description && <span className="agent-conversation__description">{description}</span>}</div></div>
           <ConversationActions busy={busy} history={history} onReset={onReset} resetLabel={resetLabel} onDidReset={() => setEpoch(value => value + 1)} />
           {headerControls && <div className="agent-conversation__mobile-controls">{headerControls}</div>}
-        </AgentInterface.MobileHeader>
+        </AgentInterface.MobileHeader>}
         {!busy && (starterGroups?.length ? <AgentInterface.Welcome key={epoch} className="agent-conversation__grouped-welcome">
           <div className="agent-conversation__grouped-heading">
             <h2>{welcomeTitle ?? "무엇을 도와드릴까요?"}</h2>
@@ -172,7 +175,7 @@ export function AgentChatFrame({ title, description, welcomeTitle, starters, sta
           </div>
           <GroupedStarters groups={starterGroups} busy={busy} />
         </AgentInterface.Welcome> : <AgentInterface.Welcome key={epoch} title={welcomeTitle ?? "무엇을 도와드릴까요?"} description={description} starterVariant="card" />)}
-        <AgentInterface.Composer>{composer ?? <DomainComposer busy={busy} onCancel={onCancel} placeholder={placeholder ?? "메시지를 입력하세요"} hideStarters={!!headerControls} epoch={epoch} />}</AgentInterface.Composer>
+        <AgentInterface.Composer>{composer ?? <DomainComposer busy={busy} onCancel={onCancel} placeholder={placeholder ?? "메시지를 입력하세요"} hideStarters={compact} epoch={epoch} />}</AgentInterface.Composer>
         {children}
       </AgentInterface>
     </div>

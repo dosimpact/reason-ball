@@ -11,7 +11,8 @@ export function CanvasSplitter() {
   const [range, setRange] = useState({ vertical: true, value: 420, min: 280, max: 1000 });
   const measure = useCallback((value?: number) => {
     const root = ref.current?.parentElement; if (!root) return;
-    const vertical = window.matchMedia("(min-width: 900px)").matches;
+    const stacked = getComputedStyle(root).getPropertyValue("--ta-canvas-split-direction").trim() === "row";
+    const vertical = !stacked && window.matchMedia("(min-width: 900px)").matches;
     const total = vertical ? root.clientWidth : root.clientHeight;
     const min = vertical ? Math.min(280, total / 3) : Math.min(160, total / 3);
     const max = Math.max(min, total - 8 - (vertical ? 360 : 240));
