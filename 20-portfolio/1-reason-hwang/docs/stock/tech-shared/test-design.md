@@ -31,6 +31,8 @@ PostgreSQL·Neo4j 통합 테스트는 문서화된 opt-in과 격리 데이터베
 
 구버전 문서의 Host `test:chat`, `test:generative-ui`, `test:sec-modeling:views` 같은 별칭을 script 존재 확인 없이 실행하지 않는다. 현재 Host는 Vitest project와 Playwright runner로 필요한 파일을 선택한다. Bruno environment의 과거 포트를 그대로 사용하지 말고 소유한 서버 주소를 명시적으로 전달한다.
 
+기본 Host Playwright는 전용 포트 `127.0.0.1:32983`에서 개발 서버를 시작하고 `.next-e2e`에 출력한다. 이 포트에 이미 서버가 있으면 실행을 중단한다. 명시적인 `SEC_LIVE_BASE_URL` 또는 `LLM_E2E_BASE_URL`은 지정한 검증 서버에 연결한다. 기본 명령으로 모바일 채팅 회귀를 실행해 별도 서버 기동과 테스트 종료 후 포트 해제를 확인했다.
+
 ## 서버·저장소 검증 범위
 
 FastAPI는 [runtime 계약](3-langgraph-fast/fastapi-runtime.md)과 [multiworker 검증](3-langgraph-fast/multiworker-validation.md)을 따른다. 실제 그래프/checkpointer와 SDK 메시지·상태 복원을 검증해야 영속성 검증으로 인정한다. DB multiworker는 실제 PostgreSQL 및 독립 OS 프로세스2개를 사용하고 lease·fencing·전역 순서·취소·장애·복구를 확인한다. 메모리 saver·동일 프로세스 task만으로 대신하지 않는다.

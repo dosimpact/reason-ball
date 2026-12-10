@@ -6,6 +6,8 @@ const secSpec = /sec-intelligent-ui\.spec\.ts$/;
 const secLiveUrl = process.env.SEC_LIVE_BASE_URL;
 const llmLiveUrl = process.env.LLM_E2E_BASE_URL;
 const llmRunId = process.env.LLM_E2E_RUN_ID;
+const testServerPort = 32983;
+const testServerUrl = `http://127.0.0.1:${testServerPort}`;
 
 if (llmLiveUrl && (!llmRunId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(llmRunId))) {
   throw new Error('Set LLM_E2E_RUN_ID to a unique run identifier using letters, digits, hyphens or underscores.');
@@ -30,14 +32,15 @@ export default defineConfig({
     ['json', { outputFile: 'test-results/sec-chat-report.json' }],
   ],
   use: {
-    baseURL: secLiveUrl || 'http://127.0.0.1:2800',
+    baseURL: secLiveUrl || testServerUrl,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
   webServer: llmLiveUrl || secLiveUrl ? undefined : {
-    command: 'pnpm dev',
-    url: 'http://127.0.0.1:2800',
-    reuseExistingServer: !process.env.CI,
+    command: `pnpm dev --port ${testServerPort}`,
+    url: testServerUrl,
+    env: { NEXT_DIST_DIR: '.next-e2e' },
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: llmLiveUrl ? [{
