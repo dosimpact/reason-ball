@@ -77,7 +77,7 @@ SEC의 `quarterlySegments`는 사업부 축의 단독 분기 관측을 발행 �
 
 `researchCanvasBlockComponents`로 인식한 선언이 선택·드래그·핀의 단위다. 모든 형제 그룹은 한 행에 하나씩 전체 폭으로 배치한다. 열 선택 컨트롤은 제공하지 않는다. 이전 작업본의 `state.$researchCanvasColumns` 값이 2여도 1열로 표시하며 새 편집은 이 설정을 저장하지 않는다. 같은 자식 슬롯의 연속된 경계 그룹과 중첩 그룹에 같은 배치 규칙을 적용한다. 경계 안의 표·차트·입력 자체 형식은 유지한다.
 
-공개 카탈로그의 편집 경계는 다음 23종이다. [공용 편집 경계 정의](../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 캔버스와 Library Explorer의 **독립 드래그** 배지가 함께 사용한다. 이전 프로그램용 컴포넌트도 읽을 때 편집 경계로 해석한다.
+공개 카탈로그의 편집 경계는 다음 23종이다. [공용 편집 경계 정의](../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 캔버스와 Library Explorer의 **독립 드래그** 표시가 함께 사용한다. 이전 프로그램용 컴포넌트도 읽을 때 편집 경계로 해석한다.
 
 | 분류 | 컴포넌트 |
 | --- | --- |

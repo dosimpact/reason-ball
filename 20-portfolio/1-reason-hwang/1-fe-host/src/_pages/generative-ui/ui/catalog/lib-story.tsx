@@ -7,6 +7,7 @@ import { Alert } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { runLibraryAction, webUrl, Col, legacyFinancialLibrary, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
 import { canvasBlockExamples } from "../canvas-block-examples";
 import { Label } from "@/shared/ui/label";
@@ -56,13 +57,22 @@ const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   ],
 };
 
-function CanvasCapabilityBadges({ name }: { name: string }) {
+function CanvasCapabilityBadges({ name, iconOnly = false }: { name: string; iconOnly?: boolean }) {
   if (!researchCanvasBlockComponents.has(name)) return null;
+  const isDropContainer = Object.hasOwn(researchCanvasChildSlots, name);
+  if (iconOnly) return <>
+    <GripVertical className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="독립 드래그">
+      <title>독립 드래그</title>
+    </GripVertical>
+    {isDropContainer && <PackageOpen className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="드롭 컨테이너">
+      <title>드롭 컨테이너</title>
+    </PackageOpen>}
+  </>;
   return <>
     <Badge variant="outline" className="story-drag-badge" title="캔버스에서 독립 블록으로 이동할 수 있습니다.">
       <GripVertical data-icon="inline-start" aria-hidden="true" />독립 드래그
     </Badge>
-    {Object.hasOwn(researchCanvasChildSlots, name) && <Badge variant="outline" className="story-container-badge"
+    {isDropContainer && <Badge variant="outline" className="story-container-badge"
       title="다른 블록을 내부에 놓을 수 있습니다.">
       <PackageOpen data-icon="inline-start" aria-hidden="true" />드롭 컨테이너
     </Badge>}
@@ -130,6 +140,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState("components");
+  const [componentGroup, setComponentGroup] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const sync = () => {
@@ -141,8 +152,11 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   }, []);
   const selected = stories.find(story => story.id === selectedId) ?? stories[0];
   const searchTerm = query.trim().toLowerCase();
-  const filtered = stories.filter(story => story.category === category && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm));
   const configuredGroups = navigationGroups[category] ?? [];
+  const activeGroup = category === "components" ? configuredGroups.find(group => group.label === componentGroup) : undefined;
+  const filtered = stories.filter(story => story.category === category
+    && (!activeGroup || activeGroup.names.includes(story.name))
+    && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm));
   const groupedNames = new Set(configuredGroups.flatMap(group => group.names));
   const groups = [...configuredGroups, { label: "기타", names: filtered.filter(story => !groupedNames.has(story.name)).map(story => story.name) }]
     .map(group => ({ ...group, items: filtered.filter(story => group.names.includes(story.name)) }))
@@ -182,15 +196,22 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
         onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-disclosure"; }}>
         {id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{stories.filter(story => story.category === id).length}</small>
       </Button>)}</div>
+      {category === "components" && <div className="mb-4 grid gap-2">
+        <Label htmlFor="catalog-component-group">컴포넌트 그룹</Label>
+        <NativeSelect id="catalog-component-group" value={componentGroup} onChange={event => setComponentGroup(event.target.value)}>
+          <NativeSelectOption value="">전체</NativeSelectOption>
+          {configuredGroups.map(group => <NativeSelectOption key={group.label} value={group.label}>{group.label}</NativeSelectOption>)}
+        </NativeSelect>
+      </div>}
       <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label}</h2>
         <ul className="story-nav-items">{group.items.map(story => <li key={story.id}><a href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>
-          <span className="story-nav-label"><span>{story.name}</span><CanvasCapabilityBadges name={story.name} /></span><small>{story.examples.length}</small>
+          <span className="story-nav-label"><span>{story.name}</span><CanvasCapabilityBadges name={story.name} iconOnly /></span><small>{story.examples.length}</small>
         </a></li>)}</ul>
       </section>)}</nav>
       {filtered.length === 0 && <div className="story-empty">
         <p role="status">선택한 종류에 일치하는 항목이 없습니다.</p>
-        <Button type="button" variant="outline" size="lg" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>검색어 지우기</Button>
+        {query && <Button type="button" variant="outline" size="lg" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>검색어 지우기</Button>}
       </div>}
     </aside><main className="story-main" id={selected.id}>
       <div className="story-heading">

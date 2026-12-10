@@ -102,15 +102,16 @@ export const DropContainers: Story = {
     const nav = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
     const badge = "드롭 컨테이너";
     for (const name of ["Box", "Card", "Col", "Form", "Grid", "Row"]) {
-      await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByText(badge)).toBeVisible();
+      await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByRole("img", { name: badge })).toBeVisible();
     }
-    await expect(nav.getAllByText(badge)).toHaveLength(6);
+    await expect(nav.getAllByRole("img", { name: badge })).toHaveLength(6);
+    await expect(nav.queryByText(badge, { ignore: "title" })).not.toBeInTheDocument();
 
     await userEvent.click(canvas.getByRole("button", { name: /^Canvas \d+$/ }));
     for (const name of ["Disclosure", "QueryPanel"]) {
-      await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByText(badge)).toBeVisible();
+      await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByRole("img", { name: badge })).toBeVisible();
     }
-    await expect(nav.getAllByText(badge)).toHaveLength(2);
+    await expect(nav.getAllByRole("img", { name: badge })).toHaveLength(2);
 
     await userEvent.type(canvas.getByRole("searchbox", { name: "항목 검색" }), "Disclosure");
     await userEvent.click(nav.getByRole("link", { name: /^Disclosure / }));
@@ -142,11 +143,12 @@ export const DraggableBlocks: Story = {
     await expect(main.queryByText("드롭 컨테이너", { exact: true })).not.toBeInTheDocument();
 
     async function checkDraggableLinks(names: string[]) {
-      const links = nav.getAllByRole("link").filter(link => within(link).queryByText(independent, { exact: true }));
+      const links = nav.getAllByRole("link").filter(link => within(link).queryByRole("img", { name: independent }));
       await expect(links.map(link => link.getAttribute("href")).sort()).toEqual(names.map(name => `#components-${name.toLowerCase()}`).sort());
     }
 
     await checkDraggableLinks(["Box", "Card", "Carousel", "Chart", "Col", "Form", "Grid", "HtmlView", "Map", "RichTextEditor", "Row", "Table"]);
+    await expect(nav.queryByText(independent, { ignore: "title" })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: /^Canvas \d+$/ }));
     await checkDraggableLinks([
       "DeskData", "Disclosure", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialSeriesChart",
@@ -174,6 +176,17 @@ export const EmptySearchRecovery: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("searchbox", { name: "항목 검색" });
+    const group = canvas.getByRole("combobox", { name: "컴포넌트 그룹" });
+    const nav = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
+    await expect(canvas.getByRole("option", { name: "전체", selected: true })).toBeInTheDocument();
+    await userEvent.selectOptions(group, "레이아웃");
+    await expect(nav.getByRole("region", { name: "레이아웃" })).toBeVisible();
+    await expect(nav.queryByRole("region", { name: "입력·폼" })).not.toBeInTheDocument();
+    await userEvent.type(input, "RichTextEditor");
+    await expect(canvas.getByRole("status")).toHaveTextContent("일치하는 항목이 없습니다");
+    await userEvent.selectOptions(group, "");
+    await expect(nav.getByRole("link", { name: /^RichTextEditor / })).toBeVisible();
+    await userEvent.clear(input);
     await userEvent.type(input, "no-such-example");
     await expect(canvas.getByRole("status")).toHaveTextContent("일치하는 항목이 없습니다");
     await userEvent.click(canvas.getByRole("button", { name: "검색어 지우기" }));

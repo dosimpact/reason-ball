@@ -210,9 +210,11 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 Library Explorer는 Host 테마를 상속한다. 예제 링크의 `?theme=light`와 `?theme=dark`는 해당 페이지의 테마를 지정한다. 탐색·검색·컨트롤·코드 편집기와 렌더링 영역은 공용 프리미티브와 테마 변수를 사용한다. 차트와 금융 데이터 예제는 그림과 축을 읽을 수 있도록 미리보기 너비를 우선 확보한다.
 
-Library Explorer는 독립 이동을 지원하는 26종에 **독립 드래그** 배지를 표시한다. 자식 블록을 받는 8종에는 **드롭 컨테이너** 배지도 함께 표시한다. 카탈로그 배지와 실제 캔버스는 [편집 경계와 자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
+Library Explorer의 왼쪽 목록은 독립 이동을 지원하는 26종에 **독립 드래그** 아이콘을 표시하고, 자식 블록을 받는 8종에 **드롭 컨테이너** 아이콘을 추가한다. 상세 제목에는 아이콘과 텍스트가 있는 배지를 표시한다. components 탭의 **컴포넌트 그룹**은 기본값인 **전체**에서 모든 그룹을 표시하며, 특정 그룹을 선택하면 검색 범위도 해당 그룹으로 좁아진다. 카탈로그의 기능 표시와 실제 캔버스는 [편집 경계와 자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
 
 Canvas 탭의 컴포넌트 예제는 기존 리서치 캔버스 데모를 재사용한다. 이전 저장본을 위한 `DeskData`, `FinancialChart`, `FinancialChartSummary` 예제는 Canvas 탭의 **기존 저장본 호환**에서 확인한다. 두 레거시 차트 미리보기는 전용 확장 라이브러리로 렌더링한다.
+
+`pnpm -C 1-fe-host storybook`의 Catalog 스토리 `DropContainers`, `DraggableBlocks`, `EmptySearchRecovery`를 격리 Chromium에서 열어 목록 아이콘, 상세 배지, 그룹 선택 후 **전체**로 복귀, 검색 결과 복구를 확인했다. 검증용 브라우저와 Storybook을 종료하고 포트 해제를 확인했다. Vitest의 그룹 필터 스토리는 통과했으며 카탈로그 전체 실행은 항목 이동 중 브라우저 연결이 끊겨 별도 Storybook 브라우저 확인으로 보완했다.
 
 Host의 `globals.css`가 라이트·다크의 계열 토큰 `--chart-1`부터 `--chart-8`과 방향 토큰 `--chart-up`, `--chart-down`, `--chart-neutral`을 정의한다. SVG 렌더러와 특수 차트는 CSS 토큰을 참조한다. TradingView Lightweight Charts는 현재 테마의 토큰을 브라우저가 해석한 RGB로 적용하고 테마가 바뀌면 다시 그린다. 이전에 저장한 사용자 지정 색상은 가장 가까운 팔레트 색으로 연결하고, 캔들의 상승·하락은 방향 토큰으로 표시한다.
 
