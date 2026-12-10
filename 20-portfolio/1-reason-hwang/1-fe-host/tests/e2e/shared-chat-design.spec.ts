@@ -20,15 +20,10 @@ async function mockChat(page: Page, path: string) {
       { type: 'TEXT_MESSAGE_CONTENT', messageId: 'shared-design-answer', delta: program },
       { type: 'RUN_FINISHED', threadId: 'shared-design-thread', runId: 'shared-design-run' },
     ]) }));
-  } else {
-    await page.route('**/api/generative-ui/dynamic', route => route.fulfill({ contentType: 'text/event-stream', body: sse([
-      { type: 'CUSTOM', name: 'ui.output', value: { program, controls: '', revision: 1 } },
-      { type: 'RUN_FINISHED' },
-    ]) }));
   }
 }
 
-for (const path of ['/langgraph-dev-chat', '/sec-chat', '/sec-api-agent', '/open-ui/dynamic']) {
+for (const path of ['/langgraph-dev-chat', '/sec-chat', '/sec-api-agent']) {
   test(`shared chat frame: ${path} preserves its response and reset`, async ({ page }) => {
     await mockChat(page, path);
     await page.goto(path);

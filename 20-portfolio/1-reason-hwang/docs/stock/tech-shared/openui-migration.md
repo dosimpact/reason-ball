@@ -36,13 +36,11 @@ Host 입력/BusinessAction
 
 | 화면 | 업무와 사용자 action |
 | --- | --- |
-| `/open-ui/dynamic` | 서버 가상 매출 데이터 집계, 모델의 표·차트·설명 구성, 지역 선택 후 재조회. 전체 USD 680,000/6개, 서울 USD 360,000/3개 |
-| `/open-ui/fixed` | 가상 항공편 검색·선택, 기내식만/좌석만/둘 모두 선택, 한 번 확정. 실제 예약을 수행하지 않음 |
 | `/open-ui/catalog` | 등록 컴포넌트·함수·action 검색, 예제 조작, OpenUI 코드 편집·적용·초기화, 테마·해시 탐색. 예제는 실제 업무를 실행하지 않음 |
 | `/sec-chat` | 기존 대화·기업 확인·최신 10-K 준비·근거/추천 질문 유지. answer → after_answer → present 순서로 최종 UI 생성 |
 | `/sec-api-agent` | 기존 AgentInterface와 SEC tools 유지. research → 공통 출력 서브그래프. `/research`의 원시 Markdown API는 유지 |
 
-이전 결과의 선택 영역은 비활성화하고 최신 revision에서만 업무 action을 받는다. 일반 `ToAssistant`는 후속 질문을 보내고 OpenURL·클립보드 등 카탈로그 action은 공유 처리한다. SEC 조회·분석과 보고서 기능은 SEC API Agent 및 SEC Intelligent UI에서 제공한다. 경계는 [SEC 화면 범위](../us-corporate-filings/open-ui-system.md)를 따른다.
+업무 action API는 최신 revision의 요청을 받는다. 일반 `ToAssistant`는 후속 질문을 보내고 OpenURL·클립보드 등 카탈로그 action은 공유 처리한다. SEC 조회·분석과 보고서 기능은 SEC API Agent 및 SEC Intelligent UI에서 제공한다. 경계는 [SEC 화면 범위](../us-corporate-filings/open-ui-system.md)를 따른다.
 
 ## 패키지 소유권
 
@@ -61,7 +59,7 @@ Host 입력/BusinessAction
 
 ## 현재 범위
 
-- `/open-ui`, `/open-ui/dynamic`, `/open-ui/fixed`, `/open-ui/catalog`, `/open-ui/gallery`와 공통 Renderer를 사용한다.
+- `/open-ui`, `/open-ui/catalog`, `/open-ui/gallery`와 공통 Renderer를 사용한다.
 - SEC 전용 데모 `/open-ui/sec`와 이전 UI 프로토콜의 호환 runtime·registry는 제공하지 않는다. SEC 기능은 [SEC 도메인](../us-corporate-filings/INDEX.md)에 있다.
 - 업무 action 검증과 revision은 서버가, 일반 OpenUI interaction과 Query는 Host가 처리한다. 파서 통과는 원문·금액 의미 전체에 대한 보증이 아니다.
 - 동시 실행·취소·상태 복구는 generative UI 메모리 세션과 SDK graph runtime에서 서로 다르며 각각의 패키지 문서에 명시한다.

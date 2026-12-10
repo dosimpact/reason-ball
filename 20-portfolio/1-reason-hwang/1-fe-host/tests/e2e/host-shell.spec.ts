@@ -7,7 +7,6 @@ test('host content starts without a duplicate global header', async ({ page }) =
     ['/langgraph-dev-chat', 'Chat'],
     ['/sec-chat', 'SEC Intelligent Research Chat'],
     ['/sec-api-agent', 'SEC API Agent'],
-    ['/open-ui/dynamic', '매출 분석 · Dynamic'],
   ]) {
     await page.goto(path);
     const content = page.locator('[data-slot="sidebar-inset"]');
