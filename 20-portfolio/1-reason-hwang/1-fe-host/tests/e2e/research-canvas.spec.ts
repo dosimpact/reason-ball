@@ -164,7 +164,9 @@ test("starters and topics fill an editable question before the user submits it",
 
   const input = page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" });
   const starterQuestion = "AAPL 분기 매출을 표로 보여줘";
-  const starter = page.getByRole("region", { name: "시작 질문" }).getByRole("button", { name: starterQuestion, exact: true });
+  const starters = page.getByRole("list", { name: "대표 질문" });
+  await expect(starters.getByRole("button")).toHaveCount(3);
+  const starter = starters.getByRole("button", { name: `${starterQuestion} 질문에 넣기` });
   await starter.click();
   await expect(input).toHaveValue(starterQuestion);
   await expect(input).toBeFocused();
@@ -172,6 +174,8 @@ test("starters and topics fill an editable question before the user submits it",
   expect(fixture.writes).toHaveLength(0);
 
   const topics = page.getByRole("region", { name: "주제별 캔버스" });
+  await expect(topics).toBeHidden();
+  await page.locator("summary").filter({ hasText: /^주제별 캔버스$/ }).click();
   await topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }).click();
   await expect(input).toHaveValue(/최근 13주의 연준 순유동성/);
   await expect(input).toBeFocused();
@@ -551,20 +555,21 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(divider).toHaveCount(0);
   await reloadAndOpenSavedCanvas(page);
-  await expect(log.getByText(followUpAnswer)).toBeVisible();
-  const narrowCanvas = await canvas.boundingBox();
-  const narrowChat = await chat.boundingBox();
-  expect(narrowChat!.y).toBeGreaterThan(narrowCanvas!.y);
-  expect(narrowChat!.x + narrowChat!.width).toBeLessThanOrEqual(391);
-  const actions = canvas.getByRole("button", { name: "캔버스 작업", exact: true });
-  await actions.click();
-  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeInViewport();
-  await page.keyboard.press("Escape");
-  await expect(actions).toBeFocused();
-  await page.getByRole("link", { name: "대화로 이동" }).click();
+  const navigation = page.getByRole("navigation", { name: "작업 영역 전환" });
+  const mobileChat = navigation.getByRole("button", { name: "대화", exact: true });
+  const mobileCanvas = navigation.getByRole("button", { name: "캔버스", exact: true });
+  await expect(chat).toHaveCount(0);
+  const share = canvas.getByRole("button", { name: "공유", exact: true });
+  await expect(share).toBeInViewport();
+  await mobileChat.click();
   await expect(chat.getByRole("heading", { name: "분석 대화" })).toBeInViewport();
-  await page.getByRole("link", { name: "캔버스로 이동" }).click();
+  await expect(log.getByText(followUpAnswer)).toBeVisible();
+  const narrowChat = await chat.boundingBox();
+  expect(narrowChat!.x + narrowChat!.width).toBeLessThanOrEqual(391);
+  await mobileCanvas.click();
   await expect(canvas.getByRole("heading", { name: "NVDA 기술적 분석" })).toBeInViewport();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   const inline = chat.getByRole("region", { name: "RSI 해석", exact: true });
   await inline.getByRole("button", { name: "캔버스에 추가", exact: true }).click();

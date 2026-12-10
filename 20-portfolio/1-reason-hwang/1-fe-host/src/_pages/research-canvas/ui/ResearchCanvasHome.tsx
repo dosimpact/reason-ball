@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowDown, BriefcaseBusiness, ChartCandlestick, Layers3, ListChecks, Map, Pencil, TrendingDown, Waves,
+  BriefcaseBusiness, ChartCandlestick, Layers3, ListChecks, Map, TrendingDown, Waves,
 } from "lucide-react";
 
 import { readSecPilotAvailability } from "../api/research-canvas";
@@ -73,35 +73,33 @@ export function ResearchCanvasHome({ composer, savedPicker, disabled, onFillQues
       <div className="research-canvas-hero">
         <div className="research-canvas-home-copy">
           <h1 id="research-canvas-home-title">
-            분석을 한{" "}<span className="research-canvas-home-title-line">캔버스에서<span>.</span></span>
+            분석을 한 캔버스에서<span>.</span>
           </h1>
           <p>종목과 질문을 입력해 차트, 공시, 경제지표를 한 화면에 모으세요.</p>
           {composer}
         </div>
       </div>
       {savedPicker}
-      <nav className="research-canvas-home-jumps" aria-label="예제 바로가기">
-        <a href="#research-canvas-starters-title">시작 질문 <ArrowDown aria-hidden="true" /></a>
-        <a href="#research-canvas-workbooks-title">주제별 캔버스 <ArrowDown aria-hidden="true" /></a>
-      </nav>
-      <div className="research-canvas-home-resources">
-        <ResearchCanvasStarters disabled={disabled} onFillQuestion={onFillQuestion} secPilotAvailable={secPilotAvailable} />
-        <section className="research-canvas-workbooks" aria-labelledby="research-canvas-workbooks-title">
-          <h2 id="research-canvas-workbooks-title" tabIndex={-1}>주제별 캔버스</h2>
-          <p id="research-canvas-workbooks-help" className="research-canvas-example-help">카드를 선택해 질문을 채우고, 원하는 내용으로 편집하세요.</p>
-          <ul>
-            {topicExamples.map(({ title, description, question, icon: Icon }) => (
-              <li key={title}>
-                <button type="button" aria-describedby="research-canvas-workbooks-help" disabled={disabled} onClick={() => onFillQuestion(question)}>
-                  <span className="research-canvas-workbook-icon"><Icon aria-hidden="true" /></span>
-                  <span className="research-canvas-workbook-copy"><strong>{title}</strong><span>{description}</span></span>
-                  <Pencil className="research-canvas-workbook-action" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <ResearchCanvasStarters
+        disabled={disabled}
+        onFillQuestion={onFillQuestion}
+        secPilotAvailable={secPilotAvailable}
+        topicExamples={(
+          <section className="research-canvas-workbooks" aria-labelledby="research-canvas-workbooks-title">
+            <ul>
+              {topicExamples.map(({ title, description, question, icon: Icon }) => (
+                <li key={title}>
+                  <button type="button" disabled={disabled} onClick={() => onFillQuestion(question)}>
+                    <span className="research-canvas-workbook-icon"><Icon aria-hidden="true" /></span>
+                    <span className="research-canvas-workbook-copy"><strong>{title}</strong><span>{description}</span></span>
+                    <span className="research-canvas-example-action">질문에 넣기</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      />
     </section>
   );
 }

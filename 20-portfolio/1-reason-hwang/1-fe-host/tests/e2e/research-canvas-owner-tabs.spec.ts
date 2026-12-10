@@ -4,7 +4,7 @@ async function openOwners(page: Page) {
   await page.goto("/research-canvas", { waitUntil: "domcontentloaded" });
   await page.getByRole("combobox", { name: "저장된 캔버스" }).locator('option[value="ready"]').waitFor({ state: "attached" });
   await page.getByRole("navigation", { name: "리서치 캔버스 메뉴" }).getByRole("button", { name: "라이브러리" }).click();
-  await page.getByRole("button", { name: "공유중", exact: true }).click();
+  await page.getByRole("button", { name: "내가 공유한 캔버스", exact: true }).click();
 }
 
 test("two tabs retain independent share edits and propagate revocation", async ({ page, context }) => {

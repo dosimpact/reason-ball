@@ -53,13 +53,16 @@ test("the share editor closes when leaving the owned library view", async ({ pag
   await page.goto("/research-canvas");
   await page.getByRole("navigation", { name: "리서치 캔버스 메뉴" }).getByRole("button", { name: "라이브러리" }).click();
   const library = page.getByRole("region", { name: "캔버스 라이브러리" });
-  const ownedTab = library.getByRole("button", { name: "공유중" });
+  const publicTab = library.getByRole("button", { name: "공개 캔버스" });
+  await expect(publicTab).toHaveAttribute("aria-pressed", "true");
+  await expect(library.getByRole("status")).toHaveText("아직 공개된 캔버스가 없습니다.");
+  const ownedTab = library.getByRole("button", { name: "내가 공유한 캔버스" });
   await ownedTab.click();
   await expect(ownedTab).toHaveAttribute("aria-pressed", "true");
   await library.getByRole("button", { name: "관리" }).click();
   const editor = library.getByRole("heading", { name: "공유 설정" });
   await expect(editor).toBeVisible();
-  await library.getByRole("button", { name: "라이브러리" }).click();
+  await publicTab.click();
   await expect(editor).toBeHidden();
   await ownedTab.click();
   await expect(editor).toBeHidden();

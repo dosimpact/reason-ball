@@ -138,7 +138,10 @@ test("opening a busy thread locks the canvas until its completed draft loads", a
     const draftRequested = page.waitForRequest(`**/research-canvas/drafts/${threadId}`);
     running = false;
     await draftRequested;
-    await page.getByRole("complementary", { name: "분석 대화" }).scrollIntoViewIfNeeded();
+    const navigation = page.getByRole("navigation", { name: "작업 영역 전환" });
+    await navigation.getByRole("button", { name: "대화", exact: true }).click();
+    await expect(page.getByRole("complementary", { name: "분석 대화" })).toBeInViewport();
+    await navigation.getByRole("button", { name: "캔버스", exact: true }).click();
     await expect(notice).toBeInViewport();
   } finally {
     releaseDraft();

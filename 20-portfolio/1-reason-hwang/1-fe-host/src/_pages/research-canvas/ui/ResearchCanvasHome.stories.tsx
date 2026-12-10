@@ -33,11 +33,24 @@ type Story = StoryObj<typeof meta>;
 export const Workspace: Story = {
   play: async ({ canvasElement, args, userEvent }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
+    const home = canvas.getByRole("region", { name: "분석을 한 캔버스에서." });
+    const title = canvas.getByRole("heading", { name: "분석을 한 캔버스에서." });
+    const compact = home.clientWidth <= 43 * 16;
+    await expect(title).toHaveStyle({ fontSize: compact ? "26px" : "32px" });
     await expect(canvas.getByRole("textbox", { name: "어떤 분석을 시작할까요?" })).toBeVisible();
-    const topics = within(canvas.getByRole("region", { name: "주제별 캔버스" }));
+    const starters = within(canvas.getByRole("region", { name: "시작 질문" }));
+    const representative = within(starters.getByRole("list", { name: "대표 질문" }));
+    await expect(representative.getAllByRole("button")).toHaveLength(3);
+    const topicSection = canvas.getByRole("region", { name: "주제별 캔버스" });
+    await expect(topicSection).not.toBeVisible();
+    const moreQuestions = starters.getByText("시작 질문 더 보기", { selector: "summary" });
+    const topicToggle = starters.getByText("주제별 캔버스", { selector: "summary" });
+    topicToggle.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(moreQuestions.closest("details")!.open).toBe(false);
+    const topics = within(topicSection);
     await expect(topics.getAllByRole("button")).toHaveLength(7);
-    await userEvent.click(topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }));
+    await userEvent.click(topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제.*질문에 넣기$/ }));
     await expect(args.onFillQuestion).toHaveBeenCalledWith(expect.stringContaining("최근 13주의 연준 순유동성"));
   },
 };
@@ -60,6 +73,8 @@ export const MobileDark: Story = {
     const home = canvas.getByRole("region", { name: "분석을 한 캔버스에서." });
     await expect(home.scrollWidth).toBeLessThanOrEqual(home.clientWidth);
     await expect(canvas.getByRole("combobox", { name: "저장된 캔버스" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "주제별 캔버스" })).toHaveAttribute("href", "#research-canvas-workbooks-title");
+    await expect(canvas.getByText("시작 질문 더 보기", { selector: "summary" })).toBeVisible();
+    await expect(canvas.getByText("주제별 캔버스", { selector: "summary" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "분석을 한 캔버스에서." })).toHaveStyle({ fontSize: "26px" });
   },
 };

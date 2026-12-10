@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import type { Client } from "@langchain/langgraph-sdk";
 import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Pencil, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
 
@@ -37,11 +38,17 @@ import { researchCanvasStarterGroups } from "../model/starter-groups";
 import { ResearchCanvasHome } from "./ResearchCanvasHome";
 import { ResearchCanvasLibrary } from "./ResearchCanvasLibrary";
 import { useCanvasReadingPosition } from "./use-canvas-reading-position";
-import { ResearchCanvasWorkbench } from "./ResearchCanvasWorkbench";
+import { ResearchCanvasWorkbench, workbenchDesktop, type WorkbenchPane } from "./ResearchCanvasWorkbench";
 import "./research-canvas.css";
 
 type View = "canvas" | "library" | "published";
 type CanvasStateChanges = Parameters<typeof saveDraft>[2];
+type DraftEdit = {
+  base: ResearchCanvas;
+  revision: number;
+  changes: CanvasStateChanges;
+  committed?: (document: ResearchCanvas) => void;
+};
 type CanvasQuote = { id: string; text: string };
 
 function canvasStateChanges(document: ResearchCanvas, state: Record<string, unknown>): CanvasStateChanges | undefined {
@@ -167,6 +174,8 @@ export function ResearchCanvasPage() {
   const [conflict, setConflict] = useState<CanvasConflict>();
   const [conflictCopy, setConflictCopy] = useState<"copied" | "manual">();
   const [savingState, setSavingState] = useState(false);
+  const [retryEdit, setRetryEdit] = useState<DraftEdit>();
+  const [writingEdit, setWritingEdit] = useState(false);
   const [rendererVersion, setRendererVersion] = useState(0);
   const canvasesRef = useRef(canvases);
   const [owners, setOwners] = useState<Owned[]>([]);
@@ -181,6 +190,8 @@ export function ResearchCanvasPage() {
   const [selection, setSelection] = useState<CanvasSelection>({ ids: [] });
   const selected = selection.ids;
   const questionInput = useRef<HTMLTextAreaElement>(null);
+  const [activePane, setActivePane] = useState<WorkbenchPane>("canvas");
+  const chatPaneRef = useRef<HTMLElement>(null);
   const chatLog = useRef<HTMLDivElement>(null);
   const followChat = useRef(true);
   const chatSize = useRef<{ width: number; height: number } | undefined>(undefined);
@@ -214,11 +225,25 @@ export function ResearchCanvasPage() {
   const [copyStatus, setCopyStatus] = useState("");
   const shareLinkInput = useRef<HTMLInputElement>(null);
   const homePicker = useRef<HTMLSelectElement>(null);
-  const actionsTrigger = useRef<HTMLButtonElement>(null);
-  const focusShareTitle = useRef(false);
+  const shareTrigger = useRef<HTMLButtonElement>(null);
   const canvasPaneRef = useRef<HTMLDivElement>(null);
   const { returnToReading, askAboutSelection, restoreReadingPosition, clearReadingPosition } =
-    useCanvasReadingPosition(canvasPaneRef, questionInput);
+    useCanvasReadingPosition(canvasPaneRef, focusQuestion, () => activatePane("canvas"));
+
+  function activatePane(pane: WorkbenchPane) {
+    flushSync(() => setActivePane(pane));
+  }
+
+  function switchMobilePane(pane: WorkbenchPane) {
+    activatePane(pane);
+    (pane === "canvas" ? canvasPaneRef.current : chatPaneRef.current)?.focus({ preventScroll: true });
+  }
+
+  function focusQuestion() {
+    if (!window.matchMedia(workbenchDesktop).matches) activatePane("chat");
+    questionInput.current?.focus({ preventScroll: true });
+  }
+
   const shareTitleInput = useRef<HTMLInputElement>(null);
   const titleField = useRef<HTMLInputElement>(null);
   const [titleInput, setTitleInput] = useState<string>();
@@ -398,8 +423,11 @@ export function ResearchCanvasPage() {
   function openCanvas(next?: CachedCanvas, thread = next?.threadId) {
     if (saving.current || pendingCanvasState.current || execution.current || conflict) return;
     shareRequest.current?.abort();
+    setRetryEdit(undefined);
     followChat.current = true;
     clearReadingPosition();
+    setActivePane("canvas");
+    if (canvasPaneRef.current) canvasPaneRef.current.scrollTop = 0;
     setSelection({ ids: [] });
     setComposerQuote(undefined);
     setTitleInput(undefined);
@@ -518,24 +546,44 @@ export function ResearchCanvasPage() {
     const changes = Object.fromEntries(Object.entries(editable).filter(([key, value]) =>
       JSON.stringify(current[key as keyof ResearchCanvas]) !== JSON.stringify(value),
     ).map(([key, value]) => [key, value ?? null]));
-    if (!Object.keys(changes).length) return;
+    if (Object.keys(changes).length) await writeEdit({ base: current, revision, changes, committed });
+  }
+
+  async function writeEdit(edit: DraftEdit) {
+    const { base, revision, changes, committed } = edit;
+    if (!base.threadId || canvasRef.current?.threadId !== base.threadId || saving.current || execution.current || pendingCanvasState.current || conflict) return;
+    if (revisionRef.current !== revision) {
+      setRetryEdit(undefined);
+      showSaveConflict(base, changes, canvasRef.current);
+      return;
+    }
     saving.current = true;
+    setWritingEdit(true);
+    setRetryEdit(undefined);
     setSyncing(true);
     setError("");
     try {
-      const draft = await saveDraft(current.threadId, revision, changes);
+      const draft = await saveDraft(base.threadId, revision, changes);
       committed?.(draft.document);
       applyRefreshedDraft(draft);
     } catch (failure) {
       setRendererVersion(version => version + 1);
       if (failure instanceof CanvasRequestError && failure.status === 409) {
-        const server = await getDraft(current.threadId).catch(() => undefined);
-        showSaveConflict(current, changes, server?.document);
+        const server = await getDraft(base.threadId).catch(() => undefined);
+        if (server?.revision === revision + 1 && Object.entries(changes).every(([key, value]) =>
+          canvasValueKey(server.document[key as keyof ResearchCanvas]) === canvasValueKey(value ?? undefined))) {
+          committed?.(server.document);
+          applyRefreshedDraft(server);
+        } else {
+          showSaveConflict(base, changes, server?.document);
+        }
       } else {
+        setRetryEdit(edit);
         setError(errorMessage(failure));
       }
     } finally {
       saving.current = false;
+      setWritingEdit(false);
       setSyncing(false);
     }
   }
@@ -569,8 +617,12 @@ export function ResearchCanvasPage() {
     });
   }
 
+  useEffect(() => {
+    if (shareForm) shareTitleInput.current?.focus();
+  }, [shareForm]);
+
   function openShareForm(title: string) {
-    focusShareTitle.current = true;
+    if (shareForm) { shareTitleInput.current?.focus(); return; }
     setShareTitle(title.slice(0, 120));
     setShareTopic("");
     setListed(true);
@@ -750,6 +802,7 @@ export function ResearchCanvasPage() {
         if (active.controller.signal.aborted) return;
         current = draft.document;
         revision = draft.revision;
+        setActivePane("chat");
         acceptDraft(draft);
         requestedThread.current = current.threadId;
         setCanvasLocation(current);
@@ -947,13 +1000,13 @@ export function ResearchCanvasPage() {
     const queryData = currentCanvasQueryResults(projection.snapshot.program, state, nativeData);
     return queryData && { state, queryData };
   }, [projection, nativeData]);
-  const allReady = !!materialized?.blocks.length && queriesReady && !!publication;
+  const allReady = !!materialized?.blocks.length && queriesReady && !!publication && !retryEdit;
   const queryBlockers = useMemo(() => projection && !publication
     ? canvasQueryBlockers(projection, canvasInitialState(projection.snapshot, false), nativeData, queryFailures)
     : undefined, [projection, publication, nativeData, queryFailures]);
   const outputBlockers = Array.from(queryBlockers?.values() ?? []);
   const outputWait = canvasRunning ? "AI 작업이 끝날 때까지 기다려 주세요."
-    : canvasStateFailure ? "작업본 저장 문제를 해결해 주세요."
+    : canvasStateFailure || retryEdit ? "작업본 저장 문제를 해결해 주세요."
     : busy ? "작업본을 불러오거나 저장하는 중입니다."
     : !materialized?.blocks.length ? "캔버스에 블록을 추가해 주세요."
     : !allReady && !outputBlockers.length ? "현재 조회 조건의 데이터가 준비되기를 기다리고 있습니다."
@@ -1067,12 +1120,13 @@ export function ResearchCanvasPage() {
       <header className="research-canvas-document-header">
         <div className="research-canvas-document-identity">
           <div className="research-canvas-title">
-            <h1>{canvas.title}</h1>
             <Popover open={titleInput !== undefined} onOpenChange={open => setTitleInput(open ? canvas.title : undefined)}>
-              <PopoverTrigger disabled={locked} aria-label="캔버스 제목 수정" title="캔버스 제목 수정"
-                render={<Button variant="ghost" size="icon" className="research-canvas-title-trigger" />}>
-                <Pencil aria-hidden="true" />
-              </PopoverTrigger>
+              <h1 aria-label={canvas.title}>
+                <PopoverTrigger disabled={locked} aria-label="캔버스 제목 수정" title={canvas.title}
+                  className="research-canvas-title-trigger">
+                  <span>{canvas.title}</span><Pencil size={14} aria-hidden="true" />
+                </PopoverTrigger>
+              </h1>
               <PopoverContent align="start" initialFocus={titleField} aria-label="캔버스 제목 수정" className="research-canvas-title-popover">
                 <form className="grid gap-2" onSubmit={renameCanvas}>
                   <label htmlFor="research-canvas-title">캔버스 제목</label>
@@ -1085,6 +1139,12 @@ export function ResearchCanvasPage() {
                 </form>
               </PopoverContent>
             </Popover>
+          </div>
+          <div className="research-canvas-save-status">
+            <span role="status">{writingEdit || savingState ? "저장 중…" : canvasStateFailure === "conflict" ? "저장 충돌"
+              : canvasStateFailure === "retry" || retryEdit ? "저장 실패" : loadFailed ? "불러오기 실패" : readOnly ? "불러오는 중…" : "저장됨"}</span>
+            {(canvasStateFailure === "retry" || retryEdit) && <button type="button" disabled={savingState || syncing || canvasRunning}
+              onClick={() => { if (canvasStateFailure === "retry") void flushCanvasState(); else if (retryEdit) void writeEdit(retryEdit); }}>저장 다시 시도</button>}
           </div>
           {ticker && <p className="research-canvas-document-ticker-print"><span className="sr-only">연결 종목 </span>{ticker}</p>}
         </div>
@@ -1122,23 +1182,20 @@ export function ResearchCanvasPage() {
               }}>캔버스 홈으로</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button ref={shareTrigger} size="sm" variant="outline" disabled={locked || !allReady}
+            aria-describedby={outputWait || outputBlockers.length || readOnly ? "canvas-output-status" : undefined}
+            onClick={() => openShareForm(canvas.title)}><Share2 aria-hidden="true" /> 공유</Button>
           <DropdownMenu>
-            <DropdownMenuTrigger ref={actionsTrigger} disabled={busy} aria-label="캔버스 작업" title="캔버스 작업" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
+            <DropdownMenuTrigger disabled={busy} aria-label="캔버스 작업" title="캔버스 작업" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
               <Ellipsis aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="research-canvas-actions-menu" finalFocus={() => {
-              if (!focusShareTitle.current) return true;
-              focusShareTitle.current = false;
-              return shareTitleInput.current ?? true;
-            }}>
+            <DropdownMenuContent align="end" className="research-canvas-actions-menu">
               <DropdownMenuItem disabled={locked || !past.current.length} onClick={() => moveHistory(true)}><Undo2 aria-hidden="true" /> 되돌리기</DropdownMenuItem>
               <DropdownMenuItem disabled={locked || !future.current.length} onClick={() => moveHistory(false)}><Redo2 aria-hidden="true" /> 다시 실행</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={busy || !allReady} onClick={() => window.print()}><ArrowDownToLine aria-hidden="true" /> PDF / 인쇄</DropdownMenuItem>
-              <DropdownMenuItem disabled={locked || !allReady} onClick={() => openShareForm(canvas.title)}><Share2 aria-hidden="true" /> 공유</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <a className="research-canvas-mobile-jump" href="#research-canvas-chat">대화로 이동</a>
         </div>
       </header>
       {(outputWait || outputBlockers.length > 0 || readOnly) && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="공유 및 PDF 준비 상태">
@@ -1159,8 +1216,8 @@ export function ResearchCanvasPage() {
         <label>제목<Input ref={shareTitleInput} maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
         <label>주제<Input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
         <label className="research-canvas-check"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} /> 라이브러리에 공개</label>
-        <p>현재 배치와 조회 결과가 읽기 전용으로 발행됩니다.</p>
-        <div className="research-canvas-block-actions"><Button type="submit" disabled={locked || sharing || !allReady || !shareTitle.trim()}>발행</Button><Button type="button" variant="outline" disabled={sharing} onClick={() => { setShareForm(false); actionsTrigger.current?.focus(); }}>취소</Button></div>
+        <p>{listed ? "라이브러리에서 누구나 찾아볼 수 있습니다." : "공유 링크를 가진 사람이 열 수 있습니다."} 현재 배치와 조회 결과가 읽기 전용으로 발행됩니다.</p>
+        <div className="research-canvas-block-actions"><Button type="submit" disabled={locked || sharing || !allReady || !shareTitle.trim()}>발행</Button><Button type="button" variant="outline" disabled={sharing} onClick={() => { setShareForm(false); shareTrigger.current?.focus(); }}>취소</Button></div>
       </form>}
       {shareLink && <div className="research-canvas-share-link" inert={canvasRunning}>
         <a href={shareLink} target="_blank" rel="noreferrer">공유 캔버스 열기</a>
@@ -1205,24 +1262,18 @@ export function ResearchCanvasPage() {
               setComposerQuote(quote);
               setSelection(previous => ({ ...previous, limitReached: false }));
             }
-            questionInput.current?.focus();
+            focusQuestion();
           }} />
       </ResearchCanvasSymbolContext.Provider>}
-      {selectedBlocks.length > 0 && <div className="research-canvas-mobile-ask">
-        <Button type="button" disabled={composerDisabled} onClick={() => askAboutSelection(selection.anchor ?? selected[selected.length - 1])}>
-          {selectedBlocks.length === 1 ? "이 블록에 질문" : `선택한 ${selectedBlocks.length}개 블록에 질문`}
-        </Button>
-      </div>}
       {canvas && !visible?.blocks.length && <div className="research-canvas-empty">
         <LayoutDashboard size={28} aria-hidden="true" /><h2>캔버스</h2>
         <p>대화에서 만든 차트와 표가 여기에 표시됩니다.</p>
       </div>}
       </div>;
-  const chatPane = <aside id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading" tabIndex={-1}>
+  const chatPane = <aside ref={chatPaneRef} id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading" tabIndex={-1}>
         <header className="research-canvas-chat-heading">
           <h2 id="research-canvas-chat-heading">분석 대화</h2>
           <span aria-live="polite">{referenceCount ? `참조 ${referenceCount} / ${MAX_CANVAS_REFERENCES}개` : `전체 캔버스 · 참조 최대 ${MAX_CANVAS_REFERENCES}개`}</span>
-          <a className="research-canvas-mobile-jump" href="#research-canvas-workspace-pane">캔버스로 이동</a>
         </header>
         <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}
           onScroll={({ currentTarget: log }) => {
@@ -1268,7 +1319,6 @@ export function ResearchCanvasPage() {
       </nav>
     </header>
     {error && <p role="alert" className="research-canvas-feedback research-canvas-error">{error}</p>}
-    {view === "canvas" && canvasStateFailure === "retry" && <Button variant="outline" disabled={savingState} onClick={() => void flushCanvasState()}>저장 다시 시도</Button>}
     {view === "canvas" && conflict && <section className="research-canvas-feedback research-canvas-conflict" aria-labelledby="research-canvas-conflict-heading">
       <h2 id="research-canvas-conflict-heading">작업본 저장 충돌</h2>
       <p>편집한 내용을 복사한 뒤 서버 작업본을 불러올 수 있습니다.</p>
@@ -1305,7 +1355,16 @@ export function ResearchCanvasPage() {
       </header>
       <ResearchCanvasGrid snapshot={published.snapshot} frozen />
     </section> : !error && <p role="status" className="research-canvas-feedback">공유 캔버스를 여는 중…</p>)}
-    {view === "canvas" && (canvas ? <ResearchCanvasWorkbench canvas={canvasPane} chat={chatPane} />
+    {view === "canvas" && (canvas ? <ResearchCanvasWorkbench canvas={canvasPane} chat={chatPane}
+      activePane={activePane} onPaneChange={switchMobilePane}
+      selectionActions={selectedBlocks.length > 0 && <div className="research-canvas-selection-actions" role="group" aria-label="블록 선택 작업">
+        <span role="status">블록 {selectedBlocks.length}개 선택</span>
+        <Button type="button" disabled={composerDisabled} onClick={() => askAboutSelection(selection.anchor ?? selected[selected.length - 1])}>질문하기</Button>
+        <Button type="button" variant="outline" disabled={locked} onClick={() => {
+          setSelection({ ids: [] });
+          canvasPaneRef.current?.focus({ preventScroll: true });
+        }}>전체 해제</Button>
+      </div>} />
       : <ResearchCanvasHome composer={composer} savedPicker={savedPicker} disabled={composerDisabled} onFillQuestion={question => {
         setPrompt(question);
         questionInput.current?.focus();

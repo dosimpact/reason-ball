@@ -54,3 +54,29 @@ test("renames a saved Research Canvas without changing other draft fields", asyn
   await expect(page.getByRole("button", { name: "연결 종목 AAPL", exact: true })).toBeEnabled();
   expect(fixture.writes).toEqual([{ expectedRevision: 1, changes: { title: renamed } }]);
 });
+
+test("shows the save outcome next to the title and retries a failed rename", async ({ page }) => {
+  const threadId = randomUUID();
+  const original = { id: "retry-title", threadId, title: "분석 초안", ticker: "", blocks: [], conversation: [] };
+  const fixture = await mockCanvasDrafts(page, { initial: original });
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  let failOnce = true;
+  await page.route(`**/api/fastapi-langgraph/research-canvas/drafts/${threadId}`, route => {
+    if (route.request().method() === "PATCH" && failOnce) {
+      failOnce = false;
+      return route.fulfill({ status: 503, json: { detail: "일시적인 저장 오류" } });
+    }
+    return route.fallback();
+  });
+  await page.goto(`/research-canvas?thread=${threadId}`);
+  const header = page.getByRole("region", { name: "분석 캔버스" }).locator("header").first();
+  await header.getByRole("button", { name: "캔버스 제목 수정" }).click();
+  await page.getByRole("textbox", { name: "캔버스 제목" }).fill("수정한 분석");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(header.getByRole("status")).toHaveText("저장 실패");
+  await page.keyboard.press("Escape");
+  await header.getByRole("button", { name: "저장 다시 시도" }).click();
+  await expect(header.getByRole("heading", { name: "수정한 분석" })).toBeVisible();
+  await expect(header.getByRole("status")).toHaveText("저장됨");
+  expect(fixture.writes).toEqual([{ expectedRevision: 1, changes: { title: "수정한 분석" } }]);
+});

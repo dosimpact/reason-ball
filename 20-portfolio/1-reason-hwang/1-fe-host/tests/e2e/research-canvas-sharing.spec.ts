@@ -107,15 +107,13 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
   );
   await page.goto("/research-canvas");
   await openSavedCanvas(page, "publisher");
-  await page.getByRole("button", { name: "캔버스 작업", exact: true }).click();
-  await page.getByRole("menuitem", { name: "공유", exact: true }).click();
+  await page.getByRole("button", { name: "공유", exact: true }).click();
   await expect(page.getByRole("heading", { name: "캔버스 공유", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "제목", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "취소", exact: true }).click();
-  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
-  await expect(actions).toBeFocused();
-  await actions.press("Enter");
-  await page.getByRole("menuitem", { name: "공유", exact: true }).press("Enter");
+  const share = page.getByRole("button", { name: "공유", exact: true });
+  await expect(share).toBeFocused();
+  await share.press("Enter");
   await page.getByRole("button", { name: "발행", exact: true }).click();
   const link = page.getByRole("textbox", { name: "공유 링크" });
   await expect(link).toBeVisible();
@@ -133,14 +131,13 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     await expect(copy).toHaveURL(url);
     await expect(copy.getByText("발행 시점 실적", { exact: true })).toBeVisible();
     await copy.getByRole("button", { name: "내 캔버스로 가져오기" }).click();
-    await copy.getByRole("button", { name: "캔버스 작업", exact: true }).click();
-    await expect(copy.getByRole("menuitem", { name: "공유", exact: true })).toBeEnabled();
+    await expect(copy.getByRole("button", { name: "공유", exact: true })).toBeEnabled();
 
     await page
       .getByRole("navigation", { name: "리서치 캔버스 메뉴" })
       .getByRole("button", { name: "라이브러리" })
       .click();
-    await page.getByRole("button", { name: "공유중", exact: true }).click();
+    await page.getByRole("button", { name: "내가 공유한 캔버스", exact: true }).click();
     await page.getByRole("button", { name: "관리", exact: true }).click();
     await page.getByLabel("라이브러리에 공개").uncheck();
     await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -212,12 +209,12 @@ test("published data includes current Queries and leaves a prior private ticker 
   await openSavedCanvas(page, "share-queries");
   const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
   const menu = page.getByRole("menu", { name: "캔버스 작업", exact: true });
-  const share = menu.getByRole("menuitem", { name: "공유", exact: true });
+  const share = page.getByRole("button", { name: "공유", exact: true });
   try {
     await expect.poll(() => requests.includes("BASE")).toBe(true);
     await expect(actions).toBeEnabled();
-    await actions.press("Enter");
     await expect(share).toBeDisabled();
+    await actions.press("Enter");
     await expect(menu.getByRole("menuitem", { name: "PDF / 인쇄", exact: true })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
@@ -228,8 +225,8 @@ test("published data includes current Queries and leaves a prior private ticker 
   await expect(company.locator(".research-canvas-source").filter({ hasText: /^BASE$/ })).toBeVisible();
   await expect(company.getByText("BASE", { exact: true })).toHaveCount(1);
   await expect(company.getByRole("row", { name: /검증 매출/ })).toContainText("12");
-  await actions.press("Enter");
   await expect(share).toBeEnabled();
+  await actions.press("Enter");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(actions).toBeFocused();
@@ -246,7 +243,6 @@ test("published data includes current Queries and leaves a prior private ticker 
     await expect(company.locator(".research-canvas-source").filter({ hasText: symbol })).toBeVisible();
     await expect(company.getByText(symbol, { exact: true })).toHaveCount(1);
   }
-  await actions.click();
   await share.click();
   await page.getByRole("button", { name: "발행", exact: true }).click();
   const link = page.getByRole("textbox", { name: "공유 링크" });

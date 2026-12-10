@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
-
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 
 async function openDraft(page: Page, title = "캔버스 UI 점검") {
@@ -28,53 +27,93 @@ test("moves focus between panes on mobile and follows the latest chat after resi
   await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1);
 
   await page.setViewportSize({ width: 390, height: 720 });
-  await page.getByRole("link", { name: "대화로 이동" }).press("Enter");
+  const navigation = page.getByRole("navigation", { name: "작업 영역 전환" });
+  const canvasButton = navigation.getByRole("button", { name: "캔버스", exact: true });
+  const chatButton = navigation.getByRole("button", { name: "대화", exact: true });
+  const canvas = page.getByRole("region", { name: "분석 캔버스" });
   const chat = page.getByRole("complementary", { name: "분석 대화" });
+  await expect(canvasButton).toHaveAttribute("aria-pressed", "true");
+  await expect(chat).toHaveCount(0);
+  const workbench = page.locator(".research-canvas-workbench");
+  const paneFillsWorkbench = async (pane: typeof canvas) => {
+    const [available, active] = await Promise.all([workbench.boundingBox(), pane.boundingBox()]);
+    return !!available && !!active && Math.abs(active.y - available.y) <= 1
+      && Math.abs(active.height - available.height) <= 1;
+  };
+  await expect.poll(() => paneFillsWorkbench(canvas)).toBe(true);
+  await chatButton.press("Enter");
   await expect(chat).toBeFocused();
+  await expect.poll(() => paneFillsWorkbench(chat)).toBe(true);
+  await expect(canvas).toHaveCount(0);
+  await expect(chatButton).toHaveAttribute("aria-pressed", "true");
   await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1);
-  await page.keyboard.press("Tab");
-  const back = page.getByRole("link", { name: "캔버스로 이동" });
-  await expect(back).toBeFocused();
-  await back.press("Enter");
-  await expect(page.getByRole("region", { name: "분석 캔버스" })).toBeFocused();
+  await canvasButton.press("Enter");
+  await expect(canvas).toBeFocused();
+  await chatButton.press("Enter");
 
   const firstQuestion = log.getByText("질문 이전 질문 1", { exact: true });
   await log.hover();
   await page.mouse.wheel(0, -10_000);
   await expect(firstQuestion).toBeInViewport();
   await expect.poll(distanceFromBottom).toBeGreaterThan(100);
+  const scrollTop = () => log.evaluate(log => log.scrollTop);
+  await page.mouse.wheel(0, 250);
+  await expect.poll(scrollTop).toBe(250);
+  await canvasButton.click();
+  await expect(chat).toHaveCount(0);
+  await chatButton.click();
+  await expect.poll(scrollTop).toBe(250);
   await page.setViewportSize({ width: 390, height: 640 });
-  await expect.poll(() => log.evaluate(log => log.scrollTop)).toBe(0);
+  await expect.poll(scrollTop).toBe(250);
 });
 
-test("returns to the same reading position after composing a mobile block question", async ({ page }) => {
-  const threadId = randomUUID();
-  const names = Array.from({ length: 18 }, (_, i) => `item${i}`);
-  const program = [
-    `root = Col([${names.join(", ")}])`,
-    ...names.map((name, i) => `${name} = Card([Title("항목 ${i}"), Text("분석 자료")])`),
-  ].join("\n");
-  await mockCanvasDrafts(page, { initial: {
-    ...indexCanvasProgram({ ticker: "", blocks: [] }, program), threadId, id: "mobile-reading", title: "분석", conversation: [],
-  } });
-  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/research-canvas?thread=${threadId}`);
-  const block = page.getByRole("article", { name: "항목 8", exact: true });
-  await block.scrollIntoViewIfNeeded();
-  await block.getByRole("button", { name: "항목 8", exact: true }).click();
-  const top = () => block.evaluate(element => element.getBoundingClientRect().top);
-  const original = await top();
-  const ask = page.getByRole("button", { name: "이 블록에 질문" });
-  await expect(ask).toBeInViewport({ ratio: 1 });
-  await ask.click();
-  const question = page.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
-  await expect(question).toBeFocused();
-  await question.fill("이 수치의 기준일은?");
-  await page.getByRole("button", { name: "읽던 블록으로 돌아가기" }).click();
-  await expect(block).toBeFocused();
-  await expect.poll(async () => Math.abs(await top() - original)).toBeLessThanOrEqual(2);
-  await expect(question).toHaveValue("이 수치의 기준일은?");
+test.describe("mobile touch", () => {
+  test.use({ hasTouch: true });
+
+  test("returns to the same reading position after composing a mobile block question", async ({ page }) => {
+    const threadId = randomUUID();
+    const names = Array.from({ length: 18 }, (_, i) => `item${i}`);
+    const program = [
+      `root = Col([${names.join(", ")}])`,
+      ...names.map((name, i) => `${name} = Card([Title("항목 ${i}"), Text("분석 자료")])`),
+    ].join("\n");
+    await mockCanvasDrafts(page, { initial: {
+      ...indexCanvasProgram({ ticker: "", blocks: [] }, program), threadId, id: "mobile-reading", title: "분석", conversation: [],
+    } });
+    await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/research-canvas?thread=${threadId}`);
+    const block = page.getByRole("article", { name: "항목 8", exact: true });
+    await block.scrollIntoViewIfNeeded();
+    const firstSelection = block.getByRole("button", { name: "항목 8", exact: true });
+    const secondSelection = page.getByRole("button", { name: "항목 9", exact: true });
+    await firstSelection.tap();
+    await secondSelection.tap();
+    const selection = page.getByRole("group", { name: "블록 선택 작업" });
+    await expect(selection.getByRole("status")).toHaveText("블록 2개 선택");
+    const top = () => block.evaluate(element => element.getBoundingClientRect().top);
+    const original = await top();
+    const ask = selection.getByRole("button", { name: "질문하기" });
+    await expect(ask).toBeInViewport({ ratio: 1 });
+    await ask.tap();
+    const question = page.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+    await expect(question).toBeFocused();
+    await expect(page.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveText(["항목 8", "항목 9"]);
+    await question.fill("이 수치의 기준일은?");
+    await page.getByRole("button", { name: "읽던 블록으로 돌아가기" }).click();
+    await expect(page.getByRole("article", { name: "항목 9", exact: true })).toBeFocused();
+    await expect.poll(async () => Math.abs(await top() - original)).toBeLessThanOrEqual(2);
+    await secondSelection.tap();
+    await expect(selection.getByRole("status")).toHaveText("블록 1개 선택");
+    await selection.getByRole("button", { name: "전체 해제" }).tap();
+    await expect(selection).toHaveCount(0);
+    await expect(firstSelection).toHaveAttribute("aria-pressed", "false");
+    await expect(secondSelection).toHaveAttribute("aria-pressed", "false");
+    const navigation = page.getByRole("navigation", { name: "작업 영역 전환" });
+    await navigation.getByRole("button", { name: "대화", exact: true }).tap();
+    await expect(question).toHaveValue("이 수치의 기준일은?");
+    await expect(page.getByRole("list", { name: "참조 블록" })).toHaveCount(0);
+  });
 });
 
 test("applies the current ticker while the previous search result is still recent", async ({ page }) => {
@@ -114,7 +153,7 @@ test("leaves a slow shared canvas without showing its late error in the workspac
     resolve();
   }
   await responded;
-  await expect(page.getByText("검색 조건에 맞는 캔버스가 없습니다.")).toBeVisible();
+  await expect(page.getByText("아직 공개된 캔버스가 없습니다.")).toBeVisible();
   await expect(page.getByText("공유 캔버스 오류")).toHaveCount(0);
   await nav.getByRole("button", { name: "내 캔버스" }).click();
   await expect(nav.getByRole("button", { name: "내 캔버스" })).toHaveAttribute("aria-current", "page");
@@ -134,8 +173,7 @@ test("checks share titles and lets users copy the address manually if clipboard 
     publishedTitles.push(route.request().postDataJSON().title);
     await route.fulfill({ json: { id: "ui-polish-demo", ownerToken: "test-only" } });
   });
-  await page.getByRole("button", { name: "캔버스 작업" }).click();
-  await page.getByRole("menuitem", { name: "공유", exact: true }).click({ timeout: 5000 });
+  await page.getByRole("button", { name: "공유", exact: true }).click({ timeout: 5000 });
   const title = page.getByRole("textbox", { name: "제목" });
   const publish = page.getByRole("button", { name: "발행", exact: true });
   await expect.poll(async () => (await title.inputValue()).length).toBe(120);

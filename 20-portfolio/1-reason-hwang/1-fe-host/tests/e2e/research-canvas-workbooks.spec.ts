@@ -36,6 +36,7 @@ const topics = [
 for (const [name, screenshot] of topics) {
   test(`${name} generates an analysis canvas from its question`, async ({ page }) => {
     await page.goto("/research-canvas");
+    await page.locator("summary").filter({ hasText: /^주제별 캔버스$/ }).click();
     const topic = page.getByRole("region", { name: "주제별 캔버스" });
     const stream = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/runs/stream"));
     await topic.getByRole("button", { name: new RegExp(`^${name}`) }).click();

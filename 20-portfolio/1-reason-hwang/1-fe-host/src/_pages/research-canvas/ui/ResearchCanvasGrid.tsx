@@ -155,7 +155,9 @@ export function ResearchCanvasGrid({
 
   function selectBlock(event: MouseEvent, id: string) {
     if (disabled) return;
-    const mode = event.shiftKey ? "range" : event.ctrlKey || event.metaKey || event.detail === 0 ? "toggle" : "single";
+    const touch = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch";
+    const toggle = event.ctrlKey || event.metaKey || event.detail === 0 || touch;
+    const mode = event.shiftKey ? "range" : toggle ? "toggle" : "single";
     onSelect?.(id, mode);
   }
 

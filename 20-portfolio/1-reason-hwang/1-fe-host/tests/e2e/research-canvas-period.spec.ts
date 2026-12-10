@@ -109,8 +109,7 @@ test("shared period, comparable observations, and connector evidence survive reo
   await page.route(`**/api/research-canvas/shares/${shareId}`, route => route.fulfill({ json: {
     id: shareId, title: canvas.title, topic: "", listed: true, updatedAt: fetchedAt, imports: 0, snapshot: published,
   } }));
-  await page.getByRole("button", { name: "캔버스 작업" }).click();
-  await page.getByRole("menuitem", { name: "공유", exact: true }).click();
+  await page.getByRole("button", { name: "공유", exact: true }).click();
   await page.getByRole("button", { name: "발행", exact: true }).click();
   await expect(page.getByRole("link", { name: "공유 캔버스 열기" })).toBeVisible();
   expect(Object.values(published?.queryData ?? {})).toContainEqual(expect.objectContaining({

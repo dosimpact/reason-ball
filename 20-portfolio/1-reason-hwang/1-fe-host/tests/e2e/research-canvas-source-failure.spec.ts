@@ -52,8 +52,8 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   await expect(status.getByRole("listitem")).toContainText("샌디스크 실적 · 데이터 · 조회 실패");
   await expect(status).not.toContainText("미국 실업률");
   const menu = page.getByRole("button", { name: "캔버스 작업" });
+  await expect(page.getByRole("button", { name: "공유", exact: true })).toBeDisabled();
   await menu.click();
-  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeDisabled();
   await expect(page.getByRole("menuitem", { name: "PDF / 인쇄" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await status.getByRole("button", { name: "샌디스크 실적 · 데이터 패널로 이동" }).click();
@@ -65,8 +65,8 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   await expect(sec.getByRole("cell", { name: "매출", exact: true })).toBeVisible();
   await expect(sec.getByRole("alert")).toHaveCount(0);
   await expect(status).toBeHidden();
+  await expect(page.getByRole("button", { name: "공유", exact: true })).toBeEnabled();
   await menu.click();
-  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeEnabled();
   await expect(page.getByRole("menuitem", { name: "PDF / 인쇄" })).toBeEnabled();
   expect(secRequests).toBe(2);
   expect(fredRequests).toBe(1);

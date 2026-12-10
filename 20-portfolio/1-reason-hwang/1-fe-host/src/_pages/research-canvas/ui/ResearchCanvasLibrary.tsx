@@ -93,13 +93,14 @@ export function ResearchCanvasLibrary({ active, owners, onOwner, onOpen, onImpor
     setEdit(undefined);
   }
 
+  const hasFilters = Boolean(query.trim() || topic.trim() || kind);
   const showResults = tab === "library" && !loading && !searchError;
   const visibleItems = tab === "owned" ? owners : showResults ? items : [];
 
   return <section hidden={!active} className="research-canvas-library" aria-label="캔버스 라이브러리">
     <div className="research-canvas-view-tabs">
-      <Button variant={tab === "library" ? "default" : "outline"} aria-pressed={tab === "library"} disabled={working} onClick={() => changeTab("library")}>라이브러리</Button>
-      <Button variant={tab === "owned" ? "default" : "outline"} aria-pressed={tab === "owned"} disabled={working} onClick={() => changeTab("owned")}>공유중</Button>
+      <Button variant={tab === "library" ? "default" : "outline"} aria-pressed={tab === "library"} disabled={working} onClick={() => changeTab("library")}>공개 캔버스</Button>
+      <Button variant={tab === "owned" ? "default" : "outline"} aria-pressed={tab === "owned"} disabled={working} onClick={() => changeTab("owned")}>내가 공유한 캔버스</Button>
     </div>
     {notice && <p role="alert">{notice}</p>}
     {tab === "library" && <fieldset disabled={working} className="research-canvas-filters">
@@ -110,7 +111,7 @@ export function ResearchCanvasLibrary({ active, owners, onOwner, onOpen, onImpor
     </fieldset>}
     {tab === "library" && loading && <p role="status">캔버스를 찾고 있습니다…</p>}
     {tab === "library" && searchError && <p role="alert">{searchError}</p>}
-    {showResults && !items.length && <p>검색 조건에 맞는 캔버스가 없습니다.</p>}
+    {showResults && !items.length && <p role="status">{hasFilters ? "검색 조건에 맞는 캔버스가 없습니다." : "아직 공개된 캔버스가 없습니다."}</p>}
     {tab === "owned" && !owners.length && <p>이 브라우저에서 발행한 캔버스가 없습니다.</p>}
     {visibleItems.map(item => <article className="research-canvas-listing" key={item.id}>
       <div className="research-canvas-listing-info"><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
