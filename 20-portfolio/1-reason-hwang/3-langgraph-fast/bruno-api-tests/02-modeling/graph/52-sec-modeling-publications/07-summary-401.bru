@@ -1,0 +1,16 @@
+meta {
+  name: summary 401
+  type: http
+  seq: 7
+}
+get {
+  url: {{publicationFixtureUrl}}/internal/sec-modeling/filings/publications
+  body: none
+  auth: none
+}
+headers {
+  X-SEC-Modeling-Key: wrong-fixture-key
+}
+assert {
+  res.status: eq 401
+}

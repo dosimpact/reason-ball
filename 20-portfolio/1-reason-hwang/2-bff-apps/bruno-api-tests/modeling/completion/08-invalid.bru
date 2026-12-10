@@ -11,6 +11,3 @@ get {
 assert {
   res.status: eq 400
 }
-tests {
-  test("invalid",function(){const b=res.getBody();expect(res.getStatus()).to.equal(400);});
-}

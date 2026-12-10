@@ -13,8 +13,8 @@ assert {
 }
 tests {
   test("filings have independent stage readiness", function () {
-    expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().items).to.be.an('array');
-    if (res.getBody().items.length) expect(res.getBody().items[0].stages).to.have.property('1');
+    const { items } = res.getBody();
+    expect(items).to.be.an('array');
+    for (const filing of items) expect(filing.stages).to.have.property('1');
   });
 }

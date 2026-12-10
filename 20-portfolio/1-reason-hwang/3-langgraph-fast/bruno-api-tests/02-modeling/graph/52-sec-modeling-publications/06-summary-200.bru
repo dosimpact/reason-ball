@@ -1,0 +1,21 @@
+meta {
+  name: summary 200
+  type: http
+  seq: 6
+}
+get {
+  url: {{publicationFixtureUrl}}/internal/sec-modeling/filings/publications
+  body: none
+  auth: none
+}
+headers {
+  X-SEC-Modeling-Key: qa-bulk-only
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Returns the active publication", function () {
+    expect(res.getBody().items[0].stages["1"].generationId).to.equal("fixture-generation");
+  });
+}

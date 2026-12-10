@@ -1,0 +1,29 @@
+meta {
+  name: authenticated batch
+  type: http
+  seq: 1
+}
+post {
+  url: {{publicationFixtureUrl}}/internal/sec-modeling/filings/status
+  body: json
+  auth: none
+}
+headers {
+  X-SEC-Modeling-Key: qa-bulk-only
+}
+body:json {
+  {"filings": [{"cik": "0000320193", "accessionNo": "0000320193-26-000001"}, {"cik": "0000789019", "accessionNo": "0000789019-26-000002"}]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Returns publication metadata in request order", function () {
+    const items = res.getBody().items;
+    expect(items).to.have.lengthOf(2);
+    expect(items[0].accessionNo).to.equal("0000320193-26-000001");
+    expect(items[0].stages["1"].generationId).to.equal("fixture-generation");
+    expect(items[1].accessionNo).to.equal("0000789019-26-000002");
+    expect(items[1].stages).to.deep.equal({});
+  });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: SEC-COMPANY-FILING-COUNTS-001 existing filings count agrees
+  type: http
+  seq: 4
+}
+get {
+  url: {{baseUrl}}/filings?cik={{companyFilingsCik}}&pageSize=1&includeAmendments=false&includeContent=false
+  body: none
+  auth: none
+}
+script:pre-request {
+  if (!bru.getVar("companyFilingsCik")) bru.runner.skipRequest();
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("company total matches existing filings pagination", function() {
+    const expected = bru.getVar("companyFilingsCount");
+    expect(expected, "Run List Companies With Filters for an existing company first").to.be.a("number").and.to.be.at.least(0);
+    expect(res.getBody().pagination.totalItems).to.equal(expected);
+  });
+}

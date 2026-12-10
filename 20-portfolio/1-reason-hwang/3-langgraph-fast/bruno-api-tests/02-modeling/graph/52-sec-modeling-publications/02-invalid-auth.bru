@@ -1,10 +1,10 @@
 meta {
-  name: SEC-MODELING-ADMIN-002 python-invalid-auth
+  name: invalid auth
   type: http
-  seq: 19
+  seq: 2
 }
 post {
-  url: {{pythonUrl}}/internal/sec-modeling/filings/status
+  url: {{publicationFixtureUrl}}/internal/sec-modeling/filings/status
   body: json
   auth: none
 }
@@ -16,7 +16,4 @@ body:json {
 }
 assert {
   res.status: eq 401
-}
-tests {
-  test("python-invalid-auth",function(){expect(res.status).to.equal(401);});
 }

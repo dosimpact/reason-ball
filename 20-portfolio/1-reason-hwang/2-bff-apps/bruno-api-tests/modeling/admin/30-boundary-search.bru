@@ -12,3 +12,11 @@ assert {
   res.status: eq 200
   res.body.totalFilings: eq 0
 }
+tests {
+  test("Empty search results report zero stage counts", function () {
+    for (const stage of Object.values(res.getBody().stages)) {
+      expect(stage.supported).to.equal(0);
+      expect(stage.unsupported).to.equal(0);
+    }
+  });
+}

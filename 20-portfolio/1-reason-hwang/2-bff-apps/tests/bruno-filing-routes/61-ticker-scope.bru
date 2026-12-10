@@ -1,10 +1,10 @@
 meta {
-  name: ticker-scope-61
+  name: former-registrant-filings
   type: http
   seq: 61
 }
 get {
-  url: {{baseUrl}}/filings?cik=11&includeContent=true
+  url: {{baseUrl}}/filings?cik=11&includeFormerRegistrants=true&formType=10-K&status=downloaded
   body: none
   auth: none
 }
@@ -13,7 +13,12 @@ assert {
 }
 tests {
   test("SEC-QUERY-TICKER-001", function() {
-    expect(res.getBody().pagination.totalItems).to.equal(0);
-    expect(res.getBody().items.length).to.equal(0);
+    const filings = res.getBody().items;
+    expect(filings).to.have.length(5);
+    for (const filing of filings) {
+      expect(filing.cik).to.equal("0000000011");
+      expect(filing.formType).to.equal("10-K");
+      expect(filing.status).to.equal("downloaded");
+    }
   });
 }

@@ -70,7 +70,8 @@ async function main() {
   await db.query(`INSERT INTO companies(cik,name,ticker) VALUES('0000320193','Apple fixture','AAPL')`);
   await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
     VALUES('0000320193','0000320193-26-000026','10-K','https://example.invalid/fixture',$1,$2)`, [html, createHash('sha256').update(html).digest('hex')]);
-  const base = `${await app.getUrl()}/api/sec/modeling`;
+  const baseUrl = `${await app.getUrl()}/api/sec`;
+  const base = `${baseUrl}/modeling`;
   async function request(route, body, status = 200, headers = {}) {
     const res = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await res.json(); assert.equal(res.status, status, JSON.stringify(data)); return data;
@@ -235,10 +236,9 @@ async function main() {
   assert.equal(statementClaims[0].runId, statementCandidates[0].runId);
   assert.equal((await store.run(statementCandidates[1].runId)).status, 'QUEUED');
   await new Promise((resolve, reject) => {
-    const cli = spawn('bru', ['run', 'modeling/runs', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
+    const cli = spawn('bru', ['run', 'modeling/runs', '--env', 'local', '--env-var', `baseUrl=${baseUrl}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));
   });
   console.log('PASS: real HTTP/PostgreSQL modeling lifecycle, duplicate claims, retries, lease recovery, lost response, events, validation + Bruno');
 }
-function awaitUrl(base) { return base.replace(/\/modeling$/, ''); }
 main().then(cleanup).catch(async error => { console.error(error); await cleanup(); process.exitCode = 1; });

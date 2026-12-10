@@ -11,6 +11,3 @@ get {
 assert {
   res.status: eq 503
 }
-tests {
-  test("unavailable",()=>expect(res.getStatus()).to.equal(503));
-}
