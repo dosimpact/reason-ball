@@ -43,7 +43,8 @@
     ".next-ta-refresh-validation/types/**/*.ts",
     ".next-ta-split-validation/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    ".next-sec-graph-canvas-browser/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
