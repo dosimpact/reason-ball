@@ -210,9 +210,11 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 Library Explorer는 Host 테마를 상속한다. 예제 링크의 `?theme=light`와 `?theme=dark`는 해당 페이지의 테마를 지정한다. 탐색·검색·컨트롤·코드 편집기와 렌더링 영역은 공용 프리미티브와 테마 변수를 사용한다. 차트와 금융 데이터 예제는 그림과 축을 읽을 수 있도록 미리보기 너비를 우선 확보한다.
 
-Library Explorer의 왼쪽 목록은 독립 이동을 지원하는 26종에 **독립 드래그** 아이콘을 표시하고, 자식 블록을 받는 8종에 **드롭 컨테이너** 아이콘을 추가한다. 상세 제목에는 아이콘과 텍스트가 있는 배지를 표시한다. components 탭의 **컴포넌트 그룹**은 기본값인 **전체**에서 모든 그룹을 표시하며, 특정 그룹을 선택하면 검색 범위도 해당 그룹으로 좁아진다. 카탈로그의 기능 표시와 실제 캔버스는 [편집 경계와 자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
+Library Explorer의 왼쪽 목록은 독립 이동을 지원하는 26종에 **독립 드래그** 아이콘을 표시하고, 자식 블록을 받는 8종에 **드롭 컨테이너** 아이콘을 추가한다. 두 아이콘은 현재 테마의 `--sidebar-foreground` 색상을 공유한다. 상세 제목에는 아이콘과 텍스트가 있는 배지를 표시한다. components 탭의 **컴포넌트 그룹**은 기본값인 **전체**에서 모든 그룹을 표시하며, 특정 그룹을 선택하면 검색 범위도 해당 그룹으로 좁아진다. 카탈로그의 기능 표시와 실제 캔버스는 [편집 경계와 자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
 
 Canvas 탭의 컴포넌트 예제는 기존 리서치 캔버스 데모를 재사용한다. 이전 저장본을 위한 `DeskData`, `FinancialChart`, `FinancialChartSummary` 예제는 Canvas 탭의 **기존 저장본 호환**에서 확인한다. 두 레거시 차트 미리보기는 전용 확장 라이브러리로 렌더링한다.
+
+Storybook의 Catalog 스토리 `EmptySearchRecovery`(라이트)와 `ResearchCanvas`(다크)를 Chromium에서 열어 왼쪽 목록의 모든 기능 아이콘 선 색상이 각 테마의 사이드바 전경색과 일치하는지 확인했다.
 
 `pnpm -C 1-fe-host storybook`의 Catalog 스토리 `DropContainers`, `DraggableBlocks`, `EmptySearchRecovery`를 격리 Chromium에서 열어 목록 아이콘, 상세 배지, 그룹 선택 후 **전체**로 복귀, 검색 결과 복구를 확인했다. 검증용 브라우저와 Storybook을 종료하고 포트 해제를 확인했다. Vitest의 그룹 필터 스토리는 통과했으며 카탈로그 전체 실행은 항목 이동 중 브라우저 연결이 끊겨 별도 Storybook 브라우저 확인으로 보완했다.
 

@@ -61,10 +61,10 @@ function CanvasCapabilityBadges({ name, iconOnly = false }: { name: string; icon
   if (!researchCanvasBlockComponents.has(name)) return null;
   const isDropContainer = Object.hasOwn(researchCanvasChildSlots, name);
   if (iconOnly) return <>
-    <GripVertical className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="독립 드래그">
+    <GripVertical className="size-4 shrink-0" role="img" aria-label="독립 드래그">
       <title>독립 드래그</title>
     </GripVertical>
-    {isDropContainer && <PackageOpen className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="드롭 컨테이너">
+    {isDropContainer && <PackageOpen className="size-4 shrink-0" role="img" aria-label="드롭 컨테이너">
       <title>드롭 컨테이너</title>
     </PackageOpen>}
   </>;

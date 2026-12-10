@@ -133,6 +133,10 @@
   gap: 0.625rem;
 }
 
+.story-nav-label > svg {
+  color: var(--sidebar-foreground);
+}
+
 .story-container-badge { --story-badge-accent: var(--chart-1); }
 .story-drag-badge { --story-badge-accent: var(--chart-2); }
 
