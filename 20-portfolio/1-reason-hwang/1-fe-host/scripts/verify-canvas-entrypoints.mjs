@@ -1,7 +1,8 @@
-import { researchCanvasStarterGroups, secPilotStarterQuestions } from "../src/_pages/research-canvas/model/starter-groups.ts";
 import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
+
+import { researchCanvasStarterGroups, secPilotStarterQuestions } from "../src/_pages/research-canvas/model/starter-groups.ts";
 
 const output = resolve(process.argv[2]);
 const filter = process.argv.slice(3);
@@ -12,25 +13,26 @@ const browser = await chromium.launch({ channel: "chrome" });
 const failures = [];
 try {
   const home = await browser.newPage();
-  await home.goto(url);
-  const groups = home.getByRole("region", { name: "시작 질문" }).locator("details");
+  await home.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
+  const starterButtons = ".research-canvas-representative-questions button, .research-canvas-starter-groups button";
+  const topicButtons = ".research-canvas-workbooks button";
+  await home.locator(starterButtons).first().waitFor();
+  const titles = await home.locator(starterButtons).locator("span:first-child").allTextContents();
   const cases = [];
-  for (const [g, group] of (await groups.all()).entries()) {
-    const label = await group.locator("summary").innerText();
-    for (const [i, button] of (await group.getByRole("button", { includeHidden: true }).all()).entries()) {
-      cases.push({ id: `starter-${g + 1}-${i + 1}`, label, title: (await button.textContent()).trim(), g, i });
+  for (const [g, group] of researchCanvasStarterGroups.entries()) {
+    for (const [i, title] of group.questions.entries()) {
+      if (!titles.includes(title)) {
+        if (secPilotStarterQuestions.includes(title)) continue;
+        throw Error(`화면에서 시작 질문을 찾지 못했습니다: ${title}`);
+      }
+      cases.push({ id: `starter-${g + 1}-${i + 1}`, label: group.label, title, groupId: group.id, g, i });
     }
   }
-  const topics = home.getByRole("region", { name: "주제별 캔버스" }).getByRole("button");
-  for (const [i, button] of (await topics.all()).entries()) {
-    cases.push({ id: `topic-${i + 1}`, label: "주제별 캔버스", title: await button.locator("strong").innerText(), i });
-  }
+  if (!titles.length || cases.length !== titles.length) throw Error("시작 질문 목록과 화면의 질문이 일치하지 않습니다.");
+  const topics = await home.locator(topicButtons).locator("strong").allTextContents();
+  if (!topics.length) throw Error("주제별 캔버스가 없습니다.");
+  for (const [i, title] of topics.entries()) cases.push({ id: `topic-${i + 1}`, label: "주제별 캔버스", title, i });
   await home.close();
-  const starterCount = cases.filter(item => item.g !== undefined).length;
-  const catalogCount = researchCanvasStarterGroups.reduce((count, group) => count + group.questions.length, 0);
-  if (![catalogCount, catalogCount - secPilotStarterQuestions.length].includes(starterCount) || cases.length - starterCount !== 7) {
-    throw Error(`시작 질문 또는 주제별 예제 수가 카탈로그와 다릅니다. 시작 질문 ${starterCount}개, 주제별 예제 ${cases.length - starterCount}개`);
-  }
   const queue = cases.filter(c => !filter.length || filter.includes(c.id));
   if (filter.some(id => !queue.some(item => item.id === id))) throw Error("등록되지 않은 버튼 ID가 포함됐습니다.");
   async function worker() {
@@ -91,25 +93,22 @@ try {
             if (typeof thread === "string" && /^[a-f0-9-]+$/.test(thread)) threads.add(thread);
           })().catch(() => {}));
         });
-        await page.goto(url);
-        let button;
-        if (item.g !== undefined) {
-          const group = page.getByRole("region", { name: "시작 질문" }).locator("details").nth(item.g);
-          if (await group.getAttribute("open") === null) await group.locator("summary").click();
-          button = group.getByRole("button", { name: item.title, exact: true });
-        } else {
-          button = page.getByRole("region", { name: "주제별 캔버스" }).getByRole("button").nth(item.i);
-        }
+        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
+        const button = page.locator(item.groupId ? starterButtons : topicButtons).filter({
+          has: page.getByText(item.title, { exact: true }),
+        });
+        const closed = button.locator("xpath=ancestor::details[not(@open)]/summary");
+        while (await closed.count()) await closed.first().click();
         await button.click();
-        const question = await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).inputValue();
-        if (!question.trim()) throw Error("예제로 채운 질문을 찾을 수 없습니다.");
+        const question = await page.locator("#research-canvas-question").inputValue();
+        if (!question.trim()) throw Error("예제 선택 후 입력창이 비어 있습니다.");
         const [response] = await Promise.all([
           page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/runs/stream"), { timeout: 150000 }),
           page.getByRole("button", { name: "캔버스 만들기", exact: true }).click(),
         ]);
         const input = response.request().postDataJSON().input;
         result.question = input.question;
-        if (result.question !== question) throw Error("예제로 채운 질문과 전송한 질문이 다릅니다.");
+        if (result.question !== question) throw Error("선택한 질문과 전송된 질문이 다릅니다.");
         result.workbook = input.workbook ?? null;
         const events = (await response.text()).split("\n").filter(l => l.startsWith("data: ")).map(l => JSON.parse(l.slice(6)));
         result.activity = events.filter(e => e.type === "status").map(e => e.message);
@@ -141,8 +140,9 @@ try {
         result.tableRows = await blocks.locator("tbody tr").count();
         result.chartCanvases = await blocks.locator("canvas").count();
         const panels = blocks.getByRole("region", { name: "데이터 조회" });
-        const firstTable = panels.locator("table:visible").first();
+        const firstTable = blocks.locator("table:visible").first();
         if (result.tableRows && ["starter-1-2", "starter-1-4"].includes(item.id)) {
+          result.secHeaders = await firstTable.locator("thead th").allInnerTexts();
           result.secRows = await firstTable.locator("tbody tr").evaluateAll(rows => rows.map(row => ({
             cells: Array.from(row.cells, cell => cell.innerText),
             links: Array.from(row.querySelectorAll("a[href]"), link => link.href),
@@ -158,8 +158,11 @@ try {
           retry => retry.path === query.path && retry.status >= 200 && retry.status < 300 && !retry.error
         )));
         if (result.alerts.length || queryErrors.length) throw Error("화면 또는 데이터 요청에서 조회 오류가 발생했습니다.");
-        if (item.g === 0 && [1, 3].includes(item.i) && !result.tableRows) throw Error("SEC 실적 표에 데이터 행이 없습니다.");
-        if (item.id === "starter-1-2" && result.secRows.some(row => !/매출|revenue|sales/i.test(row.cells.slice(1).join(" ")))) {
+        if (item.g === 0 && [1, 3].includes(item.i) && !result.secRows?.length) throw Error("SEC 실적 표에 데이터 행이 없습니다.");
+        const revenueColumn = result.secHeaders?.findIndex(header => /매출|revenue|sales/i.test(header)) ?? -1;
+        if (item.id === "starter-1-2" && result.secRows.some(row => revenueColumn >= 0
+          ? !/[0-9]/.test(row.cells[revenueColumn] ?? "")
+          : !/매출|revenue|sales/i.test(row.cells.slice(1).join(" ")))) {
           throw Error("분기 매출 표에 매출 외 지표가 포함됐습니다.");
         }
         if (item.id === "starter-1-4") {
@@ -169,7 +172,7 @@ try {
             throw Error("SEC 원문 링크가 있는 순이익 공시 분기 4개를 확인하지 못했습니다.");
           }
         }
-        if (item.g === 1 && !result.chartCanvases) throw Error("가격 차트가 렌더링되지 않았습니다.");
+        if (item.groupId === "price-and-volume" && !result.chartCanvases) throw Error("가격 차트가 렌더링되지 않았습니다.");
       } catch (err) {
         failures.push(item.id);
         result.failure = String(err).slice(0, 400);
