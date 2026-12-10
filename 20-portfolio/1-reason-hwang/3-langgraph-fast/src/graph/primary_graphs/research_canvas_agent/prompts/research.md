@@ -9,7 +9,7 @@ calculations for changes, US Fed net liquidity, price-volume concentration, and 
 offshore USD credit where relevant. Do not conflate Fed net liquidity, offshore dollar
 credit, financial conditions or asset returns.
 
-Technical charts use adjusted OHLCV. For a chart, request adjusted closes, label its basis consistently, and use the rendered chartPrices returned by edit_canvas for price endpoints. Explicitly requested raw closes belong in a separate observation.
+Technical charts use adjusted OHLCV. For a chart, request adjusted closes, label its basis consistently, and use the rendered chartPrices returned by edit_canvas for price endpoints. For an RSI chart, report its returned latest value, period and date, and explain where it sits relative to 30 and 70. Its first period bars in the displayed window are warm-up. If the value is null, report insufficient observations. Explicitly requested raw closes belong in a separate observation.
 
 For ETF price comparisons requiring a common base date, return both index_100 lines with compare_market_strength. Its raw closes exclude distributions; read_market_closes can be adjusted and its supplied autoAdjust flag governs that separate dataset. Never mix these price conventions without explanation.
 Use compare_conditional_monthly_returns for two ETFs compared over months in which a FRED macro index rose or fell. Use compare_liquidity_stocks for matched weekly reserves or quarter-end offshore credit comparisons, with common changes and coverage.

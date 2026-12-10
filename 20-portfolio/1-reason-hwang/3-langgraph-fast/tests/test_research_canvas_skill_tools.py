@@ -410,12 +410,13 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
 
 
 @pytest.mark.asyncio
-async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(host_staging):
+@pytest.mark.parametrize("rsi_period", [None, 2, 14])
+async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(host_staging, rsi_period):
     from graph.primary_graphs.research_canvas_agent.node.deep_research import ResearchResult
     from graph.primary_graphs.research_canvas_agent.schemas import Plan, PriceQuery
 
-    raw = ClosingPriceQuery(ticker="NVDA", count=2)
-    adjusted = PriceQuery(ticker="NVDA", count=2)
+    raw = ClosingPriceQuery(ticker="NVDA", count=3)
+    adjusted = PriceQuery(ticker="NVDA", count=3)
     reads = []
 
     async def read(query):
@@ -424,8 +425,9 @@ async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(
         return {
             "source": "Yahoo Finance", "symbol": "NVDA", "currency": "USD",
             "auto_adjust": not isinstance(query, ClosingPriceQuery),
-            "as_of": "2026-09-14", "warnings": [],
-            "bars": [{"time": "2026-09-11", "close": first_close}, {"time": "2026-09-14", "close": 220}],
+            "as_of": "2026-09-15", "warnings": [],
+            "bars": [{"time": "2026-09-11", "close": first_close}, {"time": "2026-09-14", "close": 220},
+                     {"time": "2026-09-15", "close": 217.94}],
         }
 
     async def orchestrate(model, question, ticker, lookup, status, *, stage_canvas_edit, **kwargs):
@@ -433,9 +435,13 @@ async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(
         result = await stage_canvas_edit([{"kind": "create", "instruction": question}], {})
         prices, = result["chartPrices"]
         snapshot = await lookup(adjusted)
+        assert prices.pop("rsi", None) == (None if rsi_period is None else {
+            "period": rsi_period, "asOf": "2026-09-15", "value": 50 if rsi_period == 2 else None,
+            "warmupBarsInDisplayedWindow": rsi_period,
+        })
         assert prices == {
-            "ticker": "NVDA", "interval": "1d", "count": 2, "currency": "USD", "autoAdjust": True,
-            "firstBar": snapshot["bars"][0], "lastBar": snapshot["bars"][1],
+            "ticker": "NVDA", "interval": "1d", "count": 3, "currency": "USD", "autoAdjust": True,
+            "firstBar": snapshot["bars"][0], "lastBar": snapshot["bars"][-1],
         }
         assert prices["firstBar"]["close"] == 217.94
         for summarize in (turn_execution._bounded_evidence, turn_execution._synthesis_evidence):
@@ -448,7 +454,8 @@ async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(
             assert schema is Plan
 
             async def invoke(messages):
-                return {"panels": [{"type": "price", "ticker": "NVDA", "count": 2, "title": "종가"}]}
+                indicators = [{"name": "RSI", "parameters": {"timeperiod": rsi_period}}] if rsi_period else []
+                return {"panels": [{"type": "price", "ticker": "NVDA", "count": 3, "title": "종가", "indicators": indicators}]}
 
             return SimpleNamespace(ainvoke=invoke)
 
@@ -456,7 +463,7 @@ async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(
         return []
 
     document = {"id": "draft", "title": "가격", "program": "", "blocks": [], "conversation": []}
-    state = {"question": "NVDA 최근 2거래일 가격을 표시해 줘."}
+    state = {"question": "NVDA 최근 3거래일 가격을 표시해 줘."}
     _, run = turn_execution.build_turn_execution(model=Model(), reader=read, canvas_agent=orchestrate, validator=validate)
     await run(state, turn_execution._draft_request(state, document), document, lambda _: None)
     assert reads == [ClosingPriceQuery, PriceQuery]

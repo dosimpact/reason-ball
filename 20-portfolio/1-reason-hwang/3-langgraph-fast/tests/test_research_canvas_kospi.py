@@ -110,3 +110,29 @@ def test_coverage_and_heatmap_distinguish_unavailable_insufficient_and_zero(monk
     assert 1989 in result["unavailableYears"]
     assert result["insufficientYears"] == [1991]
     assert result["missingDates"] == ["1991-05-23"]
+
+
+def test_canvas_narrative_receives_the_same_ranked_drawdowns_and_coverage_as_the_chart(monkeypatch):
+    from domains.research_canvas import kospi
+    from graph.primary_graphs.research_canvas_agent.node.turn_execution import _synthesis_observation
+
+    daily = [["date", "open", "high", "low", "close"]]
+    for year in range(1996, 2010):
+        low = 10 if year == 1997 else 80
+        daily.extend([[f"{year}0102", 100, 100, 99, 100], [f"{year}0103", 90, 92, low, 90]])
+    daily.append(["20070302", 0, 0, 0, 90])
+    monkeypatch.setattr(kospi, "read_source", lambda *args, **kwargs: repr(daily))
+    payload = kospi.read_kospi_mdd()
+    evidence = _synthesis_observation({"tool": "kospi_drawdowns", "payload": payload}, "rows")
+
+    assert evidence["firstRow"]["year"] != 1997
+    assert 1997 not in [row["year"] for row in evidence["lastRows"]]
+    assert [row["period"] for row in evidence["top"]] == [row["period"] for row in payload["top"]]
+    assert evidence["top"][0] == {
+        "period": "1997", "peakDate": "1997-01-02", "peakHigh": 100,
+        "troughDate": "1997-01-03", "troughLow": 10, "drawdownPct": -90,
+    }
+    assert evidence["observationCount"] == 14
+    assert evidence["dailyObservationCount"] == 28
+    assert evidence["missingDateCount"] == 1
+    assert evidence["missingDates"] == ["2007-03-02"]

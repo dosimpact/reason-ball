@@ -716,6 +716,19 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         for item in (payload.get("sources") or [])[:16] if isinstance(item, dict)
     ]
     report_context = {}
+    if observation.get("tool") == "kospi_drawdowns" and dataset == "rows":
+        top_fields = ("period", "peakDate", "peakHigh", "troughDate", "troughLow", "drawdownPct")
+        missing_dates = payload.get("missingDates", [])
+        report_context = {
+            "top": [{key: row[key] for key in top_fields if key in row} for row in payload.get("top", [])[:10]],
+            "rankingBasis": payload.get("rankingBasis"),
+            "firstDate": payload.get("firstDate"),
+            "dailyObservationCount": payload.get("observations"),
+            "missingDateCount": len(missing_dates),
+            "missingDates": missing_dates[:10],
+            "unavailableYears": payload.get("unavailableYears", []),
+            "insufficientYears": payload.get("insufficientYears", []),
+        }
     if observation.get("tool") == "read_filing_report":
         filing = payload.get("filing") or {}
         report_context = {
@@ -1918,12 +1931,20 @@ def build_turn_execution(
                 ):
                     # Return exactly the displayed bar window to the agent that writes the answer.
                     bars = snapshot["bars"]
-                    rendered_prices[observed_query.model_dump_json()] = {
+                    price_evidence = {
                         "ticker": observed_query.ticker, "interval": observed_query.interval,
                         "count": len(bars), "currency": snapshot.get("currency"),
                         "autoAdjust": snapshot.get("auto_adjust"),
                         "firstBar": bars[0], "lastBar": bars[-1],
                     }
+                    if rsi_period is not None:
+                        latest = rsi_for_closes([bar["close"] for bar in bars], rsi_period)[-1]
+                        price_evidence["rsi"] = {
+                            "period": rsi_period, "asOf": bars[-1]["time"],
+                            "value": round(float(latest), 2) if math.isfinite(latest) else None,
+                            "warmupBarsInDisplayedWindow": rsi_period,
+                        }
+                    rendered_prices[query.model_dump_json()] = price_evidence
                 if emit:
                     names = [name]
                     declarations = statements(delta)
