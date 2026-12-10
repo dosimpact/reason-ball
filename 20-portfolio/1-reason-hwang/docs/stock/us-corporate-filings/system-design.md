@@ -190,6 +190,10 @@ pnpm sec:sync
 
 `pnpm sec:sync --help`는 사용법만 출력하고 빌드·DB 연결·수집을 수행하지 않는다. 원문을 생략하려면 백필 API에 downloadDocuments=false를 명시한다. 이 자동 스크립트는 원문까지 수집한다.
 
+이미 저장된 메타데이터의 원문 보유율만 높일 때는 웹 BFF(기본 2980)를 실행하고 프로젝트 루트에서 `node 2-bff-apps/scripts/collect-sec-coverage.cjs --percent 30`을 실행한다. 이 명령은 수집 범위와 부족 건수를 조회한다. `--execute`를 추가하면 기존 단건 원문 수집 API로 미보유·대기 공시를 양식별 최신순으로 수집한다. 매 회차에 수집 범위의 보유율을 다시 읽어 목표 달성 여부를 확인한다.
+
+요청 하나가 끝나면 1초 쉬고 다음 공시를 요청한다. 확정된 SEC 404·410은 공시별 실패 기록을 남기고 이어간다. 403·429, 기타 수집 오류와 작업 디스크 여유 15 GiB 미만은 실행을 중지한다. 실행 중에는 루프백 포트 32987로 같은 스크립트의 중복 실행을 차단한다. 다시 실행하면 DB에 남은 대기 공시부터 이어간다. 보유율 계산과 SSE 결과 판정은 `node --test 2-bff-apps/tests/sec-collection-coverage.test.cjs`로 검증한다.
+
 ## SEC-QUERY-TICKER-001: 목록 조회의 기본 범위
 
 GET /companies와 GET /filings의 기본값은 DB companies.ticker가 NULL·빈 문자열·공백이 아닌 회사만 반환하는 것이다. cik/ticker/q 등 기존 필터와 AND로 결합하며 totalItems/totalPages에도 동일 조건을 적용한다. 기본값에서 티커 없는 회사 CIK를 지정하면 빈 목록이다. SEC-IUI-002에 따라 GET /filings에 명시적 cik와 includeFormerRegistrants=true를 함께 지정하면 해당 이전 법인의 공시도 조회한다. 회사 데이터나 공시를 삭제하지 않으며 현재 상장 여부를 의미하지 않는다. CIK+accessionNo로 이미 저장된 단일 원문을 조회하는 API는 이 목록 필터와 별개로 유지한다.
