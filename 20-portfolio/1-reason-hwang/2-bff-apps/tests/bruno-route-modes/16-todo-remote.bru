@@ -1,0 +1,17 @@
+meta {
+  name: todo-remote
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{appUrl}}/remotes/todo/remoteEntry.js
+  body: none
+  auth: none
+}
+
+tests {
+  test("todo-remote follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("remoteStatus")));
+  });
+}

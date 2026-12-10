@@ -1,0 +1,21 @@
+meta {
+  name: ixbrl
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{appUrl}}/api/sec/filings/bad/bad/ixbrl
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("ixbrl follows the route policy", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

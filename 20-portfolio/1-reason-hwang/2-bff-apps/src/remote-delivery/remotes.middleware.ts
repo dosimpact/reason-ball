@@ -218,6 +218,7 @@ function shouldSkipResponseHeader(header: string, rewritten = false) {
   const normalizedHeader = header.toLowerCase();
 
   return (
+    normalizedHeader.startsWith('access-control-') ||
     ['connection', 'content-encoding', 'content-length', 'transfer-encoding'].includes(
       normalizedHeader,
     ) ||

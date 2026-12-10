@@ -5,3 +5,5 @@ import { OpenDartController } from './open-dart.controller';
 
 @Module({ controllers: [OpenDartController], providers: [DartClient, { provide: AppConfigService, useValue: appConfig }] })
 export class OpenDartModule { }
+
+export const openDartRoute = { path: 'api/dart', module: OpenDartModule };

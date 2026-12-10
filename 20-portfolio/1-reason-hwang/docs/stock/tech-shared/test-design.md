@@ -23,6 +23,7 @@ PostgreSQL·Neo4j 통합 테스트는 문서화된 opt-in과 격리 데이터베
 | Host View | `pnpm -C 1-fe-host exec vitest run --project=storybook <대상 story>` |
 | Host E2E | `pnpm -C 1-fe-host test:e2e <대상 spec>` 및 Playwright MCP |
 | OpenUI 생성물 | `pnpm -C 1-fe-host sec-ui:generate`, `pnpm -C 1-fe-host openui:check` |
+| BFF 타입·비동기 처리 | `pnpm -C 2-bff-apps typecheck`는 TypeScript 컴파일 계약을 검사한다. `pnpm -C 2-bff-apps lint`는 ESLint로 처리 누락된 Promise와 동기 콜백 위치에 전달된 비동기 함수를 검사한다. |
 | BFF 단위·API | `pnpm -C 2-bff-apps test`, `test:modeling:e2e`, 커밋된 Bruno collection |
 | Python | `pnpm -C 3-langgraph-fast test`, `test:technical-analysis`, `test:sec-modeling`, `test:talib-agent` |
 | API collection | 각 패키지의 `pnpm bruno` 또는 `pnpm exec bru run ...` |

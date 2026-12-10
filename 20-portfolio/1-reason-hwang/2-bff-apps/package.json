@@ -8,13 +8,15 @@
     "build": "nest build",
     "start": "NODE_ENV=production node dist/main.js",
     "start:prod": "NODE_ENV=production node dist/main.js",
-    "lint": "tsc --noEmit",
+    "lint": "eslint --max-warnings=0 src",
+    "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test tests/*.test.cjs",
     "test:sec-live": "pnpm build && node scripts/verify-sec-database.cjs",
     "sec:sync": "bash scripts/sync-sec.sh",
     "sec:import-files": "pnpm build && node scripts/import-filing-files.cjs",
     "test:companies:e2e": "pnpm build && node scripts/verify-company-pagination.cjs",
     "test:filing-routes:e2e": "pnpm build && node scripts/verify-company-pagination.cjs --filing-routes",
+    "test:routes:e2e": "pnpm build && node scripts/verify-route-modes.cjs",
     "test:modeling:e2e": "pnpm build && node scripts/verify-sec-modeling.cjs",
     "test:modeling:live": "node scripts/verify-sec-modeling-live.cjs",
     "sec:modeling:batch": "node --env-file=.env scripts/sec-modeling-batch.cjs",
@@ -42,6 +44,8 @@
     "@types/express": "^4.17.21",
     "@types/node": "^20.17.10",
     "@types/yauzl": "^2.10.3",
-    "typescript": "^5.7.2"
+    "eslint": "^8.57.1",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2"
   }
 }

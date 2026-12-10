@@ -1,0 +1,21 @@
+meta {
+  name: companies
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{appUrl}}/api/sec/companies
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("companies follows the route policy", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

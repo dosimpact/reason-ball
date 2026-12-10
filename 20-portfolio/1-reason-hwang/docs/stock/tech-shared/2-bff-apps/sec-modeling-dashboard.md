@@ -41,6 +41,14 @@ create/cancel/retry/results/search/facts/evidence 등 기존 pipeline과 URL은 
 
 구현은 sec-modeling.controller.ts, service/sec-modeling.service.ts, service/sec-modeling.store.ts가 소유한다. `scripts/serve-sec-modeling-admin-fixture.cjs`의 격리 PostgreSQL·Nest에 Bruno `modeling/admin`의 BFF·fixture 요청 26건을 실행했다. 필드 경계를 넘는 검색어와 실제 기업명, 중복 CIK, 원문 버전 불일치를 확인했다. 전용 Playwright MCP의 Host 모델링 화면에서도 두 검색어의 결과 차이를 확인했다. Python 내부 batch 검증은 [활성 publication 배치 조회](../3-langgraph-fast/sec-modeling-status.md)를 참조한다.
 
+## Python 응답 검증
+
+`SecModelingClient`에서 개별·배치 게시 상태, 완료 필터용 publication 요약, 실행 상태, 취소 확인 및 결과 페이지의 응답 형식을 확인한다. 배치 상태는 요청한 공시와 일대일로 일치해야 하며 요약의 중복 공시도 거부한다. 게시물이 없는 공시의 빈 stages와 구버전 generation의 부가 속성은 허용한다.
+
+일치하지 않는 실행 ID, 잘못된 NDJSON 이벤트 및 generation ID가 없는 완료 이벤트는 실행 기록에 저장하기 전에 거부한다. 실행 상태가 SUCCEEDED인 응답은 generation ID가 필요하다. Python의 빈 줄 keepalive는 연결 활동으로만 처리한다. 잘못된 개별 상태·결과 응답은 502다. 목록의 상태 누락·오류는 unavailable로 표시하고, 완료 필터의 publication을 확인할 수 없으면 503을 반환한다.
+
+`pnpm -C 2-bff-apps test:modeling:e2e`는 격리 PostgreSQL과 Nest에서 잘못된 개별 상태·배치 상태·publication 요약의 HTTP 처리, 잘못된 2단계 접수 방지, 기존 실행 수명 주기 및 Bruno 목록·이력 요청을 검증한다. `pnpm -C 2-bff-apps test`는 경량 HTTP fixture로 JSON 및 NDJSON의 추가 오류 사례를 확인한다.
+
 ## 배포와 호환성
 
 신규 목록은 Python의 batch 상태 API가 필요하므로 BFF와 Python을 함께 배포한다. Python을 먼저 배포하면 기존 개별 GET을 유지한 상태에서 새 API를 추가할 수 있다. 그다음 BFF를 배포하는 순서를 권장한다. 이전 Python에 새 BFF만 붙으면 행은 유지되지만 publication 상태가 unavailable이 된다. 자동 N+1 fallback은 추가하지 않는다.

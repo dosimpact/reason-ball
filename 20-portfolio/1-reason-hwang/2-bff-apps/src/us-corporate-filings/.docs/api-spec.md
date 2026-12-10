@@ -1,6 +1,6 @@
 # US Corporate Filings BFF API
 
-Prefix: `/api/sec`. Swagger: `/docs/sec`.
+Prefix: `/api/sec`. Local Swagger: `/docs/sec`. Daily-index HTTP controls, collector/modeling overview, and single-filing download jobs are local development routes. The internal collection and modeling URLs serve deployed SEC and Research Canvas callers.
 
 | Method | Path | Response |
 | --- | --- | --- |

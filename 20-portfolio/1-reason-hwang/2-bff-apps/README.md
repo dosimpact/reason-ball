@@ -14,6 +14,7 @@ NestJS SEC 공시 수집·조회 API와 Vite Remote 전달 서버. 기본 포트
 pnpm --filter @reason-hwang/bff-apps dev
 pnpm --filter @reason-hwang/bff-apps test
 pnpm --filter @reason-hwang/bff-apps lint
+pnpm --filter @reason-hwang/bff-apps typecheck
 pnpm --filter @reason-hwang/bff-apps test:companies:e2e
 pnpm --filter @reason-hwang/bff-apps test:filing-routes:e2e
 ```

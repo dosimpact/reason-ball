@@ -57,7 +57,7 @@ The delivery path is:
 Browser
   -> /api/remote-proxy/remotes/{name}/remoteEntry.js on Next.js
   -> /remotes/{name}/remoteEntry.js on the BFF
-  -> Vite server in development, or remotes/{name}/dist in production
+  -> Vite server or remotes/{name}/dist in the local server profile
 ```
 
 Do not load remote dev servers directly from the host or introduce a shared React singleton without an explicit architecture decision. Keep remote delivery and SEC modules independently testable.
@@ -72,7 +72,7 @@ Remote definitions must remain consistent between `1-fe-host/src/shared/lib/remo
 2. Expose SEC EDGAR collection, query and modeling operations under `/api/sec/*`.
 3. Forward the supported manual Open DART queries under `/api/dart/*`.
 
-The SEC collection surface covers company synchronization and listing, collection overview, daily index synchronization and status, filing retrieval with original/amendment links, direct single-document content, accession-specific download/retry SSE, and selected/all-company backfill POST SSE. The accession-specific operation requires an existing filing record and affects only that CIK+accession pair. Modeling run controls live under `/api/sec/modeling/*`. PostgreSQL access is implemented with TypeORM entities and migrations. Swagger is enabled by default at `/docs/sec`, with JSON and YAML documents below that path. Set `SWAGGER_ENABLED=false` to disable it.
+The SEC collection surface covers company synchronization and listing, collection overview, daily index synchronization and status, filing retrieval with original/amendment links, direct single-document content, accession-specific download/retry SSE, and selected/all-company backfill POST SSE. The accession-specific operation requires an existing filing record and affects only that CIK+accession pair. Modeling run controls live under `/api/sec/modeling/*`. PostgreSQL access is implemented with TypeORM entities and migrations. In the local server profile Swagger is enabled by default at `/docs/sec`, with JSON and YAML documents below that path. Set `SWAGGER_ENABLED=false` to disable it.
 
 SEC primary-document bodies are stored with metadata in PostgreSQL; report queries no longer read local filing paths. See the [filing system design](../us-corporate-filings/system-design.md) for migration and content-size limits. Bulk submissions ZIP remains a local, reproducible cache.
 
@@ -132,7 +132,7 @@ Services communicate on the `graph-rag` Docker network. Persistent data is bind-
 
 - Keep browser access to remotes and LangGraph behind the Next.js proxy unless an explicit architecture change is accepted.
 - Do not expose OAuth token files or `.env` secrets.
-- Disable public Swagger exposure in environments where API discovery is not intended.
+- The BFF enables Swagger, DART manual testing and Template/Todo delivery in the [local server profile](2-bff-apps/INDEX.md#bff-routes-001-개발-도구와-운영-api). Direct browser CORS uses an exact origin allowlist.
 - Use environment-specific database credentials; example credentials are development placeholders only.
 - Treat exporter/database privileges as local-development defaults and use restricted monitoring roles in production.
 

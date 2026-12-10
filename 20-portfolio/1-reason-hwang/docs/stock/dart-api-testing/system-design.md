@@ -2,7 +2,7 @@
 
 ## DART-TESTING-001: 패키지 경계
 
-NestJS BFF의 독립 DART 업무 모듈과 Host의 독립 FSD slice를 사용한다. SEC 수집 모듈·DB entity를 DART 외부 응답 타입으로 재사용하지 않는다. 외부 DART 통신은 `lib` 계층이 소유하고 controller는 HTTP 계약을 조율한다. 단순 외부 조회에 별도 수집 service나 DB 계층을 추가하지 않는다. Host는 기존 same-origin BFF proxy를 사용한다. BFF는 `src/open-dart`의 `OpenDartModule`과 `src/lib/dart` 외부 client로 분리한다. Host `/dart-collector`는 `app/dart-collector`에서 `_pages/dart-collector`의 api/model/ui slice로 연결한다. `/api/remote-proxy/api/dart/*`를 통해 다음 기존 Open DART 형식의 GET 경로를 호출한다.
+NestJS BFF의 독립 DART 업무 모듈과 Host의 독립 FSD slice를 사용한다. SEC 수집 모듈·DB entity를 DART 외부 응답 타입으로 재사용하지 않는다. 외부 DART 통신은 `lib` 계층이 소유하고 controller는 HTTP 계약을 조율한다. 단순 외부 조회에 별도 수집 service나 DB 계층을 추가하지 않는다. Host는 기존 same-origin BFF proxy를 사용한다. BFF는 [로컬 개발 서버 프로필](../tech-shared/2-bff-apps/INDEX.md#bff-routes-001-개발-도구와-운영-api)에서 DART 모듈을 등록한다. BFF는 `src/open-dart`의 `OpenDartModule`과 `src/lib/dart` 외부 client로 분리한다. Host `/dart-collector`는 `app/dart-collector`에서 `_pages/dart-collector`의 api/model/ui slice로 연결한다. `/api/remote-proxy/api/dart/*`를 통해 다음 기존 Open DART 형식의 GET 경로를 호출한다.
 
 | BFF 경로 | 기능 | 성공 형식 |
 | --- | --- | --- |

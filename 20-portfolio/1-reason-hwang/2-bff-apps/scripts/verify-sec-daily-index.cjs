@@ -66,6 +66,8 @@ async function startPostgres() {
 async function startApp(databaseUrl) {
   fixtureDir = mkdtempSync(path.join(tmpdir(), 'sec-daily-index-fixture-'));
   Object.assign(process.env, {
+    APP_ENV: 'local',
+    NODE_ENV: 'test',
     DATABASE_URL: databaseUrl,
     SEC_DAILY_INDEX_START_DATE: firstDate,
     SEC_DAILY_INDEX_INTERVAL_MINUTES: '0',
@@ -82,7 +84,6 @@ async function startApp(databaseUrl) {
   const { Filing } = require('../dist/us-corporate-filings/entity/filing.entity');
 
   app = await NestFactory.create(AppModule, { logger: ['error'], abortOnError: false });
-  app.setGlobalPrefix('api/sec');
   const sec = app.get(SecClientService);
   const gate = serve ? Promise.resolve() : new Promise(resolve => { releaseFirstIndex = resolve; });
   const indexReads = [];

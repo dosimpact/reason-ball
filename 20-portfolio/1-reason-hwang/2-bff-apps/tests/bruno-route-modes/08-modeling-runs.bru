@@ -1,0 +1,21 @@
+meta {
+  name: modeling-runs
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{appUrl}}/api/sec/modeling/runs
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("modeling-runs follows the route policy", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

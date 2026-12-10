@@ -242,8 +242,8 @@ export class SecModelingStore {
         [run.id, event.workUnitId, event.status || 'RUNNING', event]);
     });
   }
-  async finish(run: ModelingRun, status: string, result: any, reconciled = false): Promise<void> {
-    await this.db.transaction(async manager => {
+  async finish(run: ModelingRun, status: string, result: any, reconciled = false): Promise<boolean> {
+    return this.db.transaction(async manager => {
       const updated = await manager.query(`UPDATE sec_modeling.runs SET status=$3,finished_at=now(),lease_until=NULL,
         output_generation_id=$4,counts=$5,error=$6 WHERE id=$1 AND execution_token=$2 AND status='RUNNING' AND ($7 OR lease_until>now()) RETURNING id`,
         [run.id, run.executionToken, status, result.generationId || null, result.counts || null,
@@ -252,6 +252,7 @@ export class SecModelingStore {
         await this.settleUnits(manager, run.id, status, result);
         await manager.query('INSERT INTO sec_modeling.events(run_id,type,payload) VALUES($1,$2,$3)', [run.id, status.toLowerCase(), result]);
       }
+      return updated[1] > 0;
     });
   }
   async cancel(id: string): Promise<ModelingRun> {
@@ -274,9 +275,12 @@ export class SecModelingStore {
       payload=u.payload || jsonb_build_object('status',r.status,'terminalReason',
         jsonb_build_object('code',coalesce(r.error->>'code','RUN_' || r.status),
                           'message',coalesce(r.error->>'message','Reconciled with terminal run state')))
-      FROM sec_modeling.runs r WHERE r.id=u.run_id AND r.status IN ('SUCCEEDED','FAILED','CANCELLED')
+      FROM sec_modeling.runs r JOIN sec_modeling.jobs j ON j.id=r.job_id
+      WHERE r.id=u.run_id AND r.status IN ('SUCCEEDED','FAILED','CANCELLED')
       AND r.config->>'batchTag' IS NOT DISTINCT FROM $1::text
-      AND u.status NOT IN ('SUCCEEDED','FAILED','CANCELLED','INTERRUPTED')`, [this.settings.secModelingWorkerBatchTag]);
+      AND ($2::smallint[] IS NULL OR j.stage=ANY($2::smallint[]))
+      AND u.status NOT IN ('SUCCEEDED','FAILED','CANCELLED','INTERRUPTED')`,
+    [this.settings.secModelingWorkerBatchTag, this.workerStages]);
   }
   private async settleUnits(manager: EntityManager, id: string, status: string, result: any): Promise<void> {
     const payload = { status, terminalReason: {

@@ -316,7 +316,11 @@ Company/Filing/Item/SecVector는 보호하고, PostgreSQL 원본·실행 이력�
 PostgreSQL `sec_modeling` namespace에 jobs, runs, work_units, events를 관리한다.
 공시·단계별 활성 실행의 중복을 DB에서 막는다. 짧은 transaction으로 claim한 뒤 DB lock을
 유지하지 않고 Python을 호출한다. lease와 execution token으로 오래된 실행기의 갱신을 차단한다.
-긴 Item을 처리하는 동안 Python은 진행 이벤트가 없는 15초마다 NDJSON 빈 줄을 보내 HTTP 연결을 유지한다. BFF는 빈 줄을 건너뛴다. 재시도는 새 run으로 생성하고 이전 오류·이벤트를 보존한다. 청크별 성공 결과를 검증 후 재사용한다.
+긴 Item을 처리하는 동안 Python은 진행 이벤트가 없는 15초마다 NDJSON 빈 줄을 보내 HTTP 연결을 유지한다. BFF는 응답 헤더·빈 줄·유효 이벤트로 연결 무응답 제한 `SEC_MODELING_STREAM_INACTIVITY_MS`(기본 120,000ms)을 갱신한다. 실제 이벤트 간 진행 제한 `SEC_MODELING_STREAM_PROGRESS_TIMEOUT_MS`(기본 1,800,000ms)은 유효 이벤트로만 갱신한다. 진행 제한의 기본값은 180초 모델 호출과 재시도, Item 단위 일괄 처리 시간을 고려한다. 제한에 도달하면 BFF는 스트림을 중단하고 원격 실행을 대조한다. 대조에서 게시된 generation을 찾으면 성공으로 기록한다. 게시가 확인되지 않으면 execution token으로 원격 실행을 차단한 뒤 상태를 다시 확인한다. 원격 호출 실패나 계속 RUNNING인 상태는 lease 만료 후 다시 대조한다. 재시도는 새 run으로 생성하고 이전 오류·이벤트를 보존한다. 청크별 성공 결과를 검증 후 재사용한다.
+
+서비스 키가 구성된 활성 워커는 첫 작업을 가져오기 전에 자신이 담당하는 배치 태그와 단계의 과거 종료 작업을 정리한다. 정리에 실패하면 다음 워커 주기에 다시 시도한다. 복구 로그는 run ID·공시·단계·복구 사유·원격 상태·결과를 기록하고, 실패 시 어느 대조 단계에서 재시도가 필요한지 나타낸다.
+
+`pnpm -C 2-bff-apps test:modeling:e2e`는 격리 PostgreSQL과 원격 실행 fixture에서 스트림 무응답, 빈 줄만 도착하는 진행 중단, 응답 유실 후 게시 복구, lease 만료 및 단계별 종료 작업 정리를 검증한다. 실제 모델 호출의 진행 시간은 이 fixture 검증 범위 밖이다.
 
 Neo4j 결과는 generation별 staging으로 생성한 뒤 검증을 통과한 generation만 활성화한다.
 검색·결과 목록은 활성 generation만 사용한다. 이미 게시된 과거 generation의 evidence ID는

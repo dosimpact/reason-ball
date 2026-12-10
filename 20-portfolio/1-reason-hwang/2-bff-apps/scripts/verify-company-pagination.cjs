@@ -34,6 +34,9 @@ async function main() {
     catch { await delay(500); }
   }
   if (!ready) throw new Error('Temporary PostgreSQL did not become ready');
+  process.env.APP_ENV = 'local';
+  process.env.NODE_ENV = 'test';
+  process.env.SWAGGER_ENABLED = 'true';
   process.env.DATABASE_URL = `postgresql://postgres:fixture@127.0.0.1:${port}/company_test`;
   if (routeSuite) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><title>Fixture</title></svg>';
@@ -68,18 +71,12 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   }
   require('reflect-metadata');
   const { NestFactory } = require('@nestjs/core');
-  const { SwaggerModule, DocumentBuilder } = require('@nestjs/swagger');
   const { DataSource } = require('typeorm');
   const { AppModule } = require('../dist/app.module');
   const { Company } = require('../dist/us-corporate-filings/entity/company.entity');
   app = await NestFactory.create(AppModule, { logger: ['error'] });
-  const { DART_ENDPOINTS } = require('../dist/lib/dart/dart.client');
-  app.setGlobalPrefix('api/sec', { exclude: DART_ENDPOINTS.map(endpoint => `api/dart/${endpoint}`) });
-  if (routeSuite) {
-    const { createRemotesMiddleware } = require('../dist/remote-delivery/remotes.middleware');
-    app.use('/remotes/:name', createRemotesMiddleware());
-  }
-  SwaggerModule.setup('docs/sec', app, SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Company pagination fixture').setVersion('1').build()));
+  const { configureAppHttp } = require('../dist/app-http');
+  configureAppHttp(app);
   await app.init();
   await app.get(DataSource).getRepository(Company).save(Array.from({ length: 5 }, (_, i) => ({
     cik: String(i + 1).padStart(10, '0'), ticker: ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'][i],
@@ -177,7 +174,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   await app.listen(0, '127.0.0.1');
   const baseUrl = `${await app.getUrl()}/api/sec`;
   console.log(`Owned fixture API: ${baseUrl}`);
-  const openapi = await (await fetch(`${await app.getUrl()}/docs/sec-json`)).json();
+  const openapi = await (await fetch(`${await app.getUrl()}/docs/sec/openapi.json`)).json();
   const companySchema = openapi.components.schemas.CompaniesListResponseDto;
   if (Object.keys(companySchema.properties).sort().join(',') !== 'items,pagination') throw new Error('Company Swagger response must contain only items and pagination');
   console.log('PASS company Swagger response schema');

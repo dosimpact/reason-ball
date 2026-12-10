@@ -1,0 +1,25 @@
+meta {
+  name: collect-selected
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{appUrl}}/api/sec/company-filing-sync-jobs
+  body: json
+  auth: none
+}
+
+body:json {
+  {"ciks":[]}
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("collect-selected follows the route policy", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

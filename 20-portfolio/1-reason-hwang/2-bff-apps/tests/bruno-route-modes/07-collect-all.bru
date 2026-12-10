@@ -1,0 +1,25 @@
+meta {
+  name: collect-all
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{appUrl}}/api/sec/all-company-filing-sync-jobs
+  body: json
+  auth: none
+}
+
+body:json {
+  {"years":0}
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("collect-all follows the route policy", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

@@ -1,0 +1,17 @@
+meta {
+  name: swagger-ui
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{appUrl}}/docs/sec
+  body: none
+  auth: none
+}
+
+tests {
+  test("swagger-ui follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("swaggerStatus")));
+  });
+}

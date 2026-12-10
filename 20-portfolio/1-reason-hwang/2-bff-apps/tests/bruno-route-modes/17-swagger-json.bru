@@ -1,0 +1,22 @@
+meta {
+  name: swagger-json
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{appUrl}}/docs/sec/openapi.json
+  body: none
+  auth: none
+}
+
+tests {
+  test("swagger-json follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("swaggerStatus")));
+    if (res.getStatus() === 200) {
+      expect(res.getBody().paths).to.have.property("/api/sec/companies");
+      expect(res.getBody().paths).to.have.property("/api/sec/modeling/runs");
+      expect(res.getBody().paths).to.have.property("/api/dart/company.json");
+    }
+  });
+}

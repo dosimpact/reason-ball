@@ -46,6 +46,8 @@ async function main() {
     res.statusCode = 404; res.end(JSON.stringify({ message: 'Fixture endpoint not configured' }));
   });
   await new Promise(resolve => remote.listen(3986, '127.0.0.1', resolve));
+  process.env.APP_ENV = 'local';
+  process.env.NODE_ENV = 'test';
   process.env.DATABASE_URL = `postgresql://postgres:fixture@127.0.0.1:${port}/modeling_test`;
   process.env.SEC_MODELING_URL = 'http://127.0.0.1:3986';
   process.env.SEC_MODELING_KEY = 'qa-fixture-only';
@@ -59,7 +61,6 @@ async function main() {
   const { DataSource } = require('typeorm');
   const { AppModule } = require(path.join(build, 'app.module.js'));
   app = await NestFactory.create(AppModule, { logger: ['error'] });
-  app.setGlobalPrefix('api/sec');
   await app.listen(3980, '127.0.0.1');
   const db = app.get(DataSource);
   await db.query(`INSERT INTO companies(cik,name,ticker) VALUES

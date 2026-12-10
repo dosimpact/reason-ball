@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, BadRequestException, UseGuards } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { SecModelingService, filingIdentity, pageNumber, pageLimit, modelingFilters, stageNumber } from './service/sec-modeling.service';
+
+import { LocalRouteGuard } from '../shared/local-route.guard';
 
 @ApiTags('SEC Modeling')
 @Controller('modeling')
@@ -11,6 +13,7 @@ export class SecModelingController {
     const filters = modelingFilters(query);
     return this.modeling.filings(pageLimit(query.limit, 20), pageNumber(query.offset, 0, 1000000), filters.cik, filters);
   }
+  @UseGuards(LocalRouteGuard)
   @Get('overview')
   overview(@Query() query: Record<string, string>) {
     return this.modeling.overview(modelingFilters(query));
@@ -50,13 +53,13 @@ export class SecModelingController {
   @Get('filings/:cik/:accessionNo/status')
   status(@Param('cik') cik: string, @Param('accessionNo') accession: string) {
     [cik, accession] = filingIdentity(cik, accession);
-    return this.modeling.client.request(`/internal/sec-modeling/filings/${cik}/${accession}/status`);
+    return this.modeling.client.status(cik, accession);
   }
   @Get('filings/:cik/:accessionNo/results/:stage')
   results(@Param('cik') cik: string, @Param('accessionNo') accession: string, @Param('stage') stage: string,
     @Query('limit') limit?: string, @Query('offset') offset?: string) {
     [cik, accession] = filingIdentity(cik, accession);
-    return this.modeling.client.request(`/internal/sec-modeling/filings/${cik}/${accession}/results/${stageNumber(stage)}?limit=${pageLimit(limit, 50)}&offset=${pageNumber(offset, 0, 1000000)}`);
+    return this.modeling.client.results(cik, accession, stageNumber(stage), pageLimit(limit, 50), pageNumber(offset, 0, 1000000));
   }
   @Post('search')
   @HttpCode(200)

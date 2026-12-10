@@ -1,0 +1,22 @@
+meta {
+  name: cors-server
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{appUrl}}/api/sec/companies
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("cors-server follows the route policy", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("access-control-allow-origin")).to.be.oneOf([undefined, null]);
+  });
+}

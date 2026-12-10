@@ -310,9 +310,15 @@ importers:
       '@types/yauzl':
         specifier: ^2.10.3
         version: 2.10.3
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.18.2
+        version: 8.70.0(eslint@8.57.1)(typescript@5.9.3)
 
   2-bff-apps/remotes/template:
     dependencies:

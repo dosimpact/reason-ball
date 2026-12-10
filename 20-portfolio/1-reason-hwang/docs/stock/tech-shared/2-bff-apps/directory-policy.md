@@ -4,7 +4,7 @@
 
 ## 1. 기본 원칙
 
-1. SEC 업무는 `UsCorporateFilingsModule`, 한국 Open DART 중계는 독립 `OpenDartModule`이 소유하며 `AppModule`에 각각 장착한다. 사용자 명시 요청에 따른 `DART-API-001` 확장으로, 두 모듈은 서비스·repository·외부 client를 공유하거나 상호 의존하지 않는다.
+1. SEC 업무는 `UsCorporateFilingsModule`, 한국 Open DART 중계는 독립 `OpenDartModule`이 소유하며 `AppModule`은 SEC 모듈을 공통으로 장착하고, Open DART는 로컬 개발 서버에서 장착한다. 사용자 명시 요청에 따른 `DART-API-001` 확장으로, 두 모듈은 서비스·repository·외부 client를 공유하거나 상호 의존하지 않는다.
 2. 외부 API 연동은 `src/lib/{provider}/`에 둔다. SEC HTTP·ZIP 처리·외부 응답 타입·명세를 `lib/sec`에 모은다.
 3. 업무 데이터와 API DTO는 `src/us-corporate-filings/entity/`에 둔다.
 4. 서비스는 사용자 업무 기준으로만 나눈다. 읽기·쓰기라는 이유만으로 QueryService/CommandService를 추가하지 않는다.
@@ -137,8 +137,8 @@ POST /all-company-filing-sync-jobs는 실행 시작 시 DB companies에서 ticke
 
 ## DART-API-001: 독립 Open DART 모듈
 
-`src/open-dart/`의 controller·입력 검증·module이 공개 API를 소유하며 외부 HTTP·크기 제한·ZIP 식별·외부 오류 변환은 `src/lib/dart/dart.client.ts`에 둔다. `src/shared/config.service.ts`의 `API_K_DART` 서버 snapshot을 DI로 사용한다. SEC client·SEC 업무 서비스·DB repository를 사용하지 않는다.
+`src/open-dart/`의 controller·입력 검증·module이 로컬 API를 소유하며 외부 HTTP·크기 제한·ZIP 식별·외부 오류 변환은 `src/lib/dart/dart.client.ts`에 둔다. `src/shared/config.service.ts`의 `API_K_DART` 서버 snapshot을 DI로 사용한다. SEC client·SEC 업무 서비스·DB repository를 사용하지 않는다.
 
-기존 `api/sec` 전역 prefix는 유지한다. `main.ts`는 고정 DART 5개 경로만 prefix 적용에서 제외하고 `@Controller('api/dart')`에 연결한다. 기존 SEC 경로를 바꾸거나 DART를 SEC URL 아래에 묶지 않기 위한 예외다. 동작 계약은 [DART API Testing 시스템 설계](../../dart-api-testing/system-design.md)를 따른다.
+`RouterModule`은 각 기능 모듈이 선언한 prefix를 등록한다. SEC는 `/api/sec`, 로컬 Open DART는 `/api/dart`를 사용한다. 동작 계약은 [DART API Testing 시스템 설계](../../dart-api-testing/system-design.md)를 따른다.
 
 기업 개황 중계의 고정 응답 및 브라우저 검증 범위는 [DART 시스템 설계](../../dart-api-testing/system-design.md#실행-검증-상태)를 따른다.

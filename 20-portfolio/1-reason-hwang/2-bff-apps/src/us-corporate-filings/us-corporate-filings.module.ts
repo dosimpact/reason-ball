@@ -32,3 +32,5 @@ import { UsCorporateFilingsController } from './us-corporate-filings.controller'
   ],
 })
 export class UsCorporateFilingsModule { }
+
+export const usCorporateFilingsRoute = { path: 'api/sec', module: UsCorporateFilingsModule };

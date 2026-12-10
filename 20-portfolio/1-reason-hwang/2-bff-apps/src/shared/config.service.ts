@@ -13,14 +13,18 @@ export class AppConfigService {
   get secModelingUrl() { return this.settings.secModelingUrl; }
   get secModelingKey() { return this.settings.secModelingKey; }
   get secModelingWorkerEnabled() { return this.settings.secModelingWorkerEnabled; }
+  get secModelingStreamInactivityMs() { return this.settings.secModelingStreamInactivityMs; }
+  get secModelingStreamProgressTimeoutMs() { return this.settings.secModelingStreamProgressTimeoutMs; }
   get secModelingWorkerBatchTag() { return this.settings.secModelingWorkerBatchTag; }
   get secModelingWorkerLane() { return this.settings.secModelingWorkerLane; }
   get secModelingSourceMaxActive() { return this.settings.secModelingSourceMaxActive; }
   get secModelingStage2MaxActive() { return this.settings.secModelingStage2MaxActive; }
+  get localDevToolsEnabled() { return this.settings.localDevToolsEnabled; }
   get appEnv() { return this.settings.appEnv; }
   get logDir() { return this.settings.logDir; }
   get logLevel() { return this.settings.logLevel; }
   get appHost() { return this.settings.appHost; }
+  get corsAllowedOrigins() { return this.settings.corsAllowedOrigins; }
   get appPort() { return this.settings.appPort; }
   get databaseUrl() { return this.settings.databaseUrl; }
   get postgresHost() { return this.settings.postgresHost; }
@@ -108,19 +112,31 @@ export function readEnvironment(env: NodeJS.ProcessEnv, cwd = process.cwd()) {
   };
   const appEnv = environments[rawEnv];
   if (!appEnv) throw new Error('APP_ENV must be local, stage or prod.');
+  const corsAllowedOrigins = (env.CORS_ALLOWED_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean);
+  for (const origin of corsAllowedOrigins) {
+    try {
+      const parsed = new URL(origin);
+      if (!['http:', 'https:'].includes(parsed.protocol) || origin !== parsed.origin) throw new Error();
+    } catch {
+      throw new Error('CORS_ALLOWED_ORIGINS must be a comma-separated list of exact HTTP(S) origins.');
+    }
+  }
   const logLevel = env.LOG_LEVEL ?? (appEnv === 'local' ? 'debug' : 'info');
   if (!['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly'].includes(logLevel)) throw new Error('Invalid LOG_LEVEL.');
   return Object.freeze({
-    appEnv, logLevel, secDailyIndexStartDate, secDailyIndexIntervalMinutes,
+    appEnv, localDevToolsEnabled: appEnv === 'local' && env.NODE_ENV !== 'production', logLevel, secDailyIndexStartDate, secDailyIndexIntervalMinutes,
     secModelingUrl: url('SEC_MODELING_URL', 'http://127.0.0.1:2981', ['http:', 'https:']),
     secModelingKey: env.SEC_MODELING_KEY ?? '',
     secModelingWorkerEnabled: modelingWorker === 'true',
+    secModelingStreamInactivityMs: integer('SEC_MODELING_STREAM_INACTIVITY_MS', 120000, 1, 2147483647),
+    secModelingStreamProgressTimeoutMs: integer('SEC_MODELING_STREAM_PROGRESS_TIMEOUT_MS', 1800000, 1, 2147483647),
     secModelingWorkerBatchTag: modelingBatchTag,
     secModelingWorkerLane: modelingWorkerLane,
     secModelingSourceMaxActive: modelingSourceMaxActive,
     secModelingStage2MaxActive: modelingStage2MaxActive,
     logDir: path.resolve(cwd, env.LOG_DIR ?? './data/logs'),
     appHost: env.APP_HOST ?? '0.0.0.0',
+    corsAllowedOrigins,
     appPort: env.PORT !== undefined ? integer('PORT', 2801, 0, 65535) : integer('APP_PORT', 2801, 0, 65535),
     databaseUrl: url('DATABASE_URL', '', ['postgres:', 'postgresql:'], true),
     postgresHost: env.POSTGRES_HOST ?? 'localhost',

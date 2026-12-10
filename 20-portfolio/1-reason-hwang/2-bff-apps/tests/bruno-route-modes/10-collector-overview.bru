@@ -1,0 +1,17 @@
+meta {
+  name: collector-overview
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{appUrl}}/api/sec/overview
+  body: none
+  auth: none
+}
+
+tests {
+  test("collector-overview follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("overviewStatus")));
+  });
+}

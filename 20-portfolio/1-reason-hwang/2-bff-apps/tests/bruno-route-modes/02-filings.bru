@@ -1,0 +1,21 @@
+meta {
+  name: filings
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{appUrl}}/api/sec/filings
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("filings follows the route policy", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

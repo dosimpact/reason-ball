@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { SecModelingClient } from '../../lib/sec-modeling/sec-modeling.client';
+import { FilingIdentity, filingKey, ModelingStages } from '../../lib/sec-modeling/sec-modeling.responses';
 import { SecModelingStore, ModelingFilingFilters } from './sec-modeling.store';
 
 export function stageNumber(value: string): number {
@@ -64,7 +65,7 @@ export class SecModelingService {
     if (!filing.hasSource) throw new ConflictException('Source HTML is required');
     let input: string | null = null;
     if (stage === 2) {
-      const status = await this.client.request(`/internal/sec-modeling/filings/${cik}/${accessionNo}/status`);
+      const status = await this.client.status(cik, accessionNo);
       const prior = status.stages?.['1'];
       if (!prior?.generationId || prior.sourceHash !== filing.sourceHash) throw new ConflictException('A current model-1 generation is required');
       input = prior.generationId;
@@ -78,10 +79,7 @@ export class SecModelingService {
   private async publicationFilters(filters: ModelingFilingFilters): Promise<ModelingFilingFilters> {
     if (!filters.completedStages?.length) return filters;
     try {
-      const response = await this.client.request('/internal/sec-modeling/filings/publications');
-      if (!Array.isArray(response.items) || response.items.some((item: any) =>
-        typeof item.cik !== 'string' || typeof item.accessionNo !== 'string' || !item.stages || typeof item.stages !== 'object' || Array.isArray(item.stages))) throw new Error('Invalid publication summary');
-      return { ...filters, publications: response.items };
+      return { ...filters, publications: await this.client.publications() };
     } catch {
       throw new ServiceUnavailableException('Current modeling publications unavailable; completion filter cannot be evaluated');
     }
@@ -96,23 +94,21 @@ export class SecModelingService {
     const result = await this.store.filings(limit, offset, cik, filters);
     if (!result.items.length) return result;
     const latestRuns = await this.store.latestRuns(result.items);
-    let publishedByFiling = new Map<string, any>();
+    let publishedByFiling = new Map<string, ModelingStages>();
     let serviceError: string | undefined;
     try {
-      const response = await this.client.request('/internal/sec-modeling/filings/status', {
-        filings: result.items.map((f: any) => ({ cik: f.cik, accessionNo: f.accessionNo })),
-      });
-      if (!Array.isArray(response.items) || response.items.length !== result.items.length || response.items.some((item: any) => !item.stages || typeof item.stages !== 'object' || Array.isArray(item.stages))) throw new Error('Incomplete publication status');
-      publishedByFiling = new Map(response.items.map((f: any) => [`${f.cik}:${f.accessionNo}`, f.stages || {}]));
-      if (result.items.some((f: any) => !publishedByFiling.has(`${f.cik}:${f.accessionNo}`))) throw new Error('Missing publication status');
+      const publications = await this.client.statuses(
+        result.items.map(({ cik, accessionNo }: FilingIdentity) => ({ cik, accessionNo })),
+      );
+      publishedByFiling = new Map(publications.map(filing => [filingKey(filing), filing.stages]));
     } catch { serviceError = 'Modeling service unavailable'; }
     result.items = result.items.map((filing: any) => {
       const runs = latestRuns.filter(run => run.cik === filing.cik && run.accessionNo === filing.accessionNo);
-      const published = serviceError ? {} : publishedByFiling.get(`${filing.cik}:${filing.accessionNo}`) || {};
+      const published = serviceError ? {} : publishedByFiling.get(filingKey(filing)) || {};
       const stages: Record<string, any> = {};
-      for (const stage of [1, 2, 3]) {
+      for (const stage of [1, 2, 3] as const) {
         const latestRun = runs.find((run: any) => run.stage === stage);
-        const generation = published[String(stage)];
+        const generation = published[stage];
         const readiness = !filing.hasSource || (stage === 2 && (!published['1']?.generationId || published['1'].sourceHash !== filing.sourceHash)) ? 'input_required'
           : generation && (generation.sourceHash !== filing.sourceHash || (stage === 2 && generation.inputGenerationId !== published['1']?.generationId)) ? 'stale'
           : generation ? 'ready' : 'unprocessed';

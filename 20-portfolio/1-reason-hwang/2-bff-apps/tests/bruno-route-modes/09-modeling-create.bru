@@ -1,0 +1,25 @@
+meta {
+  name: modeling-create
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{appUrl}}/api/sec/modeling/filings/bad/bad/model-4/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("modeling-create follows the route policy", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+}
