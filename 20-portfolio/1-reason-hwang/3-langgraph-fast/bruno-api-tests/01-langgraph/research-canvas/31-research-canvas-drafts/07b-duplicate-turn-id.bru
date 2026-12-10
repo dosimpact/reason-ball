@@ -1,0 +1,21 @@
+meta {
+  name: RESEARCH-CANVAS-DRAFT reject duplicate conversation turn IDs
+  type: http
+  seq: 8
+}
+patch {
+  url: {{baseUrl}}/research-canvas/drafts/{{draftThread}}
+  body: json
+  auth: none
+}
+body:json {
+  {"expectedRevision":1,"changes":{"conversation":[{"id":"same","question":"First"},{"id":"same","question":"Second"}]}}
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("reports the duplicate before advancing the revision", function() {
+    expect(res.getBody().detail).to.equal("Conversation turn IDs must be unique");
+  });
+}

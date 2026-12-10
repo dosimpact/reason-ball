@@ -128,8 +128,8 @@ BFF와 FastAPI의 DB 계정·비밀번호·DB명은 인프라 `.env`와 일치�
 
 Host의 `/api/langgraph` 프록시는 프로젝트 FastAPI `http://127.0.0.1:2981`을 사용한다.
 `2982`는 별도 LangGraph 개발 서버를 명시적으로 사용할 때만 지정한다.
-`LANGGRAPH_STANDARD_OPENAPI`는 이 checkout의
-`.apb-workspace/docs/01-plan/langgraph-standard.json`을 가리켜야 한다.
+FastAPI는 내장 표준 OpenAPI 명세를 사용한다. 별도 명세의 절대 경로를
+`LANGGRAPH_STANDARD_OPENAPI`로 지정할 수 있다.
 
 ## LOCAL-PORTS-002: 애플리케이션 포트 프로필
 

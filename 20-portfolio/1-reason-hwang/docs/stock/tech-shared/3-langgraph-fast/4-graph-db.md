@@ -13,7 +13,7 @@ Neo4j 컨테이너·볼륨·exporter provisioning은
 
 `light-v1`은 모델링 2·3의 운영 프로필이다. `SecPublication`의 모델링 1 포인터에서 단계별 `SecLightPublication`을 찾고, `LIGHT_ACTIVE`와 `USES_SOURCE`가 현재 입력 세대를 가리킬 때 조회한다. 게시 트랜잭션에서 입력 세대를 잠그고 SHA와 세대 ID를 확인한 뒤 관계·지표와 프로필 포인터를 함께 기록한다. `rollback_light`는 예상 세대 ID가 현재 프로필 포인터일 때 이전 포인터로 되돌린다. 현재 관리 화면의 완료 수는 이전 모델링 2·3의 게시 포인터를 기준으로 한다. [모델링 2·3 운영 계약](../../us-corporate-filings/sec-modeling.md#sec-modeling-light-001-경량-본문-관계와-재무지표)
 
-- `POST /api/sec-analysis/light-v1/search`는 기존 `SearchRequest`를 받아 현재 모델링 1 Chunk를 검색하고 각 Chunk에 경량 Fact, 근거 위치, 인용, 출처 URL을 붙인다. 유효한 경량 게시본이 없는 공시는 제외한다.
+- `POST /api/sec-analysis/light-v1/search`는 기존 `SearchRequest`를 받아 현재 모델링 1 Chunk를 검색하고 각 Chunk에 경량 Fact, 근거 위치, 인용, 출처 URL을 붙인다. Fact를 조회하는 쿼리에서 검색에 사용한 경량 게시 세대가 현재 입력에 연결되어 있는지 확인한다. 게시본이 바뀌거나 철회된 공시의 Chunk를 제외하고 반환 건수를 다시 센다. 게시본이 여전히 유효한 Chunk는 연결된 Fact가 없어도 반환한다.
 - `GET /api/sec-analysis/light-v1/filings/{cik}/{accession}/metrics?offset=0&limit=50`은 활성 경량 재무지표를 최대 200건씩 반환한다. 두 경로는 기존 SEC 모델링 서비스 키 인증을 사용한다.
 - `pnpm -C 3-langgraph-fast modeling:light:pilot --help`는 표본 선정과 10건 실행 옵션을 출력한다. `pnpm -C 3-langgraph-fast test:modeling:light`로 경량 프로필 회귀 테스트를 실행한다.
 
@@ -31,7 +31,9 @@ pnpm -C 3-langgraph-fast modeling:light:resume --execute
 
 명령은 `.tmp/sec-modeling-bulk-20261208/manifest.json`의 고정 SHA-256과 최근 1년 S&P 500 공시 6,853건을 확인한다. 현재 모델링 1 원문 해시·세대에 연결된 두 경량 게시 세대가 `light-full` 또는 `light-pilot-ten`의 공시별 검증 결과와 일치할 때 완료로 집계한다. 인수 없는 조회는 운영 데이터를 읽는다. 전체 자료 디렉터리를 이동했으면 `--data-dir`로 위치를 지정한다.
 
-실행은 `3-langgraph-fast/.env`의 Neo4j 연결, 수집 BFF(`--bff` 기본 2980), 로컬 OAuth 프록시(`SEC_EXTRACTION_BASE_URL` 기본 2890/v1)를 사용한다. 기본 워커는 3개이며 같은 자료 디렉터리의 `light-full/run.lock`으로 중복 실행을 제한한다. 추출 체크포인트와 검증 결과는 `light-full`에 유지한다.
+실행은 `3-langgraph-fast/.env`의 Neo4j 연결, 수집 BFF(`--bff` 기본 2980), 로컬 OAuth 프록시(`SEC_EXTRACTION_BASE_URL` 기본 2890/v1)를 사용한다. 기본 워커는 3개이며 같은 자료 디렉터리의 `light-full/run.lock`으로 중복 실행을 제한한다. 추출 체크포인트와 검증 결과는 `light-full`에 유지한다. 체크포인트는 공시·원문 해시·입력 세대·프로필·모델이 모두 일치할 때 재사용한다. 키가 다르면 현재 입력을 다시 추출하고 성공 시 체크포인트를 원자적으로 교체한다.
+
+모델링 실행 NDJSON 스트림은 GraphStore 생성 실패 시에도 종결 오류를 전송한다. GraphStore 종료 예외는 로그에 기록하며 스트림은 이미 전송한 종결 결과를 유지하고 닫힌다. 종결 동작은 `uv run pytest tests/test_sec_modeling.py`로 검증한다. `test:modeling:light`는 게시본 전환과 체크포인트 교체를 검증하며, `SEC_LIGHT_TEST_BOLT`에 격리 Neo4j 5.26을 지정하면 실제 Fact 조회와 롤백도 검사한다. Bruno에서 격리 Neo4j의 검색·지표 조회 및 장애 주입 시 게시 전환·스트림 종료를 검증했다. 이 검증은 fixture 데이터와 검색 키워드 fallback을 사용한다.
 
 모델링 2에서 프록시가 HTTP 성공 상태와 함께 읽을 수 없는 구조화 응답을 반환하면 해당 청크 묶음만 15초 뒤 재시도한다. 오류가 지속되면 60초 뒤 같은 입력으로 재무·사업 관계를 다시 요청하고 인용을 80자 이하로 제한한다. 모든 재시도는 기존 원문 인용 검증을 거친다. 앞서 검증한 묶음은 같은 공시 처리에서 재사용한다. 응답 형식 오류가 계속되면 해당 공시는 `DEFERRED`로 기록하고 나머지 공시를 처리한다. 보류 공시는 완료 집계에서 제외되며 실행 종료 코드는 1이다. 일시적 통신·429·500·502·503·504 오류는 공시별 15초, 60초 뒤 재시도한다. 다른 오류가 복구되지 않으면 새 제출을 멈추고 진행 중인 공시를 마친 뒤 실패로 종료한다. 원인을 해소한 뒤 같은 명령으로 이어간다. 전체 완료 시 그래프와 보고서를 다시 대조한다.
 

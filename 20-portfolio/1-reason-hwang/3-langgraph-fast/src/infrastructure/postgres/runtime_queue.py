@@ -153,6 +153,39 @@ class RuntimeQueue:
                 (owner, self.namespace, version, draining),
             )
 
+    @staticmethod
+    def _request_digest(tid, payload, request_key):
+        if request_key is not None and (
+            not isinstance(request_key, str)
+            or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", request_key)
+        ):
+            raise HTTPException(422, "Invalid request_id/idempotency key")
+        return hashlib.sha256(
+            json.dumps(
+                [tid, payload], sort_keys=True, separators=(",", ":")
+            ).encode()
+        ).hexdigest()
+
+    async def find_request(self, tid, payload, request_key):
+        if request_key is None:
+            return None
+        digest = self._request_digest(tid, payload, request_key)
+        async with self.pool.connection() as conn:
+            return await self._find_request(conn, request_key, digest)
+
+    async def _find_request(self, conn, request_key, digest):
+        previous = await (
+            await conn.execute(
+                "SELECT * FROM runs WHERE runtime_namespace=%s AND request_key=%s",
+                (self.namespace, request_key),
+            )
+        ).fetchone()
+        if previous is None:
+            return None
+        if previous["request_hash"] != digest:
+            raise HTTPException(409, "Idempotency key has another request payload")
+        return dict(previous)
+
     async def enqueue(
         self,
         tid,
@@ -163,30 +196,13 @@ class RuntimeQueue:
         request_payload=None,
         risk=False,
     ):
-        if request_key is not None and not re.fullmatch(
-            r"[A-Za-z0-9._:-]{1,128}", request_key
-        ):
-            raise HTTPException(422, "Invalid request_id/idempotency key")
-        digest = hashlib.sha256(
-            json.dumps(
-                [tid, request_payload or payload], sort_keys=True, separators=(",", ":")
-            ).encode()
-        ).hexdigest()
+        digest = self._request_digest(tid, request_payload or payload, request_key)
         rid = str(uuid4())
         async with self.transaction() as conn:
             if request_key:
-                previous = await (
-                    await conn.execute(
-                        "SELECT * FROM runs WHERE runtime_namespace=%s AND request_key=%s",
-                        (self.namespace, request_key),
-                    )
-                ).fetchone()
+                previous = await self._find_request(conn, request_key, digest)
                 if previous:
-                    if previous["request_hash"] != digest:
-                        raise HTTPException(
-                            409, "Idempotency key has another request payload"
-                        )
-                    return dict(previous)
+                    return previous
             if tid is None:
                 tid = str(uuid4())
                 await conn.execute(

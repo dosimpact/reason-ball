@@ -14,6 +14,18 @@ uv sync
 pnpm install
 ```
 
+## Installed wheel
+
+Build with `pnpm build`, then install the wheel in a separate environment. From
+any working directory, start it with `python -m uvicorn server.server:app --port 2981`.
+Supply database and external service settings through the environment or an
+explicit `--env-file`. The graph registry, standard OpenAPI schema, and OpenUI
+catalog are bundled. `LANGGRAPH_STANDARD_OPENAPI` is an optional override.
+
+Run `pnpm test:wheel` to install the wheel with locked dependencies in a
+temporary environment, start Uvicorn outside the checkout in memory mode, and
+verify health, OpenAPI, OpenUI catalog loading, and the execution version hash.
+
 ## PostgreSQL
 
 The database is provided by the shared infrastructure project. PostgreSQL must already contain the
@@ -34,14 +46,14 @@ docker compose --env-file .env exec -T postgres \
   sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-Copy `.env.example` to `.env`, set the PostgreSQL values, keep
-`MAX_CONCURRENT_RUNS=10`, and point `LANGGRAPH_STANDARD_OPENAPI` at the SSOT JSON.
+Copy `.env.example` to `.env`, set the PostgreSQL values, and keep
+`MAX_CONCURRENT_RUNS=10`.
 
 ## Run (one worker)
 
 ```sh
 uv run uvicorn server.server:app --env-file .env \
-  --host 127.0.0.1 --port 8000 --workers 1
+  --host 127.0.0.1 --port 2981 --workers 1
 ```
 
 `ENV_PROFILE=dev`, `staging`, and `production` require a schema prepared out of band. Startup fails
@@ -70,16 +82,16 @@ pnpm dev:langgraph
 ```
 
 The runtime reads `langgraph.json`, loads `main_graph` from
-`src/graph/primary_graphs/main_graph/workflow.py`, and listens on `http://127.0.0.1:2024` by default. It is
-independent of the FastAPI server above and does not replace the FastAPI API implementation.
+`src/graph/primary_graphs/main_graph/workflow.py`, and uses port 2982 by default
+when launched with `pnpm dev:langgraph`. It runs independently of FastAPI.
 
 ## API and validation
 
 ```sh
-curl http://127.0.0.1:8000/ok?check_db=1
-curl http://127.0.0.1:8000/openapi.json
+curl 'http://127.0.0.1:2981/ok?check_db=1'
+curl http://127.0.0.1:2981/openapi.json
 pnpm test
-pnpm test:bruno
+pnpm test:api:smoke
 ```
 
 The standard surface includes Assistants, Threads, Thread Runs, Stateless Runs, Streaming, Crons,
@@ -97,7 +109,7 @@ kept as project extensions.
 ## Legacy graph extension
 
 ```sh
-curl -X POST http://127.0.0.1:8000/graph/run \
+curl -X POST http://127.0.0.1:2981/graph/run \
   -H 'content-type: application/json' \
   -d '{"message":"Say hello in one sentence","provider":"openai"}'
 ```

@@ -53,6 +53,21 @@ CANVAS = [
 ]
 
 
+def test_duplicate_turn_ids_rejected_on_write_and_recovered_from_historical_documents():
+    history = [
+        {"id": "duplicate", "question": "First"},
+        {"question": "Unnamed"},
+        {"id": "duplicate", "question": "Last"},
+        {"id": "legacy-turn:0", "question": "Named collision"},
+    ]
+    with pytest.raises(ValueError, match="turn IDs must be unique"):
+        conversation_channels(history)
+
+    restored = project_conversation({"canvasDocument": {"conversation": history}})
+    assert restored == [{"question": "First"}, *history[1:]]
+    assert project_conversation(conversation_channels(restored)) == restored
+
+
 @pytest.mark.parametrize("count", [25, 100, 101])
 def test_request_canvas_block_limit(count):
     blocks = [

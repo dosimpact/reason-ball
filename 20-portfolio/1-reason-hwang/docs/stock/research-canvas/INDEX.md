@@ -12,11 +12,15 @@ Host의 `/research-canvas`는 전용 LangGraph 그래프 `research_canvas_agent`
 
 **RC-GRAPH-003. 중단과 호환성.** 저장 직전에 멈춘 턴은 체크포인트의 준비 결과로 재개한다. 작업본과 대화는 커밋까지 기존 리비전을 유지한다. `desk_agent` 별칭과 `build_desk`·`execute_turn` 인터럽트 요청 이름을 지원한다. 구버전 체크포인트가 준비 결과 없이 이미 `commit_turn`에서 멈춘 경우 스킬 준비부터 다시 실행한다. 조사 도중이나 배포로 삭제된 단계 앞에서 멈춘 실행은 원래 질문을 다시 제출한다.
 
-**RC-GRAPH-STRUCTURE-001. 에이전트 패키지 구조.** `workflow.py`는 그래프 노드를 연결하고 기존 실행 진입점을 제공한다. `state.py`와 `schemas.py`는 그래프 입력·체크포인트 상태와 요청·계획 스키마를 정의한다. `node/`는 턴 준비·계획·실행·커밋과 `node/openui/`의 화면 프로그램 구성을 맡는다. `prompts/`는 계획·조사·응답에 쓰는 프롬프트 원문을 담는다. `tools/research/`는 데이터 조회와 계산을, `tools/editing/`은 캔버스 편집 입력과 배치 명령 해석을 맡는다. FastAPI와 그래프는 `draft_document.py`의 작업본 검증을 공유한다.
+**RC-GRAPH-STRUCTURE-001. 에이전트 패키지 구조.** `workflow.py`는 그래프 노드를 연결하고 기존 실행 진입점을 제공한다. `state.py`와 `schemas.py`는 그래프 입력·체크포인트 상태와 요청·계획 스키마를 정의한다. `node/`는 턴 준비·계획·실행·커밋과 `node/openui/`의 화면 프로그램 구성을 맡는다. `prompts/`는 계획·조사·응답에 쓰는 프롬프트 원문을 담는다. `tools/research/`는 데이터 조회와 계산을, `tools/editing/`은 캔버스 편집 입력과 배치 명령 해석을 맡는다. FastAPI와 그래프는 `draft_document.py`의 작업본 검증을 공유한다. 연결된 캔버스의 `node/edit_batch.py`는 편집 목록을 차례로 검증하고 후보 작업본·인라인 프로그램·미리보기를 반환한다. 모든 작업이 성공한 뒤에만 턴 실행기가 후보를 채택한다. 같은 편집을 재요청하면 이미 준비한 결과를 돌려주며 미리보기 전송과 체크포인트 커밋은 기존 턴 순서를 따른다.
 
 Studio는 `3-langgraph-fast`에서 `LANGGRAPH_DISABLE_FILE_PERSISTENCE=true uv run langgraph dev --no-browser --port <검증 포트>`로 실행한다. 터널을 쓰는 경우 `dev:langgraph` 스크립트를 사용한다. 공식 Agent Server의 `research_canvas_agent`와 `desk_agent` 그래프 응답에서 펼치기 없이 최상위 미들웨어와 도구 루프가 표시되며, Studio 런타임에서 실제 턴이 한 리비전으로 저장되는 것을 확인했다.
 
 검증은 기존 체크포인트, 준비 결과 재개와 재조회 방지, 한 번의 리비전 증가, 커밋 실패 시 기존 작업본 보존, 인용 및 작업본 없는 응답을 포함한다. Studio의 공식 Agent Server에서 `research_canvas_agent`와 `desk_agent`의 스킬 준비·조사 도구·커밋 연결을 확인했다. 공통 턴 구성은 Python 회귀 374건과 Bruno 38·51의 5요청으로 확인했다. 격리 Playwright MCP에서 일반 답변과 블록 선택 없는 삭제 안내가 화면에 표시되고 각각 저장되는 것을 확인했다. Bruno 39의 추론 요약 이벤트 미수신은 같은 픽스처에서 변경 전에도 재현된다. API·브라우저·실모델별 증거는 [리서치 스킬 검증](skills.md#검증)에 기록한다.
+
+작업본 PATCH의 `conversation`에서 명시한 턴 ID는 고유해야 한다. 중복이면 HTTP 422를 반환하고 기존 체크포인트와 리비전을 보존한다. 과거 체크포인트에 같은 ID의 행이 여러 개 남아 있으면 마지막 행이 해당 ID를 유지하고 앞선 행은 ID 없는 대화로 원래 순서에 복원한다. 원본 체크포인트에 남아 있는 행에 적용되는 복원 규칙이다.
+
+작업본 Bruno 컬렉션 `31-research-canvas-drafts`는 중복 ID 거절 뒤 기존 대화와 버전이 보존되는지 검사한다. 격리된 Host·FastAPI와 Playwright MCP의 실제 모델 편집에서는 기존 메모를 유지하고 끝에 새 편집 가능한 메모를 추가했다. 새 브라우저에서 두 블록의 본문과 대화 두 턴을 복원했고 버전은 1에서 2로 증가했다.
 
 ## 캔버스와 분석 대화
 

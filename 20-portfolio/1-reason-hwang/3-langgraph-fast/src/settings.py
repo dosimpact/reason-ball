@@ -3,7 +3,17 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
+
+DEFAULT_BFF_URL = "http://127.0.0.1:2980"
+DEFAULT_UI_VALIDATOR_URL = "http://127.0.0.1:2983/api/sec-ui/validate"
+
+
+def sec_chat_bff_url() -> str:
+    return os.getenv("SEC_CHAT_BFF_URL", DEFAULT_BFF_URL)
+
+
+def sec_ui_validator_url() -> str:
+    return os.getenv("SEC_CHAT_UI_VALIDATOR_URL", DEFAULT_UI_VALIDATOR_URL)
 
 
 @dataclass(frozen=True)
@@ -16,7 +26,6 @@ class AppSettings:
     parser_chunk_max_chars: int
     parser_chunk_overlap: int
     sec_user_agent: str
-    prompts_dir: Path
     env_profile: str | None = None
     postgres_host: str | None = None
     postgres_port: int | None = None
@@ -29,8 +38,6 @@ class AppSettings:
 
     @classmethod
     def from_env(cls) -> AppSettings:
-        root_dir = Path(__file__).resolve().parents[2]
-
         def read_positive_int(key: str, fallback: int) -> int:
             raw = os.getenv(key)
             if raw is None or raw.strip() == "":
@@ -65,7 +72,6 @@ class AppSettings:
             parser_chunk_max_chars=read_positive_int("PARSER_CHUNK_MAX_CHARS", 6000),
             parser_chunk_overlap=read_positive_int("PARSER_CHUNK_OVERLAP", 400),
             sec_user_agent=os.getenv("SEC_USER_AGENT", ""),
-            prompts_dir=root_dir / "prompts",
             env_profile=read_optional("ENV_PROFILE"),
             postgres_host=read_optional("POSTGRES_HOST"),
             postgres_port=read_optional_int("POSTGRES_PORT"),

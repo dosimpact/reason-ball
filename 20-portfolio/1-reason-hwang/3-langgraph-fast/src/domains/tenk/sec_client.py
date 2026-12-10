@@ -9,6 +9,8 @@ from typing import Any
 
 import httpx
 
+from settings import DEFAULT_BFF_URL
+
 
 class SecReadError(ValueError):
     """A readable domain error; never exposes upstream credentials or bodies."""
@@ -25,7 +27,8 @@ def validate_filing_identity(cik: str, accession: str) -> None:
 
 class SecClient:
     def __init__(self, base_url: str | None = None, *, transport: httpx.AsyncBaseTransport | None = None):
-        self.base_url = (base_url or os.getenv("OPENUI_SEC_BFF_URL", os.getenv("OPEN_UI_SEC_BFF_URL", "http://127.0.0.1:2801"))).rstrip("/")
+        configured = os.getenv("OPENUI_SEC_BFF_URL", os.getenv("OPEN_UI_SEC_BFF_URL", DEFAULT_BFF_URL))
+        self.base_url = (base_url or configured).rstrip("/")
         self.transport = transport
 
     async def _read(self, path: str, *, params: dict | None = None, max_bytes: int = 2 * 1024 * 1024) -> str:

@@ -1,3 +1,4 @@
+import math
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -69,6 +70,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             raise RuntimeError("LANGGRAPH_RUNTIME_MODE must be memory or postgres")
         if runtime_mode == "postgres" and not settings.postgres_configured:
             raise RuntimeError("PostgreSQL runtime mode requires configured PostgreSQL; no memory fallback")
+        lease_seconds = None
+        if runtime_mode == "postgres":
+            lease_seconds = float(os.getenv("LANGGRAPH_LEASE_SECONDS", "30"))
+            if not 3 <= lease_seconds <= 2_147_483.647:
+                raise RuntimeError("Lease must be at least 3 seconds and fit the PostgreSQL timeout")
         graph_only = runtime_mode == "postgres" or os.getenv("FASTAPI_STARTUP_GRAPH_ONLY", "false").lower() in {"1", "true"}
         if settings.env_profile is not None and not graph_only:
             prepare_neo4j_schema(profile=settings.env_profile, settings=settings)
@@ -83,6 +89,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 profile=settings.env_profile or "local",
                 schema=settings.postgres_schema,
                 initialize_schema=runtime_mode != "postgres",
+                idle_transaction_timeout_ms=(
+                    math.ceil(lease_seconds * 1000) if lease_seconds is not None else None
+                ),
             )
             await postgres.open()
             if settings.env_profile == "local" and not graph_only and os.getenv("FASTAPI_ENABLE_LEGACY_MIGRATION", "false").lower() == "true":
@@ -105,22 +114,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             set_cron_repository(PostgresCronRepository(postgres.pool))
             set_store_repository(PostgresStoreRepository(postgres.pool))
             set_a2a_task_repository(PostgresA2ATaskRepository(postgres.pool))
-            await runs_runtime.hydrate()
+            if runtime_mode == "memory":
+                await runs_runtime.hydrate()
         from server.assistants.router import _repository, configure_graph_registry
         from server.graph_registry import GraphRegistry
         from server.run_manager import RunManager
         queue = None
         if runtime_mode == "postgres":
             assert postgres is not None
+            assert lease_seconds is not None
             from infrastructure.postgres.fenced_saver import FencedAsyncPostgresSaver
             from infrastructure.postgres.runtime_queue import RuntimeQueue
             queue = RuntimeQueue(postgres.pool,
                 namespace=os.getenv("LANGGRAPH_RUNTIME_NAMESPACE", "fastapi"),
                 max_active=int(os.getenv("LANGGRAPH_MAX_ACTIVE", "10")),
                 max_queued=int(os.getenv("LANGGRAPH_MAX_QUEUED", "10")),
-                lease_seconds=float(os.getenv("LANGGRAPH_LEASE_SECONDS", "30")))
-            if queue.lease_seconds < 3:
-                raise RuntimeError("Lease must be at least 3 seconds")
+                lease_seconds=lease_seconds)
             await queue.verify()
             postgres.checkpointer = FencedAsyncPostgresSaver(postgres.pool, queue.guard_write)
             runs_runtime.set_checkpointer(postgres.checkpointer)

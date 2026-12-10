@@ -225,16 +225,20 @@ def rollback_light(
         return session.execute_write(rollback)
 
 
-def light_facts_for_chunks(store, filing_id, chunk_ids, profile=LIGHT_PROFILE):
+def light_facts_for_chunks(
+    store, filing_id, chunk_ids, profile=LIGHT_PROFILE, *, expected_generation=None
+):
+    """Return None if the expected publication no longer supplies these chunks."""
     if not chunk_ids:
         return []
-    return store.query(
+    rows = store.query(
         _ACTIVE
         + """
-        MATCH (g)-[:HAS_FACT]->(fact:SecLightFact)-[ref:EVIDENCED_BY]->(v:SecVector)
-        WHERE v.id IN $chunks AND v.generationId=base.id
-        MATCH (fact)-[:HAS_TOPIC]->(t:SecLightTopic)
+        AND ($expected IS NULL OR g.id=$expected)
         MATCH (filing:Filing {id:$filing})
+        OPTIONAL MATCH (g)-[:HAS_FACT]->(fact:SecLightFact)-[ref:EVIDENCED_BY]->(v:SecVector),
+            (fact)-[:HAS_TOPIC]->(t:SecLightTopic)
+        WHERE v.id IN $chunks AND v.generationId=base.id
         RETURN g.id AS generationId,fact.id AS factId,fact.subject AS subject,fact.predicate AS predicate,
             fact.object AS object,fact.objectKind AS objectKind,t.name AS topic,v.id AS chunkId,
             ref.itemId AS itemId,ref.start AS start,ref.end AS end,
@@ -242,7 +246,11 @@ def light_facts_for_chunks(store, filing_id, chunk_ids, profile=LIGHT_PROFILE):
         ORDER BY chunkId,start,factId""",
         **_scope(filing_id, 2, profile),
         chunks=list(chunk_ids),
+        expected=expected_generation,
     )
+    if expected_generation is not None and not rows:
+        return None
+    return [row for row in rows if row["factId"] is not None]
 
 
 def light_xbrl_facts(store, filing_id, profile=LIGHT_PROFILE, *, offset=0, limit=None):

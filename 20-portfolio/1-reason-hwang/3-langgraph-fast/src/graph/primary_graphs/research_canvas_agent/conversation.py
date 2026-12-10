@@ -40,13 +40,24 @@ def _legacy_metadata(turn: dict) -> dict:
     return metadata
 
 
+def validate_turn_ids(conversation: list[dict]) -> None:
+    ids = [turn["id"] for turn in conversation if turn.get("id") is not None]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Conversation turn IDs must be unique")
+
+
 def _identified_turns(conversation: list[dict]) -> Iterator[tuple[str, dict]]:
-    named = {turn["id"] for turn in conversation if turn.get("id") is not None}
+    last_index = {turn["id"]: i for i, turn in enumerate(conversation) if turn.get("id") is not None}
     for index, turn in enumerate(conversation):
         turn_id = turn.get("id")
+        if turn_id is not None and last_index[turn_id] != index:
+            # Keep the final occurrence addressable by its old ID. Recover earlier
+            # rows from historical documents using the existing ID-less format.
+            turn = {key: value for key, value in turn.items() if key != "id"}
+            turn_id = None
         if turn_id is None:
             turn_id = f"legacy-turn:{index}"
-            while turn_id in named:
+            while turn_id in last_index:
                 turn_id += ":"
         yield turn_id, turn
 
@@ -93,6 +104,7 @@ def project_conversation(values: Mapping) -> list[dict]:
 
 def conversation_channels(conversation: list[dict], *, replace: bool = False) -> ConversationChannels:
     """Encode API turns without storing question or answer text in metadata."""
+    validate_turn_ids(conversation)
     messages: dict[str, BaseMessage] = {}
     metadata = {}
     for turn_id, turn in _identified_turns(conversation):

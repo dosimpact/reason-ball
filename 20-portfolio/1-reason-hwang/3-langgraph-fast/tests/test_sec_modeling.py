@@ -34,6 +34,52 @@ async def test_run_stream_sends_blank_keepalive_before_delayed_event(monkeypatch
         await anext(stream)
 
 
+@pytest.mark.parametrize("failure", ["construction", "initialization", "cleanup"])
+@pytest.mark.asyncio
+async def test_run_stream_terminates_when_graph_lifecycle_fails(failure, monkeypatch):
+    class Graph:
+        def __init__(self):
+            if failure == "construction":
+                raise RuntimeError("driver creation failed")
+
+        def initialize(self):
+            if failure == "initialization":
+                raise RuntimeError("driver initialization failed")
+
+        def run_state(self, _run_id):
+            return {"status": "SUCCEEDED", "generationId": "published"}
+
+        def finish_failed(self, *_args):
+            raise RuntimeError("failure persistence failed")
+
+        def close(self):
+            raise RuntimeError("driver close failed")
+
+    monkeypatch.setattr(sec_modeling.runtime, "GraphStore", Graph)
+    request = ModelingRequest(
+        runId="graph-lifecycle",
+        executionToken="t",
+        cik="0000320193",
+        accessionNo="0000320193-26-000026",
+    )
+    response = await sec_modeling.create_run(1, request)
+    stream = aiter(response.body_iterator)
+    line = await asyncio.wait_for(anext(stream), timeout=1)
+    assert isinstance(line, str)
+    event = json.loads(line)
+    with pytest.raises(StopAsyncIteration):
+        await asyncio.wait_for(anext(stream), timeout=1)
+    assert event["runId"] == "graph-lifecycle"
+    if failure == "cleanup":
+        assert event["type"] == "completed"
+        assert event["generationId"] == "published"
+    else:
+        assert event["type"] == "error"
+        assert event["code"] == "FAILED"
+        assert event["message"] == "Modeling failed: RuntimeError"
+    assert "graph-lifecycle" not in sec_modeling.runtime._cancel
+
+
 def test_service_key(monkeypatch):
     app = FastAPI()
     app.include_router(router)

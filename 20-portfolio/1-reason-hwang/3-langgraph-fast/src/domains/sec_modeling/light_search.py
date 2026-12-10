@@ -29,10 +29,17 @@ def search_light(request, store):
     for chunk in result["items"]:
         by_filing[chunk["filingId"]].append(chunk["id"])
     by_chunk = defaultdict(list)
+    visible = set()
     for filing, chunk_ids in by_filing.items():
-        for fact in light_facts_for_chunks(store, filing, chunk_ids):
-            if fact["generationId"] == publications[filing]:
-                by_chunk[fact["chunkId"]].append(fact)
-    for chunk in result["items"]:
+        facts = light_facts_for_chunks(
+            store, filing, chunk_ids, expected_generation=publications[filing]
+        )
+        if facts is None:
+            continue
+        visible.add(filing)
+        for fact in facts:
+            by_chunk[fact["chunkId"]].append(fact)
+    items = [chunk for chunk in result["items"] if chunk["filingId"] in visible]
+    for chunk in items:
         chunk["facts"] = by_chunk[chunk["id"]]
-    return {**result, "profile": LIGHT_PROFILE}
+    return {**result, "items": items, "total": len(items), "profile": LIGHT_PROFILE}

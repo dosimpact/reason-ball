@@ -31,7 +31,7 @@
 
 공시 출처·원문 인용·분석 범위는 생성 UI와 독립된 `sec.evidence`로 표시한다. 차트에는 기간과 단위를 명시하며 제공된 수치 또는 명시적인 계산만 사용하도록 지시한다. 파서 검사는 문법·컴포넌트 계약 검사이며 모든 수치의 의미적 정확성을 자동 보증하지 않는다. `@ToAssistant`는 후속 메시지를 보내고, 반응형 상태는 차트 유형 등의 화면 전환에 사용한다.
 
-카탈로그 변경 후 `pnpm -C 1-fe-host sec-ui:generate`로 프런트 명세와 Python 프롬프트를 함께 갱신한다. 로컬 포트 프로필은 `SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate`를 사용한다. 설정을 생략하면 코드 기본값은 2800이다. 배포 환경에서는 Python에서 접근 가능한 프런트 주소를 지정한다.
+카탈로그 변경 후 `pnpm -C 1-fe-host sec-ui:generate`로 프런트 명세와 Python 프롬프트를 함께 갱신한다. `SEC_CHAT_UI_VALIDATOR_URL`의 기본값은 `http://127.0.0.1:2983/api/sec-ui/validate`다. 배포 환경에서는 Python에서 접근 가능한 프런트 주소를 지정한다.
 
 ## SEC-DEEP-001~003 공통 SEC tools와 독립 Deep Agent
 

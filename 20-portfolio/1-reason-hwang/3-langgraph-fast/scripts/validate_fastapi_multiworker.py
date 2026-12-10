@@ -204,7 +204,8 @@ asyncio.run(main())"""
         self.used_ports.add(port)
         self.record()
         async with httpx.AsyncClient(timeout=2) as client:
-            for _ in range(150):
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise AssertionError(
                         f"Owned worker {port} exited; see artifact log"
@@ -476,7 +477,9 @@ class Checks:
 
     async def cross_worker(self):
         tid = await self.thread()
-        run, marker, _ = await self.create(tid, delay=15)
+        marker = uuid4().hex
+        run, _, _ = await self.create(tid, input={"marker": marker, "mode": "hold"})
+        assert isinstance(run, dict), run
         rid = run["run_id"]
         await self.status(tid, rid, {"running"}, port=3981)
         for _ in range(100):
@@ -489,9 +492,9 @@ class Checks:
             await asyncio.sleep(0.05)
         assert effects[0]["pid"] == self.owned.workers[3981].pid
         await self.owned.start_worker(3982)
-        assert (await self.api(3982, "GET", f"/threads/{tid}/runs/{rid}"))[
-            "status"
-        ] == "running"
+        observed = await self.api(3982, "GET", f"/threads/{tid}/runs/{rid}")
+        assert isinstance(observed, dict), observed
+        assert observed["status"] == "running", observed
         state = await self.api(3982, "GET", f"/threads/{tid}/state")
         assert state["values"]["pid"] == self.owned.workers[3981].pid
         # Closing this B subscription does not cancel the A-owned task.
@@ -591,8 +594,13 @@ class Checks:
     async def idempotency(self):
         tid = await self.thread()
         key = "qa-" + uuid4().hex
+        assistant = await self.api(
+            3981, "POST", "/assistants", json={"graph_id": "qa_read_graph"}
+        )
+        assert isinstance(assistant, dict), assistant
+        assistant_id = assistant["assistant_id"]
         payload = {
-            "assistant_id": "qa_read_graph",
+            "assistant_id": assistant_id,
             "input": {"marker": key, "delay": 0.3},
             "request_id": key,
         }
@@ -602,15 +610,24 @@ class Checks:
                 for port in (3981, 3982)
             )
         )
+        assert isinstance(first, dict) and isinstance(second, dict), (first, second)
         assert first["run_id"] == second["run_id"], (first, second)
+        finished = await self.terminal(tid, first["run_id"])
+        assert isinstance(finished, dict) and finished["status"] == "success", finished
+        await self.api(3981, "DELETE", f"/assistants/{assistant_id}")
+        replay = await self.api(3982, "POST", f"/threads/{tid}/runs", json=payload)
+        assert isinstance(replay, dict), replay
+        assert replay["run_id"] == first["run_id"]
+        result = await self.api(3982, "POST", f"/threads/{tid}/runs/wait", json=payload)
+        assert isinstance(result, dict), result
+        assert result["completed"] == 1 and result["marker"] == key
         await self.api(
             3982,
             "POST",
             f"/threads/{tid}/runs",
             expected=409,
-            json={**payload, "input": {"marker": "different"}},
+            json={**payload, "assistant_id": str(uuid4())},
         )
-        assert (await self.terminal(tid, first["run_id"]))["status"] == "success"
         rows = await self.rows(
             "SELECT phase,count(*)::int AS n FROM qa_effects WHERE marker=%s GROUP BY phase",
             (key,),
@@ -620,7 +637,7 @@ class Checks:
             "completed": 1,
         }, rows
         self.passed(
-            "Concurrent A/B idempotency same payload once; conflicting payload409",
+            "Concurrent A/B idempotency; retry and conflict after assistant deletion",
             run=first["run_id"],
         )
 
@@ -905,6 +922,14 @@ class Checks:
         raise AssertionError("Fixture graph did not start")
 
     async def stopped_owner_lease(self):
+        live_thread = await self.thread()
+        live_run, _, _ = await self.create(live_thread, delay=4)
+        assert isinstance(live_run, dict), live_run
+        live_result = await self.api(
+            3982, "GET", f"/threads/{live_thread}/runs/{live_run['run_id']}/join"
+        )
+        assert isinstance(live_result, dict) and live_result["completed"] == 1, live_result
+
         tid = await self.thread()
         run, marker, _ = await self.create(tid, delay=4)
         rid = run["run_id"]
@@ -954,7 +979,8 @@ class Checks:
         )
         await self.stale_saver_probe(tid, old)
         self.passed(
-            "SIGSTOP lease expiry / queued resume / old OS owner returns without publishing stale state",
+            "Live graph exceeds lease / SIGSTOP lease expiry / queued resume / stale owner fenced",
+            liveRun=live_run["run_id"],
             oldRun=rid,
             owner=owner,
         )
@@ -1078,12 +1104,14 @@ class Checks:
         run, _, _ = await self.create(tid, delay=0.1)
         assert (await self.terminal(tid, run["run_id"]))["status"] == "success"
         events = await self.read_stream(tid, run["run_id"])
+        assert events[0]["event"] == "metadata" and events[0]["id"] == 1
+        assert sum(event["event"] == "metadata" for event in events) == 1
         ids = [event["id"] for event in events if event["id"] is not None]
         assert ids == sorted(set(ids))
         assert events[-1]["event"] == "end"
         cursor = ids[len(ids) // 2]
         replay = await self.read_stream(tid, run["run_id"], cursor=cursor)
-        assert all(event["id"] > cursor for event in replay if event["id"] is not None)
+        assert replay == [event for event in events if event["id"] > cursor]
         burst_tid = await self.thread()
         burst, _, _ = await self.create(
             burst_tid,
@@ -1176,6 +1204,7 @@ class Checks:
                     values = chunk.data
                 elif chunk.event == "error":
                     raise AssertionError(chunk.data)
+            assert values is not None, "Join stream ended before emitting values"
             assert values["analysis_result"]["requested_count"] == 60
             assert values["analysis_result"]["symbol"] == "TEST"
             assert not custom and "canvas_reports" not in values

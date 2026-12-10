@@ -1,6 +1,7 @@
 import asyncio
 from importlib import import_module
 from threading import Event
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -57,7 +58,9 @@ def stream_events(response):
     ]
 
 
-@pytest.mark.parametrize("operation", ["delete_running", "delete_pending", "reject"])
+@pytest.mark.parametrize(
+    "operation", ["delete_running", "delete_pending", "reject", "capacity"]
+)
 def test_run_controls_preserve_active_execution(monkeypatch, operation, parity):
     entered = Event()
     release = Event()
@@ -84,6 +87,18 @@ def test_run_controls_preserve_active_execution(monkeypatch, operation, parity):
                     runs, json={**fixture_run(), "multitask_strategy": "reject"}
                 )
                 assert rejected.status_code == 409, rejected.text
+            elif operation == "capacity":
+                before = client.post("/threads/count", json={}).json()
+                missing = str(uuid4())
+                for path, payload in (
+                    ("/runs/stream", fixture_run()),
+                    ("/runs/wait", {**fixture_run(), "on_completion": "keep"}),
+                    (f"/threads/{missing}/runs", {**fixture_run(), "if_not_exists": "create"}),
+                ):
+                    response = client.post(path, json=payload)
+                    assert response.status_code == 429, response.text
+                assert client.post("/threads/count", json={}).json() == before
+                assert client.get(f"/threads/{missing}").status_code == 404
             else:
                 status = "running" if operation == "delete_running" else "pending"
                 run_id = running if status == "running" else pending

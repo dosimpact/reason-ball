@@ -14,14 +14,14 @@ schema는 공식 `python -m infrastructure.postgres.runtime_migration --bootstra
 
 | 범위 | 확인 기준 |
 | --- | --- |
-| 프로세스 경계 | A가 소유·실행, B가 DB 상태/SSE/cancel; B 시작·재시작이 정상 A를 중단시키지 않음 |
+| 프로세스 경계 | A가 소유·실행하고 B가 DB 상태/SSE/cancel을 제공한다. B가 기동·재시작해도 A는 실행을 유지한다. 두 worker는 시작할 때 thread/run 이력을 일괄 적재하지 않는다 |
 | 접수와 순서 | 같은 thread FIFO/reject409, 다른 thread 병행, 전체 worker 합계 cap/queue/429+Retry-After |
-| 중복과 경합 | 동시 같은 idempotency key는 같은 run/한 번 실행, 다른 payload409; claim/cancel 후 잘못된 성공 없음 |
+| 중복과 경합 | 동시 같은 idempotency key는 같은 run/한 번 실행. Assistant 삭제 후에도 동일 요청의 실행 결과가 유지되고 다른 payload는409다. claim/cancel 후 잘못된 성공 없음 |
 | 제어 작업 | 활성/검토 필요 thread의 state 수정·삭제/patch409, idle 수정·삭제는 같은 제어 transaction의 saver와 일치 |
-| 장애 회수 | SIGSTOP/SIGKILL/DB 중단으로 lease를 잃은 running은 interrupted, 자동 재실행 없음; 안전한 queued만 재개 |
+| 장애 회수 | heartbeat가 정상인 그래프는 lease보다 오래 실행할 수 있다. SIGSTOP/SIGKILL/DB 중단으로 lease를 잃은 running은 interrupted로 회수하며 안전한 queued만 재개한다. 유휴 트랜잭션 잠금 해제와 pool 연결 교체는 실제 PostgreSQL에서도 검사한다 |
 | fencing | 구 owner의 checkpoint/pending writes/event/terminal 거부. 실제 PG transaction의 pre/post lease 검사·rollback으로 증명 |
 | 모호한 효과 | 위험 도구 run의 중단은 thread를 막고 명시적 review 이후에만 후속 queued 진행; rollback으로 설명하지 않음 |
-| SSE | DB sequence/cursor, namespace/tool IDs, NOTIFY 누락의 polling 보완, byte/event cap, gap error+end, TTL 뒤 저장 결과 복원 |
+| SSE | 최초 metadata 한 번과 재연결 시 cursor 이후 이벤트, namespace/tool IDs, NOTIFY 누락의 polling 보완, byte/event cap, gap error+end, TTL 뒤 저장 결과 복원 |
 | 원자적 terminal | terminal status/result/end를 함께 commit. end 직전 죽으면 부분 성공 없음; 완료 checkpoint만으로 성공 승격 금지 |
 | 기존 계약 | 현재 등록 graph 전체 schema, 실제 SDK 오류 뒤 checkpoint와 후속 turn, 이전 채팅 그래프 ID로 실행한 인라인 OpenUI 응답 보존 |
 
@@ -29,7 +29,7 @@ schema는 공식 `python -m infrastructure.postgres.runtime_migration --bootstra
 
 ## 확인 범위
 
-두 OS 프로세스의 HTTP/SDK 인수 시나리오 13묶음과 Bruno 11개 요청을 검증했다. 실제 PostgreSQL 검사에는 생산 queue의 lease 경합·fencing과 알림 누락·재연결이 포함된다. 공식 migration 명령의 반복 실행과 두 worker의 동시 초기 기동도 확인했다. 운영 서비스 전환과 기본 10/10 용량에서의 부하 시험은 미수행이다.
+두 OS 프로세스의 HTTP/SDK 인수 시나리오 13묶음과 Bruno 11개 요청을 검증했다. 테스트 환경의 3초 lease에서 4초 그래프가 정상 종료했고, SIGSTOP 이후에는 남은 worker가 대기 작업을 이어 실행했다. 격리 PostgreSQL 16의 queue 통합 테스트 15개와 SSE 단위 테스트 7개에서 유휴 트랜잭션 종료와 연결 교체, lease 경합과 fencing, 알림 누락과 재연결을 확인했다. 공식 migration 명령의 반복 실행과 두 worker의 동시 초기 기동도 확인했다. 운영 서비스 전환과 기본 10/10 용량에서의 부하 시험은 미수행이다.
 
 ## 실행 선택과 증거
 
@@ -38,6 +38,8 @@ pnpm -C 3-langgraph-fast test:multiworker:api
 # 초기 부팅만 또는 마지막 실패 단계부터 조사할 때
 MULTIWORKER_PREFLIGHT=concurrent pnpm -C 3-langgraph-fast test:multiworker:api
 MULTIWORKER_START_AT=database_disconnect pnpm -C 3-langgraph-fast test:multiworker:api
+# assistant 삭제 뒤 idempotent 재요청과 Bruno 계약
+MULTIWORKER_START_AT=idempotency MULTIWORKER_SMOKE=1 pnpm -C 3-langgraph-fast test:multiworker:api
 ```
 
 Bruno 컬렉션은 `bruno-api-tests/01-langgraph/runtime/27-fastapi-multiworker/`이며 위 driver가 소유한 두 서버에 실행한다. fixture 전용 graph가 필요하므로 사용자 API에 무작정 실행하지 않는다. 기본 driver는 증거 JSON/Bruno 로그/worker 로그와 PID·container 소유권을 소유 임시 artifact 디렉터리에 기록한다. reports와 runtime data는 커밋하지 않는다.

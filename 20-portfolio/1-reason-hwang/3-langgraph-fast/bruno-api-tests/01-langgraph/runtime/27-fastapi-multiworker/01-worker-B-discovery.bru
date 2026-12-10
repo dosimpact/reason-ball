@@ -15,5 +15,5 @@ assert {
   res.status: eq 200
 }
 tests {
-  test("worker-B-discovery",function(){const ids=res.getBody().map(x=>x.graph_id);expect(ids).to.include("qa_read_graph");expect(ids).to.include("technical_analysis_canvas_agent");});
+  test("worker-B-discovery",function(){const ids=res.getBody().map(x=>x.graph_id);expect(ids).to.include("qa_read_graph");expect(ids).to.include("unified_chat_agent");});
 }

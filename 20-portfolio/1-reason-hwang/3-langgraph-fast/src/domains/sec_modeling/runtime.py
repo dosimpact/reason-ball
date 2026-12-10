@@ -11,6 +11,7 @@ from domains.tenk.document_structure import PARSER_VERSION
 _tasks = {}
 _cancel = {}
 _lock = threading.Lock()
+_logger = logging.getLogger(__name__)
 
 
 def benchmark_failure_location(error):
@@ -34,7 +35,7 @@ async def execute(stage, request, queue):
     from domains.sec_modeling.benchmark_usage import benchmark_preflight, usage_enabled
     from domains.sec_modeling.chunking import MODEL2_CHUNKER_VERSION
 
-    store = GraphStore()
+    store = None
     generation = hashlib.sha256(
         (request.runId + request.executionToken).encode()
     ).hexdigest()
@@ -58,10 +59,12 @@ async def execute(stage, request, queue):
             queue.put_nowait, {"type": "progress", "runId": request.runId, **data}
         )
 
-    def cancelled():
-        return flag.is_set() or store.run_state(request.runId)["status"] == "CANCELLED"
-
     try:
+        store = GraphStore()
+
+        def cancelled():
+            return flag.is_set() or store.run_state(request.runId)["status"] == "CANCELLED"
+
         if stage != 1:
             benchmark_preflight()
         if stage == 3:
@@ -193,13 +196,13 @@ async def execute(stage, request, queue):
         )
     except Exception as error:  # noqa: BLE001 - worker boundary persists all terminal failures
         status = "CANCELLED" if isinstance(error, InterruptedError) else "FAILED"
-        if not isinstance(error, RunAlreadyExecuting):
+        if store is not None and not isinstance(error, RunAlreadyExecuting):
             try:
                 store.finish_failed(
                     request.runId, request.executionToken, status, type(error).__name__
                 )
             except Exception:  # noqa: BLE001 - still terminate stream if persistence is unavailable
-                logging.getLogger(__name__).warning(
+                _logger.warning(
                     "Could not persist modeling failure; reconciliation required"
                 )
         # Do not forward provider errors (may include endpoints, headers, credentials).
@@ -218,9 +221,14 @@ async def execute(stage, request, queue):
             }
         )
     finally:
-        store.close()
-        _cancel.pop(request.runId, None)
-        await queue.put(None)
+        try:
+            if store is not None:
+                store.close()
+        except Exception as error:  # noqa: BLE001 - cleanup cannot change the terminal outcome
+            _logger.warning("Could not close modeling graph: %s", type(error).__name__)
+        finally:
+            _cancel.pop(request.runId, None)
+            queue.put_nowait(None)
 
 
 def launch(stage, request):

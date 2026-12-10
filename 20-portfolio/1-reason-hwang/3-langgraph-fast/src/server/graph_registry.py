@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import importlib
 import json
-from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import HTTPException
@@ -16,6 +15,7 @@ from graph.identifiers import (
 )
 from graph.provider.agy_task import agy_tasks_enabled
 from server.assistants.models import AssistantCreate, GraphSchemaNoId
+from server.distribution import distribution_file
 
 
 class GraphRegistry:
@@ -35,7 +35,7 @@ class GraphRegistry:
         if graphs is not None:
             self.graphs = graphs
             return
-        catalog = json.loads((Path(__file__).resolve().parents[2] / "langgraph.json").read_text())
+        catalog = json.loads(distribution_file("langgraph.json").read_text(encoding="utf-8"))
         for graph_id, target in catalog["graphs"].items():
             path, symbol = target.split(":", 1)
             module = path.removeprefix("./src/").removesuffix(".py").replace("/", ".")

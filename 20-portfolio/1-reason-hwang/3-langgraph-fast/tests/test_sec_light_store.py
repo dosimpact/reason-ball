@@ -120,11 +120,21 @@ def test_atomic_light_evidence_reuse_rollback_and_xbrl(source_graph):
     assert active_light(store, ids.filing, 2)["recordCount"] == 1
     assert store.active(ids.filing, 2)["id"] == ids.filing + "-legacy"
     rows = light_facts_for_chunks(store, ids.filing, [ids.chunk])
+    assert rows is not None
     assert [(r["itemId"], r["chunkId"], r["quote"]) for r in rows] == [
         (ids.item, ids.chunk, "Acme buys steel")
     ]
+    assert light_facts_for_chunks(
+        store, ids.filing, [ids.chunk], expected_generation=gen
+    ) == rows
+    assert light_facts_for_chunks(
+        store, ids.filing, ["unused-chunk"], expected_generation=gen
+    ) == []
     assert rollback_light(store, ids.filing, 2, gen) is None
     assert light_facts_for_chunks(store, ids.filing, [ids.chunk]) == []
+    assert light_facts_for_chunks(
+        store, ids.filing, [ids.chunk], expected_generation=gen
+    ) is None
     with pytest.raises(ValueError, match="changed before rollback"):
         rollback_light(store, ids.filing, 2, gen)
     assert publish_light(store, **args, stage=2, records=[record]) == gen

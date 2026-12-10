@@ -1,10 +1,11 @@
 """Validate draft documents with the Host's OpenUI parser and patch merger."""
 
-import os
 import re
 from typing import Literal
 
 import httpx
+
+from settings import sec_ui_validator_url
 
 from .tools.editing.layout_operations import CanvasOperation
 
@@ -32,7 +33,7 @@ def normalize_draft_ticker(document: dict) -> dict:
 
 
 async def _validate_draft(mode: Literal["validate", "stage", "commit"], document: dict, **fields) -> dict:
-    url = os.getenv("SEC_CHAT_UI_VALIDATOR_URL", "http://127.0.0.1:2800/api/sec-ui/validate")
+    url = sec_ui_validator_url()
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(
             url, json={"researchCanvasDraft": {"mode": mode, "document": document, **fields}},

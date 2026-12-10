@@ -33,9 +33,31 @@
 `dev`/`start`는 uv가 로드한 `SERVER_PORT`를 Uvicorn CLI `--port`에 전달한다.
 `dev:langgraph`는 동일한 방식으로 `LANGGRAPH_PORT`를 LangGraph CLI `--port`에 전달한다.
 미설정 기본값도 각각 2981/2982다. 셸 환경 변수가 `.env`보다 우선하고,
-추가 CLI `--port`가 최종 우선한다. `langgraph.json`은 변경하지 않는다.
-SEC BFF 주소는 2980, UI validator 주소는 Host의 2983을 사용한다.
+추가 CLI `--port`가 최종 우선한다.
+SEC BFF 주소의 코드 기본값은 2980, UI validator의 코드 기본값은 Host의 2983이다.
+환경 변수 또는 SEC 클라이언트에 전달한 주소로 덮어쓸 수 있다.
 공용 포트 계약은 [LOCAL-PORTS-002](../workspace.md#local-ports-002-애플리케이션-포트-프로필)를 따른다.
+
+## Wheel 실행과 검증
+
+wheel은 FastAPI 설정 모듈, 개발 서버와 공유하는 그래프 목록, 의존성 lockfile,
+표준 OpenAPI 명세와 생성된 OpenUI 카탈로그를 포함한다. 설치한 Python 환경에서
+`python -m uvicorn server.server:app --port 2981`로 실행한다. 작업 디렉터리는
+체크아웃 밖에 둘 수 있다. 기본 실행 버전은 코드와 런타임 리소스, lockfile,
+모델 설정을 해시한다. 기존 배포에서 같은 버전의 worker가 필요한 대기 요청은
+[멀티워커 버전 정책](fastapi-runtime.md#버전과-lease)을 따른다.
+
+`pnpm -C 3-langgraph-fast test:wheel`은 소스 배포물에서 빌드한 wheel을 격리된
+환경에 설치해 메모리 서버의 HTTP 시작과 기본 Assistant 목록, OpenAPI,
+OpenUI 카탈로그, 버전 계산을 확인한다. 소스 배포물은 소스·테스트·검증 스크립트와
+Bruno 컬렉션을 포함하며 로컬 환경 파일과 런타임 캐시는 제외한다.
+PostgreSQL 작업자는 별도 [멀티워커 검증](multiworker-validation.md)을 사용한다.
+
+격리된 FastAPI에서 Bruno 스모크 3건을 확인했다. 별도 Neo4j 5.26 컨테이너에
+합성 AAPL Item 23개와 CPNG XBRL Fact를 게시 상태로 시드한 뒤
+`pnpm -C 3-langgraph-fast test:sec-modeling:api`의 7건 전체를 확인했다.
+검증 범위는 인증, 범위 검사, 게시 상태·Item·Fact 조회 및 iXBRL 경계다.
+격리 서버와 컨테이너를 종료하고 리스너 및 임시 볼륨 해제를 확인했다.
 
 ## CHAT-HISTORY-001: Host 대화 기록 소비
 

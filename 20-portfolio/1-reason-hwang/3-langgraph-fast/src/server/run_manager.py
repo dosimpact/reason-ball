@@ -302,17 +302,15 @@ class RunManager:
         if payload.get("command") is not None:
             raise HTTPException(422, "Resume commands are outside phase 1")
         transient = thread_id is None and payload.get("on_completion", "delete") == "delete"
-        if thread_id is None:
-            thread_id = (await self.runtime.create_thread_persisted({"metadata": {"graph_id": graph_id}}))["thread_id"]
-        else:
-            try:
-                await self.runtime.ensure_thread(thread_id)
-            except HTTPException as error:
-                if error.status_code != 404 or payload.get("if_not_exists") != "create":
-                    raise
-                await self.runtime.create_thread_persisted({"thread_id": thread_id, "metadata": {"graph_id": graph_id}})
         async with self.admission:
-            bound_graph = self.runtime.require_thread(thread_id).get("metadata", {}).get("graph_id")
+            thread = None
+            if thread_id is not None:
+                try:
+                    thread = await self.runtime.ensure_thread(thread_id)
+                except HTTPException as error:
+                    if error.status_code != 404 or payload.get("if_not_exists") != "create":
+                        raise
+            bound_graph = thread.get("metadata", {}).get("graph_id") if thread else None
             if bound_graph and not same_graph(bound_graph, graph_id):
                 raise HTTPException(409, "Thread belongs to another graph")
             live = [r for r in self.runtime.runs.values() if r["status"] in {"pending", "running"}]
@@ -323,6 +321,11 @@ class RunManager:
             queued_count = sum(r["run_id"] not in self.reserved for r in live)
             if not immediate and queued_count >= self.max_queued:
                 raise HTTPException(429, "Run capacity exceeded", headers={"Retry-After": "1"})
+            if thread is None:
+                thread = await self.runtime.create_thread_persisted(
+                    {"thread_id": thread_id, "metadata": {"graph_id": graph_id}}
+                )
+                thread_id = thread["thread_id"]
             now = utc_now()
             run = {"run_id": str(uuid4()), "thread_id": thread_id,
                    "assistant_id": str(payload["assistant_id"]), "created_at": now,

@@ -21,6 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from server import graph_registry as registry_module
+from server.runs.runtime import Runtime
 from settings import AppSettings
 
 
@@ -76,6 +77,8 @@ async def prepare(state: FixtureState):
 
 
 async def complete(state: FixtureState):
+    if state.get("mode") == "hold":
+        await asyncio.Event().wait()
     await asyncio.sleep(min(max(float(state.get("delay", 0.05)), 0), 60))
     if state.get("mode") == "error":
         raise ValueError("Intentional fixture error")
@@ -152,6 +155,13 @@ class FixtureRegistry(registry_module.GraphRegistry):
 
 
 registry_module.GraphRegistry = FixtureRegistry
+
+
+async def reject_startup_hydration(self: Runtime) -> None:
+    raise AssertionError("PostgreSQL runtime must not hydrate the full thread/run history")
+
+
+Runtime.hydrate = reject_startup_hydration
 
 from server import server as server_module
 

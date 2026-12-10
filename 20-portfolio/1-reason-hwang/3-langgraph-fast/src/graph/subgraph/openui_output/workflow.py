@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 from typing import TypedDict
 
@@ -14,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field, ValidationError
 
 from graph.subgraph.openui_output.catalog import load_openui_catalog
+from settings import sec_ui_validator_url
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ def _host_quote_errors(program: str) -> list[str]:
 
 
 async def validate_program(program: str, *, research_canvas: bool = False) -> list[str]:
-    url = os.getenv("SEC_CHAT_UI_VALIDATOR_URL", "http://127.0.0.1:2800/api/sec-ui/validate")
+    url = sec_ui_validator_url()
     async with httpx.AsyncClient(timeout=30) as client:
         payload = {"program": program, "researchCanvas": True} if research_canvas else {"program": program}
         response = await client.post(url, json=payload)

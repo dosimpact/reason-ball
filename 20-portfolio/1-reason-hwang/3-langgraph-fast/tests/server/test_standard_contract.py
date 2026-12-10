@@ -3,15 +3,15 @@ from pathlib import Path
 
 from fastapi.routing import APIRoute
 
+from server import openapi_contract
 from server.server import app
 
 HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 
 def _ssot() -> dict:
-    root = Path(__file__).resolve().parents[5]
     return json.loads(
-        (root / ".apb-workspace/docs/01-plan/langgraph-standard.json").read_text()
+        Path(openapi_contract.__file__).with_name("langgraph-standard.json").read_text()
     )
 
 

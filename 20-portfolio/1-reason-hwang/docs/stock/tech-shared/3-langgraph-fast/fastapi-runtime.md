@@ -16,7 +16,7 @@ registry는 실제 input/output/state/config schema를 제공하고 graph ID별 
 
 ## LG-OSS-002: Task와 streaming
 
-`LANGGRAPH_RUNTIME_MODE=memory`의 단일 프로세스 `RunManager`가 background Task, 전역 semaphore, thread별 잠금을 소유한다. `LANGGRAPH_MAX_ACTIVE=10`, `LANGGRAPH_MAX_QUEUED=10`이 기본이다. 같은 thread는 enqueue로 직렬화하며 reject는 대기열이 가득 찼을 때도409다. 용량 초과는429 및 Retry-After다. 다른 multitask 전략·rollback 취소·resume command는422로 명시한다. 이 memory 실행 소유권 모드는 다중 worker를 지원하지 않는다. 다중 worker는 아래 PostgreSQL 모드를 명시적으로 사용한다.
+`LANGGRAPH_RUNTIME_MODE=memory`의 단일 프로세스 `RunManager`가 background Task, 전역 semaphore, thread별 잠금을 소유한다. `LANGGRAPH_MAX_ACTIVE=10`, `LANGGRAPH_MAX_QUEUED=10`이 기본이다. 같은 thread는 enqueue로 직렬화하며 reject는 대기열이 가득 찼을 때도409다. 용량 초과는429 및 Retry-After다. Stateless run과 `if_not_exists=create` 요청에 사용할 새 thread는 용량 검사를 통과한 뒤 저장한다. 다른 multitask 전략·rollback 취소·resume command는422로 명시한다. 이 memory 실행 소유권 모드는 다중 worker를 지원하지 않는다. 다중 worker는 아래 PostgreSQL 모드를 명시적으로 사용한다.
 
 `/runs/stream`은 실제 graph.astream의 values/updates/messages/custom 등 요청 mode를 전달한다. messages는 SDK용 messages-tuple로 직렬화하며 stream_subgraphs 요청 시 namespace를 event 이름에 보존한다. metadata.run_id가 먼저 오고 실패는 error event와 error run 상태, 종료는 end다. AIMessage/ToolMessage는 JSON 구조와 tool call ID·이름·상태를 보존한다. Canvas custom payload는 변형하지 않는다. 두 TA graph의 inline presentation과 별도 Canvas 동작은 유지한다.
 
@@ -42,7 +42,7 @@ memory 실행 모드의 `POST /threads/{id}/copy`는 saver의 체크포인트·�
 
 코드는 `server/graph_registry.py`, `server/run_manager.py`, `server/postgres_run_manager.py`, 기존 assistants/threads/runs 라우트에 있다. API 검증은 별도 소유 FastAPI·validator와 격리 PostgreSQL schema를 사용한다. 실제 graph stream, 취소, disconnect 후 완료, 동일 thread/용량 제한, 프로세스 재시작 복구를 검증하며 브라우저 검증은 사용자 담당이다. [Multiworker 검증 계약](multiworker-validation.md)은 PostgreSQL 모드의 검증과 남은 범위를 설명한다.
 
-`pnpm -C 3-langgraph-fast test -q tests/server/test_memory_runtime_regressions.py`로 활성 run 삭제, reject 우선순위, SSE 재생·누락, 체크포인트 복사를 재현한다. 동일 계약을 격리 FastAPI와 고정 그래프에서 Bruno 20개 요청으로 확인했다. 전용 PostgreSQL 16의 연결 풀을 1개로 제한한 단일 프로세스에서 체크포인트 이력 4개와 복사본의 독립 실행을 확인했다.
+`pnpm -C 3-langgraph-fast test -q tests/server/test_memory_runtime_regressions.py`로 활성 run 삭제, reject 우선순위, 과부하로 거부된 요청의 thread 부재, SSE 재생·누락, 체크포인트 복사를 재현한다. 기존 계약을 격리 FastAPI와 고정 그래프에서 Bruno 20개 요청으로 확인했다. 전용 PostgreSQL 16의 연결 풀을 1개로 제한한 단일 프로세스에서 체크포인트 이력 4개와 복사본의 독립 실행을 확인했다.
 
 ## LG-OSS-MULTI-001: PostgreSQL 여러 worker
 
@@ -61,7 +61,7 @@ uv run --env-file .env python -m infrastructure.postgres.runtime_migration --boo
 LANGGRAPH_RUNTIME_MODE=postgres pnpm run start --workers 2
 ```
 
-worker startup에서는 baseline·saver·queue DDL이나 Neo4j/모델링 schema 초기화를 실행하지 않는다. 현재 migration은 기존 runs 원장을 확장하고 runtime_capacity/runtime_threads/runtime_workers/runtime_events를 추가한다. schema namespace와 연결·migrations 정책은 DB saver 문서를 따른다. 기존 capacity row의 limits는 migration 재실행으로 덮어쓰지 않는다. limits 변경은 모든 worker와 queued 작업을 먼저 정리한 뒤 승인된 배포 migration으로 조정하고 같은 설정으로 재기동한다.
+worker startup에서는 baseline·saver·queue DDL이나 Neo4j/모델링 schema 초기화를 실행하지 않는다. PostgreSQL 모드에서는 thread/run 이력을 시작 시 일괄 적재하지 않고 요청별로 repository와 saver에서 읽는다. Memory 모드에서 PostgreSQL을 연결한 경우 시작 시 metadata 적재와 중단된 run 정리를 유지한다. 현재 migration은 기존 runs 원장을 확장하고 runtime_capacity/runtime_threads/runtime_workers/runtime_events를 추가한다. schema namespace와 연결·migrations 정책은 DB saver 문서를 따른다. 기존 capacity row의 limits는 migration 재실행으로 덮어쓰지 않는다. limits 변경은 모든 worker와 queued 작업을 먼저 정리한 뒤 승인된 배포 migration으로 조정하고 같은 설정으로 재기동한다.
 
 ### 전역 접수와 순서
 
@@ -69,13 +69,15 @@ capacity 행을 잠그고 전역10 active(reserved 포함)/10 queued를 검사�
 
 실행 가능한 동일 thread의 가장 앞선 요청만 claim하며 thread 행의 SKIP LOCKED로 잠긴 head 때문에 다른 thread를 기다리게 하지 않는다. 다른 thread 사이의 완전한 FIFO는 약속하지 않는다. LLM/외부 도구 실행 동안 DB row lock을 유지하지 않는다. 예약과 실행·취소·회수·종료는 같은 capacity→thread→run 잠금 순서를 사용한다. saver는 이 순서의 thread→run 부분만 사용한다.
 
-stateful runs 생성·wait·stream은 body request_id 또는 Idempotency-Key를 지원한다. 같은 namespace/key와 같은 원래 요청은 기존 run, 다른 요청은409다. 키 없는 요청은 자동 중복 판별하지 않는다. 키가 있는 run이 하나라도 존재하는 thread는 transient 자동 정리에서 제외한다. 명시적 run/thread 삭제는 해당 키 보존도 끝내므로 삭제 후 재사용 방지를 무제한 보장하지 않는다. 무키 transient는 종료60초 후 소유권 제어를 통과해 metadata/checkpoint를 정리한다.
+stateful runs 생성·wait·stream은 body request_id 또는 Idempotency-Key를 지원한다. 같은 namespace/key와 같은 원래 요청은 assistant 조회 전에 기존 run을 반환하고, 다른 요청은409다. 따라서 assistant를 삭제한 뒤에도 보존된 run은 같은 키로 다시 조회할 수 있다. 동시 접수는 capacity 잠금 아래에서 키를 재확인한다. 키 없는 요청은 자동 중복 판별하지 않는다. 키가 있는 run이 하나라도 존재하는 thread는 transient 자동 정리에서 제외한다. 명시적 run/thread 삭제는 해당 키 보존도 끝내므로 삭제 후 재사용 방지를 무제한 보장하지 않는다. 무키 transient는 종료60초 후 소유권 제어를 통과해 metadata/checkpoint를 정리한다.
 
 ### 버전과 lease
 
 접수 시 assistant config/context를 해석하여 저장하고 실행 graph 버전을 고정한다. 실행 시 나중에 변경된 assistant 설정으로 바꾸지 않는다. LANGGRAPH_EXECUTION_VERSION을 배포 label로 명시하거나 packaged source/graph/lock/catalog 및 모델 이름의 hash를 사용한다. 동일 version을 재사용해 서로 다른 코드를 배포하지 않는다. 같은 namespace의 worker는 같은 limits와 호환된 배포를 사용해야 한다.
 
 worker는 시작마다 새 UUID로 등록된다. 기본 heartbeat5초·lease30초이고 DB clock_timestamp로 확인한다. owner와 epoch뿐 아니라 thread의 active_run_id/epoch도 heartbeat·checkpoint·event·최종 commit에서 검증한다. 정상 다른 worker를 startup recover가 중단하지 않는다. 만료된 실제 running/cancelling만 interrupted로 회수하며 자동 재실행하지 않는다. 미실행 queued/reserved는 호환 worker가 이어 처리한다.
+
+PostgreSQL 실행 worker의 pool 연결은 `idle_in_transaction_session_timeout`을 lease와 같은 시간으로 적용한다. OS에서 worker가 멈췄을 때 PostgreSQL이 유휴 트랜잭션을 종료하고 잠금을 해제하여 정상 worker가 lease를 회수할 수 있다. Psycopg pool은 종료된 연결을 교체한다. 이 제한은 트랜잭션 안에서 DB가 다음 명령을 기다리는 시간에 적용한다. 그래프와 모델 호출은 DB 트랜잭션 밖에서 실행하며 heartbeat가 살아 있으면 lease보다 오래 실행할 수 있다. [PostgreSQL 16 설정](https://www.postgresql.org/docs/16/runtime-config-client.html#GUC-IDLE-IN-TRANSACTION-SESSION-TIMEOUT)
 
 호환된 살아 있는 worker가 없는 version의 queued 요청은 보존하고 metadata.runtime_blocked=execution_version_unavailable로 표시한다. owner 없는 reserved는 queued 여유 안에서만 demote한다. queue가 가득 찼으면 reservation을 유지한다. 이 경우 operator가 호환 배포를 복구하거나 명시적으로 cancel해야 하며, 새 버전으로 조용히 실행하거나 queued10/전체20 한도를 초과하지 않는다.
 
@@ -97,7 +99,7 @@ PostgreSQL 실행 모드는 run 생성 요청의 `on_disconnect`가 `continue` �
 
 실행 worker는 최대50ms/32개 단위로 event를 묶고 DB commit 후 전달한다. sequence는 run row에서 할당하며 terminal/status/result/end는 같은 transaction에 commit한다. checkpoint가 있다는 이유로 commit 전 죽은 run을 success로 올리지 않는다.
 
-어느 worker의 SSE도 DB cursor 이후를 읽는다. 전용 LISTEN connection은 run ID만 담은 NOTIFY를 hint로 사용하고, reconnect 때 구독자를 다시 깨운다. stream revision으로 알림과 DB 조회 사이 lost wake를 막으며 기본1초 polling이 보완한다. subscriber는 DB connection을 계속 점유하지 않는다. 현재 read는 짧은3 SELECT snapshot이다.
+어느 worker의 SSE도 DB cursor 이후를 읽는다. 처음에는 저장된 metadata 이벤트를 sequence ID와 함께 한 번 전달한다. 해당 ID 이후 재연결에는 metadata를 다시 보내지 않는다. Cursor가 없는 요청에서 저장된 metadata를 읽을 수 없는 경우 gap 응답이나 최종 결과 복구 앞에 run ID를 전달한다. 전용 LISTEN connection은 run ID만 담은 NOTIFY를 hint로 사용하고, reconnect 때 구독자를 다시 깨운다. stream revision으로 알림과 DB 조회 사이 lost wake를 막으며 기본1초 polling이 보완한다. subscriber는 DB connection을 계속 점유하지 않는다. 현재 read는 짧은3 SELECT snapshot이다.
 
 기본8MiB/256 event와 terminal60초 retention이다. 16MiB 초과 단일 event는 명시적 실패, retention을 넘긴 데이터는 gap error+end로 끝내며 뒤 Canvas delta를 이어 붙이지 않는다. 보존 범위의 Last-Event-ID 재연결만 제공하고 만료한 terminal은 저장된 result/state를 조회한다. 최종 result는64MiB 상한이며 초과 실패 결과를 projection에 저장하지 않는다.
 

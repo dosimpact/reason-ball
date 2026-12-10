@@ -9,7 +9,6 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from copy import deepcopy
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -22,6 +21,7 @@ from infrastructure.postgres.fenced_saver import (
     CheckpointOwnershipLost,
     checkpoint_authority,
 )
+from server.distribution import SOURCE_DIR, distribution_file
 from server.research_canvas.responses import (
     canvas_run_response,
     capture_canvas_result,
@@ -38,18 +38,19 @@ def execution_version():
         if len(explicit) > 128:
             raise ValueError("Execution version exceeds 128 characters")
         return explicit
-    root = Path(__file__).resolve().parents[2]
     digest = hashlib.sha256()
-    for path in sorted((root / "src").rglob("*")):
-        if (
-            path.is_file()
-            and path.suffix in {".py", ".txt"}
-            and "__pycache__" not in path.parts
-        ):
-            digest.update(str(path.relative_to(root)).encode())
+    for name in ("domains", "graph", "infrastructure", "server"):
+        for path in sorted((SOURCE_DIR / name).rglob("*")):
+            if not path.is_file() or path.suffix not in {".py", ".txt", ".md", ".json"}:
+                continue
+            relative = path.relative_to(SOURCE_DIR)
+            if "_distribution" in relative.parts:
+                continue
+            digest.update(relative.as_posix().encode())
             digest.update(path.read_bytes())
+    digest.update((SOURCE_DIR / "settings.py").read_bytes())
     for name in ("langgraph.json", "uv.lock"):
-        digest.update((root / name).read_bytes())
+        digest.update(distribution_file(name).read_bytes())
     for name in (
         "OPENAI_MODEL", "OPENAI_BASE_URL", "CHAT_LLM_PROVIDER",
         "CHAT_LLM_OAUTH_MODEL", "CHAT_LLM_OAUTH_BASE_URL",
@@ -196,6 +197,15 @@ class PostgresRunManager(RunManager):
             raise HTTPException(503, "Runtime has no database execution authority")
         if any(key.startswith("_runtime_") for key in payload):
             raise HTTPException(422, "Reserved runtime fields are server-owned")
+        request_key = payload.get("request_id")
+        try:
+            previous = await self.queue.find_request(thread_id, payload, request_key)
+        except HTTPException:
+            raise
+        except Exception as error:
+            raise HTTPException(503, "Database admission is unavailable") from error
+        if previous is not None:
+            return await self._creation_response(previous, wait)
         graph, gid, assistant = await self.registry.resolve(
             str(payload["assistant_id"])
         )
@@ -255,7 +265,7 @@ class PostgresRunManager(RunManager):
                 saved,
                 gid,
                 self.version,
-                payload.get("request_id"),
+                request_key,
                 original,
                 risk,
             )
@@ -264,6 +274,9 @@ class PostgresRunManager(RunManager):
         except Exception as error:
             raise HTTPException(503, "Database admission is unavailable") from error
         self.wake.set()
+        return await self._creation_response(row, wait)
+
+    async def _creation_response(self, row, wait):
         if wait:
             result = await self.join(str(row["run_id"]))
             row = await self.raw_run(str(row["run_id"]))

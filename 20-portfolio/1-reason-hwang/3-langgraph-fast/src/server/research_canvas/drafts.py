@@ -9,6 +9,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from graph.primary_graphs.research_canvas_agent.conversation import validate_turn_ids
 from graph.primary_graphs.research_canvas_agent.draft_document import (
     normalize_draft_ticker,
     validate_draft_document,
@@ -46,7 +47,9 @@ async def canonical_patch(
     try:
         if len(json.dumps(candidate, ensure_ascii=False, allow_nan=False).encode()) > 16 * 1024 * 1024:
             raise HTTPException(413, "Research Canvas draft is too large")
-        return await validate_draft_document(candidate)
+        document = await validate_draft_document(candidate)
+        validate_turn_ids(document["conversation"])
+        return document
     except (ValueError, RecursionError) as error:
         raise HTTPException(422, str(error)) from error
     except httpx.HTTPError as error:

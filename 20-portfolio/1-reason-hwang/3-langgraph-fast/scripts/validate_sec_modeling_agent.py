@@ -13,6 +13,8 @@ from pathlib import Path
 
 import httpx
 
+from settings import sec_chat_bff_url
+
 PACKAGE = Path(__file__).resolve().parents[1]
 GRAPH = "sec_modeling_agent"
 
@@ -35,7 +37,7 @@ def verify_bff_reads():
     )
     rows = []
     with httpx.Client(
-        base_url=os.getenv("SEC_CHAT_BFF_URL", "http://127.0.0.1:2801"), timeout=40
+        base_url=sec_chat_bff_url(), timeout=40
     ) as client:
         for ticker, cik, accession in samples:
             prefix = f"/api/sec/modeling/filings/{cik}/{accession}"

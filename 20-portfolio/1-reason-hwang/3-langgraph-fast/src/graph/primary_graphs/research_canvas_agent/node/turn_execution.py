@@ -82,6 +82,7 @@ from .canvas_templates import (
     CanvasTemplateId,
 )
 from .deep_research import research_brief
+from .edit_batch import stage_edit_batch
 from .openui.answer_evidence import (
     bounded_program,
     displayed_evidence,
@@ -2130,103 +2131,36 @@ def build_turn_execution(
                         responses[key]["localMissing"] = True
             return responses[key]
 
+        async def generate_edit(operation, candidate, sources, evidence, rendered_prices):
+            block_ids = {block["id"] for block in candidate["blocks"]}
+            generated = _draft_request({
+                **state, "selectedIds": [block_id for block_id in reference_ids if block_id in block_ids],
+                "quote": None, "contextMode": "auto", "question": operation["instruction"][:2000],
+            }, candidate)
+            destination = "inline" if operation.get("destination") == "inline" else operation["kind"]
+            update = await execute(
+                generated, lambda event: writer(event) if event["type"] == "status" else None,
+                prepared_edit=destination, observed=evidence, connected_model=active_model,
+                cached_reader=lookup, original_question=request.question, edit_target_ids=sources,
+                reference_context=references, skill_messages=skill_messages, rendered_prices=rendered_prices,
+            )
+            return update["result"]
+
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
             nonlocal staged, inline_program, applied, preview, last_rejection, staged_operations, preserved_rejection
             async with lock:
-                stage = "check_edit_batch"
-                operation_index = None
-                kind = None
+                if applied or inline_program:
+                    if operations == staged_operations:
+                        return {"status": "staged", "operations": applied, "alreadyStaged": True}
+                    preserved_rejection = True
+                    return {"status": "rejected", "code": "edit_already_staged", "retryable": False,
+                            "preservedStaged": True, "message": "먼저 검증한 편집을 유지했습니다. 이후의 별도 편집은 적용하지 않았습니다."}
                 try:
-                    if applied or inline_program:
-                        if operations == staged_operations:
-                            return {"status": "staged", "operations": applied, "alreadyStaged": True}
-                        preserved_rejection = True
-                        return {"status": "rejected", "code": "edit_already_staged", "retryable": False,
-                                "preservedStaged": True, "message": "먼저 검증한 편집을 유지했습니다. 이후의 별도 편집은 적용하지 않았습니다."}
-                    ensure_edit_budget()
-                    candidate = document
-                    completed = []
-                    rendered_prices = {}
-                    patches = []
-                    for operation_index, operation in enumerate(operations, start=1):
-                        kind = operation["kind"]
-                        stage = "check_edit_targets"
-                        before = {block["id"] for block in candidate["blocks"]}
-                        sources = ([operation["blockId"]] if kind == "move"
-                                   else operation.get("blockIds", []))
-                        if len(sources) != len(set(sources)) or set(sources) - before:
-                            raise ValueError("편집하려는 현재 캔버스 블록의 서로 다른 ID를 확인해 주세요.")
-                        placement = operation.get("placement")
-                        is_inline = operation.get("destination") == "inline"
-                        stage = "check_inline_destination"
-                        if is_inline and (len(operations) != 1 or placement):
-                            raise ValueError("채팅에 표시할 표나 차트는 단독으로 만들어 주세요.")
-                        if kind in ("create", "update"):
-                            stage = "check_observation_refs"
-                            observation_ids = operation.get("observationIds", [])
-                            if set(observation_ids) - observations.keys():
-                                raise ValueError("현재 실행에서 확인한 조회 근거를 선택해 주세요.")
-                            evidence = ({key: observations[key] for key in observation_ids}
-                                        if observation_ids else observations)
-                            stage = "generate_openui"
-                            generated = _draft_request({
-                                **state, "selectedIds": [block_id for block_id in reference_ids if block_id in before],
-                                "quote": None, "contextMode": "auto",
-                                "question": operation["instruction"][:2000],
-                            }, candidate)
-                            output = (await execute(
-                                generated, lambda event: writer(event) if event["type"] == "status" else None,
-                                prepared_edit="inline" if is_inline else kind, observed=evidence,
-                                connected_model=active_model, cached_reader=lookup, original_question=request.question,
-                                edit_target_ids=sources, reference_context=references, skill_messages=skill_messages,
-                                rendered_prices=rendered_prices,
-                            ))["result"]
-                            stage = "check_generated_openui"
-                            if is_inline:
-                                if not output["inlineChatProgram"]:
-                                    raise ValueError("채팅에 표시할 OpenUI를 만들지 못했습니다.")
-                                inline_program = output["inlineChatProgram"]
-                                staged_operations = operations
-                                return {"status": "staged", "destination": "inline",
-                                        **({"chartPrices": list(rendered_prices.values())} if rendered_prices else {})}
-                            if not output["patches"]:
-                                raise ValueError("검증할 OpenUI 변경분을 만들지 못했습니다.")
-                            edit = {"kind": kind, "patches": output["patches"]}
-                            if placement:
-                                edit["placement"] = {"targetId": placement["anchorId"], "position": placement["position"]}
-                            patches.extend(output["patches"])
-                        else:
-                            edit = operation
-                        stage = "validate_draft_edit"
-                        candidate = await stage_draft_edits(candidate, [edit], sources)
-                        after = {block["id"] for block in candidate["blocks"]}
-                        completed.append({
-                            "kind": kind, "createdBlockIds": sorted(after - before),
-                            "deletedBlockIds": sorted(before - after),
-                            "updatedBlockIds": [block_id for block_id in sources if block_id in after],
-                        })
-                    staged = candidate
-                    applied = completed
-                    staged_operations = operations
-                    if len(operations) == 1 and operations[0]["kind"] in ("create", "update") and not operations[0].get("placement"):
-                        preview = patches
-                    last_rejection = None
-                    return {"status": "staged", "operations": completed,
-                            **({"chartPrices": list(rendered_prices.values())} if rendered_prices else {})}
-                except (Exception, asyncio.CancelledError) as error:
-                    if isinstance(error, asyncio.CancelledError):
-                        reason = "cancelled"
-                    elif isinstance(error, ValueError):
-                        reason = "rejected"
-                    else:
-                        reason = "exception"
-                    log_failure(
-                        "edit_canvas_failed", stage=stage, reason=reason, error_type=type(error).__name__,
-                        code=getattr(error, "code", None),
-                        operation=kind, operation_index=operation_index, turn_id=state.get("turnId"),
+                    batch = await stage_edit_batch(
+                        document, operations, observations, generate=generate_edit,
+                        validate=stage_draft_edits, turn_id=state.get("turnId"),
                     )
-                    if not isinstance(error, ValueError):
-                        raise
+                except ValueError as error:
                     last_rejection = str(error)
                     if isinstance(error, CanvasProgramValidationError):
                         return {"status": "rejected", "message": last_rejection,
@@ -2235,6 +2169,16 @@ def build_turn_execution(
                     return {"status": "rejected", "message": last_rejection,
                             "code": "block_limit" if isinstance(error, CanvasBlockLimitError) else "edit_rejected",
                             "retryable": False}
+
+                staged_operations = operations
+                if batch.inline_program:
+                    inline_program = batch.inline_program
+                    return {"status": "staged", "destination": "inline", **batch.price_details()}
+                staged = batch.document
+                applied = batch.completed
+                preview = batch.preview
+                last_rejection = None
+                return {"status": "staged", "operations": applied, **batch.price_details()}
 
         async def stage_canvas_template(template_id: CanvasTemplateId) -> dict:
             nonlocal staged, inline_program, applied, preview, last_rejection, staged_template, preserved_rejection

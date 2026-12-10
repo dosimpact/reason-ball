@@ -216,7 +216,7 @@ def verify_lexical(store, filing_id, chunks, facts):
         readback = light_facts_for_chunks(
             store, filing_id, [c["id"] for c in chunks[pos : pos + 24]]
         )
-        for record in readback:
+        for record in readback or ():
             chunk = rows_by_id[record["chunkId"]]
             if (
                 chunk["itemId"] != record["itemId"]
@@ -313,12 +313,8 @@ def process_filing(row, bff, output, submitted=None):
             second = active["id"]
             report.update(extractionSeconds=0, m2PublicationSeconds=0)
         else:
-            if cache.exists():
-                saved = json.loads(cache.read_text())
-                if saved["key"] != key:
-                    raise ValueError(
-                        "Extraction checkpoint has a different input, model or profile"
-                    )
+            saved = json.loads(cache.read_text()) if cache.exists() else None
+            if saved is not None and saved["key"] == key:
                 extraction = saved["result"]
                 report["usedCheckpoint"] = True
             else:

@@ -11,6 +11,11 @@
 pnpm -C 3-langgraph-fast test:api:smoke --env-var baseUrl=http://127.0.0.1:2981
 ```
 
+`local` 환경 기본값은 FastAPI 2981 및 Host 2983이다. SEC 모델링 묶음은
+`pnpm -C 3-langgraph-fast test:sec-modeling:api --env-var "modelingKey=$SEC_MODELING_TEST_KEY"`로 실행한다.
+인증 요청에는 서버와 동일한 테스트용 키가, 게시 상태 및 조회 요청에는
+컬렉션에서 지정한 AAPL·CPNG 테스트 공시 및 게시 결과가 필요하다.
+
 특정 회귀는 컬렉션 디렉터리에서 필요한 서버와 fixture를 준비한 뒤 해당 폴더를 실행한다. 예를 들어 단일 통합 채팅 회귀의 경로는 `01-langgraph/chat/23-unified-chat`이다. 모델링 3의 대표 근거 조회는 `pnpm -C 3-langgraph-fast test:model3:api --env-var baseUrl=http://127.0.0.1:2981`로 실행한다. 게시된 AAPL 표본과 `SEC_MODELING_KEY`가 필요하다.
 
 `test:api`는 두 그룹을 재귀 실행한다. 폴더마다 필요한 대화 상태, 서버 모드, fixture, 서비스 키가 다르므로 일반 점검은 스모크 또는 기능별 명령을 사용한다. 수집·모델링 실행과 스레드 생성·삭제 시나리오는 해당 작업을 소유한 검증 서버에서 실행한다.
