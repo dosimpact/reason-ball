@@ -21,13 +21,14 @@ for (const privateUrl of ["thread", "id"]) {
     const heading = workspace.getByRole("heading", { name: saved.title, exact: true });
     const entry = `/research-canvas?${privateUrl}=${privateUrl === "thread" ? saved.threadId : saved.id}`;
 
-    await page.goto("/research-canvas");
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/research-canvas$/);
     await expect(home).toBeVisible();
     await expect(picker).toBeVisible();
     await expect(workspace).toHaveCount(0);
     expect(fixture.reads).toEqual([]);
 
-    await page.goto(entry);
+    await page.goto(entry.replace("/research-canvas", "/"));
     await expect(heading).toBeVisible();
     expect(fixture.reads).toEqual([saved.threadId]);
 

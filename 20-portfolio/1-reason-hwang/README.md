@@ -1,6 +1,6 @@
-# Reason Hwang Portfolio
+# 리서치 캔버스
 
-Reason Hwang 포트폴리오 워크스페이스입니다. 프론트엔드 호스트, BFF, LangGraph/FastAPI 서비스, 로컬 인프라를 독립 pnpm workspace와 Turborepo로 관리합니다.
+질문을 입력하면 차트·공시·경제지표를 한 작업본에서 조사하고 편집·공유할 수 있습니다. 서비스 첫 주소 `/`는 `/research-canvas`로 연결합니다. 기존 운영·채팅·OpenUI·Remote 화면은 로컬 개발 서버의 **개발 도구**에서 엽니다. 프론트엔드 호스트, BFF, LangGraph/FastAPI 서비스, 로컬 인프라를 독립 pnpm workspace와 Turborepo로 관리합니다.
 
 ## 구성
 

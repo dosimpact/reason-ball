@@ -32,6 +32,7 @@ const nextConfig: NextConfig = {
       "/sec-modeling-chat",
     ];
     return [
+      { source: "/", destination: "/research-canvas", permanent: false },
       ...retiredChatRoutes.map(source => ({ source, destination: "/deep-agent-chat", permanent: false })),
       { source: "/chat", destination: "/langgraph-dev-chat", permanent: false },
       { source: "/desk", destination: "/research-canvas", permanent: true },

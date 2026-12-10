@@ -77,11 +77,9 @@ template -> /api/remote-proxy/remotes/template/remoteEntry.js
 todo     -> /api/remote-proxy/remotes/todo/remoteEntry.js
 ```
 
-### HOST-HOME-001. 리서치 워크스페이스 홈
+### HOST-HOME-001. 리서치 캔버스 진입
 
-사이드바의 `Overview → Home`은 `/`를 연다. 상단에서 리서치 캔버스로 바로 갈 수 있고, 분석 도구에서 Deep Agent Chat과 OpenUI Gallery를 연다. Template과 Todo 링크는 하단의 Remote Apps에 실행 요건과 함께 표시한다. 도구 카드 배열은 사이드바를 제외한 홈의 가용 너비에 따라 바뀌며 라이트·다크 모드는 공용 Host 테마를 사용한다. [홈 View](../../../../1-fe-host/src/_pages/home/ui/page.tsx)
-
-`VAL-VIEW-001`의 홈 검증은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 HomePage.stories`로 재현한다. 통합 채팅 진입점 변경은 홈과 사이드바 Storybook을 포함해 검증했다. [통합 채팅 검증](../unified-chat.md#검증)
+서비스명은 **리서치 캔버스**다. 방문자가 `/`를 열면 쿼리를 유지한 채 `/research-canvas`로 이동한다. 질문 입력과 저장한 작업 열기를 첫 화면에서 제공한다. 시작 질문과 주제별 예제는 바로 조사를 시작하려는 방문자를 돕는다. [캔버스 시작 화면](../../research-canvas/INDEX.md#캔버스와-분석-대화)
 
 ## 4. Remote 앱
 
@@ -308,7 +306,7 @@ Host의 FastAPI 프록시는 2981, `REMOTE_BFF_URL`은 BFF 2980이다.
 
 ## HOST-NAV-001: 사이드바 그룹
 
-개발 채팅의 주소는 `/langgraph-dev-chat`이며 `/chat`은 이 경로로 리다이렉트한다. 사이드바는 Overview(Home), Remote Apps(Template·Todo), Operations(SEC 수집 관리·SEC 모델링 관리·DART API Testing), AI Chat(Deep Agent Chat), Debugging(Langgraph dev chat·FastAPI 채팅), Generative UI(UI Demos·OpenUI Lang Catalog·OpenUI Gallery)로 구성한다. 현재 URL의 경로 구간과 일치하는 항목 중 가장 구체적인 경로 하나를 활성화한다.
+로컬 개발 서버의 **개발 도구**를 펼치면 Operations(SEC 수집·모델링 관리, DART API Testing), AI Chat(Deep Agent Chat), Debugging(Langgraph dev chat, FastAPI 채팅), Generative UI(OpenUI Lang Catalog, OpenUI Gallery), Remote Apps(Template, Todo)를 연다. 개발 페이지를 직접 열어도 같은 노출 기준을 적용한다. 기존 `/chat` 링크는 개발 채팅으로 연결한다.
 
 [Deep Agent Chat](../unified-chat.md)의 `/deep-agent-chat`은 FastAPI의 `unified_chat_agent`에 고정된다. 그래프 탐색과 런타임별 기록은 `/langgraph-dev-chat`과 `/fastapi-chat`에서 제공한다.
 모바일은 채팅 헤더의 메뉴 열기를 사용하며 메뉴 링크 선택 후 Sidebar를 닫는다.
@@ -454,14 +452,8 @@ Library Explorer와 생성용 prompt·spec·Python 사본에는 현재 컴포넌
 
 ## HOST-NAV-002: 발견 가능성과 상태 표기
 
-Sidebar의 Analysis 그룹은 `/research-canvas`로 연결한다. 가장 구체적인 활성
-경로 한 항목에 `aria-current="page"`를 제공하며 모바일의 브랜드 홈 링크도 메뉴를 닫는다.
-Remote 모바일 내비게이션은 테마 토큰 배경과 명명된 navigation landmark를 사용하고 현재
-항목을 표시한다. 홈의 Remote 상태는 실제 가용성 조회가 없으므로 `Not checked`로 표기한다.
-각 Remote 카드의 Open 링크는 앱 이름을 포함한 접근성 이름을 제공한다.
+사이드바 브랜드에서 리서치 캔버스로 돌아갈 수 있다. 현재 페이지 링크에는 `aria-current="page"`를 제공하고 모바일에서 메뉴 링크를 선택하면 메뉴를 닫는다. Remote 모바일 내비게이션은 현재 항목을 표시한다.
 
-검증 시나리오는 `Host/Navigation/ResearchCanvasActive`, `Host/Home/AvailabilityUnchecked`,
-`Host/RemoteMobileNavigation/TodoActive`이다. 리서치 캔버스 링크·현재 항목·상태 문구와 카드 목적지,
-모바일 밝은/어두운 테마 및 홈 이동 후 메뉴 닫힘을 확인한다.
+사이드바와 캔버스 시작 화면은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 AppSidebar.stories ResearchCanvasHome.stories`로 검증한다.
 
-Host UI 회귀 검증은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 AppSidebar.stories HomePage.stories ChatHistory.stories GraphTestInput.stories ModelingView.stories DartCollector.stories Catalog.stories MobileNav.stories`로 재현한다. Index DCF 경로와 Sidebar 변경의 검증 결과는 [Index DCF 검증](../../index-dcf-visualizer/INDEX.md#implementation-and-verification)에 기록한다.
+개발 모드에서 Host가 loopback이고 전달된 호스트도 로컬인 요청에 개발 도구를 표시한다. Cloudflare 경유 요청과 운영 빌드에서는 개발 페이지가 404를 반환한다. 이 기준은 Host 화면 경로에 적용한다. Chromium에서 루트 진입·작업본 복원과 개발 메뉴 왕복을 확인했고, 운영 빌드에서 캔버스 홈 응답과 개발 메뉴 10개 목적지의 404를 확인했다. [진입 회귀](../../../../1-fe-host/tests/e2e/research-canvas-entry.spec.ts) · [경로 정책 테스트](../../../../1-fe-host/tests/local-dev-tools.test.ts)

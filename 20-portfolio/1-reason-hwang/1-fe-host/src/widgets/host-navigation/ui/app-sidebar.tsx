@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, CheckSquare, Home, Images, LayoutTemplate, MessagesSquare } from "lucide-react";
+import { Boxes, CheckSquare, ChevronDown, Images, LayoutTemplate, MessagesSquare, PanelsTopLeft, Wrench } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { usePathname } from "next/navigation";
@@ -22,21 +22,13 @@ import {
   useSidebar,
 } from "@/shared/ui/sidebar";
 
-const navGroups = [
-  {
-    title: "Overview",
-    items: [{ title: "Home", href: "/", icon: Home }],
-  },
+const developmentGroups = [
   {
     title: "Remote Apps",
     items: [
       { title: "Template", href: "/remotes/template", icon: LayoutTemplate },
       { title: "Todo", href: "/remotes/todo", icon: CheckSquare },
     ],
-  },
-  {
-    title: "Analysis",
-    items: [{ title: "리서치 캔버스", href: "/research-canvas", icon: LayoutTemplate }],
   },
   {
     title: "Operations",
@@ -63,12 +55,16 @@ const navGroups = [
   },
 ];
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar({ showDevelopmentTools = false, ...props }: React.ComponentProps<typeof Sidebar> & { showDevelopmentTools?: boolean }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
-  const activeHref = navGroups.flatMap(group => group.items)
+  const activeHref = developmentGroups.flatMap(group => group.items)
     .filter(item => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)))
     .sort((first, second) => second.href.length - first.href.length)[0]?.href;
+
+  const [toolsExpanded, setToolsExpanded] = React.useState(Boolean(activeHref));
+  const toolsId = React.useId();
+  const closeMobileMenu = () => { if (isMobile) setOpenMobile(false); };
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -77,48 +73,55 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="Reason Hwang"
-              render={<Link href="/" onClick={() => { if (isMobile) setOpenMobile(false); }} />}
+              tooltip="리서치 캔버스"
+              isActive={pathname === "/research-canvas"}
+              render={<Link href="/research-canvas" aria-current={pathname === "/research-canvas" ? "page" : undefined} onClick={closeMobileMenu} />}
             >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <Boxes className="size-4" aria-hidden="true" />
+                <PanelsTopLeft className="size-4" aria-hidden="true" />
               </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">Reason Hwang</span>
-                <span className="truncate text-xs text-sidebar-foreground/70">
-                  FE Host
-                </span>
-              </div>
+              <span className="truncate text-sm font-semibold">리서치 캔버스</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>
-        {navGroups.map(group => <SidebarGroup key={group.title}>
-          <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeHref === item.href;
+        {showDevelopmentTools && <>
+          <SidebarGroup>
+            <SidebarMenuButton tooltip="개발 도구" aria-expanded={toolsExpanded} aria-controls={toolsId} onClick={() => setToolsExpanded(!toolsExpanded)}>
+              <Wrench aria-hidden="true" />
+              <span>개발 도구</span>
+              <ChevronDown aria-hidden="true" className={`ml-auto transition-transform ${toolsExpanded ? "rotate-180" : ""}`} />
+            </SidebarMenuButton>
+          </SidebarGroup>
+          <div id={toolsId} hidden={!toolsExpanded}>
+            {developmentGroups.map(group => <SidebarGroup key={group.title}>
+              <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeHref === item.href;
 
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      tooltip={item.title}
-                      render={<Link href={item.href} aria-current={isActive ? "page" : undefined} onClick={() => { if (isMobile) setOpenMobile(false); }} />}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>)}
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          tooltip={item.title}
+                          render={<Link href={item.href} aria-current={isActive ? "page" : undefined} onClick={closeMobileMenu} />}
+                        >
+                          <Icon aria-hidden="true" />
+                          <span>{item.title}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>)}
+          </div>
+        </>}
       </SidebarContent>
 
       <SidebarFooter>
@@ -126,11 +129,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarTrigger />
           <ThemeToggle />
         </div>
-        <SidebarGroup className="py-0">
-          <SidebarGroupContent className="rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-xs text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">
-            Remote entries are loaded through the BFF proxy.
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

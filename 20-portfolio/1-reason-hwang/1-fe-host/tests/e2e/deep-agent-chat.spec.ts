@@ -6,6 +6,7 @@ test("one sidebar entry serves market and SEC questions in the same thread", asy
   const beforeDiscovery = new Promise<void>(resolve => { finishDiscovery = resolve; });
   const calls = await mockUnifiedChat(page, { beforeDiscovery });
   await page.goto("/");
+  await page.getByRole("button", { name: "개발 도구" }).click();
   const aiChat = page.locator('[data-slot="sidebar-group"]').filter({ has: page.getByText("AI Chat", { exact: true }) });
   await expect(aiChat.getByRole("link")).toHaveCount(1);
   await aiChat.getByRole("link", { name: "Deep Agent Chat", exact: true }).click();
