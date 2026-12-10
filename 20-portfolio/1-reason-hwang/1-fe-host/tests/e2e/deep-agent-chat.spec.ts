@@ -27,13 +27,16 @@ test("one sidebar entry serves market and SEC questions in the same thread", asy
 
   await page.getByRole("button", { name: "AAPL 일봉 분석", exact: true }).click();
   await expect(page.getByText("OpenUI 파동 분석 테스트", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Canvas에 추가", exact: true }).click();
-  await expect(page.getByRole("region", { name: "기술적 분석 Canvas" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Canvas에 추가", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "기술적 분석 Canvas" })).toHaveCount(0);
   await composer.fill("같은 기업의 저장된 최신 10-K를 찾아줘.");
   await composer.press("Enter");
   await expect.poll(() => calls.filter(call => call.path.endsWith("/runs/stream")).length).toBe(2);
   const runs = calls.filter(call => call.path.endsWith("/runs/stream"));
   expect(runs.every(call => call.body.assistant_id === "unified_chat_agent")).toBe(true);
+  expect(runs[1].body.input).toMatchObject({
+    messages: [expect.objectContaining({ content: "같은 기업의 저장된 최신 10-K를 찾아줘." })],
+  });
   for (const run of runs) expect(run.body.input).not.toHaveProperty("canvas_context");
   expect(new Set(runs.map(call => call.path)).size).toBe(1);
   expect(calls.filter(call => call.path.endsWith("/threads"))).toHaveLength(1);
@@ -41,6 +44,58 @@ test("one sidebar entry serves market and SEC questions in the same thread", asy
     graph_id: "unified_chat_agent",
     runtime: "fastapi",
   });
+});
+
+test("legacy chat history restores the inline report without its pinned canvas", async ({ page }) => {
+  const threadId = "legacy-canvas-thread";
+  const metadata = {
+    source: "host-chat",
+    graph_id: "technical_analysis_canvas_agent",
+    runtime: "fastapi",
+    title: "이전 기술적 분석 대화",
+  };
+  const reportId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const program = 'price = Text("AAPL 가격 근거")\nroot = Col([price])';
+  await mockUnifiedChat(page);
+  await page.route("**/api/fastapi-langgraph/threads/search", route =>
+    route.fulfill({ json: route.request().postDataJSON().metadata?.graph_id === metadata.graph_id
+      ? [{ thread_id: threadId, metadata, status: "idle", updated_at: "2026-11-17T00:00:00Z" }]
+      : [] }),
+  );
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}/state`, route => route.fulfill({
+    json: { values: {
+      messages: [
+        { id: "question", type: "human", content: "AAPL 분석" },
+        { id: "answer", type: "ai", content: "이전 분석 답변입니다." },
+      ],
+      presentation: { id: reportId, program, canvasItems: [{ id: "price", title: "가격 차트", declaration: "price" }] },
+    } },
+  }));
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs**`, route => route.fulfill({ json: [] }));
+  await page.addInitScript(({ threadId, reportId, program }) => {
+    localStorage.setItem(`ta-canvas-items-v1:fastapi:${threadId}`, JSON.stringify({
+      version: 2,
+      items: [{
+        id: "pinned-price", title: "가격 차트", program, reportId, sourceElementId: "price", messageId: "answer",
+        layout: { x: 0, y: 0, w: 12, h: 16 }, pinned: false, addedAt: "2026-11-17T00:00:00Z",
+      }],
+    }));
+  }, { threadId, reportId, program });
+
+  await page.goto("/deep-agent-chat");
+  const navigation = page.getByRole("navigation", { name: "대화 탐색" });
+  const savedThread = navigation.getByRole("button", { name: /이전 기술적 분석 대화/ });
+  await expect(savedThread).toBeVisible();
+  await navigation.getByRole("button", { name: "대화 기록 접기", exact: true }).click();
+  await expect(savedThread).toBeHidden();
+  await expect(navigation.getByRole("button", { name: "새 대화", exact: true })).toBeVisible();
+  await navigation.getByRole("button", { name: "대화 기록 펼치기", exact: true }).click();
+  await savedThread.click();
+  await expect(savedThread).toHaveAttribute("aria-current", "true");
+  await expect(page.getByText("이전 분석 답변입니다.", { exact: true })).toBeVisible();
+  await expect(page.getByText("AAPL 가격 근거", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Canvas에 추가", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "기술적 분석 Canvas" })).toHaveCount(0);
 });
 
 test("missing unified graph never falls back and retry restores it", async ({ page }) => {

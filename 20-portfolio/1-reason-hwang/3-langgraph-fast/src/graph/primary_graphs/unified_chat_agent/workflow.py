@@ -16,6 +16,7 @@ from domains.sec_chat.follow_ups import suggest_follow_ups
 from domains.sec_modeling_agent.tools import build_sec_modeling_test_tools
 from domains.sec_tools.research_answer import build_verified_research_answer
 from domains.sec_tools.tools import build_sec_tools, compact
+from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.request import AnalysisRequest
 from graph.identifiers import UNIFIED_CHAT_GRAPH_ID
 from graph.primary_graphs.sec_deep_agent.presentation import verified_financial_program
@@ -29,9 +30,6 @@ from graph.primary_graphs.technical_analysis_agent.tools import (
     build_tools as build_chart_tools,
 )
 from graph.primary_graphs.technical_analysis_agent.tools import execute_analysis_request
-from graph.primary_graphs.technical_analysis_canvas_agent.nodes import (
-    build_canvas_nodes,
-)
 from graph.provider.chat_model import chat_model
 from graph.subgraph.openui_output.workflow import OutputState, build_output_graph
 
@@ -164,27 +162,20 @@ def build_unified_chat_agent(
     business = agent or _build_business(
         model, [*chart_tools, *native_tools, *sec_tools.values()]
     )
-    prepare_canvas, explain_canvas, analyze_canvas, present_canvas = build_canvas_nodes(
-        model, business, chart_tools, validator
-    )
+
     output = build_output_graph(model, validator=validator)
     recommend = followups or suggest_follow_ups
 
-    async def prepare(state):
-        updates = {
+    async def prepare(_state):
+        return {
             "analysis_result": None,
             "analysis_error": None,
             "presentation": None,
-            "canvas_report_id": None,
             "current_result_ids": [],
             "followUps": [],
             "followUpsStatus": "pending",
-            "canvas_route": "business",
             "sec_report": None,
         }
-        if state.get("canvas_context") not in (None, {}):
-            updates.update(await prepare_canvas(state))
-        return updates
 
     async def run_business(state):
         if state.get("analysis_request") is not None:
@@ -270,10 +261,6 @@ def build_unified_chat_agent(
     async def analyze(state):
         return await verify_sec(state, await run_business(state))
 
-    async def analyze_selected(state):
-        result = _business_update(state, await analyze_canvas(state))
-        return await verify_sec(state, result)
-
     async def present(state):
         try:
             evidence = {}
@@ -298,39 +285,43 @@ def build_unified_chat_agent(
                         or message.text != sec_report["report"]
                     ],
                 }
-            if state.get("analysis_result") or state.get("canvas_report_id"):
-                report_id = state.get("canvas_report_id") or str(uuid4())
-                return {
-                    "canvas_report_id": report_id,
-                    **await present_canvas(
-                        {**state, "canvas_report_id": report_id},
-                        additional_evidence=evidence,
-                    ),
+            presentation: OutputState
+            if state.get("analysis_result"):
+                presentation = cast(OutputState, presentation_input(state))
+            elif evidence:
+                question, _ = _turn_messages(state)
+                presentation = {
+                    "question": question,
+                    "answer": {"text": _answer(state)},
+                    "host_evidence": False,
                 }
-            if not evidence:
+                if talib := evidence.get("talib"):
+                    presentation["presentation_context"] = talib
+            else:
                 return {}
-            question, _ = _turn_messages(state)
-            presentation: OutputState = {
-                "question": question,
-                "answer": {"text": _answer(state)},
-                "evidence": evidence,
-                "host_evidence": False,
+            presentation["evidence"] = evidence
+            context = presentation.get("presentation_context", {})
+            presentation["presentation_context"] = {
+                **context,
+                "instructions": (
+                    context.get("instructions", "")
+                    + " Compose the answer inline in chat. Do not generate canvas editor wrappers."
+                ).strip(),
             }
-            if talib := evidence.get("talib"):
-                presentation["presentation_context"] = talib
             result = await output.ainvoke(presentation)
             return {"presentation": {"id": str(uuid4()), "program": result["program"]}}
         except Exception as error:  # noqa: BLE001 - preserve verified text when presentation fails
             logger.warning(
                 "Unified chat presentation failed exception=%s", type(error).__name__
             )
-            return {
-                "messages": [
-                    AIMessage(
-                        content="시각화를 생성하지 못했습니다. 위 응답에서 결과를 확인할 수 있습니다."
-                    )
-                ]
-            }
+            report = state.get("analysis_result")
+            notice = "시각화를 생성하지 못했습니다. 위 응답에서 결과를 확인할 수 있습니다."
+            if report:
+                summary = "\n".join(
+                    f"{item['name']}: {item['signal']}" for item in report["indicators"]
+                )
+                notice = f"시각화 생성 실패. 분석 기준일 {report['dates'][-1]}\n{summary}"
+            return {"messages": [AIMessage(content=notice)]}
 
     async def finalize(state):
         question, _ = _turn_messages(state)
@@ -338,38 +329,21 @@ def build_unified_chat_agent(
         result = (
             await recommend(question, {"text": answer}, [], None, model)
             if question and answer
-            else {
-                "followUps": [],
-                "followUpsStatus": "unavailable",
-            }
+            else {"followUps": [], "followUpsStatus": "unavailable"}
         )
-        return {**result, "canvas_context": None, "analysis_request": None}
+        return {**result, "analysis_request": None}
 
     graph = StateGraph(UnifiedChatState, input_schema=UnifiedChatInput)
     for name, node in (
         ("prepare", prepare),
         ("analyze", analyze),
-        ("analyze_selected", analyze_selected),
-        ("explain_selected", explain_canvas),
         ("present", present),
         ("finalize", finalize),
     ):
         graph.add_node(name, node)
     graph.add_edge(START, "prepare")
-    graph.add_conditional_edges(
-        "prepare",
-        lambda state: state["canvas_route"],
-        {
-            "business": "analyze",
-            "analysis": "analyze_selected",
-            "structured": "analyze_selected",
-            "explain": "explain_selected",
-            "invalid": "finalize",
-        },
-    )
+    graph.add_edge("prepare", "analyze")
     graph.add_edge("analyze", "present")
-    graph.add_edge("analyze_selected", "present")
-    graph.add_edge("explain_selected", "finalize")
     graph.add_edge("present", "finalize")
     graph.add_edge("finalize", END)
     return graph.compile(name=UNIFIED_CHAT_GRAPH_ID)

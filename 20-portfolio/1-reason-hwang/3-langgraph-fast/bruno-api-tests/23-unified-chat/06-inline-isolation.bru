@@ -14,7 +14,8 @@ assert {
 tests {
   test("inline state contract", function () {
     const state=res.getBody().values;
-    expect(state.canvas_reports[state.presentation.id].request.ticker).to.equal("AAPL");
+    expect(state).not.to.have.property("canvas_reports");
+    expect(Object.keys(state.presentation).sort()).to.deep.equal(["id", "program"]);
     expect(require("crypto").createHash("sha256").update(state.presentation.program).digest("hex")).to.equal(bru.getVar("inlineProgramHash"));
   });
 }

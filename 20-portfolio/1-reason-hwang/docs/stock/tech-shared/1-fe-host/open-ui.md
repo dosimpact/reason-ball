@@ -72,7 +72,7 @@ SEC 채팅이 공유하는 renderer·카탈로그·채팅 프레임은 유지한
 
 `FinancialChartPlot`은 금융 스냅샷 하나를 받으며 하나의 bars 배열로 Lightweight Charts 캔들·거래량·SMA·RSI·MACD pane을 표시한다. 오류·준비 구간 경고·TradingView 출처를 함께 표시한다. 값이 null이어도 선택한 지표 pane을 유지한다. 크기는 컨테이너에 반응하고 테마는 Host class/data-theme를 따른다.
 
-채팅의 `technical_analysis_agent`는 본문과 인라인 차트를 표시하고 최신 완료 출력만 활성화한다. Canvas는 펼쳐진 고정 패널마다 독립 Renderer를 마운트한다. 자동 갱신은 기본 0초이며 사용자가 30초 갱신을 켤 수 있다. 접거나 닫은 Canvas의 polling은 멈춘다. Query key별 캐시로 응답을 격리하며 출력 교체·unmount 시 이전 조회는 완료되도록 둔다. 이전 출력의 성공 콜백은 무시하고 SDK timer와 chart observer를 정리한다. 모델 설명은 최초 분석 스냅샷이며 차트 조회는 대화 상태를 바꾸지 않는다. 화면 교체 중 진행하던 Query의 오류 노출 경계는 실제 브라우저에서 별도 검증이 남아 있다.
+채팅의 `technical_analysis_agent`는 본문과 인라인 차트를 표시하고 최신 완료 출력만 활성화한다. 자동 갱신은 기본 0초이며 사용자가 30초 갱신을 켤 수 있다. Query key별 캐시로 응답을 격리하며 출력 교체·unmount 시 이전 조회는 완료되도록 둔다. 이전 출력의 성공 콜백은 무시하고 SDK timer와 chart observer를 정리한다. 모델 설명은 최초 분석 스냅샷이며 차트 조회는 대화 상태를 바꾸지 않는다. 화면 교체 중 진행하던 Query의 오류 노출 경계는 실제 브라우저에서 별도 검증이 남아 있다.
 
 [기술적 분석 Query 계약과 검증](../../technical-analysis/system-design.md#ta-query-001-조회-api와-차트-runtime)을 따른다.
 
@@ -126,15 +126,15 @@ JSON실행은 새thread를 만들고 입력을변형없이runs.stream(values)로
 
 ## CHAT-RUNTIME-002: 개발 및 FastAPI 채팅 분리
 
-`/langgraph-dev-chat`와 기존 `/chat` 별칭은 개발 런타임 2982를 유지하고 `/fastapi-chat`과 `/deep-agent-chat`은 자체 FastAPI 2981을 사용한다. 이 화면들은 동일한 ChatProvider/ChatPage·기본 도구 타임라인·인라인 차트·Canvas UI를 재사용하며 페이지가 불변 runtime context를 주입한다. 메뉴와 헤더는 런타임을 구분하고 모바일 메뉴는 헤더에서 연다.
+`/langgraph-dev-chat`와 기존 `/chat` 별칭은 개발 런타임 2982를 유지하고 `/fastapi-chat`과 `/deep-agent-chat`은 자체 FastAPI 2981을 사용한다. 이 화면들은 동일한 ChatProvider/ChatPage·기본 도구 타임라인·인라인 차트를 재사용하며 페이지가 불변 runtime context를 주입한다. 메뉴와 헤더는 런타임을 구분하고 모바일 메뉴는 헤더에서 연다.
 
 개발 화면은 `/api/langgraph-runtime/*` → `LANGGRAPH_RUNTIME_API_URL`(기본2982), FastAPI 화면은 `/api/fastapi-langgraph/*` → `FASTAPI_RUNTIME_API_URL`(기본2981)로 전달한다. 실행·graph discovery/schema·history·state·run 상태·cancel과 금융 차트 Query가 모두 해당 페이지 proxy를 사용한다. client의 숨은 URL 치환과 서버 간 자동 fallback은 없다. 기존 비채팅 OutputView의 기본 chart endpoint는 변경하지 않는다. proxy는 요청 signal을 전달하고 캐시하지 않는다.
 
-각 provider는 독립 thread/messages/graph/Canvas 상태를 소유한다. 새 thread metadata는 `source=host-chat`, `runtime=development|fastapi`, `graph_id`, `title`을 기록한다. FastAPI history는 runtime을 필터링하고 개발 history는 기존 runtime 없는 기록을 허용하되 명시적으로 다른 runtime인 기록을 표시하지 않는다.
+각 provider는 독립 thread/messages/graph 상태를 소유한다. 새 thread metadata는 `source=host-chat`, `runtime=development|fastapi`, `graph_id`, `title`을 기록한다. FastAPI history는 runtime을 필터링하고 개발 history는 기존 runtime 없는 기록을 허용하되 명시적으로 다른 runtime인 기록을 표시하지 않는다.
 
 SDK stream은 `on_disconnect=continue`를 명시한다. metadata 및 공개 onRunCreated callback에서 run ID를 즉시 추적하고, 명시적 중단은 SDK runs.cancel의 interrupt/wait를 호출하여 실제 서버 중단 확인 뒤 연결을 닫는다. ID 수신 전 중단 요청은 ID가 도착하면 전달한다. 외부 도구의 이미 발생한 부수 효과 rollback은 보장하지 않는다. 정상 EOF만으로 성공 처리하지 않고 run.status=success를 확인한다.
 
-실행 중인 history도 열 수 있다. 최신 run과 저장된 state를 1.5초 간격으로 조회하다 terminal 상태에서 멈추며 놓친 토큰을 재생하지 않는다. 저장된 메시지·도구 상태·JSON 결과와 Canvas 보고서를 복원한다. 닫은 탭은 같은 화면의 조회 갱신으로 되살리지 않고, runtime/page 전환과 unmount는 소유 조회를 정리한다. 기존 Canvas 무복원 제한은 이 저장 상태 재개 경로에 한해 대체한다.
+실행 중인 history도 열 수 있다. 최신 run과 저장된 state를 1.5초 간격으로 조회하다 terminal 상태에서 멈추며 놓친 토큰을 재생하지 않는다. 저장된 메시지·인라인 결과·도구 상태·JSON 결과를 복원한다. 닫은 탭은 같은 화면의 조회 갱신으로 되살리지 않고, runtime/page 전환과 unmount는 소유 조회를 정리한다.
 
 검증에는 [개발 채팅 입력 모드](../../../../1-fe-host/tests/e2e/development-graph-modes.spec.ts), [그래프 실행](../../../../1-fe-host/tests/e2e/chat-graphs.spec.ts), [대화 기록](../../../../1-fe-host/tests/e2e/chat-history.spec.ts)을 사용한다. 실제 개발 Host에서 그래프 ID·메시지·JSON 화면 전환을 MCP로 확인했다. POST payload는 통제 fixture에서 검증했다.
 
@@ -142,13 +142,13 @@ SDK stream은 `on_disconnect=continue`를 명시한다. metadata 및 공개 onRu
 
 `FinancialChartPlot`은 OpenUI에서 금융 스냅샷을 사용한다. schemaVersion 없는 기존 SMA/RSI/MACD 응답은 v1 adapter로 표시하고, v2는 정렬된 OHLCV bars와 instanceId별 indicators/series descriptor를 사용한다. 수치는 서버 응답만 사용한다. 같은 지표의 다른 설정은 독립 id와 label로 구분하며 요청 순서나 이름만으로 합치지 않는다. line·histogram·markers와 bandGroup의 upper/middle/lower 경계선을 공통 렌더러로 그린다. PSAR는 가격 위치의 점으로 표시한다. 서로 다른 oscillator 인스턴스는 별도 축/패널이며 공유 시간축으로 정렬한다.
 
-지표 요약은 공용 `Title`과 `Table`로 최신 값·단위·시그널·오류·준비 상태를 표시할 수 있다. null을 0이나 마지막 유효 값으로 덮지 않는다. 서버가 전달한 누적 origin 날짜·사용 이력·정책과 catalogVersion을 표시한다. 최대40개 인스턴스를 유지하고 하위 패널은 최대4개만 보이며 나머지도 요약·상세에서 선택할 수 있다. 가격 overlay와 패널의 표시 선택은 조회나 모델 실행을 만들지 않는다. Canvas는 공개 SDK state field로 탭별 표시 선택과 적용된 Query 인자를 보존한다.
+지표 요약은 공용 `Title`과 `Table`로 최신 값·단위·시그널·오류·준비 상태를 표시할 수 있다. null을 0이나 마지막 유효 값으로 덮지 않는다. 서버가 전달한 누적 origin 날짜·사용 이력·정책과 catalogVersion을 표시한다. 최대40개 인스턴스를 유지하고 하위 패널은 최대4개만 보이며 나머지도 요약·상세에서 선택할 수 있다. 가격 overlay와 패널의 표시 선택은 조회나 모델 실행을 만들지 않는다.
 
 `IndicatorControls`의 두 인자는 차트의 반응형 지표 바인딩과 `technical_analysis_catalog` Query 결과다. 편집기는 서버의 매개변수 범위·기본값·단위를 사용한다. 추가·제거·설정 복제·기본3개·전체20개 구성과 명시적 초안 적용을 제공한다. 같은 이름의 여러 설정을 허용하고 새 client instanceId는 검증 가능한 ui-UUID 형식이다. TSI/TRIX signal은 선택 사항이며 해제 시 signal_period=0을 함께 반영한다. 초안은 적용해야 조회/새로고침에 반영된다.
 
 allowlisted `technical_analysis_catalog`는 해당 runtime의 `/technical-analysis/catalog`, v2 chart는 `/technical-analysis/chart?schema_version=2&instances=<JSON>`를 호출한다. 기존 v1 인자도 유지한다. catalog 실패는 Renderer의 QueryError/Retry로 재시도하고 계산 오류는 지표별로 표시한다. 서버 수치 배열은 DSL에 복사하지 않고 Query가 가져오므로 200봉·다중 지표가 60000자 프로그램 제한을 조용히 우회하지 않는다. 생성 catalog/spec와 Python prompt 사본은 `pnpm -C 1-fe-host sec-ui:generate`로 동기화한다.
 
-두 TA 화면의 재분석은 마지막 성공한 Query 인자만 사용한다. 인라인은 `analysis_request`, Canvas는 `canvas_context.request`로 ticker/interval/count와 인스턴스 전체 설정을 구조화해 전달한다. 단순 조회에는 LLM 실행이 없으며, 인라인 재분석은 새 대화 답변으로, Canvas 재분석은 새 report UUID로 표시한다. 기존 해석의 snapshot 경고는 유지한다.
+채팅의 명시적 재분석은 마지막으로 조회에 성공한 종목·주기·봉 수와 지표 설정을 `analysis_request`로 보내 새 답변을 만든다. 차트 조회와 새로고침은 모델 없는 Query가 수행한다.
 
 지표 컨트롤·조회 패널·차트는 [Storybook 금융 예제](storybook.md#openui-fin-story-002-lib-story-금융-v2-예제)와 [기술적 분석 검증 범위](../../technical-analysis/system-design.md#실행과-검증)를 따른다.
 
@@ -164,11 +164,11 @@ OpenUI 컴포넌트 catalog와 Renderer의 Query toolProvider는 별도 계약�
 
 AI Chat의 [Deep Agent Chat](../unified-chat.md)은 `/deep-agent-chat`에서 `unified_chat_agent`를 사용한다. 고정 그래프 화면은 공통 ChatProvider와 ChatPage를 사용하고 대화와 조회를 FastAPI로 전달한다. 새 thread는 `runtime=fastapi`로 생성한다.
 
-`presentation.program`은 공유 `OutputView`와 Renderer로 표시한다. 서버가 검증한 `presentation.canvasItems`의 ID와 선언명으로 요소를 찾고, 사용자가 선택한 패널만 별도 Canvas에 추가한다. 패널은 원래 조회 계약을 사용한다.
+`presentation.program`은 공유 `OutputView`를 통해 해당 메시지 안에서 렌더링된다. 같은 스레드를 다시 열면 메시지 기록에서 인라인 결과를 복원한다.
 
 ### TA-STARTERS-001: 분석 시작 질문
 
-통합 채팅은 기존 분석 질문 중 가격이 포함된 인라인·Canvas 예시를 골라 네이티브 TA-Lib 비교와 함께 제공한다. 전체 공통 시작 질문은 `chat/model/unifiedChatStarters.ts`에서 정의한다.
+통합 채팅은 기존 분석 질문 중 인라인 가격 분석 예시를 골라 네이티브 TA-Lib 비교와 함께 제공한다. 전체 공통 시작 질문은 `chat/model/unifiedChatStarters.ts`에서 정의한다.
 
 ### OPENUI-DEVTOOLS-001: 선택적 개발 진단 도구
 
@@ -178,15 +178,15 @@ SDK의 development Inspect·배포 안내는 기본 비활성이다. `OPENUI_DEV
 
 ## TA-CANVAS-003: React 캔버스 경계
 
-공개 DSL은 `Card`, `Col`, `Chart` 같은 콘텐츠를 선언한다. 렌더링 단계에서 `CanvasGrid`가 블록 ID를 전달하고, 공용 `withCanvasBoundary` HOC를 적용한 `CanvasBlockBoundary`가 호스트별 프레임을 붙인다. 리서치 캔버스는 이동 핸들과 선택·고정 도구를 표시한다. 기술적 분석 채팅은 `presentation.canvasItems`의 `{id, title, declaration}`과 `onCanvasAdd`로 추가 버튼을 활성화한다. 추출기는 선택한 선언의 Query와 상태 의존성만 보존한다. `CanvasItem`은 이전 DSL을 위한 런타임 호환 생성자로 유지한다.
+공개 DSL은 `Card`, `Col`, `Chart` 같은 콘텐츠를 선언한다. 렌더링 단계에서 `CanvasGrid`가 블록 ID를 전달하고, 공용 `withCanvasBoundary` HOC를 적용한 `CanvasBlockBoundary`가 편집 프레임을 붙인다. 리서치 캔버스는 이동 핸들과 선택·고정 도구를 표시한다. `CanvasItem`은 이전 DSL을 위한 런타임 호환 생성자로 유지한다.
 
-`onQueryStatusChange`는 chart의 loading/success/error를 전달한다. 최신 요청만 상태·성공 콜백을 갱신한다. 카탈로그 원본·생성 spec·Python prompt 사본은 generate/check로 동기화한다. 저장·인용·PDF는 [기술적 분석 Canvas 계약](../../technical-analysis/system-design.md#ta-canvas-003-선택형-요소와-인용-문맥)을 따른다.
+이전 프로그램의 차트·표 렌더링과 리서치 캔버스의 편집 경계는 각각 독립적으로 동작한다. [리서치 캔버스 문서](../../research-canvas/INDEX.md)
 
 ## CHAT-STARTERS-002: 기능별 시작 질문
 
 AI Chat 메뉴의 기술적 분석 인라인·Canvas, TA-Lib, SEC API Agent, SEC Intelligent Research Chat, SEC Modeling Chat은 공통 `starterGroups`로 주제별 질문을 표시한다. 첫 그룹만 기본으로 펼치며 나머지는 제목·질문 수를 보고 펼친다. 클릭하면 표시 제목에 대응하는 전체 질문을 기존 대화 전송 경로로 전달한다. 대화가 시작되면 시작 질문은 숨기며 실행 중 중복 전송 방지는 기존 공통 프레임을 따른다.
 
-질문 구성은 각 페이지의 model에서 관리한다. 기술적 분석은 추세·모멘텀·변동성·거래량·시장별 예제를 제공하며 Canvas의 설명은 채팅에, 선택 가능한 UI 요소는 서버가 지정한 이름의 `Col` 선언으로 요청한다. SEC 질문은 실제 제공된 조회·검색·수집·모델링 도구의 범위 안에서 작성한다. 데이터가 없으면 미수집·미모델링 상태를 구분하고 없는 근거를 만들지 않도록 요청한다. 일반 대화 그래프에도 별도 시작 질문을 제공하고 JSON 입력 그래프는 기존 실행 폼을 유지한다.
+질문 구성은 각 페이지의 model에서 관리한다. 기술적 분석은 추세·모멘텀·변동성·거래량·시장별 예제를 제공하며 가격·지표 차트와 설명을 대화 안에 표시한다. SEC 질문은 실제 제공된 조회·검색·수집·모델링 도구의 범위 안에서 작성한다. 데이터가 없으면 미수집·미모델링 상태를 구분하고 없는 근거를 만들지 않도록 요청한다. 일반 대화 그래프에도 별도 시작 질문을 제공하고 JSON 입력 그래프는 기존 실행 폼을 유지한다.
 
 시작 질문은 화면에 정의한 질문을 기존 전송 경로에 전달한다. 도구 권한은 서버 계약을 따른다.
 

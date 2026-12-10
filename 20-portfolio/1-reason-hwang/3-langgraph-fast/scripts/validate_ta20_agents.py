@@ -40,11 +40,9 @@ async def main():
             }
         ]
     }
-    data.update(
-        {"analysis_request": request}
-        if mode == "inline"
-        else {"canvas_context": {"request": request}}
-    )
+    data["analysis_request"] = request
+    if mode != "inline":
+        data["canvas_context"] = {"request": {"ticker": "IGNORED"}}
     events = []
     final = None
     start = time.monotonic()
@@ -68,25 +66,13 @@ async def main():
         final or {}
     )
     assert {i["name"] for i in final["analysis_result"]["indicators"]} == set(names)
-    if mode == "inline":
-        program = final["presentation"]["program"]
-        assert not any(x.get("channel") == "canvas" for x in events)
-        assert (await http.get("http://127.0.0.1:3981/qa/model-guard")).json() == {
-            "enabled": True,
-            "calls": 0,
-        }
-    else:
-        ready = next(
-            x
-            for x in events
-            if x.get("channel") == "canvas" and x.get("type") == "ready"
-        )
-        report = final["canvas_reports"][ready["reportId"]]
-        assert report["status"] == "ready"
-        assert len(report["request"]["indicators"]) == 20
-        program = report["program"]
+    assert not any(x.get("channel") == "canvas" for x in events)
+    assert "canvas_reports" not in final
+    assert final["analysis_result"]["symbol"] == request["ticker"]
+    assert set(final["presentation"]) == {"id", "program"}
+    program = final["presentation"]["program"]
     assert "FinancialChartPlot(" in program
-    assert "IndicatorControls(" not in program
+    assert "IndicatorControls(" in program
     check = await http.post(
         "http://127.0.0.1:3183/api/sec-ui/validate", json={"program": program}
     )

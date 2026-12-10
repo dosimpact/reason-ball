@@ -1,7 +1,7 @@
-import type { CanvasRequest } from "./canvas";
+type AnalysisRequest = { ticker: string; interval: "1d" | "1wk"; count: number; indicators?: unknown[] };
 
 /** Only a successfully resolved Query may supply arguments to explicit reanalysis. */
-export function analysisRequestFromQuery(args: Record<string, unknown>, fallbackIndicators?: unknown[]): CanvasRequest {
+export function analysisRequestFromQuery(args: Record<string, unknown>, fallbackIndicators?: unknown[]): AnalysisRequest {
   const ticker = typeof args.ticker === "string" ? args.ticker.trim() : "";
   const interval = args.interval;
   const count = Number(args.count);

@@ -1,11 +1,10 @@
-import type { CanvasItemDescriptor } from "@/shared/ui/intelligent-ui";
 import type { ChatToolActivity } from "./toolActivity";
 
 export type ChatRole = "user" | "assistant" | "system";
 
 export type ChatMessageStatus = "complete" | "streaming" | "error";
 
-export type ChatPresentation = { id?: string; program: string; canvasItems?: CanvasItemDescriptor[] };
+export type ChatPresentation = { id?: string; program: string };
 
 export type ChatMessage = {
   id: string;
@@ -14,7 +13,6 @@ export type ChatMessage = {
   program?: string;
   activities?: ChatToolActivity[];
   presentationId?: string;
-  canvasItems?: ChatPresentation["canvasItems"];
   createdAt: string;
   status: ChatMessageStatus;
 };

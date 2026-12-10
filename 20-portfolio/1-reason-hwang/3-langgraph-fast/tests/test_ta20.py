@@ -147,7 +147,7 @@ async def test_unified_chat_calculates_all20_with_or_without_empty_canvas_contex
     async def validator(program):
         assert 'FinancialChartPlot(' in program
         assert 'CanvasItem(' not in program
-        assert 'canvasChart = Col(' in program
+        assert 'canvasChart = Col(' not in program
         assert 'QueryPanel(' not in program
         assert 'Query("technical_analysis_catalog"' in program
         assert ',"instances":$chart0_instances}' in program
@@ -159,11 +159,6 @@ async def test_unified_chat_calculates_all20_with_or_without_empty_canvas_contex
     result=await graph.ainvoke({'messages':[HumanMessage(content='TEST 전체 20개 지표로 분석해줘')], **({'canvas_context': {}} if canvas else {})})
     assert len(result['analysis_result']['indicators'])==20
     assert {i['name'] for i in result['analysis_result']['indicators']}==set(NAMES)
-    if canvas:
-        saved = next(iter(result['canvas_reports'].values()))
-        assert saved['status']=='ready'
-        assert result['presentation']['id'] == saved['reportId']
-        assert len(saved['elements']) == 21
-        assert '전체20개 계산 완료' in str(result['messages'][-1].content)
-    else:
-        assert result['presentation']['program']
+    assert set(result['presentation']) == {'id', 'program'}
+    assert 'canvas_reports' not in result
+    assert '전체20개 계산 완료' in str(result['messages'][-1].content)

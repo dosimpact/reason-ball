@@ -1,0 +1,28 @@
+meta {
+  name: UNIFIED-CHAT legacy thread snapshot stays inline
+  type: http
+  seq: 7
+}
+get {
+  url: {{baseUrl}}/threads/{{legacyThread}}/state
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("legacy thread state contract", function () {
+    const state=res.getBody().values;
+    expect(state).not.to.have.any.keys("canvas_reports", "canvas_context", "canvas_report_id");
+    expect(state.analysis_result.symbol).to.equal("MSFT");
+    expect(state.presentation.program).to.equal(bru.getVar("legacyProgram"));
+  });
+  const replay = await bru.sendRequest({ method: "GET", url: req.getUrl().replace(/\/state$/, "/runs/" + bru.getVar("legacyRun") + "/stream") });
+  test("Stream replay preserves the inline projection", function () {
+    expect(replay.status).to.equal(200);
+    expect(replay.data).not.to.include('"canvasItems"');
+    expect(replay.data).not.to.include('"canvas_reports"');
+    expect(replay.data).to.include("FinancialChartPlot(");
+  });
+}

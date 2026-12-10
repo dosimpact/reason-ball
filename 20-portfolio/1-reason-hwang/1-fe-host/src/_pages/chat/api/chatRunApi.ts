@@ -8,11 +8,9 @@ import type {
 
 import type { LangGraphChatInputMessage } from "@/_pages/chat/model/chatTypes";
 import type { LangGraphConfig } from "@/shared/config";
-import { supportsChatCanvas } from "../model/chatGraphs";
 
 export type LangGraphStreamEvent =
-  | { event: "custom"; data: unknown }
-  | MessagesTupleStreamEvent
+    MessagesTupleStreamEvent
   | ValuesStreamEvent<unknown>
   | MetadataStreamEvent
   | {
@@ -35,7 +33,6 @@ export function streamChatRun(params: {
   threadId: string;
   messages: LangGraphChatInputMessage[];
   signal?: AbortSignal;
-  canvasContext?: Record<string, unknown>;
   analysisRequest?: Record<string, unknown> | null;
   onRunCreated?: (run: { run_id: string; thread_id?: string }) => void;
 }): AsyncIterable<LangGraphStreamEvent> {
@@ -45,10 +42,9 @@ export function streamChatRun(params: {
     {
       input: {
         messages: params.messages,
-        ...(params.canvasContext && Object.keys(params.canvasContext).length ? { canvas_context: params.canvasContext } : {}),
         ...(params.analysisRequest !== undefined ? { analysis_request: params.analysisRequest } : {}),
       },
-      streamMode: supportsChatCanvas(params.config.assistantId) ? ["values", "custom"] : params.config.streamMode === "values" ? ["values"] : ["messages-tuple", "values"],
+      streamMode: params.config.streamMode === "values" ? ["values"] : ["messages-tuple", "values"],
       onDisconnect: "continue",
       onRunCreated: params.onRunCreated,
       signal: params.signal,

@@ -1,0 +1,16 @@
+meta {
+  name: FASTAPI-RUNTIME-001 Delete owned legacy thread
+  type: http
+  seq: 9
+}
+delete {
+  url: {{baseUrl}}/threads/{{legacyThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}
+tests {
+  test("Owned legacy thread deleted", function () {expect(res.getStatus()).to.equal(204);});
+}

@@ -9,7 +9,3 @@ export const legacyChatGraphIds = [
 ];
 
 export const unifiedChatHistoryGraphIds = [unifiedChatGraphId, ...legacyChatGraphIds];
-
-export function supportsChatCanvas(graphId: string): boolean {
-  return graphId === unifiedChatGraphId || graphId === "technical_analysis_canvas_agent";
-}

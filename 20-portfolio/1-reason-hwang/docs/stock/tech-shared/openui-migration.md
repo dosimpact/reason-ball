@@ -6,7 +6,7 @@
 
 PoC의 컴포넌트·함수 카탈로그와 Lib Story 탐색·편집 코드를 이관했다. 호스트 FSD 통합, 업무 action, 서버 상태, SSE 프록시, 최종 출력 서브그래프는 이 저장소의 구현이다. 형제 PoC를 실행하거나 런타임 import하지 않는다. SEC 공시 저장·조회 API와 DB 스키마는 유지한다.
 
-공개 OpenUI 프로그램은 콘텐츠와 배치를 표현한다. 캔버스 호스트가 공용 React HOC `withCanvasBoundary`로 선택·고정·드래그 경계를 렌더링한다. 리서치 캔버스는 공용 편집 컴포넌트 목록으로 경계를 찾고, 기술적 분석은 서버가 검증해 반환한 선언명과 패널 ID를 사용한다. 이전 `CanvasItem` 선언은 저장본 호환 경로에서 읽는다. [Host의 캔버스 경계](1-fe-host/open-ui.md#ta-canvas-003-react-캔버스-경계)
+공개 OpenUI 프로그램은 콘텐츠와 배치를 표현한다. 캔버스 호스트가 공용 React HOC `withCanvasBoundary`로 선택·고정·드래그 경계를 렌더링한다. 리서치 캔버스는 공용 편집 컴포넌트 목록으로 경계를 찾는다. 채팅은 답변의 프로그램을 인라인으로 렌더링한다. 이전 `CanvasItem` 선언은 저장본 호환 경로에서 읽는다. [Host의 캔버스 경계](1-fe-host/open-ui.md#ta-canvas-003-react-캔버스-경계)
 
 ## OPENUI-MIG-002 최종 출력과 상태 계약
 
@@ -37,7 +37,7 @@ Host 입력/BusinessAction
 | 화면 | 업무와 사용자 action |
 | --- | --- |
 | `/open-ui/catalog` | 등록 컴포넌트·함수·action 검색, 예제 조작, OpenUI 코드 편집·적용·초기화, 테마·해시 탐색. 예제는 실제 업무를 실행하지 않음 |
-| `/deep-agent-chat` | TA20·네이티브 TA-Lib·SEC 조사와 모델링 대화, 공통 출력 및 선택형 차트 Canvas |
+| `/deep-agent-chat` | TA20·네이티브 TA-Lib·SEC 조사와 모델링 대화, 인라인 차트·표·메시지 |
 
 업무 action API는 최신 revision의 요청을 받는다. 일반 `ToAssistant`는 후속 질문을 보내고 OpenURL·클립보드 등 카탈로그 action은 공유 처리한다. SEC 조회·분석과 보고서 기능은 Deep Agent Chat에서 제공한다. 경계는 [SEC 화면 범위](../us-corporate-filings/open-ui-system.md)를 따른다.
 
@@ -54,7 +54,7 @@ Host 입력/BusinessAction
 
 카탈로그 변경 후 `pnpm -C 1-fe-host sec-ui:generate`와 `openui:check`로 FE spec/prompt와 Python mirror를 동기화한다. 새 구성요소는 Library Explorer에 예시를 추가한다. 카탈로그·테스트 실제 명령은 Host package.json과 [Host 계약](1-fe-host/open-ui.md), Python 그래프·형식 repair는 [LangGraph 계약](3-langgraph-fast/open-ui.md)을 따른다.
 
-현재 공유 composer는 LLM이 전체 program을 생성하며 `program_builder` 우회는 제공하지 않는다. technical_analysis_agent/technical_analysis_canvas_agent/talib_agent도 compact 결과와 표시 context를 이 경로에 전달한다. Canvas 서버 요소 ID 검증은 도메인 책임이다. FinancialChart의 실제 배열은 Query API로 조회한다. 금융 근거 검산 결과 등 서버가 표시 내용을 강제해야 하는 경로와 Fixed 업무 controls는 별도 계약을 유지한다.
+현재 공유 composer는 LLM이 전체 program을 생성하며 `program_builder` 우회는 제공하지 않는다. 통합 채팅은 기술적 분석과 TA-Lib의 계산 결과 및 표시 조건을 이 경로에 전달한다. FinancialChart의 실제 배열은 Query API로 조회한다. 금융 근거 검산 결과 등 서버가 표시 내용을 강제해야 하는 경로와 Fixed 업무 controls는 별도 계약을 유지한다.
 
 ## 현재 범위
 

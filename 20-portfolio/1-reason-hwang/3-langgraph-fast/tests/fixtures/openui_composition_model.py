@@ -30,34 +30,16 @@ class CompositionModel:
                     ]
                     nodes.append('Chart("line",' + dumps(points) + ',"date",["value"])')
             return {"program": "root = Col([" + ",".join(nodes) + "], 2)"}
-        items = context.get("canvasItems") or [{"title": "Verified technical analysis"}]
-        nodes = []
-        declarations = ['catalog = Query("technical_analysis_catalog", {}, null)']
-        for index, item in enumerate(items):
-            name = "chart" + str(index)
-            args = dict(context["chartQuery"])
-            if "instances" in item:
-                args["instances"] = dumps(item["instances"])
-            instances = "$" + name + "_instances"
-            declarations.append(f"{instances} = {dumps(args.pop('instances'))}")
-            query_args = dumps(args)[:-1] + ',"instances":' + instances + "}"
-            declarations.append(
-                name
-                + ' = Query("technical_analysis_chart",'
-                + query_args
-                + ","
-                + dumps(context["chartFallback"])
-                + ",0)"
-            )
-            panel = f'Col([Button("데이터 새로고침",Action([@Run({name})])),IndicatorControls({instances},catalog),FinancialChartPlot({name})])'
-            if "declaration" in item:
-                declarations.append(f'{item["declaration"]} = {panel}')
-                nodes.append(item["declaration"])
-            else:
-                nodes.append(f'Col([Title({dumps(item["title"])},"lg"),{panel}],2)')
-        return {
-            "program": "root = Col(["
-            + ",".join(nodes)
-            + "], 2)\n"
-            + "\n".join(declarations)
-        }
+        args = dict(context["chartQuery"])
+        instances = "$chart0_instances"
+        instances_declaration = f"{instances} = {dumps(args.pop('instances'))}"
+        query_args = dumps(args)[:-1] + ',"instances":' + instances + "}"
+        return {"program": "\n".join([
+            'root = Col([Title("Verified technical analysis","lg"),'
+            'Button("데이터 새로고침",Action([@Run(chart0)])),'
+            'IndicatorControls($chart0_instances,catalog),FinancialChartPlot(chart0)],2)',
+            'catalog = Query("technical_analysis_catalog", {}, null)',
+            instances_declaration,
+            'chart0 = Query("technical_analysis_chart",'
+            + query_args + "," + dumps(context["chartFallback"]) + ",0)",
+        ])}

@@ -1,4 +1,4 @@
-"""API fixture for the real Canvas graph's OpenUI model-input boundary."""
+"""API fixture for the unified chat graph's OpenUI model-input boundary."""
 
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
@@ -6,14 +6,13 @@ from unittest.mock import AsyncMock
 from fastapi_parity_app import app, validation_lifespan
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 
-from domains.technical_analysis.presentation import canvas_item_errors
 from graph.primary_graphs.unified_chat_agent.workflow import (
-    build_unified_chat_agent as build_technical_analysis_canvas_agent,
+    build_unified_chat_agent,
 )
 from graph.subgraph.openui_output.catalog import load_openui_catalog
 from graph.subgraph.openui_output.workflow import validate_program
 from tests.fixtures.openui_composition_model import CompositionModel
-from tests.test_technical_analysis_agent import fixture_fetcher
+from tests.fixtures.openui_composition_http_app import priced_fixture
 
 CAPTURED = []
 
@@ -34,13 +33,13 @@ class CatalogSpy(FakeMessagesListChatModel):
 async def probe_lifespan(application):
     async with validation_lifespan(application):
         registry = application.state.graph_registry
-        graph = build_technical_analysis_canvas_agent(
+        graph = build_unified_chat_agent(
             model=CatalogSpy(responses=[]),
-            fetcher=fixture_fetcher,
+            fetcher=priced_fixture,
             validator=validate_program,
             followups=AsyncMock(return_value={"followUps": [], "followUpsStatus": "unavailable"}),
         )
-        registry.graphs["technical_analysis_canvas_agent"] = graph.builder.compile(
+        registry.graphs["unified_chat_agent"] = graph.builder.compile(
             checkpointer=registry.checkpointer
         )
         from server.assistants.router import configure_graph_registry
@@ -66,8 +65,6 @@ async def capture_status():
         "serverContextConstraints": all("Follow the server-supplied presentationContext constraints" in p for p in prompts),
         "modelOwnsCompleteProgram": all("complete OpenUI program" in p for p in prompts),
         "allowedScope": all("presentationContext" in p for p in prompts),
-        "invalidQueryBlocked": bool(canvas_item_errors('root = CanvasItem("foreign", "", [])', {"canvasChart"})),
-        "extraAssignmentBlocked": bool(canvas_item_errors('root = Col([canvasChart])\ncanvasChart = Col([])\ncanvasChart = Col([])', {"canvasChart"})),
     }
 
 

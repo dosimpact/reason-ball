@@ -434,7 +434,7 @@ Deep Agent Chat은 공용 ChatProvider와 ChatPage로 SEC 모델링 메시지와
 `src/shared/ui/intelligent-ui/components/map/`의 기존 관례처럼 관련 구현·스키마·보조 함수·테스트·스토리를 컴포넌트 그룹 아래에 함께 둔다.
 
 - `components/financial/`: `FinancialChartPlot`, `FinancialSeriesChart`, `IndicatorControls`, 금융 스키마, 지표 변환, 관련 테스트와 스토리.
-- `components/canvas-item/`: 공용 React 캔버스 경계 HOC, 이전 `CanvasItem` 저장본 어댑터, 메타데이터 기반 패널 추출과 테스트.
+- `components/canvas-item/`: 리서치 캔버스의 React 편집 경계와 그리드 컨텍스트, 이전 `CanvasItem` 프로그램의 본문 표시 어댑터.
 - `library.ts`, `OutputView.tsx`, `actions.ts`, `query-tools.ts` 등 여러 컴포넌트를 연결하는 공통 진입·실행 코드는 intelligent-ui 루트에 유지한다.
 - OpenUI 라이브러리와 호환 렌더러는 각각 새 프로그램 생성과 저장된 프로그램 열기에 사용한다. 테스트 탐색은 하위 폴더까지 포함한다.
 

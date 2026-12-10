@@ -1,6 +1,6 @@
 import type { ConversationStarterGroup } from "@/shared/ui/agent-conversation";
 import { secModelingStarterGroups, secResearchStarterGroups } from "./chatStarters";
-import { inlineAnalysisStarters, canvasAnalysisStarters } from "./technicalAnalysisStarters";
+import { inlineAnalysisStarters } from "./technicalAnalysisStarters";
 
 export const unifiedChatStarterGroups: ConversationStarterGroup[] = [
   {
@@ -8,7 +8,7 @@ export const unifiedChatStarterGroups: ConversationStarterGroup[] = [
     description: "주가와 기술 지표를 확인하고 차트에서 살펴봅니다.",
     starters: [
       inlineAnalysisStarters[0],
-      { ...canvasAnalysisStarters[1], displayText: "MSFT 주봉을 Canvas로" },
+      inlineAnalysisStarters[1],
       { displayText: "TA-Lib RSI 비교", prompt: "AAPL 최근 120개 일봉에서 TA-Lib RSI 7일과 14일을 계산하고 결과를 비교해 줘." },
     ],
   },

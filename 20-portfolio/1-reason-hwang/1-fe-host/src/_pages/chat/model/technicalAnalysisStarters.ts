@@ -32,11 +32,6 @@ export const inlineAnalysisStarters: Starter[] = questions.map(question => ({
   prompt: `${question.prompt} 차트와 핵심 해석을 대화 안에서 보여줘.`,
 }));
 
-export const canvasAnalysisStarters: Starter[] = questions.map(question => ({
-  ...question,
-  prompt: `${question.prompt} 해석은 채팅에 쓰고, 차트와 표는 각각 Canvas에 추가할 수 있게 보여줘.`,
-}));
-
 const groupDetails = [
   { title: "바로 시작", description: "대표 종목과 기본 지표를 살펴봅니다." },
   { title: "추세 · 변동성 · 거래량", description: "가격 움직임을 서로 다른 관점에서 읽습니다." },
@@ -51,4 +46,3 @@ function groupStarters(starters: Starter[]) {
 }
 
 export const inlineAnalysisStarterGroups = groupStarters(inlineAnalysisStarters);
-export const canvasAnalysisStarterGroups = groupStarters(canvasAnalysisStarters);

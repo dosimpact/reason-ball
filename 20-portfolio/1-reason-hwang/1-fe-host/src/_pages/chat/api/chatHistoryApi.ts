@@ -96,21 +96,13 @@ export function normalizeThreadMessages(state: unknown, running = false): ChatMe
   if (latest?.role === "assistant" && presentation) {
     latest.program = presentation.program;
     if (presentation.id) latest.presentationId = presentation.id;
-    if (presentation.canvasItems) latest.canvasItems = presentation.canvasItems;
   }
   return messages;
 }
 
 export function normalizeChatPresentation(value: unknown): ChatPresentation | undefined {
   if (!isRecord(value) || typeof value.program !== "string" || !value.program.trim()) return undefined;
-  const canvasItems = Array.isArray(value.canvasItems) ? value.canvasItems.flatMap(item => {
-    if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim()
-      || typeof item.title !== "string" || !item.title.trim()
-      || typeof item.declaration !== "string" || !/^[A-Za-z_][A-Za-z_0-9]*$/.test(item.declaration)
-      || item.declaration === "root") return [];
-    return [{ id: item.id, title: item.title, declaration: item.declaration }];
-  }) : undefined;
-  return { program: value.program, id: typeof value.id === "string" ? value.id : undefined, canvasItems };
+  return { program: value.program, id: typeof value.id === "string" ? value.id : undefined };
 }
 
 function visibleRole(message: Record<string, unknown>): "user" | "assistant" | undefined {

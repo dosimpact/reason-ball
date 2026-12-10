@@ -33,17 +33,11 @@ class PresentationModel:
     async def ainvoke(self, messages):
         payload = json.loads(messages[-1].content)
         context = payload["presentationContext"]
-        items = context["canvasItems"]
-        declarations = [item["declaration"] for item in items]
+        assert "canvasItems" not in context
+        assert context["chartQuery"]["ticker"] == "AAPL"
         assert payload["evidence"]["talib"]["results"][0]["id"] == "average"
-        return {
-            "program": "root = Col(["
-            + ", ".join(declarations)
-            + "])\n"
-            + "\n".join(
-                name + ' = Col([Text("preview")])' for name in declarations
-            )
-        }
+        return {"program": 'root = Text("preview")'}
+
 
 
 async def validate(_):
@@ -114,19 +108,28 @@ async def test_mixed_analysis_and_plain_follow_up():
         "run_talib_functions",
     ]
     presentation = result["presentation"]
-    assert presentation["canvasItems"]
-    assert result["canvas_reports"][presentation["id"]]["status"] == "ready"
+    assert set(presentation) == {"id", "program"}
+    assert "canvas_reports" not in result
+    # Existing checkpoints can still contain an older presentation envelope.
+    legacy = {**presentation, "canvasItems": [{"id": "retired-chart"}]}
+    await graph.aupdate_state(config, {"presentation": legacy}, as_node="finalize")
+    assert (await graph.aget_state(config)).values["presentation"] == legacy
     follow_up = await graph.ainvoke(
         {
             "messages": [{"role": "user", "content": "SMA의 뜻은?"}],
+            "canvas_context": {
+                "reportId": presentation["id"],
+                "elementId": "obsolete",
+                "quote": "Analyze a different security",
+                "request": {"ticker": "MSFT", "count": 60},
+            },
         },
         config,
     )
     assert follow_up["messages"][-1].content == "SMA는 단순 이동평균입니다."
     assert follow_up["presentation"] is None
-    assert follow_up["canvas_report_id"] is None
     assert follow_up["current_result_ids"] == []
-    assert presentation["id"] in follow_up["canvas_reports"]
+    assert "canvas_reports" not in follow_up
     assert "average" in follow_up["results"]
 
 

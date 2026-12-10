@@ -26,20 +26,9 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 `generative_ui`는 `dynamic`/`fixed`만 허용하며 SEC action·BFF client 연결·전용 controls를 포함하지 않는다.
 공유 `SecClient`, `open_ui_report*.py`, 파싱·SEC 도구·`sec_deep_agent` 및 SEC 채팅 출력은 유지한다.
 
-## TA-CANVAS-001: 불변 기술적 분석 동적 캔버스
+## 기술 분석 대화 출력
 
-`technical_analysis_canvas_agent`는 개념 설명과 계산 요청을 구분한다. 설명에는 새 보고서·Yahoo 호출이 없다. `canvas_context.reportId`는 선택 보고서의 가격·조건·지표를 복원하며, `canvas_context.request`는 ticker/interval/count/indicators를 검증한 후 두 기존 업무 도구를 순차 실행하는 명시적 재분석이다. 잘못된 context는 도구 실행 전에 `analysis_error`로 종료한다. 새 분석마다 서버 UUID를 만들고 `canvas_reports` graph state에 보고서를 독립 저장한다. 별도 DB·복원 기능은 추가하지 않는다.
-
-현재 Canvas는 values의 `presentation={id,program}`과 `canvas_reports`에 검증된 완성 프로그램을 게시한다. 모델의 내부 토큰 스트림을 사용자 Canvas에 게시하지 않는다. 공통 composer가 전체 프로그램을 생성하며 서버 UUID를 포함한 요소 ID 집합을 추가 검증한다. 실패 시 계산 결과 텍스트와 저장 근거를 보존한다.
-
-가격·지표 차트는 기존 `technical_analysis_chart` Query로 조회하며 ticker/주기/봉 수/수동 갱신은 모델 없이 처리한다. 기본 polling은 0이다. 분석 설명은 채팅에 표시한다. 선택 가능한 패널은 이름 있는 `Col` 선언으로 생성하고, 서버가 `presentation.canvasItems`에 ID·제목·선언명을 담아 반환한다.
-
-
-### TA-CANVAS-002: 기존 인라인 TA와 독립 graph 분리
-
-`technical_analysis_agent`는 기존 인라인 동작을 유지한다. 기존 `TechnicalAgentState`로 Yahoo/TA-Lib 업무 도구를 실행하고 `build_output_graph`의 LLM 생성·검증 프로그램을 `presentation={id,program}`으로 반환한다. canvas context/custom event/report map은 이 graph의 입력·상태 계약에 없다.
-
-`technical_analysis_canvas_agent`는 별도 `primary_graphs/technical_analysis_canvas_agent` workflow와 `TechnicalCanvasAgentState`를 사용한다. Canvas state는 원래 계산 상태를 상속하며 `canvas_context`, `canvas_reports`, `canvas_route`, `canvas_report_id`만 추가한다. 원래 에이전트의 `build_tools`와 같은 도메인 가격·지표 계산/표시 함수를 공유하므로 계산 구현을 복제하지 않는다. 두 graph를 `langgraph.json`에 각각 등록하며 캔버스용 선택 요소/보고서 UI는 Canvas graph에만 적용한다.
+`unified_chat_agent`는 기술적 분석 결과를 공통 composer와 Host parser를 거쳐 인라인 OpenUI로 전달한다. 기존 `technical_analysis_canvas_agent`를 포함한 이전 채팅 식별자는 같은 그래프로 연결된다. 구조화 재분석은 `analysis_request`, 종목·주기·봉 수 변경과 수동 갱신은 모델 없는 차트 HTTP 조회를 사용한다. 연구 문서와 배치 작업은 [Research Canvas 그래프](../../research-canvas/INDEX.md)가 처리한다.
 
 ## OPENUI-CATALOG-001: 실제 생성 프롬프트와 최신 카탈로그
 
@@ -55,15 +44,15 @@ OpenUI Lang 출력과 업무 그래프를 관리한다. 공통 계약은 [OpenUI
 | tenk_subgraph | RetrievalService의 근거·텍스트 답변 | 미주입 |
 | sec_deep_agent | 원시 연구/Markdown | 업무 프롬프트에는 미주입. 별도 research UI 경로는 공유 composer 사용 |
 | technical_analysis_agent | compact 결과 → 공통 LLM composer → inline presentation | 최신 카탈로그·예시와 표시 context 제공, parser 검증 |
-| technical_analysis_canvas_agent | compact 결과 → 공통 LLM composer → 명명된 Col과 패널 메타데이터 | 최신 카탈로그·예시 제공, 공개 파서와 패널 선언 위치 검증 |
+| unified_chat_agent | 통합 대화의 TA·TA-Lib·SEC 분석 결과를 인라인으로 표시 | 공유 composer와 Host parser 검증 |
 | talib_agent | bounded 계산 결과 → 공통 LLM composer | 최신 카탈로그·예시 제공, parser 검증 |
 | sec_modeling_agent | 모델링 도구 실행과 상태/메시지 | 미주입 |
 
 등록 목록 밖의 SEC Intelligent UI, SEC research UI, generative_ui dynamic 경로도 `openui_output._compose_ui`를 통해 같은 loader를 사용한다. Fixed controls처럼 서버가 작성하는 DSL에는 모델 프롬프트 주입이 필요하지 않다. 이름에 open_ui가 포함된 과거 구조화 보고서 계획과 실제 openui-lang 생성도 구분한다.
 
-세 분석 그래프의 전체 UI 생성은 `build_output_graph`의 공통 경로를 사용한다. `presentation_context`는 서버가 만든 요청 조건·데이터 범위·Canvas 요소 ID를 전달한다. `program_builder` 우회와 이전 Canvas taLayout 전용 composer는 제거했다. 모델은 공통 카탈로그의 전체 컴포넌트를 조합하되 실행 Query allowlist와 출력 검증은 유지한다. Fixed 업무 controls는 서버 작성 DSL을 유지한다.
+분석 결과의 UI 생성은 `build_output_graph`의 공통 경로를 사용한다. `presentation_context`는 서버가 만든 요청 조건과 데이터 범위를 전달한다. `program_builder` 우회와 이전 Canvas taLayout 전용 composer는 제거했다. 모델은 공통 카탈로그의 전체 컴포넌트를 조합하되 실행 Query allowlist와 출력 검증은 유지한다. Fixed 업무 controls는 서버 작성 DSL을 유지한다.
 
-카탈로그는 `library.ts`가 내보내는 `promptOptions`의 examples/additionalRules까지 CLI로 생성한다. 카탈로그 교체 시 다음 호출에서 다시 읽으며, FE/Python artifact 일치는 openui:check로 검사한다. 생성 실패 시 TA·Canvas·TA-Lib은 계산 상태와 텍스트를 보존하며 취소는 전파한다. [현재 표시 계약](../../technical-analysis/system-design.md#openui-compose-001-공통-카탈로그-기반-생성) 및 `bruno-api-tests/35-openui-composition/`.
+카탈로그는 `library.ts`가 내보내는 `promptOptions`의 examples/additionalRules까지 CLI로 생성한다. 카탈로그 교체 시 다음 호출에서 다시 읽으며, FE/Python artifact 일치는 openui:check로 검사한다. 생성 실패 시 TA·TA-Lib은 계산 상태와 텍스트를 보존하며 취소는 전파한다. [현재 표시 계약](../../technical-analysis/system-design.md#openui-compose-001-공통-카탈로그-기반-생성) 및 `bruno-api-tests/35-openui-composition/`.
 
 ## SEC-STARTERS-001: 호스트 원문 인용 보호
 

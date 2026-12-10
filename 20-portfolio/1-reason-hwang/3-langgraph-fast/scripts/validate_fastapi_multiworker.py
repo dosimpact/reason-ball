@@ -1133,7 +1133,7 @@ class Checks:
             retained=retained[0],
         )
 
-    async def canvas_sdk_contract(self):
+    async def inline_chat_sdk_contract(self):
         from langgraph_sdk import get_client
 
         await self.owned.start_validator()
@@ -1142,7 +1142,7 @@ class Checks:
         try:
             thread = await a.threads.create(
                 metadata={
-                    "source": "qa-canvas-multi",
+                    "source": "qa-inline-chat-multi",
                     "graph_id": "technical_analysis_canvas_agent",
                 }
             )
@@ -1157,14 +1157,13 @@ class Checks:
                             "content": "고정 fixture 지표를 설명해 주세요.",
                         }
                     ],
-                    "canvas_context": {
-                        "request": {
-                            "ticker": "TEST",
-                            "interval": "1d",
-                            "count": 60,
-                            "indicators": [{"name": "SMA"}, {"name": "RSI"}],
-                        }
+                    "analysis_request": {
+                        "ticker": "TEST",
+                        "interval": "1d",
+                        "count": 60,
+                        "indicators": [{"name": "SMA"}, {"name": "RSI"}],
                     },
+                    "canvas_context": {"request": {"ticker": "IGNORED"}},
                 },
                 stream_mode=["values", "custom"],
             )
@@ -1177,13 +1176,14 @@ class Checks:
                     values = chunk.data
                 elif chunk.event == "error":
                     raise AssertionError(chunk.data)
-            ready = next(event for event in custom if event["type"] == "ready")
-            report = values["canvas_reports"][ready["reportId"]]
-            assert report["status"] == "ready" and report["request"]["count"] == 60
-            assert [event["type"] for event in custom][-2:] == ["validating", "ready"]
+            assert values["analysis_result"]["requested_count"] == 60
+            assert values["analysis_result"]["symbol"] == "TEST"
+            assert not custom and "canvas_reports" not in values
+            report = values["presentation"]
+            assert set(report) == {"id", "program"}
             assert (
                 "FinancialChartPlot(" in report["program"]
-                and "IndicatorControls(" not in report["program"]
+                and "IndicatorControls(" in report["program"]
                 and "Query(" in report["program"]
             )
             validation = await self.clients[3982].post(
@@ -1194,16 +1194,16 @@ class Checks:
             assert validation.json()["valid"], validation.json()
             restored = await b.threads.get_state(tid)
             assert (
-                restored["values"]["canvas_reports"][ready["reportId"]]["program"]
+                restored["values"]["presentation"]["program"]
                 == report["program"]
             )
             calls = [
-                await self.api(port, "GET", "/qa/canvas-model") for port in (3981, 3982)
+                await self.api(port, "GET", "/qa/chat-composition") for port in (3981, 3982)
             ]
             assert sum(row["calls"] for row in calls) == 1, calls
             self.passed(
-                "Actual Canvas workflow with fixed model/OHLCV: SDK A creates/B streams ready; OpenUI parser and durable report unchanged",
-                report=ready["reportId"],
+                "Unified chat with fixed model/OHLCV: SDK A creates/B streams inline chart; parser and durable presentation agree",
+                presentation=report["id"],
                 model="fixture only",
                 chars=len(report["program"]),
             )
@@ -1340,7 +1340,7 @@ async def main():
             "notify_polling_and_retention",
             "database_disconnect",
             "terminal_atomic_crash",
-            "canvas_sdk_contract",
+            "inline_chat_sdk_contract",
         ]
         start_at = os.getenv("MULTIWORKER_START_AT", names[0])
         assert start_at in names, start_at

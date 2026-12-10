@@ -2,14 +2,14 @@ import type { Client } from "@langchain/langgraph-sdk";
 import { legacyChatGraphIds, unifiedChatGraphId } from "../model/chatGraphs";
 
 export type GraphOption = { id: string; name: string; mode: "chat" | "json"; inputSchema?: Record<string, unknown>; exampleInput?: Record<string, unknown>; schemaError?: string; description?: string };
-const names: Record<string, string> = { [unifiedChatGraphId]: "Deep Agent Chat", talib_agent: "TA-Lib 채팅", starter_graph: "기본 채팅", simple_llm: "일반 에이전트", technical_analysis_agent: "기술적 분석 · 인라인", technical_analysis_canvas_agent: "기술적 분석 · Canvas", sec_deep_agent: "SEC Research", sec_modeling_agent: "SEC Modeling Chat", main_graph: "Main Graph", price_agent: "가격 조회", technical_analysis_graph: "기술적 분석 서브그래프", tenk_subgraph: "10-K 검색" };
+const names: Record<string, string> = { [unifiedChatGraphId]: "Deep Agent Chat", talib_agent: "TA-Lib 채팅", starter_graph: "기본 채팅", simple_llm: "일반 에이전트", technical_analysis_agent: "기술적 분석 · 인라인", technical_analysis_canvas_agent: "기술적 분석 · 이전 채팅", sec_deep_agent: "SEC Research", sec_modeling_agent: "SEC Modeling Chat", main_graph: "Main Graph", price_agent: "가격 조회", technical_analysis_graph: "기술적 분석 서브그래프", tenk_subgraph: "10-K 검색" };
 const descriptions: Record<string, string> = {
  [unifiedChatGraphId]: "시장 데이터와 TA-Lib 지표, SEC 공시와 모델링 결과를 한 대화에서 조사합니다.",
  talib_agent: "가격과 TA-Lib 지표를 도구로 조회하고 근거를 대화로 설명합니다.",
  starter_graph: "일반 질문에 답하고 날씨 질문에는 날씨 도구를 사용하는 기본 대화 그래프입니다.",
  simple_llm: "일반 대화와 현재 날씨 도구 호출을 제공하는 간단한 에이전트입니다.",
  technical_analysis_agent: "주가와 기술 지표를 조회·분석하고 결과를 대화 안에 보여줍니다.",
- technical_analysis_canvas_agent: "주가와 기술 지표를 분석하고 보고서를 별도의 Canvas에서 살펴볼 수 있습니다.",
+ technical_analysis_canvas_agent: "주가와 기술 지표를 분석하고 차트와 해석을 대화에서 살펴볼 수 있습니다.",
  sec_deep_agent: "저장된 SEC 기업과 공시를 조사하고 도구를 사용해 리서치 보고서를 작성합니다. 수집은 명시적으로 요청한 범위에서만 실행하세요.",
  sec_modeling_agent: "SEC 공시 모델링 관련 도구를 호출하고 모델링 작업과 검색 결과를 대화로 확인합니다.",
  main_graph: "메시지와 모델 제공자를 JSON으로 받아 언어 모델을 실행하는 기본 그래프입니다.",

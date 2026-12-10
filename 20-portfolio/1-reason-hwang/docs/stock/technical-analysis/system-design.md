@@ -2,22 +2,22 @@
 
 ## 실행 경계
 
-[Deep Agent Chat](../tech-shared/unified-chat.md)의 `unified_chat_agent`는 FastAPI의 thread와 run 안에서 TA20 차트 도구, 네이티브 TA-Lib 도구와 SEC 도구를 선택해 실행한다. TA20과 Canvas의 계산·보고서 기능은 기존 도구와 노드를 재사용한다. Host는 `/deep-agent-chat`에서 `/api/fastapi-langgraph`를 사용한다.
+[Deep Agent Chat](../tech-shared/unified-chat.md)의 `unified_chat_agent`는 FastAPI의 thread와 run 안에서 TA20 차트 도구, 네이티브 TA-Lib 도구와 SEC 도구를 선택해 실행한다. Host는 `/deep-agent-chat`에서 `/api/fastapi-langgraph`를 사용한다.
 
-가격·조건·가격 출처·지표 설정·저장 보고서는 스레드 상태에 유지한다. 새 턴의 결과·오류·표시는 준비 단계에서 초기화한다. 도구 호출과 모델 없는 차트 조회는 같은 Yahoo 어댑터의 `load_prices`가 제공하는 완료 봉과 준비 구간을 사용한다.
+가격·조건·가격 출처·지표 설정은 스레드 상태에 유지한다. 새 턴의 결과·오류·표시는 준비 단계에서 초기화한다. 도구 호출과 모델 없는 차트 조회는 같은 Yahoo 어댑터의 `load_prices`가 제공하는 완료 봉과 준비 구간을 사용한다.
 
 ## 도구와 계산
 
 - `get_price_ohlcv(ticker, interval="1d", count=120)`: 기존 Yahoo 어댑터 및 TTL/single-flight 캐시 재사용. 전체 배열은 Command로 state에 기록하고 모델에는 메타데이터만 반환한다.
 - `analyze_ohlcv_with_talib(indicators=None)`: 주입 state로 계산한다. 설정 생략 시 기존 설정 또는 세 기본 지표를 사용한다. 준비 구간이 모자라면 같은 가격 조건으로 더 긴 이력을 조회한다. 전체 결과는 state, 최신값·시그널은 ToolMessage로 전달한다.
 
-기존 TA-Lib 엔진 지표를 유지하며 에이전트 도구는 TA-INDICATORS-020의 20종 및 복수 인스턴스를 받는다. 자연어 전체 선택은 `all_indicators=True`, 구조화 재분석은 inline의 `input.analysis_request` 또는 Canvas의 `input.canvas_context.request`를 사용해 설정을 모델이 다시 해석하지 않고 그대로 계산한다. 시그널과 화면 데이터 구성은 `domains/technical_analysis/report.py`, `presentation.py`의 순수 로직이다. 캐시 키는 ticker·interval·조회 개수·auto_adjust를 구분한다. 일반 가격 어댑터의 최대 요청 개수는 5000이다. 누적 지표 전용 경로는 2000-01-01 고정 origin에서 실제 이력을 조회하며 20000행 초과 시 오류를 반환한다. 표시 개수는 OpenUI validator의 60000자 제한을 고려해 200개로 제한한다. 차트는 하나의 날짜별 bars 배열을 공유한다.
+기존 TA-Lib 엔진 지표를 유지하며 에이전트 도구는 TA-INDICATORS-020의 20종 및 복수 인스턴스를 받는다. 자연어 전체 선택은 `all_indicators=True`, 구조화 재분석은 `input.analysis_request`를 사용해 설정을 모델이 다시 해석하지 않고 그대로 계산한다. 시그널과 화면 데이터 구성은 `domains/technical_analysis/report.py`, `presentation.py`의 순수 로직이다. 캐시 키는 ticker·interval·조회 개수·auto_adjust를 구분한다. 일반 가격 어댑터의 최대 요청 개수는 5000이다. 누적 지표 전용 경로는 2000-01-01 고정 origin에서 실제 이력을 조회하며 20000행 초과 시 오류를 반환한다. 표시 개수는 OpenUI validator의 60000자 제한을 고려해 200개로 제한한다. 차트는 하나의 날짜별 bars 배열을 공유한다.
 
 ## OpenUI와 Host 계약
 
-통합 그래프와 기존 도구 워크플로는 공통 `build_output_graph`로 UI를 생성한다. `library.ts`의 componentGroups와 `promptOptions.examples`를 기존 CLI로 생성한 동일 카탈로그를 사용한다. Python presentation 어댑터는 최신 질문·설명과 검증된 결과·표시 제약만 전달하며 DSL 배치를 만들지 않는다. 모델이 전체 프로그램을 생성하고 Host parser와 Canvas 선언 검사를 통과해야 게시한다. 형식·DSL 오류는 전체 두 번의 호출 안에서 수정하며 공급자 오류는 계산 상태·텍스트를 보존하는 실패 안내로 처리한다.
+통합 그래프와 기존 도구 워크플로는 공통 `build_output_graph`로 UI를 생성한다. `library.ts`의 componentGroups와 `promptOptions.examples`를 기존 CLI로 생성한 동일 카탈로그를 사용한다. Python presentation 어댑터는 최신 질문·설명과 검증된 결과·표시 제약만 전달하며 DSL 배치를 만들지 않는다. 모델이 전체 프로그램을 생성하고 Host parser 검사를 통과해야 게시한다. 형식·DSL 오류는 전체 두 번의 호출 안에서 수정하며 공급자 오류는 계산 상태·텍스트를 보존하는 실패 안내로 처리한다.
 
-통합 그래프가 재사용하는 Canvas 표시 노드는 `presentation={id,program,canvasItems}`와 `canvas_reports` snapshot으로 보고서를 전달한다. 채팅은 `AgentConversation`의 OpenUI AgentInterface·Composer를 공유하고 `ChatProvider`가 LangGraph SDK 전송과 그래프 선택을 관리한다. values는 전체 snapshot으로 교체한다. 개발 채팅은 runtime assistant 목록과 각 그래프의 입력 모드를 사용한다. `technical_analysis_graph`의 메시지 테스트에는 thread state의 실제 OHLCV가 필요하다. [Host 그래프 선택 계약](../tech-shared/1-fe-host/open-ui.md#chat-graph-mode-002-개발-그래프-이름과-메시지-입력)을 따른다.
+통합 그래프는 인라인 차트의 OpenUI 프로그램을 `presentation.program`으로 전달한다. 채팅은 `AgentConversation`의 OpenUI AgentInterface·Composer를 공유하고 `ChatProvider`가 LangGraph SDK 전송과 그래프 선택을 관리한다. values는 전체 snapshot으로 교체한다. 개발 채팅은 runtime assistant 목록과 각 그래프의 입력 모드를 사용한다. `technical_analysis_graph`의 메시지 테스트에는 thread state의 실제 OHLCV가 필요하다. [Host 그래프 선택 계약](../tech-shared/1-fe-host/open-ui.md#chat-graph-mode-002-개발-그래프-이름과-메시지-입력)을 따른다.
 
 ## 실행과 검증
 
@@ -43,7 +43,7 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 
 `19-technical-analysis`의 실제 실행은 Yahoo·모델·Host validator 연결이 필요하다. `27-talib-agent`는 함수 탐색과 계산 계약을, `28-talib-comparison-regression`은 일봉·주봉 비교 완료, `28-talib-price-regression`은 가격 범위와 근거, `29-talib-evidence`는 시계열 근거를 검증한다. `35-openui-composition`은 외부 모델·시세를 고정한 채 실제 SDK router·계산과 Host parser를 검증한다. 테스트용 thread와 assistant는 실행 후 삭제한다. [검증 지도](../../validation/INDEX.md)를 따른다.
 
-개발 채팅의 실서비스 브라우저 검증은 일봉·주봉, 설정 변경, 국내 ticker, 모바일과 오류를 다뤘다. 기존 FastAPI 화면 검증에서는 실제 모델이 만든 UI를 SDK 응답 fixture로 전달해 인라인 차트, Canvas 요소·반복 추가, TA-Lib 차트, UI 실패 텍스트를 MCP로 확인했다. 해당 검증의 차트 조회는 실제 계산 API에 고정 시세를 연결했다. 통합 화면의 검증 범위는 [Deep Agent Chat 검증](../tech-shared/unified-chat.md)을 따른다. 잘못된 구조화 지표 설정은 API에서 거부하며 자연어 요청이 해석 과정에서 기본값으로 돌아오는지 확인하는 UX는 검증 대상이다.
+통합 채팅에서 차트·메시지 기록을 검증하는 범위와 실행 방법은 [Deep Agent Chat 검증](../tech-shared/unified-chat.md#검증)을 따른다.
 
 ## TA-QUERY-001: 조회 API와 차트 runtime
 
@@ -64,22 +64,6 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 ## CHAT-ACTIVITY-002: 도구 실행 현황
 
 채팅은 SDK의 기본 도구 타임라인으로 values의 tool call/result를 연결하고 실행 상태와 표시 가능한 인자·결과를 렌더링한다. 중간 설명과 비공개 추론은 제외한다. 중첩 그래프가 마지막에 values를 보내면 실행 내역이 한꺼번에 표시될 수 있다. [Host 타임라인 계약](../tech-shared/1-fe-host/open-ui.md#chat-activity-002-chat-sdk-기본-도구-타임라인)을 따른다.
-
-## TA-CANVAS-003: 선택형 요소와 인용 문맥
-
-통합 그래프는 차트 계산 후 `presentation={id, program, canvasItems}`을 반환한다. `id`는 저장된 보고서 UUID이며, 서버가 만드는 `canvasItems`의 각 `{id, title, declaration}`은 기존 가격·지표 요소 ID를 모델의 명명된 `Col` 선언과 연결한다. 서버는 각 선언이 하나만 존재하고 `root = Col([...])`의 직접 자식으로 한 번 참조되는지 확인한다. 모델은 각 패널의 차트·조회 상태를 독립 변수와 Query로 구성한다.
-
-각 요소에는 별도 reactive 변수와 Query가 있다. 가격 전용 v2 chart는 명시적 `instances=[]`를 허용하고 지표 요소는 해당 인스턴스를 조회한다. 기존 v1 및 생략 시 기본 지표 계약은 유지한다. 요소별 조회는 독립되므로 많은 지표를 선택하면 초기 HTTP 조회 수도 늘어난다.
-
-Host는 라이브 응답과 대화 복원에 같은 Canvas 메타데이터 계약을 사용한다. `OutputView`는 표시할 때만 공용 React 경계를 붙이고, `onCanvasAdd`는 선택한 선언과 그 의존 선언, 현재 reactive state를 전달한다. Canvas를 지원하는 ChatPage가 이 콜백을 연결한다. `PinnedCanvas`는 요소별 Renderer를 mount하고, localStorage의 `ta-canvas-items-v1:<runtime>:<thread>` 키에 구성·배치·상태를 보존한다. 같은 원본 요소도 클릭할 때마다 UUID가 다른 패널로 추가한다. sourceElementId에 원본 요소 ID를 보존하며 패널별 초기/반응 상태를 독립 복사한다. 패널은 사용자가 추가할 때 표시한다.
-
-`canvas_reports[reportId]`에는 계산 결과·조건·program·canvasItems와 허용된 요소 ID를 보존한다. 입력 `canvas_context`는 `reportId`, `elementId`, `quote`, 선택적 구조화 `request`를 받는다. 서버는 현재 thread의 보고서 및 요소 소속을 검증하고, 인용 텍스트는 명령이 아닌 사용자 질문 문맥으로 취급한다. 설명 요청은 새 보고서 없이 채팅으로 답한다. 차트 조건을 바꾼 뒤 질문하더라도 근거는 원래 저장된 분석이며 UI에 이 차이를 명시한다.
-
-PDF는 프런트엔드 인쇄 스타일로 전체 요소를 펼친다. chart Query의 최신 요청 상태가 성공이어야 버튼을 활성화하며 오래된 요청 완료가 이 상태를 덮어쓰지 않는다. 새로고침은 데이터를 다시 조회하므로 로컬 저장을 과거 가격의 불변 스냅샷으로 해석하지 않는다. 공유 발행 API는 제공하지 않는다.
-
-## TA-CANVAS-002: 보고서와 로컬 배치
-
-통합 화면의 차트 보고서 요소에서 선택형 추가를 제공한다. 서버 보고서는 대화 근거를 보존하며 로컬 고정 요소는 사용자의 화면 배치를 보존한다.
 
 ## TA-INDICATORS-020: 버전 카탈로그와 복수 인스턴스
 
@@ -149,7 +133,7 @@ catalog validator를 통과한 프로그램만 presentation으로 반환하고 �
 
 TA-Lib SQZMOM squeeze의 정수 상태는 고정 v0.8.3 C 소스의 strict 채널 비교를 따른다(-1 해제,0 겹침·접촉,1 wide,2 normal,3 narrow 압축). 별도 momentum과 혼동하지 않는다. 네이티브 양수 입력 제약은 유지하며 부호 있는 누적 OBV·AD에 요청하지 않은 백분율 ROC를 추가하지 않는다. 명시적 유효 함수 호출은 허용한다. 최근 최대120 계산 봉의 출력·가격·거래량 요약은 공통 `summarize_series`를 사용하고, 날짜·절대 변화·유효 개수와 백분율 제한을 함께 전달한다. canonical 데이터와 ticker 별칭은 같은 operand로 해석한다.
 
-Host chart/catalog Query는 헤더·JSON 본문을 포함한30초 제한과 외부 abort 전파를 적용한다. 완료·실패·취소 후 타이머/listener를 정리한다. Canvas graph는 현재 소스에 등록되어 있으며 provisional/ready의 SDK Query 차단 경계는 유지한다. 초기 로딩에도 같은 제한을 적용한다.
+Host chart/catalog Query는 헤더·JSON 본문을 포함한30초 제한과 외부 abort 전파를 적용한다. 완료·실패·취소 후 타이머/listener를 정리한다. 초기 로딩에도 같은 제한을 적용한다.
 
 ## PRICE-HISTORY-001: 불완전한 가격 도구 이력
 
@@ -159,27 +143,6 @@ price_agent의 요청 추출은 과거 assistant tool call과 뒤따르는 ToolM
 
 price_agent의 사용자 요청 입력은 messages로 통일하며 query 필드는 제거했다. run_price_agent 문자열 helper는 HumanMessage를 생성한다. 응답 작성 모델은 messages의 최신 HumanMessage와 조회 결과를 받아 사용자 언어로 답변한다. 빈 messages는 invalid_request다. Host graph 입력 예제와 실제 graph 검증 스크립트도 messages 형식을 사용한다.
 
-## TA-CANVAS-004: Grafana 방식 그리드와 반복 추가
-
-추가 버튼과 패널 경계는 공용 React `withCanvasBoundary`와 `CanvasItemFrame`으로 구현한다.
-primary 버튼은 우측 상단 경계 밖으로 8px 돌출되며 여백으로 내용 겹침·잘림을 방지한다.
-이전 대화에 저장된 `CanvasItem(id,title,children)`은 런타임 호환 경로로 표시하고 고정할 수 있다. Canvas 안에서는 추가 콜백을 전달하지 않는다.
-
-패널 instance id와 원본 sourceElementId를 구분한다. 반복 추가는 독립 조회·상태·배치·삭제를 지원하고
-인용 질문의 elementId는 원본 sourceElementId를 보낸다. 기존 storage key에서 v1 배열을 읽어
-`{version:2,items}`로 이관하며 columns/height를 x/y/w/h로 변환한다.
-
-6-b-4-grafana-grid-system과 같은 react-grid-layout 24열·행28px·간격12px·noCompactor를 적용한다.
-헤더 이동, 우측 하단 resize, 키보드 이동/크기 조절, 위치 고정, Esc 취소를 지원한다.
-충돌은 고정 패널과 이동 대상 우선으로 배치한 뒤 겹친 패널을 아래로 이동한다.
-Canvas 너비600px 미만은 단일열 projection으로 표시하고 저장된 desktop layout을 덮어쓰지 않는다.
-이동/resize 종료 시 저장하며 초기 렌더링·단순 너비 변경은 좌표를 저장하지 않는다.
-참조의 그리드 규칙을 이식하며 기존 대화별 localStorage와 인용·PDF 기능을 유지한다.
-참조 앱의 탭·서버 저장·명령 API 전체를 도입한 것은 아니다.
-선택 메타데이터 계약은 FastAPI의 `tests/test_canvas_items.py`와 `tests/test_ta20.py`에서 검증한다. Host의 `extract-canvas-items.test.ts`는 표시용 래퍼와 고정용 Query 의존 선언을 각각 파싱하며, `tests/chat/history.test.ts`와 `tests/chat/state.test.ts`는 복원 및 실시간 snapshot에서 요소 식별자를 보존하는지 확인한다. 이번 변경에서 브라우저 시나리오는 새 응답 형식으로 갱신했다.
-
-[Canvas 브라우저 시나리오](../../../1-fe-host/tests/e2e/canvas-wrapper.spec.ts)는 통제 응답으로 반복 추가·배치 복원·원본 ID 인용·삭제·인쇄를 검증한다. 실제 Host MCP 검증은 패널 이동·크기 조절·고정과 좁은 화면에서 저장 좌표 보존을 다뤘다.
-
 ## PRICE-RESPONSE-LLM-001: 가격 답변 생성
 
 format_response는 async LLM 노드다. 최신 사용자 요청과 구조화한 조회 결과(종목·통화·주기·조회 시각·날짜별 가격·장중 여부·오류 코드)를 도구가 연결되지 않은 모델에 전달하고 반환 메시지를 messages와 response에 반영한다. 고정 Markdown 포맷과 언어별 오류 문구 조립은 제거했다. close 기준·가격 창작 금지·장중 표시·오류 설명을 prompt로 지시한다. 오류가 있으면 과거 prices를 전달하지 않는다. 정상 요청은 추출1회+답변1회 모델 호출이며 답변 모델 실패는 실행 오류로 전파된다.
@@ -188,7 +151,7 @@ format_response는 async LLM 노드다. 최신 사용자 요청과 구조화한 
 
 TA20은 원시 가격/지표 배열 대신 요청 인자와 요약을 전달하고 금융 차트의 실제 수치는 기존 Query API가 제공한다. TA-Lib은 현재 결과의 출력당 최대120점, 출력 수에 따른 400점 목표와 JSON 60000자 상한의 context를 전달하며 전체 배열은 state에 보존한다. 카탈로그 예시는 구문·조합 안내이고 고정 레이아웃이 아니다.
 
-모델 출력은 parser로 구조를 검증하며 Canvas 요소 식별자는 추가로 강제한다. 설명의 모든 의미·숫자나 Query 조건의 일치까지 parser가 검증하는 것은 아니다. 모델에 전달한 검증된 데이터와 생성 UI의 의미 일치는 별도 품질 관리 대상이다. 모델 UI 생성에 추가 호출과 지연이 발생한다. 고정 업무 action controls는 이 전환 대상이 아니다.
+모델 출력은 공통 parser로 구조를 검증한다. 설명의 모든 의미·숫자나 Query 조건의 일치까지 parser가 검증하는 것은 아니다. 모델에 전달한 검증된 데이터와 생성 UI의 의미 일치는 별도 품질 관리 대상이다. 모델 UI 생성에 추가 호출과 지연이 발생한다. 고정 업무 action controls는 이 전환 대상이 아니다.
 
 ## OPENUI-FIN-BLOCKS-001: 간결한 차트 화면
 

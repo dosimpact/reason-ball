@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { AgentConversation } from "@/shared/ui/agent-conversation";
-import { canvasAnalysisStarterGroups, inlineAnalysisStarterGroups } from "../model/technicalAnalysisStarters";
+import { inlineAnalysisStarterGroups } from "../model/technicalAnalysisStarters";
 import { generalStarterGroups, secResearchStarterGroups, secModelingStarterGroups } from "../model/chatStarters";
 import { talibStarterGroups } from "../model/talibStarters";
 
@@ -40,7 +40,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Inline: Story = {};
-export const Canvas: Story = { args: { title: "기술적 분석 · Canvas", starterGroups: canvasAnalysisStarterGroups } };
 export const General: Story = { args: { title: "AI Chat", starterGroups: generalStarterGroups } };
 export const Research: Story = { args: { title: "SEC Research Chat", starterGroups: secResearchStarterGroups } };
 export const Modeling: Story = { args: { title: "SEC Modeling Chat", starterGroups: secModelingStarterGroups } };

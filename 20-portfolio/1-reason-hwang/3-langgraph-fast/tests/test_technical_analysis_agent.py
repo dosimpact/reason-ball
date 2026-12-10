@@ -280,3 +280,18 @@ async def test_provider_failure_preserves_analysis_and_falls_back():
     assert result["analysis_result"]
     assert result["presentation"] is None
     assert "시각화 생성 실패" in result["messages"][-1].content
+
+
+def test_legacy_snapshot_uses_requested_indicator_parameters_without_series():
+    state = report_state()
+    state["analysis_result"]["chart_snapshot"] = {
+        "schemaVersion": 1,
+        "indicators": ["RSI", "SMA", "MACD"],
+        "bars": [],
+    }
+    data = presentation_input(state)
+    instances = json.loads(data["presentation_context"]["chartQuery"]["instances"])
+    assert [item["name"] for item in instances] == [
+        item["name"] for item in state["analysis_result"]["indicators"]
+    ]
+    assert all("series" not in item for item in instances)

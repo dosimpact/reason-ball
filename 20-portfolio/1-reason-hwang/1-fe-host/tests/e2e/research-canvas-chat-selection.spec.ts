@@ -8,7 +8,7 @@ test("removing the active chat reference sends inline additions to the canvas ro
   const inlineTitle = "추가 해석";
   const canvasProgram = [
     "root = Col([analysis])",
-    `analysis = Card([Title("${parentTitle}"), Text("기존 분석")])`,
+    `analysis = Col([Title("${parentTitle}"), Text("기존 분석")])`,
   ].join("\n");
   const inlineChatProgram = [
     "root = Col([note])",

@@ -23,7 +23,7 @@ schema는 공식 `python -m infrastructure.postgres.runtime_migration --bootstra
 | 모호한 효과 | 위험 도구 run의 중단은 thread를 막고 명시적 review 이후에만 후속 queued 진행; rollback으로 설명하지 않음 |
 | SSE | DB sequence/cursor, namespace/tool IDs, NOTIFY 누락의 polling 보완, byte/event cap, gap error+end, TTL 뒤 저장 결과 복원 |
 | 원자적 terminal | terminal status/result/end를 함께 commit. end 직전 죽으면 부분 성공 없음; 완료 checkpoint만으로 성공 승격 금지 |
-| 기존 계약 | 현재 등록 graph 전체 schema, 실제 SDK 오류 뒤 checkpoint와 후속 turn, Canvas report UUID/custom ready/검증된 OpenUI 보존 |
+| 기존 계약 | 현재 등록 graph 전체 schema, 실제 SDK 오류 뒤 checkpoint와 후속 turn, 이전 채팅 그래프 ID로 실행한 인라인 OpenUI 응답 보존 |
 
 두 manager를 같은 Python 프로세스에서 만든 테스트는 위2OS 기준을 대체하지 않는다. 독립 adapter/test guard의 실제 PG 검증, 생산 RuntimeQueue의 실제 PG 검증, 실제2OS HTTP 검증을 각각 기록하고 개수를 중복 합산하지 않는다.
 
@@ -42,6 +42,6 @@ MULTIWORKER_START_AT=database_disconnect pnpm -C 3-langgraph-fast test:multiwork
 
 Bruno 컬렉션은 `bruno-api-tests/27-fastapi-multiworker/`이며 위 driver가 소유한 두 서버에 실행한다. fixture 전용 graph가 필요하므로 사용자 API에 무작정 실행하지 않는다. 기본 driver는 증거 JSON/Bruno 로그/worker 로그와 PID·container 소유권을 소유 임시 artifact 디렉터리에 기록한다. reports와 runtime data는 커밋하지 않는다.
 
-Canvas 검증은 실제 workflow와 SDK/SSE/saver/Host parser를 사용하되 모델·OHLCV는 고정 fixture다. 이를 외부 모델 품질·Yahoo 데이터 품질 검증으로 표현하지 않는다. Host parser는 소유3193/고유 Next dist만 사용하며 시작 전의 dirty 설정을 보존하고 자신의 include·route reference·cache만 정리한다. 브라우저는 사용자 지정 범위에서 실행하지 않는다.
+인라인 차트 검증은 실제 workflow와 SDK/SSE/saver/Host parser를 사용하되 모델·OHLCV는 고정 fixture다. 이를 외부 모델 품질·Yahoo 데이터 품질 검증으로 표현하지 않는다. Host parser는 소유3193/고유 Next dist만 사용하며 시작 전의 dirty 설정을 보존하고 자신의 include·route reference·cache만 정리한다. 브라우저는 사용자 지정 범위에서 실행하지 않는다.
 
 성공·실패·중단 모두 finally에서 worker/validator/컨테이너와 소유 Next 출력을 정리하고 PID/port/container 부재를 확인해야 전체 검증 완료다. 공식 정책은 [VAL-CLEANUP-001](../../../validation/INDEX.md#val-cleanup-001)을 따른다.

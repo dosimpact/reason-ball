@@ -211,7 +211,7 @@ async def test_messages_only_public_input_and_private_agent_adapter_multi_turn()
     graph = build_talib_agent(
         model=model, agent=Agent(), validator=validator, followups=follows
     )
-    assert set(graph.get_input_jsonschema()["properties"]) == {"messages", "canvas_context", "analysis_request"}
+    assert set(graph.get_input_jsonschema()["properties"]) == {"messages", "analysis_request"}
     persisted = graph.builder.compile(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "owned-talib"}}
     first = await persisted.ainvoke(
