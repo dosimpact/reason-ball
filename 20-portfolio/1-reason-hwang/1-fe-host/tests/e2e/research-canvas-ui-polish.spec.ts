@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
+import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
+
 async function openDraft(page: Page, title = "캔버스 UI 점검") {
   const threadId = randomUUID();
   const fixture = await mockCanvasDrafts(page, { initial: {
@@ -43,6 +45,36 @@ test("moves focus between panes on mobile and follows the latest chat after resi
   await expect.poll(distanceFromBottom).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 640 });
   await expect.poll(() => log.evaluate(log => log.scrollTop)).toBe(0);
+});
+
+test("returns to the same reading position after composing a mobile block question", async ({ page }) => {
+  const threadId = randomUUID();
+  const names = Array.from({ length: 18 }, (_, i) => `item${i}`);
+  const program = [
+    `root = Col([${names.join(", ")}])`,
+    ...names.map((name, i) => `${name} = Card([Title("항목 ${i}"), Text("분석 자료")])`),
+  ].join("\n");
+  await mockCanvasDrafts(page, { initial: {
+    ...indexCanvasProgram({ ticker: "", blocks: [] }, program), threadId, id: "mobile-reading", title: "분석", conversation: [],
+  } });
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/research-canvas?thread=${threadId}`);
+  const block = page.getByRole("article", { name: "항목 8", exact: true });
+  await block.scrollIntoViewIfNeeded();
+  await block.getByRole("button", { name: "항목 8", exact: true }).click();
+  const top = () => block.evaluate(element => element.getBoundingClientRect().top);
+  const original = await top();
+  const ask = page.getByRole("button", { name: "이 블록에 질문" });
+  await expect(ask).toBeInViewport({ ratio: 1 });
+  await ask.click();
+  const question = page.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+  await expect(question).toBeFocused();
+  await question.fill("이 수치의 기준일은?");
+  await page.getByRole("button", { name: "읽던 블록으로 돌아가기" }).click();
+  await expect(block).toBeFocused();
+  await expect.poll(async () => Math.abs(await top() - original)).toBeLessThanOrEqual(2);
+  await expect(question).toHaveValue("이 수치의 기준일은?");
 });
 
 test("applies the current ticker while the previous search result is still recent", async ({ page }) => {

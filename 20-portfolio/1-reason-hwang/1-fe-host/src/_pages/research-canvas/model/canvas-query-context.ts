@@ -1,8 +1,8 @@
 import { createParser, evaluate, parseExpression, tokenize, type EvaluationContext } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import { functions as openuiFunctions } from "@/shared/lib/openui-functions";
-import { queryEvidence } from "./canvas-evidence";
-import { canvasStatements, declarationReferences, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
+import { queryEvidence, queryResultMetadata } from "./canvas-evidence";
+import { canvasBlockPresentation, canvasStatements, declarationReferences, legacyToolPrefix, extractBlockProgram } from "./canvas-program";
 import { canvasQueryKey, researchCanvasQuery, type Block, type Snapshot } from "./research-canvas";
 
 const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
@@ -17,7 +17,7 @@ const canvasQueryFunctions = Object.fromEntries(Object.entries(savedOpenuiSchema
   return typeof fn === "function" ? [[name, { ...signature, fn }]] : [];
 }));
 
-export function declarationsWithQueries(program: string) {
+function queryDependencies(program: string) {
   const parents = new Map<string, string[]>();
   const queries = [];
   for (const [name, value] of canvasStatements(program)) {
@@ -28,11 +28,20 @@ export function declarationsWithQueries(program: string) {
       parents.set(ref, dependents);
     }
   }
+  return { parents, queries };
+}
+
+function dependentDeclarations(parents: Map<string, string[]>, queries: string[]) {
   const dependent = new Set(queries);
   for (const name of dependent) {
     for (const parent of parents.get(name) ?? []) dependent.add(parent);
   }
   return dependent;
+}
+
+export function declarationsWithQueries(program: string) {
+  const { parents, queries } = queryDependencies(program);
+  return dependentDeclarations(parents, queries);
 }
 
 export function evaluateCanvasQueries(program: string, state: Record<string, unknown>, results: Record<string, unknown>, functions: Functions = canvasQueryFunctions) {
@@ -103,6 +112,76 @@ export function blockQueryContext(
     });
     if (params.success) return { query: params.data, key };
   }
+}
+
+type ResolvedQuery = NonNullable<ReturnType<typeof evaluateCanvasQueries>[number]>;
+
+function actualArguments(query: ResolvedQuery, block?: Block) {
+  if (!block?.query) return query.args;
+  const parsed = researchCanvasQuery.safeParse({ ...block.query, ...query.args, type: block.query.type });
+  const { type, ...args } = parsed.success ? parsed.data : block.query;
+  return type === "price" ? { ...args, schema_version: 2 } : args;
+}
+
+export function canvasPanelEvidence(
+  program: string, state: Record<string, unknown>, results: Record<string, unknown>, blocks: Snapshot["blocks"], frozen: boolean,
+) {
+  const seen = new Set<string>();
+  return evaluateCanvasQueries(program, state, results).flatMap(query => {
+    if (!query || seen.has(query.key)) return [];
+    seen.add(query.key);
+    const legacyBlock = blocks.find(candidate => legacyToolPrefix + candidate.id === query.tool);
+    const savedLegacy = frozen && !Object.hasOwn(results, query.key) && legacyBlock?.data !== undefined ? legacyBlock : undefined;
+    const metadata = queryResultMetadata(results[query.key] ?? savedLegacy?.data);
+    return [{
+      query,
+      args: actualArguments(query, legacyBlock),
+      sources: metadata.sources,
+      source: metadata.source ?? savedLegacy?.source,
+      sourceUrl: metadata.sourceUrl ?? savedLegacy?.sourceUrl,
+      asOf: metadata.asOf ?? savedLegacy?.asOf,
+      fetchedAt: metadata.fetchedAt ?? savedLegacy?.fetchedAt,
+      receivedAt: metadata.receivedAt,
+      available: !!savedLegacy || Object.hasOwn(results, query.key),
+    }];
+  });
+}
+
+export function compactQueryEvidence(entry: ReturnType<typeof canvasPanelEvidence>[number]) {
+  const source = entry.source ?? entry.sources[0]?.name;
+  const sourceUrl = entry.sourceUrl ?? entry.sources[0]?.url;
+  return source || sourceUrl || entry.asOf ? { source, sourceUrl, asOf: entry.asOf } : undefined;
+}
+
+export function canvasQueryBlockers(
+  { snapshot, primaryQuery, comparisonQuery }: { snapshot: Snapshot; primaryQuery?: string; comparisonQuery?: string },
+  state: Record<string, unknown>, results: Record<string, unknown>, failures: ReadonlySet<string>,
+) {
+  const missing = evaluateCanvasQueries(snapshot.program ?? "", state, results).filter(query =>
+    query !== undefined).filter(query => !Object.hasOwn(results, query.key));
+  const panels = new Map<string, { block: Block; label: string; failed: string[]; pending: string[] }>();
+  if (!missing.length) return panels;
+  const presentation = canvasBlockPresentation(snapshot);
+  const { parents } = queryDependencies(snapshot.program ?? "");
+  for (const query of missing) {
+    const ownerQuery = query.statementId === comparisonQuery && primaryQuery ? primaryQuery : query.statementId;
+    const dependents = dependentDeclarations(parents, [ownerQuery]);
+    const affected = snapshot.blocks.filter(block => block.declaration && dependents.has(block.declaration));
+    const containers = new Set(affected.flatMap(block => presentation.get(block.id)?.ancestors.map(parent => parent.id) ?? []));
+    for (const block of affected) {
+      if (containers.has(block.id)) continue;
+      let status = panels.get(block.id);
+      if (!status) {
+        const ancestors = presentation.get(block.id)?.ancestors ?? [];
+        const titles = [...ancestors].reverse().concat(block).map(item => presentation.get(item.id)?.displayTitle ?? item.title);
+        const label = titles.filter((title, index) => title !== titles[index - 1]).join(" · ");
+        status = { block, label, failed: [], pending: [] };
+        panels.set(block.id, status);
+      }
+      status[failures.has(query.key) ? "failed" : "pending"].push(query.statementId);
+    }
+  }
+  return panels;
 }
 
 /** Read only trusted connector results currently referenced by this block's program. */

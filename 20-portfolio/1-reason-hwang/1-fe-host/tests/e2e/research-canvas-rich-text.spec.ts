@@ -129,7 +129,7 @@ other = Card([Text($other)])`;
   await expect(page.getByRole("button", { name: "캔버스 작업", exact: true })).toBeEnabled();
   await editor.click();
   await editor.press("Shift+End");
-  await expect(page.getByRole("button", { name: "인용하여 질문" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "질문에 인용 추가" })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "참조 블록" })).toHaveCount(0);
 
   const firstWrite = page.waitForRequest(request => request.method() === "PATCH" && request.url().endsWith(`/drafts/${threadId}`));
@@ -283,6 +283,23 @@ memo = RichTextEditor($memo, "편집 메모")`);
     } else {
       const discard = page.getByRole("button", { name: "편집을 버리고 서버 작업본 불러오기" });
       await expect(discard).toBeVisible();
+      const conflict = page.getByRole("region", { name: "작업본 저장 충돌" });
+      await expect(conflict.getByText("내가 바꾼 블록 · 편집 메모")).toBeVisible();
+      await expect(conflict.getByText("서버에서 바뀐 블록 · 편집 메모")).toBeVisible();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "writeText", {
+          value: (text: string) => Promise.resolve(sessionStorage.setItem("copied-local-edit", text)),
+          configurable: true,
+        });
+      });
+      await conflict.getByRole("button", { name: "내 편집 복사" }).click();
+      await expect(conflict.getByRole("status")).toHaveText("내 편집 내용을 복사했습니다.");
+      const copied = await page.evaluate(() => sessionStorage.getItem("copied-local-edit"));
+      expect(copied).toContain("편집 메모\n로컬의 최신 메모");
+      expect(JSON.parse(copied!.split("편집 데이터 (JSON)\n")[1]).state.$memo).toEqual(documentWithText("로컬의 최신 메모"));
+      await expect(page.getByRole("button", { name: "라이브러리", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "새 캔버스", exact: true })).toBeDisabled();
+      expect(await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(false);
       await expect(editor).toHaveText("로컬의 최신 메모");
       const runs: string[] = [];
       await page.route(`**/threads/${threadId}/runs/stream`, route => {
@@ -290,7 +307,8 @@ memo = RichTextEditor($memo, "편집 메모")`);
         return route.abort();
       });
       await page.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill("이 메모를 요약해 줘");
-      await page.getByRole("button", { name: "보내기" }).click();
+      await expect(page.getByRole("button", { name: "보내기" })).toBeDisabled();
+      await page.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).press("Enter");
       expect(runs).toHaveLength(0);
       expect(fixture.writes.map(write => write.expectedRevision)).toEqual([1]);
       await discard.click();
@@ -299,3 +317,35 @@ memo = RichTextEditor($memo, "편집 메모")`);
     }
   });
 }
+
+test("keeps pending edits and disables sending until a failed save is retried", async ({ page }) => {
+  const threadId = randomUUID();
+  const snapshot = indexCanvasProgram({ ticker: "", blocks: [] }, `root = Col([memo])
+$memo = ${JSON.stringify(documentWithText("원래 메모"))}
+memo = RichTextEditor($memo, "편집 메모")`);
+  const fixture = await mockCanvasDrafts(page, { initial: {
+    ...snapshot, id: "rich-text-retry", threadId, title: "메모 저장 재시도", conversation: [],
+  } });
+  await page.route(`**/threads/${threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  let fail = true;
+  await page.route(`**/research-canvas/drafts/${threadId}`, route =>
+    fail && route.request().method() === "PATCH"
+      ? route.fulfill({ status: 503, json: { detail: "temporary save failure" } })
+      : route.fallback());
+  await page.goto(`/research-canvas?thread=${threadId}`);
+
+  const editor = page.getByRole("textbox", { name: "편집 메모", exact: true });
+  await editor.fill("아직 저장되지 않은 메모");
+  const retry = page.getByRole("button", { name: "저장 다시 시도" });
+  await expect(retry).toBeVisible();
+  await expect(editor).toHaveText("아직 저장되지 않은 메모");
+  await page.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill("이 메모를 요약해 줘");
+  const send = page.getByRole("button", { name: "보내기" });
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole("button", { name: "라이브러리", exact: true })).toBeDisabled();
+
+  fail = false;
+  await retry.click();
+  await expect(send).toBeEnabled();
+  expect(fixture.drafts.get(threadId)?.document.state?.$memo).toEqual(documentWithText("아직 저장되지 않은 메모"));
+});

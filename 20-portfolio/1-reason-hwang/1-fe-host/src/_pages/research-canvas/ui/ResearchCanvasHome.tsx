@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowDown, ArrowUpRight, BriefcaseBusiness, ChartCandlestick, Layers3, ListChecks, Map, TrendingDown, Waves,
+  ArrowDown, BriefcaseBusiness, ChartCandlestick, Layers3, ListChecks, Map, Pencil, TrendingDown, Waves,
 } from "lucide-react";
 
 import { readSecPilotAvailability } from "../api/research-canvas";
@@ -55,10 +55,10 @@ type Props = {
   composer: ReactNode;
   savedPicker?: ReactNode;
   disabled: boolean;
-  onRun: (question: string) => void;
+  onFillQuestion: (question: string) => void;
 };
 
-export function ResearchCanvasHome({ composer, savedPicker, disabled, onRun }: Props) {
+export function ResearchCanvasHome({ composer, savedPicker, disabled, onFillQuestion }: Props) {
   const [secPilotAvailable, setSecPilotAvailable] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -85,16 +85,17 @@ export function ResearchCanvasHome({ composer, savedPicker, disabled, onRun }: P
         <a href="#research-canvas-workbooks-title">주제별 캔버스 <ArrowDown aria-hidden="true" /></a>
       </nav>
       <div className="research-canvas-home-resources">
-        <ResearchCanvasStarters disabled={disabled} onRun={onRun} secPilotAvailable={secPilotAvailable} />
+        <ResearchCanvasStarters disabled={disabled} onFillQuestion={onFillQuestion} secPilotAvailable={secPilotAvailable} />
         <section className="research-canvas-workbooks" aria-labelledby="research-canvas-workbooks-title">
           <h2 id="research-canvas-workbooks-title" tabIndex={-1}>주제별 캔버스</h2>
+          <p id="research-canvas-workbooks-help" className="research-canvas-example-help">카드를 선택해 질문을 채우고, 원하는 내용으로 편집하세요.</p>
           <ul>
             {topicExamples.map(({ title, description, question, icon: Icon }) => (
               <li key={title}>
-                <button type="button" disabled={disabled} onClick={() => onRun(question)}>
+                <button type="button" aria-describedby="research-canvas-workbooks-help" disabled={disabled} onClick={() => onFillQuestion(question)}>
                   <span className="research-canvas-workbook-icon"><Icon aria-hidden="true" /></span>
                   <span className="research-canvas-workbook-copy"><strong>{title}</strong><span>{description}</span></span>
-                  <ArrowUpRight className="research-canvas-workbook-arrow" aria-hidden="true" />
+                  <Pencil className="research-canvas-workbook-action" aria-hidden="true" />
                 </button>
               </li>
             ))}

@@ -28,6 +28,8 @@ test("composes one question with selected skills and clears them after the run",
   await input.press("/");
   await expect(picker.getByRole("button")).toHaveCount(2);
   await expect(picker.getByText("/evidence-brief", { exact: true })).toBeVisible();
+  await expect(picker.getByText("결론과 출처를 연결합니다.", { exact: true })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "근거 브리핑" })).toHaveAccessibleDescription("결론과 출처를 연결합니다. /evidence-brief");
   await expect.poll(async () => {
     const menuBox = await picker.boundingBox();
     const inputBox = await input.boundingBox();

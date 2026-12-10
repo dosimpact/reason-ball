@@ -79,7 +79,11 @@ test("shared period, comparable observations, and connector evidence survive reo
   expect(requests.filter(request => request === "NVDA:1wk:104")).toHaveLength(1);
   expect(requests.filter(request => request === "AAPL:1d:20")).toHaveLength(1);
 
-  await expect(evidence).toBeHidden();
+  await expect(price.getByText(`기준일 ${asOf}`, { exact: true })).toBeVisible();
+  await evidence.click();
+  await expect(price.getByText("ticker = NVDA", { exact: true })).toBeVisible();
+  await expect(price.getByText("interval = 1wk", { exact: true })).toBeVisible();
+  await expect(price.getByText(fetchedAt, { exact: true })).toBeVisible();
 
   const localPeriod = page.getByRole("slider", { name: "독립 조회 기간" });
   await expect(localPeriod).toBeEnabled();
@@ -120,7 +124,13 @@ test("shared period, comparable observations, and connector evidence survive reo
   await page.goto(`/research-canvas?share=${shareId}`);
   await expect(comparison.getByRole("table")).toBeVisible();
   await expect(period).toBeHidden();
-  await expect(evidence).toBeHidden();
+  await expect(price.getByText(`기준일 ${asOf}`, { exact: true })).toBeVisible();
+  await evidence.click();
+  await expect(price.getByText("ticker = NVDA", { exact: true })).toBeVisible();
+  await expect(price.getByText("interval = 1wk", { exact: true })).toBeVisible();
+  await expect(price.getByText(fetchedAt, { exact: true })).toBeVisible();
+  await expect(price.locator("details").getByRole("link", { name: "Yahoo Finance" }))
+    .toHaveAttribute("href", "https://finance.yahoo.com/quote/NVDA/");
   expect(requests).toHaveLength(requestCount);
   expect(runs).toBe(0);
 });

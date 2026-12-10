@@ -234,7 +234,7 @@ test("selects sibling references, displays the source link, and freezes controls
   }
 
   const first = article("첫 근거");
-  await expect(first.getByText("데이터 근거", { exact: true })).toBeHidden();
+  await expect(first.getByText("데이터 근거", { exact: true })).toBeVisible();
   await expect(first.getByRole("link", { name: "공개 데이터" })).toHaveAttribute("href", "https://example.com/data");
 
   const { promise: release, resolve } = Promise.withResolvers<void>();

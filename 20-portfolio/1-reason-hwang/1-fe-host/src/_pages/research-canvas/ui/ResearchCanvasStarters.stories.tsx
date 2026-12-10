@@ -13,13 +13,13 @@ const meta = {
       <main className="research-canvas-home"><Story /></main>
     </div>
   )],
-  args: { disabled: false, onRun: fn() },
+  args: { disabled: false, onFillQuestion: fn() },
 } satisfies Meta<typeof ResearchCanvasStarters>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const BrowseAndRun: Story = {
+export const BrowseAndFill: Story = {
   args: { secPilotAvailable: true },
   play: async ({ canvasElement, args }) => {
     const starters = within(within(canvasElement).getByRole("region", { name: "시작 질문" }));
@@ -43,13 +43,13 @@ export const BrowseAndRun: Story = {
 
     const question = lastGroup.questions[lastGroup.questions.length - 1];
     await userEvent.click(within(details).getByRole("button", { name: question }));
-    await expect(args.onRun).toHaveBeenCalledTimes(1);
-    await expect(args.onRun).toHaveBeenCalledWith(question);
+    await expect(args.onFillQuestion).toHaveBeenCalledTimes(1);
+    await expect(args.onFillQuestion).toHaveBeenCalledWith(question);
   },
 };
 
 export const Disabled: Story = {
-  args: { disabled: true, onRun: fn() },
+  args: { disabled: true, onFillQuestion: fn() },
   play: async ({ canvasElement, args }) => {
     const starters = within(within(canvasElement).getByRole("region", { name: "시작 질문" }));
     const group = researchCanvasStarterGroups[1];
@@ -60,7 +60,7 @@ export const Disabled: Story = {
     const buttons = groupQuestions.getAllByRole("button");
     for (const button of buttons) await expect(button).toBeDisabled();
     await userEvent.click(buttons[0]);
-    await expect(args.onRun).not.toHaveBeenCalled();
+    await expect(args.onFillQuestion).not.toHaveBeenCalled();
   },
 };
 

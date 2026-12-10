@@ -5,7 +5,8 @@ import { createContext, useContext } from "react";
 import { z } from "zod/v4";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
-export const ResearchCanvasSourceContext = createContext<readonly string[]>([]);
+type VisibleEvidence = { source?: string; sourceUrl?: string; asOf?: string };
+export const ResearchCanvasSourceContext = createContext<{ urls: readonly string[]; evidence?: readonly VisibleEvidence[] }>({ urls: [] });
 
 const observation = z.object({ date: z.string(), value: z.number().nullable() });
 const filing = z.object({
@@ -34,7 +35,7 @@ const FREQUENCY_LABELS: Readonly<Record<string, string>> = {
 };
 
 function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> }) {
-  const visibleSourceUrls = useContext(ResearchCanvasSourceContext);
+  const { urls: visibleSourceUrls, evidence } = useContext(ResearchCanvasSourceContext);
   const parsed = result.safeParse(props.result);
   if (!parsed.success) return null;
   const { source, sourceUrl, unit, frequency, asOf, rows, error } = parsed.data;
@@ -58,8 +59,9 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
     visibleSourceUrls.includes(validSourceUrl)
     || filings?.some(row => (row.filingUrl ?? row.url ?? row.sourceUrl) === validSourceUrl)
   );
-  const sourceLabel = sourceAlreadyVisible ? null : source || (validSourceUrl && (isSec ? "SEC EDGAR" : "FRED"));
-  const asOfLabel = asOf && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
+  const sameSource = evidence?.filter(item => sourceUrl ? item.sourceUrl === sourceUrl : !item.sourceUrl && item.source === source);
+  const sourceLabel = sourceAlreadyVisible || sameSource?.length ? null : source || (validSourceUrl && (isSec ? "SEC EDGAR" : "FRED"));
+  const asOfLabel = asOf && !sameSource?.some(item => item.asOf === asOf) && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
 
   return <div className="min-w-0">
     {!isSec && frequency && <p className="mb-2 text-xs text-muted-foreground">

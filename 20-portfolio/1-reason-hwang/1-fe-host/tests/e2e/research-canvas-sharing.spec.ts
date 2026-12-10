@@ -202,7 +202,10 @@ test("published data includes current Queries and leaves a prior private ticker 
     requests.push(ticker);
     if (ticker === "BASE") await waitingForQuery;
     return route.fulfill({ json: {
-      source: ticker, rows: [{ label: ticker, value: 12, unit: "USD", periodEnd: "2025-06-30" }],
+      source: ticker, rows: [{
+        metric: "revenue", label: "검증 매출", value: 12, unit: "USD", periodEnd: "2025-06-30",
+        form: "10-Q", filed: "2025-07-25", accession: "fixture",
+      }],
     } });
   });
   await page.goto("/research-canvas");
@@ -222,7 +225,9 @@ test("published data includes current Queries and leaves a prior private ticker 
     finishQuery();
   }
   const company = page.getByRole("article", { name: "company", exact: true });
-  await expect(company.getByText("BASE", { exact: true })).toBeVisible();
+  await expect(company.locator(".research-canvas-source").filter({ hasText: /^BASE$/ })).toBeVisible();
+  await expect(company.getByText("BASE", { exact: true })).toHaveCount(1);
+  await expect(company.getByRole("row", { name: /검증 매출/ })).toContainText("12");
   await actions.press("Enter");
   await expect(share).toBeEnabled();
   await page.keyboard.press("Escape");
@@ -238,7 +243,8 @@ test("published data includes current Queries and leaves a prior private ticker 
     await input.fill(symbol);
     await input.press("Enter");
     await expect(trigger).toHaveAccessibleName(`연결 종목 ${symbol}`);
-    await expect(company.getByText(symbol, { exact: true })).toBeVisible();
+    await expect(company.locator(".research-canvas-source").filter({ hasText: symbol })).toBeVisible();
+    await expect(company.getByText(symbol, { exact: true })).toHaveCount(1);
   }
   await actions.click();
   await share.click();
@@ -257,4 +263,10 @@ test("published data includes current Queries and leaves a prior private ticker 
   ]);
   expect(JSON.stringify(snapshot)).not.toContain("PRIVATE1");
   expect(snapshot.blocks.every((block: { program?: string }) => block.program === undefined)).toBe(true);
+
+  await page.goto(`/research-canvas?share=${id}`);
+  await expect(company.locator(".research-canvas-source").filter({ hasText: /^NVDA$/ })).toBeVisible();
+  await expect(company.getByText("NVDA", { exact: true })).toHaveCount(1);
+  await expect(company.getByRole("row", { name: /검증 매출/ })).toContainText("12");
+  await expect(page.getByText("PRIVATE1", { exact: true })).toHaveCount(0);
 });

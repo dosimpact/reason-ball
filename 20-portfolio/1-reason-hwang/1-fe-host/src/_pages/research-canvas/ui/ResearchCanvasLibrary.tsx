@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { getShare, importShare, listShares, stopShare, updateShare, type Listing, type Owned, type Published } from "../api/research-canvas";
 
 type Props = {
+  active: boolean;
   owners: Owned[];
   onOwner: (id: string, owner: Owned | null) => void;
   onOpen: (published: Published) => void;
   onImport: (published: Published) => Promise<void>;
 };
 
-export function ResearchCanvasLibrary({ owners, onOwner, onOpen, onImport }: Props) {
+export function ResearchCanvasLibrary({ active, owners, onOwner, onOpen, onImport }: Props) {
   const [tab, setTab] = useState<"library" | "owned">("library");
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("");
@@ -25,8 +26,16 @@ export function ResearchCanvasLibrary({ owners, onOwner, onOpen, onImport }: Pro
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");
   const previewRequest = useRef<AbortController | null>(null);
+  const previewOrigin = useRef<{ button: HTMLButtonElement; scrollY: number }>(null);
 
   useEffect(() => () => previewRequest.current?.abort(), []);
+
+  useLayoutEffect(() => {
+    if (!active || !previewOrigin.current) return;
+    const { button, scrollY } = previewOrigin.current;
+    button.focus({ preventScroll: true });
+    window.scrollTo(0, scrollY);
+  }, [active]);
 
   useEffect(() => {
     if (tab !== "library") return;
@@ -54,12 +63,14 @@ export function ResearchCanvasLibrary({ owners, onOwner, onOpen, onImport }: Pro
     finally { if (!signal?.aborted) setWorking(false); }
   }
 
-  function preview(id: string) {
+  function preview(id: string, button: HTMLButtonElement) {
     const controller = new AbortController();
     previewRequest.current = controller;
     void action(async () => {
       const item = await getShare(id, controller.signal);
-      if (!controller.signal.aborted) onOpen(item);
+      if (controller.signal.aborted) return;
+      previewOrigin.current = { button, scrollY: window.scrollY };
+      onOpen(item);
     }, controller.signal).finally(() => {
       if (previewRequest.current === controller) previewRequest.current = null;
     });
@@ -85,18 +96,18 @@ export function ResearchCanvasLibrary({ owners, onOwner, onOpen, onImport }: Pro
   const showResults = tab === "library" && !loading && !searchError;
   const visibleItems = tab === "owned" ? owners : showResults ? items : [];
 
-  return <section className="research-canvas-library" aria-label="캔버스 라이브러리">
+  return <section hidden={!active} className="research-canvas-library" aria-label="캔버스 라이브러리">
     <div className="research-canvas-view-tabs">
       <Button variant={tab === "library" ? "default" : "outline"} aria-pressed={tab === "library"} disabled={working} onClick={() => changeTab("library")}>라이브러리</Button>
       <Button variant={tab === "owned" ? "default" : "outline"} aria-pressed={tab === "owned"} disabled={working} onClick={() => changeTab("owned")}>공유중</Button>
     </div>
     {notice && <p role="alert">{notice}</p>}
-    {tab === "library" && <div className="research-canvas-filters">
+    {tab === "library" && <fieldset disabled={working} className="research-canvas-filters">
       <label>제목 검색<input value={query} onChange={event => setQuery(event.target.value)} placeholder="제목으로 찾기" /></label>
       <label>주제<input value={topic} onChange={event => setTopic(event.target.value)} placeholder="예: 시장 분석" /></label>
       <label>종류<select value={kind} onChange={event => setKind(event.target.value)}><option value="">전체</option><option value="price">가격</option><option value="sec">SEC</option><option value="fred">FRED</option><option value="static">정적 블록</option></select></label>
       <label>정렬<select value={sort} onChange={event => setSort(event.target.value)}><option value="updated">최근 업데이트순</option><option value="popular">가져오기 많은 순</option></select></label>
-    </div>}
+    </fieldset>}
     {tab === "library" && loading && <p role="status">캔버스를 찾고 있습니다…</p>}
     {tab === "library" && searchError && <p role="alert">{searchError}</p>}
     {showResults && !items.length && <p>검색 조건에 맞는 캔버스가 없습니다.</p>}
@@ -104,7 +115,7 @@ export function ResearchCanvasLibrary({ owners, onOwner, onOpen, onImport }: Pro
     {visibleItems.map(item => <article className="research-canvas-listing" key={item.id}>
       <div className="research-canvas-listing-info"><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
       <div className="research-canvas-block-actions">
-        <Button size="sm" variant="outline" disabled={working} onClick={() => preview(item.id)}>미리 보기</Button>
+        <Button size="sm" variant="outline" disabled={working} onClick={event => preview(item.id, event.currentTarget)}>미리 보기</Button>
         {tab === "library" && <Button size="sm" disabled={working} onClick={() => void action(async () => onImport(await importShare(item.id)))}>내 캔버스로 가져오기</Button>}
         {tab === "owned" && <Button size="sm" disabled={working} onClick={() => setEdit(owners.find(owner => owner.id === item.id))}>관리</Button>}
       </div>

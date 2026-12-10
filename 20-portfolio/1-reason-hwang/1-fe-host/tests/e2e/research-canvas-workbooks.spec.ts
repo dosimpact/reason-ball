@@ -39,6 +39,7 @@ for (const [name, screenshot] of topics) {
     const topic = page.getByRole("region", { name: "주제별 캔버스" });
     const stream = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/runs/stream"));
     await topic.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
 
     const events = await (await stream).text();
     expect(events).not.toContain("event: error");

@@ -38,7 +38,7 @@ export const Editable: Story = {
     const title = block.getByRole("button", { name: new RegExp(`^${first.title}$`) });
 
     const toolbar = block.getByRole("group", { name: `${first.title} 블록 도구` });
-    await expect(block.getByText("데이터 근거", { exact: true })).not.toBeVisible();
+    await expect(block.getByText("데이터 근거", { exact: true })).toBeVisible();
     await expect(block.getByRole("link", { name: "SEC EDGAR" })).toBeVisible();
     await expect(block.queryByRole("button", { name: /전체화면/ })).not.toBeInTheDocument();
     await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid" });
@@ -73,7 +73,8 @@ export const ReadOnly: Story = {
     await expect(canvas.getAllByRole("article")).toHaveLength(2);
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
     await expect(canvas.getByText("SEC EDGAR · 기준일 2026-06-27")).toBeVisible();
-    await expect(canvas.getByText("데이터 근거", { exact: true })).not.toBeVisible();
+    canvas.getByText("데이터 근거", { exact: true }).click();
+    await expect(await canvas.findByText("관측 기준일", { exact: true })).toBeVisible();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
     for (const article of canvas.getAllByRole("article")) {
       await expect(getComputedStyle(article).borderTopColor).not.toBe("rgb(37, 99, 235)");

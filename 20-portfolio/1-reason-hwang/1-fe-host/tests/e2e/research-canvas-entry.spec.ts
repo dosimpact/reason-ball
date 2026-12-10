@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockCanvasDrafts, openSavedCanvas } from "./fixtures/research-canvas-drafts";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const saved = {
   id: "saved-entry", threadId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -41,7 +41,7 @@ for (const privateUrl of ["thread", "id"]) {
     await expect(workspace).toHaveCount(0);
     expect(fixture.reads).toEqual([saved.threadId]);
 
-    await openSavedCanvas(page, saved.id);
+    await page.getByRole("button", { name: `이어서 작업하기 ${saved.title}` }).click();
     await expect(heading).toBeVisible();
     expect(fixture.reads).toEqual([saved.threadId, saved.threadId]);
     expect(fixture.writes).toEqual([]);

@@ -135,6 +135,17 @@
   text-overflow: ellipsis;
 }
 
+.research-canvas-saved > button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.research-canvas-example-help {
+  margin: 0 0 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
 .research-canvas-home-resources {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -247,12 +258,12 @@
 }
 
 .research-canvas-workbook-icon svg,
-.research-canvas-workbook-arrow {
+.research-canvas-workbook-action {
   width: 1rem;
   height: 1rem;
 }
 
-.research-canvas-workbook-arrow {
+.research-canvas-workbook-action {
   color: var(--landing-accent);
 }
 

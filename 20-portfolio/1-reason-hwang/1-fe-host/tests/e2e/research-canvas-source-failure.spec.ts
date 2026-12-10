@@ -7,12 +7,14 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   let secAvailable = false;
   let fredRequests = 0;
   let secRequests = 0;
+  const initial = Promise.withResolvers<void>();
   await page.route("**/research-canvas/data/fred?series=UNRATE", route => {
     fredRequests++;
     return route.fulfill({ json: { source: "FRED", rows: [{ date: "2026-10-01", value: 4.2 }] } });
   });
-  await page.route("**/research-canvas/data/sec?ticker=SNDK", route => {
+  await page.route("**/research-canvas/data/sec?ticker=SNDK", async route => {
     secRequests++;
+    if (secRequests === 1) await initial.promise;
     return secAvailable ? route.fulfill({ json: {
       source: "SEC EDGAR",
       rows: [{ metric: "revenue", label: "매출", periodEnd: "2026-09-30", filed: "2026-11-01", value: 120, unit: "USD", form: "10-Q", accession: "fixture" }],
@@ -38,13 +40,34 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   const region = page.getByRole("region", { name: "분석 캔버스" });
   const sec = region.locator('[data-canvas-block="fundamentals"]');
   const fred = region.locator('[data-canvas-block="employment"]');
+  const status = region.getByRole("region", { name: "공유 및 PDF 준비 상태" });
+  try {
+    await expect(fred.getByRole("cell", { name: "4.2" })).toBeVisible();
+    await expect(status).toContainText("조회 대기");
+    await expect(status.getByRole("listitem")).toHaveCount(1);
+  } finally {
+    initial.resolve();
+  }
   await expect(sec.getByRole("alert")).toHaveText("조회할 수 있는 공시 실적이 없습니다.");
+  await expect(status.getByRole("listitem")).toContainText("샌디스크 실적 · 데이터 · 조회 실패");
+  await expect(status).not.toContainText("미국 실업률");
+  const menu = page.getByRole("button", { name: "캔버스 작업" });
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "PDF / 인쇄" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await status.getByRole("button", { name: "샌디스크 실적 · 데이터 패널로 이동" }).click();
+  await expect(sec.getByRole("article", { name: "데이터", exact: true })).toBeFocused();
   await expect(fred.getByRole("cell", { name: "4.2" })).toBeVisible();
   expect(fredRequests).toBe(1);
   secAvailable = true;
-  await sec.getByRole("button", { name: "데이터 새로고침" }).click();
+  await sec.getByRole("button", { name: "조회 다시 시도" }).click();
   await expect(sec.getByRole("cell", { name: "매출", exact: true })).toBeVisible();
   await expect(sec.getByRole("alert")).toHaveCount(0);
+  await expect(status).toBeHidden();
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "PDF / 인쇄" })).toBeEnabled();
   expect(secRequests).toBe(2);
   expect(fredRequests).toBe(1);
 });

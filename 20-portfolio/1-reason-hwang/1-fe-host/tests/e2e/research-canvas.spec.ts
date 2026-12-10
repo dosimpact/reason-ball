@@ -158,17 +158,32 @@ async function installFixture(page: Page, { pauseFirstRun = false, initial }: { 
   return { ...draft, releaseRun, runs, tickerRequests };
 }
 
-test("a topic example submits a research question through the standard graph", async ({ page }) => {
+test("starters and topics fill an editable question before the user submits it", async ({ page }) => {
   const fixture = await installFixture(page);
   await page.goto("/research-canvas");
 
+  const input = page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" });
+  const starterQuestion = "AAPL 분기 매출을 표로 보여줘";
+  const starter = page.getByRole("region", { name: "시작 질문" }).getByRole("button", { name: starterQuestion, exact: true });
+  await starter.click();
+  await expect(input).toHaveValue(starterQuestion);
+  await expect(input).toBeFocused();
+  expect(fixture.runs).toHaveLength(0);
+  expect(fixture.writes).toHaveLength(0);
+
   const topics = page.getByRole("region", { name: "주제별 캔버스" });
   await topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }).click();
+  await expect(input).toHaveValue(/최근 13주의 연준 순유동성/);
+  await expect(input).toBeFocused();
+  expect(fixture.runs).toHaveLength(0);
+  const editedQuestion = `${await input.inputValue()} 출처도 표시해 줘.`;
+  await input.fill(editedQuestion);
+  await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
 
   await expect.poll(() => fixture.runs.length).toBe(1);
   const request = fixture.runs[0];
   expect(request.assistant_id).toBe("research_canvas_agent");
-  expect(request.input.question).toContain("최근 13주의 연준 순유동성 변화를 항목별로 비교");
+  expect(request.input.question).toBe(editedQuestion);
   expect(request.input).not.toHaveProperty("workbook");
   expect(request.input).not.toHaveProperty("ticker");
   expect(fixture.writes[0].changes).not.toHaveProperty("ticker");
@@ -323,7 +338,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
-  await expect(page.getByText("SEC EDGAR · 기준일 2026-02-21", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".research-canvas-source").filter({ hasText: "SEC EDGAR" }).filter({ hasText: "기준일 2026-02-21" })).toHaveCount(2);
 
   const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
   const saved = page.getByRole("button", { name: "저장된 캔버스", exact: true });
@@ -575,7 +590,9 @@ test("reloads the latest draft when a local edit conflicts with a newer revision
   await page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true }).fill("NVDA");
   await page.getByRole("button", { name: "종목 적용", exact: true }).click();
 
-  await expect(page.getByRole("alert").filter({ hasText: "최신 내용을 불러왔습니다" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "작업본 저장 충돌" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "원래 캔버스", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "편집을 버리고 서버 작업본 불러오기" }).click();
   await expect(page.getByRole("heading", { name: "다른 탭에서 저장한 캔버스" })).toBeVisible();
   await expect(page.getByRole("button", { name: "연결 종목 AAPL" })).toBeEnabled();
   expect(fixture.writes).toEqual([{ expectedRevision: 1, changes: { state: { $ticker: "NVDA" } } }]);

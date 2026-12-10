@@ -108,7 +108,7 @@ export const ScrollableFred: Story = {
       value: 4.32,
     }));
     const result = JSON.stringify({ source: "FRED", sourceUrl, unit: "%", asOf: "2025-02-28", rows });
-    return <ResearchCanvasSourceContext.Provider value={[sourceUrl]}>
+    return <ResearchCanvasSourceContext.Provider value={{ urls: [sourceUrl] }}>
       <a href={sourceUrl}>FRED</a>
       <Renderer library={library} response={`root = ResearchCanvasData("fred", ${result})`} />
     </ResearchCanvasSourceContext.Provider>;

@@ -237,6 +237,26 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-chat-status.research-canvas-error { color: var(--destructive); }
 .research-canvas-chat-pane .research-canvas-composer { margin: 0 12px 12px; padding: 10px; }
 .research-canvas-mobile-jump { display: none; }
+.research-canvas-mobile-ask, .research-canvas-mobile-return { display: none; }
+@media screen and (max-width: 1023px) {
+  .research-canvas-mobile-ask {
+    position: sticky;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 4;
+    display: flex;
+    justify-content: center;
+    padding-top: 8px;
+    pointer-events: none;
+  }
+  .research-canvas-mobile-ask button { min-height: 44px; pointer-events: auto; }
+  .research-canvas-mobile-return {
+    display: block;
+    align-self: center;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
 @media (min-width: 1024px) {
   .research-canvas-shell-active { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
   .research-canvas-workbench { min-height: 0; }
@@ -367,3 +387,16 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-skill-tags button:enabled:hover { background: var(--accent); color: var(--foreground); }
 .research-canvas-skill-tags button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .research-canvas-skill-tags button:disabled { opacity: .5; }
+
+.research-canvas-selection-limit { margin: 0; color: var(--muted-foreground); font-size: .75rem; }
+.research-canvas-conflict { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.research-canvas-conflict h2 { font-weight: 680; }
+.research-canvas-conflict textarea { width: 100%; border: 1px solid var(--border); padding: 6px 8px; }
+
+.research-canvas-output-status { margin: 8px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .8125rem; }
+.research-canvas-output-status ul { display: grid; gap: 4px; margin-top: 6px; }
+.research-canvas-output-status li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.research-canvas-source a { text-decoration: underline; }
+@media print {
+  .research-canvas-output-status, .research-canvas-block-evidence { display: none; }
+}

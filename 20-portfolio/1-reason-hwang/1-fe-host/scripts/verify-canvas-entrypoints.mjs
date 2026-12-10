@@ -1,3 +1,4 @@
+import { researchCanvasStarterGroups, secPilotStarterQuestions } from "../src/_pages/research-canvas/model/starter-groups.ts";
 import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
@@ -26,8 +27,9 @@ try {
   }
   await home.close();
   const starterCount = cases.filter(item => item.g !== undefined).length;
-  if (starterCount !== 25 || cases.length - starterCount !== 7) {
-    throw Error(`예상 버튼 수는 시작 질문 25개 및 주제별 캔버스 7개입니다. 실제: ${starterCount}개 및 ${cases.length - starterCount}개`);
+  const catalogCount = researchCanvasStarterGroups.reduce((count, group) => count + group.questions.length, 0);
+  if (![catalogCount, catalogCount - secPilotStarterQuestions.length].includes(starterCount) || cases.length - starterCount !== 7) {
+    throw Error(`시작 질문 또는 주제별 예제 수가 카탈로그와 다릅니다. 시작 질문 ${starterCount}개, 주제별 예제 ${cases.length - starterCount}개`);
   }
   const queue = cases.filter(c => !filter.length || filter.includes(c.id));
   if (filter.some(id => !queue.some(item => item.id === id))) throw Error("등록되지 않은 버튼 ID가 포함됐습니다.");
@@ -98,12 +100,16 @@ try {
         } else {
           button = page.getByRole("region", { name: "주제별 캔버스" }).getByRole("button").nth(item.i);
         }
+        await button.click();
+        const question = await page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" }).inputValue();
+        if (!question.trim()) throw Error("예제로 채운 질문을 찾을 수 없습니다.");
         const [response] = await Promise.all([
           page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/runs/stream"), { timeout: 150000 }),
-          button.click(),
+          page.getByRole("button", { name: "캔버스 만들기", exact: true }).click(),
         ]);
         const input = response.request().postDataJSON().input;
         result.question = input.question;
+        if (result.question !== question) throw Error("예제로 채운 질문과 전송한 질문이 다릅니다.");
         result.workbook = input.workbook ?? null;
         const events = (await response.text()).split("\n").filter(l => l.startsWith("data: ")).map(l => JSON.parse(l.slice(6)));
         result.activity = events.filter(e => e.type === "status").map(e => e.message);

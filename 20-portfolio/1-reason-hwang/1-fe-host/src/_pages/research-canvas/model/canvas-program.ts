@@ -249,13 +249,15 @@ export function canvasBlockPresentation(snapshot: Snapshot) {
 
     const expression = statements.get(block.declaration ?? "") ?? "";
     const component = componentCall(expression)?.name ?? "";
-    const ownTitle = component === "RichTextEditor" || childSlots(expression).some(slot => slot.items.some(item =>
-      componentCall(statements.get(item) ?? item)?.name === "Title"));
+    const titleItem = childSlots(expression).flatMap(slot => slot.items)
+      .map(item => statements.get(item) ?? item).find(item => componentCall(item)?.name === "Title");
+    const ownTitle = component === "RichTextEditor" || titleItem !== undefined;
     const repeatedTitle = ancestors.some(ancestor => ancestor.title === block.title);
     const defaultTitle = componentTitles[component] ?? component;
     const compact = ownTitle || repeatedTitle || (ancestors.length > 0 && block.title === defaultTitle);
     const label = repeatedTitle ? `${block.title} · ${defaultTitle || block.declaration}` : block.title;
-    return [block.id, { ancestors, compact, label, card: component === "Card" }] as const;
+    const displayTitle = (titleItem && heading(titleItem, "Title")) || heading(expression, component) || block.title;
+    return [block.id, { ancestors, compact, label, displayTitle, card: component === "Card" }] as const;
   }));
 }
 

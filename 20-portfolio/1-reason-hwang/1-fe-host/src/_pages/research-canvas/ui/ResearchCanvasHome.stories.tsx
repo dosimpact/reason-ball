@@ -16,7 +16,7 @@ const meta = {
   )],
   args: {
     disabled: false,
-    onRun: fn(),
+    onFillQuestion: fn(),
     composer: (
       <form className="research-canvas-composer" onSubmit={event => event.preventDefault()}>
         <label htmlFor="research-canvas-question">어떤 분석을 시작할까요?</label>
@@ -38,7 +38,7 @@ export const Workspace: Story = {
     const topics = within(canvas.getByRole("region", { name: "주제별 캔버스" }));
     await expect(topics.getAllByRole("button")).toHaveLength(7);
     await userEvent.click(topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }));
-    await expect(args.onRun).toHaveBeenCalledWith(expect.stringContaining("최근 13주의 연준 순유동성"));
+    await expect(args.onFillQuestion).toHaveBeenCalledWith(expect.stringContaining("최근 13주의 연준 순유동성"));
   },
 };
 

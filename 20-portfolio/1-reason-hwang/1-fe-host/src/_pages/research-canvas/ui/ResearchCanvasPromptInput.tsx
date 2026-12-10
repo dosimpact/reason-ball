@@ -124,8 +124,10 @@ export function ResearchCanvasPromptInput({
     if (event.repeat) return;
     if (open && picker?.source === "slash") {
       if (activeSkill) selectSkill(activeSkill);
-    } else if (prompt.trim()) {
-      event.currentTarget.form?.requestSubmit();
+    } else {
+      const form = event.currentTarget.form;
+      const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]:enabled');
+      if (submit) form?.requestSubmit(submit);
     }
   }
 
@@ -184,15 +186,17 @@ export function ResearchCanvasPromptInput({
         : results.length === 0 ? <p role="status">검색 결과가 없습니다.</p>
         : <ul className="grid gap-1">
           {results.map(skill => <li key={skill.id}>
-            <button id={`${pickerId}-${skill.id}`} type="button" title={skill.description} aria-description={skill.description}
+            <button id={`${pickerId}-${skill.id}`} type="button" aria-labelledby={`${pickerId}-${skill.id}-label`}
+              aria-describedby={`${pickerId}-${skill.id}-description ${pickerId}-${skill.id}-command`}
               className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-accent focus-visible:bg-accent data-active:bg-accent disabled:opacity-50"
               data-active={picker?.source === "slash" && activeSkill?.id === skill.id ? "" : undefined}
               disabled={!available.includes(skill)} onClick={() => selectSkill(skill)}
               onPointerMove={() => { if (picker?.source === "slash" && available.includes(skill)) setActiveSkillId(skill.id); }}>
               <SkillIcon id={skill.id} />
               <span className="min-w-0 break-words">
-                <span className="block text-sm font-medium">{skill.label}</span>
-                <span className="block text-xs text-muted-foreground">/{skill.id}</span>
+                <span id={`${pickerId}-${skill.id}-label`} className="block text-sm font-medium">{skill.label}</span>
+                <span id={`${pickerId}-${skill.id}-description`} className="block text-xs text-muted-foreground">{skill.description}</span>
+                <span id={`${pickerId}-${skill.id}-command`} className="block text-xs text-muted-foreground">/{skill.id}</span>
               </span>
             </button>
           </li>)}
