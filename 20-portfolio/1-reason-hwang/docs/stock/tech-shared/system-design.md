@@ -62,16 +62,17 @@ Browser
 
 Do not load remote dev servers directly from the host or introduce a shared React singleton without an explicit architecture decision. Keep remote delivery and SEC modules independently testable.
 
-Remote definitions must remain consistent between `1-fe-host/src/shared/lib/remotes.ts` and `2-bff-apps/src/remotes.config.ts`.
+Remote definitions must remain consistent between `1-fe-host/src/shared/lib/remotes.ts` and `2-bff-apps/src/remote-delivery/remotes.config.ts`.
 
 ## BFF and SEC collector
 
-`2-bff-apps` is a NestJS application with two responsibilities:
+`2-bff-apps` is a NestJS application with three responsibilities.
 
 1. Deliver remote assets through `/remotes/:name/*`.
 2. Expose SEC EDGAR collection, query and modeling operations under `/api/sec/*`.
+3. Forward the supported manual Open DART queries under `/api/dart/*`.
 
-The SEC collection surface has seven endpoints: company synchronization/listing, filing retrieval with original/amendment links, direct single-document content, accession-specific download/retry SSE, and selected/all-company backfill POST SSE. The accession-specific operation requires an existing filing record and affects only that CIK+accession pair. Modeling run controls live under `/api/sec/modeling/*`. PostgreSQL access is implemented with TypeORM entities and migrations. Swagger is enabled by default at `/docs/sec`, with JSON and YAML documents below that path; set `SWAGGER_ENABLED=false` to disable it.
+The SEC collection surface covers company synchronization and listing, collection overview, daily index synchronization and status, filing retrieval with original/amendment links, direct single-document content, accession-specific download/retry SSE, and selected/all-company backfill POST SSE. The accession-specific operation requires an existing filing record and affects only that CIK+accession pair. Modeling run controls live under `/api/sec/modeling/*`. PostgreSQL access is implemented with TypeORM entities and migrations. Swagger is enabled by default at `/docs/sec`, with JSON and YAML documents below that path. Set `SWAGGER_ENABLED=false` to disable it.
 
 SEC primary-document bodies are stored with metadata in PostgreSQL; report queries no longer read local filing paths. See the [filing system design](../us-corporate-filings/system-design.md) for migration and content-size limits. Bulk submissions ZIP remains a local, reproducible cache.
 
@@ -88,9 +89,9 @@ PostgreSQL local 스키마 준비는 기본적으로 public 레거시 테이블�
 
 `3-langgraph-fast` is the primary AI runtime. The FastAPI application exposes a LangGraph-compatible surface for Assistants, Threads, Thread Runs, Stateless Runs, Streaming, Crons, Store, A2A, MCP, and System operations. Project-specific extensions include `/health`, `/health/postgres`, `/graph/run`, and `/api/sec-analysis/*` and `/internal/sec-modeling/*`.
 
-The main graph lives under `3-langgraph-fast/src/graph/primary_graphs/main_graph/`, separating
-top-level application graphs from reusable graphs under `src/graph/subgraph/`. It composes
-subgraphs and tools for starter flows, price collection, technical analysis, and 10-K processing.
+The main graph lives under `3-langgraph-fast/src/graph/primary_graphs/main_graph/` and executes
+`START → call_llm → END`. The catalog in `3-langgraph-fast/langgraph.json` also registers
+separate entry points for starter flows, price collection, technical analysis, and 10-K processing.
 Technical indicators are implemented behind the technical-analysis infrastructure boundary. The
 service can call a configured OpenAI-compatible provider, including the local OAuth proxy.
 
@@ -168,3 +169,7 @@ Neo4j는 가공 결과·lexical graph·XBRL 사실·벡터를 저장한다. 검�
 [Python 구현 경계](3-langgraph-fast/4-graph-db.md),
 [BFF 소유 경계](2-bff-apps/directory-policy.md#sec-modeling-001-모델링-실행-확장)를 따른다.
 모델링 작업 제어의 API 검증과 실제 데이터 품질·검색 평가의 미완료 범위는 도메인 계약의 검증 절을 따른다.
+
+## 개발자용 역설계 런북 검증 범위
+
+[전체 시스템 런북](../../human-docs/system-runbook.html)은 로컬 파일로 연다. 격리 Chrome의 오프라인 모드에서 요청 경로 4종의 20단계, 경로 재생·정지, 검색·목차, 코드 펼치기, 테마, 게시 세대·실행 장애·편집 충돌·DCF 할인율 예제를 확인했다. 320·390·768·1440px에서 문서 너비를 확인하고 저장소 소스 링크와 페이지 내부 앵커를 대조했다. 실서비스 수집·게시와 모델 출력의 회귀 검증 범위는 각 도메인 stock에 기록한다.
