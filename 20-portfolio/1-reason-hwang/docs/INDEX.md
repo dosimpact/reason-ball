@@ -52,5 +52,5 @@
 
 - [Research Canvas 기술 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html)은 LangGraph 실행, 변수 공유, 부분 편집, 인라인 OpenUI와 회차별 검증을 설명한다.
 - [Generative UI 개발 투자 수익률](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용에 따른 개발비 구조와 확대 기준을 설명한다.
-- [Dynamic Canvas A–Z 통합 런북](human-docs/3.dynamic-canvas-openui/runbook/index.html): 리서치 캔버스와 기술적 분석 Canvas의 사용자 실습·코드 지도·운영 설명. 현재 계약은 각 도메인 stock에서 확인한다.
+- [Dynamic Canvas 설계 런북](stock/research-canvas/dynamic-canvas-runbook.html)은 LangGraph 조사부터 OpenUI 생성·검증, 캔버스 구조 이동, 저장과 발행까지 오프라인에서 실습할 수 있는 단일 HTML이다.
 - [프로젝트 README](../README.md): 설치 및 도구 연결.

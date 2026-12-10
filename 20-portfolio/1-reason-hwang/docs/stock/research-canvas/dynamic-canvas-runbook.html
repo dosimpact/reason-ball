@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Dynamic Canvas · 설계 런북</title>
+
+<style>
+
+:root{--ink:#142d35;--muted:#52676d;--teal:#006d66;--blue:#264f9c;--warm:#ab4a22;--line:#cbd6d2;--paper:#fbfcf8;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--sans:"Inter","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--serif:"Georgia","AppleMyungjo","Batang",serif}
+*{box-sizing:border-box} html{scroll-behavior:smooth;scroll-padding-top:74px} body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 var(--sans);word-break:keep-all;overflow-wrap:anywhere} a{color:var(--teal);text-underline-offset:4px} button,select,input{font:inherit} button,select{color:var(--ink)} button,summary,select{cursor:pointer} button:disabled{cursor:default;opacity:.55} button:focus-visible,summary:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #148981;outline-offset:3px} h1,h2,h3,h4,p,figure{margin:0} h2,h3,h4{line-height:1.28} p+p{margin-top:.65em} code,kbd,pre{font-family:var(--mono)} code{font-size:.92em} pre{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;word-break:break-word} img,svg{max-width:100%} button{border:1px solid var(--line);border-radius:6px;background:#fff;padding:.43em .86em;line-height:1.45;font-weight:650} button:hover:enabled{border-color:var(--teal);color:var(--teal)} button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff} .wrap{max-width:1450px;margin:auto;padding-inline:clamp(18px,4.3vw,76px)} .mast{position:sticky;top:0;z-index:20;background:#fbfcf8f7;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)} .mast-inner{display:flex;height:59px;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:760;letter-spacing:-.02em}.brand svg{width:30px;height:30px}.mast-note,.eyebrow,.kicker,.figlabel{font:700 .72rem/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase}.mast-note{color:var(--muted)}.skip{position:fixed;z-index:100;top:0;left:0;transform:translateY(-130%);background:white;padding:.7rem}.skip:focus{transform:none}
+.hero{background:#112f35;color:#f1f7f2;position:relative}.hero-inner{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);align-items:center;gap:clamp(24px,4vw,68px);padding-block:clamp(39px,5vw,82px)}.hero-copy{max-width:640px}.hero .kicker{color:#9edac9;margin-bottom:22px;display:flex;align-items:center;gap:9px}.hero .kicker:before{content:"";width:28px;height:2px;background:#80d2b8}.hero h1{font:500 clamp(3.7rem,6.7vw,7.25rem)/.91 var(--serif);letter-spacing:-.065em}.hero h1 em{color:#8cdebf;font-weight:400}.hero h2{margin:24px 0 12px;font-size:clamp(1.1rem,1.8vw,1.6rem);letter-spacing:-.04em}.hero-copy>p:last-of-type{max-width:39em;color:#c7d7d2;font-size:.96rem}.hero .entry{margin-top:23px;display:inline-flex;gap:1.2rem;align-items:center;color:#113932;background:#b4ecd1;text-decoration:none;padding:.54rem 1.05rem;border-radius:4px;font-size:.88rem;font-weight:750}.hero .entry:hover{background:#d1f6df}
+.plate{background-color:#16393f;background-image:radial-gradient(#759c923d 1px,transparent 1px);background-size:16px 16px;border:1px solid #55736e;border-radius:12px;overflow:hidden}.plate figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid #4a6563;color:#c8e0d8;font-size:.8rem}.figlabel{color:#a2c7b9}.plate svg{display:block;width:100%;height:auto}.plate .wire{stroke:#77968e;fill:none;stroke-width:2}.plate .pulse{fill:none;stroke:#b8f8cf;stroke-width:3;stroke-dasharray:7 101;animation:flow 4.8s linear infinite}.plate .frame{fill:#21474a;stroke:#759b8f;stroke-width:1.4}.plate g[data-lit=true] .frame{stroke:#bafaac;stroke-width:3;fill:#345752}.plate .title{font-family:var(--sans);font-weight:700;fill:#eff7ee;font-size:18px}.plate .caption{font:12px var(--mono);fill:#b3cebf}.plate .symbol{stroke:#a4dfc9;fill:none;stroke-width:2}.plate .slab{stroke:#a4dfc9;fill:#284a46;stroke-width:1.5}.plate .track{min-height:58px;border-top:1px solid #4a6563;display:flex;align-items:center;gap:10px;padding:9px 15px;color:#deeee4;font-size:.82rem}.plate .track span{flex:1}.plate button{background:#234a48;color:#e3f4e7;border-color:#73938b;white-space:nowrap;font-size:.79rem}.plate button:hover:enabled{color:white;border-color:#b4ecd1}.plate:not(.running) .pulse{animation-play-state:paused}@keyframes flow{to{stroke-dashoffset:-216}}
+.shell{display:grid;grid-template-columns:166px minmax(0,1fr);gap:clamp(30px,4.5vw,80px);align-items:start}.rail{position:sticky;top:82px;margin-block:45px;align-self:start}.rail h2{font-size:.74rem;letter-spacing:.09em;color:var(--muted);margin:0 0 13px}.rail a{display:block;border-left:2px solid var(--line);padding:7px 10px 7px 13px;font-size:.86rem;text-decoration:none;color:var(--muted)}.rail a[aria-current=true]{border-color:var(--teal);color:var(--teal);font-weight:750;background:#e8f2e9}.rail-tools{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px}.rail-tools button{font-size:.76rem;background:transparent}.progress-line{height:2px;background:var(--teal);width:0;position:absolute;bottom:-1px;left:0} main{min-width:0}.chapter{scroll-margin-top:76px;padding:clamp(41px,5vw,76px) 0;border-bottom:1px solid var(--line)}.chapter-head{max-width:840px;margin-bottom:23px}.eyebrow{color:var(--teal);margin-bottom:9px}.chapter-head h2{font:750 clamp(1.8rem,3.45vw,3.1rem)/1.2 var(--sans);letter-spacing:-.055em}.chapter-head>p:last-child:not(.eyebrow){color:var(--muted);margin-top:12px;max-width:65ch}.chapter h3{font-size:1.23rem;letter-spacing:-.035em}.chapter h4{font-size:1.02rem}.lab{background:white;border:1px solid var(--line);border-radius:10px;margin:18px 0;padding:clamp(15px,2.4vw,34px)}.lab-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap}.controls,.step-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.controls{margin:14px 0}.controls button,.controls select{font-size:.86rem}.readout,.note{padding:12px 15px;background:#eff4ed;border-left:3px solid #388776;border-radius:2px;font-size:.92rem}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:.12em .65em;font-size:.76rem}.node{padding:9px 13px;border:1px solid var(--line);border-radius:6px}.node.active{background:#e1f2e6;border-color:var(--teal)}.legend{color:var(--muted);font-size:.85rem}.chapter details{margin:12px 0;border:1px solid var(--line);border-radius:7px;background:#fff}.chapter summary{padding:13px 16px;font-weight:680;font-size:.94rem}.chapter details>p,.chapter details>pre,.chapter details>ul,.chapter details>div:not([class]){margin:0 16px 15px}.chapter pre,.code{background:#17343a;color:#e4f2e6;border-radius:6px;padding:15px;font: .86rem/1.65 var(--mono);overflow:auto}.chapter pre code{background:transparent;color:inherit;font:inherit}.chapter p code,.chapter li code,.chapter td code{color:#1a5d59;background:#eaf2ef;padding:.08em .22em;border-radius:3px}.chapter table{border-collapse:collapse;width:100%;font-size:.9rem}.chapter td,.chapter th{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 10px}.chapter th{background:#edf3ef}.book-footer{padding:28px 0;color:var(--muted);font-size:.83rem}.jump{display:flex;gap:8px;align-items:center;text-decoration:none;font-size:.85rem;font-weight:650}.panel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:20px 0}.runtime-card{background:white;border:1px solid var(--line);padding:17px;border-top:3px solid var(--teal);border-radius:4px}.runtime-card .kicker{display:block;color:var(--teal);margin-bottom:8px}.runtime-card p{font-size:.89rem;color:var(--muted);margin-top:9px}.chapter .subhead{margin:28px 0 12px}.outline-table{margin:15px 0}.case-row{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0}.case-row button{font-size:.85rem}.storeboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.counter{padding:14px;border:1px solid var(--line);border-radius:6px;background:#fafbf5;min-width:0}.counter strong{display:block;font:500 clamp(1.8rem,3vw,2.5rem)/1.2 var(--serif);color:var(--teal)}.counter span{font-size:.8rem;color:var(--muted)}.counter.changed{animation:count-flash .65s ease-out}@keyframes count-flash{0%{background:#a9e9c5;transform:translateY(-4px)}100%{background:#fafbf5;transform:none}}.request-line{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font: .83rem/1.6 var(--mono);color:var(--teal);margin:15px 0}.request-line b{background:#d5e9dd;padding:2px 7px;border-radius:3px}.op-list{display:grid;gap:10px;margin:12px 0 18px}.op-list p{margin:0}.op-list>div{display:grid;grid-template-columns:minmax(140px,.52fr) 1.6fr;gap:15px;border-bottom:1px solid var(--line);padding:9px 0}.op-list b{color:var(--teal);font-size:.93rem}.chapter .topic{color:var(--teal)}.book-footer .wrap{display:flex;justify-content:space-between}
+@media(max-width:1000px){.shell{display:block}.rail{position:static;margin:0;padding:14px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}.rail nav,.rail-tools{display:flex;flex-wrap:wrap;gap:4px}.rail a{border:0;border-radius:3px;padding:4px 7px}.rail h2,.rail-tools{margin:0}.rail-tools{margin-left:auto}.hero-inner{gap:22px}.chapter{padding-block:43px}}
+@media(max-width:720px){body{font-size:15px}.hero-inner{grid-template-columns:1fr;padding-block:32px;gap:24px}.hero h1{font-size:clamp(3.2rem,12vw,4.5rem);line-height:.98}.hero h1 br{display:none}.hero .kicker{margin-bottom:12px}.hero h2{margin-top:16px}.mast-note{font-size:.62rem}.panel-grid,.split{grid-template-columns:1fr}.hero-copy>p:last-of-type{max-width:38em}.op-list>div{grid-template-columns:1fr;gap:3px}.rail-tools{margin-left:0}.storeboard{gap:5px}.counter{padding:9px}.counter span{font-size:.73rem}.plate .track{padding:8px;gap:6px}.rail{gap:5px}.rail h2{width:100%}.plate figcaption{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media print{.mast,.rail,.entry,.controls,.plate .track button,.skip,.rail-tools{display:none!important}.wrap{padding:0}.hero{background:#fff!important;color:#142d35}.hero .kicker,.hero-copy>p:last-of-type,.hero h1 em{color:#174c48}.hero-inner{padding:12px 0}.shell{display:block}.chapter{padding:18px 0}.chapter-head{break-after:avoid}.lab,details{break-inside:auto}.hero h1{font-size:42pt}*{animation:none!important;print-color-adjust:exact}.book-footer{display:none}}
+.seq-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}.seq-lanes>div{border:1px solid var(--line);border-radius:6px;padding:13px 10px;color:#52676d;background:#f9faf6;transition:background .3s,color .3s}.seq-lanes b,.seq-lanes small{display:block}.seq-lanes small{font-size:.75rem}.seq-lanes [data-on=true]{background:#d9f0e5;border-color:#588f7e;color:#143e34}.seq .route-result{border-left:3px solid var(--teal);padding:9px 14px;background:#eff6f1}.route-result b{color:#195f50}.route-result p{font-size:.9rem;margin-top:3px}.route-result.arrive{animation:arrival .4s ease-out}@keyframes arrival{from{transform:translateX(-4px);background:#cbecda}to{transform:none;background:#eff6f1}}.chapter details summary:hover{background:#f2f7f1}.chapter pre{color:#e4f2e6}#graph .split h3,.chapter .lab-head h3{margin-bottom:6px}.chapter .lab-head>p{font-size:.93rem;color:var(--muted)}@media(max-width:650px){.seq-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+#graph .rc-branch{align-items:center;gap:.7rem}
+#graph .rc-network{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;list-style:none;border:1px solid #cbd6d6;border-radius:.6rem;background:#f6faf9}
+#graph .rc-network li{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+#graph .rc-network .node{display:inline-flex;padding:.35rem .52rem;border:1px solid #bccbcb;border-radius:.35rem;background:#fff;color:#243747;font:500 .75rem/1.35 ui-monospace,monospace;overflow-wrap:anywhere;max-width:100%}
+#graph .rc-network .node.visited{background:#d8ede8;border-color:#86aaa5}
+#graph .rc-network .node.active{background:#006d66;border-color:#006d66;color:#fff;outline:2px solid #006d66;outline-offset:2px;animation:rc-node-arrival .3s ease-out}
+#graph .rc-network .node.rc-error.active{background:#ab4a22;border-color:#ab4a22;outline-color:#ab4a22}
+#graph .rc-edge{font-size:.76rem;color:#446264}
+#graph .rc-output dl{display:flex;flex-wrap:wrap;gap:.65rem 2rem;margin:.6rem 0 0}
+#graph .rc-output dt{font-size:.8rem;color:#385358}
+#graph .rc-output dd{margin:0;font-weight:650}
+#graph .rc-nav button:disabled{opacity:.48;cursor:default}
+#graph .rc-table{overflow-x:auto}
+#graph .rc-branch select{max-width:100%;font:inherit;color:#243747}
+@keyframes rc-node-arrival{from{transform:translateY(.18rem)}to{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#graph .rc-network .node.active{animation:none}}
+
+
+#openui .ou-pipeline, #openui .ou-cases { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; margin:1.5rem 0; }
+#openui .ou-pipeline { padding:0; list-style:none; counter-reset:ou-route; }
+#openui .ou-pipeline li { counter-increment:ou-route; }
+#openui .ou-pipeline li, #openui .ou-cases > div { border:1px solid #d5e0e0; background:#fafcfb; border-radius:.6rem; padding:.85rem 1rem; }
+#openui .ou-pipeline strong, #openui .ou-pipeline span { display:block; }
+#openui .ou-pipeline strong::before { content:counter(ou-route) " → "; color:#006d66; }
+#openui .ou-pipeline span { margin-top:.25rem; font-size:.9rem; }
+#openui .ou-cases h4, #openui .ou-preview h4 { margin:0; color:#182e40; }
+#openui .ou-cases p { margin:.4rem 0 0; font-size:.9rem; }
+#openui .ou-controls { display:flex; flex-wrap:wrap; gap:.55rem; align-items:center; }
+#openui .ou-controls :is(button,select) { border:1px solid #7b9d99; border-radius:.35rem; min-height:2.7rem; padding:.35rem .7rem; background:#fff; color:#163446; font:inherit; }
+#openui .ou-controls button { cursor:pointer; }
+#openui .ou-controls :is(button,select):focus-visible { outline:3px solid #006d66; outline-offset:2px; }
+#openui .ou-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; margin-top:1rem; }
+#openui .ou-trace { min-width:0; }
+#openui .ou-steps { list-style:none; display:grid; margin:0; padding:0; gap:.45rem; }
+#openui .ou-steps li { background:#fafcfb; border:1px solid #d5e0e0; border-inline-start:4px solid #d5e0e0; border-radius:.35rem; padding:.55rem .7rem; transition:background-color .24s ease,border-color .24s ease; }
+#openui .ou-steps li[aria-current="step"] { background:#e0f4ed; border-inline-start-color:#006d66; }
+#openui .ou-steps :is(strong,code) { display:block; overflow-wrap:anywhere; }
+#openui .ou-steps code { padding:0; margin-top:.25rem; background:transparent; color:#2a4a5a; font-size:.79rem; }
+#openui .ou-status { min-height:3em; margin:.75rem 0 0; font-size:.88rem; }
+#openui .ou-preview { min-width:0; border:1px solid #c9dbd8; border-radius:.65rem; padding:1rem; background:#fff; color:#182e40; }
+#openui .ou-kicker { color:#a34624; font-weight:700; font-size:.74rem; margin:0 0 .25rem; }
+#openui .ou-total { font-weight:700; font-variant-numeric:tabular-nums; font-size:1.8rem; line-height:1.3; margin:.25rem 0 .8rem; }
+#openui .ou-total small { font-size:.76rem; font-weight:600; }
+#openui .ou-bars { display:grid; gap:.45rem; margin-bottom:1rem; }
+#openui .ou-bars > div { display:grid; grid-template-columns:3.2rem minmax(0,1fr); align-items:center; font-size:.77rem; }
+#openui .ou-track { background:#e9f1f0; border-radius:.18rem; }
+#openui .ou-track > span { display:block; width:var(--ou-width); height:1rem; background:#006d66; border-radius:.18rem; transition:width .35s ease; }
+#openui .ou-preview table { width:100%; border-collapse:collapse; font-size:.8rem; margin:0; }
+#openui .ou-preview :is(td,th) { text-align:start; padding:.25rem .35rem; border-bottom:1px solid #dce6e5; }
+#openui .ou-preview tr > :last-child { text-align:end; font-variant-numeric:tabular-nums; }
+#openui .ou-axis { font-size:.72rem; color:#405961; margin:.45rem 0 0; }
+@media (max-width:620px) { #openui .ou-pipeline, #openui .ou-layout, #openui .ou-cases { grid-template-columns:minmax(0,1fr); } }
+@media (prefers-reduced-motion:reduce) { #openui .ou-track > span, #openui .ou-steps li { transition:none; } }
+
+
+  #canvas .canvas-controls { margin-block: 0 1rem }
+  #canvas .canvas-control-form { display:flex; flex-wrap:wrap; align-items:end; gap:.55rem .65rem }
+  #canvas .canvas-control-form label { display:grid; flex: 1 1 8.5rem; gap:.25rem; font-size:.83rem; font-weight:700 }
+  #canvas .canvas-control-form select { width:100%; min-height:2.35rem; border:1px solid #aebdba; border-radius:.4rem; color:#17273b; background:#fff; font:inherit; padding:.3rem }
+  #canvas .canvas-status { min-height:3.2rem; border-left:3px solid #006d66; margin:1rem 0; padding:.5rem .75rem; background:#edf6f3; color:#094f4a; font-size:.9rem }
+  #canvas .canvas-workbench { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:1rem; align-items:start }
+  #canvas .canvas-stage, #canvas .canvas-observer { min-width:0; border:1px solid #d4e1dc; border-radius:.6rem; background:#fff; padding:.8rem }
+  #canvas .canvas-stage, #canvas .canvas-observers { display:grid; gap:.65rem }
+  #canvas .canvas-block { position:relative; display:grid; gap:.45rem; min-width:0; border:1px solid #cfdbd8; border-radius:.45rem; padding:.55rem; background:#f8faf9; color:#17273b }
+  #canvas .canvas-block[data-card] { background:#edf5f2 }
+  #canvas .canvas-block[data-dragging] { opacity:.55 }
+  #canvas .canvas-block[data-landing="before"]::before, #canvas .canvas-block[data-landing="after"]::after { content:""; position:absolute; height:4px; background:#006d66; left:0; right:0; border-radius:4px; z-index:1 }
+  #canvas .canvas-block[data-landing="before"]::before { top:-3px }
+  #canvas .canvas-block[data-landing="after"]::after { bottom:-3px }
+  #canvas [data-landing="inside"] { outline:2px solid #006d66; outline-offset:2px }
+  #canvas .canvas-block[data-fixed] .canvas-handle { color:#ab4a22; cursor:default }
+  #canvas .canvas-block-head { display:flex; align-items:center; gap:.4rem; min-width:0 }
+  #canvas .canvas-block-head b { font-size:.88rem }
+  #canvas .canvas-block-head code { margin-left:auto; padding:.1rem .26rem; border-radius:.3rem; background:#e6efec; font-size:.69rem }
+  #canvas .canvas-handle { min-width:2rem; padding:.05rem .2rem; border:1px solid #9fb7b0; border-radius:.25rem; background:white; color:#006d66; cursor:grab; touch-action:none; font-size:1rem; line-height:1.5 }
+  #canvas .canvas-children { display:grid; gap:.45rem }
+  #canvas .canvas-zone { display:block; min-height:1.75rem; padding:.25rem .4rem; border:1px dashed #9cbdb2; border-radius:.3rem; color:#17635b; text-align:center; font-size:.74rem }
+  #canvas .canvas-sales { width:100%; border-collapse:collapse; font-size:.75rem; color:#17273b }
+  #canvas .canvas-sales th, #canvas .canvas-sales td { padding:.1rem .3rem; text-align:right }
+  #canvas .canvas-sales tr + tr { border-top:1px solid #d9e6e0 }
+  #canvas .canvas-chart { display:grid; gap:.25rem }
+  #canvas .canvas-bar { display:grid; grid-template-columns:1.5rem 1fr 2rem; align-items:center; gap:.35rem; font-size:.72rem }
+  #canvas .canvas-bar i { display:block; height:.47rem; border-radius:10px; background:#087e74 }
+  #canvas .canvas-observer h4 { margin:0 0 .45rem; font-size:.93rem }
+  #canvas .canvas-observer small { display:block; margin-top:.5rem }
+  #canvas .canvas-tree, #canvas .canvas-tree ul { list-style:none; margin:0; padding-left:.65rem }
+  #canvas .canvas-tree ul { border-left:1px solid #adc8c1; margin-left:.25rem }
+  #canvas .canvas-tree li { padding:.12rem 0; font-size:.8rem }
+  #canvas .canvas-observer pre { margin:.25rem 0 0; max-width:100%; padding:.55rem; border-radius:.3rem; background:#ecf3f1; color:#1d3440; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.77rem }
+  #canvas .canvas-contracts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 12.5rem),1fr)); gap:.75rem; margin-block:1.2rem }
+  #canvas .canvas-contracts article { padding:.75rem; border-top:2px solid #006d66; background:#f3f8f5 }
+  #canvas .canvas-contracts h3 { margin:0 0 .45rem; font-size:1rem }
+  #canvas .canvas-contracts p { margin:0; font-size:.9rem }
+  #canvas .canvas-details details { padding:.7rem .8rem; border-block-start:1px solid #d4e1dc }
+  #canvas .canvas-details summary { cursor:pointer; font-weight:700 }
+  #canvas .canvas-details pre { max-width:100%; overflow:auto }
+  @media(max-width:650px) { #canvas .canvas-workbench { grid-template-columns:minmax(0,1fr) } }
+
+</style>
+</head>
+<body>
+<a class="skip" href="#overview">본문으로 이동</a>
+<header class="mast"><div class="wrap mast-inner"><a class="brand" href="#top" aria-label="Dynamic Canvas 런북 처음으로"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#15383b"/><g stroke="#a2e4c9" fill="none" stroke-width="1.7"><path d="m6 12 10-5 10 5-10 5z"/><path d="m6 16 10 5 10-5M6 20l10 5 10-5"/></g></svg>Dynamic Canvas</a><span class="mast-note">SYSTEM DESIGN &nbsp;/&nbsp; RUNBOOK</span></div><div class="progress-line" aria-hidden="true"></div></header>
+<div class="hero" id="top"><div class="wrap hero-inner">
+<div class="hero-copy"><p class="kicker">리서치 캔버스 설계 런북</p><h1>Dynamic<br> <em>Canvas</em></h1><h2>질문 한 줄이 편집 가능한 화면이 되기까지</h2><p>“매출 표와 차트를 한 화면에 보여줘.” 이 요청으로 조사 도구를 호출하고, 화면을 조립하고, 표를 다른 카드로 옮긴 뒤 작업본을 저장하는 과정까지 따라갑니다.</p><a class="entry" href="#overview">전체 구조 보기 <span aria-hidden="true">↓</span></a></div>
+<figure class="plate" id="plate"><figcaption><strong>질문에서 편집까지</strong><span class="figlabel">SYSTEM MAP</span></figcaption>
+<svg viewBox="0 0 580 270" role="img" aria-label="질문이 LangGraph 조사, OpenUI 선언, 캔버스 편집을 거쳐 작업본에 반영되는 과정의 개념도">
+<path class="wire" d="M113 74H185Q207 74 207 96V106 M283 142H352 M410 173V197Q410 221 432 221H466"/><path class="pulse" d="M113 74H185Q207 74 207 96V106 M283 142H352 M410 173V197Q410 221 432 221H466"/>
+<g data-stage="0" data-lit="true"><rect class="frame" x="26" y="42" width="100" height="63" rx="9"/><text class="caption" x="39" y="66">INPUT</text><text class="title" x="39" y="90">질문</text></g>
+<g data-stage="1"><rect class="frame" x="127" y="106" width="156" height="71" rx="9"/><text class="caption" x="140" y="127">LANGGRAPH</text><text class="title" x="140" y="153">조사 루프</text><g class="symbol"><path d="m232 145 13-13 14 13-14 12z"/><circle cx="232" cy="145" r="3"/><circle cx="245" cy="132" r="3"/><circle cx="259" cy="145" r="3"/></g></g>
+<g data-stage="2"><rect class="frame" x="350" y="106" width="145" height="71" rx="9"/><text class="caption" x="363" y="127">OPENUI LANG</text><text class="title" x="363" y="153">화면 선언</text><path class="symbol" d="m459 137-6 7 6 7m13-14 6 7-6 7"/></g>
+<g data-stage="3"><path class="slab" d="m459 229 42-19 44 18-43 21z"/><path class="slab" d="m459 222 42-19 44 18-43 21z"/><path class="frame" d="m459 215 42-19 44 18-43 21z"/></g>
+<g class="caption"><text x="29" y="206">thread</text><text x="29" y="225">↳ turn</text><text x="29" y="244">  ↳ revision</text><text x="390" y="259">CANVAS DOCUMENT</text></g>
+</svg><div class="track"><button type="button" id="map-play" aria-pressed="false">흐름 재생</button><span id="map-text">질문과 기준 리비전을 한 턴으로 제출합니다.</span><button type="button" id="map-next" aria-label="시스템 지도 다음 단계">다음 →</button></div></figure>
+</div></div>
+<div class="wrap shell"><aside class="rail" aria-label="런북 탐색"><h2>이 문서에서</h2><nav>
+<a href="#overview">전체 구조</a><a href="#graph">LangGraph 실행</a><a href="#openui">OpenUI 렌더링</a><a href="#canvas">캔버스 편집</a><a href="#storage">저장과 공유</a><a href="#operations">운영과 진단</a>
+</nav><div class="rail-tools"><button type="button" id="toggle-code" aria-pressed="false">모두 펼치기</button></div></aside>
+<main>
+<section class="chapter" id="overview"><header class="chapter-head"><p class="eyebrow">Architecture</p><h2>세 계층이 한 작업본을 다룬다</h2><p>요청을 처리하는 동안 소유자가 바뀝니다. 모델은 조회와 편집을 제안하고, Host는 프로그램을 검사하고 화면으로 만들며, 스레드 체크포인트는 다음 턴이 읽을 상태를 보관합니다.</p></header>
+<div class="panel-grid">
+<article class="runtime-card"><span class="kicker">RESEARCH · 조사</span><h3>무엇을 알아낼까?</h3><p>프로젝트 FastAPI 안의 LangGraph가 질문, 현재 작업본, 선택한 참조를 읽습니다. 모델은 도구로 근거를 얻고 화면에 반영할 작업을 요청합니다.</p></article>
+<article class="runtime-card"><span class="kicker">OPENUI · 표현</span><h3>어떻게 보여 줄까?</h3><p>프로그램은 등록된 표·차트·컨테이너와 그 관계를 선언합니다. Host의 검증기와 렌더러가 같은 카탈로그를 사용합니다.</p></article>
+<article class="runtime-card"><span class="kicker">CANVAS · 편집</span><h3>무엇을 옮길까?</h3><p>편집 경계마다 블록 ID를 붙이고 형제를 배치합니다. 사용자가 직접 옮긴 결과도 같은 작업본의 프로그램과 배치 필드에 반영됩니다.</p></article></div>
+<div class="lab seq" id="route-lab"><div class="lab-head"><h3>요청은 어디로 건너가는가?</h3><span class="legend">서비스 간 호출 지도</span></div><p>아래 경로를 선택하면 보내는 곳과 받는 곳, 오가는 값이 표시됩니다.</p>
+<div class="seq-lanes" aria-label="서비스 역할"><div data-host="browser"><b>브라우저</b><small>React · 편집 화면</small></div><div data-host="host"><b>Host</b><small>Next.js · 2983</small></div><div data-host="fast"><b>FastAPI</b><small>LangGraph · 2981</small></div><div data-host="bff"><b>BFF</b><small>SEC 조회 · 2980</small></div></div>
+<div class="case-row" aria-label="통신 구간"><button data-route="0" aria-pressed="true">질문 제출</button><button data-route="1" aria-pressed="false">자료 조회</button><button data-route="2" aria-pressed="false">후보 검증</button><button data-route="3" aria-pressed="false">진행 수신</button><button data-route="4" aria-pressed="false">작업본 조회</button></div>
+<div class="route-result" aria-live="polite"><b data-line>브라우저 → Host 프록시 → FastAPI</b><p data-caption>threadId가 가리키는 그래프에 질문, turnId, expectedRevision을 전달합니다.</p></div></div>
+<details><summary>용어 풀어 보기 · 그래프, DSL, 트리, 체크포인트</summary><div class="op-list" style="padding-inline:16px"><div><b>그래프</b><p>실행할 일들을 노드로, 다음에 실행할 수 있는 일을 간선으로 표현합니다. 모델이 조회를 더 요청하면 이전 노드로 돌아갈 수 있습니다.</p></div><div><b>DSL</b><p>여기서는 화면 구성을 적는 작은 언어인 OpenUI Lang입니다. 예를 들어 <code>Card([salesTable])</code>은 매출 표 선언을 카드 안에 표시하라는 뜻입니다.</p></div><div><b>트리</b><p>화면에서 누가 누구를 담는지 나타내는 계층입니다. <code>root → 카드 → 표</code>에서 카드가 표의 부모입니다. 두 블록이 같은 Query를 읽는 관계는 이 부모·자식 관계와 별도로 유지됩니다.</p></div><div><b>체크포인트</b><p>같은 스레드를 이어 실행할 때 복원하는 그래프 상태입니다. 그래프 내부의 준비 상태가 기록될 수 있어도 사용자 작업본의 리비전은 최종 커밋에서 증가합니다.</p></div></div></details>
+<h3 class="subhead">한 화면에 세 종류의 상태가 보인다</h3>
+<div class="op-list"><div><b>실행 활동 · 잠시 보이는 진행 상황</b><p>스트림은 도구 호출·할 일·미리보기를 전달합니다. 검증된 패치가 화면에 도착해도 그 시점에 저장 리비전이 오른 것으로 해석할 수 없습니다.</p></div>
+<div><b>작업본 · 다음 질문의 출발점</b><p><code>threadId</code>는 작업 공간, <code>turnId</code>는 질문 한 번, <code>revision</code>은 저장된 버전을 식별합니다. 작업본의 <code>program</code>, <code>blocks</code>, <code>state</code>에서 구조·배치·입력값을 읽습니다.</p></div>
+<div><b>분석 대화 · 답변 한 턴의 화면</b><p>오른쪽 대화에 생성된 OpenUI는 턴별 프로그램과 상태를 가집니다. ‘캔버스에 추가’를 누르면 선택한 선언과 의존성을 왼쪽 작업본에 가져옵니다.</p></div></div>
+<details><summary>코드 펼치기 · 브라우저와 그래프를 잇는 실제 경로</summary><p>Host가 같은 출처의 프록시를 통해 프로젝트 FastAPI에 연결합니다. 조사에서 SEC 공시 같은 데이터가 필요할 때는 해당 도구가 BFF에 접근할 수 있습니다. LangGraph Studio 개발 서버는 별도 진입점입니다.</p><pre><code>// research-canvas/api/research-canvas.ts · 구현 발췌
+const runtime = "/api/fastapi-langgraph";
+const graphId = "research_canvas_agent";
+
+export function researchCanvasClient() {
+  return new Client({ apiUrl: new URL(withBase(runtime), window.location.origin).href });
+}</code></pre></details></section>
+
+<section class="chapter" id="graph">
+<header class="chapter-head">
+<p class="eyebrow">LANGGRAPH</p>
+<h2>질문 한 건이 작업본에 저장되기까지</h2>
+<p>Research Canvas의 FastAPI와 LangGraph Studio는 같은 <code>research_canvas_agent</code> 그래프를 실행합니다. 브라우저에는 검증된 패치가 먼저 보일 수 있고, 작업본과 대화 턴은 <code>commit_turn</code>에서 함께 저장됩니다.</p>
+</header>
+<div class="lab" id="research-graph-lab">
+<div class="lab-head">
+<h3>분기를 골라 한 턴 추적하기</h3>
+<p>“매출 표와 차트를 한 화면에 보여줘”에 대상 기업과 보고 기간이 이미 지정됐다고 가정합니다. 이 실습의 수치는 가상이며, 클릭은 화면 안의 모의 실행만 진행합니다.</p>
+</div>
+<div class="controls rc-branch">
+<label for="rc-path">실행 조건</label>
+<select id="rc-path">
+<option value="connected">조사하고 캔버스에 추가</option>
+<option value="answer">답변만 요청</option>
+<option value="layout">기존 블록 순서 바꾸기</option>
+<option value="stale">오래된 작업본 버전으로 제출</option>
+<option value="failed">최종 작업본 검증 실패</option>
+</select>
+</div>
+<ol class="rc-network" aria-label="리서치 캔버스 그래프 경로">
+<li><span class="node" data-node="start">START</span><span aria-hidden="true">→</span><span class="node" data-node="prepare">prepare_turn</span><span aria-hidden="true">→</span><span class="node" data-node="skills">SkillsMiddleware.before_agent</span><span aria-hidden="true">→</span><span class="node" data-node="pin">SkillsMiddleware.before_model</span><span aria-hidden="true">→</span><span class="node" data-node="route">prepare_research</span></li>
+<li><span class="rc-edge">조사 ↻</span><span class="node" data-node="model">model</span><span aria-hidden="true">→</span><span class="node" data-node="todo">TodoListMiddleware.after_model</span><span aria-hidden="true">→</span><span class="node" data-node="tools">tools</span><span class="rc-edge" aria-hidden="true">↷ model</span></li>
+<li><span class="rc-edge">결과 확정</span><span class="node" data-node="final">finalize_research</span><span aria-hidden="true">→</span><span class="node" data-node="commit">commit_turn</span><span aria-hidden="true">→</span><span class="node" data-node="end">END</span><span class="node rc-error" data-node="reject">오류 종료</span></li>
+</ol>
+<div class="controls rc-nav">
+<button type="button" data-action="prev">이전 단계</button>
+<button type="button" data-action="next">다음 단계</button>
+<button type="button" data-action="play">자동 재생</button>
+<button type="button" data-action="reset">처음으로</button>
+</div>
+<div class="readout rc-output" role="status" aria-live="polite" aria-atomic="true">
+<p><strong data-field="label">1단계 · START</strong></p>
+<p data-field="detail">기존 리비전 7의 작업본에 새 질문을 제출합니다.</p>
+<dl><div><dt>저장 리비전</dt><dd data-field="revision">7</dd></div><div><dt>실행 산출물</dt><dd data-field="artifact">질문과 턴 ID</dd></div></dl>
+</div>
+</div>
+<div class="split">
+<div>
+<h3>실행 상태와 저장 상태</h3>
+<p><code>prepare_turn</code>은 <code>expectedRevision</code>과 <code>canvasRevision</code>을 비교하고 중복 <code>turnId</code>를 막습니다. 스킬을 준비한 뒤, 연결된 작업본은 필요에 따라 모델·도구를 여러 번 왕복합니다. 직접 해석 가능한 배치 명령은 조사 루프를 건너뛰고, 명시적 답변 모드는 공통 <code>model</code>에서 답변을 구성합니다. SEC 어휘 그래프 파일럿은 <code>prepare_research → tools → finalize_research</code>로 지정 검색기를 호출합니다.</p>
+<p><code>canvasTurnRuntime</code>은 <code>UntrackedValue</code>인 실행 중 객체입니다. <code>finalize_research</code>가 <code>pendingCanvasTurn</code>을 만든 후에는 준비 결과를 체크포인트에서 재개할 수 있습니다. 조사 도중 중단되어 실행 객체가 사라진 경우에는 같은 질문을 새로 제출합니다.</p>
+</div>
+<div>
+<h3>데이터와 편집 검증의 경계</h3>
+<p>모델이 공시를 요청하면 <code>read_company_filings</code> 같은 Python 도구가 읽기 경계를 맡습니다. SEC 조회 경로에서 <code>SecClient</code>는 BFF의 <code>/api/sec/companies</code>, <code>/api/sec/filings</code> 및 공시 원문 경로를 사용합니다. 이후 <code>edit_canvas</code>는 확인한 자료로 표와 차트 선언을 구성하고, 작업본 후보를 FastAPI에서 Host의 <code>POST /api/sec-ui/validate</code>로 보냅니다.</p>
+<p>Host는 전체 프로그램의 문법·참조·블록 구조와 편집 규칙을 검사합니다. 편집 단계에서 검증한 패치는 브라우저에 미리보기로 전달됩니다. 마지막 커밋 검증이 실패하면 기존 작업본 버전이 남으므로 스트림에서 패치를 본 시점과 저장된 시점을 구분해 확인합니다.</p>
+</div>
+</div>
+<h3>실패가 난 위치 찾기</h3>
+<div class="rc-table"><table>
+<thead><tr><th scope="col">화면과 실행 상태</th><th scope="col">확인 지점</th></tr></thead>
+<tbody>
+<tr><td>제출 직후 작업본 변경 안내</td><td><code>expectedRevision</code>과 현재 작업본 버전을 대조하고 최신 작업본으로 다시 제출합니다.</td></tr>
+<tr><td>도구 실패 또는 수정 미반영</td><td>채팅의 실행 활동 및 FastAPI의 <code>edit_canvas_failed</code>에서 실행·스레드·호출 ID와 검증 단계를 대조합니다. 스키마 검사 자체의 경계는 Host의 <code>/api/sec-ui/validate</code>입니다.</td></tr>
+<tr><td>미리보기 이후 종료 실패</td><td><code>run_failed</code>의 단계가 <code>execute_graph</code>인지 <code>commit_draft</code>인지 확인하고, 저장된 스레드 상태의 <code>canvasRevision</code>을 다시 읽습니다.</td></tr>
+<tr><td>오래 실행하거나 연결이 끊김</td><td><code>research_limit_reached</code>에서 조사 시간·하위 호출·모델 한도를 구분합니다. Host 실행은 <code>on_disconnect: "continue"</code>를 사용하므로 취소 버튼의 명시적 취소와 연결 종료는 별개입니다.</td></tr>
+</tbody>
+</table></div>
+<h3>소스에서 확인하기</h3>
+<details><summary>노드 연결과 분기 선언</summary>
+<p>정적 간선은 add_edge로 연결합니다. destinations에 표시된 런타임 분기는 각 노드가 반환하는 Command(goto=...)로 결정됩니다. recursion_limit=48은 그래프 실행 단계의 상한이며 조사 모델에는 별도 호출 예산이 있습니다.</p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py:55</code></p>
+<pre tabindex="0"><code>graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput, output_schema=ResearchCanvasOutput)
+graph.add_node(RESEARCH_CANVAS_PREPARE_NODE, prepare_turn)
+graph.add_node(SKILL_METADATA_NODE, load_skills)
+graph.add_node(SKILL_PIN_NODE, pin_skills)
+graph.add_node(&quot;prepare_research&quot;, start_research, destinations=(&quot;model&quot;, &quot;tools&quot;, FINALIZE_RESEARCH_NODE))
+graph.add_node(&quot;model&quot;, canvas_model, destinations=(&quot;model&quot;, TODO_VALIDATION_NODE, FINALIZE_RESEARCH_NODE))
+graph.add_node(TODO_VALIDATION_NODE, canvas_validate_todos)
+graph.add_node(&quot;tools&quot;, canvas_tools, destinations=(&quot;model&quot;, FINALIZE_RESEARCH_NODE))
+graph.add_node(FINALIZE_RESEARCH_NODE, finalize_research)
+graph.add_node(RESEARCH_CANVAS_COMMIT_NODE, build_commit_turn(SKILL_METADATA_NODE), destinations=(SKILL_METADATA_NODE,))
+graph.add_edge(START, RESEARCH_CANVAS_PREPARE_NODE)
+graph.add_edge(RESEARCH_CANVAS_PREPARE_NODE, SKILL_METADATA_NODE)
+graph.add_edge(SKILL_METADATA_NODE, SKILL_PIN_NODE)
+graph.add_edge(SKILL_PIN_NODE, &quot;prepare_research&quot;)
+graph.add_edge(TODO_VALIDATION_NODE, &quot;tools&quot;)
+graph.add_edge(FINALIZE_RESEARCH_NODE, RESEARCH_CANVAS_COMMIT_NODE)
+graph.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)
+# The model-call budget remains enforced by the research loop. Leave room for
+# validation and tool nodes to execute between model calls.
+return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=48)</code></pre></details>
+<details><summary>편집을 Host에 보내는 HTTP 계약</summary>
+<p>Host는 validate·stage·commit의 세 모드를 같은 경로에서 처리합니다. 프로그램 검증 포트는 환경 설정값에 따릅니다. 코드에 보이는 2800은 이 호출의 설정 누락 시 기본값이며, 현재 작업공간의 Host 기본 포트는 2983입니다.</p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/draft_document.py:34</code></p>
+<pre tabindex="0"><code>async def _validate_draft(mode: Literal[&quot;validate&quot;, &quot;stage&quot;, &quot;commit&quot;], document: dict, **fields) -&gt; dict:
+    url = os.getenv(&quot;SEC_CHAT_UI_VALIDATOR_URL&quot;, &quot;http://127.0.0.1:2800/api/sec-ui/validate&quot;)
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.post(
+            url, json={&quot;researchCanvasDraft&quot;: {&quot;mode&quot;: mode, &quot;document&quot;: document, **fields}},
+        )
+        if response.status_code == 422:
+            if mode == &quot;stage&quot;:
+                try:
+                    detail = response.json()[&quot;errors&quot;][0]
+                except (ValueError, TypeError, KeyError, IndexError):
+                    detail = None
+                if isinstance(detail, str) and 0 &lt; len(detail) &lt;= 200 and detail.isprintable():
+                    raise ValueError(detail)
+            raise ValueError(&quot;리서치 캔버스 작업본을 검증하지 못했습니다.&quot;)
+        response.raise_for_status()
+    try:
+        result = response.json()[&quot;document&quot;]
+    except (KeyError, TypeError, ValueError) as error:
+        raise httpx.RemoteProtocolError(&quot;Host returned an invalid Research Canvas draft&quot;) from error
+    if not isinstance(result, dict):
+        raise httpx.RemoteProtocolError(&quot;Host returned an invalid Research Canvas draft&quot;)
+    return result</code></pre></details>
+<details><summary>실행 상태에서 저장 준비 상태로 전환</summary>
+<p>일반 조사 경로는 완료된 답변과 검증한 작업본 후보를 준비하고, 실행 객체는 해제합니다. 이 함수가 반환한 준비 상태를 다음 커밋 노드가 읽습니다.</p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py:258</code></p>
+<pre tabindex="0"><code>async def finalize_research(state: ResearchCanvasState):
+    turn = _turn_runtime(state)
+    try:
+        if turn.pending is None:
+            assert turn.research is not None and turn.finish_canvas is not None
+            update, staged = await turn.finish_canvas(turn.research.finish(turn.research.state[&quot;answer&quot;]))
+            turn.stage(update, staged, connected=True)
+        return {&quot;pendingCanvasTurn&quot;: turn.pending, &quot;canvasTurnRuntime&quot;: None}
+    except Exception as error:  # noqa: BLE001 - public execution boundary
+        _execution_error(state.get(&quot;turnId&quot;), error)</code></pre></details>
+<details><summary>작업본과 대화 커밋</summary>
+<p>이미 단계별로 합친 연결 작업본은 패치를 다시 적용하지 않습니다. 검증이 끝나면 대화 채널과 작업본을 한 업데이트에 모으고 리비전을 한 번 올립니다.</p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/commit_turn.py:50</code></p>
+<pre tabindex="0"><code>operation = {&quot;operation&quot;: pending[&quot;operation&quot;]} if pending[&quot;operation&quot;] else {}
+committed = await commit_draft_turn(
+    pending[&quot;staged&quot;], [] if pending[&quot;connected&quot;] else result[&quot;patches&quot;],
+    pending[&quot;selectedIds&quot;], turn, **operation,
+)
+committed_turn = committed[&quot;conversation&quot;][-1]
+if pending[&quot;layout&quot;]:
+    result[&quot;answer&quot;] = committed_turn[&quot;answer&quot;]
+    stream({&quot;type&quot;: &quot;answer&quot;, &quot;message&quot;: result[&quot;answer&quot;]})
+if document.get(&quot;conversation&quot;):
+    # One current write migrates legacy history. Older checkpoints are untouched.
+    channels = conversation_channels(
+        [*project_conversation(state), committed_turn],
+        replace=bool(state.get(&quot;messages&quot;)),
+    )
+else:
+    channels = conversation_channels([committed_turn])
+    channels[&quot;turnMetadata&quot;] = {**state.get(&quot;turnMetadata&quot;, {}), **channels[&quot;turnMetadata&quot;]}
+if &quot;result&quot; in state:
+    update[&quot;result&quot;] = None
+update[&quot;question&quot;] = None
+update.update(channels)
+update[&quot;canvasDocument&quot;] = {key: value for key, value in committed.items() if key != &quot;conversation&quot;}
+update[&quot;canvasRevision&quot;] = revision + 1
+receiver = managed_result_receiver.get()
+if receiver is not None:
+    receiver(result)</code></pre></details>
+
+<script>
+(() => {
+  const lab = document.getElementById('research-graph-lab');
+  const selector = lab.querySelector('select');
+  const buttons = Object.fromEntries(Array.from(lab.querySelectorAll('button'), button => [button.dataset.action, button]));
+  const nodes = Array.from(lab.querySelectorAll('[data-node]'));
+  const fields = Object.fromEntries(Array.from(lab.querySelectorAll('[data-field]'), field => [field.dataset.field, field]));
+  const makeStep = (node, detail, artifact, revision = 7) => ({node, detail, artifact, revision});
+  const prepare = makeStep('prepare', '현재 리비전과 요청의 expectedRevision이 모두 7입니다. 새 turnId를 확인합니다.', '기존 작업본 유지');
+  const shared = [
+    makeStep('start', '기존 리비전 7의 작업본에 새 질문을 제출합니다.', '질문과 턴 ID'),
+    prepare,
+    makeStep('skills', '질문의 주제와 지정한 스킬을 바탕으로 스킬 정보를 준비합니다.', '실행 중 스킬 상태'),
+    makeStep('pin', '선택한 스킬의 내용을 조사 모델의 문맥에 넣습니다.', '조사 지침')
+  ];
+  const investigation = [
+    ...shared,
+    makeStep('route', '보고 기간과 기업이 주어진 연결 작업본입니다. 조사 루프를 준비합니다.', '실행 중 조사 객체'),
+    makeStep('model', '모델이 매출 근거를 얻기 위해 공시 조회를 요청합니다.', '공시 조회 도구 호출'),
+    makeStep('todo', '할 일 호출이 포함된 경우 형식과 변경 내용을 검사합니다.', '도구 호출 검증'),
+    makeStep('tools', '공시 조회가 보고 기간·단위·출처와 함께 수치를 반환합니다. 실습에서는 1분기 180백만 원, 2분기 210백만 원을 사용합니다.', '조회 결과 · 가상 수치'),
+    makeStep('model', '조회한 같은 계열을 표와 차트에 쓰도록 편집 도구를 호출합니다.', 'edit_canvas 호출'),
+    makeStep('todo', '호출 메시지를 검사한 뒤 도구 실행으로 넘깁니다.', '호출 검증 결과'),
+    makeStep('tools', 'Host가 병합한 작업본 후보를 검사합니다. 리비전 7은 그대로이고, 확정 전 미리보기에 사용할 패치가 준비됩니다.', '검증된 프로그램 후보'),
+    makeStep('model', '모델이 추가 도구 없이 근거와 화면 변경을 요약합니다.', '최종 답변'),
+    makeStep('final', '준비된 변경을 pendingCanvasTurn으로 넘기고 검증된 패치와 답변을 스트림에 보냅니다.', '확정 전 미리보기 · 준비된 턴')
+  ];
+  const complete = [
+    makeStep('commit', '버전을 다시 확인하고 Host의 최종 검증을 거쳐 작업본과 대화를 같은 그래프 업데이트로 반환합니다.', '작업본·대화 함께 갱신', 8),
+    makeStep('end', '완료된 체크포인트에서 리비전 8의 작업본과 대화를 읽을 수 있습니다.', '저장된 턴', 8)
+  ];
+  const paths = {
+    connected: [...investigation, ...complete],
+    answer: [
+      ...shared,
+      makeStep('route', 'contextMode=answer인 요청을 공통 답변 처리 경로로 보냅니다.', '답변 전용 요청'),
+      makeStep('model', '현재 자료의 범위 안에서 답변만 구성합니다. 예를 들어 가상 2분기 매출을 210백만 원으로 설명합니다.', '채팅 답변'),
+      makeStep('final', '캔버스 패치 없이 답변을 저장 준비합니다.', '준비된 대화 턴'),
+      makeStep('commit', '작업본의 화면 내용은 그대로 두고 대화 턴을 기록하는 업데이트를 반환합니다.', '답변 저장 · 화면 편집 없음', 8),
+      complete[1]
+    ],
+    layout: [
+      ...shared,
+      makeStep('route', '“매출 차트를 표 위로 옮겨줘”라는 요청으로 이미 있는 블록의 배치 작업을 구성합니다.', '블록 이동 명령'),
+      makeStep('final', '직접 해석한 배치 변경을 저장 준비합니다.', '준비된 배치 작업'),
+      ...complete
+    ],
+    stale: [
+      shared[0],
+      makeStep('prepare', '서버 작업본은 7인데 요청은 expectedRevision=6을 보냈습니다.', '버전 불일치'),
+      makeStep('reject', '실행을 종료하고 최신 작업본을 불러오라는 안내를 반환합니다.', '저장 리비전 유지')
+    ],
+    failed: [
+      ...investigation,
+      makeStep('commit', '미리보기가 전송된 뒤 Host의 최종 커밋 요청이 예시 오류를 반환합니다.', '커밋 검증 실패'),
+      makeStep('reject', 'run_failed의 commit_draft 단계를 확인합니다. 저장된 작업본과 대화는 이전 체크포인트에서 읽힙니다.', '저장 리비전 유지')
+    ]
+  };
+  let cursor = 0;
+  let timer = null;
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    buttons.play.textContent = '자동 재생';
+  }
+  function render() {
+    const path = paths[selector.value];
+    const step = path[cursor];
+    const visited = new Set(path.slice(0, cursor).map(item => item.node));
+    for (const node of nodes) {
+      const active = node.dataset.node === step.node;
+      node.classList.toggle('active', active);
+      node.classList.toggle('visited', visited.has(node.dataset.node));
+      if (active) node.setAttribute('aria-current', 'step');
+      else node.removeAttribute('aria-current');
+    }
+    const label = nodes.find(node => node.dataset.node === step.node).textContent;
+    fields.label.textContent = `${cursor + 1}/${path.length}단계 · ${label}`;
+    fields.detail.textContent = step.detail;
+    fields.revision.textContent = step.revision;
+    fields.artifact.textContent = step.artifact;
+    buttons.prev.disabled = cursor === 0;
+    buttons.next.disabled = cursor === path.length - 1;
+  }
+  function navigate(delta) {
+    stop();
+    cursor = Math.max(0, Math.min(paths[selector.value].length - 1, cursor + delta));
+    render();
+  }
+  function reset() {
+    stop();
+    cursor = 0;
+    render();
+  }
+  selector.addEventListener('change', reset);
+  buttons.reset.addEventListener('click', reset);
+  buttons.prev.addEventListener('click', () => navigate(-1));
+  buttons.next.addEventListener('click', () => navigate(1));
+  buttons.play.addEventListener('click', () => {
+    if (timer !== null) {
+      stop();
+      return;
+    }
+    const last = paths[selector.value].length - 1;
+    if (cursor === last) cursor = 0;
+    buttons.play.textContent = '일시 정지';
+    render();
+    timer = setInterval(() => {
+      cursor += 1;
+      render();
+      if (cursor === last) stop();
+    }, 1850);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+  });
+  render();
+})();
+</script>
+</section>
+
+<section class="chapter" id="openui">
+  <header class="chapter-head">
+    <p class="eyebrow">OPENUI LANG</p>
+    <h2>OpenUI 프로그램이 표와 차트가 되기까지</h2>
+    <p>모델은 어떤 데이터를 어떤 블록으로 보여줄지 OpenUI Lang 선언으로 작성한다. Host는 허용된 카탈로그와 참조를 검사하고, 한 캔버스의 프로그램을 하나의 Renderer에 전달한다.</p>
+  </header>
+
+  <ol class="ou-pipeline" aria-label="OpenUI 출력 경로">
+    <li><strong>생성</strong><span>조사 결과를 컴포넌트·상태·Query 선언으로 표현</span></li>
+    <li><strong>검증</strong><span>카탈로그 스키마·루트·참조·캔버스 편집 범위 확인</span></li>
+    <li><strong>렌더링</strong><span>등록된 React 컴포넌트와 조회 핸들러 연결</span></li>
+  </ol>
+  <p>카탈로그는 <code>Card</code>, <code>Table</code>, <code>Chart</code> 등의 이름과 인자 스키마를 정의한다. <code>Query()</code>의 조회 이름과 실행 함수는 Host의 <code>toolProvider</code>가 연결한다. 파서가 선언과 참조를 받아들인 뒤에는 실제 데이터의 단위, 계열, 기준일이 화면에 올바르게 표시되는지 별도로 확인한다.</p>
+
+  <details><summary>코드 펼치기 · 모델과 Renderer가 같은 컴포넌트 이름을 쓰는 이유</summary><p>개발자가 TypeScript에서 등록한 공개 컴포넌트, 인자, 예시가 카탈로그의 원본입니다. 생성 명령은 Host의 프롬프트·스키마와 Python 생성기가 읽을 프롬프트 사본을 동기화합니다. 따라서 모델이 <code>Chart</code>를 제안할 때 받는 설명과 Host가 검사할 인자 정의를 함께 갱신할 수 있습니다.</p><pre><code>pnpm -C 1-fe-host sec-ui:generate
+pnpm -C 1-fe-host openui:check</code></pre><p>런타임은 공개 카탈로그에 내부 배치와 과거 저장본용 컴포넌트를 추가합니다. 이 때문에 렌더링 중에는 <code>CanvasGrid</code>를 볼 수 있고 신규 생성 프로그램에서는 <code>Card</code>, <code>Table</code> 같은 공개 선언을 읽게 됩니다. 아래는 <code>library.ts</code> 발췌입니다.</p><pre><code>export const runtimeLibrary = library.extend({
+  components: { add: [CanvasGrid, LegacyCanvasItem, ...legacyFinancialComponents, FinancialChartMetadata, IndicatorControls] },
+});</code></pre></details>
+  <div class="lab ou-lab">
+    <div class="lab-head">
+      <h3>지역을 바꾸면 표와 차트가 함께 바뀐다</h3>
+      <p>지역을 바꿔 공유 바인딩과 조회 흐름을 재생한다. 이 실습은 고정된 가상 매출 데이터를 사용하며 네트워크 요청을 보내지 않는다.</p>
+    </div>
+    <div class="controls ou-controls">
+      <label for="ou-region">매출 지역</label>
+      <select id="ou-region">
+        <option value="all">전체</option>
+        <option value="seoul">서울</option>
+        <option value="busan">부산</option>
+      </select>
+      <button type="button" data-ou-replay>다시 재생</button>
+      <button type="button" data-ou-next>다음 단계</button>
+    </div>
+    <div class="ou-layout">
+      <div class="ou-trace">
+        <ol class="ou-steps" aria-label="데이터 전달 순서">
+          <li data-ou-node="0"><strong>입력 바인딩</strong><code data-ou-state>$region = "all"</code></li>
+          <li data-ou-node="1"><strong>공유 Query</strong><code data-ou-query>Query("demo_sales", {region: "all"}, [])</code></li>
+          <li data-ou-node="2" aria-current="step"><strong>표와 차트</strong><code>Table(… sales …) · Chart(… sales …)</code></li>
+        </ol>
+        <p class="ou-status" role="status" data-ou-status>전체 데이터 두 행을 표와 차트에 표시했습니다.</p>
+      </div>
+      <div class="ou-preview">
+        <p class="ou-kicker">가상 데이터 · 예시 매출</p>
+        <h4 data-ou-title>전체 분기 매출</h4>
+        <p class="ou-total"><span data-ou-total>390</span> <small>백만 원 · 상반기 합계</small></p>
+        <div class="ou-bars" aria-hidden="true">
+          <div><span>1분기</span><div class="ou-track"><span data-ou-bar style="--ou-width:69.2%"></span></div></div>
+          <div><span>2분기</span><div class="ou-track"><span data-ou-bar style="--ou-width:80.8%"></span></div></div>
+        </div>
+        <table aria-label="분기별 매출, 백만 원">
+          <thead><tr><th scope="col">분기</th><th scope="col">매출 (백만 원)</th></tr></thead>
+          <tbody><tr><th scope="row">1분기</th><td data-ou-value>180</td></tr><tr><th scope="row">2분기</th><td data-ou-value>210</td></tr></tbody>
+        </table>
+        <p class="ou-axis">막대의 공통 범위 0–260백만 원</p>
+      </div>
+    </div>
+  </div>
+
+  <p>지역 선택은 <code>$region</code>을 바꾸고, <code>sales</code> 선언의 조회 인자가 달라진다. 조회가 끝나면 표와 차트가 같은 반환 배열을 읽는다. 리서치 캔버스에서도 가격·거래량·RSI가 같은 종목과 조회 기간을 참조할 수 있다. RSI 계산 기간만 바꾸면 같은 가격 자료에서 RSI를 다시 계산한다. 고정 종목은 Query 인자에 리터럴을, 비교용 종목은 별도 상태 바인딩을 사용한다.</p>
+
+  <details>
+    <summary>실습에서 표현한 DSL 구조</summary>
+    <p>구조를 설명하는 예시다. <code>demo_sales</code>는 이 런북의 가상 조회 이름이다.</p>
+    <pre class="code"><code>root = Col([regionPicker, revenueChart, revenueTable])
+$region = "all"
+regionPicker = Select($region, [{value:"all",label:"전체"}, {value:"seoul",label:"서울"}, {value:"busan",label:"부산"}], "매출 지역")
+sales = Query("demo_sales", {region: $region}, [])
+revenueChart = Chart("bar", sales, "quarter", ["revenue"])
+revenueTable = Table(["분기", "매출 (백만 원)"], [[sales[0].quarter, sales[0].revenue], [sales[1].quarter, sales[1].revenue]])</code></pre>
+  </details>
+
+  <h3>인라인 답변·캔버스 배치·부분 편집</h3>
+  <div class="ou-cases">
+    <div><h4>인라인 답변</h4><p>선택한 블록에 관한 답변을 채팅 턴 안에 표시한다. <code>inlineChatProgram</code>과 <code>inlineChatState</code>는 그 턴에 귀속된다.</p></div>
+    <div><h4>캔버스에 추가</h4><p>선택한 인라인 블록과 필요한 의존 선언을 작업본으로 가져온다. 자식 블록을 담을 수 있는 컨테이너 하나를 선택했다면 그 안에, 그 외에는 최상위에 넣는다.</p></div>
+    <div><h4>부분 편집</h4><p>편집 대상으로 지정된 선언에 패치를 병합하고 전체 프로그램을 다시 검증한다. 참조 블록은 질문의 근거로도 쓰이며 편집 대상 ID는 검증에서 따로 확인한다.</p></div>
+  </div>
+  <p>Host는 <code>withCanvasBoundary</code>를 통해 렌더링된 블록의 ID와 제목을 선택·드래그·고정 도구에 연결한다. 레이아웃 경계는 React에서 붙고, 같은 캔버스의 모든 블록은 같은 Renderer에서 상태와 Query를 읽는다.</p>
+
+  <details>
+    <summary>실제 코드 · 저장 프로그램 검증과 부분 편집</summary>
+    <p><code>1-fe-host/src/_pages/research-canvas/model/incremental-editing.ts</code>의 발췌. 파서 검증 외에도 편집 대상, 기존 블록 보존, 배치 규칙을 확인한다.</p>
+    <pre class="code"><code>const parser = createParser(savedOpenuiSchema, OpenuiSystemPromptSpec.root);
+
+export function validateCanvasProgram(program: string) {
+  const declarations = canvasStatements(program);
+  validateCanvasObjectKeys(declarations.values());
+  const parsed = parser.parse(program);
+  if (!parsed.root || parsed.meta.incomplete || parsed.meta.unresolved.length || parsed.meta.errors.length
+      || parsed.mutationStatements.length || parsed.meta.statementCount !== declarations.size) {
+    throw new Error("OpenUI 화면 형식 검증에 실패했습니다.");
+  }
+  return parsed;
+}
+
+// mergeCanvasPatch 내부의 두 줄
+const program = mergeStatements(before.program ?? emptyProgram, patch.program);
+validateCanvasProgram(program);</code></pre>
+  </details>
+  <details>
+    <summary>실제 코드 · Renderer에 프로그램과 조회 연결</summary>
+    <p><code>1-fe-host/src/shared/ui/intelligent-ui/OutputView.tsx</code> 발췌. 인라인 답변과 캔버스 그리드는 각자의 프로그램을 이 공용 뷰에 전달한다.</p>
+    <pre class="code"><code>&lt;Renderer
+  initialState={initialState}
+  onStateUpdate={state =&gt; { currentState.current = state; onStateUpdate?.(state); }}
+  toolProvider={provisional ? undefined : tools ?? toolProvider}
+  response={response}
+  library={runtimeLibrary}
+  isStreaming={busy || provisional}
+  onAction={handleAction}
+  onError={errors =&gt; { if (errors.some(error =&gt; error.source !== "query" &amp;&amp; error.severity !== "warning")) onError?.(); }}
+&gt;</code></pre>
+  </details>
+</section>
+
+
+<script>
+(() => {
+  const chapter = document.getElementById('openui');
+  const select = chapter.querySelector('#ou-region');
+  const replay = chapter.querySelector('[data-ou-replay]');
+  const next = chapter.querySelector('[data-ou-next]');
+  const nodes = [...chapter.querySelectorAll('[data-ou-node]')];
+  const bars = [...chapter.querySelectorAll('[data-ou-bar]')];
+  const cells = [...chapter.querySelectorAll('[data-ou-value]')];
+  const state = chapter.querySelector('[data-ou-state]');
+  const query = chapter.querySelector('[data-ou-query]');
+  const status = chapter.querySelector('[data-ou-status]');
+  const title = chapter.querySelector('[data-ou-title]');
+  const total = chapter.querySelector('[data-ou-total]');
+  const sales = { all: [180, 210], seoul: [112, 128], busan: [68, 82] };
+  let step = 2;
+  let timer;
+  function showStep(newStep) {
+    step = newStep;
+    nodes.forEach((node, index) => {
+      if (index === step) node.setAttribute('aria-current', 'step');
+      else node.removeAttribute('aria-current');
+    });
+    const region = select.value;
+    const name = select.selectedOptions[0].textContent;
+    state.textContent = '$region = "' + region + '"';
+    query.textContent = step === 0
+      ? 'Query("demo_sales", {region: $region}, [])'
+      : 'Query("demo_sales", {region: "' + region + '"}, [])';
+    if (step === 2) {
+      const rows = sales[region];
+      title.textContent = name + ' 분기 매출';
+      total.textContent = rows[0] + rows[1];
+      bars.forEach((bar, index) => bar.style.setProperty('--ou-width', rows[index] / 260 * 100 + '%'));
+      cells.forEach((cell, index) => { cell.textContent = rows[index]; });
+    }
+    status.textContent = [
+      '$region에 ' + name + ' 값을 저장했습니다. 표와 차트는 직전 조회 결과를 표시합니다.',
+      name + '의 가상 조회 인자를 평가했습니다. 다음 단계에서 결과를 표시합니다.',
+      name + ' 데이터 두 행을 표와 차트에 표시했습니다.',
+    ][step];
+  }
+  function run() {
+    clearTimeout(timer);
+    showStep(0);
+    timer = setTimeout(() => {
+      showStep(1);
+      timer = setTimeout(() => showStep(2), 720);
+    }, 720);
+  }
+  select.addEventListener('change', run);
+  replay.addEventListener('click', run);
+  next.addEventListener('click', () => {
+    clearTimeout(timer);
+    showStep((step + 1) % nodes.length);
+  });
+})();
+</script>
+
+<section class="chapter" id="canvas">
+  <header class="chapter-head">
+    <p class="eyebrow">CANVAS SYSTEM</p>
+    <h2>표를 옮기면 어떤 상태가 바뀌는가</h2>
+    <p>같은 카드에서 매출 표와 차트의 순서를 바꿔 보고, 매출 표를 상세 카드 안으로 옮겨 보세요. 배치 순서와 OpenUI 자식 배열이 각각 언제 바뀌는지 비교할 수 있습니다.</p>
+  </header>
+
+  <div class="lab canvas-lab" id="canvas-lab">
+    <div class="lab-head">
+      <h3>매출 작업본 편집 실습</h3>
+      <p>앞 실습의 전체 매출(1분기 180백만 원, 2분기 210백만 원)을 사용합니다. ⋮⋮ 핸들을 잡아 위·아래 삽입선이나 카드의 ‘안으로’ 영역에 놓으세요. 같은 동작을 목적지 선택과 미리보기 버튼으로도 실행할 수 있습니다.</p>
+    </div>
+    <div class="controls canvas-controls">
+      <button type="button" data-action="reorder">표를 차트 뒤로</button>
+      <button type="button" data-action="nest">표를 상세 카드 안으로</button>
+      <button type="button" data-action="undo">되돌리기</button>
+      <button type="button" data-action="reset">처음 상태</button>
+    </div>
+    <div class="canvas-control-form">
+      <label>이동 블록<select data-control="source"></select></label>
+      <label>놓을 위치<select data-control="position"><option value="before">대상 앞</option><option value="after">대상 뒤</option><option value="inside">대상 안</option></select></label>
+      <label>대상 블록<select data-control="target"></select></label>
+      <div class="controls">
+        <button type="button" data-action="preview">미리보기</button>
+        <button type="button" data-action="apply" disabled>적용</button>
+        <button type="button" data-action="cancel" disabled>취소</button>
+        <button type="button" data-action="pin" aria-pressed="false">선택 블록 고정</button>
+      </div>
+    </div>
+    <p class="canvas-status" role="status" data-canvas-status></p>
+    <div class="canvas-workbench">
+      <div class="canvas-stage" aria-label="편집 화면" data-canvas-stage></div>
+      <div class="canvas-observers">
+        <div class="canvas-observer">
+          <h4>화면 트리 · 배치 슬롯</h4>
+          <div data-canvas-tree></div>
+          <small>같은 그룹의 각 슬롯은 x=0, w=24, h=4입니다. y는 0, 4, 8 순서로 증가하며 픽셀 높이는 콘텐츠가 결정합니다.</small>
+        </div>
+        <div class="canvas-observer">
+          <h4>저장 DSL · 자식 배열</h4>
+          <pre aria-label="저장 DSL"><code data-canvas-dsl></code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-contracts">
+    <article><h3>Block과 편집 경계</h3><p><code>Block</code>에는 안정적인 ID, 부모, 배치, 고정 상태가 있습니다. <code>Card</code>, <code>Table</code>, <code>Chart</code> 같은 등록 컴포넌트가 독립적인 경계가 됩니다. 예전 작업본의 <code>CanvasItem</code>도 편집 경계로 읽으며, 정규화할 때 지원되는 인라인 경계에는 별도 선언과 ID를 부여합니다.</p></article>
+    <article><h3>CanvasGrid와 Grid</h3><p><code>CanvasGrid</code>는 편집 경계의 형제 그룹을 1열에 올리는 내부 렌더 어댑터입니다. <code>Grid</code>는 DSL에 쓰는 공개 레이아웃 컴포넌트입니다. 한 OpenUI <code>root</code>와 Renderer가 조회 및 입력 상태를 공유합니다.</p></article>
+    <article><h3>자식 슬롯과 상한</h3><p>공개 컨테이너 8종은 <code>Card</code>, <code>Col</code>, <code>Row</code>, <code>Box</code>, <code>Grid</code>, <code>Form</code>, <code>QueryPanel</code>, <code>Disclosure</code>입니다. 이전 작업본의 <code>CanvasItem</code>도 지원합니다. 안으로 놓으려면 <code>researchCanvasChildSlots</code>에 등록된 인자에 직접 쓴 배열이 있어야 합니다. <code>Card([])</code>는 받을 수 있으며 <code>QueryPanel</code>에 본문과 컨트롤 슬롯이 있다면 첫 슬롯인 본문 끝에 넣습니다. 작업본은 중첩 포함 100블록과 DSL 256,000 UTF-16 코드 단위, 질문의 참고 선택은 8블록까지입니다.</p></article>
+  </div>
+
+  <div class="canvas-details">
+    <details>
+      <summary>포인터로 드롭 위치를 판단하는 방법</summary>
+      <p>실제 앱은 핸들을 4px 이상 움직인 뒤 미리보기를 시작합니다. 카드의 가장자리, 내부, 화면 하단에 맞는 드롭 계획을 만들고 놓는 순간 목적지를 다시 판정합니다. Escape나 대상 밖에서 놓으면 저장하지 않습니다. 실습은 포인터 드래그와 명시적인 대상 선택을 지원합니다.</p>
+      <pre class="code"><code>// canvas-drop.ts · canvasDropPosition 발췌
+const edge = Math.min(32, Math.max(12, rect.height * .22));
+if (y &lt;= rect.top + edge) return "before";
+if (y &gt;= rect.bottom - edge) return "after";
+return nestable ? "inside" : y &lt; rect.top + rect.height / 2 ? "before" : "after";</code></pre>
+    </details>
+    <details>
+      <summary>같은 그룹의 앞뒤 이동과 고정 슬롯</summary>
+      <p>같은 부모의 같은 자식 슬롯에서도 연속 편집 경계끼리 한 그룹을 이룹니다. 그 그룹 안에서 앞뒤로 드롭하면 <code>reorderCanvasGrid</code>가 고정 블록의 순번을 제외한 나머지 순서를 다시 계산합니다. 이때 변경되는 저장 필드는 블록의 <code>layout</code>입니다. 재정렬 뒤에도 펼친 패널이나 편집기 이력을 유지할 수 있습니다.</p>
+      <pre class="code"><code>// ResearchCanvasPage.tsx · onLayouts 연결 발췌
+onLayouts={layouts =&gt; edit(current =&gt; ({ ...snapshotResearchCanvas(current),
+  blocks: current.blocks.map(block =&gt; ({
+    ...block, layout: layouts.get(block.id) ?? block.layout,
+  })),
+}))}</code></pre>
+    </details>
+    <details>
+      <summary>그룹을 벗어날 때 자식 배열을 고치는 이유</summary>
+      <p>표를 상세 카드 안으로 옮기면 Renderer가 그 표를 상세 카드에서 읽도록 선언 참조도 옮겨야 합니다. <code>moveCanvasBlock</code>은 먼저 대상에서 조상으로 올라가며 자기 자신이나 자손으로의 이동을 거부합니다. 이어서 영향을 받는 그룹의 화면 순서를 DSL 배열에 반영하고, 기존 슬롯에서 참조를 제거해 새 슬롯에 삽입한 뒤 블록 인덱스와 배치 슬롯을 정리합니다. 이 때문에 앞서 같은 그룹 안에서 조정한 순서가 구조 이동 시 DSL에 반영될 수 있습니다.</p>
+      <pre class="code"><code>// canvas-program.ts · moveCanvasBlock의 조상 검사 발췌
+for (let ancestor = target; ancestor; ancestor = current.blocks.find(block =&gt; block.id === ancestor?.parentId)) {
+  if (ancestor.id === id) return current;
+}</code></pre>
+      <p>실제 앱은 변경분과 현재 리비전을 한 번 저장합니다. 고정은 직접 이동과 같은 그룹 내 순번을 잠급니다. 형제 그룹에 블록이 들어오거나 나가면 고정 블록의 순번도 달라질 수 있습니다.</p>
+    </details>
+  </div>
+</section>
+
+<script>
+(() => {
+  const lab = document.querySelector('#canvas-lab');
+  const stage = lab.querySelector('[data-canvas-stage]');
+  const status = lab.querySelector('[data-canvas-status]');
+  const tree = lab.querySelector('[data-canvas-tree]');
+  const dsl = lab.querySelector('[data-canvas-dsl]');
+  const controls = Object.fromEntries([...lab.querySelectorAll('[data-control]')].map(el => [el.dataset.control, el]));
+  const buttons = Object.fromEntries([...lab.querySelectorAll('[data-action]')].map(el => [el.dataset.action, el]));
+  const labels = { summary: '요약 카드', detail: '상세 카드', sales: '매출 표', chart: '매출 차트' };
+  const components = { summary: 'Card', detail: 'Card', sales: 'Table', chart: 'Chart' };
+  const captions = { before: '앞으로 이동', after: '뒤로 이동', inside: '안으로 이동' };
+  const card = id => id === 'summary' || id === 'detail';
+  const initial = () => {
+    const groups = { root: ['summary', 'detail'], summary: ['sales', 'chart'], detail: [] };
+    return { groups, source: structuredClone(groups), pinned: {}, version: 0 };
+  };
+  let state = initial(), history = [], pending, dragging, contact;
+  const owner = (id, groups = state.groups) => Object.keys(groups).find(group => groups[group].includes(id));
+  const orderEqual = (a, b) => a.join(',') === b.join(',');
+  const name = id => labels[id] || '최상위';
+  const changed = (message) => { status.textContent = message; };
+
+  const makePlan = (id, target, position) => {
+    if (target === 'root' && position !== 'inside') return { error: '최상위 끝에 놓으려면 놓을 위치에서 대상 안을 선택하세요.' };
+    if (state.pinned[id]) return { error: `${name(id)}의 고정을 먼저 해제하세요.` };
+    for (let ancestor = target; ancestor; ancestor = owner(ancestor)) {
+      if (ancestor === id) return { error: '자기 자신이나 자손을 대상으로 옮길 수 없습니다.' };
+    }
+    if (position === 'inside' && target !== 'root' && !card(target)) {
+      return { error: `${name(target)}에는 자식 슬롯이 없습니다.` };
+    }
+
+    const from = owner(id);
+    const to = position === 'inside' ? target : owner(target);
+    const groups = structuredClone(state.groups);
+    const old = groups[from];
+    let boundary = position === 'inside' ? groups[to].length : groups[to].indexOf(target) + Number(position === 'after');
+    const oldIndex = old.indexOf(id);
+    let marker = { id: target, position };
+
+    if (from === to) {
+      boundary -= Number(oldIndex < boundary);
+      const index = Math.max(0, Math.min(boundary, old.length - 1));
+      const movable = old.filter(item => !state.pinned[item]);
+      const previous = movable.indexOf(id);
+      const count = old.slice(0, index).filter(item => !state.pinned[item]).length;
+      const next = Math.max(0, Math.min(movable.length - 1, count - Number(Boolean(state.pinned[old[index]]) && index < oldIndex)));
+      movable.splice(previous, 1);
+      movable.splice(next, 0, id);
+      let cursor = 0;
+      groups[to] = old.map(item => state.pinned[item] ? item : movable[cursor++]);
+      if (orderEqual(groups[to], old)) return { error: '이동할 슬롯이 없습니다. 다른 위치를 선택하세요.' };
+      if (position !== 'inside') {
+        const at = groups[to].indexOf(id);
+        const previousItem = groups[to][at - 1];
+        const nextItem = groups[to][at + 1];
+        if ((position === 'before' ? nextItem : previousItem) !== target) {
+          marker = previousItem && state.pinned[previousItem] || !nextItem
+            ? { id: previousItem, position: 'after' }
+            : { id: nextItem, position: 'before' };
+        }
+      }
+    } else {
+      groups[from] = old.filter(item => item !== id);
+      groups[to].splice(boundary, 0, id);
+    }
+
+    // The production before/after shortcut keeps DSL intact for a same-run drop.
+    const structure = from !== to || position === 'inside';
+    const source = structure ? { ...state.source, [from]: groups[from], [to]: groups[to] } : state.source;
+    return { marker, structure, next: { ...state, groups, source, version: state.version + 1 } };
+  };
+
+  const sales = '<table class="canvas-sales" aria-label="분기 매출, 백만 원"><tr><th scope="col">1분기</th><th scope="col">2분기</th></tr><tr><td>180백만</td><td>210백만</td></tr></table>';
+  const chart = '<div class="canvas-chart" role="img" aria-label="분기 매출 180백만 원, 210백만 원"><div class="canvas-bar">Q1<i style="width:69.2%"></i>180</div><div class="canvas-bar">Q2<i style="width:80.8%"></i>210</div></div>';
+  const containerZone = id => `<div class="canvas-zone" data-drop-inside="${id}">카드 안으로</div>`;
+  const blockHTML = id => `<article class="canvas-block" data-canvas-id="${id}" ${card(id) ? 'data-card' : ''} ${state.pinned[id] ? 'data-fixed' : ''}>
+    <div class="canvas-block-head">
+      <button type="button" class="canvas-handle" aria-label="${name(id)} 이동 선택" data-handle="${id}">${state.pinned[id] ? '●' : '⋮⋮'}</button>
+      <b>${name(id)}</b><code>${components[id]}</code>
+    </div>
+    ${card(id) ? containerZone(id) + '<div class="canvas-children">' + state.groups[id].map(blockHTML).join('') + '</div>' : id === 'sales' ? sales : chart}
+  </article>`;
+  const branch = group => `<ul class="${group === 'root' ? 'canvas-tree' : ''}">${state.groups[group].map((id,index) =>
+    `<li><strong>${name(id)}</strong> <code>y=${index * 4}</code>${state.pinned[id] ? ' · 고정' : ''}${card(id) ? branch(id) : ''}</li>`
+  ).join('')}</ul>`;
+  const withTitle = id => [`Title("${name(id)}")`, ...state.source[id]].join(', ');
+  const program = () => [
+    `root = Col([${state.source.root.join(', ')}])`,
+    `summary = Card([${withTitle('summary')}])`,
+    `detail = Card([${withTitle('detail')}])`,
+    'sales = Table(["분기", "매출 (백만 원)"], [["Q1", 180], ["Q2", 210]])',
+    'chart = Chart("bar", [{quarter:"Q1", revenue:180}, {quarter:"Q2", revenue:210}], "quarter", ["revenue"])'
+  ].join('\n');
+
+  for (const [id, label] of Object.entries(labels)) {
+    controls.source.add(new Option(label, id));
+    controls.target.add(new Option(label, id));
+  }
+  controls.target.add(new Option('캔버스 맨 아래', 'root'));
+  controls.source.value = 'sales';
+  controls.target.value = 'chart';
+  controls.position.value = 'after';
+
+  const refreshButtons = () => {
+    buttons.undo.disabled = !history.length;
+    buttons.apply.disabled = !pending?.next;
+    buttons.cancel.disabled = !pending && !dragging;
+    buttons.pin.setAttribute('aria-pressed', Boolean(state.pinned[controls.source.value]));
+    buttons.pin.textContent = state.pinned[controls.source.value] ? '선택 블록 고정 해제' : '선택 블록 고정';
+  };
+  const draw = () => {
+    const old = new Map([...stage.querySelectorAll('[data-canvas-id]')].map(el => [el.dataset.canvasId, el.getBoundingClientRect()]));
+    stage.innerHTML = state.groups.root.map(blockHTML).join('') + '<div class="canvas-zone" data-drop-inside="root">캔버스 맨 아래로</div>';
+    tree.innerHTML = branch('root');
+    dsl.textContent = program();
+    refreshButtons();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const el of stage.querySelectorAll('[data-canvas-id]')) {
+      const before = old.get(el.dataset.canvasId);
+      if (!before) continue;
+      const now = el.getBoundingClientRect();
+      const parent = old.get(owner(el.dataset.canvasId));
+      const currentParent = el.parentElement.closest('[data-canvas-id]')?.getBoundingClientRect();
+      const followsParent = currentParent && parent &&
+        Math.abs(before.y - now.y - (parent.y - currentParent.y)) < 1 &&
+        Math.abs(before.x - now.x - (parent.x - currentParent.x)) < 1;
+      if (!followsParent && (Math.abs(before.y - now.y) > 1 || Math.abs(before.x - now.x) > 1)) {
+        el.animate([{ transform: `translate(${before.x - now.x}px,${before.y - now.y}px)` }, { transform:'none' }], { duration:260, easing:'ease-out' });
+      }
+    }
+  };
+  const marker = (plan) => {
+    stage.querySelector('[data-landing]')?.removeAttribute('data-landing');
+    const target = plan?.marker;
+    if (!target) return;
+    const el = stage.querySelector(target.id === 'root' ? '[data-drop-inside="root"]' : `[data-canvas-id="${target.id}"]`);
+    if (el) el.dataset.landing = target.position;
+  };
+  const selectMove = (id, target, position) => {
+    controls.source.value = id;
+    controls.target.value = target;
+    controls.position.value = position;
+  };
+  const preview = () => {
+    pending = makePlan(controls.source.value, controls.target.value, controls.position.value);
+    marker(pending);
+    refreshButtons();
+    changed(pending.error || `미리보기 · ${name(pending.marker.id)} ${captions[pending.marker.position]}. 적용하면 ${pending.structure ? 'DSL과 배치' : '배치 순서만'} 바뀝니다.`);
+  };
+  const commit = (plan) => {
+    pending = undefined;
+    marker();
+    if (!plan?.next) { refreshButtons(); if (plan?.error) changed(plan.error); return; }
+    history.push(state);
+    state = plan.next;
+    draw();
+    changed(`수정 ${state.version} · ${plan.structure ? '자식 배열과 배치 슬롯을 갱신했습니다.' : '배치 슬롯만 갱신했습니다. 저장 DSL은 그대로입니다.'}`);
+  };
+  const cancel = () => {
+    contact = undefined;
+    if (!pending && !dragging) return;
+    pending = dragging = undefined;
+    stage.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    marker();
+    refreshButtons();
+    changed('이동을 취소했습니다. 저장 상태에 변경이 없습니다.');
+  };
+  const shortcut = (id, target, position) => {
+    selectMove(id, target, position);
+    if (owner(id) !== owner(target) && position !== 'inside') {
+      changed('같은 그룹 재정렬을 비교하려면 처음 상태에서 실행하세요.');
+      return;
+    }
+    commit(makePlan(id, target, position));
+  };
+  buttons.reorder.onclick = () => shortcut('sales', 'chart', 'after');
+  buttons.nest.onclick = () => shortcut('sales', 'detail', 'inside');
+  buttons.preview.onclick = preview;
+  buttons.apply.onclick = () => commit(pending);
+  buttons.cancel.onclick = cancel;
+  buttons.undo.onclick = () => {
+    pending = undefined;
+    state = history.pop();
+    draw();
+    if (buttons.undo.disabled) buttons.reset.focus();
+    changed(`되돌렸습니다. 현재 실습 상태는 수정 ${state.version}입니다.`);
+  };
+  buttons.reset.onclick = () => {
+    pending = undefined;
+    history = [];
+    state = initial();
+    selectMove('sales', 'chart', 'after');
+    draw();
+    changed('표와 차트가 요약 카드에 있습니다.');
+  };
+  buttons.pin.onclick = () => {
+    pending = undefined;
+    const id = controls.source.value;
+    history.push(state);
+    state = { ...state, version: state.version + 1, pinned: { ...state.pinned, [id]: !state.pinned[id] } };
+    draw();
+    changed(`${name(id)} ${state.pinned[id] ? '고정 · 직접 이동 잠금' : '고정 해제 · 이동 가능'}`);
+  };
+  for (const control of Object.values(controls)) control.addEventListener('change', () => {
+    pending = undefined;
+    marker();
+    refreshButtons();
+    changed('미리보기로 놓을 위치를 확인하세요.');
+  });
+  stage.addEventListener('click', event => {
+    const id = event.target.closest('[data-handle]')?.dataset.handle;
+    if (!id) return;
+    controls.source.value = id;
+    pending = undefined;
+    marker();
+    refreshButtons();
+    changed(`이동 블록 · ${name(id)}. 목적지를 선택하거나 핸들을 드래그하세요.`);
+  });
+  const dropTarget = (event) => {
+    const element = document.elementFromPoint(event.clientX, event.clientY);
+    if (!element || !stage.contains(element)) return;
+    const zone = element.closest('[data-drop-inside]');
+    if (zone) return { id: zone.dataset.dropInside, position:'inside' };
+    const el = element.closest('[data-canvas-id]');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const offset = event.clientY - rect.top;
+    const edge = Math.min(32, Math.max(12, rect.height * .22));
+    const position = offset <= edge ? 'before' : offset >= rect.height - edge ? 'after'
+      : el.hasAttribute('data-card') ? 'inside' : offset < rect.height / 2 ? 'before' : 'after';
+    return { id: el.dataset.canvasId, position };
+  };
+  stage.addEventListener('pointerdown', event => {
+    const id = event.target.closest('[data-handle]')?.dataset.handle;
+    if (!id || state.pinned[id] || event.button !== 0 || contact) return;
+    contact = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  window.addEventListener('pointermove', event => {
+    if (contact?.pointerId !== event.pointerId) return;
+    if (!dragging) {
+      if (Math.hypot(event.clientX - contact.x, event.clientY - contact.y) < 4) return;
+      dragging = contact.id;
+      controls.source.value = dragging;
+      pending = undefined;
+      stage.querySelector(`[data-canvas-id="${dragging}"]`)?.setAttribute('data-dragging', '');
+      refreshButtons();
+    }
+    const target = dropTarget(event);
+    const plan = target && makePlan(dragging, target.id, target.position);
+    marker(plan);
+    const message = plan?.marker
+      ? `${name(plan.marker.id)} · ${captions[plan.marker.position]}`
+      : plan?.error || '이동 중 · 캔버스에서 목적지를 고르세요.';
+    if (status.textContent !== message) changed(message);
+  });
+  window.addEventListener('pointerup', event => {
+    if (contact?.pointerId !== event.pointerId) return;
+    contact = undefined;
+    if (!dragging) return;
+    const target = dropTarget(event);
+    if (!target) { cancel(); return; }
+    const id = dragging;
+    const plan = makePlan(id, target.id, target.position);
+    dragging = undefined;
+    stage.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    selectMove(id, target.id, target.position);
+    commit(plan);
+  });
+  window.addEventListener('pointercancel', cancel);
+  window.addEventListener('blur', () => { if (contact) cancel(); });
+  lab.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); });
+
+  draw();
+  changed('표와 차트가 요약 카드에 있습니다.');
+})();
+</script>
+
+<section class="chapter" id="storage"><header class="chapter-head"><p class="eyebrow">Persistence</p><h2>누구의 버전을 저장할까?</h2><p>두 탭이 같은 표를 동시에 옮길 수 있습니다. 서버는 각 요청이 기준으로 삼은 리비전을 확인하고, 확정한 작업본만 다음 편집의 출발점으로 삼습니다.</p></header>
+<div class="lab" id="revision-lab"><div class="lab-head"><h3>두 탭으로 저장 충돌 재현하기</h3><span class="legend">로컬 모의 작업본</span></div><p>탭 A에서 저장한 직후, 이전 버전을 보고 있는 탭 B에서도 저장해 보세요. 발행한 뒤 다시 편집하면 공유본이 어느 시점에 머무는지도 확인할 수 있습니다.</p>
+<div class="case-row"><button type="button" data-save="a">탭 A에서 편집·저장</button><button type="button" data-save="b">탭 B에서 편집·저장</button><button type="button" data-publish>현재 서버 버전 발행</button><button type="button" data-reset>초기화</button></div>
+<div class="storeboard"><div class="counter"><span>탭 A · 기준 버전</span><strong id="r-a">r7</strong></div><div class="counter"><span>탭 B · 기준 버전</span><strong id="r-b">r7</strong></div><div class="counter"><span>서버 · 확정 버전</span><strong id="r-server">r7</strong></div></div>
+<p class="request-line"><b id="r-http">READY</b><span id="r-request">GET → document, revision</span></p><p class="readout" id="r-info" role="status">두 탭 모두 리비전 7의 작업본을 열었습니다.</p><p class="legend" id="r-share">공유본 없음</p></div>
+<div class="op-list"><div><b>작업본 · LangGraph 체크포인트</b><p>서버는 같은 스레드에서 기준 버전 비교와 쓰기를 제어합니다. AI 턴은 작업본과 대화를 함께 확정합니다. PostgreSQL 체크포인터를 쓰면 재시작 후에도 열 수 있고, 메모리 모드는 해당 프로세스 수명 동안 유지됩니다.</p></div><div><b>브라우저 · 작업 화면</b><p>저장 성공 시 받은 문서와 리비전을 화면에 반영합니다. 409 충돌이면 최신본을 읽고 해당 편집을 다시 시도합니다. 비공개 작업 화면을 새로고침하면 홈이 열리므로 저장 목록에서 작업본을 선택합니다.</p></div><div><b>공개 발행본 · Host SQLite</b><p>발행 시점에 루트가 참조하는 선언, 연결된 입력값, 블록 배치와 조회 결과를 복사합니다. 독자는 공개 ID로 고정된 화면을 열고, 가져온 사본은 독립적으로 편집할 수 있습니다. 목록에서 숨겨도 기존 공개 링크는 유지됩니다.</p></div></div>
+<details><summary>코드 펼치기 · GET → 검증 → 리비전 비교 저장</summary><p>FastAPI의 작업본 PATCH 핸들러 발췌. 기준 리비전으로 읽고 변경 필드를 합쳐 검사합니다. 최종 쓰기 함수는 스레드 실행 상태와 기준 리비전을 다시 확인합니다. 서버는 성공 시 새 문서와 리비전을 반환합니다.</p><pre><code>current, revision = await runtime.read_canvas_draft(tid, payload.expectedRevision)
+document = await canonical_patch(tid, current or {}, payload.changes)
+return await runtime.write_canvas_draft(tid, revision, document)</code></pre><p>예를 들어 제목만 고친 요청의 본문은 아래와 같습니다. 기존 버전이 7이면 성공한 응답의 버전은 8입니다.</p><pre><code>{"expectedRevision": 7, "changes": {"title": "분기 매출 비교"}}</code></pre></details>
+<details><summary>코드 펼치기 · 발행할 때 어떤 값이 복사되는가</summary><p>Host의 <code>pruneCanvasPublication</code> 발췌. 루트에서 도달할 수 있는 프로그램을 추린 뒤 사용 중인 선언을 식별합니다. 이어서 연결된 상태와 조회 키를 필터링해 발행본을 만듭니다. 발행은 명시적으로 <code>POST /api/research-canvas/shares</code>를 호출하는 별도 동작입니다.</p><pre><code>const program = pruneCanvasProgram(source);
+const statements = canvasStatements(program);
+const reachable = reachableCanvasReferences(statements);</code></pre></details>
+</section>
+<section class="chapter" id="operations"><header class="chapter-head"><p class="eyebrow">Operations</p><h2>어디에서 멈췄는지 찾는 법</h2><p>화면에 표가 나타났다는 사실만으로는 데이터의 정확성이나 저장 성공을 판단하기 어렵습니다. 요청 하나를 재현할 때 질문, 도구 결과, 화면 값, 최종 리비전을 같은 턴에서 비교하세요.</p></header>
+<h3>로컬 서비스 실행과 정상 신호</h3><div class="op-list"><div><b>워크스페이스 준비</b><p>실제 서비스를 실행할 때는 이 독립 워크스페이스 루트에서 <code>pnpm install</code>, <code>pnpm -C 3-langgraph-fast sync</code>로 의존성을 준비합니다. 실제 모델 제공자 연결과 조회에 필요한 데이터 소스가 설정된 로컬 환경을 사용합니다. 이 HTML의 실습은 파일을 여는 것만으로 동작합니다.</p></div>
+<div><b>서비스 기동</b><p><code>pnpm dev</code>로 Host(2983), FastAPI(2981), BFF(2980)를 시작합니다. 브라우저에서 <code>http://127.0.0.1:2983/research-canvas</code>를 열고 작업본을 만듭니다. 그래프 노드를 Studio에서 직접 추적할 때는 별도 터미널에서 <code>pnpm -C 3-langgraph-fast dev:langgraph</code>로 개발 런타임(2982)을 시작합니다.</p></div>
+<div><b>한 요청 추적</b><p>질문의 종목·기간·단위를 명시합니다. 실행 활동에서 조회 결과를 확인하고, 화면의 표와 차트가 같은 기간과 단위를 쓰는지 비교합니다. 저장 목록에서 다시 연 뒤 표의 부모와 입력값이 복원되면 구조 편집의 저장 경로까지 확인한 것입니다.</p></div></div>
+<h3 class="subhead">증상으로 찾기</h3>
+<details><summary>실행 활동은 뜨는데 작업본이 계속 이전 버전이다</summary><p>네트워크의 실행 스트림과 최종 작업본 GET을 비교합니다. 실행 활동·선언 미리보기는 커밋보다 먼저 도착합니다. 턴이 종료됐는지, 검증·편집 실패 또는 실행 한도에 도달했는지 확인합니다. 실패한 복합 작업은 앞부분만 작업본에 남기지 않습니다.</p></details>
+<details><summary>표는 보이는데 차트의 매출이 다르다</summary><p>공시의 발행사, 회계기간, 단위와 원문 수치를 먼저 대조합니다. 이어서 표·차트가 같은 Query 결과와 입력 바인딩을 참조하는지 확인합니다. 스키마 검증은 허용된 표현을 검사합니다. 실제 재무 값의 타당성은 별도 판정이 필요합니다.</p></details>
+<details><summary>부모를 바꿨다고 생각했는데 다시 열면 형제다</summary><p>드롭 당시 안내가 ‘안으로 이동’이었는지 확인합니다. 파란 삽입선은 대상과 같은 단계입니다. Network의 작업본 PATCH에서 부모 변경에 따른 <code>changes.program</code>과 <code>changes.blocks</code>를 확인하고, 409였다면 최신본에서 다시 옮깁니다. 같은 그룹 안의 포인터 재정렬은 배치 필드만 바뀔 수 있습니다.</p></details>
+<details><summary>저장 요청이 409 또는 422로 끝난다</summary><p><strong>409</strong>는 오래된 기준 버전이거나 스레드에서 다른 실행이 진행 중인 경우입니다. 실행 종료 후 최신 리비전으로 다시 편집합니다. <strong>422</strong>는 형식·구조 검사 실패일 수 있습니다. 오류의 단계, 대상 블록 ID, 누락된 선언·지원 자식 배열과 전체 프로그램 한도를 확인합니다. 작업본 검증기가 응답하지 않으면 PATCH 경로는 502를 반환할 수 있습니다.</p></details>
+<details><summary>검증 명령 펼치기 · 코드, 브라우저, 실제 모델의 확인 범위</summary><p>워크스페이스 루트에서 실행하는 명령입니다. 첫 번째는 카탈로그 생성물의 동기화, 두 번째는 배치 알고리즘, 세 번째는 FastAPI 작업본의 저장·충돌 계약을 검사합니다.</p><pre><code>pnpm -C 1-fe-host openui:check
+pnpm -C 1-fe-host exec vitest run --project generative-ui canvas-drop.test.ts canvas-grid.test.ts canvas-program.test.ts
+pnpm -C 3-langgraph-fast test tests/server/test_research_canvas_drafts_api.py</code></pre><p>실제 브라우저에서는 표를 다른 카드에 넣어 저장 1회, Escape 취소에 저장 0회, 되돌리기와 재열기를 확인합니다. 실제 모델을 평가할 때는 먼저 질문별 기대 근거·값·화면 구성을 정하고 실제 응답·화면·저장본을 함께 대조합니다. 이 런북의 모의 실행은 예시 상태로만 작동합니다.</p></details></section>
+</main></div>
+<footer class="book-footer"><div class="wrap"><span>Dynamic Canvas · 설계 런북</span><a href="#top">처음으로 ↑</a></div></footer>
+<script>
+(() => {
+  const plate = document.getElementById('plate');
+  const descriptions = ['질문과 기준 리비전을 한 턴으로 제출합니다.', '모델과 도구가 자료를 조회하고 편집 후보를 만듭니다.', '검증된 선언을 Host가 화면에 표시합니다.', '작업본을 확정하면 사용자가 블록을 다시 편집할 수 있습니다.'];
+  let index = 0;
+  let timer;
+  function select(i) {
+    index = i;
+    plate.querySelectorAll('[data-stage]').forEach((part,j) => part.dataset.lit = String(i === j));
+    document.getElementById('map-text').textContent = descriptions[i];
+  }
+  function pause() {
+    clearInterval(timer); timer = undefined;
+    plate.classList.remove('running');
+    document.getElementById('map-play').textContent = '흐름 재생';
+    document.getElementById('map-play').setAttribute('aria-pressed','false');
+  }
+  document.getElementById('map-play').onclick = () => {
+    if (timer) return pause();
+    if (index === 3) select(0);
+    plate.classList.add('running');
+    document.getElementById('map-play').textContent = '일시 정지';
+    document.getElementById('map-play').setAttribute('aria-pressed','true');
+    timer = setInterval(() => { select(index + 1); if (index === 3) pause(); }, 1700);
+  };
+  document.getElementById('map-next').onclick = () => {pause(); select((index + 1) % 4);};
+  document.addEventListener('visibilitychange', () => {if (document.hidden) pause();});
+  const routes = [
+    [['browser','host','fast'],'브라우저 → Host 프록시 → FastAPI','threadId가 가리키는 그래프에 질문, turnId, expectedRevision을 전달합니다.'],
+    [['fast','bff'],'FastAPI의 SEC 도구 → BFF → 도구 결과','공시 조회가 필요한 경로에서 발행사와 보고 기간에 해당하는 자료를 읽어 모델에 돌려줍니다. 질문에 따라 다른 데이터 도구를 선택할 수 있습니다.'],
+    [['fast','host'],'FastAPI → Host 검증기 → FastAPI','편집 후보를 공용 카탈로그와 작업본 구조로 검사합니다. 검증 결과가 편집 도구와 커밋 판단에 돌아갑니다.'],
+    [['fast','host','browser'],'FastAPI → Host 프록시 → 브라우저','SSE(Server-Sent Events)로 상태와 도구 활동, 검증된 패치, 인라인 답변이 차례로 도착할 수 있습니다. 브라우저는 이벤트 종류별로 화면을 갱신합니다.'],
+    [['browser','host','fast'],'브라우저 → Host 프록시 → FastAPI 체크포인트','실행 종료 후 최신 document와 revision을 다시 읽습니다. 다음 질문과 사용자의 직접 편집이 같은 저장 상태에서 시작합니다.']
+  ];
+  const seq=document.getElementById('route-lab');
+  function route(i) {
+    const [hosts,line,caption]=routes[i];
+    seq.querySelectorAll('[data-host]').forEach(el=>el.dataset.on=String(hosts.includes(el.dataset.host)));
+    seq.querySelectorAll('[data-route]').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.route)===i)));
+    seq.querySelector('[data-line]').textContent=line;seq.querySelector('[data-caption]').textContent=caption;
+    const result=seq.querySelector('.route-result');result.classList.remove('arrive');void result.offsetWidth;result.classList.add('arrive');
+  }
+  seq.querySelectorAll('[data-route]').forEach(btn=>btn.onclick=()=>route(Number(btn.dataset.route)));
+  route(0);
+  const lab = document.getElementById('revision-lab');
+  const field = key => document.getElementById('r-'+key);
+  let rev = {a:7, b:7, server:7}, sharedRev;
+  function update(label, request, message) {
+    for (const key of Object.keys(rev)) {
+      const value = 'r'+rev[key], el=field(key);
+      if(el.textContent !== value) {
+        el.parentElement.classList.remove('changed'); void el.offsetWidth;
+        el.parentElement.classList.add('changed');
+        el.textContent = value;
+      }
+    }
+    field('http').textContent=label; field('request').textContent=request;
+    field('info').textContent=message;
+    field('share').textContent=sharedRev===undefined?'공유본 없음':'공유본 · 발행 시점 r'+sharedRev+'의 고정된 화면';
+  }
+  lab.querySelectorAll('[data-save]').forEach(btn => btn.onclick = () => {
+    const key=btn.dataset.save, name=key.toUpperCase(), expected=rev[key];
+    if(expected !== rev.server) {
+      rev[key]=rev.server;
+      update('409 → GET','PATCH · expectedRevision = '+expected,'탭 '+name+'의 편집이 충돌했습니다. 최신 r'+rev.server+'을 다시 읽었습니다. 같은 버튼으로 다시 저장해 보세요.');
+    } else {
+      rev.server++; rev[key]=rev.server;
+      update('200 OK','PATCH · expectedRevision = '+expected,'탭 '+name+'의 변경을 r'+rev.server+'에 저장했습니다. 다른 탭은 이전 작업본을 보고 있습니다.');
+    }
+  });
+  lab.querySelector('[data-publish]').onclick=()=>{sharedRev=rev.server;update('발행','POST /api/research-canvas/shares','r'+rev.server+'의 표시값을 독립된 공유본에 복사했습니다. 다음 작업본 편집은 이 발행본에 영향을 주지 않습니다.');};
+  lab.querySelector('[data-reset]').onclick=()=>{rev={a:7,b:7,server:7}; sharedRev=undefined;update('READY','GET → document, revision','두 탭 모두 리비전 7의 작업본을 열었습니다.');};
+  const expand=document.getElementById('toggle-code'), details=[...document.querySelectorAll('main details')];
+  function reflect(){const all=details.every(el=>el.open);expand.textContent=all?'모두 접기':'모두 펼치기';expand.setAttribute('aria-pressed',String(all));}
+  expand.onclick=()=>{const all=details.every(el=>el.open); details.forEach(el=>el.open=!all);reflect();};
+  details.forEach(el=>el.addEventListener('toggle',reflect));
+  let printState;
+  window.addEventListener('beforeprint',()=>{printState=details.map(el=>el.open);details.forEach(el=>el.open=true);});
+  window.addEventListener('afterprint',()=>{if(printState) details.forEach((el,i)=>el.open=printState[i]);});
+  const chapters=[...document.querySelectorAll('main .chapter')], links=[...document.querySelectorAll('.rail nav a')];
+  const bar=document.querySelector('.progress-line');
+  let queued=false;
+  function position() {
+    queued=false; let current=chapters[0];
+    for(const ch of chapters) if(ch.getBoundingClientRect().top<innerHeight*.34) current=ch;
+    links.forEach(a=>a.setAttribute('aria-current',String(a.hash==='#'+current.id)));
+    bar.style.width=(100*window.scrollY/Math.max(document.documentElement.scrollHeight-innerHeight,1))+'%';
+  }
+  function schedule(){if(!queued){queued=true;requestAnimationFrame(position);}}
+  addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);position();
+})();
+</script>
+</body></html>
