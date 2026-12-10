@@ -299,13 +299,12 @@ test("keeps chart editing controls on hover and updates RSI without rerunning th
   expect(requests).toHaveLength(1);
 });
 
-test("keeps sibling Disclosure and editor undo across Escape and the next drop", async ({ page }) => {
+test("keeps sibling editor state and undo across Escape and the next drop", async ({ page }) => {
   const program = [
-    "root = Col([first, second, third, disclosure, memo])",
+    "root = Col([first, second, third, memo])",
     'first = Card([Title("첫 근거"), Text("첫 값")])',
     'second = Card([Title("둘째 근거"), Text("둘째 값")])',
     'third = Card([Title("셋째 근거"), Text("셋째 값")])',
-    'disclosure = Disclosure("펼침 상태", [Text("펼친 내용")])',
     'memo = RichTextEditor($memo, "편집기 기록")',
     '$memo = {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"초기 메모"}]}]}',
   ].join("\n");
@@ -313,9 +312,6 @@ test("keeps sibling Disclosure and editor undo across Escape and the next drop",
   const article = (name: string) => region.getByRole("article", { name, exact: true });
   const handle = article("첫 근거").getByRole("button", { name: "첫 근거 이동", exact: true });
   const editor = region.getByRole("textbox", { name: "편집기 기록", exact: true });
-  const body = region.getByText("펼친 내용", { exact: true });
-  await article("펼침 상태").locator("summary").click();
-  await expect(body).toBeVisible();
   await editor.fill("수정된 메모");
   await expect.poll(() => fixture.writes.length).toBeGreaterThan(0);
   await expect(actions).toBeEnabled();
@@ -325,7 +321,6 @@ test("keeps sibling Disclosure and editor undo across Escape and the next drop",
     await expect(region.getByRole("status", { name: "드롭 위치", exact: true })).toHaveText("셋째 근거 뒤로 이동");
   } });
   await expect(region.getByRole("status", { name: "드롭 위치", exact: true })).toHaveCount(0);
-  await expect(body).toBeVisible();
   await expect(editor).toHaveText("수정된 메모");
   expect(fixture.writes).toHaveLength(before);
   expect((await bounds(article("첫 근거"))).y).toBeLessThan((await bounds(article("셋째 근거"))).y);
@@ -333,7 +328,6 @@ test("keeps sibling Disclosure and editor undo across Escape and the next drop",
   await drag(page, handle, article("셋째 근거"), "after");
   await expect.poll(() => fixture.writes.length).toBe(before + 1);
   await expect(actions).toBeEnabled();
-  await expect(body).toBeVisible();
   await expect(editor).toHaveText("수정된 메모");
   await expect.poll(async () => (await bounds(article("첫 근거"))).y > (await bounds(article("셋째 근거"))).y).toBe(true);
 

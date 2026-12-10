@@ -49,7 +49,7 @@ class CompositionModel:
                 + dumps(context["chartFallback"])
                 + ",0)"
             )
-            panel = f"QueryPanel([FinancialChartPlot({name})],Action([@Run({name})]),[],{instances},catalog)"
+            panel = f'Col([Button("데이터 새로고침",Action([@Run({name})])),IndicatorControls({instances},catalog),FinancialChartPlot({name})])'
             if "declaration" in item:
                 declarations.append(f'{item["declaration"]} = {panel}')
                 nodes.append(item["declaration"])

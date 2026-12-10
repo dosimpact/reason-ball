@@ -352,7 +352,7 @@ async def test_auto_quote_can_identify_the_requested_edit_target():
 
 def test_scoped_patch_preserves_reactive_dependencies_and_named_children():
     code = """root = Col([parent],3)
-parent = Card([Title("제목"),first,second,QueryPanel([Text("Query()")],Action([@Run(price)]))])
+parent = Card([Title("제목"),first,second,Col([Text("Query()"),Button("조회",Action([@Run(price)]))])])
 first = Card([])
 second = Card([])"""
     parts = statements(code)
@@ -851,8 +851,8 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
     ]
     assert 'Query("research_canvas_fred",{series:"FEDFUNDS"}' in trend
     assert 'Chart("line",' in trend and '.rows,"date",["value"]' in trend
-    assert 'Disclosure("관측값 표"' in trend
-    assert 'Disclosure("관측값 표"' not in unemployment
+    assert 'Title("관측값 표"' in trend
+    assert 'Title("관측값 표"' not in unemployment
     assert "4.75" not in trend
     assert 'researchSummary = RichTextEditor(' in synthesis
     evidence = model.answers[0]["panels"]
@@ -1072,7 +1072,7 @@ async def test_monthly_fred_comparison_generates_a_live_query_without_embedded_o
         assert 'Query("research_canvas_fred_monthly_comparison"' in program
         assert '"series_ids": ["FEDFUNDS", "DGS10"]' in program
         assert '"months": 6, "aggregation": "last", "transform": "levels"' in program
-        assert "QueryPanel(" in program and "Action([@Run(" in program
+        assert 'Button("데이터 새로고침"' in program and "Action([@Run(" in program
         assert ".asOf" in program and ".sources" in program
         assert "2025-08" not in program
     assert 'Chart("line",' in chart and ".rows" in chart and ".fieldUnits" in chart

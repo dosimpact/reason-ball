@@ -39,7 +39,7 @@
   body:has(.ta-canvas-panel) .ta-canvas-grid,body:has(.ta-canvas-panel) .react-grid-layout{display:block;height:auto!important}
   body:has(.ta-canvas-panel) .ta-canvas-item{position:static!important;transform:none!important;width:100%!important;display:block;min-height:0!important;height:auto!important;break-inside:auto;margin:0 0 18px;box-shadow:none;overflow:visible}
   body:has(.ta-canvas-panel) .ta-canvas-item-content{overflow:visible}
-  body:has(.ta-canvas-panel) .ta-canvas-item-content .iui-query-panel:not(:has(.iui-financial-chart,.iui-chart)),body:has(.ta-canvas-panel) .ta-canvas-item-content .iui-indicator-controls{display:none!important}
+  body:has(.ta-canvas-panel) .ta-canvas-item-content .iui-indicator-controls{display:none!important}
   body:has(.ta-canvas-panel) .ta-canvas-item-content .iui-indicator-summary{break-inside:avoid}
   body:has(.ta-canvas-panel) .ta-canvas-item-heading button{display:none}
   body:has(.ta-canvas-panel) .ta-canvas-item-meta{color:#444}

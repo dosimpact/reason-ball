@@ -29,16 +29,6 @@ type Story = StoryObj<typeof meta>;
 
 export const TextCard: Story = { args: { id: "research-canvas-text-card" } };
 export const Markdown: Story = { args: { id: "research-canvas-markdown" } };
-export const Disclosure: Story = {
-  args: { id: "research-canvas-disclosure" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const content = canvas.getByText(/예시 발췌/);
-    await expect(content).not.toBeVisible();
-    await userEvent.click(canvas.getByText("공시 근거 펼치기"));
-    await expect(content).toBeVisible();
-  },
-};
 export const Stat: Story = { args: { id: "research-canvas-stat" } };
 export const Table: Story = { args: { id: "research-canvas-table" } };
 export const LineAndBar: Story = {

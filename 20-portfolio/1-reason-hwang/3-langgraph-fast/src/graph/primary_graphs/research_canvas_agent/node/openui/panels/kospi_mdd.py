@@ -77,7 +77,7 @@ def kospi_ranking_panel(name, observation, panel):
         f'@Count({data}.insufficientYears) > 0 ? Caption("낙폭을 계산할 유효 관측이 부족한 연도 " + @Join({data}.insufficientYears,", ")) : Caption("")',
         f'Text("고가·저가 누락 " + @Count({data}.missingDates) + "일 · 유효 일봉 " + {data}.observations + "개")',
         f'@Count({data}.missingDates) > 0 ? Caption("제외된 일봉 날짜 " + @Join(@Take({data}.missingDates,10),", ")) : Caption("")',
-        f'@Count({data}.missingDates) > 10 ? Disclosure("제외 일봉 전체 날짜",[Text(@Join({data}.missingDates,", "))]) : Caption("")',
+        f'@Count({data}.missingDates) > 10 ? Col([Title("제외 일봉 전체 날짜"),Text(@Join({data}.missingDates,", "))]) : Caption("")',
     ]
     missing_requested_years = [year for year in years if year not in observed_years]
     if missing_requested_years:
@@ -113,7 +113,7 @@ def kospi_ranking_panel(name, observation, panel):
     if "event" in fields or "eventDate" in fields:
         detail.extend([
             'Caption("사건은 낙폭 구간에 포함된 공개 기록입니다. 하락과의 인과관계는 별도 검토가 필요합니다.")',
-            f'Disclosure("표에 표시한 사건 원문",@Each({rank},"row",row.eventUrl ? Markdown("- [" + row.eventDate + " " + row.event + "](" + row.eventUrl + ")") : Caption("")))',
+            f'Col([Title("표에 표시한 사건 원문"),Col(@Each({rank},"row",row.eventUrl ? Markdown("- [" + row.eventDate + " " + row.event + "](" + row.eventUrl + ")") : Caption("")))])',
         ])
     defaults = {
         "status": "loading", "rows": [], "top": [], "firstDate": "—", "asOf": "—",
@@ -121,7 +121,7 @@ def kospi_ranking_panel(name, observation, panel):
         "observations": 0, "heatmap": [],
         "sourceUrl": "https://stock.naver.com/domestic/index/KOSPI/price",
     }
-    refresh = f"QueryPanel([{','.join(detail)}],Action([@Run({data})]))"
+    refresh = f"Col([Button(\"데이터 새로고침\",Action([@Run({data})])),{','.join(detail)}])"
     view = f"Col([{selector},{refresh}])" if selector else refresh
     return [
         f'{data} = Query("research_canvas_kospi_mdd",{{}},{literal(defaults)})',
@@ -146,7 +146,7 @@ def kospi_overview() -> list[tuple[list[str], list[str]]]:
             ["kospiVerification"],
             [
                 'kospiData = Query("research_canvas_kospi_mdd",{},{rows:[],top:[],status:"loading",asOf:"—",firstDate:"—",fetchedAt:"—",unavailableYears:[],missingDates:[]})',
-                "kospiVerification = QueryPanel([kospiDates],Action([@Run(kospiData)]))",
+                "kospiVerification = Col([Button(\"데이터 새로고침\",Action([@Run(kospiData)])),kospiDates])",
                 'kospiDates = Card([Title("검토 완료일·시세 반영 기준"),Row([Card([Caption("산식 검증일"),Title("2026-11-25","xl"),Caption("연도 경계·고점과 저점의 순서·결측 처리에 대한 자동 테스트 기준일입니다.")],"soft"),Card([Caption("표에 반영된 마지막 확정 일봉"),Title(kospiData.asOf,"xl"),Caption("서버 조회 시각 " + kospiData.fetchedAt)],"soft")],3),Text("새로고침하면 원자료를 다시 받아 연간 표와 Top 10을 함께 갱신합니다. 한국 시간 기준 오늘 일봉은 제외하므로 장 마감 자료는 다음 날부터 반영됩니다."),Caption("최신 봉이 추가돼도 기존 최대낙폭보다 큰 하락이 발생하기 전에는 값이 유지됩니다. 시세 갱신은 사건 해설의 검토 완료와 별개입니다.")])',
             ],
         ),
@@ -164,7 +164,7 @@ def kospi_overview() -> list[tuple[list[str], list[str]]]:
             ["kospiSources"],
             [
                 f"kospiEventSources = Markdown({literal(event_sources)})",
-                'kospiSources = Card([Title("원자료와 확인 범위"),Markdown("[Npay 증권 코스피 차트·시세](https://stock.naver.com/domestic/index/KOSPI/price)"),Text("요청 범위는 1988년부터입니다. Npay 일봉 제공 범위는 1990년 1월 4일부터이며 1988·1989년은 표와 순위에서 제외합니다."),@Count(kospiData.missingDates) > 0 ? Caption("장중 고가·저가 누락으로 제외된 원자료 행 " + @Count(kospiData.missingDates) + "개") : Caption(""),Caption("하락률은 (저가 ÷ 앞선 고가 − 1) × 100으로 계산합니다. 구간 내 확인 사건은 공개 기록에서 날짜를 확인한 사건으로, 시세 하락의 인과관계는 별도 검토가 필요합니다."),Disclosure("사건 원문",[kospiEventSources])])',
+                'kospiSources = Card([Title("원자료와 확인 범위"),Markdown("[Npay 증권 코스피 차트·시세](https://stock.naver.com/domestic/index/KOSPI/price)"),Text("요청 범위는 1988년부터입니다. Npay 일봉 제공 범위는 1990년 1월 4일부터이며 1988·1989년은 표와 순위에서 제외합니다."),@Count(kospiData.missingDates) > 0 ? Caption("장중 고가·저가 누락으로 제외된 원자료 행 " + @Count(kospiData.missingDates) + "개") : Caption(""),Caption("하락률은 (저가 ÷ 앞선 고가 − 1) × 100으로 계산합니다. 구간 내 확인 사건은 공개 기록에서 날짜를 확인한 사건으로, 시세 하락의 인과관계는 별도 검토가 필요합니다."),Col([Title("사건 원문"),kospiEventSources])])',
             ],
         ),
     ]

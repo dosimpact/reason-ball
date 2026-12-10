@@ -17,7 +17,7 @@ script:pre-request {
     "root = Col([reference, other, parent])",
     'reference = Card([Title("참고"), Text("오렌지 42")])',
     'other = Card([Title("수정 대상"), Text("이전 내용")])',
-    'parent = Card([Title("중첩 대상"), child])',
+    'parent = Col([Title("중첩 대상"), child])',
     'child = Card([Title("기존 자식"), Text("유지")])',
   ].join("\n");
   const document = {

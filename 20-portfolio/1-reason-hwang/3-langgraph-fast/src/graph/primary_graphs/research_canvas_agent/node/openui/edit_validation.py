@@ -31,7 +31,7 @@ _MAX_ERROR_LENGTH = 600
 _MAX_CAPTURES = 128
 _CAPTURE_PREFIX = "candidate-"
 _QUERY = re.compile(r"=\s*Query\s*\(")
-_PANEL = re.compile(r"\b(Card|QueryPanel|Disclosure|Tabs|Table|Chart|FinancialChartPlot)\s*\(")
+_PANEL = re.compile(r"\b(Card|Col|Row|Grid|Tabs|Table|Chart|FinancialChartPlot)\s*\(")
 _LENGTH_ERROR = re.compile(r"\b(?:length|characters|character|too big|길이|문자)\b.*256[_,]?000|256[_,]?000.*(?:characters|character|자)", re.IGNORECASE)
 
 

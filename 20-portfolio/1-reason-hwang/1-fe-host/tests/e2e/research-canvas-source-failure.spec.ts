@@ -23,7 +23,7 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
       "root = Col([fundamentals, employment])",
       'sec = Query("research_canvas_sec", {ticker:"SNDK"}, {rows:[]})',
       'fred = Query("research_canvas_fred", {series:"UNRATE"}, {rows:[]})',
-      'fundamentals = Card([Title("샌디스크 실적"), QueryPanel([ResearchCanvasData("sec",sec)],Action([@Run(sec)]))])',
+      'fundamentals = Card([Title("샌디스크 실적"), ResearchCanvasData("sec",sec),Button("데이터 새로고침",Action([@Run(sec)]))])',
       'employment = Card([Title("미국 실업률"), ResearchCanvasData("fred",fred)])',
     ].join("\n");
     const blocks = ["fundamentals", "employment"].map((declaration, index) => ({

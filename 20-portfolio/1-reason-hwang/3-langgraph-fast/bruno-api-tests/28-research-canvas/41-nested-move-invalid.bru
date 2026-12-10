@@ -1,5 +1,5 @@
 meta {
-  name: RC-LAYOUT-001 Nested move batch rejects cycles and pinned sources
+  name: RC-LAYOUT-001 Nested move batch rejects cycles, pinned sources and non-layout targets
   type: http
   seq: 41
 }
@@ -25,6 +25,16 @@ script:pre-request {
     return error.response;
   });
   bru.setVar("nestedMovePinnedResult", { status: pinned.status, body: pinned.data });
+  const cardAttempt = { ...inside, targetId: ids.moving, blockId: ids.c };
+  const card = await bru.sendRequest({
+    method: "POST",
+    url: bru.getEnvVar("uiBaseUrl") + "/api/sec-ui/validate",
+    data: { researchCanvasDraft: { ...stage, edits: [cardAttempt] } },
+  }).catch(error => {
+    if (!error.response) throw error;
+    return error.response;
+  });
+  bru.setVar("nestedMoveCardResult", { status: card.status, body: card.data });
   const cycleAttempt = { kind: "move", blockId: ids.destination, targetId: ids.leaf, position: "inside" };
   req.setBody({ researchCanvasDraft: { ...stage, edits: [inside, cycleAttempt] } });
 }
@@ -34,6 +44,12 @@ assert {
 tests {
   test("A later move under a descendant rejects the full batch without a partial document", function () {
     const body = res.getBody();
+    expect(body.errors.join(" ")).to.include("이 위치에서는 블록을 옮길 수 없습니다.");
+    expect(body).not.to.have.property("document");
+  });
+  test("An inside move into an existing Card with children is rejected", function () {
+    const { status, body } = bru.getVar("nestedMoveCardResult");
+    expect(status).to.equal(422);
     expect(body.errors.join(" ")).to.include("이 위치에서는 블록을 옮길 수 없습니다.");
     expect(body).not.to.have.property("document");
   });

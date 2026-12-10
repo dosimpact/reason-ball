@@ -67,7 +67,7 @@ export function IndicatorControlsView({ catalog, value, onApply, disabled = fals
 export const IndicatorControls = defineComponent({
   name: "IndicatorControls",
   props: z.object({ value: reactive(z.string()), catalog: indicatorCatalogSchema.nullable() }),
-  description: "Edit technical indicator instances from the trusted catalog. Bind value to $chart_instances JSON string and pass the catalog Query result. Supports repeated names with independent instanceIds, parameter drafts, optional signal and explicit model-free Apply. Keep inside the chart QueryPanel.",
+  description: "Edit technical indicator instances from the trusted catalog. Bind value to $chart_instances JSON string and pass the catalog Query result. Supports repeated names with independent instanceIds, parameter drafts, optional signal and explicit model-free Apply. Place alongside the chart and its query controls.",
   component: function IndicatorControlsComponent({ props, statementId }) {
     const field = useStateField(statementId ?? "indicator-instances", props.value);
     const streaming = useIsStreaming();

@@ -25,13 +25,13 @@ def test_canvas_context_has_independent_server_owned_items():
 
 
 def test_canvas_declaration_guard_checks_direct_children_and_disallows_wrappers():
-    valid = 'root = Col([Text("CanvasItem(fake)"), canvasChart], 2)\ncanvasChart = QueryPanel([])'
+    valid = 'root = Col([Text("CanvasItem(fake)"), canvasChart], 2)\ncanvasChart = Col([])'
     assert canvas_item_errors(valid, {"canvasChart"}) == []
     assert canvas_item_errors(valid, {"canvasChart", "canvasIndicator0"})
     assert canvas_item_errors(valid.replace("canvasChart],", "Col([canvasChart])],"), {"canvasChart"})
     assert canvas_item_errors(valid.replace("canvasChart],", "canvasChart, canvasChart],"), {"canvasChart"})
     assert canvas_item_errors(valid.replace("canvasChart],", "canvasChart, Col([canvasChart])],"), {"canvasChart"})
-    assert canvas_item_errors(valid + "\ncanvasChart = QueryPanel([])", {"canvasChart"})
+    assert canvas_item_errors(valid + "\ncanvasChart = Col([])", {"canvasChart"})
     assert canvas_item_errors(valid + '\nother = CanvasItem("saved:chart", "", [])', {"canvasChart"})
 
 
@@ -97,7 +97,7 @@ async def test_canvas_model_generation_preserves_evidence_and_validates_declarat
             names = [item["declaration"] for item in items]
             return {"program": "\n".join([
                 f"root = Col([{','.join(names)}], 2)",
-                *(f"{name} = QueryPanel([FinancialChartPlot(chart)])" for name in names),
+                *(f"{name} = Col([FinancialChartPlot(chart)])" for name in names),
                 'chart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})',
             ])}
 

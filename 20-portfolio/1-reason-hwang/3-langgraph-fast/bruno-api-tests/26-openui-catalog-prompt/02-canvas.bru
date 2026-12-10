@@ -21,8 +21,8 @@ tests {
     const state=events.filter(e=>e.name==="values").at(-1).data;const report=state.canvas_reports[state.canvas_report_id];expect(report.status).to.equal("ready");
     expect(report.program).not.to.include('CanvasItem(');expect(state.presentation.canvasItems).to.have.lengthOf(4);expect(report.program).to.include('FinancialChartPlot(');expect(report.program).to.include('technical_analysis_chart');
     expect(report.program).to.include(',"instances":$chart0_instances}');
-    expect(report.program).to.include('[],$chart0_instances,catalog)');
-    expect(report.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|IndicatorControls)\s*\(/);
+    expect(report.program).to.include('IndicatorControls($chart0_instances,catalog)');
+    expect(report.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|Disclosure|QueryPanel)\s*\(/);
     expect(Object.keys(report.elements)).to.have.lengthOf(4);
     bru.setVar("catalogProgramJson",JSON.stringify(report.program));
   });

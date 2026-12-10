@@ -27,7 +27,7 @@ def _sample_financials() -> StarterExample:
         answer=comparison,
         panels=(
             ExamplePanel("sampleOverview", "가상 기업 실적", r'''
-                sampleOverview = Card([Title("가상 기업 실적"),Row([Badge("가상 데이터","info"),Caption("2025년 3분기 · 실제 기업 실적과 무관")],2),Text("가람과 누리의 성장과 수익성을 비교합니다."),sampleStats,Divider(),sampleFinancials,Disclosure("분석 메모 펼치기",[Markdown("### 비교 기준\n- **매출**은 백만 USD로 비교합니다.\n- **영업이익률**은 매출 대비 영업이익의 비중입니다.")])])
+                sampleOverview = Card([Title("가상 기업 실적"),Row([Badge("가상 데이터","info"),Caption("2025년 3분기 · 실제 기업 실적과 무관")],2),Text("가람과 누리의 성장과 수익성을 비교합니다."),sampleStats,Divider(),sampleFinancials,Col([Title("분석 메모"),Markdown("### 비교 기준\n- **매출**은 백만 USD로 비교합니다.\n- **영업이익률**은 매출 대비 영업이익의 비중입니다.")])])
                 sampleStats = Grid([sampleRevenueStat,sampleMarginStat],2,180,3)
                 sampleRevenueStat = Box([Caption("가람 매출 (백만 USD)"),Title("100")],"col",1,3,"surface","md")
                 sampleMarginStat = Box([Caption("가람 영업이익률"),Title("28%")],"col",1,3,"surface","md")
@@ -132,7 +132,7 @@ def _technical_analysis() -> StarterExample:
                 $period = "60"
                 defaultPrices = Query("technical_analysis_chart",{{ticker:$ticker,count:$period,interval:"1d",schema_version:2,instances:{sma}}},{{bars:[],status:"loading"}})
                 exampleDaily = Card([Title("가격·거래량"),Caption("완료 봉 · Yahoo Finance"),exampleDailyQuery])
-                exampleDailyQuery = QueryPanel([exampleDailyChart,{price_provenance("defaultPrices")}],Action([@Run(defaultPrices)]),[SymbolSearch($ticker,[],"조회 종목"),Select($period,["60","120","200"],"조회 봉 수")])
+                exampleDailyQuery = Col([SymbolSearch($ticker,[],"조회 종목"),Select($period,["60","120","200"],"조회 봉 수"),Button("데이터 새로고침",Action([@Run(defaultPrices)])),exampleDailyChart,{price_provenance("defaultPrices")}])
                 exampleDailyChart = FinancialChartPlot(defaultPrices)
             '''),
             ExamplePanel("exampleChartSettings", "기술지표 구성 실습", f'''
@@ -143,9 +143,9 @@ def _technical_analysis() -> StarterExample:
                 indicatorCatalog = Query("technical_analysis_catalog",{{}},null)
                 filteredPrices = Query("technical_analysis_chart",{{ticker:$ticker,count:$exampleCount,interval:$exampleInterval,schema_version:2,instances:$exampleInstances}},{{bars:[],indicators:[],status:"loading"}},0)
                 exampleChartSettings = Card([Title("기술지표 구성 실습"),SegmentedControl($examplePlotStyle,[{{value:"candle",label:"캔들"}},{{value:"line",label:"선"}}]),exampleChartQuery])
-                exampleChartQuery = QueryPanel([examplePlot,exampleIndicatorSummary,{price_provenance("filteredPrices")}],Action([@Run(filteredPrices)]),[Select($exampleInterval,[{{value:"1d",label:"일봉"}},{{value:"1wk",label:"주봉"}}],"지표 조회 주기"),Select($exampleCount,["60","120","200"],"지표 조회 봉 수")],$exampleInstances,indicatorCatalog)
+                exampleChartQuery = Col([Select($exampleInterval,[{{value:"1d",label:"일봉"}},{{value:"1wk",label:"주봉"}}],"지표 조회 주기"),Select($exampleCount,["60","120","200"],"지표 조회 봉 수"),Button("데이터 새로고침",Action([@Run(filteredPrices)])),IndicatorControls($exampleInstances,indicatorCatalog),examplePlot,exampleIndicatorSummary,{price_provenance("filteredPrices")}])
                 examplePlot = FinancialChartPlot(filteredPrices,"starter-price",$examplePlotStyle)
-                exampleIndicatorSummary = Disclosure("지표 요약",[Table(["지표","시그널","계산 상태"],@Each(filteredPrices.indicators,"indicator",[indicator.label,indicator.signal ? indicator.signal.state : "—",indicator.status == "error" ? indicator.error : "완료"]))])
+                exampleIndicatorSummary = Col([Title("지표 요약"),Table(["지표","시그널","계산 상태"],@Each(filteredPrices.indicators,"indicator",[indicator.label,indicator.signal ? indicator.signal.state : "—",indicator.status == "error" ? indicator.error : "완료"]))])
             '''),
         ),
     )
@@ -159,14 +159,14 @@ def _source_observations() -> StarterExample:
                 $ticker = "AAPL"
                 filingResults = Query("research_canvas_sec",{ticker:$ticker},{rows:[],status:"loading"})
                 exampleFilings = Card([Title("SEC 분기 재무"),Caption("SEC EDGAR · 표에서 회계 기간과 공시 근거를 확인하세요."),exampleSecQuery])
-                exampleSecQuery = QueryPanel([exampleFilingTable],Action([@Run(filingResults)]),[SymbolSearch($ticker,[],"공시 종목")])
+                exampleSecQuery = Col([SymbolSearch($ticker,[],"공시 종목"),Button("데이터 새로고침",Action([@Run(filingResults)])),exampleFilingTable])
                 exampleFilingTable = ResearchCanvasData("sec",filingResults)
             '''),
             ExamplePanel("exampleRates", "FRED 금리 관측", '''
                 $exampleFredSeries = "DGS10"
                 rateResults = Query("research_canvas_fred",{series:$exampleFredSeries},{rows:[],status:"loading"})
                 exampleRates = Card([Title("FRED 금리 관측"),Caption("관측일 기준 · 단위는 %"),exampleRateQuery,Link("FRED에서 지표 정의 보기","https://fred.stlouisfed.org/series/" + $exampleFredSeries)])
-                exampleRateQuery = QueryPanel([exampleRateChart,exampleRateTable],Action([@Run(rateResults)]),[Select($exampleFredSeries,[{value:"DGS10",label:"미국 10년 국채 수익률"},{value:"FEDFUNDS",label:"미국 연방기금금리"}],"금리 지표")])
+                exampleRateQuery = Col([Select($exampleFredSeries,[{value:"DGS10",label:"미국 10년 국채 수익률"},{value:"FEDFUNDS",label:"미국 연방기금금리"}],"금리 지표"),Button("데이터 새로고침",Action([@Run(rateResults)])),exampleRateChart,exampleRateTable])
                 exampleRateChart = Chart("line",@Each(@Filter(rateResults.rows,"value","!=",null),"observation",{date:observation.date,"금리":observation.value}),"date",["금리"],"percent")
                 exampleRateTable = ResearchCanvasData("fred",rateResults)
             '''),

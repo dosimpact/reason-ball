@@ -1,5 +1,5 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
-import { researchCanvasBlockComponents, researchCanvasChildSlots } from "@/shared/lib/research-canvas-components";
+import { researchCanvasBlockComponents, researchCanvasChildSlots, researchCanvasDropContainers } from "@/shared/lib/research-canvas-components";
 import { canvasCommonTicker, normalizeCanvasTicker, MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
@@ -9,8 +9,8 @@ const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const componentTitles: Record<string, string> = {
   Card: "분석 카드", Col: "분석 그룹", Row: "가로 그룹", Box: "분석 상자", Grid: "그리드",
   FinancialChart: "가격 차트", FinancialChartPlot: "가격 차트", ResearchCanvasRsi: "RSI",
-  FinancialSeriesChart: "시계열 차트", Disclosure: "안내", Table: "표", ResearchCanvasData: "데이터",
-  Chart: "차트", QueryPanel: "조회 패널", RadarChart: "레이더 차트", WaterfallChart: "워터폴 차트",
+  FinancialSeriesChart: "시계열 차트", Table: "표", ResearchCanvasData: "데이터",
+  Chart: "차트", RadarChart: "레이더 차트", WaterfallChart: "워터폴 차트",
   SankeyDiagram: "흐름도", Heatmap: "히트맵", Treemap: "트리맵", RichTextEditor: "문서 편집",
 };
 export function splitSource(source: string, separators: string): string[] {
@@ -217,8 +217,8 @@ function programForDeclaration(statements: Map<string, string>, declaration: str
 
 function heading(expression: string, component: string): string | undefined {
   const call = componentCall(expression);
-  if (component === "Disclosure" || component === "CanvasItem" || component === "RichTextEditor") {
-    const title = call?.args[component === "Disclosure" ? 0 : 1];
+  if (component === "CanvasItem" || component === "RichTextEditor") {
+    const title = call?.args[1];
     const ast = parseExpression(tokenize(title ?? ""));
     if (ast.k === "Str") return ast.v;
   }
@@ -245,7 +245,7 @@ export function canvasBlockPresentation(snapshot: Snapshot) {
 
     const expression = statements.get(block.declaration ?? "") ?? "";
     const component = componentCall(expression)?.name ?? "";
-    const ownTitle = component === "Disclosure" || component === "RichTextEditor" || childSlots(expression).some(slot => slot.items.some(item =>
+    const ownTitle = component === "RichTextEditor" || childSlots(expression).some(slot => slot.items.some(item =>
       componentCall(statements.get(item) ?? item)?.name === "Title"));
     const repeatedTitle = ancestors.some(ancestor => ancestor.title === block.title);
     const defaultTitle = componentTitles[component] ?? component;
@@ -443,10 +443,15 @@ export function appendCanvasReferences(program: string, parentDeclaration: strin
   return serialize(statements);
 }
 
+function canvasDropSlot(value: string) {
+  const component = componentCall(value)?.name;
+  if (component && researchCanvasDropContainers.has(component)) return childSlots(value)[0];
+}
+
 export function canNestCanvasBlock(snapshot: Snapshot, id: string): boolean {
   const declaration = snapshot.blocks.find(block => block.id === id)?.declaration;
   const value = declaration ? canvasStatements(snapshot.program ?? "").get(declaration) : undefined;
-  return !!value && childSlots(value).length > 0;
+  return Boolean(value && canvasDropSlot(value));
 }
 
 /** Write one editable run's visible order into its slot, leaving the other runs and literals in place. */
@@ -483,11 +488,13 @@ export function moveCanvasBlock(snapshot: Snapshot, id: string, targetId: string
   const entries = locations(statements);
   const from = entries.find(entry => entry.declaration === source.declaration);
   const to = entries.find(entry => entry.declaration === target?.declaration);
-  if (!from || (target && !to)) return current;
+  if (!from || (target && !to) || (!target && position !== "inside")) return current;
   const nesting = position === "inside" || !to;
   const destination = nesting ? target?.declaration ?? "root" : to.owner;
-  const destinationValue = statements.get(destination)!;
-  const destinationSlot = nesting ? childSlots(destinationValue)[0] : childSlots(destinationValue).find(item => item.index === to.slot);
+  const destinationValue = statements.get(destination) ?? "";
+  const destinationSlot = nesting
+    ? target ? canvasDropSlot(destinationValue) : childSlots(destinationValue)[0]
+    : childSlots(destinationValue).find(item => item.index === to.slot);
   if (!destinationSlot) return current;
   // An append joins only the last editable run, if the slot ends in one.
   const targetRun = nesting

@@ -93,7 +93,7 @@ def monthly_comparison_panel(name, observation, panel):
             children.append(f"{same_unit} ? {common} : Col([{','.join(separate)}])")
         else:
             children.append(common)
-        children.append(f'Disclosure("관측값 표",[{table}])')
+        children.append(f'Col([Title("관측값 표"),{table}])')
     else:
         children.append(table)
 
@@ -106,5 +106,5 @@ def monthly_comparison_panel(name, observation, panel):
     fallback = {"status": "loading", "rows": [], "changes": [], "sources": []}
     return [
         f'{query} = Query("research_canvas_fred_monthly_comparison",{literal(request.model_dump())},{literal(fallback)})',
-        f"{content} = QueryPanel([{result},{links}],Action([@Run({query})]))",
+        f"{content} = Col([Button(\"데이터 새로고침\",Action([@Run({query})])),{result},{links}])",
     ]

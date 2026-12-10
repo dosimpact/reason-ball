@@ -32,7 +32,7 @@ def _caption(value: str) -> str:
 
 def _sources(*links: tuple[str, str]) -> str:
     markdown = "\n".join(f"- [{name}]({url})" for name, url in links)
-    return f'Disclosure("출처",[Markdown({literal(markdown)})])'
+    return f'Col([Title("출처"),Markdown({literal(markdown)})])'
 
 
 OIL_PATHS = (

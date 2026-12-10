@@ -30,8 +30,8 @@ describe("CanvasItem extraction", () => {
 it("projects metadata boundaries at render time and keeps pinned query dependencies", () => {
   const program = [
     'root = Col([price, indicator, Text("설명")])',
-    'price = QueryPanel([FinancialChartPlot(priceQuery)], Action([@Run(priceQuery)]), [Input($ticker,"종목")])',
-    'indicator = QueryPanel([FinancialChartPlot(indicatorQuery)], Action([@Run(indicatorQuery)]))',
+    'price = Col([FinancialChartPlot(priceQuery),Button("데이터 새로고침",Action([@Run(priceQuery)])),Input($ticker,"종목")])',
+    'indicator = Col([FinancialChartPlot(indicatorQuery),Button("데이터 새로고침",Action([@Run(indicatorQuery)]))])',
     'priceQuery = Query("technical_analysis_chart", {ticker: $ticker, instances: $instances}, null)',
     'indicatorQuery = Query("technical_analysis_chart", {ticker: $other}, null)',
     '$ticker = "AAPL"',
@@ -41,14 +41,14 @@ it("projects metadata boundaries at render time and keeps pinned query dependenc
   const descriptors = [{ id: "report:chart", title: "가격 차트", declaration: "price" }];
   const [price] = extractCanvasItems(program, descriptors);
   expect(price).toMatchObject({ id: "report:chart", title: "가격 차트" });
-  expect(price.program).toContain("root = QueryPanel(");
+  expect(price.program).toContain("root = Col(");
   expect(price.program).toContain("priceQuery = Query(");
   expect(price.program).toContain('$ticker = "AAPL"');
   expect(price.program).toContain('$instances = "[]"');
   expect(price.program).not.toContain("indicatorQuery");
   expect(price.program).not.toContain("CanvasGrid");
   const projected = projectCanvasItems(program, descriptors);
-  expect(projected).toContain('price = CanvasGrid(["report:chart"], [QueryPanel(');
+  expect(projected).toContain('price = CanvasGrid(["report:chart"], [Col(');
   expect(createParser(runtimeOpenuiSchema, OpenuiSystemPromptSpec.root).parse(projected).meta.errors).toEqual([]);
   expect(createParser(OpenuiSystemPromptSpec.schema, OpenuiSystemPromptSpec.root).parse(price.program).meta.errors).toEqual([]);
 });

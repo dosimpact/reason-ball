@@ -1865,7 +1865,7 @@ def build_turn_execution(
                         display,
                     ]
                     if panel.fred_display == "chart_and_table":
-                        details.append(f'Disclosure("관측값 표",[{table}])')
+                        details.append(f'Col([Title("관측값 표"),{table}])')
                     lines.append(f"{settings} = Col([{','.join(details)}])")
                     content = f'{data_name}.error ? {table} : {settings}'
                 elif query:
@@ -1878,19 +1878,17 @@ def build_turn_execution(
 
                 if query and not (sec_fiscal or price_detail):
                     metadata["query"] = query.model_dump(exclude_none=True)
-                    controls = ""
+                    controls = []
                     if isinstance(query, PriceQuery) and rsi_period is None and not reused:
-                        inputs = [f'SymbolSearch({ticker_ref},[],"종목")']
+                        controls.append(f'SymbolSearch({ticker_ref},[],"종목")')
                         if count_ref.startswith("$"):
                             counts = sorted({60, 120, 200, query.count})
                             choices = _literal([str(count) for count in counts])
-                            inputs.append(
+                            controls.append(
                                 f'Select({count_ref},{choices},"조회 기간 (봉)")'
                             )
-                        controls = ",[" + ",".join(inputs) + "]"
-                    lines.append(
-                        f"{query_panel} = QueryPanel([{content}],Action([@Run({data_name})]){controls})"
-                    )
+                    controls.append(f'Button("데이터 새로고침",Action([@Run({data_name})]))')
+                    lines.append(f"{query_panel} = Col([{','.join([*controls, content])}])")
                     content = query_panel
                 body = content if panel.type == "prose" else f"Card([{title},{content}])"
                 lines.append(f"{name} = {body}")

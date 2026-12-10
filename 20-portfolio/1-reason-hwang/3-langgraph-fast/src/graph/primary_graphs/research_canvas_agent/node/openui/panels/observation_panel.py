@@ -217,9 +217,9 @@ def _composition(rows, category, value, columns, panel, additive_fields):
     if panel.show_item_details:
         for row, share in zip(selected[:20], shares[:20]):
             table = _table(columns, [row], [f"{share:.2f}%"])
-            details.append(f'Disclosure({literal(str(row[category]))},[{table}])')
+            details.append(f'Col([Title({literal(str(row[category]))}),{table}])')
         if remainder:
-            details.append(f'Disclosure("나머지 종목",[{_table(columns, remainder, [f"{row[value] / total:.2%}" for row in remainder])}])')
+            details.append(f'Col([Title("나머지 종목"),{_table(columns, remainder, [f"{row[value] / total:.2%}" for row in remainder])}])')
     return [
         f"Caption({literal(note)})",
         f"Treemap({literal(panel.title)},{literal(tiles)},\"%\")",
@@ -274,7 +274,7 @@ def observation_panel(observations, panel, *, extended_charts=False):
             children.append("Chart(" + ",".join(map(literal, args)) + ")")
         else:
             children.extend([_chart("bar", rows, x, components), _chart("line", rows, x, [total])])
-        children.append(f'Disclosure("기여도 관측값",[{_table([x, *keys], rows)}])')
+        children.append(f'Col([Title("기여도 관측값"),{_table([x, *keys], rows)}])')
     elif panel.plot == "ranking":
         children.extend(_ranking(rows, x, value, columns, panel, unit))
     elif panel.plot == "composition":
@@ -290,10 +290,10 @@ def observation_panel(observations, panel, *, extended_charts=False):
                 field_unit = payload.get("fieldUnits", {}).get(field) or payload.get("unit")
                 children.append(f"Caption({literal(field + (' · ' + field_unit if field_unit else ''))})")
                 children.append(_chart(panel.plot, rows, x, [field], field_unit))
-            children.append(f'Disclosure("관측값 표",[{table}])')
+            children.append(f'Col([Title("관측값 표"),{table}])')
         elif numeric and panel.plot in ("line", "bar") and all(_category(row.get(x)) for row in rows):
             children.append(_chart(panel.plot, rows, x, numeric))
-            children.append(f'Disclosure("관측값 표",[{table}])')
+            children.append(f'Col([Title("관측값 표"),{table}])')
         else:
             children.append(table)
     links = [

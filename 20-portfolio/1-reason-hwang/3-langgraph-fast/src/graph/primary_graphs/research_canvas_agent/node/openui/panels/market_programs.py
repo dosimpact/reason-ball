@@ -23,8 +23,8 @@ def volume_levels(ticker: str):
                 "$assumptions = []",
                 'key = $ticker + ":" + $basis',
                 'assumption = @Find($assumptions,"key",key)',
-                'valuation = Disclosure("지지·저항 가격대별 이익배수",[Caption("종목 통화 기준의 주당순이익을 직접 입력합니다. TTM은 최근 12개월 실적, NTM은 향후 12개월 가정입니다."),SegmentedControl($basis,["TTM","NTM"]),Input($eps,"주당순이익","number"),Button("현재 종목에 EPS 적용",Action([@Set($assumptions,@Append(@Filter($assumptions,"key","!=",key),{key:key,eps:$eps})),@Set($eps,"")]),"outline","primary","sm",null,$eps > 0 ? false : true),assumption.eps > 0 ? Table(["구간","사용자 EPS","PER (배)"],@Each(prices.levels,"l",[l.kind,assumption.eps,@Round(l.price / assumption.eps,2)])) : Caption("양수 EPS를 적용하면 가격대별 PER을 계산합니다.")])',
-                'method = Disclosure("가격대 계산 기준과 데이터 범위",[Text("선택 기간을 가격 구간 24개로 나누고 각 봉의 대표가격(고가·저가·종가 평균)에 거래량을 배분합니다. 마지막 종가 위·아래에서 각각 거래량이 가장 큰 두 구간의 가중평균 가격을 표시합니다. 6개월은 일봉, 1·3년은 주봉입니다. 구간은 해당 기간 전체를 사용한 사후 요약입니다."),Text("출처: Yahoo Finance 조정 OHLCV. 종목별 애널리스트 EPS 추정 이력과 선행 PER은 제공 범위 밖입니다.")])',
+                'valuation = Col([Title("지지·저항 가격대별 이익배수"),Caption("종목 통화 기준의 주당순이익을 직접 입력합니다. TTM은 최근 12개월 실적, NTM은 향후 12개월 가정입니다."),SegmentedControl($basis,["TTM","NTM"]),Input($eps,"주당순이익","number"),Button("현재 종목에 EPS 적용",Action([@Set($assumptions,@Append(@Filter($assumptions,"key","!=",key),{key:key,eps:$eps})),@Set($eps,"")]),"outline","primary","sm",null,$eps > 0 ? false : true),assumption.eps > 0 ? Table(["구간","사용자 EPS","PER (배)"],@Each(prices.levels,"l",[l.kind,assumption.eps,@Round(l.price / assumption.eps,2)])) : Caption("양수 EPS를 적용하면 가격대별 PER을 계산합니다.")])',
+                'method = Col([Title("가격대 계산 기준과 데이터 범위"),Text("선택 기간을 가격 구간 24개로 나누고 각 봉의 대표가격(고가·저가·종가 평균)에 거래량을 배분합니다. 마지막 종가 위·아래에서 각각 거래량이 가장 큰 두 구간의 가중평균 가격을 표시합니다. 6개월은 일봉, 1·3년은 주봉입니다. 구간은 해당 기간 전체를 사용한 사후 요약입니다."),Text("출처: Yahoo Finance 조정 OHLCV. 종목별 애널리스트 EPS 추정 이력과 선행 PER은 제공 범위 밖입니다.")])',
             ],
         )
     ]
@@ -37,12 +37,12 @@ def metal_positions():
             [
                 '$metal = "gold"',
                 'cot = Query("research_canvas_positions",{metal:$metal},{rows:[],changes:[],columns:[],table:[]})',
-                'positioning = Card([Title("금 · 은 · 구리 선물 포지션"),Caption("COMEX · 주간 · 선물 단독 · 단위 계약"),SegmentedControl($metal,[{value:"gold",label:"금"},{value:"silver",label:"은"},{value:"copper",label:"구리"}]),QueryPanel([charts,details],Action([@Run(cot)])),Caption("보고 기준일 " + cot.asOf),guide])',
+                'positioning = Card([Title("금 · 은 · 구리 선물 포지션"),Caption("COMEX · 주간 · 선물 단독 · 단위 계약"),SegmentedControl($metal,[{value:"gold",label:"금"},{value:"silver",label:"은"},{value:"copper",label:"구리"}]),Col([Button("데이터 새로고침",Action([@Run(cot)])),charts,details]),Caption("보고 기준일 " + cot.asOf),guide])',
                 "charts = Grid([weekly,change],2,300,3)",
                 'weekly = Card([Title("최근 4주 순포지션"),Chart("bar",cot.rows,"date",["Managed Money","Other Reportables","Nonreportables","Producer/Merchant","Swap Dealers"])])',
                 'change = Card([Title("최근 주간 순포지션 변화"),Chart("bar",cot.changes,"category",["변화"])])',
                 "details = Table(cot.columns,cot.table)",
-                'guide = Disclosure("참여자와 보고 기준",[Markdown("순포지션은 롱 계약에서 숏 계약을 뺀 값입니다. 음수는 순매도입니다. 생산자·상인, 스왑 딜러, 자산운용사, 기타 보고자, 미보고자로 구분합니다. 주간 변화는 최근 두 보고서 간 차이입니다.\\n\\n[CFTC 원자료와 다운로드](https://publicreporting.cftc.gov/d/72hh-3qpy)")])',
+                'guide = Col([Title("참여자와 보고 기준"),Markdown("순포지션은 롱 계약에서 숏 계약을 뺀 값입니다. 음수는 순매도입니다. 생산자·상인, 스왑 딜러, 자산운용사, 기타 보고자, 미보고자로 구분합니다. 주간 변화는 최근 두 보고서 간 차이입니다.\\n\\n[CFTC 원자료와 다운로드](https://publicreporting.cftc.gov/d/72hh-3qpy)")])',
             ],
         )
     ]

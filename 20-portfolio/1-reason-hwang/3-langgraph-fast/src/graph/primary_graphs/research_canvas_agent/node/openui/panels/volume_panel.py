@@ -27,7 +27,7 @@ def volume_panel(name, observation, ticker_ref, include_eps=False):
             f'{draft} = ""', f'{basis} = "TTM"', f'{saved} = []',
             f'{key} = {ticker_ref} + ":" + {basis}',
             f'{assumption} = @Find({saved},"key",{key})',
-            f'{name}_valuation = Disclosure("가격대별 이익배수",[Caption("주당순이익 입력 통화: " + {data}.currency),'
+            f'{name}_valuation = Col([Title("가격대별 이익배수"),Caption("주당순이익 입력 통화: " + {data}.currency),'
             f'SegmentedControl({basis},["TTM","NTM"]),Input({draft},"주당순이익","number"),'
             f'Button("EPS 적용",Action([@Set({saved},@Append(@Filter({saved},"key","!=",{key}),{{key:{key},eps:{draft}}})),@Set({draft},"")]),'
             f'"outline","primary","sm",null,{draft} > 0 ? false : true),'
@@ -44,5 +44,5 @@ def volume_panel(name, observation, ticker_ref, include_eps=False):
         f'{name}_content = Col([SymbolSearch({ticker_ref},[],"종목 선택"),SegmentedControl({period},{literal(list(horizons))}),'
         f'Select({style},[{{value:"candle",label:"캔들"}},{{value:"line",label:"종가선"}}],"가격 표시"),'
         f'Select({scale},[{{value:"linear",label:"선형"}},{{value:"log",label:"로그"}}],"가격 축"),'
-        f'Select({overlay},["표시","숨김"],"가격대 표시"),{valuation}QueryPanel([{data}.error ? Text({data}.error) : {name}_chart,{name}_rows],Action([@Run({data})])),Caption("완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.")])',
+        f'Select({overlay},["표시","숨김"],"가격대 표시"),{valuation}Col([Button("데이터 새로고침",Action([@Run({data})])),{data}.error ? Text({data}.error) : {name}_chart,{name}_rows]),Caption("완료 봉의 대표가격으로 거래량을 24개 가격 구간에 배분한 과거 거래 집중도입니다.")])',
     ]

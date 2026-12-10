@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OpenuiSystemPromptSpec, runtimeOpenuiSchema, savedOpenuiSchema } from "@/shared/config";
 import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 import {
-  canonicalCanvasSnapshot, canvasInitialState, canvasGridBlocks, canvasStateForSave, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
+  canNestCanvasBlock, canonicalCanvasSnapshot, canvasInitialState, canvasGridBlocks, canvasStateForSave, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
   moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
 import type { Snapshot } from "./research-canvas";
@@ -13,8 +13,8 @@ const program = [
   'root = Col([analysis, destination])',
   'analysis = Card([Title("분석"), chart, note])',
   'chart = FinancialChart(prices)',
-  'note = Disclosure("설명", [Text("원래 문장")])',
-  'destination = Card([Title("별도 카드")])',
+  'note = Card([Title("설명"), Text("원래 문장")])',
+  'destination = Col([Title("별도 카드")])',
   '$ticker = "NVDA"',
   '$period = 60',
   'prices = Query("technical_analysis_chart", {ticker:$ticker,count:$period,interval:"1d"}, {bars:[]})',
@@ -85,7 +85,7 @@ describe("Research Canvas program and layout", () => {
     expect(indexCanvasProgram({ ticker: "", blocks: [] }, full).blocks).toHaveLength(99);
   });
 
-  it("keeps the single query and state when moving a nested block to another card", () => {
+  it("keeps the single query and state when moving a nested block to a layout container", () => {
     const canvas = indexCanvasProgram({ ticker: "NVDA", state: { $period: 30 }, blocks: [] }, program);
     const [analysis, chart, note, destination] = canvas.blocks;
     expect(chart.parentId).toBe(analysis.id);
@@ -112,14 +112,14 @@ describe("Research Canvas program and layout", () => {
   });
 
   it.each([
-    { target: "c", position: "before", destination: 'Card([d, moving, c, Text("구분"), e, f])' },
-    { target: "c", position: "after", destination: 'Card([d, c, moving, Text("구분"), e, f])' },
-    { target: "destination", position: "inside", destination: 'Card([c, d, Text("구분"), f, e, moving])' },
+    { target: "c", position: "before", destination: 'Col([d, moving, c, Text("구분"), e, f])' },
+    { target: "c", position: "after", destination: 'Col([d, c, moving, Text("구분"), e, f])' },
+    { target: "destination", position: "inside", destination: 'Col([c, d, Text("구분"), f, e, moving])' },
   ] as const)("keeps visible run order on a cross-parent $position drop", ({ target, position, destination }) => {
     const source = [
       'root = Col([source, destination])',
       'source = Card([a, b, moving, Text("유지"), extraFirst, extraLast])',
-      'destination = Card([c, d, Text("구분"), e, f])',
+      'destination = Col([c, d, Text("구분"), e, f])',
       'moving = Card([detail])',
       ...["a", "b", "c", "d", "e", "f", "extraFirst", "extraLast", "detail"]
         .map(name => `${name} = Card([Text("${name}")])`),
@@ -145,6 +145,33 @@ describe("Research Canvas program and layout", () => {
     }
     expect(next.blocks.filter(block => ["b", "a"].includes(block.declaration ?? "")).map(block => block.layout.y))
       .toEqual([0, 4]);
+  });
+
+  it.each(["Col", "Row", "Grid"])("accepts an inside move into an empty %s", component => {
+    const canvas = indexCanvasProgram({ blocks: [] }, [
+      "root = Col([moving, container])",
+      'moving = Card([Text("이동")])',
+      `container = ${component}([])`,
+    ].join("\n"));
+    const [moving, container] = canvas.blocks;
+    expect(canNestCanvasBlock(canvas, container.id)).toBe(true);
+    const next = moveCanvasBlock(canvas, moving.id, container.id, "inside");
+    expect(next.blocks.find(block => block.id === moving.id)?.parentId).toBe(container.id);
+  });
+
+  it.each(["Card", "Box", "Form"])("preserves %s child slots while rejecting inside placement", component => {
+    const canvas = indexCanvasProgram({ blocks: [] }, [
+      "root = Col([moving, container])",
+      'moving = Card([Text("이동")])',
+      `container = ${component}([child])`,
+      'child = Card([Text("기존 자식")])',
+    ].join("\n"));
+    const [moving, container, child] = canvas.blocks;
+    expect(child.parentId).toBe(container.id);
+    expect(canNestCanvasBlock(canvas, container.id)).toBe(false);
+    expect(moveCanvasBlock(canvas, moving.id, container.id, "inside")).toBe(canvas);
+    const next = moveCanvasBlock(canvas, moving.id, child.id, "before");
+    expect(canvasStatements(next.program!).get("container")).toBe(`${component}([moving, child])`);
   });
 
   it("appends to the last movable root slot while keeping a pin at the bottom", () => {

@@ -115,7 +115,7 @@ async def _visual_program(
         instruction += (
             f" Use FinancialChartPlot({data_name}) for verified OHLC, volume and indicator panes "
             "when the actual result has at least 10 bars. "
-            "Use Disclosure, Caption and Link for available price provenance. "
+            "Use Col, Caption and Link for available price provenance. "
             f' For a simple close line, map @Each({data_name}.bars,"bar",'
             '{date:bar.time,close:bar.close}) to Chart("line",rows,"date",["close"]). '
             "The preview recentBars samples the query's bars field."

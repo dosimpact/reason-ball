@@ -147,11 +147,11 @@ async def test_unified_chat_calculates_all20_with_or_without_empty_canvas_contex
     async def validator(program):
         assert 'FinancialChartPlot(' in program
         assert 'CanvasItem(' not in program
-        assert 'canvasChart = QueryPanel(' in program
-        assert 'IndicatorControls(' not in program
+        assert 'canvasChart = Col(' in program
+        assert 'QueryPanel(' not in program
         assert 'Query("technical_analysis_catalog"' in program
         assert ',"instances":$chart0_instances}' in program
-        assert '[],$chart0_instances,catalog)' in program
+        assert 'IndicatorControls($chart0_instances,catalog)' in program
         assert 'schema_version' in program
         return []
     model=ToolModel(responses=responses)

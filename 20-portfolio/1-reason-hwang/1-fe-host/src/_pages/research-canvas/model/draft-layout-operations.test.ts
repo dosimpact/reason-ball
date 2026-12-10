@@ -6,9 +6,9 @@ import { snapshotResearchCanvas, type ResearchCanvas } from "./research-canvas";
 const program = [
   "root = Col([parent, destination, last])",
   'parent = Card([Title("분석"), first, second])',
-  'first = Disclosure("첫째", [Text($label)])',
-  'second = Disclosure("둘째", [Text($label)])',
-  'destination = Card([Title("목적지")])',
+  'first = Card([Title("첫째"), Text($label)])',
+  'second = Card([Title("둘째"), Text($label)])',
+  'destination = Col([Title("목적지")])',
   'last = Card([Title("마지막"), Text($label)])',
   '$label = "공용 변수"',
 ].join("\n");
@@ -84,6 +84,16 @@ describe("Research Canvas draft layout operations", () => {
     expect(result.blocks[3].parentId).toBe(destination.id);
   });
 
+  it("leaves a Card unchanged when a direct AI move targets its inside", () => {
+    const document = draft();
+    const [parent, , , , last] = document.blocks;
+    const { result, answer } = commit(document, [], {
+      kind: "move", blockId: last.id, targetId: parent.id, position: "inside",
+    });
+    expect(snapshotResearchCanvas(result)).toEqual(snapshotResearchCanvas(document));
+    expect(answer).toBe("이 위치에서는 블록을 옮길 수 없습니다.");
+  });
+
   it("deletes selected blocks and their descendants while preserving a shared binding", () => {
     const document = draft();
     const [parent, first, , destination, last] = document.blocks;
@@ -144,12 +154,19 @@ function createBlocks(position: "before" | "after" | "inside", targetId: string)
 }
 
 describe("Research Canvas staged edits", () => {
+  it("rejects creating a block inside a Card", () => {
+    const document = draft();
+    expect(() => stage(document, [], [createBlocks("inside", document.blocks[0].id)]))
+      .toThrow("이 블록은 다른 블록을 포함할 수 없습니다.");
+    expect(document.program).toBe(program);
+  });
+
   it("uses selected blocks as references while editing other blocks and creating nested content", () => {
     const document = draft();
     const [parent, first, second, destination] = document.blocks;
     const staged = stage(document, [first.id], [
       { kind: "update", patches: [{ type: "patch", selectedIds: [second.id],
-        program: 'second = Disclosure("다른 근거", [Text("참고 내용을 반영")])' }] },
+        program: 'second = Card([Title("다른 근거"), Text("참고 내용을 반영")])' }] },
       createBlocks("inside", destination.id),
       { kind: "move", blockId: second.id, targetId: destination.id, position: "inside" },
     ]);
@@ -172,7 +189,7 @@ describe("Research Canvas staged edits", () => {
     const result = processResearchCanvasDraft({
       mode: "commit", document, selectedIds: [first.id],
       patches: [
-        { type: "patch", selectedIds: [second.id], program: 'second = Disclosure("둘째 갱신", [Text($label)])' },
+        { type: "patch", selectedIds: [second.id], program: 'second = Card([Title("둘째 갱신"), Text($label)])' },
         { type: "patch", selectedIds: [last.id], program: 'last = Card([Title("마지막 갱신"), Text($label)])' },
       ],
       turn: { id: "reference-edit", status: "complete", question: "참고해 다른 블록을 고쳐줘", answer: "반영했습니다.", selectedBlocks },
@@ -188,7 +205,7 @@ describe("Research Canvas staged edits", () => {
     const document = draft();
     const [, first, second] = document.blocks;
     expect(() => stage(document, [], [{ kind: "update", patches: [{ type: "patch", selectedIds: [first.id, second.id],
-      program: 'first = Disclosure("갱신", [Text($label)])' }] }])).toThrow(/대상 블록 전체/);
+      program: 'first = Card([Title("갱신"), Text($label)])' }] }])).toThrow(/대상 블록 전체/);
     expect(() => stage(document, [], [{ kind: "delete", blockIds: [first.id, first.id] }])).toThrow(/중복/);
     expect(document.program).toBe(program);
   });
@@ -201,7 +218,7 @@ describe("Research Canvas staged edits", () => {
     }];
     const staged = stage(document, [first.id, second.id], [
       { kind: "update", patches: [{
-        type: "patch", selectedIds: [first.id], program: 'first = Disclosure("갱신", [Text($label)])',
+        type: "patch", selectedIds: [first.id], program: 'first = Card([Title("갱신"), Text($label)])',
       }] },
       createBlocks("after", destination.id),
       { kind: "move", blockId: second.id, targetId: destination.id, position: "inside" },
@@ -257,13 +274,13 @@ describe("Research Canvas staged edits", () => {
     ])).toThrow(/옮길 수 없습니다/);
     expect(() => stage(document, [first.id], [
       { kind: "update", patches: [{
-        type: "patch", selectedIds: [first.id], program: 'first = Disclosure("첫째", [Text($label)])',
+        type: "patch", selectedIds: [first.id], program: 'first = Card([Title("첫째"), Text($label)])',
       }] },
     ])).toThrow(/변경 사항/);
     expect(() => stage(document, [], [createBlocks("after", "missing")])).toThrow(/배치 위치/);
     expect(() => stage(document, [first.id], [
       { kind: "create", patches: [{
-        type: "patch", selectedIds: [first.id], program: 'first = Disclosure("갱신", [Text($label)])',
+        type: "patch", selectedIds: [first.id], program: 'first = Card([Title("갱신"), Text($label)])',
       }] },
     ])).toThrow(/편집 대상/);
   });

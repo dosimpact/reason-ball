@@ -50,6 +50,6 @@ def index_change_panel(name, payload, dataset="rows"):
     lines.append(
         f'{name}_index_changes = Col([SegmentedControl({measure},{literal(options)}),'
         f'Grid([{",".join(cards)}],{min(4, len(cards))},145,2),Caption({literal(note)}),'
-        f'Disclosure("월별 추이",[{yoy} ? {views[0]} : {views[1]}]),Markdown({literal(sources)})])'
+        f'Col([Title("월별 추이"),{yoy} ? {views[0]} : {views[1]}]),Markdown({literal(sources)})])'
     )
     return lines

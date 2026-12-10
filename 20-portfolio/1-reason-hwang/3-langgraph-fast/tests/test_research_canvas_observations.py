@@ -20,7 +20,7 @@ def test_observation_chart_uses_selected_measurements_and_source():
     plan = PanelPlan(title="정책금리", type="observation", observation_id="observation_1",
                      category="date", value_fields=["value", "invented"], plot="line")
     program = observation_panel(observations, plan)
-    assert 'Chart("line"' in program and 'Disclosure(' in program
+    assert 'Chart("line"' in program and 'Title(' in program
     assert 'FEDFUNDS' in program and '2026-11-01' in program and '3.5' in program
     assert "invented" not in program
     assert 'Chart(' not in observation_panel({}, plan)

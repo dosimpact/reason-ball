@@ -1,6 +1,7 @@
 """API fixture for the real Canvas graph's OpenUI model-input boundary."""
 
 from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
 
 from fastapi_parity_app import app, validation_lifespan
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
@@ -37,6 +38,7 @@ async def probe_lifespan(application):
             model=CatalogSpy(responses=[]),
             fetcher=fixture_fetcher,
             validator=validate_program,
+            followups=AsyncMock(return_value={"followUps": [], "followUpsStatus": "unavailable"}),
         )
         registry.graphs["technical_analysis_canvas_agent"] = graph.builder.compile(
             checkpointer=registry.checkpointer
@@ -58,14 +60,14 @@ async def capture_status():
         "legacyComponentsExcluded": all(
             name + "(" not in p
             for p in prompts
-            for name in ("FinancialChart", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls")
+            for name in ("FinancialChart", "FinancialChartSummary", "FinancialChartMetadata", "Disclosure", "QueryPanel")
         ),
         "catalogQuery": all("technical_analysis_catalog" in p for p in prompts),
         "serverContextConstraints": all("Follow the server-supplied presentationContext constraints" in p for p in prompts),
         "modelOwnsCompleteProgram": all("complete OpenUI program" in p for p in prompts),
         "allowedScope": all("presentationContext" in p for p in prompts),
         "invalidQueryBlocked": bool(canvas_item_errors('root = CanvasItem("foreign", "", [])', {"canvasChart"})),
-        "extraAssignmentBlocked": bool(canvas_item_errors('root = Col([canvasChart])\ncanvasChart = QueryPanel([])\ncanvasChart = QueryPanel([])', {"canvasChart"})),
+        "extraAssignmentBlocked": bool(canvas_item_errors('root = Col([canvasChart])\ncanvasChart = Col([])\ncanvasChart = Col([])', {"canvasChart"})),
     }
 
 

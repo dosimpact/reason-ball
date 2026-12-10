@@ -17,8 +17,6 @@ export const researchCanvasExamples = [
     'Card([Title("실적 검토"), Text("매출 변화와 영업이익률을 함께 확인합니다.")])'),
   example("markdown", "마크다운", "Markdown(text)", "제목, 강조와 목록을 지원합니다.",
     'Markdown("### 분석 메모\\n- **매출**은 분기별로 확인\\n- 환율 영향을 주석에 기록")'),
-  example("disclosure", "접이식 섹션", "Disclosure(title, children)", "공시 발췌 및 상세 근거를 필요할 때 펼칩니다.",
-    'Disclosure("공시 근거 펼치기", [Text("예시 발췌: 매출은 서비스 및 제품 부문으로 분류됩니다.")])'),
   example("stat", "스탯", "Card(children), Title(text), Caption(text)", "단일 값을 크게 표시하고 단위와 기간을 적습니다.",
     'Card([Caption("기간 수익률"), Title("+8.4%"), Caption("샘플 · 최근 3개월")])'),
   example("table", "표", "Table(columns, rows)", "같은 기간의 기업별 지표를 정확한 값으로 비교합니다.",
@@ -57,5 +55,5 @@ changes = @Each(@Range(1, $years + 1), "year", {label: year + "년 차", value: 
 ];
 
 export const researchCanvasPromptExamples = researchCanvasExamples
-  .filter(({ id }) => ["research-canvas-disclosure", "research-canvas-waterfall", "research-canvas-radar", "research-canvas-sankey", "research-canvas-heatmap", "research-canvas-treemap", "research-canvas-symbol"].includes(id))
+  .filter(({ id }) => ["research-canvas-waterfall", "research-canvas-radar", "research-canvas-sankey", "research-canvas-heatmap", "research-canvas-treemap", "research-canvas-symbol"].includes(id))
   .map(({ code }) => code);

@@ -87,7 +87,7 @@ const nested = indexCanvasProgram({ ticker: "", blocks: [] }, [
   'panel = Card([Title("AAPL RSI"), settings, method])',
   'settings = Col([Text("RSI 계산 기간"), plot])',
   'plot = Card([Text("14봉 기준 상대강도지수")])',
-  'method = Disclosure("계산 기준", [Text("완료 봉을 기준으로 계산합니다.")])',
+  'method = Col([Title("계산 기준"), Text("완료 봉을 기준으로 계산합니다.")])',
 ].join("\n"), new Map<string, Partial<Block>>([
   ["panel", inheritedSource],
   ["settings", { ...inheritedSource, title: "AAPL RSI" }],
@@ -188,8 +188,7 @@ export const NaturalHeight: Story = {
 
 const nestedQuery = indexCanvasProgram({ ticker: "", blocks: [] }, [
   'root = Col([panel])',
-  'panel = Card([Title("중첩 조회"), query])',
-  'query = QueryPanel([contents], Action([]))',
+  'panel = Card([Title("중첩 조회"), contents])',
   'contents = Col([Caption("실제 콘텐츠 높이"), plotPanel, tablePanel])',
   'plotPanel = Card([Title("조회 차트"), plot])',
   'tablePanel = Card([Title("조회 표"), table])',
@@ -201,7 +200,6 @@ export const NestedQueryNaturalHeight: Story = {
   args: { snapshot: nestedQuery },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "데이터 새로고침" })).toBeVisible();
     await waitFor(() => expect(canvasElement.querySelector("svg[role=img]")?.getBoundingClientRect().width ?? 0).toBeGreaterThan(200));
     for (const item of canvasElement.querySelectorAll<HTMLElement>(".react-grid-item.cssTransforms")) {
       await expect(getComputedStyle(item).transitionDuration).toBe("0s");

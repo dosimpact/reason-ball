@@ -86,7 +86,7 @@ def reachable_statements(
 # CanvasItem is retained for appending to older saved roots.
 _CHILD_SLOTS = {
     "Col": (0,), "Row": (0,), "Grid": (0,), "Box": (0,), "Card": (0,),
-    "CanvasItem": (2,), "Form": (0,), "Disclosure": (1,), "QueryPanel": (0, 2),
+    "CanvasItem": (2,), "Form": (0,),
 }
 
 
@@ -271,12 +271,12 @@ def company_overview(ticker: str, evidence: dict) -> list[tuple[list[str], list[
                 'annual = @Take(@Sort(sec.annualFinancials,"periodEnd"),-3)',
                 f'annualChartRows = @Each(annual,"year",{{date:year.periodEnd,{literal(f"매출 ({currency_label})")}:year.revenue / {divisor},"영업이익률 (%)":year.operatingMarginPct}})',
                 f'trend = Chart("bar",annualChartRows,"date",{literal([f"매출 ({currency_label})", "영업이익률 (%)"])},"number","",false,240,["영업이익률 (%)"],false,{{series:["영업이익률 (%)"],format:"percent"}})',
-                'filings = Disclosure("연간 실적 근거 공시", @Each(@Filter(annual,"filingUrl","!=",null),"year",Markdown("[" + year.periodEnd + " 연간 공시](" + year.filingUrl + ")")))',
+                'filings = Col([Title("연간 실적 근거 공시"),Col(@Each(@Filter(annual,"filingUrl","!=",null),"year",Markdown("[" + year.periodEnd + " 연간 공시](" + year.filingUrl + ")")))])',
                 f'recentRows = @Each(sec.latestResults,"fact",[fact.periodEnd,fact.form,fact.metric == "revenue" ? "매출" : "영업이익",fact.value / {divisor},Markdown("[공시](" + fact.filingUrl + ")")])',
                 f"recent = Table({literal(['기간 종료일', '보고서', '항목', currency_label, '출처'])},recentRows)",
                 'annualContent = @Count(annual) > 0 ? Col([trend,filings],2) : Text("확인된 연간 연결 실적이 없습니다.")',
                 'recentContent = @Count(recentRows) > 0 ? Col([recent],2) : Text("확인된 최근 연결 실적이 없습니다.")',
-                "fundamentals = QueryPanel([fundamentalCard],Action([@Run(sec)]))",
+                "fundamentals = Col([Button(\"데이터 새로고침\",Action([@Run(sec)])),fundamentalCard])",
                 f'fundamentalCard = Card([Title("최근 실적"),Caption({literal(f"{source} · 연결 실적 · 최근 최대 3개 회계연도")}),sec.error ? Text(sec.error) : sec.status == "unavailable" ? Text(sec.message) : sec.status == "loading" ? Text("공시 실적을 조회 중입니다.") : Col([recentContent,annualContent],3)])',
                 f'segmentRows = @Each(sec.annualSegments,"row",[row.periodEnd,row.segment,row.value / {divisor},Markdown("[공시](" + row.filingUrl + ")")])',
                 f"segmentTable = Table({literal(['회계연도 말', '공시 사업부', currency_label, '출처'])},segmentRows)",
@@ -293,7 +293,7 @@ def company_overview(ticker: str, evidence: dict) -> list[tuple[list[str], list[
                 'price = Query("technical_analysis_chart",{ticker:$ticker,count:$period,interval:"1d",schema_version:2},{bars:[],status:"loading"})',
                 "marketChart = FinancialChartPlot(price)",
                 'market = Card([Title("가격·거래량"),marketQuery])',
-                f'marketQuery = QueryPanel([marketChart,{price_provenance("price")}],Action([@Run(price)]),[SymbolSearch($ticker,[],"종목"),Select($period,[{{value:"60",label:"약 3개월"}},{{value:"120",label:"약 6개월"}},{{value:"200",label:"약 10개월"}}],"일봉 조회 기간")])',
+                f'marketQuery = Col([SymbolSearch($ticker,[],"종목"),Select($period,[{{value:"60",label:"약 3개월"}},{{value:"120",label:"약 6개월"}},{{value:"200",label:"약 10개월"}}],"일봉 조회 기간"),Button("데이터 새로고침",Action([@Run(price)])),marketChart,{price_provenance("price")}])',
                 f'sources = Card([Title("출처와 범위"),Markdown({literal(scope)})])',
             ],
         ),

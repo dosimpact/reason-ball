@@ -7,9 +7,9 @@ export const researchCanvasChildSlots: Readonly<Record<string, readonly number[]
   Box: [0],
   Grid: [0],
   Form: [0],
-  QueryPanel: [0, 2],
-  Disclosure: [1],
 };
+
+export const researchCanvasDropContainers: ReadonlySet<string> = new Set(["Col", "Row", "Grid"]);
 
 export const researchCanvasBlockComponents: ReadonlySet<string> = new Set([
   ...Object.keys(researchCanvasChildSlots),

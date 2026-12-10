@@ -20,7 +20,7 @@ describe("migrated gallery", () => {
   it("preserves all original examples with unique anchors", () => {
     expect(all).toHaveLength(45);
     const galleryExamples = [...all, ...canvasBlockExamples, ...financialShowcases];
-    expect(canvasBlockExamples).toHaveLength(15);
+    expect(canvasBlockExamples).toHaveLength(14);
     expect(financialShowcases).toHaveLength(8);
     expect(new Set(galleryExamples.map(program => program.id)).size).toBe(galleryExamples.length);
   });

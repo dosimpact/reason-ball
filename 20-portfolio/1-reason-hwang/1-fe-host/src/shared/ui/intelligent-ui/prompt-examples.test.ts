@@ -13,7 +13,7 @@ describe("shared catalog composition examples", () => {
     ].join("\n");
     expect(createParser(savedOpenuiSchema, spec.root).parse(program).meta.errors).toEqual([]);
     expect(createParser(spec.schema, spec.root).parse(program).meta.errors.map(error => error.component)).toEqual([
-      "FinancialChart", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls",
+      "FinancialChart", "FinancialChartSummary", "FinancialChartMetadata",
     ]);
   });
 
@@ -21,6 +21,14 @@ describe("shared catalog composition examples", () => {
     const program = 'root = Col([CanvasItem("analysis:1", "분석", [Card([Text("분석 내용")])])])';
     expect(createParser(savedOpenuiSchema, spec.root).parse(program).meta.errors).toEqual([]);
     expect(createParser(spec.schema, spec.root).parse(program).meta.errors.map(error => error.component)).toContain("CanvasItem");
+  });
+
+  it("rejects the removed container constructors in new and saved programs", () => {
+    const program = 'root = Col([Disclosure("근거", []), QueryPanel([], Action([]))])';
+    for (const schema of [spec.schema, savedOpenuiSchema]) {
+      const parsed = createParser(schema, spec.root).parse(program);
+      expect(parsed.meta.errors.map(error => error.component)).toEqual(["Disclosure", "QueryPanel"]);
+    }
   });
 
   it.each(financialPromptExamples)("parses a complete example %#", program => {

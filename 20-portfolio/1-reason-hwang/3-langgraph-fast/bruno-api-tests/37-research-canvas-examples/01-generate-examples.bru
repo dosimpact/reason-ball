@@ -17,7 +17,7 @@ tests {
     {
       question: "예제 데이터로 가상 기업의 실적과 사업 구성을 비교해 줘.",
       titles: ["가상 기업 실적", "가상 분기 실적 추이", "가상 사업부별 매출", "가상 매출의 흐름", "가상 기업 비교"],
-      declarations: ["Disclosure(", 'Chart("bar",sampleTrendRows', 'format:"percent"', "RadarChart(", "SankeyDiagram(", "Heatmap(", "Treemap(", 'Chart("scatter"'],
+      declarations: ['Title("분석 메모', 'Chart("bar",sampleTrendRows', 'format:"percent"', "RadarChart(", "SankeyDiagram(", "Heatmap(", "Treemap(", 'Chart("scatter"'],
       excludes: ["FinancialSeriesChart("],
       inline: true,
     },
@@ -29,7 +29,7 @@ tests {
     {
       question: "실습 예제로 AAPL 주가와 기술지표 조회 설정을 보여줘.",
       titles: ["가격·거래량", "기술지표 구성 실습"],
-      declarations: ['Query("technical_analysis_chart"', 'Query("technical_analysis_catalog"', "FinancialChartPlot(", "Disclosure(", "QueryPanel(", "@Run("],
+      declarations: ['Query("technical_analysis_chart"', 'Query("technical_analysis_catalog"', "FinancialChartPlot(", 'Title("지표 요약")', "IndicatorControls(", "@Run("],
       patterns: [/\$exampleInstances\s*,\s*indicatorCatalog\)/],
     },
     {
@@ -98,7 +98,7 @@ tests {
       for (const declaration of example.declarations) expect(document.program).to.include(declaration);
       for (const pattern of example.patterns ?? []) expect(document.program).to.match(pattern);
       for (const declaration of example.excludes ?? []) expect(document.program).not.to.include(declaration);
-      expect(document.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|IndicatorControls)\s*\(/);
+      expect(document.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|QueryPanel|Disclosure)\s*\(/);
       expect(document.program.match(/^root\s*=/gm)).to.have.length(1);
       expect(document.conversation).to.have.length(1);
       expect(document.conversation[0]).to.include({ question: example.question, answer: answer.message, status: "complete" });

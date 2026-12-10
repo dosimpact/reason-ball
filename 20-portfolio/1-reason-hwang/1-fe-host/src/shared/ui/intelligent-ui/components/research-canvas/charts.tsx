@@ -4,7 +4,6 @@ import { defineComponent } from "@openuidev/react-lang";
 import type { ReactNode } from "react";
 import { z } from "zod/v4";
 import { chartColor, chartDirectionToken, chartSeriesToken } from "../chart-colors";
-import { children } from "../style";
 
 const datum = z.object({ label: z.string(), value: z.number() });
 const format = (value: number, unit = "") => [value.toLocaleString("ko-KR", { maximumFractionDigits: 4 }), unit].filter(Boolean).join(" ");
@@ -29,16 +28,6 @@ function Values({ columns, rows }: { columns: string[]; rows: string[][] }) {
     </table></div>
   </details>;
 }
-
-export const Disclosure = defineComponent({
-  name: "Disclosure",
-  props: z.object({ title: z.string(), children }),
-  description: "Initially collapsed section; use for evidence, excerpts and other optional detail.",
-  component: ({ props, renderNode }) => <details className="iui-research-canvas-disclosure">
-    <summary>{props.title}</summary>
-    <div>{renderNode(props.children)}</div>
-  </details>,
-});
 
 export const RadarChart = defineComponent({
   name: "RadarChart",

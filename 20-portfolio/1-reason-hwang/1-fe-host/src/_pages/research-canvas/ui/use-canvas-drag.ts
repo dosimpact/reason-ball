@@ -7,6 +7,19 @@ import type { Block, Snapshot } from "../model/research-canvas";
 
 type DropPreview = { plan: CanvasDropPlan; element: HTMLElement; rect: DOMRect };
 
+const blockSelector = "article[data-canvas-block]";
+const rootDropSelector = "[data-canvas-root-drop]";
+
+function blankCanvasDrop(root: HTMLElement, source: HTMLElement, point: CanvasPoint): CanvasDrop {
+  const blocks = root.querySelectorAll<HTMLElement>(`${blockSelector}:not([data-parent-id])`);
+  for (const block of blocks) {
+    if (source.contains(block)) continue;
+    const { top, height } = block.getBoundingClientRect();
+    if (point.y < top + height / 2) return { id: block.dataset.canvasBlock, position: "before" };
+  }
+  return { position: "inside" };
+}
+
 type PointerDrag = {
   id: string;
   pointerId: number;
@@ -68,18 +81,18 @@ export function useCanvasDrag({ root, snapshot, gridBlocks, disabled, onLayouts,
     const current = latest.current;
     if (!state || !element || current.disabled) return;
     const hits = document.elementsFromPoint(point.x, point.y);
-    if (!hits[0] || !element.contains(hits[0])) return;
-    if (hits.some(hit => hit.closest("[data-canvas-root-drop]"))) {
-      return current.onMove ? planForDrag(state, current.snapshot, current.gridBlocks, current.nestable, { position: "inside" }) : undefined;
-    }
+    const top = hits[0];
+    const pane = element.closest(".research-canvas-pane");
+    if (!top || (!element.contains(top) && top !== pane)) return;
+    const origin = state.origin;
+    const overOrigin = point.x >= origin.left && point.x <= origin.right && point.y >= origin.top && point.y <= origin.bottom;
     for (const hit of hits) {
-      const boundary = hit.closest<HTMLElement>("article[data-canvas-block]");
+      const boundary = hit.closest<HTMLElement>(blockSelector);
       if (!boundary || !element.contains(boundary) || state.panel.contains(boundary)) continue;
       const id = boundary.dataset.canvasBlock!;
       // The moving subtree is transparent to hit testing. Do not reinterpret its
       // original footprint as a drop into the ancestor underneath it.
-      const origin = state.origin;
-      if (point.x >= origin.left && point.x <= origin.right && point.y >= origin.top && point.y <= origin.bottom) {
+      if (overOrigin) {
         for (let parent = current.snapshot.blocks.find(block => block.id === state.id)?.parentId; parent;
           parent = current.snapshot.blocks.find(block => block.id === parent)?.parentId) {
           if (parent === id) return;
@@ -89,6 +102,13 @@ export function useCanvasDrag({ root, snapshot, gridBlocks, disabled, onLayouts,
       const next = planForDrag(state, current.snapshot, current.gridBlocks, current.nestable, { id, position });
       return next && (next.layouts || current.onMove) ? next : undefined;
     }
+    const rootEnd = top.closest(rootDropSelector);
+    if (overOrigin || (!rootEnd && top !== pane && top !== element && !top.closest(".research-canvas-runtime"))) return;
+    const drop = rootEnd
+      ? { position: "inside" as const }
+      : blankCanvasDrop(element, state.panel, point);
+    const next = planForDrag(state, current.snapshot, current.gridBlocks, current.nestable, drop);
+    return next && (next.layouts || current.onMove) ? next : undefined;
   }, [root]);
 
   const update = useCallback((point: CanvasPoint) => {
@@ -101,8 +121,8 @@ export function useCanvasDrag({ root, snapshot, gridBlocks, disabled, onLayouts,
     let element = previous?.plan === next ? previous?.element : undefined;
     if (next && !element?.isConnected) {
       const selector = next.marker.id
-        ? `article[data-canvas-block="${CSS.escape(next.marker.id)}"]`
-        : "[data-canvas-root-drop]";
+        ? `${blockSelector}[data-canvas-block="${CSS.escape(next.marker.id)}"]`
+        : rootDropSelector;
       element = root.current?.querySelector<HTMLElement>(selector) ?? undefined;
     }
     const rect = element?.getBoundingClientRect();

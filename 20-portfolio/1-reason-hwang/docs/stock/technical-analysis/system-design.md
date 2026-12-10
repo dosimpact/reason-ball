@@ -59,7 +59,7 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 
 ## TA-QUERY-002: Query 수동 재실행
 
-공통 카탈로그 예시와 표시 제약은 ticker/interval/count controls와 `FinancialChartPlot`을 `QueryPanel([...], Action([@Run(chart)]))`에 함께 배치하도록 안내한다. native OpenUI `@Run`이 `chart` Query statement의 cache를 invalidate하므로 동일 인자로도 새 HTTP 조회가 발생한다. QueryPanel은 SDK query loading·streaming 상태를 사용해 접근 가능한 refresh 버튼과 pending 상태를 표시하며, 모델 action으로 전송하지 않는다. polling·state 격리·unmount 정리 정책은 TA-QUERY-001과 같다.
+종목·주기·봉 수 입력, `FinancialChartPlot(chart)`, 새로고침 버튼을 한 `Col`에 둔다. `Button("데이터 새로고침",Action([@Run(chart)]))`을 누르면 SDK가 동일 조건의 Query 캐시를 무효화하고 새 HTTP 조회를 보낸다. 폴링과 상태 격리는 TA-QUERY-001을 따른다.
 
 ## CHAT-ACTIVITY-002: 도구 실행 현황
 
@@ -67,7 +67,7 @@ pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-p
 
 ## TA-CANVAS-003: 선택형 요소와 인용 문맥
 
-통합 그래프는 차트 계산 후 `presentation={id, program, canvasItems}`을 반환한다. `id`는 저장된 보고서 UUID이며, 서버가 만드는 `canvasItems`의 각 `{id, title, declaration}`은 기존 가격·지표 요소 ID를 모델의 명명된 `QueryPanel` 선언과 연결한다. 서버는 각 선언이 하나만 존재하고 `root = Col([...])`의 직접 자식으로 한 번 참조되는지 확인한다. 모델은 각 패널의 차트·조회 상태를 독립 변수와 Query로 구성한다.
+통합 그래프는 차트 계산 후 `presentation={id, program, canvasItems}`을 반환한다. `id`는 저장된 보고서 UUID이며, 서버가 만드는 `canvasItems`의 각 `{id, title, declaration}`은 기존 가격·지표 요소 ID를 모델의 명명된 `Col` 선언과 연결한다. 서버는 각 선언이 하나만 존재하고 `root = Col([...])`의 직접 자식으로 한 번 참조되는지 확인한다. 모델은 각 패널의 차트·조회 상태를 독립 변수와 Query로 구성한다.
 
 각 요소에는 별도 reactive 변수와 Query가 있다. 가격 전용 v2 chart는 명시적 `instances=[]`를 허용하고 지표 요소는 해당 인스턴스를 조회한다. 기존 v1 및 생략 시 기본 지표 계약은 유지한다. 요소별 조회는 독립되므로 많은 지표를 선택하면 초기 HTTP 조회 수도 늘어난다.
 
@@ -89,7 +89,7 @@ v2 응답의 공통 OHLCV `bars`와 `indicators[]`의 인스턴스별 series.val
 
 누적 origin은 `date`, `availableHistory`, `policy`, `requestedDate`, `baseline`으로 공개한다. OBV는 첫 거래량, PVT는0, AD는 첫 money-flow-volume을 기준으로 계산한다. count는 표시만 자르며 동일 소스 이력의 겹치는 날짜 값이 유지된다. 공급자 이력 수정은 캐시 버전과 origin 정책의 제약으로 명시한다. 지표 수식·EMA seed·lookback·null/분모0·개별 시그널은 [Python 계산 계약](../tech-shared/3-langgraph-fast/ta20.md)을 따른다.
 
-OpenUI는 반응형 인스턴스 JSON과 `technical_analysis_catalog` Query 결과를 `QueryPanel`의 네 번째와 다섯 번째 인자로 전달한다. 지표 요약과 출처는 공용 `Disclosure`, `Table`, `Caption`, `Link`로 표시한다. 서버는 검증된 결과에서 compact 표시 입력을 만들며 모델이 DSL을 생성한다. 실제 숫자는 모델 없는 Query로 조회한다. 통합 채팅과 모델 없는 조회 API는 같은 계산·설정 계약을 공유한다.
+차트 Query의 인스턴스 JSON 바인딩과 `technical_analysis_catalog` 결과를 `IndicatorControls($chart_instances,catalog)`에 전달한다. 제목·표·설명·원문 링크는 `Col`에 배치한다. 모델은 검증된 표시 입력을 받아 DSL을 생성하고, 화면의 숫자는 Query가 같은 계산 계약으로 조회한다.
 
 ## TALIB-AGENT-001: 전체 네이티브 TA-Lib 에이전트
 
@@ -190,7 +190,7 @@ TA20은 원시 가격/지표 배열 대신 요청 인자와 요약을 전달하�
 
 ## OPENUI-FIN-BLOCKS-001: 간결한 차트 화면
 
-조회 조건은 기본 접힘이며 차트와 새로고침은 계속 표시한다. 사용자는 필요할 때 설정을 열고 바꾼다. 지표 요약과 데이터 출처도 독립 접이식 블록이며 모델이 Plot/Summary/Metadata를 별도 조립할 수 있다. Query·계산·재분석 계약은 유지한다. [구체 UI 계약](../tech-shared/1-fe-host/2-frontend-side-architecture.md#openui-fin-blocks-001-접이식-조회와-금융-블록).
+차트와 함께 종목·기간을 조작하고 같은 조건으로 데이터를 다시 조회한다. 지표 요약과 출처는 제목·표·링크로 표시한다. [금융 블록 UI 계약](../tech-shared/1-fe-host/2-frontend-side-architecture.md#openui-fin-blocks-001-금융-차트와-조회-조작)
 
 ## CANVAS-ONBOARD-001: 온보딩 런북
 

@@ -6,7 +6,7 @@ import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/
 import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
-import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
+import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
   canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
@@ -269,7 +269,7 @@ export function ResearchCanvasGrid({
           <BlockRefresh disabled={busy} statements={queryStatements} />
         </div>}
         <ResearchCanvasSourceContext.Provider value={sourceUrls}>
-          {card ? <QueryPanelPresentationContext.Provider value="embedded">{children}</QueryPanelPresentationContext.Provider> : children}
+          {children}
         </ResearchCanvasSourceContext.Provider>
         {compact && <BlockSource block={block} ancestors={ancestors} />}
         {hasEvidence && <ResearchCanvasBlockEvidence block={block} blocks={current.blocks} hasQuery={hasQuery} frozen={frozen}

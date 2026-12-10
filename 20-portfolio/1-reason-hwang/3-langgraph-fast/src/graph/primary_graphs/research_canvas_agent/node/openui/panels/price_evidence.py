@@ -67,7 +67,7 @@ def price_provenance(data_name: str) -> str:
         f'{data_name}.origin.availableHistory ? '
         f'Caption("사용 이력 " + {data_name}.origin.availableHistory + "봉") : Caption("")'
     )
-    return f'Disclosure("데이터 출처와 분석 기준",[{",".join([source, *fields, period, basis, history])}])'
+    return f'Col([Title("데이터 출처와 분석 기준"),{",".join([source, *fields, period, basis, history])}])'
 
 
 def _line(bars, values, name, color):

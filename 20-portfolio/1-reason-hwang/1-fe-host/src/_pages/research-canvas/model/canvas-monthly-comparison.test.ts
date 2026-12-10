@@ -11,7 +11,7 @@ describe("monthly comparison canvas query", () => {
     const args = { series_ids: ["DGS10", "FEDFUNDS"], months: 6, aggregation: "last", transform: "levels" };
     const program = [
       "root = Col([monthly])",
-      'monthly = QueryPanel([Caption(data.asOf)],Action([@Run(data)]))',
+      'monthly = Card([Caption(data.asOf), Action([@Run(data)])])',
       "data = Query(" + JSON.stringify(tool) + "," + JSON.stringify(args) + ",{rows:[]})",
     ].join("\n");
     const published = {

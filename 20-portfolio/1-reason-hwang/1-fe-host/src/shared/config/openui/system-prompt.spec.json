@@ -169,9 +169,9 @@
       "signature": "FinancialChartPlot(snapshot: {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion: 2, catalogVersion: string, indicators: {instanceId: string, name: string, label: string, parameters: Record<string, any>, panel: \"price\" | \"oscillator\", status: \"success\" | \"error\", error?: string, errorCode?: string, signal?: {state: string, cross?: string}, warnings?: string[], series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string, values: number[]}[]}[], origin?: {date?: string, availableHistory: number, policy: string}} | {symbol?: string, interval?: string, currency?: string, source?: string, source_url?: string, as_of?: string, fetched_at?: string, auto_adjust?: boolean, warnings?: string[], parameters?: Record<string, any>, bars: {time: string, open: number, high: number, low: number, close: number, volume: number, sma?: number, rsi?: number, macd?: number, signal?: number, histogram?: number}[], error?: string, status?: string, schemaVersion?: 1, indicators?: string[]}, visibilityKey?: string, style?: \"line\" | \"candle\", scale?: \"linear\" | \"log\")",
       "description": "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators."
     },
-    "QueryPanel": {
-      "signature": "QueryPanel(children: Node[], refreshAction: ActionExpression, controls?: Node[], instanceValue?: $binding<string>, indicatorCatalog?: {schemaVersion: 2, catalogVersion: string, maxInstances: number, maxVisiblePanels: number, defaultInstances: {name: string, parameters?: Record<string, number>, showSignal?: boolean}[], indicators: {name: string, label: string, defaults: Record<string, number>, parameters: Record<string, {default: number, min: number, max: number, type: \"integer\" | \"number\"}>, supportsSignal: boolean, panel: \"price\" | \"oscillator\", series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string}[]}[]})",
-      "description": "Query panel with visible data and a refresh button. Pass Action([@Run(queryStatement)]) as refreshAction and labelled Query argument fields as optional third controls argument. For technical analysis only, pass the same reactive instances JSON binding used by the chart Query as fourth argument and the technical_analysis_catalog Query result as fifth to enable the built-in indicator editor. Keep both optional arguments absent for other queries. Settings start collapsed."
+    "IndicatorControls": {
+      "signature": "IndicatorControls(value: $binding<string>, catalog?: {schemaVersion: 2, catalogVersion: string, maxInstances: number, maxVisiblePanels: number, defaultInstances: {name: string, parameters?: Record<string, number>, showSignal?: boolean}[], indicators: {name: string, label: string, defaults: Record<string, number>, parameters: Record<string, {default: number, min: number, max: number, type: \"integer\" | \"number\"}>, supportsSignal: boolean, panel: \"price\" | \"oscillator\", series: {key: string, label: string, unit: string, display: \"line\" | \"histogram\" | \"markers\", role?: \"upper\" | \"middle\" | \"lower\", bandGroup?: string}[]}[]})",
+      "description": "Edit technical indicator instances from the trusted catalog. Bind value to $chart_instances JSON string and pass the catalog Query result. Supports repeated names with independent instanceIds, parameter drafts, optional signal and explicit model-free Apply. Place alongside the chart and its query controls."
     },
     "Map": {
       "signature": "Map(markers: MapMarker[], route?: boolean, selected?: $binding<string>, height?: number)",
@@ -184,10 +184,6 @@
     "YouTube": {
       "signature": "YouTube(video: string, title?: string)",
       "description": "Embedded YouTube video by id or URL. Only a video you know exists."
-    },
-    "Disclosure": {
-      "signature": "Disclosure(title: string, children: Node[])",
-      "description": "Initially collapsed section; use for evidence, excerpts and other optional detail."
     },
     "RadarChart": {
       "signature": "RadarChart(title: string, axes: string[], series: {name: string, values: number[]}[], maximum: number)",
@@ -359,8 +355,7 @@
       "components": [
         "FinancialSeriesChart",
         "FinancialChartPlot",
-        "QueryPanel",
-        "Disclosure",
+        "IndicatorControls",
         "RadarChart",
         "WaterfallChart",
         "SankeyDiagram",
@@ -373,8 +368,8 @@
       "notes": [
         "- Use FinancialSeriesChart only for complex series with at least 10 distinct dates with verified values. OHLC, mixed chart types, different axes, baselines, markers or reference lines qualify as complex. Use Chart for simple trends or fewer than 10 observed dates. Whitespace, duplicated dates across series and invented values do not increase the count.",
         "- FinancialChartPlot draws a verified technical analysis snapshot with price, volume and indicator panes. Fetch it with data = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, indicators: \"SMA,RSI,MACD\"}, {bars: [], status: \"loading\"}). The Host uses ordinary charts if fewer than 10 completed bars are available.",
-        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Pass $chart_instances and catalog as fourth and fifth arguments to QueryPanel. Use independent chart instance bindings for each pinnable panel.",
-        "- Put Query-backed data components and their editable argument controls inside QueryPanel([data components], Action([@Run(queryStatement)]), [editable controls]); every Query view must provide its own manual refresh icon and labelled argument fields together.",
+        "- For v2 multi-instance indicators use catalog = Query(\"technical_analysis_catalog\", {}, null) and chart = Query(\"technical_analysis_chart\", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: \"loading\"}). Use IndicatorControls($chart_instances, catalog) with that same binding. Use independent chart instance bindings for each pinnable panel.",
+        "- Group Query-backed data with labelled reactive fields and Button(\"데이터 새로고침\", Action([@Run(queryStatement)])) in a Col.",
         "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.",
         "- Use ResearchCanvasData(\"sec\", result) or ResearchCanvasData(\"fred\", result) with verified connector observations from Query(\"research_canvas_sec\", ...) or Query(\"research_canvas_fred\", ...). Preserve source, as-of date and units.",
         "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
@@ -784,8 +779,8 @@
       "FinancialChartPlot": {
         "$ref": "#/$defs/FinancialChartPlot"
       },
-      "QueryPanel": {
-        "$ref": "#/$defs/QueryPanel"
+      "IndicatorControls": {
+        "$ref": "#/$defs/IndicatorControls"
       },
       "Map": {
         "$ref": "#/$defs/Map"
@@ -795,9 +790,6 @@
       },
       "YouTube": {
         "$ref": "#/$defs/YouTube"
-      },
-      "Disclosure": {
-        "$ref": "#/$defs/Disclosure"
       },
       "RadarChart": {
         "$ref": "#/$defs/RadarChart"
@@ -909,11 +901,10 @@
       "Chart",
       "FinancialSeriesChart",
       "FinancialChartPlot",
-      "QueryPanel",
+      "IndicatorControls",
       "Map",
       "MapMarker",
       "YouTube",
-      "Disclosure",
       "RadarChart",
       "WaterfallChart",
       "SankeyDiagram",
@@ -3348,24 +3339,13 @@
         "additionalProperties": false,
         "description": "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators."
       },
-      "QueryPanel": {
+      "IndicatorControls": {
         "type": "object",
         "properties": {
-          "children": {
-            "type": "array",
-            "items": {}
-          },
-          "refreshAction": {
-            "$ref": "#/$defs/ActionExpression"
-          },
-          "controls": {
-            "type": "array",
-            "items": {}
-          },
-          "instanceValue": {
+          "value": {
             "type": "string"
           },
-          "indicatorCatalog": {
+          "catalog": {
             "anyOf": [
               {
                 "type": "object",
@@ -3548,11 +3528,11 @@
           }
         },
         "required": [
-          "children",
-          "refreshAction"
+          "value",
+          "catalog"
         ],
         "additionalProperties": false,
-        "description": "Query panel with visible data and a refresh button. Pass Action([@Run(queryStatement)]) as refreshAction and labelled Query argument fields as optional third controls argument. For technical analysis only, pass the same reactive instances JSON binding used by the chart Query as fourth argument and the technical_analysis_catalog Query result as fifth to enable the built-in indicator editor. Keep both optional arguments absent for other queries. Settings start collapsed."
+        "description": "Edit technical indicator instances from the trusted catalog. Bind value to $chart_instances JSON string and pass the catalog Query result. Supports repeated names with independent instanceIds, parameter drafts, optional signal and explicit model-free Apply. Place alongside the chart and its query controls."
       },
       "Map": {
         "type": "object",
@@ -3621,24 +3601,6 @@
         ],
         "additionalProperties": false,
         "description": "Embedded YouTube video by id or URL. Only a video you know exists."
-      },
-      "Disclosure": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "children": {
-            "type": "array",
-            "items": {}
-          }
-        },
-        "required": [
-          "title",
-          "children"
-        ],
-        "additionalProperties": false,
-        "description": "Initially collapsed section; use for evidence, excerpts and other optional detail."
       },
       "RadarChart": {
         "type": "object",

@@ -1,7 +1,7 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
 import { ArrowUpRight, GripVertical, Moon, PackageOpen, Search, Sun, X } from "lucide-react";
-import { researchCanvasBlockComponents, researchCanvasChildSlots } from "@/shared/lib/research-canvas-components";
+import { researchCanvasBlockComponents, researchCanvasDropContainers } from "@/shared/lib/research-canvas-components";
 import { useHostTheme } from "@/shared/lib/theme";
 import { Alert } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
@@ -15,7 +15,7 @@ import { Textarea } from "@/shared/ui/textarea";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import libraryStories from "./stories.json";
 import { canvasComponentStories, legacyCanvasComponentStories } from "./canvas-component-stories";
-import { financialQueryStory } from "../financial-examples";
+import { indicatorControlsStory } from "../financial-examples";
 import { financialSeriesStory } from "./financial-series-stories";
 import builtinStories from "./builtins.json";
 import { createBuiltinDemoTools } from "./builtin-tools";
@@ -26,7 +26,7 @@ const researchCanvasStories = canvasBlockExamples.map(example => ({
   description: example.note, note: "화면 확인용 가상 데이터입니다.",
   examples: [{ title: example.title, code: example.code }],
 }));
-const stories = [...libraryStories, ...builtinStories, financialQueryStory, financialSeriesStory, ...canvasComponentStories, ...legacyCanvasComponentStories, ...researchCanvasStories];
+const stories = [...libraryStories, ...builtinStories, indicatorControlsStory, financialSeriesStory, ...canvasComponentStories, ...legacyCanvasComponentStories, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
 const categories = ["components", "canvas", "functions", "actions", "builtins"];
@@ -37,7 +37,7 @@ const componentGroupLabels: Record<string, string> = {
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
   canvas: [
-    { label: "Canvas 컴포넌트", names: ["FinancialSeriesChart", "QueryPanel", "FinancialChartPlot", "Disclosure", ...canvasComponentStories.map(story => story.name)] },
+    { label: "Canvas 컴포넌트", names: ["FinancialSeriesChart", "IndicatorControls", "FinancialChartPlot", ...canvasComponentStories.map(story => story.name)] },
     { label: "기존 저장본 호환", names: legacyCanvasComponentStories.map(story => story.name) },
     { label: "리서치 캔버스 블록", names: researchCanvasStories.map(story => story.name) },
   ],
@@ -59,7 +59,7 @@ const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
 
 function CanvasCapabilityBadges({ name, iconOnly = false }: { name: string; iconOnly?: boolean }) {
   if (!researchCanvasBlockComponents.has(name)) return null;
-  const isDropContainer = Object.hasOwn(researchCanvasChildSlots, name);
+  const isDropContainer = researchCanvasDropContainers.has(name);
   if (iconOnly) return <>
     <GripVertical className="size-4 shrink-0" role="img" aria-label="독립 드래그">
       <title>독립 드래그</title>
@@ -193,7 +193,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       </div>
       <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <Button key={id} type="button" size="lg"
         variant={category === id ? "secondary" : "ghost"} aria-pressed={category === id}
-        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-disclosure"; }}>
+        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-financialchartplot"; }}>
         {id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{stories.filter(story => story.category === id).length}</small>
       </Button>)}</div>
       {category === "components" && <div className="mb-4 grid gap-2">

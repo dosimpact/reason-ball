@@ -6,10 +6,10 @@
 - `shared/ui/intelligent-ui/OutputView.tsx`가 OpenUI Renderer, BusinessAction, ToAssistant, OpenURL과 라이브러리 action을 처리한다. SEC Chat의 AnswerView도 이 컴포넌트를 사용한다. SEC 관리자 채팅은 공통 AgentChatFrame에 같은 library를 전달한다.
 - `_app/api/generative-ui/[mode]/route.ts`가 same-origin 요청과 `dynamic`/`fixed` 모드를 검사하고 FastAPI로 스트리밍 중계한다. 브라우저 취소를 upstream에 전달한다. API 키와 모델 설정은 전달하지 않는다.
 - `_pages/generative-ui/ui/catalog`은 기준 PoC Lib Story를 이관한 컴포넌트·함수·action 탐색기다. 검색·코드 편집·초기화·반응형 상태를 지원한다. 업무 action 예제는 서버 상태를 변경하지 않는다.
-- `/open-ui/gallery`는 원본 PoC 갤러리의 구성·데모 도구·컴포넌트 예제를 한 화면에 표시한다. 공유 OpenUI 라이브러리와 렌더러를 사용하며 각 예제의 원본 코드를 펼쳐 볼 수 있다. 기존 45개 예제는 구성 4개·도구 18개·프롬프트 4개·컴포넌트 19개다. 별도 리서치 캔버스 섹션은 블록 15개와 데이터 연결 2개를 제공한다. 데모 도구는 예제 데이터를 사용하고 assistant 전송은 로컬 알림으로 표시한다. 이미지 검색·지도 경로는 Host의 `/api/wiki`, `/api/image-search`, `/api/street-route`를 통해 고정된 Wikimedia·OSRM 서비스에 접근하며 YouTube 임베드에도 네트워크가 필요하다.
+- `/open-ui/gallery`는 원본 PoC 갤러리의 구성·데모 도구·컴포넌트 예제를 찾아 실행할 수 있다. 공유 OpenUI 라이브러리와 렌더러를 사용하며 각 예제의 원본 코드를 펼쳐 볼 수 있다. 기존 45개 예제는 구성 4개·도구 18개·프롬프트 4개·컴포넌트 19개다. 별도 리서치 캔버스 섹션은 블록 예제 14개를 제공한다. 데모 도구는 예제 데이터를 사용하고 assistant 전송은 로컬 알림으로 표시한다. 이미지 검색·지도 경로는 Host의 `/api/wiki`, `/api/image-search`, `/api/street-route`를 통해 고정된 Wikimedia·OSRM 서비스에 접근하며 YouTube 임베드에도 네트워크가 필요하다.
 - `sec-ui:generate`가 공유 library에서 프롬프트·명세·Python 자산을 동기화한다. 이전 UI 프로토콜의 registry/schema/manifest는 사용하지 않는다.
 
-OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`로 확인한다. DSL·갤러리·Query 회귀는 `pnpm -C 1-fe-host exec vitest run --project generative-ui`, 렌더링은 [Storybook](storybook.md)으로 확인한다. 삭제한 데모 경로의 404와 카탈로그 검색·선택·코드 적용·초기화는 [Generative UI E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)에서 확인한다. `OPENUI_LIVE_BASE_URL`에 검증용 Host URL을 지정하고 `pnpm -C 1-fe-host test:e2e -c playwright.openui.config.ts`로 실행한다.
+OpenUI 동기화 회귀는 `pnpm -C 1-fe-host test:openui-sync`, `openui:check`로 확인한다. DSL·갤러리·Query 회귀는 `pnpm -C 1-fe-host exec vitest run --project generative-ui`, 렌더링은 [Storybook](storybook.md)으로 확인한다. 삭제한 데모 경로의 404와 카탈로그 검색·선택·코드 적용·초기화는 [Generative UI E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)에서 확인한다. `SEC_LIVE_BASE_URL`에 검증용 Host URL을 지정하고 `pnpm -C 1-fe-host test:e2e --project=chromium generative-ui.spec.ts`로 실행한다.
 
 Chromium에서 두 데모 경로의 404, 카탈로그·갤러리·리서치 캔버스 진입을 확인했다. OpenUI E2E 2건과 홈 Storybook 1건이 통과했다.
 
@@ -76,9 +76,9 @@ SEC 채팅이 공유하는 renderer·카탈로그·채팅 프레임은 유지한
 
 [기술적 분석 Query 계약과 검증](../../technical-analysis/system-design.md#ta-query-001-조회-api와-차트-runtime)을 따른다.
 
-## TA-QUERY-002: QueryPanel
+## TA-QUERY-002: Query와 조회 컨트롤
 
-공유 카탈로그 `QueryPanel(children, refreshAction, controls?, instanceValue?, indicatorCatalog?)`은 Query의 편집 가능한 조건과 결과를 같은 반응형 패널에 묶는다. `refreshAction`은 `Action([@Run(queryStatement)])`를 전달하며 해당 Query를 직접 invalidate한다. 접근 가능한 `데이터 새로고침` 아이콘은 loading/streaming 중 disabled, pending 상태와 회전 표시를 제공한다. reduced-motion에서는 회전을 생략한다. loading hook은 같은 Renderer 안의 Query 전체에 적용되므로 복수 Query가 있으면 다른 패널도 조회 중 비활성화될 수 있다. 재조회는 `onMessage`나 모델 provider를 호출하지 않는다. 생성 프롬프트·schema는 기존 `sec-ui:generate`로 동기화한다.
+`Col`에 조회 결과와 반응형 조건 입력을 배치한다. `Button("데이터 새로고침", Action([@Run(queryStatement)]))`은 해당 Query를 직접 다시 실행한다. 기술적 분석의 `IndicatorControls($chart_instances, catalog)`는 차트와 같은 지표 바인딩 및 신뢰된 지표 카탈로그를 사용한다. 초안 적용 또는 수동 재조회는 Query만 실행한다. `Disclosure`와 `QueryPanel`은 공개·저장 프로그램 스키마에서 제거했다.
 
 ## CHAT-ACTIVITY-002: /chat SDK 기본 도구 타임라인
 
@@ -90,7 +90,7 @@ chat 요청은 기존 한 번의 runs.stream에서 configured 모드를 보존�
 
 ## OPENUI-CATALOG-CHART-001: Catalog와 Gallery
 
-`/open-ui/catalog`의 Canvas 탭에서 금융과 리서치 캔버스 항목을 함께 찾는다. `FinancialChartPlot`, `FinancialSeriesChart`, `QueryPanel`, `Disclosure`는 컴포넌트 항목이다. `FinancialSeriesChart` 한 항목에서 기본 차트 유형 5개와 축·마커·지표 전용 예제를 실행한다. `/open-ui/gallery`는 캔들·거래량, SMA, RSI, MACD, 지표 통합, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류의 쇼케이스 8개를 제공한다. 두 페이지의 예제는 가상 데이터를 사용한다.
+`/open-ui/catalog`의 Canvas 탭에서 금융과 리서치 캔버스 항목을 함께 찾는다. `FinancialChartPlot`, `FinancialSeriesChart`, `IndicatorControls`는 컴포넌트 항목이다. `FinancialSeriesChart` 한 항목에서 기본 차트 유형 5개와 축·마커·지표 전용 예제를 실행한다. `/open-ui/gallery`는 캔들·거래량, SMA, RSI, MACD, 지표 통합, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류의 쇼케이스 8개를 제공한다. 두 페이지의 예제는 가상 데이터를 사용한다.
 
 ## OPENUI-CHART-001: 차트 선택과 툴팁
 
@@ -142,9 +142,9 @@ SDK stream은 `on_disconnect=continue`를 명시한다. metadata 및 공개 onRu
 
 `FinancialChartPlot`은 OpenUI에서 금융 스냅샷을 사용한다. schemaVersion 없는 기존 SMA/RSI/MACD 응답은 v1 adapter로 표시하고, v2는 정렬된 OHLCV bars와 instanceId별 indicators/series descriptor를 사용한다. 수치는 서버 응답만 사용한다. 같은 지표의 다른 설정은 독립 id와 label로 구분하며 요청 순서나 이름만으로 합치지 않는다. line·histogram·markers와 bandGroup의 upper/middle/lower 경계선을 공통 렌더러로 그린다. PSAR는 가격 위치의 점으로 표시한다. 서로 다른 oscillator 인스턴스는 별도 축/패널이며 공유 시간축으로 정렬한다.
 
-지표 요약은 공용 `Disclosure`와 `Table`로 최신 값·단위·시그널·오류·준비 상태를 표시할 수 있다. null을 0이나 마지막 유효 값으로 덮지 않는다. 서버가 전달한 누적 origin 날짜·사용 이력·정책과 catalogVersion을 표시한다. 최대40개 인스턴스를 유지하고 하위 패널은 최대4개만 보이며 나머지도 요약·상세에서 선택할 수 있다. 가격 overlay와 패널의 표시 선택은 조회나 모델 실행을 만들지 않는다. Canvas는 공개 SDK state field로 탭별 표시 선택과 적용된 Query 인자를 보존한다.
+지표 요약은 공용 `Title`과 `Table`로 최신 값·단위·시그널·오류·준비 상태를 표시할 수 있다. null을 0이나 마지막 유효 값으로 덮지 않는다. 서버가 전달한 누적 origin 날짜·사용 이력·정책과 catalogVersion을 표시한다. 최대40개 인스턴스를 유지하고 하위 패널은 최대4개만 보이며 나머지도 요약·상세에서 선택할 수 있다. 가격 overlay와 패널의 표시 선택은 조회나 모델 실행을 만들지 않는다. Canvas는 공개 SDK state field로 탭별 표시 선택과 적용된 Query 인자를 보존한다.
 
-`QueryPanel`의 네 번째와 다섯 번째 인자는 차트의 반응형 지표 바인딩과 `technical_analysis_catalog` Query 결과다. 편집기는 서버의 매개변수 범위·기본값·단위를 사용한다. 추가·제거·설정 복제·기본3개·전체20개 구성과 명시적 초안 적용을 제공한다. 같은 이름의 여러 설정을 허용하고 새 client instanceId는 검증 가능한 ui-UUID 형식이다. TSI/TRIX signal은 선택 사항이며 해제 시 signal_period=0을 함께 반영한다. 초안은 적용해야 조회/새로고침에 반영된다.
+`IndicatorControls`의 두 인자는 차트의 반응형 지표 바인딩과 `technical_analysis_catalog` Query 결과다. 편집기는 서버의 매개변수 범위·기본값·단위를 사용한다. 추가·제거·설정 복제·기본3개·전체20개 구성과 명시적 초안 적용을 제공한다. 같은 이름의 여러 설정을 허용하고 새 client instanceId는 검증 가능한 ui-UUID 형식이다. TSI/TRIX signal은 선택 사항이며 해제 시 signal_period=0을 함께 반영한다. 초안은 적용해야 조회/새로고침에 반영된다.
 
 allowlisted `technical_analysis_catalog`는 해당 runtime의 `/technical-analysis/catalog`, v2 chart는 `/technical-analysis/chart?schema_version=2&instances=<JSON>`를 호출한다. 기존 v1 인자도 유지한다. catalog 실패는 Renderer의 QueryError/Retry로 재시도하고 계산 오류는 지표별로 표시한다. 서버 수치 배열은 DSL에 복사하지 않고 Query가 가져오므로 200봉·다중 지표가 60000자 프로그램 제한을 조용히 우회하지 않는다. 생성 catalog/spec와 Python prompt 사본은 `pnpm -C 1-fe-host sec-ui:generate`로 동기화한다.
 
@@ -178,7 +178,7 @@ SDK의 development Inspect·배포 안내는 기본 비활성이다. `OPENUI_DEV
 
 ## TA-CANVAS-003: React 캔버스 경계
 
-공개 DSL은 `Card`, `QueryPanel`, `Chart` 같은 콘텐츠를 선언한다. 렌더링 단계에서 `CanvasGrid`가 블록 ID를 전달하고, 공용 `withCanvasBoundary` HOC를 적용한 `CanvasBlockBoundary`가 호스트별 프레임을 붙인다. 리서치 캔버스는 이동 핸들과 선택·고정 도구를 표시한다. 기술적 분석 채팅은 `presentation.canvasItems`의 `{id, title, declaration}`과 `onCanvasAdd`로 추가 버튼을 활성화한다. 추출기는 선택한 선언의 Query와 상태 의존성만 보존한다. `CanvasItem`은 이전 DSL을 위한 런타임 호환 생성자로 유지한다.
+공개 DSL은 `Card`, `Col`, `Chart` 같은 콘텐츠를 선언한다. 렌더링 단계에서 `CanvasGrid`가 블록 ID를 전달하고, 공용 `withCanvasBoundary` HOC를 적용한 `CanvasBlockBoundary`가 호스트별 프레임을 붙인다. 리서치 캔버스는 이동 핸들과 선택·고정 도구를 표시한다. 기술적 분석 채팅은 `presentation.canvasItems`의 `{id, title, declaration}`과 `onCanvasAdd`로 추가 버튼을 활성화한다. 추출기는 선택한 선언의 Query와 상태 의존성만 보존한다. `CanvasItem`은 이전 DSL을 위한 런타임 호환 생성자로 유지한다.
 
 `onQueryStatusChange`는 chart의 loading/success/error를 전달한다. 최신 요청만 상태·성공 콜백을 갱신한다. 카탈로그 원본·생성 spec·Python prompt 사본은 generate/check로 동기화한다. 저장·인용·PDF는 [기술적 분석 Canvas 계약](../../technical-analysis/system-design.md#ta-canvas-003-선택형-요소와-인용-문맥)을 따른다.
 
@@ -186,7 +186,7 @@ SDK의 development Inspect·배포 안내는 기본 비활성이다. `OPENUI_DEV
 
 AI Chat 메뉴의 기술적 분석 인라인·Canvas, TA-Lib, SEC API Agent, SEC Intelligent Research Chat, SEC Modeling Chat은 공통 `starterGroups`로 주제별 질문을 표시한다. 첫 그룹만 기본으로 펼치며 나머지는 제목·질문 수를 보고 펼친다. 클릭하면 표시 제목에 대응하는 전체 질문을 기존 대화 전송 경로로 전달한다. 대화가 시작되면 시작 질문은 숨기며 실행 중 중복 전송 방지는 기존 공통 프레임을 따른다.
 
-질문 구성은 각 페이지의 model에서 관리한다. 기술적 분석은 추세·모멘텀·변동성·거래량·시장별 예제를 제공하며 Canvas의 설명은 채팅에, 선택 가능한 UI 요소는 서버가 지정한 이름의 `QueryPanel` 선언으로 요청한다. SEC 질문은 실제 제공된 조회·검색·수집·모델링 도구의 범위 안에서 작성한다. 데이터가 없으면 미수집·미모델링 상태를 구분하고 없는 근거를 만들지 않도록 요청한다. 일반 대화 그래프에도 별도 시작 질문을 제공하고 JSON 입력 그래프는 기존 실행 폼을 유지한다.
+질문 구성은 각 페이지의 model에서 관리한다. 기술적 분석은 추세·모멘텀·변동성·거래량·시장별 예제를 제공하며 Canvas의 설명은 채팅에, 선택 가능한 UI 요소는 서버가 지정한 이름의 `Col` 선언으로 요청한다. SEC 질문은 실제 제공된 조회·검색·수집·모델링 도구의 범위 안에서 작성한다. 데이터가 없으면 미수집·미모델링 상태를 구분하고 없는 근거를 만들지 않도록 요청한다. 일반 대화 그래프에도 별도 시작 질문을 제공하고 JSON 입력 그래프는 기존 실행 폼을 유지한다.
 
 시작 질문은 화면에 정의한 질문을 기존 전송 경로에 전달한다. 도구 권한은 서버 계약을 따른다.
 
@@ -200,30 +200,24 @@ LangGraph 개발 채팅의 GraphSelector는 graph ID를 그대로 표시하며 �
 
 Library Explorer는 Host 테마를 상속한다. 예제 링크의 `?theme=light`와 `?theme=dark`는 해당 페이지의 테마를 지정한다. 탐색·검색·컨트롤·코드 편집기와 렌더링 영역은 공용 프리미티브와 테마 변수를 사용한다. 차트와 금융 데이터 예제는 그림과 축을 읽을 수 있도록 미리보기 너비를 우선 확보한다.
 
-Library Explorer의 왼쪽 목록은 독립 이동을 지원하는 26종에 **독립 드래그** 아이콘을 표시하고, 자식 블록을 받는 8종에 **드롭 컨테이너** 아이콘을 추가한다. 두 아이콘은 현재 테마의 `--sidebar-foreground` 색상을 공유한다. 상세 제목에는 아이콘과 텍스트가 있는 배지를 표시한다. components 탭의 **컴포넌트 그룹**은 기본값인 **전체**에서 모든 그룹을 표시하며, 특정 그룹을 선택하면 검색 범위도 해당 그룹으로 좁아진다. 카탈로그의 기능 표시와 실제 캔버스는 [편집 경계와 자식 배열 위치 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다. `/open-ui/catalog#components-disclosure`에서 카드·표가 들어 있는 접기 영역을 펼칠 수 있다.
+Library Explorer 왼쪽 목록은 **독립 드래그** 아이콘으로 이동 가능한 블록을, **드롭 컨테이너** 아이콘으로 자식 드롭을 받는 `Col`, `Row`, `Grid`를 표시한다. 두 아이콘은 현재 테마의 `--sidebar-foreground`를 사용한다. 상세 제목에는 아이콘과 텍스트가 있는 배지를 표시한다. 탭에서 탐색·검색 범위를 지정한다. 카탈로그와 캔버스는 [드롭 대상과 편집 경계 정의](../../../../1-fe-host/src/shared/lib/research-canvas-components.ts)를 공유한다.
 
 Canvas 탭의 컴포넌트 예제는 기존 리서치 캔버스 데모를 재사용한다. 이전 저장본을 위한 `DeskData`, `FinancialChart`, `FinancialChartSummary` 예제는 Canvas 탭의 **기존 저장본 호환**에서 확인한다. 두 레거시 차트 미리보기는 전용 확장 라이브러리로 렌더링한다.
 
-Storybook의 Catalog 스토리 `EmptySearchRecovery`(라이트)와 `ResearchCanvas`(다크)를 Chromium에서 열어 왼쪽 목록의 모든 기능 아이콘 선 색상이 각 테마의 사이드바 전경색과 일치하는지 확인했다.
-
-`pnpm -C 1-fe-host storybook`의 Catalog 스토리 `DropContainers`, `DraggableBlocks`, `EmptySearchRecovery`를 격리 Chromium에서 열어 목록 아이콘, 상세 배지, 그룹 선택 후 **전체**로 복귀, 검색 결과 복구를 확인했다. 검증용 브라우저와 Storybook을 종료하고 포트 해제를 확인했다. Vitest의 그룹 필터 스토리는 통과했으며 카탈로그 전체 실행은 항목 이동 중 브라우저 연결이 끊겨 별도 Storybook 브라우저 확인으로 보완했다.
-
 Host의 `globals.css`가 라이트·다크의 계열 토큰 `--chart-1`부터 `--chart-8`과 방향 토큰 `--chart-up`, `--chart-down`, `--chart-neutral`을 정의한다. SVG 렌더러와 특수 차트는 CSS 토큰을 참조한다. TradingView Lightweight Charts는 현재 테마의 토큰을 브라우저가 해석한 RGB로 적용하고 테마가 바뀌면 다시 그린다. 이전에 저장한 사용자 지정 색상은 가장 가까운 팔레트 색으로 연결하고, 캔들의 상승·하락은 방향 토큰으로 표시한다.
 
-Chromium에서 Catalog Storybook 7건과 팔레트·금융·리서치 캔버스 Storybook 47건을 통과했다. 카탈로그 실제 진입점에서 검색·선택·편집·초기화 E2E 1건을 통과했다. OpenUI 생성 원본과 Host·Python 스키마의 동기화 검사도 통과했다.
-
-`pnpm -C 1-fe-host storybook`을 격리 Chrome에서 열어 새 메타데이터와 기존 저장 DSL의 패널 고정·키보드 조작, 리서치 블록의 내부 드롭, [Catalog DropContainers](../../../../1-fe-host/src/_pages/generative-ui/ui/Catalog.stories.tsx)의 배지와 펼치기를 확인했다. `generative-ui` Vitest 180건, Host 타입 검사, 변경 파일 ESLint, `openui:check`, API Bruno 6요청·12테스트를 통과했다. Bruno는 기술적 분석 메타데이터의 스트림·저장 상태 복원, 공개 파서와 저장본 파서의 `CanvasItem` 처리, 리서치 예제 5종을 확인했다. 검증용 Chrome, Storybook과 API 서버를 종료했다.
+[Catalog Storybook](../../../../1-fe-host/src/_pages/generative-ui/ui/Catalog.stories.tsx)은 드롭 배지, 제거된 생성자 검색, 지표 적용·재조회를 검증한다. [Host E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)는 카탈로그 검색·선택·편집·초기화를 검증한다.
 
 ## RESEARCH-CANVAS-BLOCKS-001 · 리서치 캔버스 블록 카탈로그
 
-리서치 캔버스는 시각화와 상호작용을 15개 OpenUI 예제로 제공한다. 텍스트·카드, Markdown, 접이식 근거, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색, RSI 계산 기간을 이름 있는 선언으로 렌더링한다. 캔버스에서 편집 경계는 앱이 부여한다. 예제의 분기 선·막대 혼합은 일반 `Chart`의 별도 좌우 축을 사용한다. SEC·FRED 연결 화면은 Storybook의 독립 회귀 테스트에서 다룬다.
+리서치 캔버스는 시각화와 상호작용을 14개 OpenUI 예제로 제공한다. 텍스트·카드, Markdown, 스탯, 표, 선·막대 혼합, 파이, 레이더, 슬라이더와 폭포, 샌키, 히트맵, 트리맵, 산점도, 종목 검색, RSI 계산 기간을 이름 있는 선언으로 렌더링한다. 캔버스에서 편집 경계는 앱이 부여한다. 예제의 분기 선·막대 혼합은 일반 `Chart`의 별도 좌우 축을 사용한다. SEC·FRED 연결 화면은 Storybook의 독립 회귀 테스트에서 다룬다.
 
-`Disclosure`는 기본 접힌 상태를 제공한다. `RadarChart`는 공통 최대값으로 정규화된 여러 축을 받는다. `WaterfallChart`는 기준값과 부호가 있는 기여도를 누적하며 같은 프로그램의 `Slider`가 값을 바꾸면 다시 계산한다. 가상 잔여이익 예제는 초기 장부가치 100 USD/주와 자기자본비용 10%를 고정한다. 순이익 전액 배당을 가정하고, 사용자가 정한 ROE 유지 기간의 각 연도에 장부가치 × (ROE − 자기자본비용)을 할인해 기여도를 계산한다. 유지 기간 이후에는 ROE와 자기자본비용을 같게 두므로 추가 잔여이익은 0이다. `SankeyDiagram`은 비순환 흐름을 배치하고 값에 비례하는 굵기로 표시한다. 순환 데이터는 금액 표로 읽을 수 있다. `Heatmap`은 공통 대칭 색상 범위와 결측 칸을 표시한다. `Treemap`은 양수 값의 면적 비율을 유지한다. `SymbolSearch`는 기업명·티커를 검색해 OpenUI 반응형 값을 변경하며 리서치 캔버스 호스트에서 공유 종목·잠금·서버 검색을 전달할 수 있다.
+`RadarChart`는 공통 최대값으로 정규화된 여러 축을 받는다. `WaterfallChart`는 기준값과 부호가 있는 기여도를 누적하며 같은 프로그램의 `Slider`가 값을 바꾸면 다시 계산한다. 가상 잔여이익 예제는 초기 장부가치 100 USD/주와 자기자본비용 10%를 고정한다. 순이익 전액 배당을 가정하고, 사용자가 정한 ROE 유지 기간의 각 연도에 장부가치 × (ROE − 자기자본비용)을 할인해 기여도를 계산한다. 유지 기간 이후에는 ROE와 자기자본비용을 같게 두므로 추가 잔여이익은 0이다. `SankeyDiagram`은 비순환 흐름을 배치하고 값에 비례하는 굵기로 표시한다. 순환 데이터는 금액 표로 읽을 수 있다. `Heatmap`은 공통 대칭 색상 범위와 결측 칸을 표시한다. `Treemap`은 양수 값의 면적 비율을 유지한다. `SymbolSearch`는 기업명·티커를 검색해 OpenUI 반응형 값을 변경하며 리서치 캔버스 호스트에서 공유 종목·잠금·서버 검색을 전달할 수 있다.
 
 `ResearchCanvasData(kind, result)`는 `research_canvas_sec`, `research_canvas_fred` Query가 반환한 검증된 관측값과 기준일, 근거를 표시한다. 기존 저장 프로그램의 `DeskData`, `desk_sec`, `desk_fred` 호출은 호환 경로로 실행된다.
 
-- 카탈로그 동기화 `pnpm -C 1-fe-host openui:check`와 `pnpm -C 1-fe-host exec vitest run --project generative-ui` 121건을 통과했다. 리서치 캔버스 예제를 배포 스키마로 파싱했다.
-- VAL-VIEW-001은 리서치 캔버스 18건, Catalog 6건, Gallery 1건과 색상·툴팁 2건을 Chromium Storybook에서 확인했다. 공통 색상 토큰과 히트맵·트리맵의 텍스트 대비, 좌우 축, 단일 막대 툴팁, 가정 조절 및 SEC·FRED 연결 화면을 검증했다. 전용 Chrome을 종료했다.
+- `pnpm -C 1-fe-host openui:check`는 공개 카탈로그와 Host·Python 생성 파일의 동기화를 확인한다. `pnpm -C 1-fe-host exec vitest run --project generative-ui`는 예제 파싱과 공개·저장 스키마에서 제거된 생성자를 검증한다.
+- 브라우저 E2E는 OpenUI 진입점·카탈로그 조작, 리서치 캔버스 예제 렌더링·바인딩 저장, SEC 오류에서의 독립 재조회까지 5건을 확인했다.
 - 애플리케이션 진입점과 연결 데이터의 브라우저 검증은 [리서치 캔버스 검증](../../research-canvas/INDEX.md#검증)에 기록한다.
 
 ### RC-GRID-001: 캔버스 런타임 그리드 투영

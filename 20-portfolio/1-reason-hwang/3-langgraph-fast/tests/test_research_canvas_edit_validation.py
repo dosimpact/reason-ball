@@ -16,7 +16,7 @@ ADDITIONS = {
     "root": "root = Col([existing,quarterly],3)",
     "$issuer": '$issuer = "NVDA"',
     "local": 'local = Query("research_canvas_sec",{ticker:$issuer},{rows:[]})',
-    "quarterly": "quarterly = QueryPanel([table],Action([@Run(local)]))",
+    "quarterly": "quarterly = Col([table,Button(\"조회\",Action([@Run(local)]))])",
     "table": 'table = Table(["Period"],@Each(shared.rows,"r",[r.date,r.매출]))',
 }
 REPAIR = (

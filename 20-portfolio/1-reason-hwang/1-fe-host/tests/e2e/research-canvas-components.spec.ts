@@ -6,16 +6,16 @@ import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canva
 import { researchCanvasExamples } from "../../src/shared/ui/intelligent-ui/research-canvas-examples";
 
 const samples = [
-  ["text-card", "실적 검토"], ["markdown", "분석 메모"], ["disclosure", "예시 발췌"],
+  ["text-card", "실적 검토"], ["markdown", "분석 메모"],
   ["stat", "+8.4%"], ["table", "기업 A"], ["line-bar", "svg[aria-label^=bar] path"],
   ["pie", "svg[aria-label^=pie] path"], ["radar", "svg polygon"],
-  ["waterfall", "output"], ["sankey", "svg path"], ["heatmap", "table tbody td"],
+  ["waterfall", "output"], ["sankey", "svg[role=img] path"], ["heatmap", "table tbody td"],
   ["treemap", "svg rect"], ["scatter", "svg circle"],
 ] as const;
 
 function specimen(panel: Locator, id: string, marker: string) {
-  if (["text-card", "markdown", "disclosure", "stat", "table"].includes(id)) {
-    return panel.getByText(marker, { exact: id !== "disclosure" }).first();
+  if (["text-card", "markdown", "stat", "table"].includes(id)) {
+    return panel.getByText(marker, { exact: true }).first();
   }
   return panel.locator(".research-canvas-block-content").locator(marker).first();
 }
@@ -40,7 +40,6 @@ test("renders every reference component on the research canvas", async ({ page }
       const canvas = page.getByRole("region", { name: "분석 캔버스" });
       const panel = canvas.getByRole("article").first();
       await expect(page.getByRole("button", { name: "캔버스 작업", exact: true })).toBeEnabled();
-      if (id === "disclosure") await panel.getByText("공시 근거 펼치기", { exact: true }).click();
       if (id === "waterfall") {
         const value = panel.locator("output").last();
         const before = await value.textContent();

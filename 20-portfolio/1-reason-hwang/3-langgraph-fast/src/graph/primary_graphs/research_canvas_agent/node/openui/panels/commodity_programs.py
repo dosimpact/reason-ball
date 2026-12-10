@@ -88,11 +88,11 @@ def commodity_prices(series: list[str], count: int, indexed: bool):
                 ),
                 (
                     f"commodity = Card([Title({literal(title)}),Caption({literal(caption)}),"
-                    "QueryPanel([commodityPlot,commoditySummary,commodityObservations],Action([@Run(commodityData)])),commoditySources])"
+                    "Col([Button(\"데이터 새로고침\",Action([@Run(commodityData)])),commodityPlot,commoditySummary,commodityObservations]),commoditySources])"
                 ),
                 "commodityPlot = FinancialSeriesChart(commodityData.chart)",
                 'commoditySummary = Table(["시계열","단위","첫 날짜","첫 가격","마지막 날짜","마지막 가격","등락률 (%)"],commodityData.displaySummary)',
-                'commodityObservations = Disclosure("일별 원래 가격",[Table(commodityData.columns,commodityData.displayRows)])',
+                'commodityObservations = Col([Title("일별 원래 가격"),Table(commodityData.columns,commodityData.displayRows)])',
                 f"commoditySources = Markdown({literal(links)})",
             ],
         )

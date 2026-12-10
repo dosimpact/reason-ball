@@ -54,7 +54,11 @@ tests {
   test("The stored interpretation uses a common month and qualifies causal claims", function () {
     const { program } = saved.data.document;
     expect(program).to.match(/\d{4}-\d{2} 공통 관측월/);
-    const visibleSummary = program.split('Disclosure("조사 근거와 범위"')[0];
+    const summaryLine = program.split("\n").find(line => line.startsWith("$researchSummary_document = "));
+    expect(summaryLine).to.be.a("string");
+    const summary = JSON.parse(summaryLine.slice(summaryLine.indexOf("=") + 1));
+    const visibleSummary = summary.content.flatMap(block => block.content ?? [])
+      .map(run => run.text ?? "").join(" ");
     expect(visibleSummary).to.include("일별 WTI는 월 관측일 평균");
     expect(visibleSummary).to.include("지역 제조업 설문은 0 기준 확산지수");
     expect(visibleSummary).to.include("기준 기간이 달라 크기를 직접 비교할 수 없습니다");

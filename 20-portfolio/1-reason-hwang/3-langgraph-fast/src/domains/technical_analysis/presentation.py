@@ -35,9 +35,9 @@ def presentation_input(state: dict, report_id: str | None = None) -> dict:
             "supplied instances JSON. Query fallback must have empty bars and indicators. Bind "
             "ticker, interval, count and instances to reactive variables and set chart Query refresh "
             'to 0. Define catalog = Query("technical_analysis_catalog", {}, null). Put the plot, '
-            "Action([@Run(chart)]) and the ticker, interval and count controls in QueryPanel. Pass "
-            "the same reactive instances binding used by the chart Query as its fourth argument and "
-            "catalog as its fifth. Use Disclosure with Text, Caption, Table or Link for indicator "
+            'Button("데이터 새로고침",Action([@Run(chart)])) and the ticker, interval and count controls in a Col. '
+            "Use IndicatorControls(instancesBinding,catalog) with the same reactive instances binding "
+            "as the chart Query. Use Title, Caption, Table or Link for indicator "
             "summaries and provenance. Preserve the original analysis timestamp when query conditions change."
         ),
         "chartQuery": {"ticker": report["symbol"], "interval": report["interval"], "count": str(report["requested_count"]), "schema_version": 2, "instances": json.dumps(instances, ensure_ascii=False)},
@@ -51,7 +51,7 @@ def presentation_input(state: dict, report_id: str | None = None) -> dict:
                 instance = instances[index]
             context["canvasItems"].append({"id": report_id + ":indicator:" + str(index), "declaration": f"canvasIndicator{index}", "title": report["symbol"] + " · " + item["name"] + " 차트", "instances": [instance]})
         context["instructions"] += (
-            " For each canvasItems entry assign a QueryPanel to its exact declaration name and include "
+            " For each canvasItems entry assign a Col to its exact declaration name and include "
             "that name exactly once as a direct child of root = Col([...]). Keep the chart controls and "
             "plot in that panel. Use independent reactive variables and chart Query per panel with its "
             "supplied instances subset. IDs and titles are application metadata; never put IDs into the DSL."
@@ -83,7 +83,7 @@ def canvas_item_errors(program: str, required_declarations: set[str]) -> list[st
         flags=re.VERBOSE | re.DOTALL,
     )
     if re.search(r"\b(?:CanvasItem|CanvasGrid)\s*\(", masked):
-        return ["Canvas boundaries are host-owned; use named QueryPanel declarations only."]
+        return ["Canvas boundaries are host-owned; use named Col declarations only."]
 
     assignments = {}
     for statement in _top_level_parts(masked, ";\n"):
@@ -101,8 +101,8 @@ def canvas_item_errors(program: str, required_declarations: set[str]) -> list[st
     errors = []
     for name in sorted(required_declarations):
         values = assignments.get(name, [])
-        if len(values) != 1 or not re.match(r"QueryPanel\s*\(", values[0]):
-            errors.append(f"Define exactly one {name} = QueryPanel(...).")
+        if len(values) != 1 or not re.match(r"Col\s*\(", values[0]):
+            errors.append(f"Define exactly one {name} = Col(...).")
         references = re.findall(rf"(?<![.\w$@]){re.escape(name)}(?!\w|\s*:)", values_source)
         if direct_children.count(name) != 1 or len(references) != 1:
             errors.append(f"Use {name} exactly once as a direct child of root.")

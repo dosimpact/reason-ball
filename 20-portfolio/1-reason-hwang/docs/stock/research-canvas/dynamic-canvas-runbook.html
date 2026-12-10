@@ -616,17 +616,17 @@ validateCanvasProgram(program);</code></pre>
   <header class="chapter-head">
     <p class="eyebrow">CANVAS SYSTEM</p>
     <h2>표를 옮기면 어떤 상태가 바뀌는가</h2>
-    <p>같은 카드에서 매출 표와 차트의 순서를 바꿔 보고, 매출 표를 상세 카드 안으로 옮겨 보세요. 배치 순서와 OpenUI 자식 배열이 각각 언제 바뀌는지 비교할 수 있습니다.</p>
+    <p>같은 카드에서 매출 표와 차트의 순서를 바꿔 보고, 매출 표를 상세 그룹 안으로 옮겨 보세요. 배치 순서와 OpenUI 자식 배열이 각각 언제 바뀌는지 비교할 수 있습니다.</p>
   </header>
 
   <div class="lab canvas-lab" id="canvas-lab">
     <div class="lab-head">
       <h3>매출 작업본 편집 실습</h3>
-      <p>앞 실습의 전체 매출(1분기 180백만 원, 2분기 210백만 원)을 사용합니다. ⋮⋮ 핸들을 잡아 위·아래 삽입선이나 카드의 ‘안으로’ 영역에 놓으세요. 같은 동작을 목적지 선택과 미리보기 버튼으로도 실행할 수 있습니다.</p>
+      <p>앞 실습의 전체 매출(1분기 180백만 원, 2분기 210백만 원)을 사용합니다. ⋮⋮ 핸들을 잡아 위·아래 삽입선이나 상세 그룹의 ‘안으로’ 영역에 놓으세요. 같은 동작을 목적지 선택과 미리보기 버튼으로도 실행할 수 있습니다.</p>
     </div>
     <div class="controls canvas-controls">
       <button type="button" data-action="reorder">표를 차트 뒤로</button>
-      <button type="button" data-action="nest">표를 상세 카드 안으로</button>
+      <button type="button" data-action="nest">표를 상세 그룹 안으로</button>
       <button type="button" data-action="undo">되돌리기</button>
       <button type="button" data-action="reset">처음 상태</button>
     </div>
@@ -661,13 +661,13 @@ validateCanvasProgram(program);</code></pre>
   <div class="canvas-contracts">
     <article><h3>Block과 편집 경계</h3><p><code>Block</code>에는 안정적인 ID, 부모, 배치, 고정 상태가 있습니다. <code>Card</code>, <code>Table</code>, <code>Chart</code> 같은 등록 컴포넌트가 독립적인 경계가 됩니다. 예전 작업본의 <code>CanvasItem</code>도 편집 경계로 읽으며, 정규화할 때 지원되는 인라인 경계에는 별도 선언과 ID를 부여합니다.</p></article>
     <article><h3>CanvasGrid와 Grid</h3><p><code>CanvasGrid</code>는 편집 경계의 형제 그룹을 1열에 올리는 내부 렌더 어댑터입니다. <code>Grid</code>는 DSL에 쓰는 공개 레이아웃 컴포넌트입니다. 한 OpenUI <code>root</code>와 Renderer가 조회 및 입력 상태를 공유합니다.</p></article>
-    <article><h3>자식 슬롯과 상한</h3><p>공개 컨테이너 8종은 <code>Card</code>, <code>Col</code>, <code>Row</code>, <code>Box</code>, <code>Grid</code>, <code>Form</code>, <code>QueryPanel</code>, <code>Disclosure</code>입니다. 이전 작업본의 <code>CanvasItem</code>도 지원합니다. 안으로 놓으려면 <code>researchCanvasChildSlots</code>에 등록된 인자에 직접 쓴 배열이 있어야 합니다. <code>Card([])</code>는 받을 수 있으며 <code>QueryPanel</code>에 본문과 컨트롤 슬롯이 있다면 첫 슬롯인 본문 끝에 넣습니다. 작업본은 중첩 포함 100블록과 DSL 256,000 UTF-16 코드 단위, 질문의 참고 선택은 8블록까지입니다.</p></article>
+    <article><h3>자식 슬롯과 상한</h3><p><code>Col</code>, <code>Row</code>, <code>Grid</code>는 첫 인자가 직접 작성한 자식 배열이면 내부 드롭을 받습니다. <code>Col([])</code>처럼 비어 있어도 배열 끝에 새 자식을 추가할 수 있습니다. 기존 <code>Card</code> 등의 자식과 <code>CanvasItem</code> 계층은 계속 표시하며, 자식의 앞뒤 위치로 옮길 수 있습니다. 작업본은 중첩 포함 100블록과 DSL 256,000 UTF-16 코드 단위, 질문의 참고 선택은 8블록까지입니다.</p></article>
   </div>
 
   <div class="canvas-details">
     <details>
       <summary>포인터로 드롭 위치를 판단하는 방법</summary>
-      <p>실제 앱은 핸들을 4px 이상 움직인 뒤 미리보기를 시작합니다. 카드의 가장자리, 내부, 화면 하단에 맞는 드롭 계획을 만들고 놓는 순간 목적지를 다시 판정합니다. Escape나 대상 밖에서 놓으면 저장하지 않습니다. 실습은 포인터 드래그와 명시적인 대상 선택을 지원합니다.</p>
+      <p>실제 앱은 핸들을 4px 이상 움직인 뒤 미리보기를 시작합니다. 블록 가장자리에서는 같은 단계의 앞이나 뒤에 놓습니다. <code>Col</code>, <code>Row</code>, <code>Grid</code>의 가운데에서는 안으로 놓습니다. 캔버스 빈 공간에서는 포인터 아래에 가운데가 있는 다음 최상위 블록 앞에 놓거나, 다음 블록이 없으면 캔버스 끝에 놓습니다. 놓는 순간 목적지를 다시 판정합니다. Escape나 대상 밖에서 놓으면 저장하지 않습니다. 실습은 포인터 드래그와 명시적인 대상 선택을 지원합니다.</p>
       <pre class="code"><code>// canvas-drop.ts · canvasDropPosition 발췌
 const edge = Math.min(32, Math.max(12, rect.height * .22));
 if (y &lt;= rect.top + edge) return "before";
@@ -686,12 +686,12 @@ onLayouts={layouts =&gt; edit(current =&gt; ({ ...snapshotResearchCanvas(current
     </details>
     <details>
       <summary>그룹을 벗어날 때 자식 배열을 고치는 이유</summary>
-      <p>표를 상세 카드 안으로 옮기면 Renderer가 그 표를 상세 카드에서 읽도록 선언 참조도 옮겨야 합니다. <code>moveCanvasBlock</code>은 먼저 대상에서 조상으로 올라가며 자기 자신이나 자손으로의 이동을 거부합니다. 이어서 영향을 받는 그룹의 화면 순서를 DSL 배열에 반영하고, 기존 슬롯에서 참조를 제거해 새 슬롯에 삽입한 뒤 블록 인덱스와 배치 슬롯을 정리합니다. 이 때문에 앞서 같은 그룹 안에서 조정한 순서가 구조 이동 시 DSL에 반영될 수 있습니다.</p>
+      <p>표를 상세 그룹 안으로 옮기면 Renderer가 그 표를 상세 그룹에서 읽도록 선언 참조도 옮겨야 합니다. <code>moveCanvasBlock</code>은 먼저 대상에서 조상으로 올라가며 자기 자신이나 자손으로의 이동을 거부합니다. 이어서 영향을 받는 그룹의 화면 순서를 DSL 배열에 반영하고, 기존 슬롯에서 참조를 제거해 새 슬롯에 삽입한 뒤 블록 인덱스와 배치 슬롯을 정리합니다. 이 때문에 앞서 같은 그룹 안에서 조정한 순서가 구조 이동 시 DSL에 반영될 수 있습니다.</p>
       <pre class="code"><code>// canvas-program.ts · moveCanvasBlock의 조상 검사 발췌
 for (let ancestor = target; ancestor; ancestor = current.blocks.find(block =&gt; block.id === ancestor?.parentId)) {
   if (ancestor.id === id) return current;
 }</code></pre>
-      <p>실제 앱은 변경분과 현재 리비전을 한 번 저장합니다. 고정은 직접 이동과 같은 그룹 내 순번을 잠급니다. 형제 그룹에 블록이 들어오거나 나가면 고정 블록의 순번도 달라질 수 있습니다.</p>
+      <p>실제 앱은 변경분과 현재 리비전을 한 번 저장합니다. 고정은 직접 이동과 같은 그룹 내 순번을 잠급니다. 고정 블록도 앞뒤 배치의 기준이 될 수 있습니다. 형제 그룹에 블록이 들어오거나 나가면 고정 블록의 순번도 달라질 수 있습니다.</p>
     </details>
   </div>
 </section>
@@ -705,10 +705,11 @@ for (let ancestor = target; ancestor; ancestor = current.blocks.find(block =&gt;
   const dsl = lab.querySelector('[data-canvas-dsl]');
   const controls = Object.fromEntries([...lab.querySelectorAll('[data-control]')].map(el => [el.dataset.control, el]));
   const buttons = Object.fromEntries([...lab.querySelectorAll('[data-action]')].map(el => [el.dataset.action, el]));
-  const labels = { summary: '요약 카드', detail: '상세 카드', sales: '매출 표', chart: '매출 차트' };
-  const components = { summary: 'Card', detail: 'Card', sales: 'Table', chart: 'Chart' };
+  const labels = { summary: '요약 카드', detail: '상세 그룹', sales: '매출 표', chart: '매출 차트' };
+  const components = { summary: 'Card', detail: 'Col', sales: 'Table', chart: 'Chart' };
   const captions = { before: '앞으로 이동', after: '뒤로 이동', inside: '안으로 이동' };
-  const card = id => id === 'summary' || id === 'detail';
+  const hasChildren = id => id === 'summary' || id === 'detail';
+  const acceptsInside = id => id === 'detail';
   const initial = () => {
     const groups = { root: ['summary', 'detail'], summary: ['sales', 'chart'], detail: [] };
     return { groups, source: structuredClone(groups), pinned: {}, version: 0 };
@@ -725,8 +726,8 @@ for (let ancestor = target; ancestor; ancestor = current.blocks.find(block =&gt;
     for (let ancestor = target; ancestor; ancestor = owner(ancestor)) {
       if (ancestor === id) return { error: '자기 자신이나 자손을 대상으로 옮길 수 없습니다.' };
     }
-    if (position === 'inside' && target !== 'root' && !card(target)) {
-      return { error: `${name(target)}에는 자식 슬롯이 없습니다.` };
+    if (position === 'inside' && target !== 'root' && !acceptsInside(target)) {
+      return { error: `${name(target)}은 안으로 드롭을 받지 않습니다.` };
     }
 
     const from = owner(id);
@@ -772,22 +773,22 @@ for (let ancestor = target; ancestor; ancestor = current.blocks.find(block =&gt;
 
   const sales = '<table class="canvas-sales" aria-label="분기 매출, 백만 원"><tr><th scope="col">1분기</th><th scope="col">2분기</th></tr><tr><td>180백만</td><td>210백만</td></tr></table>';
   const chart = '<div class="canvas-chart" role="img" aria-label="분기 매출 180백만 원, 210백만 원"><div class="canvas-bar">Q1<i style="width:69.2%"></i>180</div><div class="canvas-bar">Q2<i style="width:80.8%"></i>210</div></div>';
-  const containerZone = id => `<div class="canvas-zone" data-drop-inside="${id}">카드 안으로</div>`;
-  const blockHTML = id => `<article class="canvas-block" data-canvas-id="${id}" ${card(id) ? 'data-card' : ''} ${state.pinned[id] ? 'data-fixed' : ''}>
+  const containerZone = id => `<div class="canvas-zone" data-drop-inside="${id}">그룹 안으로</div>`;
+  const blockHTML = id => `<article class="canvas-block" data-canvas-id="${id}" ${hasChildren(id) ? 'data-card' : ''} ${acceptsInside(id) ? 'data-drop-container' : ''} ${state.pinned[id] ? 'data-fixed' : ''}>
     <div class="canvas-block-head">
       <button type="button" class="canvas-handle" aria-label="${name(id)} 이동 선택" data-handle="${id}">${state.pinned[id] ? '●' : '⋮⋮'}</button>
       <b>${name(id)}</b><code>${components[id]}</code>
     </div>
-    ${card(id) ? containerZone(id) + '<div class="canvas-children">' + state.groups[id].map(blockHTML).join('') + '</div>' : id === 'sales' ? sales : chart}
+    ${hasChildren(id) ? (acceptsInside(id) ? containerZone(id) : '') + '<div class="canvas-children">' + state.groups[id].map(blockHTML).join('') + '</div>' : id === 'sales' ? sales : chart}
   </article>`;
   const branch = group => `<ul class="${group === 'root' ? 'canvas-tree' : ''}">${state.groups[group].map((id,index) =>
-    `<li><strong>${name(id)}</strong> <code>y=${index * 4}</code>${state.pinned[id] ? ' · 고정' : ''}${card(id) ? branch(id) : ''}</li>`
+    `<li><strong>${name(id)}</strong> <code>y=${index * 4}</code>${state.pinned[id] ? ' · 고정' : ''}${hasChildren(id) ? branch(id) : ''}</li>`
   ).join('')}</ul>`;
   const withTitle = id => [`Title("${name(id)}")`, ...state.source[id]].join(', ');
   const program = () => [
     `root = Col([${state.source.root.join(', ')}])`,
     `summary = Card([${withTitle('summary')}])`,
-    `detail = Card([${withTitle('detail')}])`,
+    `detail = Col([${withTitle('detail')}])`,
     'sales = Table(["분기", "매출 (백만 원)"], [["Q1", 180], ["Q2", 210]])',
     'chart = Chart("bar", [{quarter:"Q1", revenue:180}, {quarter:"Q2", revenue:210}], "quarter", ["revenue"])'
   ].join('\n');
@@ -922,12 +923,18 @@ for (let ancestor = target; ancestor; ancestor = current.blocks.find(block =&gt;
     const zone = element.closest('[data-drop-inside]');
     if (zone) return { id: zone.dataset.dropInside, position:'inside' };
     const el = element.closest('[data-canvas-id]');
-    if (!el) return;
+    if (!el) {
+      for (const block of stage.querySelectorAll(':scope > [data-canvas-id]:not([data-dragging])')) {
+        const { top, height } = block.getBoundingClientRect();
+        if (event.clientY < top + height / 2) return { id: block.dataset.canvasId, position: 'before' };
+      }
+      return { id: 'root', position: 'inside' };
+    }
     const rect = el.getBoundingClientRect();
     const offset = event.clientY - rect.top;
     const edge = Math.min(32, Math.max(12, rect.height * .22));
     const position = offset <= edge ? 'before' : offset >= rect.height - edge ? 'after'
-      : el.hasAttribute('data-card') ? 'inside' : offset < rect.height / 2 ? 'before' : 'after';
+      : el.hasAttribute('data-drop-container') ? 'inside' : offset < rect.height / 2 ? 'before' : 'after';
     return { id: el.dataset.canvasId, position };
   };
   stage.addEventListener('pointerdown', event => {

@@ -7,10 +7,10 @@ const program = [
   'moving = Card([Title("이동 카드"), plot])',
   'plot = Chart("line", prices.bars, "time", ["close"])',
   'source = Card([Title("왼쪽 그룹"), left])',
-  'left = Card([Title("왼쪽 내부"), peer])',
+  'left = Col([Title("왼쪽 내부"), Text("왼쪽 그룹의 검토 항목"), peer])',
   'peer = Chart("bar", prices.bars, "time", ["volume"])',
   'destination = Card([Title("오른쪽 그룹"), right])',
-  'right = Card([Title("오른쪽 내부"), note])',
+  'right = Col([Title("오른쪽 내부"), Text("오른쪽 그룹의 검토 항목"), note])',
   'note = Card([Title("기존 메모"), Slider($period, 12, 24, 1, "조회 기간")])',
   "$period = 16",
   'prices = Query("technical_analysis_chart", {ticker:"NVDA",count:$period,interval:"1d"}, {bars:[],status:"loading"})',
@@ -144,6 +144,53 @@ test("moves a live subtree between root and nested groups with visible drop cues
   await expect(article("plot").getByRole("img", { name: /line chart/ })).toBeVisible();
   await expect(article("peer").getByRole("img", { name: /bar chart/ })).toBeVisible();
   expect(requests).toEqual(["16", "17", "17"]);
+});
+
+test("places a nested block at the visible root insertion when dropping on blank canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 2350 });
+  const fixture = await mockCanvasDrafts(page, { initial: draft });
+  await page.route(`**/api/fastapi-langgraph/threads/${draft.threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  await page.route("**/api/fastapi-langgraph/technical-analysis/chart?**", route => route.fulfill({ json: { symbol: "NVDA", bars: [] } }));
+  await page.goto(`/research-canvas?thread=${draft.threadId}`);
+  const workspace = page.getByRole("region", { name: "분석 캔버스", exact: true });
+  const actions = workspace.getByRole("button", { name: "캔버스 작업", exact: true });
+  const status = page.getByRole("status", { name: "드롭 위치", exact: true });
+  const rootBlocks = workspace.locator("article[data-canvas-block]:not([data-parent-id])");
+  const block = (name: string) => draft.blocks.find(item => item.declaration === name)!;
+  const article = (name: string) => workspace.locator(`article[data-canvas-block="${block(name).id}"]`);
+  const peer = article("peer");
+  const handle = peer.getByRole("button", { name: / 이동$/ });
+  await expect(actions).toBeEnabled();
+
+  async function drop(x: number, y: number, label: string, order: string[]) {
+    const before = fixture.writes.length;
+    await pickUp(page, handle);
+    try {
+      await page.mouse.move(x, y, { steps: 12 });
+      await expect(status).toHaveText(label);
+      expect(fixture.writes).toHaveLength(before);
+    } finally {
+      await page.mouse.up();
+    }
+    await expect(actions).toBeEnabled();
+    await expect(peer).not.toHaveAttribute("data-parent-id");
+    await expect.poll(() => rootBlocks.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-canvas-block"))))
+      .toEqual(order.map(name => block(name).id));
+    expect(fixture.drafts.get(draft.threadId)!.document.blocks.find(item => item.id === block("peer").id)?.parentId).toBeUndefined();
+    expect(fixture.writes).toHaveLength(before + 1);
+  }
+
+  const first = await box(article("moving"));
+  await drop(first.x + first.width / 2, first.y - 8, "이동 카드 앞으로 이동", ["peer", "moving", "source", "destination"]);
+
+  const moving = await box(article("moving"));
+  const source = await box(article("source"));
+  await drop(moving.x + moving.width / 2, (moving.y + moving.height + source.y) / 2,
+    "왼쪽 그룹 앞으로 이동", ["moving", "peer", "source", "destination"]);
+
+  const destination = await box(article("destination"));
+  await drop(destination.x - 8, destination.y + destination.height * .75,
+    "캔버스 맨 아래로 이동", ["moving", "source", "destination", "peer"]);
 });
 
 test("cancels Escape, outside and descendant drops without changing the draft", async ({ page }) => {

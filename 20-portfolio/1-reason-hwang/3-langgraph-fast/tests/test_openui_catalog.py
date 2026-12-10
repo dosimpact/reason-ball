@@ -37,9 +37,9 @@ def test_packaged_catalog_matches_current_frontend_artifact():
     text=catalog.load_openui_catalog()
     assert all(
         name + '(' not in text
-        for name in ('FinancialChart', 'FinancialChartSummary', 'FinancialChartMetadata', 'IndicatorControls')
+        for name in ('FinancialChart', 'FinancialChartSummary', 'FinancialChartMetadata', 'Disclosure', 'QueryPanel')
     )
-    assert 'QueryPanel(' in text and 'FinancialChartPlot(' in text
+    assert 'IndicatorControls(' in text and 'FinancialChartPlot(' in text
     assert 'technical_analysis_catalog' in text and 'schema_version' in text
     assert 'Grid(children: Node[], columns?: number, minChildWidth?: number, gap?: number)' in text
 
@@ -74,5 +74,5 @@ async def test_actual_model_prompt_contains_catalog_and_rereads_updates(tmp_path
 
 
 def test_catalog_requires_host_owned_canvas_boundaries():
-    assert canvas_item_errors('root = Col([canvasChart])\ncanvasChart = QueryPanel([])', {"canvasChart"}) == []
+    assert canvas_item_errors('root = Col([canvasChart])\ncanvasChart = Col([])', {"canvasChart"}) == []
     assert canvas_item_errors('root = CanvasItem("foreign", "Price", [])', {"canvasChart"})

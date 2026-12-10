@@ -34,8 +34,9 @@ script:pre-request {
       "root = Col([source, destination])",
       'source = Card([a, b, moving, Text("유지"), fixed])',
       "moving = Card([leaf])",
-      'destination = Card([c, d, Text("구분"), e, f])',
-      ...["a", "b", "leaf", "fixed", "c", "d", "e", "f"].map(name => `${name} = Card([Text("${name}")])`),
+      'leaf = Col([Text("leaf")])',
+      'destination = Col([c, d, Text("구분"), e, f])',
+      ...["a", "b", "fixed", "c", "d", "e", "f"].map(name => `${name} = Card([Text("${name}")])`),
     ].join("\n"),
     blocks: definitions.map(([declaration, parent, y]) => ({
       id: ids[declaration], declaration, title: declaration, pinned: declaration === "fixed",
@@ -61,9 +62,9 @@ assert {
 tests {
   const { stage, ids } = bru.getVar("nestedMoveFixture");
   const expected = {
-    before: 'destination = Card([d, moving, c, Text("구분"), e, f])',
-    after: 'destination = Card([d, c, moving, Text("구분"), e, f])',
-    inside: 'destination = Card([c, d, Text("구분"), f, e, moving])',
+    before: 'destination = Col([d, moving, c, Text("구분"), e, f])',
+    after: 'destination = Col([d, c, moving, Text("구분"), e, f])',
+    inside: 'destination = Col([c, d, Text("구분"), f, e, moving])',
   };
   for (const [position, destination] of Object.entries(expected)) {
     test(`Moving ${position} retains visible order, separators, and existing ownership IDs`, function () {

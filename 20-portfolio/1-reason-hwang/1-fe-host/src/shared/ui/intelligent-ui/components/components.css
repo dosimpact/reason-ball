@@ -390,22 +390,6 @@
 .iui-row > .iui-box:has(> .iui-image:only-child) > .iui-image, .iui-row > .iui-image { aspect-ratio: 4 / 3 !important; height: auto !important; }
 
 /* Query controls stay attached to the view they update. */
-.iui-query-panel { min-width: 0; padding: 16px; border: 1px solid var(--iui-border); border-radius: 12px; }
-.iui-query-panel[data-presentation="embedded"] { padding: 0; border: 0; }
-.iui-query-panel-header, .iui-query-panel-refresh { display: flex; align-items: center; gap: 8px; }
-.iui-query-panel-header { justify-content: space-between; margin-bottom: 12px; }
-.iui-query-panel-refresh { color: var(--iui-muted); font-size: 12px; }
-.iui-query-panel-settings { margin-bottom: 12px; border: 1px solid var(--iui-border); border-radius: 8px; }
-.iui-query-panel-settings > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 10px 12px; color: var(--iui-muted); font-size: 13px; }
-.iui-query-panel-settings > summary::before { content: "▸"; }
-.iui-query-panel-settings[open] > summary::before { content: "▾"; }
-.iui-query-panel-settings > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
-.iui-query-panel-controls { padding: 4px 12px 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 12px; align-items: start; }
-.iui-query-panel-controls > :not(.iui-field) { grid-column: 1 / -1; }
-.iui-query-panel-data { min-width: 0; display: grid; gap: 12px; }
-.iui-query-panel-spinner { animation: iui-query-panel-spin 1s linear infinite; }
-@keyframes iui-query-panel-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .iui-query-panel-spinner { animation: none; } }
 
 .iui-indicator-controls, .iui-indicator-summary { margin-block: 1rem; padding: .9rem; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: .75rem; min-width: 0; }
 .iui-indicator-controls p, .iui-indicator-summary p, .iui-indicator-origin { font-size: .82rem; opacity: .85; overflow-wrap: anywhere; }

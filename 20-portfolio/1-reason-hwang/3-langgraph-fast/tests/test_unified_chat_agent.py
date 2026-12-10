@@ -41,7 +41,7 @@ class PresentationModel:
             + ", ".join(declarations)
             + "])\n"
             + "\n".join(
-                name + ' = QueryPanel(Text("preview"))' for name in declarations
+                name + ' = Col([Text("preview")])' for name in declarations
             )
         }
 
