@@ -40,7 +40,7 @@ MULTIWORKER_PREFLIGHT=concurrent pnpm -C 3-langgraph-fast test:multiworker:api
 MULTIWORKER_START_AT=database_disconnect pnpm -C 3-langgraph-fast test:multiworker:api
 ```
 
-Bruno 컬렉션은 `bruno-api-tests/27-fastapi-multiworker/`이며 위 driver가 소유한 두 서버에 실행한다. fixture 전용 graph가 필요하므로 사용자 API에 무작정 실행하지 않는다. 기본 driver는 증거 JSON/Bruno 로그/worker 로그와 PID·container 소유권을 소유 임시 artifact 디렉터리에 기록한다. reports와 runtime data는 커밋하지 않는다.
+Bruno 컬렉션은 `bruno-api-tests/01-langgraph/runtime/27-fastapi-multiworker/`이며 위 driver가 소유한 두 서버에 실행한다. fixture 전용 graph가 필요하므로 사용자 API에 무작정 실행하지 않는다. 기본 driver는 증거 JSON/Bruno 로그/worker 로그와 PID·container 소유권을 소유 임시 artifact 디렉터리에 기록한다. reports와 runtime data는 커밋하지 않는다.
 
 인라인 차트 검증은 실제 workflow와 SDK/SSE/saver/Host parser를 사용하되 모델·OHLCV는 고정 fixture다. 이를 외부 모델 품질·Yahoo 데이터 품질 검증으로 표현하지 않는다. Host parser는 소유3193/고유 Next dist만 사용하며 시작 전의 dirty 설정을 보존하고 자신의 include·route reference·cache만 정리한다. 브라우저는 사용자 지정 범위에서 실행하지 않는다.
 

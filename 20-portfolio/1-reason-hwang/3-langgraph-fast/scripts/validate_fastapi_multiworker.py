@@ -631,7 +631,7 @@ class Checks:
             [
                 str(ROOT / "node_modules/.bin/bru"),
                 "run",
-                "27-fastapi-multiworker",
+                "01-langgraph/runtime/27-fastapi-multiworker",
                 "--env-var",
                 "workerA=http://127.0.0.1:3981",
                 "--env-var",

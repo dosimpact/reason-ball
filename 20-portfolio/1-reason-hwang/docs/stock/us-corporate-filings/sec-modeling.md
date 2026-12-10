@@ -187,7 +187,7 @@ Decisions는 `SEC_DECISIONS_API_KEY` 또는 `OPENAI_API_KEY`를 사용하고 OAu
 Chunk/Statement 임베딩 계약은 유지한다. 같은 Source의 동일 Statement가 여러 Chunk에 나타나면
 노드 ID는 공유하면서 모든 출현 Chunk로 근거 연결을 검증·보완한다. 이 build 정책은 추출 캐시와
 별도로 버전 관리한다. 기존 게시 결과 유지보수는 실행 당시 config hash를 바꾸지 않고 별도 기록한다.
-임베딩 전환 전 모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG·NVDA 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-model2-http/).
+임베딩 전환 전 모델링 2 v3의 전용 HTTP 시나리오와 AAPL·CPNG·NVDA 실제 게시 표본에서 6종 노드, 근거 연결 및 1536차원 Chunk·Statement 벡터를 확인했다. CPNG 반복 본문 2개 Chunk에는 원문에 일치하는 기존 진술의 합집합과 새 Decisions가 보완되어 있으며 `recoveryReason`으로 식별한다. 수식 범위·관계 정밀도·원문 의미 보존과 검색 품질의 일반화는 미검증이다. [모델링 2 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/graph/22-sec-model2-http/).
 
 SEC 모델링 1·2, 근거 검색, lexical pilot 및 벤치마크가 Ollama의 `/api/embed`를 사용한다.
 `SEC_OLLAMA_BASE_URL` 기본값은 `http://127.0.0.1:11434`이며 임베딩 API 키가 필요 없다.
@@ -576,10 +576,10 @@ Becton Dickinson 8-K `0001140361-26-046120`의 PREAMBLE 보관 응답에서 명�
 여섯 양식 확장에서 모델링 1의 실제 저장 공시 각 한 건이 native Gemma와 격리 Neo4j에서 게시됐고, 벡터 검색과 활성 근거 연결을 확인했다. 같은 경로의 Bruno 여섯 양식 시나리오도 통과했다. 2021~2025년 과거 표본 59건에서 발견한 공동 제출 2건과 두 자리 연도 정정서 1건은 보완 후 각각 다시 파싱·청킹했다. 모델링 3은 실제 저장 공시 각 한 건의 인라인 XBRL 파싱·식별자 검증을 확인했다. Bruno에서는 각 양식의 정상 무태그 HTML에 0개 사실이 게시되고, 잘못된 인라인 XBRL 재실행이 기존 게시본을 유지하는 12개 요청이 통과했다. 관리 Bruno 29건과 완료 필터 16건, Storybook 16건이 통과했다. Playwright MCP에서 격리 관리 화면이 일반·과거 공시를 같은 양식 집계에 포함하고 해당 8-K의 실행을 접수하는 것을 확인했다. 실제 DB의 초기 게시에서 S&P 500 공시의 모델링 1·2·3과 기타 공시의 모델링 1이 게시됐다. 전체 코호트의 작업은 진행 중이며 완료 수는 별도 `sec:modeling:batch audit`의 활성 세대 결과로 확인한다.
 
 
-모델링 1 본문 검색 인수 시나리오는 [SEC-VAL-107](#인수-기준)의 [Bruno `45-sec-model1-rag`](../../../3-langgraph-fast/bruno-api-tests/45-sec-model1-rag/)에서 재현한다. 동일한 격리 Neo4j에 연결한 FastAPI 두 인스턴스를 시작한다. 정상 인스턴스는 실제 Ollama에, 장애 인스턴스는 연결할 수 없는 로컬 포트에 접근하도록 설정한다. `3-langgraph-fast/bruno-api-tests`에서 각 인스턴스 URL과 임시 서비스 키를 전달한다.
+모델링 1 본문 검색 인수 시나리오는 [SEC-VAL-107](#인수-기준)의 [Bruno `45-sec-model1-rag`](../../../3-langgraph-fast/bruno-api-tests/02-modeling/graph/45-sec-model1-rag/)에서 재현한다. 동일한 격리 Neo4j에 연결한 FastAPI 두 인스턴스를 시작한다. 정상 인스턴스는 실제 Ollama에, 장애 인스턴스는 연결할 수 없는 로컬 포트에 접근하도록 설정한다. `3-langgraph-fast/bruno-api-tests`에서 각 인스턴스 URL과 임시 서비스 키를 전달한다.
 
 ```sh
-../node_modules/.bin/bru run 45-sec-model1-rag \
+../node_modules/.bin/bru run 02-modeling/graph/45-sec-model1-rag \
   --env-var "baseUrl=$SEC_TEST_FASTAPI_URL" \
   --env-var "outageBaseUrl=$SEC_TEST_OUTAGE_FASTAPI_URL" \
   --env-var "modelingKey=$SEC_TEST_MODELING_KEY"
@@ -633,7 +633,7 @@ AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완�
 - `pnpm -C 3-langgraph-fast test:model3:samples`: 세 회사 로컬 fixture 기반 계약 점검. fixture가 없으면 명시적으로 SKIP.
 - `pnpm -C 3-langgraph-fast model3:reset`: 삭제 대상 dry run. `--apply`는 모델링 3 데이터 삭제.
 - `pnpm -C 3-langgraph-fast test:model3:api --env-var baseUrl=http://127.0.0.1:<port>`:
-  게시된 세 샘플을 읽기 전용으로 검증한다. 실행 프로세스에 `SEC_MODELING_KEY`가 설정되어야 한다.
+  게시된 대표 AAPL 샘플의 분류·원문 근거 조회를 읽기 전용으로 검증한다. 실행 프로세스에 `SEC_MODELING_KEY`가 설정되어야 한다.
 - 실제10-Q 샘플 실행 시 `model3:sample --form 10-Q --metadata <JSON경로> --execute` 사용.
   metadata는 ticker별 정확한 accessionNo/sourceUrl/filingDate를 지정하며 추측한 accession은 사용하지 않는다.
 
@@ -643,7 +643,7 @@ AMD·QCOM·MU·LRCX·SNPS의 10-K 다섯 건은 모델링 1·2·3 게시를 완�
 
 최근 1년 S&P 500 코호트의 활성 모델링 3 게시본 398건을 모두 대조했다. 원문 해시, 게시 집계 및 실제 XBRL Fact 1,432개·Concept 연결 792개의 활성 세대와 공시 근거가 일치했다. 선택한 사실이 없는 283건 중 275건은 PostgreSQL 작업 단위에서 후보 분류가 끝났으며, 8건은 후보가 없었다. PostgreSQL 실행 이력이 있는 389건은 실행의 출력 세대와 게시 상태가 일치했다. 이전 직접 실행 9건은 Neo4j `SecRun`에서 성공 상태와 같은 출력 세대를 확인했으며 모두 원문 근거가 있는 사실을 보유한다. 이전 집계 형식 11건은 해당 게시본에 기록된 항목으로 검증했다. 이 검사는 게시 범위와 저장 근거의 일관성을 다루며 분류 품질의 정답 평가는 별도다.
 
-Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 Fact/11 Concept, NVDA 5 Fact/5 Concept를 확인했다. 기간·단위·차원·원문 값과 조회 근거 연결을 확인했으며 분류 정확도의 전체 범위는 미검증이다. [읽기 전용 샘플 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/21-sec-model3-samples/).
+Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 Fact/11 Concept, NVDA 5 Fact/5 Concept를 확인했다. 기간·단위·차원·원문 값과 조회 근거 연결을 확인했으며 분류 정확도의 전체 범위는 미검증이다. [AAPL 대표 샘플 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/graph/21-sec-model3-evidence/).
 
 최근 1년 S&P 500 코호트에서 현재 모델링 1이 게시됐고 모델링 3의 게시가 남은 공시 3,680건을 읽기 전용으로 검증했다. 공시별 고정 원문 해시, Arelle 파싱, 발행사·양식·보고일을 확인했으며 해당 발행사의 XBRL 사실 후보는 1,524,054개였다. 이 검증은 Decisions 분류 전까지다.
 
@@ -659,7 +659,7 @@ Decisions 정책 v3의 실제 10-K 샘플에서 AAPL 8 Fact/6 Concept, CPNG 16 F
 
 검색은 [공시별 활성 Chunk·Statement](#sec-modeling-101-rag-모델링-1-본문-검색)를 사용한다. 질의 임베딩을 얻으면 벡터 유사도로 검색한다. 임베딩 서비스 장애 때는 같은 범위의 본문에서 검색어를 대소문자 구분 없이 찾아 일치한 용어의 비율로 정렬한다. 이때 응답에 `retrievalMode=keyword`와 `keywordScore`를 담는다. 키워드 검색에는 공시에 쓰인 언어의 구체적인 단어가 적합하다.
 
-임베딩 크레딧이 소진된 환경에서 NVIDIA 10-K의 거래 상대방을 키워드로 찾아 실제 캔버스 답변의 근거를 확인했다. 이 실서비스 검증에서 사용한 검색 방식은 키워드였다. 회귀 사례는 [키워드 검색 Bruno 테스트](../../../3-langgraph-fast/bruno-api-tests/42-sec-keyword-fallback/)에서 확인할 수 있다.
+임베딩 크레딧이 소진된 환경에서 NVIDIA 10-K의 거래 상대방을 키워드로 찾아 실제 캔버스 답변의 근거를 확인했다. 이 실서비스 검증에서 사용한 검색 방식은 키워드였다. 회귀 사례는 [키워드 검색 Bruno 테스트](../../../3-langgraph-fast/bruno-api-tests/02-modeling/graph/42-sec-keyword-fallback/)에서 확인할 수 있다.
 
 리서치 캔버스 에이전트는 `graph_search_evidence_sec`와 `graph_query_xbrl_facts_sec`로 선택한 공시의 게시 근거를 조사한다. 회사별로 공시 ID와 출처를 유지해 복수 기업을 비교한다. [캔버스 동작과 시작 질문](../research-canvas/INDEX.md)
 
@@ -693,7 +693,7 @@ HTTP 202는 접수 성공이며 작업 완료가 아니다. 조회 질문이나 
   OSS 실행 검증. BFF·FastAPI·DB·LLM 연결이 필요하며 생성한 스레드와 서버를 정리한다.
 - 질문 예: “저장된 AAPL 최신 10-K의 모델링 1·2·3 결과와 근거를 비교해줘. 재실행하지 마.”
 
-읽기 전용 OSS 실행과 BFF 상태 조회를 검증했다. Playwright MCP로 모델링 채팅의 ‘AAPL 모델 상태’를 실행해 10-K 접수번호·원문 링크·세 단계 게시 상태를 관리 화면과 대조했다. [모델링 테스트 시나리오](../../../3-langgraph-fast/bruno-api-tests/22-sec-modeling-agent/).
+읽기 전용 OSS 실행과 BFF 상태 조회를 검증했다. Playwright MCP로 모델링 채팅의 ‘AAPL 모델 상태’를 실행해 10-K 접수번호·원문 링크·세 단계 게시 상태를 관리 화면과 대조했다. [모델링 테스트 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/graph/22-sec-modeling-agent/).
 
 ## SEC-MODELING-ADMIN-002: 공시 중심 관리와 API Testing
 

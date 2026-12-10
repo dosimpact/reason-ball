@@ -38,7 +38,7 @@ Studio에서는 `pnpm -C 3-langgraph-fast dev:langgraph`로 개발 서버를 열
 
 `deep-agent-chat.spec.ts`와 Playwright MCP에서 초기 조회 이후 다른 세션에 대화가 저장되면 모바일 패널을 열 때 해당 항목을 표시하는지 확인했다. 두 실행 모두 기록 API의 고정 응답을 사용했다.
 
-실모델과 격리된 FastAPI에서 AAPL과 MSFT의 인라인 차트, 이전 그래프 ID로 보낸 요청, 같은 조건의 차트 재조회를 확인했다. 이전 캔버스 선택을 담은 요청도 명시한 재분석 조건을 사용했다. 채팅 API 검증은 13개 요청과 테스트 14건을 통과했다. 같은 서버에서 리서치 캔버스 예제 5개를 각각 생성·저장·재조회했고, 종료 후 검증 스레드는 0개였다. [채팅 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/23-unified-chat/) · [리서치 캔버스 저장 시나리오](../../../3-langgraph-fast/bruno-api-tests/37-research-canvas-examples/)
+실모델과 격리된 FastAPI에서 AAPL과 MSFT의 인라인 차트, 이전 그래프 ID로 보낸 요청, 같은 조건의 차트 재조회를 확인했다. 이전 캔버스 선택을 담은 요청도 명시한 재분석 조건을 사용했다. 채팅 API 검증은 13개 요청과 테스트 14건을 통과했다. 같은 서버에서 리서치 캔버스 예제 5개를 각각 생성·저장·재조회했고, 종료 후 검증 스레드는 0개였다. [채팅 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/chat/23-unified-chat/) · [리서치 캔버스 저장 시나리오](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/37-research-canvas-examples/)
 
 Chromium 회귀 23건은 채팅·기록 9건과 리서치 캔버스 14건을 포함한다. Playwright MCP로 이전 대화의 본문과 차트 복원, 시장·공시 질문 전환, 별도 리서치 작업본 열기를 확인했다. 브라우저 회귀는 고정 응답을 사용했다.
 

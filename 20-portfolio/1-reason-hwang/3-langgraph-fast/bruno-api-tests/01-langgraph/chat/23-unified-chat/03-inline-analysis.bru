@@ -1,5 +1,5 @@
 meta {
-  name: FASTAPI-RUNTIME-001 inline behavior
+  name: UNIFIED-CHAT inline behavior
   type: http
   seq: 3
 }
@@ -9,22 +9,22 @@ post {
   auth: none
 }
 body:json {
-  {"assistant_id": "technical_analysis_agent", "input": {"messages": [{"role": "user", "content": "AAPL 최근 완료된 60개 일봉을 RSI SMA MACD로 짧게 분석해 주세요."}], "analysis_request": {"ticker":"AAPL","interval":"1d","count":60}}, "stream_mode": ["values", "custom"]}
+  {"assistant_id": "unified_chat_agent", "input": {"messages": [{"role": "user", "content": "AAPL 최근 완료된 60개 일봉을 RSI SMA MACD로 짧게 분석해 주세요."}], "analysis_request": {"ticker":"AAPL","interval":"1d","count":60}}, "stream_mode": ["values", "custom"]}
 }
 assert {
   res.status: eq 200
 }
 tests {
-  test("inline output is isolated", function () {
+  test("chat analysis emits an inline OpenUI chart", function () {
     const events=res.getBody().split(/\r?\n\r?\n/).flatMap(block=>{
       const lines=block.split(/\r?\n/);const name=lines.find(line=>line.startsWith("event:"))?.slice(6).trim();
       try{return [{name,data:JSON.parse(lines.filter(line=>line.startsWith("data:")).map(line=>line.slice(5).trim()).join("\n"))}];}catch{return [];}
     });
     expect(events.some(event=>event.name==="error")).to.equal(false);
+    expect(events.some(event => event.name === "custom" && event.data.channel === "canvas")).to.equal(false);
     const state=events.filter(event=>event.name==="values").at(-1)?.data;
-    const canvas=events.filter(event=>event.name==="custom" && event.data.channel==="canvas").map(event=>event.data);
-    expect(canvas).to.have.lengthOf(0);
-    expect(Object.keys(state.canvas_reports||{})).to.have.lengthOf(0);
+    expect(state).not.to.have.property("canvas_reports");
+    expect(Object.keys(state.presentation).sort()).to.deep.equal(["id", "program"]);
     expect(state.presentation.program).to.include('Query("technical_analysis_chart"');
     expect(state.presentation.program).to.include("FinancialChartPlot(");
     expect(state.presentation.program).not.to.include("taLayout =");

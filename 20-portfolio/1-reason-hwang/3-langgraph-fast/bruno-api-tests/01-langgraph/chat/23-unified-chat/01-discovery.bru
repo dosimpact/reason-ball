@@ -17,7 +17,8 @@ assert {
 tests {
   test("Unified registration and independent research canvas exist", function () {
     const ids=res.getBody().map(row=>row.graph_id);
-    expect(ids).to.include("unified_chat_agent");
-    expect(ids).to.include("research_canvas_agent");
+    for (const id of ["main_graph", "simple_llm", "technical_analysis_graph", "price_agent", "starter_graph", "tenk_subgraph", "unified_chat_agent", "research_canvas_agent"]) {
+      expect(ids).to.include(id);
+    }
   });
 }

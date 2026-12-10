@@ -20,7 +20,7 @@ Item 1 소제목 추출 → 소제목별 요약을 연속 대화로 지원하고
 
 ## 검증 범위와 세션 한계
 
-10개 기업의 실제 10-K로 70개 질문 시나리오를 검증한 기준선이 있다. 현재 대표 질문 24개 모두 실제 모델·BFF·Host 파서를 거친 HTTP 검증을 통과했다. 대표 경로는 실제 브라우저에서도 확인했다. 모든 답변의 의미 정확도나 이후 수정 전체의 브라우저 검증을 보장하지 않는다. [시작 질문 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/35-sec-starters/).
+10개 기업의 실제 10-K로 70개 질문 시나리오를 검증한 기준선이 있다. 현재 대표 질문 24개 모두 실제 모델·BFF·Host 파서를 거친 HTTP 검증을 통과했다. 대표 경로는 실제 브라우저에서도 확인했다. 모든 답변의 의미 정확도나 이후 수정 전체의 브라우저 검증을 보장하지 않는다. [시작 질문 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/sec-chat/35-sec-starters/).
 
 분석 세션은 Python 서버 메모리에 저장한다. 브라우저는 localStorage에 최근 50개 대화와 기업·공시 표시 상태를 저장한다. 서버 세션이 만료되거나 재시작되어도 기존 메시지는 열 수 있으며, 새 질문에는 공시를 다시 준비해야 한다. 새 대화는 표시 상태를 초기화하고 기존 브라우저 기록은 보존한다. 긴 Item은 제한된 입력 예산 안에서 발췌한다. [Host 실행·대화 상태](../tech-shared/1-fe-host/sec-intelligent-ui.md).
 
@@ -84,7 +84,7 @@ LLM에는 원시 예외·공급자 응답·내부 URL·프롬프트·공시 본�
 
 `SEC-COLLECT-002`: 기업·기간이 확정된 수집 요청은 추가 모델 호출 없이 서버가 실제 수집 도구를 한 번 실행한다. 모델이 수집을 생략하거나 확인된 인자를 바꾸거나 반복 POST하게 두지 않는다. 완료는 SSE와 검증된 결과로만 판단한다. 새 다운로드0건·실패0건도 유효한 완료일 수 있으며 메타데이터 동기화 건수와 구분해 표시한다. BFF 장애·부분 실패·완료 전 연결 종료는 수집 실패로 유지하고 기존 실패 설명 응답을 제공한다. [Python 실행 계약](../tech-shared/3-langgraph-fast/sec-intelligent-ui.md#sec-collect-002-확정-수집-요청의-단일-도구-실행).
 
-이 실행의 도구 목록은 선택 기업 수집1종이며 전체 기업 수집은 노출하지 않는다. 완료는 실제 SSE completed와 기업 수·실패 수를 검증한 뒤 확정하고, 응답의 메타데이터 동기화·다운로드 건수를 표시한다. 오류·미완료는 성공으로 출력하지 않는다. 수집은 분석 답변 생성·모델링 1/2/3 실행과 별개이며 기존 분석 세션을 덮어쓰지 않는다. 실제 NVIDIA 수집에서 메타데이터 31건, 신규 원문 0건, 실패 0건을 화면과 SSE에서 확인했다. [수집 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/34-sec-collection/).
+이 실행의 도구 목록은 선택 기업 수집1종이며 전체 기업 수집은 노출하지 않는다. 완료는 실제 SSE completed와 기업 수·실패 수를 검증한 뒤 확정하고, 응답의 메타데이터 동기화·다운로드 건수를 표시한다. 오류·미완료는 성공으로 출력하지 않는다. 수집은 분석 답변 생성·모델링 1/2/3 실행과 별개이며 기존 분석 세션을 덮어쓰지 않는다. 실제 NVIDIA 수집에서 메타데이터 31건, 신규 원문 0건, 실패 0건을 화면과 SSE에서 확인했다. [수집 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/collection/34-sec-collection/).
 
 ## SEC-STARTERS-001 대표 질문과 안내 정확성
 
@@ -102,7 +102,7 @@ LLM에는 원시 예외·공급자 응답·내부 URL·프롬프트·공시 본�
 
 원래 금융 수치 문단은 검산 결과·검증불가 안내로 대체하고 비금융 설명·확인한 공시 출처를 유지한다. 최종 금융 OpenUI는 서버가 만든 Markdown 프로그램을 기존 parser로 검사하여 2차 모델의 수치 재해석을 방지한다. 비금융 답변은 기존 자유 구성 경로를 따른다. JSON에는 financialVerification 상태·facts·calculations·제약을 추가한다.
 
-이는 인용/산술 검증이며 회계 의미 추출의 완전한 감사가 아니다. 지원 형식 밖의 근거나 불명확한 표는 검증불가로 안내한다. raw LangGraph sec_deep_agent 메시지 경로는 보호 범위가 아니다. 실제 router와 Host parser의 fixture 검증은 통과했다. 외부 모델의 추출 품질과 브라우저 조작은 미검증이다. [검산 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/29-sec-financial-verification/).
+이는 인용/산술 검증이며 회계 의미 추출의 완전한 감사가 아니다. 지원 형식 밖의 근거나 불명확한 표는 검증불가로 안내한다. raw LangGraph sec_deep_agent 메시지 경로는 보호 범위가 아니다. 실제 router와 Host parser의 fixture 검증은 통과했다. 외부 모델의 추출 품질과 브라우저 조작은 미검증이다. [검산 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/sec-chat/29-sec-financial-verification/).
 
 ## SEC-CHAT-MODELING-001: ResearchChat 게시 모델링 근거와 전용 AI Chat
 
@@ -114,4 +114,4 @@ LLM에는 원시 예외·공급자 응답·내부 URL·프롬프트·공시 본�
 
 모델링 상태·결과 조회·근거 검색은 통합 채팅에서 제공한다. 이전 `/sec-modeling-chat` 경로는 통합 화면으로 이동한다. 별도 SEC API의 모델링 보강은 위 계약을 따른다.
 
-격리한 실제 HTTP router와 ResearchChat graph에서 15개 API 시나리오를 검증했다. 전용 화면은 SSR과 그래프 고정을 확인했으며 브라우저 상호작용과 외부 모델의 검색 품질은 미검증이다. [게시 근거 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/30-sec-chat-modeling/).
+격리한 실제 HTTP router와 ResearchChat graph에서 15개 API 시나리오를 검증했다. 전용 화면은 SSR과 그래프 고정을 확인했으며 브라우저 상호작용과 외부 모델의 검색 품질은 미검증이다. [게시 근거 HTTP 시나리오](../../../3-langgraph-fast/bruno-api-tests/02-modeling/sec-chat/30-sec-chat-modeling/).

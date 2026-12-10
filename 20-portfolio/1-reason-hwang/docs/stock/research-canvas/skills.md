@@ -31,7 +31,7 @@
 ## 검증
 
 - Python은 `3-langgraph-fast`에서 `pnpm test tests/test_research_canvas*.py tests/server/test_research_canvas*.py tests/test_sec_lexical_pilot.py tests/server/test_threads_runs_api.py tests/server/test_postgres_runtime_contract.py`로 재현한다. 자동·명시 지침 병합, 원문 보존, 분기 자료 필터링, SEC 파일럿의 1회 검색·해석, 인용, 정형 예제, 기존 체크포인트와 저장 직전 재개, 커밋 실패 롤백을 확인했다. 382건이 통과했으며 wheel에 카탈로그의 `SKILL.md` 9개가 포함된다.
-- [Bruno](../../../3-langgraph-fast/bruno-api-tests/51-research-canvas-skills/) 5요청은 공개 메타데이터, 잘못된 ID 거절, 자동·명시 스킬의 공존, 원문·후속 턴 저장, SSE 조회·편집 기록을 검증한다. 분기 매출 픽스처에 연간 값과 다른 지표를 섞어 표·차트에 섞이지 않는지 확인한다.
+- [Bruno](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/51-research-canvas-skills/) 5요청은 공개 메타데이터, 잘못된 ID 거절, 자동·명시 스킬의 공존, 원문·후속 턴 저장, SSE 조회·편집 기록을 검증한다. 분기 매출 픽스처에 연간 값과 다른 지표를 섞어 표·차트에 섞이지 않는지 확인한다.
 - 격리한 Playwright MCP 브라우저는 실제 Host와 결정적 모델 FastAPI를 사용해 시작 질문 클릭, 같은 질문 직접 입력, 분기 재무와 근거 브리핑 명시 선택을 실행했다. 세 경로의 분기 수치·USD 단위·SEC 링크·표·차트와 저장 질문을 확인했다. 작성 영역의 칩 동작은 [Chromium 회귀](../../../1-fe-host/tests/e2e/research-canvas-skills.spec.ts)에서 다룬다.
 - 기업 소개 실모델 검증은 “NVDA에 대해서 소개하는 캔버스 만들어주세요.”를 실행해 10-K의 사업 설명과 연결 매출 차트·표를 대조했다. 2024·2025·2026 회계연도 매출 60.922·130.497·215.938십억 USD가 같은 관측에서 표시되고 원문 링크가 열리는 것을 확인했다.
 - [실모델 회귀 절차](../../../1-fe-host/llm-e2e/README.md)에 따라 정한 문항 중 AAPL 분기 매출·순이익 및 TTM PER을 별도 Host·FastAPI와 OAuth 모델로 수집했다. 분기 매출은 확인된 두 분기의 111.184·109.417십억 USD가 표와 막대 차트에 일치했다. 공시 링크와 확인 가능한 범위는 별도 블록에 표시했다. 분기 순이익은 4개 분기와 행별 공시 링크를 확인했다. TTM PER은 2026-12-08 비수정 종가 354.05 USD와 연속 4분기 희석 EPS 합계 8.97 USD/주로 계산한 39.47배가 표·계산 설명·답변에서 일치했다. 세 문항의 기준을 모두 충족했으며 실행 활동과 실제 UI·저장 프로그램을 각각 대조했다. 이 검증 환경에는 SEC 어휘 그래프 파일럿 세대가 설정되어 있지 않아 파일럿은 지정 검색·해석·인용을 검증하는 결정적 그래프 회귀로 확인했다.

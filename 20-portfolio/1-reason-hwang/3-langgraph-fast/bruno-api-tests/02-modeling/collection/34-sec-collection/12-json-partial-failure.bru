@@ -1,7 +1,7 @@
 meta {
-  name: SEC-COLLECT-001 failed documents are not success
+  name: SEC-COLLECT-002 JSON failure has no success reply
   type: http
-  seq: 2
+  seq: 12
 }
 post {
   url: {{baseUrl}}/api/sec-chat/collect
@@ -9,14 +9,15 @@ post {
   auth: none
 }
 body:json {
-  {"cik":"0000320193","years":3}
+  {"cik":"0001045810","years":4}
 }
 assert {
   res.status: eq 502
 }
 tests {
   test("Failed collection has no success reply", function () {
-    expect(res.getBody().detail).to.include("수집에 실패");
+    expect(res.getBody().detail).to.equal("SEC collection incomplete or documents failed");
+    expect(res.getBody().reply).to.equal(undefined);
     expect(res.getBody().collection).to.equal(undefined);
   });
 }

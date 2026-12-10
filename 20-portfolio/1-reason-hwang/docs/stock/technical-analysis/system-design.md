@@ -38,7 +38,7 @@ pnpm -C 1-fe-host typecheck
 pnpm -C 1-fe-host lint
 pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 --no-file-parallelism src/_pages/chat/ui/GraphSelector.stories.tsx src/_pages/chat/ui/ChatMessageList.stories.tsx
 # from 3-langgraph-fast/bruno-api-tests:
-../node_modules/.bin/bru run 19-technical-analysis --env local --env-var baseUrl=http://127.0.0.1:2981
+../node_modules/.bin/bru run 01-langgraph/technical-analysis/19-technical-analysis --env local --env-var baseUrl=http://127.0.0.1:2981
 ```
 
 `19-technical-analysis`의 실제 실행은 Yahoo·모델·Host validator 연결이 필요하다. `27-talib-agent`는 함수 탐색과 계산 계약을, `28-talib-comparison-regression`은 일봉·주봉 비교 완료, `28-talib-price-regression`은 가격 범위와 근거, `29-talib-evidence`는 시계열 근거를 검증한다. `35-openui-composition`은 외부 모델·시세를 고정한 채 실제 SDK router·계산과 Host parser를 검증한다. 테스트용 thread와 assistant는 실행 후 삭제한다. [검증 지도](../../validation/INDEX.md)를 따른다.

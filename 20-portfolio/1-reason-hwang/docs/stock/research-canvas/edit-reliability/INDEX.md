@@ -75,7 +75,7 @@ Host 모델 테스트와 Bruno 검증으로 기존 카드 수정과 24개의 추
 | 검사 | 증거 |
 | --- | --- |
 | 100/101 블록, 256,000/256,001자, 혼합 작업, 공유 Query | [Host 경계 테스트](../../../../1-fe-host/src/_pages/research-canvas/model/canvas-edit-limits.test.ts) |
-| 실제 Host 검증 API 한계 | [Research Canvas Bruno 컬렉션](../../../../3-langgraph-fast/bruno-api-tests/28-research-canvas/) |
+| 실제 Host 검증 API 한계 | [Research Canvas Bruno 컬렉션](../../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/28-research-canvas/) |
 | 원본 모델 화면·실행 결과 | 로컬 `1-fe-host/llm-e2e/reports/runs/2026-12-03-edit-reliability-live/` |
 
 ### 실패 시 비교 순서

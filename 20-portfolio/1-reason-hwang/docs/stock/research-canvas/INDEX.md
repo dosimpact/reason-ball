@@ -330,7 +330,7 @@ WTI 현물은 EIA의 공개 일별 관측치를, 금·은·구리는 Yahoo Finan
 
 배치 회귀에서는 Chromium 14건과 Grid Storybook 8건을 통과했다. 실제 포인터로 드래그한 뒤 취소하면 저장 요청은 0회, 드롭하면 1회였다. 같은 그룹에서 이동한 뒤 펼친 패널과 편집기의 실행 취소 기록이 유지됐고, 키보드·포인터·AI 이동에서 화면 순서와 고정 슬롯을 확인했다. [그리드 회귀](../../../1-fe-host/tests/e2e/research-canvas-grid.spec.ts)
 
-선정한 시작 질문 `price-and-volume-01`과 `canvas-examples-03`은 실제 시장 자료를 사용해 각각 수동 판정 PASS를 받았다. 두 시작 질문은 정해진 생성 경로를 탄다. 같은 작업본에서 차트를 선택한 후 실제 모델에 질문하자 NVDA 63일봉과 AAPL 120주봉의 기간을 각각 화면과 일치하게 답했다. 별도 연결 작업본에서 실제 모델 `gpt-6.1-terra`가 AAPL 120봉의 관측 범위를 정확히 답하고 기존 차트·메모·정렬 인자를 유지하며 Row 끝에 편집 가능한 문서를 추가했다. [문항별 판정](../../../1-fe-host/llm-e2e/reports/rounds/07-2026-12-04-round07-final.json) · [연결 작업본 API 회귀](../../../3-langgraph-fast/bruno-api-tests/40-research-canvas-compatible-root/)
+선정한 시작 질문 `price-and-volume-01`과 `canvas-examples-03`은 실제 시장 자료를 사용해 각각 수동 판정 PASS를 받았다. 두 시작 질문은 정해진 생성 경로를 탄다. 같은 작업본에서 차트를 선택한 후 실제 모델에 질문하자 NVDA 63일봉과 AAPL 120주봉의 기간을 각각 화면과 일치하게 답했다. 별도 연결 작업본에서 실제 모델 `gpt-6.1-terra`가 AAPL 120봉의 관측 범위를 정확히 답하고 기존 차트·메모·정렬 인자를 유지하며 Row 끝에 편집 가능한 문서를 추가했다. [문항별 판정](../../../1-fe-host/llm-e2e/reports/rounds/07-2026-12-04-round07-final.json) · [연결 작업본 API 회귀](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/40-research-canvas-compatible-root/)
 
 블록 테두리는 Chromium의 Grid Storybook 8건과 실제 포인터 이동으로 검증했다. 카드 → 조회 패널 → 차트에서 최상위 테두리 유지, 중첩 경계의 기본 투명색, 가장 안쪽 hover·포커스, 선택 표시와 강조 전후 동일한 폭을 확인했다.
 
@@ -350,7 +350,7 @@ WTI 현물은 EIA의 공개 일별 관측치를, 금·은·구리는 Yahoo Finan
 
 [런북의 개발 투자 수익률](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용의 비용 구조와 도입 판단 기준을 정리한 설명 자료다. 예시의 순편익·회수 기간·수익률·승인 건수를 다시 계산하고, 공개 런북의 Chromium 1440·390·320px에서 직접 링크와 경영진 탭 전환, 표의 가로 넘침을 확인했다. 검증 브라우저는 종료했다.
 
-`RC-REASONING-001`은 실행 활동 순서와 복원을 검증했다. Python 회귀 61건, Host 단위 테스트 2건, Chromium의 `research-canvas.spec.ts` 7건, Storybook `ResearchCanvasActivity.stories` 2건이 통과했다. `VAL-API-001`의 [Bruno 39 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/39-research-canvas-reasoning-summary) 4건은 스트리밍 갱신, 완료 이벤트 요약, 요약 없는 턴, 도구 앞뒤 요약 순서를 실제 FastAPI에서 확인했다. `VAL-BROWSER-001`의 Playwright MCP는 격리된 Host와 FastAPI에 Responses 픽스처를 연결해 실행 중 갱신, 요약 → 도구 → 요약의 저장·복원, 키보드 조작, 모바일 390px, 기존 턴 복원을 확인했다. 화면 증거는 로컬 `.playwright-mcp/research-canvas-reasoning-activity.png`에 저장했다. 검증 스레드, 소유 Chrome 탭, Chromium 러너와 전용 서버를 정리했고 33064·33065 포트 해제를 확인했다. 뇌 아이콘 옆 마크다운 표시는 Running·Settled Storybook 2건과 Chromium 7건을 재실행해 확인했다. Playwright MCP에서 복원 작업본 픽스처로 굵게·제목·코드의 글자 크기가 일반 상태와 같은 12.8px인지, 390px 화면에 들어오는지 확인했다. 캡처는 로컬 `.playwright-mcp/research-canvas-reasoning-inline.png`에 저장했다. 생성 경로 타입 파일을 격리한 Host 소스·테스트 타입 검사와 ESLint를 통과했다. 전용 Chrome 탭과 Host를 정리하고 포트 33068 해제를 확인했다.
+`RC-REASONING-001`은 실행 활동 순서와 복원을 검증했다. Python 회귀 61건, Host 단위 테스트 2건, Chromium의 `research-canvas.spec.ts` 7건, Storybook `ResearchCanvasActivity.stories` 2건이 통과했다. `VAL-API-001`의 [Bruno 39 API 시나리오](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/39-research-canvas-reasoning-summary) 4건은 스트리밍 갱신, 완료 이벤트 요약, 요약 없는 턴, 도구 앞뒤 요약 순서를 실제 FastAPI에서 확인했다. `VAL-BROWSER-001`의 Playwright MCP는 격리된 Host와 FastAPI에 Responses 픽스처를 연결해 실행 중 갱신, 요약 → 도구 → 요약의 저장·복원, 키보드 조작, 모바일 390px, 기존 턴 복원을 확인했다. 화면 증거는 로컬 `.playwright-mcp/research-canvas-reasoning-activity.png`에 저장했다. 검증 스레드, 소유 Chrome 탭, Chromium 러너와 전용 서버를 정리했고 33064·33065 포트 해제를 확인했다. 뇌 아이콘 옆 마크다운 표시는 Running·Settled Storybook 2건과 Chromium 7건을 재실행해 확인했다. Playwright MCP에서 복원 작업본 픽스처로 굵게·제목·코드의 글자 크기가 일반 상태와 같은 12.8px인지, 390px 화면에 들어오는지 확인했다. 캡처는 로컬 `.playwright-mcp/research-canvas-reasoning-inline.png`에 저장했다. 생성 경로 타입 파일을 격리한 Host 소스·테스트 타입 검사와 ESLint를 통과했다. 전용 Chrome 탭과 Host를 정리하고 포트 33068 해제를 확인했다.
 
 `RC-DIAGNOSTICS-001`은 전용 메모리 FastAPI와 Host에서 Bruno 도구 루프 4건을 통과했다. 범위를 벗어난 복합 편집의 두 번째 작업이 거절될 때 로그의 실행·스레드·도구 호출 ID, `stage=check_block_scope`와 작업 순번을 확인했다. Python 리서치 캔버스·작업본 API 회귀 203건이 재실행에서 통과했다. 전체·하위 호출 시간 초과와 반복 도구 호출의 실행 한도를 검증했다. 첫 실행에서 SEC 매출 테스트 한 건이 임의로 생성한 패널 ID의 숫자를 매출 값으로 잘못 판정했다. 전용 서버를 종료하고 포트 32995·32996의 해제를 확인했다.
 
@@ -379,7 +379,7 @@ RC-LLM-001의 2026-12-02 재검증은 실제 공급자와 연결한 전용 Host�
 
 Deep Agent 조회·편집 루프는 Python 회귀 178건, Chromium 회귀 17건, 실행 활동 Storybook 2건과 Bruno 검증 9건을 통과했다. Chromium의 실조회 워크북 7건은 선택 실행 조건을 사용한다. 이번 새 실행 경로의 검증은 모델과 FRED 응답에 픽스처를 사용하고, LangGraph 실행·Host 편집 검증·브라우저 스트림과 체크포인트 저장은 실제 경로로 확인했다. 조회 전용 응답에는 프로그램 변경이 없고, 복합 편집 중간 실패는 앞 변경까지 폐기된다. 완료된 할 일과 조회·편집 도구 상태는 새로고침 후에도 남는다. 검증 전용 Host·FastAPI와 브라우저는 종료했다.
 
-[실행 중 PNG](deep-agent-validation/edit-tools/01-todo-tool-running.png) · [새로고침 후 PNG](deep-agent-validation/edit-tools/02-todo-tools-saved.png) · [Bruno 도구 루프 검증](../../../3-langgraph-fast/bruno-api-tests/38-research-canvas-agent-tools/01-tool-loop.bru) · [로컬 검증용 모델과 응답](../../../3-langgraph-fast/tests/fixtures/research_canvas_agent_tools_app.py)
+[실행 중 PNG](deep-agent-validation/edit-tools/01-todo-tool-running.png) · [새로고침 후 PNG](deep-agent-validation/edit-tools/02-todo-tools-saved.png) · [Bruno 도구 루프 검증](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/38-research-canvas-agent-tools/01-tool-loop.bru) · [로컬 검증용 모델과 응답](../../../3-langgraph-fast/tests/fixtures/research_canvas_agent_tools_app.py)
 
 공시·원자재 조회와 채팅 참조 변경은 `VAL-API-001`, `VAL-BROWSER-001`, `VAL-VIEW-001`을 적용했다. 전용 메모리 FastAPI에 `bru run`으로 `28-research-canvas`의 04·06·07·11·24–30 요청을 실행해 11건을 통과했다. 샌디스크는 `SEC_USER_AGENT`를 설정한 공개 SEC 대체 경로에서 확인했다. Chromium 회귀 7건과 Playwright MCP의 공시 실패·재시도 및 FRED 표 유지 시나리오, 금융 차트 Storybook 2건, Python 회귀 51건을 통과했다. 전용 서버와 검증 브라우저 탭을 닫고 포트 해제와 검증용 스레드 삭제를 확인했다.
 
@@ -389,13 +389,13 @@ Deep Agent 조회·편집 루프는 Python 회귀 178건, Chromium 회귀 17건,
 
 `RC-LAYOUT-001`, `RC-PERIOD-001`, `RC-MONTHLY-001`은 분리된 Host와 FastAPI에서 검증했다. Playwright MCP에서 AI로 블록을 옮기고 되돌린 뒤 삭제해도 공유 조회가 유지되는지, 공통 기간과 비교 값이 다시 열렸을 때 복원되는지 확인했다. 월별 비교에 다음 달 관측값을 공급하자 작업본의 기준월은 2026-10에서 2026-11로 갱신됐다. 공개 발행본은 2026-10을 표시했고 라이브 조회 요청 수는 0건이었다. 이 브라우저 검증에는 고정 모델 응답과 통제된 관측값을 사용했다.
 
-`VAL-API-001`은 [월별 비교 Bruno](../../../3-langgraph-fast/bruno-api-tests/32-research-canvas-monthly-live) 2건과 [배치 작업 Bruno](../../../3-langgraph-fast/bruno-api-tests/33-research-canvas-layout-actions) 9건을 통과했다. 월별 비교는 실제 FRED 소스로도 별도 실행했다. `VAL-BROWSER-001`의 Chromium 회귀는 14건을 통과했다. 처음 공유 경로를 컴파일하는 동안 시간 초과한 한 케이스는 경로를 예열한 뒤 재실행했다. Python 152건, Host 모델 22건, TypeScript 검사, 변경 파일 ESLint와 OpenUI 스펙 동기화 검사도 통과했다. Host 모델 테스트는 JSX를 변환하는 임시 Vitest 설정에서 실행했다. 전용 Host·FastAPI와 검증 브라우저를 닫고 검증 포트 해제를 확인했다.
+`VAL-API-001`은 [월별 비교 Bruno](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/32-research-canvas-monthly-live) 2건과 [배치 작업 Bruno](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/33-research-canvas-layout-actions) 9건을 통과했다. 월별 비교는 실제 FRED 소스로도 별도 실행했다. `VAL-BROWSER-001`의 Chromium 회귀는 14건을 통과했다. 처음 공유 경로를 컴파일하는 동안 시간 초과한 한 케이스는 경로를 예열한 뒤 재실행했다. Python 152건, Host 모델 22건, TypeScript 검사, 변경 파일 ESLint와 OpenUI 스펙 동기화 검사도 통과했다. Host 모델 테스트는 JSX를 변환하는 임시 Vitest 설정에서 실행했다. 전용 Host·FastAPI와 검증 브라우저를 닫고 검증 포트 해제를 확인했다.
 
 `RC-SELECT-001`과 `RC-RUN-LOCK-001`은 `VAL-BROWSER-001`을 적용했다. 전용 Host의 Playwright MCP에서 고정 작업본과 스레드 상태·SSE 응답으로 클릭 키 조합, 실행 중 조작 차단, 모바일 상단 안내와 완료된 작업본 로드 후 잠금 해제를 확인했다. `pnpm -C 1-fe-host test:e2e --project=chromium tests/e2e/research-canvas*.spec.ts` 범위에서 Chromium 회귀 19건을 통과했고 실조회 워크북 7건은 선택 실행 조건에 따라 제외했다. `ResearchCanvasGrid` Storybook 3건, 변경 파일 ESLint와 TypeScript 검사도 통과했다. 전용 MCP·브라우저·Host를 종료하고 검증 포트 2994가 해제된 것을 확인했다.
 
 선택 해제는 별도 Host의 Playwright MCP에서 저장된 인라인 답변을 담은 고정 작업본으로 검증했다. 참조 두 개를 하나씩 해제할 때 남은 선택과 추가 위치가 바뀌고, 모든 선택을 해제하면 작성 중 질문과 이전 참조를 유지하면서 결과가 최상위에 추가된다. Chromium 선택 해제·채팅 스크롤·기존 분석 대화 회귀 7건이 통과했다. 검증 탭·브라우저와 전용 Host를 정리하고 리스닝 포트가 해제된 것을 확인했다.
 
-`RC-DRAFT-001`은 격리된 PostgreSQL과 FastAPI, 실제 Host로 검증했다. [Bruno 작업본 API](../../../3-langgraph-fast/bruno-api-tests/31-research-canvas-drafts)는 요청 12건을 통과했다. 같은 버전의 동시 PATCH에서 한 요청만 성공했다. Playwright MCP에서 기존 작업본 이전, 사라진 이전 스레드의 재연결, 신규 생성, 블록 이동, 별도 브라우저 복원, 오래된 버전과 실행 중 사용자 편집의 `409`, AI 선택 편집과 취소를 확인했다. FastAPI를 재시작한 뒤 PostgreSQL의 블록 순서와 작업본 버전, 완료된 대화가 복원됐다. AI 응답은 결정적 모델 픽스처를 사용했다. 커밋 대상 소스의 Python 회귀 47건과 Chromium 회귀 13건이 통과했다. VAL-API-001과 VAL-BROWSER-001 검증을 마친 뒤 전용 Host·FastAPI·PostgreSQL·검증 브라우저를 종료했다. 테스트 포트 32991–32994가 해제됐으며 공유 Playwright MCP 서버는 유지했다.
+`RC-DRAFT-001`은 격리된 PostgreSQL과 FastAPI, 실제 Host로 검증했다. [Bruno 작업본 API](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/31-research-canvas-drafts)는 요청 12건을 통과했다. 같은 버전의 동시 PATCH에서 한 요청만 성공했다. Playwright MCP에서 기존 작업본 이전, 사라진 이전 스레드의 재연결, 신규 생성, 블록 이동, 별도 브라우저 복원, 오래된 버전과 실행 중 사용자 편집의 `409`, AI 선택 편집과 취소를 확인했다. FastAPI를 재시작한 뒤 PostgreSQL의 블록 순서와 작업본 버전, 완료된 대화가 복원됐다. AI 응답은 결정적 모델 픽스처를 사용했다. 커밋 대상 소스의 Python 회귀 47건과 Chromium 회귀 13건이 통과했다. VAL-API-001과 VAL-BROWSER-001 검증을 마친 뒤 전용 Host·FastAPI·PostgreSQL·검증 브라우저를 종료했다. 테스트 포트 32991–32994가 해제됐으며 공유 Playwright MCP 서버는 유지했다.
 
 인라인 채팅 필드는 Playwright MCP의 검증용 Host에서 이전 키로 저장한 턴을 열고 입력값 변경, 새 키 재저장, 새로고침 복원, 캔버스로 복사를 확인했다. Chromium 회귀 8건과 그래프 대화 테스트 36건이 통과했다. Bruno `18-evidence-thread`·`19-selected-evidence`·`20-delete-evidence-thread` 요청 3건은 결정적 모델 픽스처를 사용한 FastAPI와 Host 검증기에서 SSE의 `answer.program`과 `result.inlineChatProgram`이 동일한지 확인했다. 전용 Host·FastAPI와 검증 브라우저를 종료하고 포트 해제를 확인했다.
 
@@ -419,7 +419,7 @@ CPNG 예시 캔버스를 데스크톱(1440px)과 모바일(390px)에서 열어 �
 
 | 범위 | 검증 방법과 관찰 결과 |
 | --- | --- |
-| 그래프와 데이터 API | `3-langgraph-fast/bruno-api-tests`에서 `bru run 28-research-canvas`를 검증 서버에 실행한다. 실모델·SEC·가격·FRED 경로, 단계별 생성, 선택 편집과 질문, 기존 스레드 호환을 확인했다. 그래프 API 16건과 공유 API 9건이 통과했다. SEC 단위 테스트는 비교 연도, USD 단위, 사업부 축 및 영업이익률의 결측 처리를 검사한다. |
+| 그래프와 데이터 API | `3-langgraph-fast/bruno-api-tests`에서 `bru run 01-langgraph/research-canvas/28-research-canvas`를 검증 서버에 실행한다. 실모델·SEC·가격·FRED 경로, 단계별 생성, 선택 편집과 질문, 기존 스레드 호환을 확인했다. 그래프 API 16건과 공유 API 9건이 통과했다. SEC 단위 테스트는 비교 연도, USD 단위, 사업부 축 및 영업이익률의 결측 처리를 검사한다. |
 | 자유 질문의 데이터와 화면 | [검증 3 재검증](../../human-docs/3.dynamic-canvas-openui/validation-3/recheck.html)은 실제 Playwright Chromium에서 동일한 자유 질문 11건을 실행했다. 기존 실패 8건과 부분 충족 2건을 통과했고 구리 선물 1건을 다시 확인했다. Python 58건, Bruno 데이터·그래프 요청 14건, 프런트엔드 모델 테스트 14건과 금융 차트 Storybook 13건이 통과했다. 브라우저 회귀 3건에서 공시 조회 실패 중 FRED 표 유지와 재시도, 블록 선택 편집·저장 복원을 확인했다. |
 | 실제 사용자 시나리오 | Playwright MCP에서 NVDA 소개를 요청해 사업부 차트와 최근 세 회계연도 연결 실적 차트를 열었다. 요약 블록만 선택해 설명을 줄인 후, 매출·영업이익률 차트에 질문해 오른쪽 채팅에서 실제 공시 수치와 해석을 확인했다. 프로덕션 빌드에서도 같은 세 단계를 재현해 보고서에 화면을 첨부했다. |
 | 편집과 공유 회귀 | `1-fe-host/tests/e2e/research-canvas*.spec.ts`를 Chromium에서 실행해 7건이 통과했다. 공유 종목·기간의 조회 횟수, RSI 기간 변경, 중첩 이동, 선택 편집·되돌리기, 인라인 답변 가져오기, 저장 복원과 익명 공유를 검사한다. 가격·채팅 이벤트는 고정 응답을, 공유 API는 임시 SQLite를 사용한다. |
@@ -488,7 +488,7 @@ OpenUI 객체의 한글·구두점 필드명은 큰따옴표로 감싸고, 차�
 
 ```sh
 pnpm -C 1-fe-host exec vitest run --project generative-ui src/_pages/research-canvas/model
-(cd 3-langgraph-fast/bruno-api-tests && bru run 28-research-canvas/{36,40,41}-*.bru --env-var uiBaseUrl=http://127.0.0.1:32984 --sandbox developer)
+(cd 3-langgraph-fast/bruno-api-tests && bru run 01-langgraph/research-canvas/28-research-canvas/{36,40,41}-*.bru --env-var uiBaseUrl=http://127.0.0.1:32984 --sandbox developer)
 ```
 
 드래그 중에는 현재 작업본의 그리드 배치와 같은 대상·방향의 드롭 계획을 재사용한다. 포인터와 스크롤 이벤트마다 실제 위치를 판정하고, 대상 또는 안내선 좌표가 달라지면 미리보기를 갱신한다. Chromium 개발 Host에서 같은 대상에 포인터를 32회 이동할 때 전체 블록 검색은 32회에서 0회로 줄었다. 카드 6개와 60개에서 페이지 스크립트 시간 중앙값은 각각 355.0→19.3ms, 911.3→18.5ms였다. 텍스트 카드 fixture를 각 5회 측정했으며 프로덕션 프레임 시간은 별도 검증 대상이다. Chromium UI 12건, Grid Storybook 8건, 프런트 단위 173건 및 MCP의 중첩 대상 전환·취소·드롭 저장을 확인했다. [드래그 성능 리포트와 재현 명령](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#canvas-drag-performance)

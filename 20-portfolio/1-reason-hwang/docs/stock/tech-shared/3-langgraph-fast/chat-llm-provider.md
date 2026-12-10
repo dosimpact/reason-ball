@@ -39,7 +39,7 @@ SEC 임베딩은 로컬 Ollama의 `SEC_OLLAMA_BASE_URL`을 사용한다. 추출 
 
 ## 검증
 
-`bruno-api-tests/36-chat-provider/`의 로컬 upstream fixture로 provider 기본값, 두 provider의 SDK 요청 주소·모델·인증 헤더, 잘못된 설정과 키 누락 오류를 확인했다.
+`bruno-api-tests/01-langgraph/chat/36-chat-provider/`의 로컬 upstream fixture로 provider 기본값, 두 provider의 SDK 요청 주소·모델·인증 헤더, 잘못된 설정과 키 누락 오류를 확인했다.
 `uv run pytest tests/test_chat_model_settings.py`로 Terra 기본값과 세 모델 선택의 우선순위를 확인했다.
 실제 OAuth 프록시에서 서버 설정으로 선택한 세 모델이 각각 응답했고, 리서치 캔버스와 같은 Responses 클라이언트의 기본 응답 모델은 `gpt-6.1-terra`였다. FastAPI와 LangGraph 재시작 후 상태 응답 및 프로세스의 Terra 환경값을 확인했다.
 
@@ -70,4 +70,4 @@ curl --fail-with-body http://127.0.0.1:2982/runs/wait \
 
 로그인된 실제 CLI와 임시 로컬 서버에서 `50-agy-task` Bruno 요청과 브라우저의 `POST /runs/wait` 요청이 각각 HTTP 200을 반환했고, 결과에 각 메모의 담당자와 요일이 포함됐다. `simple_llm`에 명시적으로 위임을 요청했을 때 실제 `delegate_agy_task` 도구 메시지에서도 해당 작업의 담당자·요일을 확인했다. 검증용 프로세스는 실행 후 종료했다. 사용량 청구 내역은 검증 범위 밖이다.
 
-재현하려면 위 두 서비스를 실행한 뒤 `3-langgraph-fast/bruno-api-tests`에서 `../node_modules/.bin/bru run 50-agy-task --env-var baseUrl=http://127.0.0.1:2982`를 실행한다.
+재현하려면 위 두 서비스를 실행한 뒤 `3-langgraph-fast/bruno-api-tests`에서 `../node_modules/.bin/bru run 01-langgraph/chat/50-agy-task --env-var baseUrl=http://127.0.0.1:2982`를 실행한다.
