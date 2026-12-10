@@ -375,9 +375,8 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   const notice = page.getByRole("region", { name: "분석 캔버스" }).getByText(/AI가 실행 중입니다/);
   try {
     await expect(notice).toBeVisible();
-    const pending = page.getByText("실행을 준비하고 있습니다…");
+    const pending = chat.getByRole("status").filter({ hasText: "실행을 준비하고 있습니다…" });
     await expect(pending).toBeVisible();
-    await expect(pending).toHaveClass(/toggle-label--shimmer/);
     await expect(chat.getByRole("button", { name: "취소", exact: true })).toBeVisible();
     await expect(first).toBeDisabled();
     await expect(actions).toBeDisabled();
@@ -438,9 +437,12 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   await expect(steps.locator(":scope > li")).toHaveText([
     "공시를 확인했습니다.",
     reasoningSummary,
+    followUpSummary,
+  ]);
+  await firstTurn.getByText("도구 실행 기록").press("Enter");
+  await expect(firstTurn.getByRole("list", { name: "도구 호출 목록" }).getByRole("listitem")).toHaveText([
     "SEC 공시 조회 완료",
     "가격 조회 실패",
-    followUpSummary,
   ]);
 });
 
