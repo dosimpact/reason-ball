@@ -1010,7 +1010,9 @@ export function ResearchCanvasPage() {
     ? materialized.blocks.find(block => block.id === selected[0])
     : undefined;
   const selectedBlocks = materialized?.blocks.filter(block => selected.includes(block.id)) ?? [];
-  const conversation = localTurn ? [...(canvas?.conversation ?? []), localTurn] : canvas?.conversation ?? [];
+  const savedTurns = canvas?.conversation ?? [];
+  const conversation = localTurn && !savedTurns.some(turn => turn.id === localTurn.id)
+    ? [...savedTurns, localTurn] : savedTurns;
   const composerDisabled = composerLocked || readOnly || loadFailed || !ready;
   const referenceCount = canvasReferenceIds(selected, composerQuote?.id).length;
   const canSubmit = !composerDisabled && !canvasStateFailure && (!!prompt.trim() || !!composerQuote);
@@ -1041,7 +1043,9 @@ export function ResearchCanvasPage() {
           onRemove={id => setSelectedSkills(previous => previous.filter(skill => skill.id !== id))}
           onSelect={skill => setSelectedSkills(previous => [...previous, skill])}
           placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]}
-          footerAction={running
+          footerAction={!canvas && running
+            ? <span role="status" className="inline-flex items-center gap-2 text-sm"><LoaderCircle className="animate-spin motion-reduce:animate-none" size={16} aria-hidden="true" />캔버스를 준비하고 있습니다…</span>
+            : running
             ? <Button disabled={!cancellable} type="button" size="icon" variant="outline" aria-label="취소" title="취소" onClick={cancel}><Square aria-hidden="true" /></Button>
             : <Button type="submit" size={canvas ? "icon" : "default"} aria-label={canvas ? "보내기" : undefined}
                 title={canvas ? "보내기" : undefined} disabled={!canSubmit}>
