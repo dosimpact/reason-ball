@@ -1,7 +1,6 @@
 import type { ConversationStarterProps } from "@openuidev/react-ui";
 import { Activity, ChartNoAxesCombined, ClipboardList, FileSearch, Layers3, Scale } from "lucide-react";
 import { unifiedChatStarterGroups } from "../model/unifiedChatStarters";
-import "./deep-agent-starters.css";
 
 const [market, filings, business, modeling, combined] = unifiedChatStarterGroups;
 

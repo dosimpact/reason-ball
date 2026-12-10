@@ -27,8 +27,7 @@ test('Chat history restores a thread, continues it, and records new thread metad
     return route.fulfill({ status: 404, json: { detail: 'Unexpected test request' } });
   });
   await page.goto('/langgraph-dev-chat');
-  await page.getByText('대화 기록', { exact: true }).filter({ visible: true }).click();
-  await page.getByRole('button', { name: /저장된 대화 검증/ }).click();
+  await page.getByRole('navigation', { name: '대화 탐색' }).getByRole('button', { name: /저장된 대화 검증/ }).click();
   await expect(page.getByText('이전 답변 복원', { exact: true })).toBeVisible();
   const composer = page.getByRole('textbox', { name: '메시지를 입력하세요', exact: true });
   await composer.fill('후속 질문');

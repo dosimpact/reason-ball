@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { AgentConversation } from "@/shared/ui/agent-conversation";
 import { unifiedChatStarters } from "./DeepAgentStarters";
+import "./chat-starters.css";
 
 const meta = {
   title: "Chat/DeepAgentStarters",
@@ -29,9 +30,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Desktop: Story = {
-  decorators: [Story => <div className="deep-agent-chat" style={{ width: 1000 }}><Story /></div>],
+  decorators: [Story => <div className="chat-workspace" style={{ width: 1000 }}><Story /></div>],
 };
 
 export const Mobile: Story = {
-  decorators: [Story => <div className="deep-agent-chat" style={{ width: 390 }}><Story /></div>],
+  decorators: [Story => <div className="chat-workspace" style={{ width: 390 }}><Story /></div>],
 };

@@ -10,7 +10,7 @@ Host의 `/deep-agent-chat`은 FastAPI 런타임의 `unified_chat_agent`에 고�
 
 이전 SEC Intelligent Research Chat의 브라우저 localStorage 기록과 SEC API Agent의 페이지 메모리 기록은 FastAPI 통합 기록으로 이관하지 않는다.
 
-Deep Agent Chat은 화면 왼쪽에서 새 대화를 시작하고 저장된 대화를 연다. 데스크톱의 대화 사이드바는 접어서 본문 공간을 넓힐 수 있고, 모바일에서는 왼쪽 패널로 연다. 대화 헤더는 제목과 필요한 탐색 버튼만 표시하며 본문 위의 별도 행을 차지한다. 빈 대화는 OpenUI의 기본 시작 질문 카드로 시장 분석과 SEC 업무 예시를 제공한다.
+Deep Agent Chat, LangGraph dev chat, FastAPI 채팅은 같은 `ChatLayout`과 OpenUI 대화 컴포넌트를 쓴다. 화면 왼쪽에서 새 대화를 시작하고 기록을 탐색한다. 데스크톱에서는 사이드바를 접을 수 있고, 좁은 화면에서는 왼쪽 패널로 연다. 48px 헤더에서 디버깅 화면의 그래프를 선택한다. 채팅 모드는 OpenUI 시작 질문을, JSON 모드는 스키마 기반 입력과 실행 기록을 표시한다.
 
 모바일 대화 기록 패널을 열 때 최신 기록을 조회한다.
 
@@ -34,7 +34,7 @@ FastAPI는 기존 `/api/sec-chat/*`의 기업 조회, 저장 공시 준비, 수�
 
 Studio에서는 `pnpm -C 3-langgraph-fast dev:langgraph`로 개발 서버를 열고 `unified_chat_agent`를 선택한다. CLI는 그래프를 Python 패키지 경로로 불러온다. 터널을 통한 그래프 조회에서 노드 8개와 간선 9개를 확인했다.
 
-대화 사이드바, 48px 헤더와 OpenUI 시작 화면은 Storybook과 Chromium에서 검증한다. 실제 Host의 Playwright MCP에서 데스크톱 접기·펼치기, 저장 대화 복원, 새 대화로 전환, 390px 화면의 패널 열기 및 Escape로 닫은 뒤 초점 복귀를 확인했다. Chromium 회귀의 모델 응답은 고정된 테스트 데이터를 사용한다. 재현 명령은 Host에서 `pnpm test:e2e --project=chromium deep-agent-chat.spec.ts shared-chat-design.spec.ts canvas-wrapper.spec.ts chat-history.spec.ts`이다.
+대화 사이드바, 48px 헤더와 OpenUI 시작 화면은 Storybook과 Chromium에서 검증한다. 실제 Host의 Playwright MCP에서 데스크톱 접기·펼치기, 저장 대화 복원, 새 대화로 전환, 390px 화면의 패널 열기 및 Escape로 닫은 뒤 초점 복귀를 확인했다. 세 경로의 공통 셸과 디버깅 화면의 JSON 실행은 `shared-chat-design.spec.ts`와 `development-graph-modes.spec.ts`에서 확인한다. Chromium 회귀의 모델 응답은 고정된 테스트 데이터를 사용한다. 재현 명령은 Host에서 `pnpm test:e2e --project=chromium deep-agent-chat.spec.ts shared-chat-design.spec.ts canvas-wrapper.spec.ts chat-history.spec.ts`이다.
 
 `deep-agent-chat.spec.ts`와 Playwright MCP에서 초기 조회 이후 다른 세션에 대화가 저장되면 모바일 패널을 열 때 해당 항목을 표시하는지 확인했다. 두 실행 모두 기록 API의 고정 응답을 사용했다.
 

@@ -18,5 +18,5 @@ export function FastApiChatRoute() {
 const deepAgentRuntime = { ...fastApiChatRuntime, label: "Deep Agent Chat" };
 
 export function DeepAgentChatRoute() {
-  return <ChatProvider runtime={deepAgentRuntime} fixedGraphId={unifiedChatGraphId}><ChatPage deepAgentLayout /></ChatProvider>;
+  return <ChatProvider runtime={deepAgentRuntime} fixedGraphId={unifiedChatGraphId}><ChatPage /></ChatProvider>;
 }

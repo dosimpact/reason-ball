@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { DeepAgentChatSidebar } from "./DeepAgentChatSidebar";
-import "./deep-agent-chat.css";
+import { ChatSidebar } from "./ChatSidebar";
+import "./chat-layout.css";
 
 const meta = {
-  title: "Chat/DeepAgentChatSidebar",
-  component: DeepAgentChatSidebar,
-  decorators: [Story => <div className="deep-agent-chat-sidebar-story">
-    <style>{".deep-agent-chat-sidebar-story .deep-agent-chat__sidebar { display: flex; }"}</style>
+  title: "Chat/ChatSidebar",
+  component: ChatSidebar,
+  decorators: [Story => <div className="chat-workspace-sidebar-story">
+    <style>{".chat-workspace-sidebar-story .chat-workspace__sidebar { display: flex; }"}</style>
     <Story />
   </div>],
   args: {
@@ -26,7 +26,7 @@ const meta = {
     onNewChat: fn(),
     onOpenThread: fn(async () => {}),
   },
-} satisfies Meta<typeof DeepAgentChatSidebar>;
+} satisfies Meta<typeof ChatSidebar>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

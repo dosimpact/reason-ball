@@ -1,4 +1,4 @@
-.deep-agent-chat {
+.chat-workspace {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   height: 100dvh;
@@ -7,15 +7,15 @@
   background: var(--background);
 }
 
-.deep-agent-chat__main {
+.chat-workspace__main {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
-  container: deep-agent-main / inline-size;
+  container: chat-main / inline-size;
 }
 
-.deep-agent-chat__header {
+.chat-workspace__header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -24,7 +24,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.deep-agent-chat__header h1 {
+.chat-workspace__header h1 {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -35,16 +35,21 @@
   white-space: nowrap;
 }
 
-.deep-agent-chat__mobile-history {
+.chat-workspace__graph-selector {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+
+.chat-workspace__mobile-history {
   display: none;
 }
 
-.deep-agent-chat .ta-canvas-workspace,
-.deep-agent-chat .agent-conversation {
+.chat-workspace .ta-canvas-workspace,
+.chat-workspace .agent-conversation {
   height: 100%;
 }
 
-@container deep-agent-main (width < 900px) {
+@container chat-main (width < 900px) {
   .ta-canvas-workspace.ta-canvas-open {
     --ta-canvas-split-direction: row;
     grid-template-columns: minmax(0, 1fr);
@@ -68,7 +73,7 @@
   }
 }
 
-.deep-agent-chat__sidebar {
+.chat-workspace__sidebar {
   display: flex;
   flex-direction: column;
   width: 220px;
@@ -79,44 +84,44 @@
   background: color-mix(in srgb, var(--muted) 40%, var(--background));
 }
 
-.deep-agent-chat__sidebar[data-expanded="false"] {
+.chat-workspace__sidebar[data-expanded="false"] {
   width: 56px;
   padding-inline: 8px;
 }
 
-.deep-agent-chat__sidebar-actions {
+.chat-workspace__sidebar-actions {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
 }
 
-.deep-agent-chat__sidebar[data-expanded="false"] .deep-agent-chat__sidebar-actions {
+.chat-workspace__sidebar[data-expanded="false"] .chat-workspace__sidebar-actions {
   flex-direction: column;
 }
 
-.deep-agent-chat__sidebar[data-expanded="true"] .deep-agent-chat__new-chat,
-.deep-agent-chat__history-sheet .deep-agent-chat__new-chat {
+.chat-workspace__sidebar[data-expanded="true"] .chat-workspace__new-chat,
+.chat-workspace__history-sheet .chat-workspace__new-chat {
   flex: 1;
   justify-content: flex-start;
   padding-inline: 12px;
   font-weight: 600;
 }
 
-.deep-agent-chat__history-panel {
+.chat-workspace__history-panel {
   flex: 1;
   min-height: 0;
   margin-top: 14px;
 }
 
-.deep-agent-chat__history {
+.chat-workspace__history {
   display: flex;
   flex-direction: column;
   min-height: 0;
   max-height: 100%;
 }
 
-.deep-agent-chat__history-heading {
+.chat-workspace__history-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -127,18 +132,18 @@
   font-weight: 650;
 }
 
-.deep-agent-chat__history > p {
+.chat-workspace__history > p {
   margin: 6px 8px;
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.deep-agent-chat__history > p[role="alert"] {
+.chat-workspace__history > p[role="alert"] {
   color: var(--destructive);
 }
 
-.deep-agent-chat__history-list {
+.chat-workspace__history-list {
   display: grid;
   gap: 2px;
   min-height: 0;
@@ -148,11 +153,11 @@
   list-style: none;
 }
 
-.deep-agent-chat__history-list li {
+.chat-workspace__history-list li {
   min-width: 0;
 }
 
-.deep-agent-chat__history-item {
+.chat-workspace__history-item {
   display: grid;
   gap: 3px;
   width: 100%;
@@ -166,27 +171,27 @@
   cursor: pointer;
 }
 
-.deep-agent-chat__history-item:not(:disabled):hover,
-.deep-agent-chat__history-item[aria-current="true"] {
+.chat-workspace__history-item:not(:disabled):hover,
+.chat-workspace__history-item[aria-current="true"] {
   background: var(--accent);
   color: var(--accent-foreground);
 }
 
-.deep-agent-chat__history-item[aria-current="true"] {
+.chat-workspace__history-item[aria-current="true"] {
   box-shadow: inset 2px 0 var(--primary);
 }
 
-.deep-agent-chat__history-item:disabled {
+.chat-workspace__history-item:disabled {
   opacity: .65;
   cursor: default;
 }
 
-.deep-agent-chat__history-item:focus-visible {
+.chat-workspace__history-item:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
-.deep-agent-chat__history-title {
+.chat-workspace__history-title {
   overflow: hidden;
   font-size: 13px;
   font-weight: 550;
@@ -194,14 +199,14 @@
   white-space: nowrap;
 }
 
-.deep-agent-chat__history-meta {
+.chat-workspace__history-meta {
   display: flex;
   gap: 8px;
   color: var(--muted-foreground);
   font-size: 11px;
 }
 
-.deep-agent-chat__history-sheet {
+.chat-workspace__history-sheet {
   gap: 14px;
   width: min(320px, 86vw);
   max-width: 100%;
@@ -210,24 +215,28 @@
 }
 
 @media (max-width: 1023px) {
-  .deep-agent-chat {
+  .chat-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .deep-agent-chat__header {
+  .chat-workspace__header {
     gap: 3px;
     padding: 3px 8px;
   }
 
-  .deep-agent-chat__sidebar {
+  .chat-workspace__sidebar {
     display: none;
   }
 
-  .deep-agent-chat__mobile-history {
+  .chat-workspace__mobile-history {
     display: inline-flex;
   }
 
-  .deep-agent-chat__header :is(.deep-agent-chat__host-menu, .deep-agent-chat__mobile-history) {
+  .chat-workspace__graph-selector {
+    flex-basis: clamp(112px, 38vw, 220px);
+  }
+
+  .chat-workspace__header :is(.chat-workspace__host-menu, .chat-workspace__mobile-history) {
     inline-size: 40px;
     block-size: 40px;
     flex-shrink: 0;
@@ -235,15 +244,15 @@
 }
 
 @media print {
-  .deep-agent-chat:has(.ta-canvas-panel),
-  .deep-agent-chat__main:has(.ta-canvas-panel) {
+  .chat-workspace:has(.ta-canvas-panel),
+  .chat-workspace__main:has(.ta-canvas-panel) {
     display: block;
     height: auto;
     overflow: visible;
   }
 
-  .deep-agent-chat:has(.ta-canvas-panel) .deep-agent-chat__sidebar,
-  .deep-agent-chat:has(.ta-canvas-panel) .deep-agent-chat__header {
+  .chat-workspace:has(.ta-canvas-panel) .chat-workspace__sidebar,
+  .chat-workspace:has(.ta-canvas-panel) .chat-workspace__header {
     display: none;
   }
 }

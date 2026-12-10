@@ -10,15 +10,22 @@ async function mockChat(page: Page, path: string) {
   } });
 }
 
-for (const path of ['/langgraph-dev-chat', '/deep-agent-chat']) {
+for (const path of ['/langgraph-dev-chat', '/fastapi-chat', '/deep-agent-chat']) {
   test(`shared chat frame: ${path} preserves its response and reset`, async ({ page }) => {
     await mockChat(page, path);
     await page.goto(path);
     const frame = page.locator('[data-slot="agent-chat-frame"]');
     await expect(frame).toHaveCount(1);
     const input = frame.locator('textarea:visible').first();
-    const actions = path === '/deep-agent-chat' ? page.getByRole('navigation', { name: '대화 탐색' }) : frame;
-    const newChat = actions.getByRole('button', { name: '새 대화', exact: true }).first();
+    const actions = page.getByRole('navigation', { name: '대화 탐색' });
+    const newChat = actions.getByRole('button', { name: '새 대화', exact: true });
+    const selector = page.getByRole('combobox', { name: 'LangGraph 에이전트' });
+    if (path === '/deep-agent-chat') await expect(selector).toHaveCount(0);
+    else await expect(selector).toBeVisible();
+    await actions.getByRole('button', { name: '대화 기록 접기' }).click();
+    await expect(actions.getByRole('list', { name: '저장된 대화' })).toBeHidden();
+    await actions.getByRole('button', { name: '대화 기록 펼치기' }).click();
+    await expect(actions.getByRole('list', { name: '저장된 대화' })).toBeVisible();
     await expect(input).toBeVisible();
     await expect(newChat).toBeVisible();
     await input.fill('공통 UI 확인');
@@ -31,6 +38,12 @@ for (const path of ['/langgraph-dev-chat', '/deep-agent-chat']) {
     await expect(frame.locator('textarea:visible').first()).toHaveValue('');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(frame.locator('textarea:visible').first()).toBeVisible();
+    const historyToggle = page.getByRole('button', { name: '대화 기록 열기' });
+    await historyToggle.click();
+    const history = page.getByRole('dialog', { name: '대화 기록' });
+    await expect(history.getByRole('button', { name: '새 대화', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(historyToggle).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
   });
 }
