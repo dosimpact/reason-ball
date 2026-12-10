@@ -50,7 +50,7 @@
 
 ## 참고 자료
 
-- [전체 시스템 역설계 런북](human-docs/system-runbook.html)은 공시 원문, 캔버스 질문, 차트 조회, 원격 앱의 요청을 단계별로 보여준다. 저장소 없이 HTML 한 파일로 본문·코드·실험을 열 수 있다.
+- [전체 시스템 역설계 런북](human-docs/system-runbook.html)은 질문별 시각 실습으로 캔버스의 한 턴, OpenUI 카탈로그, 조사 도구 선택, 편집과 복구, 결과 판정을 다룬다. 원문 질문 목차와 Host·BFF·금융 데이터·인프라 참조를 한 파일에서 열 수 있다.
 - [Research Canvas 기술 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html)은 LangGraph 실행, 변수 공유, 부분 편집, 인라인 OpenUI와 회차별 검증을 설명한다.
 - [Generative UI 개발 투자 수익률](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용에 따른 개발비 구조와 확대 기준을 설명한다.
 - [Dynamic Canvas 설계 런북](stock/research-canvas/dynamic-canvas-runbook.html)은 LangGraph 조사부터 OpenUI 생성·검증, 캔버스 구조 이동, 저장과 발행까지 오프라인에서 실습할 수 있는 단일 HTML이다.

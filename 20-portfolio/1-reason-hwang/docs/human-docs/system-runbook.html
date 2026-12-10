@@ -20,17 +20,631 @@ dialog{width:min(610px,calc(100% - 28px));border:1px solid var(--line);border-ra
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.bar,aside,.tools,.skip,.scenario,#play,dialog,.lab select,.starters,.track{display:none}.shell{display:block;padding:0}body{color:#151515;background:white;font-size:10pt}main{max-width:none}.atlas{print-color-adjust:exact}details{break-inside:avoid}main>section{padding:12pt 0}.ref{color:#444}}
 .lab-actions,.rate-row,.bar-key{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.lab-actions button{background:var(--bg);font-size:13px}.rate-row input{flex:1;min-width:80px;accent-color:var(--link)}.rate-row b{font:14px var(--mono)}#fair{font:700 20px var(--mono);color:var(--link)}.composition{margin:9px 0;height:12px;border-radius:8px;background:#8060c5;overflow:hidden}.composition i{display:block;height:100%;background:#29839d;transition:width .18s}.bar-key{justify-content:space-between;font-size:12px;color:var(--mut)}.bar-key span:before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:3px;background:#29839d}.bar-key span+span:before{background:#8060c5}.map-figure{margin:22px 0;border:1px solid var(--line);border-radius:9px;background:var(--sub);overflow:hidden}.map-figure figcaption{padding:13px 16px 0}.map-figure small{display:block}.map-figure p{font-size:12px;color:var(--mut);margin:0;padding:0 16px 12px}.svg-scroll{overflow-x:auto}.map-figure svg{width:100%;min-width:610px;display:block}.map-figure svg rect{fill:var(--bg);stroke:var(--line)}.map-figure svg a:hover rect,.map-figure svg a:focus rect{stroke:var(--link);stroke-width:2}.map-figure svg text{font:600 15px var(--sans);fill:var(--t)}.map-figure svg .meta,.map-figure svg .map-label text{font:10px var(--mono);fill:var(--mut)}.map-label text{letter-spacing:.08em}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.shell{max-width:1480px;grid-template-columns:232px minmax(0,1fr);gap:clamp(24px,4vw,76px)}main{width:100%;max-width:1060px;padding-bottom:0}.bar{background:var(--bg)}.bar-inner{max-width:1510px}.mark{font-size:20px;background:#4e3b88}.brand .report-tag{font-size:12px;border-left:1px solid var(--line);padding-left:10px;color:var(--mut)}
+main>.lesson{padding:30px 0 22px;border:0}main>.lesson[hidden],.chapter-select[hidden]{display:none!important}.chapter-path{font-size:12px;font-weight:650;color:var(--mut);margin-bottom:8px}.chapter-path span{margin:0 6px;opacity:.5}
+.lesson h1,.lesson>h2,#overview h1{font-size:clamp(28px,3vw,45px);letter-spacing:-.047em;margin:0 0 10px;line-height:1.26}.lesson-lead{color:var(--mut);font-size:16px;margin:0 0 19px}.sideTitle{margin:0 8px 5px;font-size:18px}.sideTitle .mini-icon{color:#7056a6}.navgroup{margin-top:21px}.navitem{align-items:center;line-height:1.4;text-align:left;padding:9px 7px;gap:10px;margin:3px 0}.navitem b,.navitem small{display:block}.navitem b{font-size:14px}.navitem small{font-size:11px;font-weight:450;color:var(--mut);margin-top:3px}.navitem .nicon{font-size:18px;width:23px}.navitem[aria-current]{color:#764ab0;background:#a977df15;border-left-color:#8f64bf}.dark .navitem[aria-current]{color:#d5b1ff}.nav-foot{display:block}.nav-foot a{font-size:12px}.chapter-select{display:none}.lesson details{margin:9px 0}.lesson summary{line-height:1.55}.jump-pair,.lesson-next{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.jump-pair a,.lesson-next a{font-size:13px;text-decoration:none;color:var(--link);font-weight:650}.jump-pair{margin:14px 0 20px}.jump-pair a+a{border-left:1px solid var(--line);padding-left:10px}.lesson-next{justify-content:flex-end;margin-top:24px}.lesson-next a{padding:8px 11px;border:1px solid var(--line);border-radius:7px}
+.turn-demo{--stagebg:#fbfaff;--violet:#6e56b3;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 5px 18px #2623490b;background:var(--bg)}.turn-bar{background:#25203e;color:#f3edff;padding:11px 16px;display:flex;gap:12px;justify-content:space-between;align-items:center}.turn-bar strong{font-size:14px}.turn-bar>span{font:11px var(--sans);color:#cdc4dc}.live-light{display:inline-block;width:8px;height:8px;border-radius:50%;background:#a490e5;margin-right:9px}.mock-workspace{display:grid;grid-template-columns:1.35fr 1fr;min-height:245px}.mock-canvas,.mock-chat{min-width:0;padding:17px 18px}.mock-canvas{border-right:1px solid var(--line);background:radial-gradient(#8b85a638 .8px,transparent .9px) 0 0 / 13px 13px,var(--sub)}.mock-chat{background:var(--bg)}.mock-label,.doc-rule,.mock-chart>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.mock-label{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:9px;line-height:1.4}.mock-label code{font-size:11px;border:1px solid var(--line);border-radius:12px;padding:2px 7px}.mock-label small{font-weight:400;font-size:11px}.mock-sheet{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;box-shadow:0 2px 3px #24224608}.doc-rule small{font-size:14px;font-weight:750;color:var(--t)}.doc-rule span{color:var(--mut);font-size:11px}.quarter-row,.src-months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.quarter-row{margin:9px 0}.quarter-row div{border:1px solid var(--lite);border-radius:5px;padding:4px 8px;line-height:1.4}.quarter-row small,.quarter-row strong,.src-months b{display:block}.quarter-row small{font:10px var(--sans);color:var(--mut)}.quarter-row strong{font:650 17px var(--mono)}.chart-slot{position:relative;min-height:96px}.mock-chart{border:1px dashed #ad92ce;border-radius:6px;background:#a889c908;padding:6px 8px;color:var(--t);height:100%;transition:opacity .35s,transform .35s,border-color .35s}.mock-chart svg{width:100%;height:65px;display:block}.mock-chart strong{font-size:11px}.mock-chart small{font-size:10px;color:var(--mut)}.plot-grid{stroke:var(--line);stroke-dasharray:3 4;fill:none}.plot-line{fill:none;stroke:#8555bd;stroke-width:3.2;stroke-dasharray:1}.plot-points{fill:#fff;stroke:#8555bd;stroke-width:2.4}.plot-area{fill:#a97fce24}.pending-chart{display:none;position:absolute;inset:0;border:1px dashed #9988b6;border-radius:6px;place-items:center;color:var(--mut);font-size:12px}.turn-demo:is([data-frame="0"],[data-frame="1"],[data-frame="2"]) .mock-chart{opacity:0;transform:translateY(5px)}.turn-demo:is([data-frame="0"],[data-frame="1"],[data-frame="2"]) .pending-chart{display:grid}.turn-demo[data-frame="3"] .plot-line{animation:draw-chart .8s ease-out both}.turn-demo:is([data-frame="4"],[data-frame="5"]) .mock-chart{border:1px solid #70a48a;background:#5baf790c}.turn-demo[data-frame="4"] #turn-rev{animation:revision-ping .7s ease}.turn-demo[data-frame="5"] .mock-sheet{animation:restore .45s ease-out}
+.query-balloon{font-size:14px;line-height:1.55;border-radius:11px 11px 3px 11px;background:#eee9fb;color:#3f305c;padding:10px 12px;margin:16px 0 16px auto;width:fit-content;max-width:90%}.activity-panel{display:flex;gap:9px;align-items:center}.signal-glyph{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:#efe9f8;color:#7750a6}.activity-panel small,.activity-panel b{display:block}.activity-panel small{font-size:10px;color:var(--mut)}.activity-panel b{font-size:13px;line-height:1.4}.wire-code{font:11px/1.4 var(--mono);color:var(--mut);padding:8px 0 0 39px}.rail-wrap{background:var(--sub);border-top:1px solid var(--line);padding:12px 14px}.turn-rail{display:flex;gap:5px}.turn-rail button{position:relative;flex:1;border:0;border-top:3px solid var(--line);border-radius:0;background:transparent;color:var(--mut);font-size:12px;font-weight:650;padding:5px 0 0}.turn-rail button.past{border-color:#b8a5d3}.turn-rail button[aria-pressed=true]{border-color:#8b60bd;color:var(--t)}.turn-controls,.q-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}.turn-copy b,.turn-copy span{display:block}.turn-copy b{font-size:14px}.turn-copy span{color:var(--mut);font-size:12px}.transport{display:flex;gap:4px;flex:none}.transport button,.q-toolbar button{font-size:12px;font-weight:650}.transport button:disabled{opacity:.4;cursor:default}#turn-play,#quality-run{background:#67509a;color:white;border-color:#67509a}.transport button:not(#turn-play){font-size:16px;padding:2px 9px}
+@keyframes draw-chart{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes revision-ping{50%{background:#cbf5de;transform:scale(1.15)}}@keyframes restore{from{opacity:.4;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.q-board{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:16px 0}.q-toolbar{background:var(--sub);border:0;justify-content:flex-start;flex-wrap:wrap}.q-toolbar label{font-size:13px;font-weight:700}.q-toolbar select{font:14px var(--sans);padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--t);max-width:100%}.q-compare{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line)}.q-compare>div{padding:17px 18px}.q-compare>div:first-child{border-right:1px solid var(--line)}.src-months{margin-top:22px}.src-months span{font-size:12px;color:var(--mut)}.src-months b{font:700 24px var(--mono);color:var(--t);margin-top:4px}
+#q-bars{height:92px;align-items:flex-end;display:flex;gap:15px;margin:4px 8px 0}#q-bars i{width:33.3%;height:var(--h);background:#9772bd;border-radius:4px 4px 0 0;position:relative;transition:height .35s}#q-bars i b{position:absolute;bottom:2px;left:0;width:100%;text-align:center;font:600 12px var(--mono);color:white}.q-gates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:15px;background:var(--sub)}.q-gates>div{border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--bg);display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1px 8px}.q-gates i{grid-row:span 2;font:600 11px var(--mono);background:var(--sub);border-radius:50%;text-align:center;padding:5px}.q-gates strong{font-size:12px}.q-gates small{font-size:11px}.q-gates [data-state=pass]{border-color:#68ac89}.q-gates [data-state=fail]{border-color:#d97062}.q-gates [data-state=pass] i{background:#dcf4e6;color:#236746}.q-gates [data-state=fail] i{background:#ffe8e0;color:#a03d38}#q-result{font-size:14px;padding:12px 16px;min-height:46px}
+.libentry{padding:0 13px}.libentry>summary{font-size:15px}.libentry[open]>summary{color:var(--link)}.libentry .atlas{margin:12px 0}.route-library{padding-bottom:14px}.route-library h3{margin-top:16px}#system-story .map-figure{margin:14px 0}.chapter-select select{background:var(--bg);color:var(--t);font:600 14px var(--sans);padding:7px 10px;border-radius:6px;border:1px solid var(--line);max-width:100%}
+@media(max-width:1000px){.shell{grid-template-columns:176px minmax(0,1fr);gap:22px}.mock-canvas,.mock-chat{padding:12px}.lesson h1,.lesson>h2{font-size:31px}}
+@media(max-width:760px){.shell{display:block}.shell aside nav{display:none}.chapter-select{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.chapter-select label{font-size:13px;font-weight:700}.bar .brand .report-tag{display:none}main>.lesson{padding-top:17px}.lesson h1,.lesson>h2,#overview h1{font-size:29px}.lesson-lead{font-size:14px}.mock-workspace{grid-template-columns:1fr 40%}.mock-canvas,.mock-chat{padding:8px}.mock-sheet{padding:7px}.query-balloon{font-size:12px;padding:6px 8px;max-width:100%;margin-top:8px}.turn-copy span{font-size:11px}.turn-controls{flex-wrap:wrap;padding:10px}.mock-label{font-size:10px}.wire-code{padding-left:0;font-size:10px}.activity-panel{gap:4px}.signal-glyph{width:18px;height:22px}.quarter-row{gap:3px}.quarter-row div{padding:4px}.quarter-row strong{font-size:14px}.turn-rail button{font-size:10px}.rail-wrap{padding:9px}.q-gates{gap:4px;padding:8px}.q-gates>div{display:block;padding:6px}.q-gates i,.q-gates small{display:block}.q-gates i{width:20px;height:20px;padding:3px}.q-compare>div{padding:12px}.turn-bar{padding:8px 10px}.turn-bar>span{font-size:10px}.nav-foot,.jump-pair a+a{border:0}.turn-demo .mock-chat .mock-label{flex-wrap:wrap}.src-months b{font-size:20px}}
+@media print{main>.lesson[hidden]{display:block!important}.chapter-select,.transport,.lesson-next{display:none!important}}
+#agent-story .agent-flow{display:block;width:100%;max-width:770px;margin:10px auto 12px;background:radial-gradient(#9283a432 .8px,transparent .9px) 0 0 / 13px 13px,var(--sub);border:1px solid var(--line);border-radius:9px}
+.agent-flow .agent-edges path{stroke:var(--line);stroke-width:2;fill:none}.agent-flow .agent-edges path.reached{stroke:#9272b4;stroke-dasharray:4 3;animation:edge-travel .6s linear 2}.agent-flow [data-station] rect{stroke:var(--line);fill:var(--bg);transition:fill .25s,stroke .25s}.agent-flow [data-station] text{text-anchor:middle;fill:var(--t);font:650 13px var(--sans)}.agent-flow [data-station] .station-code{font:9px var(--mono);fill:var(--mut)}.agent-flow .reached rect{stroke:#a99ab6}.agent-flow .current rect{fill:#efe8fa;stroke:#8f69af;stroke-width:2}.agent-flow .current text{fill:#483255}.agent-flow .current.failed rect{fill:#ffe7df;stroke:#be6652}.agent-flow .unvisited{opacity:.4}.agent-cursor{fill:#9166b7;transition:transform .55s cubic-bezier(.22,.72,.22,1)}.agent-flow .current .station-code{fill:#635875}
+#agent-story .agent-stages{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
+#agent-story .agent-frame p,#agent-story .agent-frame li{font-size:13px}#agent-story .agent-controls button,#agent-story .agent-controls select{font:600 13px var(--sans)}#agent-story .agent-frame>div{border-top-color:var(--line)}#agent-story .agent-frame strong{font-size:14px}
+#agent-story .agent-demo,#catalog-story .cs-demo,#editor-story .ed-demo{border-color:var(--line);border-radius:10px}
+#catalog-story .cs-controls label{font-size:13px;color:var(--mut)}#catalog-story .cs-controls select,#catalog-story .cs-controls input{padding:6px 8px;background:var(--bg);color:var(--t);border:1px solid var(--line);border-radius:6px}#catalog-story .cs-stages>div{border-color:var(--line);background:var(--sub)}#catalog-story .cs-stages>div.cs-active{border-color:#9773be;background:#9674ae12}#catalog-story .cs-render{background:var(--bg);border-color:var(--line)}#catalog-story .cs-demo p{font-size:13px}
+@keyframes edge-travel{to{stroke-dashoffset:-14}}
+@media(max-width:600px){#agent-story .agent-flow [data-station] text{font-size:17px}#agent-story .agent-flow .station-code{font-size:10px}.agent-flow{min-height:145px}}
+@media(prefers-reduced-motion:reduce){.agent-flow *{animation:none!important;transition:none!important}}
 </style></head>
 <body><a class="skip" href="#overview">본문으로 이동</a>
-<header class="bar"><div class="bar-inner"><a class="brand" href="#overview" aria-label="런북 처음으로"><span class="mark" aria-hidden="true">⑂</span> reason-ball <span class="slash">/</span> <b>1-reason-hwang</b></a><div class="tools"><button id="find" title="장과 소스 검색 (/)"><span aria-hidden="true">⌕</span> 검색 <kbd>/</kbd></button><button id="theme" aria-label="어두운 테마로 전환" title="테마 전환">◐</button></div></div><div class="reading" aria-hidden="true"><i id="progress"></i></div></header>
-<div class="shell"><aside><nav aria-label="런북 목차"><div class="sideTitle"><span class="mini-icon">⑂</span> 시스템 런북</div><div class="navgroup">문서 탐색</div><a class="navitem" href="#overview"><span class="nicon" aria-hidden="true">⌂</span>시스템 개요</a><a class="navitem" href="#host"><span class="nicon" aria-hidden="true">⇄</span>Host와 BFF</a><a class="navitem" href="#runtime"><span class="nicon" aria-hidden="true">⑂</span>그래프 런타임</a><a class="navitem" href="#filings"><span class="nicon" aria-hidden="true">▤</span>SEC 공시와 검색</a><a class="navitem" href="#canvas"><span class="nicon" aria-hidden="true">▦</span>리서치 캔버스</a><a class="navitem" href="#analytics"><span class="nicon" aria-hidden="true">∿</span>금융 분석과 DART</a><a class="navitem" href="#operations"><span class="nicon" aria-hidden="true">▧</span>인프라와 진단</a><div class="nav-foot"><span class="commit">⑂ &nbsp;24b2e84f</span><small>구현 대조 기준</small></div></nav></aside>
-<main><section id="overview" data-chapter><div class="crumb">개발자 문서 <span>/</span> 아키텍처</div><h1>시스템 역설계 런북</h1><p class="lead">공시 한 건이 검색 가능한 근거가 되고, 개발자가 그 근거를 리서치 캔버스에서 다시 열어보는 과정까지. 요청을 따라가며 코드와 데이터가 만나는 지점을 살펴봅니다.</p>
-<div class="atlas"><div class="atlas-head"><div><span class="statusdot"></span><b>요청 경로 탐색기</b></div><span class="mono">LOCAL TOPOLOGY</span></div>
+<header class="bar"><div class="bar-inner"><a class="brand" href="#overview" aria-label="런북 처음으로"><span class="mark" aria-hidden="true">⑂</span> reason-ball <span class="slash">/</span> <b>1-reason-hwang</b><small class="report-tag">시스템 런북</small></a><div class="tools"><button id="find" title="장과 소스 검색 (/)"><span aria-hidden="true">⌕</span> 검색 <kbd>/</kbd></button><button id="theme" aria-label="어두운 테마로 전환" title="테마 전환">◐</button></div></div><div class="reading" aria-hidden="true"><i id="progress"></i></div></header>
+<div class="shell"><aside><div class="chapter-select"><label for="chapter-picker">목차</label><select id="chapter-picker"><option value="overview">질문은 어떻게 저장될까?</option><option value="catalog-story">DSL은 어떻게 그려질까?</option><option value="agent-story">어떤 도구를 고를까?</option><option value="editor-story">블록은 어디로 움직일까?</option><option value="quality-story">무엇이 실패했을까?</option><option value="system-story">뒤에서 무엇이 연결될까?</option></select></div><nav aria-label="질문별 목차"><div class="sideTitle">런북 목차</div><div class="navgroup">질문으로 탐색</div><a class="navitem" href="#overview"><span class="nicon" aria-hidden="true">▧</span><span><b>질문은 어떻게 저장될까?</b><small>턴의 생애 · SSE · 복원</small></span></a><a class="navitem" href="#catalog-story"><span class="nicon" aria-hidden="true">⌘</span><span><b>DSL은 어떻게 그려질까?</b><small>카탈로그 · 프롬프트 · Composer</small></span></a><a class="navitem" href="#agent-story"><span class="nicon" aria-hidden="true">⑂</span><span><b>어떤 도구를 고를까?</b><small>계획 · 스킬 · 호출 예산</small></span></a><a class="navitem" href="#editor-story"><span class="nicon" aria-hidden="true">▦</span><span><b>블록은 어디로 움직일까?</b><small>선택 · 핀 · 복합 편집</small></span></a><a class="navitem" href="#quality-story"><span class="nicon" aria-hidden="true">◎</span><span><b>무엇이 실패했을까?</b><small>파서 · 저장 확인 · 내용 평가</small></span></a><a class="navitem" href="#system-story"><span class="nicon" aria-hidden="true">⇄</span><span><b>뒤에서 무엇이 연결될까?</b><small>Host · BFF · 금융 데이터 · 인프라</small></span></a><div class="nav-foot"><a href="#source-map">원문 질문 전체 보기 ↗</a></div></nav></aside><main><section class="lesson" id="overview"><div class="chapter-path">1-reason-hwang <span>/</span> 리서치 캔버스</div>
+<h1>질문 한 줄이 캔버스에 저장되기까지</h1><p class="lesson-lead">같은 편집을 브라우저와 서버에서 따라가 보세요. 점선 블록이 실선으로 바뀌는 순간에 주목하세요.</p>
+<div id="turn-demo" class="turn-demo" data-frame="0">
+<div class="turn-bar"><strong><span class="live-light"></span> 리서치 캔버스</strong><span>설명용 재현 · 가상 데이터</span></div>
+<div class="mock-workspace">
+<div class="mock-canvas"><div class="mock-label"><span>캔버스</span><code id="turn-rev">r7</code></div>
+<div class="mock-sheet"><div class="doc-rule"><small>분기별 매출</small><span>•••</span></div><div class="quarter-row"><div><small>1분기</small><strong>100</strong></div><div><small>2분기</small><strong>125</strong></div><div><small>3분기</small><strong>110</strong></div></div>
+<div class="chart-slot"><div class="mock-chart"><div><strong>분기 추이</strong><small id="chart-kind">차트 영역</small></div>
+<svg viewBox="0 0 330 82" role="img" aria-labelledby="line-title"><title id="line-title">분기별 예시 매출 100, 125, 110의 선 그래프</title><path class="plot-grid" d="M16 12H314 M16 37H314 M16 62H314"/><path class="plot-area" d="M25 61 L164 13 L307 42 L307 74 H25Z"/><path class="plot-line" pathLength="1" d="M25 61 L164 13 L307 42"/><g class="plot-points"><circle cx="25" cy="61" r="4"/><circle cx="164" cy="13" r="4"/><circle cx="307" cy="42" r="4"/></g></svg>
+</div><span class="pending-chart">＋ 새 블록 자리</span></div></div></div>
+<div class="mock-chat"><div class="mock-label"><span>인라인 채팅</span><code>turn-08</code></div><div class="query-balloon">이 표 아래에 분기 추이 차트를 추가해 줘.</div><div class="activity-panel"><span class="signal-glyph" aria-hidden="true">⑂</span><div><small id="turn-activity-label">실행 활동</small><b id="turn-activity">질문 준비</b></div></div><div id="turn-wire" class="wire-code">expectedRevision: 7</div></div></div>
+<div class="rail-wrap"><div class="turn-rail" role="group" aria-label="턴 단계 선택"></div></div>
+<div class="turn-controls"><div class="turn-copy" aria-live="polite"><b id="turn-caption">작업본 r7에서 출발합니다.</b><span id="turn-note">화면의 표와 선택한 블록이 이번 편집의 기준입니다.</span></div><div class="transport"><button id="turn-back" aria-label="이전 단계">‹</button><button id="turn-play">▶ 재생</button><button id="turn-next" aria-label="다음 단계">›</button></div></div>
+</div>
+<p class="jump-pair"><a href="#catalog-story">DSL이 화면이 되는 과정 →</a><a href="#editor-story">저장 충돌 직접 실험 →</a></p>
+<details id="intro-q1"><summary>화면에 도착한 패치와 저장된 턴을 어떻게 구분할까?</summary><p><code>patch</code>는 실행 중 미리보기입니다. 성공한 턴에서 그래프가 편집과 메시지·메타데이터를 같은 체크포인트에 기록합니다. Host는 스트림을 마치면 최신 작업본을 다시 읽어 이번 <code>turnId</code>를 찾습니다. 중간에 연결이 끊기면 같은 턴이 이미 저장됐는지부터 확인합니다.</p><p>왼쪽은 <code>canvasDocument.program</code>과 <code>state</code>를 쓰는 단일 Renderer입니다. 오른쪽은 답변별 <code>inlineChatProgram</code>·<code>inlineChatState</code>를 사용합니다. 작업본 API는 저장된 <code>messages</code>와 <code>turnMetadata</code>를 묶어 <code>document.conversation[]</code>으로 돌려줍니다.</p><p><a href="../../1-fe-host/src/_pages/research-canvas/api/research-canvas.ts">Host의 이벤트 분기</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/conversation.py">저장 상태를 대화로 조합하는 코드</a></p></details>
+<details id="source-map"><summary>원문 질문 목차에서 찾기</summary><p>질문을 선택하면 해당 실습이나 답이 열립니다. <a href="3.dynamic-canvas-openui/runbook/dynamic-canvas.md">dynamic-canvas.md 원문</a></p><p><a href="#intro-q1">인라인 채팅·작업본·편집 단위는 무엇인가?</a></p><details><summary>Open UI Lang Generative UI</summary><ul><li><a href="#cat-q1">Best practices for LLM generation</a></li><li><a href="#cat-q2">하위 호환성을 지키면서 컴포넌트 카탈로그를 관리하는 방법?</a></li><li><a href="#cat-q3">open ui library에서 시스템 프롬프트에 영향을 미치는 설정들?</a></li><li><a href="#cat-q4">open ui에서 defineComponent는 몇 개까지 가능한가?</a></li><li><a href="#cat-q4">Reliability 측정</a></li></ul></details><details><summary>Langgraph 에이전트</summary><ul><li><a href="#agent-q6">System prompt 위치와 sync 방법</a></li><li><a href="#agent-q6">어떻게 langgraph에 Open UI 생성 단계가 붙는가?</a></li><li><a href="#intro-q1">Canvas state 정의 및 상태 동기화</a></li><li><a href="#agent-q6">open ui state를 state awareness</a></li><li><a href="#agent-story">Research Canvas 그래프의 실행 노드 구성</a></li><li><a href="#agent-q5">미들웨어 - SummarizationMiddleware (Context compression)</a></li><li><a href="#agent-q1">미들웨어 - TodoListMiddleware</a></li><li><a href="#agent-q1">agent plan</a></li><li><a href="#agent-q7">open ui lang의 검증 방법</a></li><li><a href="#agent-q6">push ui messages</a></li><li><a href="#agent-q5">thinking between tools</a></li><li><a href="#agent-q3">Reasoning depth setup  &amp; Tool calling limit budget</a></li><li><a href="#agent-q3">어떤 모델을 사용?</a></li><li><a href="#quality-q2">평가는 어떻게 진행?</a></li><li><a href="#agent-q8">추적해야 할 시스템 메트릭</a></li><li><a href="#agent-q7">최종 open ui lang 생성 단계가 실패하면?</a></li><li><a href="#edit-q4">복합 편집은 어디까지 한 번에 확정되는가?</a></li><li><a href="#agent-q5">미들웨어 - SummarizationMiddleware</a></li><li><a href="#agent-q4">미들웨어  - Provider Tool Search</a></li><li><a href="#agent-q2">미들웨어 - SkillsMiddleware</a></li><li><a href="#agent-q5">&#x27;실행 활동&#x27; Activity Status</a></li></ul></details><details><summary>UI Composer 재사용 가능한 UI 컴포넌트 맥락</summary><ul><li><a href="#cat-q5">UI Example prompt scope management</a></li><li><a href="#cat-q5">UI Pattern Layer</a></li><li><a href="#cat-q5">Widget Layer</a></li></ul></details><details><summary>Canvas</summary><ul><li><a href="#edit-q1">Open UI 지원 범위 - Open UI는 Canvas에서만 나타나는가, Chat에서도 나타나는가?</a></li><li><a href="#editor-story">기본 캔버스 기능들</a></li><li><a href="#edit-q3">캔버스의 제목은 수정할 수 있어야 한다.</a></li><li><a href="#intro-q1">캔버스의 Open UI Lang 상태 설계</a></li><li><a href="#edit-q1">캔버스는 Open UI Lang의 루트가 몇 개인가?</a></li><li><a href="#edit-q3">캔버스의 상태 저장(Persistence)은 어떻게 해?</a></li><li><a href="#edit-q2">Canvas 컴포넌트 HoC</a></li><li><a href="#edit-q2">Grafana 방식의 grid layout system</a></li><li><a href="#editor-story">캔버스의 Open UI Lang 기능 설계</a></li><li><a href="#edit-q4">AI는 캔버스 아이템의 삭제·이동·부분 수정 중 무엇을 할 수 있나?</a></li><li><a href="#edit-q5">AI의 캔버스 부분 업데이트 지원 여부</a></li><li><a href="#edit-q1">&#x27;캔버스에 추가&#x27; 버튼을 누르면 선택한 캔버스 아이템의 자식으로 들어가는 거야?</a></li><li><a href="#edit-q6">AG UI 프로토콜의 필요성이 있는가?</a></li><li><a href="#edit-q3">Canvas Lock - 사람이 캔버스를 수정하는 도중에 AI가 동시에 편집하는 문제</a></li><li><a href="#quality-q1">한계 테스트</a></li><li><a href="#quality-q2">생성했을 때 기존 기능에 문제가 없음을 어떻게 증명하는가?</a></li><li><a href="#agent-q2">Slash Command Menu(슬래시 커맨드 메뉴) slash skill</a></li><li><a href="#edit-q6">Explainable block</a></li><li><a href="#cat-q5">Composer scope</a></li><li><a href="#edit-q2">Canvas HoC</a></li><li><a href="#edit-q2">1. 다른 블록을 안으로 받을 수 있는 컴포넌트 (9종)</a></li><li><a href="#edit-q2">2. 독립 블록으로 드래그할 수 있는 컴포넌트 (27종)</a></li></ul></details></details><div class="lesson-next"><a href="#catalog-story">DSL은 어떻게 그려질까? →</a></div></section>
+
+<section id="catalog-story" class="lesson">
+  <div class="chapter-path">리서치 캔버스 <span>/</span> 카탈로그</div><h2>같은 DSL이 채팅과 캔버스에서 어떻게 보일까?</h2>
+  <p>카탈로그는 컴포넌트와 인자의 계약을 정의한다. Composer는 표시 위치에 맞춘 지침을 적용하고, Host는 OpenUI 프로그램을 화면에 그린다.</p>
+  <div class="cs-demo" aria-label="OpenUI 조합 실습">
+    <div class="cs-controls">
+      <label>표시 위치 <select data-cs="destination"><option value="inline">인라인 채팅</option><option value="canvas">리서치 캔버스</option></select></label>
+      <label>카드 안의 요소 <select data-cs="component"><option>Title</option><option>Text</option></select></label>
+      <label>첫 번째 인자 <input data-cs="arg" value="분기 실적 비교" maxlength="50"></label>
+      <button type="button" data-cs="play">흐름 재생</button>
+    </div>
+    <div class="cs-stages">
+      <div data-step="0"><h3>카탈로그와 위치 지침</h3><code data-cs="signature"></code><p data-cs="rule"></p></div>
+      <div data-step="1"><h3>OpenUI 프로그램</h3><pre><code data-cs="program"></code></pre></div>
+      <div data-step="2"><h3 data-cs="surface">채팅 답변</h3><div class="cs-render" data-cs="preview"></div><p data-cs="result"></p></div>
+    </div>
+    <p class="cs-caption">브라우저에서 실행하는 고정 예제. 모델·SDK·저장 API 호출 없이 선언과 화면의 대응을 보여준다.</p>
+    <noscript>실습을 조작하려면 JavaScript를 켜세요.</noscript>
+  </div>
+  <details id="cat-q1">
+    <summary>LLM이 잘 생성하는 컴포넌트와 예시는 어떻게 설계하나?</summary>
+    <p>인자를 가능하면 평평하게 설계하고, 필수를 앞에, 선택을 뒤에 둔다. 이름만 보고도 목적을 고를 수 있게 한다. 필요한 컴포넌트로 카탈로그를 구성하고, 자식은 가능하면 별도 선언을 참조하게 한다. 예제를 통해 조합을 보여주고 <code>componentGroups</code> 안의 <code>notes</code>로 선택 규칙을 제공한다.</p>
+    <p>실제 <code>Map</code>의 스키마는 <code>markers: z.array(MapMarker.ref)</code>를 사용한다. 모델은 <code>MapMarker</code>를 별도 줄에 선언하고 목록에서 참조할 수 있다. 복합 인자가 필요한 <code>FinancialChartPlot</code>은 검증된 시세 스냅샷 한 개를 받는다. [<a href="../../1-fe-host/src/shared/ui/intelligent-ui/components/map/map.tsx">Map 컴포넌트</a> · <a href="../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">카탈로그 그룹과 예제</a>]</p>
+  </details>
+  <details id="cat-q2">
+    <summary>카탈로그 변경 후에도 저장된 프로그램이 열리는 이유는?</summary>
+    <p>DSL 호출은 위치 기반이다. 신규 생성자를 추가하거나 선택 인자를 뒤에 추가하는 변경은 기존 위치의 의미를 보존할 수 있다. 필수 인자 삽입, 순서 변경, 이름 변경은 저장된 프로그램도 함께 검토한다. 퇴역 생성자는 공개 생성 카탈로그에서 빼고 호환 렌더러에서 유지할 수 있다. 현재 <code>FinancialChart</code>와 <code>FinancialChartSummary</code>가 그 사례다.</p>
+    <pre><code>const legacyFinancialComponents = [FinancialChart, FinancialChartSummary];
+export const legacyFinancialLibrary = library.extend({ components: { add: legacyFinancialComponents } });
+export const runtimeLibrary = library.extend({
+  components: { add: [CanvasGrid, LegacyCanvasItem, ...legacyFinancialComponents, FinancialChartMetadata, IndicatorControls] },
+});</code></pre>
+    <p>[<a href="../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">실제 공개·호환 라이브러리</a> · <a href="../stock/tech-shared/openui-migration.md">공통 OpenUI 계약</a>]</p>
+  </details>
+  <details id="cat-q3">
+    <summary>시스템 프롬프트를 만드는 설정은 무엇인가?</summary>
+    <ul>
+      <li><code>defineComponent</code>의 이름·설명·Zod 속성은 생성자 시그니처가 된다. <code>createLibrary</code>의 <code>root: "Col"</code>, 그룹·노트, 함수와 액션이 선택 범위를 설명한다.</li>
+      <li>프로젝트의 <code>promptOptions</code>는 <code>toolCalls</code>, <code>bindings</code>, <code>examples</code>, <code>additionalRules</code>를 지정한다. 원문에 있는 <code>toolExamples</code>, <code>editMode</code>, <code>inlineMode</code>는 라이브러리 옵션에 대한 메모이며 이 프로젝트의 공유 <code>promptOptions</code>에서는 설정하지 않는다.</li>
+      <li>생성 DSL의 <code>@ToAssistant</code>는 메시지 전송, <code>@OpenUrl</code>은 링크 열기, <code>@Set</code>과 <code>@Reset</code>은 바인딩 갱신/초기화, <code>@Run</code>은 도구 실행·갱신에 쓰인다. 사용자 지정 액션은 <code>CopyToClipboard</code>, <code>BusinessAction</code> 예시처럼 등록한다. 계산에는 등록된 <code>@Sum</code> 같은 함수를 쓴다.</li>
+      <li><code>toolProvider</code>는 렌더러에서 도구 이름을 API에 연결한다. 활성 선언의 <code>Query</code>는 렌더링에 맞춰 요청할 수 있고, <code>QueryPanel</code>의 새로고침은 클릭 시 <code>@Run(queryStatement)</code>으로 같은 조회를 갱신한다. 공급자 등록과 모델에 공개하는 도구 지침은 각각 확인한다.</li>
+    </ul>
+    <p><code>pnpm -C 1-fe-host sec-ui:generate</code>가 FE spec·prompt 및 Python 사본을 동기화한다. 백엔드는 조합 시 패키지 안의 텍스트를 읽는다. <code>pnpm -C 1-fe-host openui:check</code>로 어긋난 자산을 확인한다. 신규 컴포넌트 예시는 Library Explorer에도 추가한다. [<a href="../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">정의</a> · <a href="../../1-fe-host/src/shared/config/openui/system-prompt.txt">생성 프롬프트</a> · <a href="../../3-langgraph-fast/src/graph/subgraph/openui_output/catalog.py">Python 로더</a> · <a href="../stock/tech-shared/1-fe-host/open-ui.md#ta-query-001-금융-query-provider">금융 Query 계약</a>]</p>
+  </details>
+  <details id="cat-q4">
+    <summary>컴포넌트를 몇 개까지 등록하고 신뢰성은 어떻게 측정하나?</summary>
+    <p>원문은 라이브러리의 별도 등록 상한을 제시하지 않는다. 갯수보다 실제 대표 과업을 구분해 커버리지, 유사 컴포넌트 오선택, 입력 토큰, 생성 지연, 문법·검증 오류, 과업 완료율을 측정한다. DSL과 판정 근거를 함께 보관하면 오류를 재현할 수 있다. 카탈로그가 커진 뒤 그룹을 사전 선택하는 Router는 원문의 제안이다. 현재 도메인 프롬프트 선택기는 조사·계획 지침을 고른다.</p>
+    <p>원문의 <strong>92.9% / 99.5%</strong>는 측정 데이터와 실행 조건이 명시되지 않은 수치다. 이 프로젝트의 통과율은 문항별 실제 모델 결과와 평가 근거를 사용한다. 현재 경로에는 OpenUI 검증과 범위를 지키는 repair가 있다. 채팅 UI는 OpenUI가 없어도 본문을 표시할 수 있다. 예제를 보강하는 few-shot과 오류율·비용 비교는 신뢰성을 개선하고 평가하는 방법이다. [<a href="3.dynamic-canvas-openui/runbook/dynamic-canvas.md#reliability-측정">원문 수치와 개선안</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts/compose.py">프롬프트 선택</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/openui/edit_validation.py">검증과 repair</a> · <a href="../stock/research-canvas/INDEX.md">프로젝트 검증</a>]</p>
+  </details>
+  <details id="cat-q5">
+    <summary>Composer scope, UI 패턴과 Widget의 경계는 어디인가?</summary>
+    <p>이 문서의 <strong>UI Composer</strong>는 에이전트의 화면 조합 단계다. 채팅 입력창도 SDK에서 Composer라고 부른다. Research Canvas는 공유 스키마를 재사용하고, <code>panel_destination</code>으로 계획 요청의 범위를 지정한다. 예시는 컴포넌트 사용과 조합을 가르친다. 데이터와 레이아웃은 유저 요청과 관측값에 맞춰 고른다.</p>
+    <p>인라인은 <code>inlineChatProgram</code>으로 답변 턴에 연결된다. Host가 블록별 ‘캔버스에 추가’를 제공하며 실행 중에는 잠근다. 입력 상태와 의존 선언을 함께 복사하고 식별자 충돌을 피한다. 선택한 컨테이너가 하나이며 자식 삽입을 지원하면 그 안에, 그 외에는 캔버스 최상위에 추가한다. 캔버스에 생성하는 경우는 배치·검증과 저장 흐름을 거친다.</p>
+    <p>‘AI Insight Summary’(1–3줄 요약), ‘AI Ask’(Help·Summary·Insight), ‘AI Next Reco question’(후속 질문)은 원문의 패턴 아이디어다. 선택 블록 해설은 현재 <code>Card</code> + <code>Title</code> + <code>Markdown</code>으로 표현하는 실제 사례다. 원문의 최상위 ‘LLM에게 질문하기’는 제안이며 Widget Layer는 초안에 구체 규칙이 없다. 현재 <code>QueryPanel</code>처럼 조회·컨트롤·새로고침을 함께 담는 카탈로그 단위가 복합 위젯의 사례다.</p>
+    <p>[<a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/planning.py">목적지별 계획</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_execution.py">인라인 생성</a> · <a href="../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasInlineAnswer.tsx">인라인 Host</a> · <a href="../../1-fe-host/src/_pages/research-canvas/model/incremental-editing.ts">블록 복사</a> · <a href="../stock/tech-shared/1-fe-host/open-ui.md#ta-query-002-querypanel">실제 복합 위젯</a>]</p>
+  </details>
+<div class="lesson-next"><a href="#agent-story">어떤 도구를 고를까? →</a></div></section>
+<style>
+#catalog-story .cs-demo { border: 1px solid currentColor; border-radius: 1rem; padding: clamp(.75rem, 2vw, 1.3rem); margin: 1.1rem 0; }
+#catalog-story .cs-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
+#catalog-story .cs-controls label { display: grid; gap: .25rem; }
+#catalog-story .cs-controls :is(select,input,button) { font: inherit; max-width: 100%; }
+#catalog-story .cs-stages { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 13rem),1fr)); gap: .7rem; margin-top: .85rem; }
+#catalog-story .cs-stages > div { min-width: 0; padding: .7rem; border: 1px dashed currentColor; border-radius: .7rem; }
+#catalog-story .cs-stages h3 { font-size: 1rem; margin: 0 0 .55rem; }
+#catalog-story .cs-stages > div.cs-active { border: 2px solid currentColor; padding: calc(.7rem - 1px); animation: cs-reveal .48s ease-out; }
+#catalog-story .cs-stages pre { margin: 0; }
+#catalog-story .cs-stages code { white-space: pre-wrap; overflow-wrap: anywhere; }
+#catalog-story .cs-render { border: 1px solid currentColor; padding: .65rem; border-radius: .6rem; overflow-wrap: anywhere; }
+#catalog-story .cs-render h4, #catalog-story .cs-render p { margin: 0; }
+#catalog-story .cs-caption { font-size: .88em; margin-bottom: 0; }
+@keyframes cs-reveal { from { opacity: .45; transform: translateY(.35rem); } }
+@media (prefers-reduced-motion: reduce) { #catalog-story .cs-stages > div.cs-active { animation: none; } }
+</style>
+<script>
+(() => {
+  const section = document.getElementById('catalog-story');
+  const control = name => section.querySelector('[data-cs="' + name + '"]');
+  const stages = Array.from(section.querySelectorAll('[data-step]'));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let timer = null;
+  let step = -1;
+
+  function update() {
+    const canvas = control('destination').value === 'canvas';
+    const title = control('component').value === 'Title';
+    const name = title ? 'Title' : 'Text';
+    const arg = control('arg').value;
+    control('signature').textContent = name + '(text, size?, …)';
+    control('rule').textContent = canvas ? 'Canvas용 신규 블록으로 조합' : '채팅에서 보여줄 답변 블록으로 조합';
+    control('program').textContent = 'root = Col([summary])\nsummary = Card([heading])\nheading = ' + name + '(' + JSON.stringify(arg) + ')';
+    control('surface').textContent = canvas ? '캔버스 미리보기' : '채팅 답변';
+    const item = document.createElement(title ? 'h4' : 'p');
+    item.textContent = arg;
+    control('preview').replaceChildren(item);
+    control('result').textContent = canvas ? '배치 → 검증 → 저장' : '답변 턴에 표시 · 캔버스에 추가 가능';
+  }
+
+  function highlight(index) {
+    stages.forEach((stage, i) => stage.classList.toggle('cs-active', i === index));
+  }
+
+  function stop() {
+    clearTimeout(timer);
+    timer = null;
+    control('play').textContent = '흐름 재생';
+  }
+
+  function advance() {
+    step += 1;
+    highlight(step);
+    if (step === stages.length - 1) {
+      stop();
+      return;
+    }
+    timer = setTimeout(advance, 750);
+  }
+
+  control('play').addEventListener('click', () => {
+    if (timer !== null) {
+      stop();
+      return;
+    }
+    if (reduced.matches) {
+      step = (step + 1) % stages.length;
+      highlight(step);
+      return;
+    }
+    step = -1;
+    control('play').textContent = '정지';
+    advance();
+  });
+  ['destination', 'component', 'arg'].forEach(name => {
+    control(name).addEventListener('input', () => {
+      stop();
+      highlight(-1);
+      update();
+    });
+  });
+  update();
+})();
+</script>
+
+<section id="agent-story" class="lesson">
+  <div class="chapter-path">리서치 캔버스 <span>/</span> 계획</div><h2>에이전트는 언제 도구를 쓰고, 언제 멈출까?</h2>
+  <p>같은 질문이라도 조사 도구가 반환한 근거와 편집 검증 결과에 따라 저장 결과가 달라집니다. 아래 모의 실행에서 각 단계의 입력, 실행 활동, 저장 리비전을 함께 확인하세요.</p>
+  <style>
+    #agent-story .agent-demo { border: 1px solid #778296; border-radius: 12px; padding: clamp(.7rem, 2vw, 1.4rem); margin-block: 1rem; }
+    #agent-story .agent-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .65rem; }
+    #agent-story .agent-controls button, #agent-story select { border: 1px solid #778296; color: inherit; background: transparent; border-radius: .45rem; padding: .4rem .6rem; }
+    #agent-story .agent-controls button:disabled { opacity: .55; }
+    #agent-story .agent-stages { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .9rem; list-style: none; padding: 0; }
+    #agent-story .agent-stages li { padding: .35rem .55rem; border: 1px solid #778296; border-radius: 7px; overflow-wrap: anywhere; }
+    #agent-story .agent-stages li[aria-current="step"] { outline: 2px solid currentColor; background: color-mix(in srgb, #4b7ff2 21%, transparent); }
+    #agent-story .agent-stages li[data-passed] { background: color-mix(in srgb, #369276 15%, transparent); }
+    #agent-story .agent-frame { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: .65rem; }
+    #agent-story .agent-frame > div { min-width: 0; border-top: 1px solid #778296; padding-top: .5rem; overflow-wrap: anywhere; }
+    #agent-story .agent-frame p { margin-block: .35rem; }
+    #agent-story .agent-frame ul { margin-block: .35rem; }
+    #agent-story .agent-sources { font-size: .9em; }
+    #agent-story .agent-demo[data-playing] [aria-current="step"] { animation: agent-step-in .38s ease-out both; }
+    @keyframes agent-step-in { from { opacity: .5; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { #agent-story .agent-demo[data-playing] [aria-current="step"] { animation: none; } }
+  </style>
+  <div class="agent-demo">
+    <div class="agent-controls">
+      <label for="agent-example">실행 사례</label>
+      <select id="agent-example">
+        <option value="saved">근거를 조회하고 편집 저장</option>
+        <option value="rejected">고정된 블록 때문에 편집 거절</option>
+        <option value="timeout">조사 시간 초과</option>
+      </select>
+    </div>
+    <svg class="agent-flow" viewBox="0 0 530 200" role="img" aria-label="선택한 시나리오의 실행 경로. 아래 단계 버튼으로 이동할 수 있습니다."><defs><marker id="agent-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path fill="#9688a8" d="M0 0 L8 4 L0 8Z"/></marker></defs><g class="agent-edges"><path data-edge="1" d="M154 31H197" marker-end="url(#agent-arrow)"/><path data-edge="2" d="M331 31H374" marker-end="url(#agent-arrow)"/><path data-edge="3" d="M442 52V76" marker-end="url(#agent-arrow)"/><path data-edge="4" d="M376 99H333" marker-end="url(#agent-arrow)"/><path data-edge="5" d="M199 99H156" marker-end="url(#agent-arrow)"/><path data-edge="6" d="M88 120V144" marker-end="url(#agent-arrow)"/><path data-edge="7" d="M154 167H197" marker-end="url(#agent-arrow)"/><path data-edge="8" d="M331 167H374" marker-end="url(#agent-arrow)"/></g><g data-station="0" transform="translate(88,31)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">리비전 확인</text><text class="station-code" y="13">prepare_turn</text></g><g data-station="1" transform="translate(265,31)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">스킬 확인</text><text class="station-code" y="13">before_agent</text></g><g data-station="2" transform="translate(442,31)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">지침 주입</text><text class="station-code" y="13">before_model</text></g><g data-station="3" transform="translate(442,99)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">조사 준비</text><text class="station-code" y="13">prepare_research</text></g><g data-station="4" transform="translate(265,99)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">모델 · 할 일</text><text class="station-code" y="13">model → todos</text></g><g data-station="5" transform="translate(88,99)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">조회 도구</text><text class="station-code" y="13">tools → model</text></g><g data-station="6" transform="translate(88,167)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">편집 검증</text><text class="station-code" y="13">edit_canvas</text></g><g data-station="7" transform="translate(265,167)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">답변 준비</text><text class="station-code" y="13">finalize_research</text></g><g data-station="8" transform="translate(442,167)"><rect x="-65" y="-21" width="130" height="42" rx="9"/><text y="-1">커밋 · 복원</text><text class="station-code" y="13">commit_turn</text></g><g class="agent-cursor"><circle r="4"/></g></svg><ol class="agent-stages" aria-label="실행 단계">
+      <li aria-current="step">버전 확인</li><li>스킬 준비</li><li>스킬 주입</li><li>조사 경로</li><li>모델·할 일</li><li>도구</li><li>모델·편집</li><li>후보 확정</li><li>커밋·재조회</li>
+    </ol>
+    <div class="agent-controls" role="group" aria-label="실행 단계 재생">
+      <button type="button" data-agent="back">이전</button>
+      <button type="button" data-agent="next">다음</button>
+      <button type="button" data-agent="play">자동 재생</button>
+      <button type="button" data-agent="stop">일시 정지</button>
+      <button type="button" data-agent="reset">처음으로</button>
+      <output data-agent="count" aria-live="polite">1 / 9</output>
+    </div>
+    <div class="agent-frame">
+      <div><strong data-agent="node">prepare_turn</strong><p data-agent="effect">요청과 작업본의 리비전·턴 ID를 확인합니다.</p></div>
+      <div><strong>실행 활동 예시</strong><ul data-agent="activities"><li>실행 준비 중</li></ul></div>
+      <div><strong>다시 열었을 때</strong><p data-agent="revision">리비전 7 · 기존 블록 유지</p></div>
+    </div>
+    <noscript><p>JavaScript가 꺼져 있으면 아래의 질문을 펼쳐 실행 경로와 각 검증 조건을 읽을 수 있습니다.</p></noscript>
+  </div>
+  <details id="agent-q1">
+    <summary>어떤 경로에서 Plan, Todo, 편집 도구가 쓰일까?</summary>
+    <p>서버가 작업본 유무, 답변 모드, 인용, 정형 요청을 보고 경로를 고릅니다. 선택 블록은 참고 범위입니다. 연결형 조사에서는 모델이 정리·설명 또는 도구 호출을 결정하고, 편집 요청 시 <code>edit_canvas</code>에 대상과 작업 순서를 제출합니다. 별도의 계획 생성 경로는 <code>Plan</code>의 <code>explain_canvas</code>, <code>edit_ids</code>, <code>add_to_canvas</code>, <code>inline</code> 등으로 행동을 표현합니다. 템플릿과 정형 화면은 단축 경로를 탈 수 있고, SEC 어휘 검색 파일럿은 준비 후 바로 <code>tools</code>에서 지정 검색기를 한 번 호출합니다.</p>
+    <p><code>write_todos</code>는 복잡한 조사의 작업 상태입니다. 실제 <code>TodoListMiddleware.after_model</code>을 호출해 할 일 도구 요청을 검증하고, 이후 도구와 모델을 반복합니다. 할 일을 갱신해도 편집은 별도 검증과 저장을 거칩니다. “채팅으로만” 요청은 인라인 표나 답변을, “캔버스에 추가”는 캔버스 편집을 사용합니다.</p>
+    <pre><code>graph.add_edge(START, RESEARCH_CANVAS_PREPARE_NODE)
+graph.add_edge(RESEARCH_CANVAS_PREPARE_NODE, SKILL_METADATA_NODE)
+graph.add_edge(SKILL_METADATA_NODE, SKILL_PIN_NODE)
+graph.add_edge(SKILL_PIN_NODE, "prepare_research")
+graph.add_edge(TODO_VALIDATION_NODE, "tools")
+graph.add_edge(FINALIZE_RESEARCH_NODE, RESEARCH_CANVAS_COMMIT_NODE)
+graph.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)</code></pre>
+    <p class="agent-sources"><a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py">그래프 연결 코드</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py">턴 노드와 경로 선택</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/research_loop.py">모델·할 일·도구 반복</a></p>
+  </details>
+  <details id="agent-q2">
+    <summary>‘/’로 선택한 스킬은 어디에서 모델 메시지가 될까?</summary>
+    <p>Host의 슬래시 검색이 서버 카탈로그를 읽어 스킬을 표시합니다. 사용자는 선택 칩을 추가하고 질문을 계속 입력하며, 제출하면 <code>skillIds</code>가 전달됩니다. 서버는 ID를 검증하고 질문 패턴에 해당하는 자동 스킬을 병합할 수 있습니다. <code>SkillsMiddleware.before_agent</code>에서 고정할 스킬 메타데이터를 준비하고 <code>before_model</code>에서 지침을 읽습니다. 준비한 <code>HumanMessage</code> 지침은 조사 시작 시 실행 중 모델 메시지에 결합됩니다.</p>
+    <p class="agent-sources"><a href="../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPromptInput.tsx">슬래시 검색</a> · <a href="../../3-langgraph-fast/src/server/research_canvas/router.py">스킬 API</a> · <a href="../../3-langgraph-fast/src/domains/research_canvas/skill_catalog.py">서버 카탈로그</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/skill_selection.py">자동 스킬 조건</a></p>
+  </details>
+  <details id="agent-q3">
+    <summary>추론 강도와 조사·도구 예산은 어디에서 제한할까?</summary>
+    <p>OAuth 프록시 모델의 코드 기본값은 <code>gpt-6.1-terra</code>이며 환경 설정에서 변경할 수 있습니다. 기존 실모델 검증도 이 모델로 실행했습니다. OAuth GPT-6 계열의 추론 요약을 요청할 때 <code>effort=medium</code>이 호출 단위로 적용됩니다. 일반 연결형 조사 루프는 모델 최대 12회, 조회·계산 도구 최대 16회, 편집 최대 3회, 경과 시간 90초를 집행합니다. 12번째 모델 호출이 도구를 요청하면 실행하지 않습니다. 할 일 갱신과 편집은 조회 횟수에서 빠지고 검증 거절은 편집 시도에 포함됩니다. 그래프의 <code>recursion_limit=48</code>은 그래프 스텝 한도입니다.</p>
+    <p>이 조사에서 필요한 근거가 모두 도착하면 한도 전에 종료할 수 있습니다. 전년 동기 비교라면 양쪽 값·단위·기간·원문이 기준입니다. 별도 에이전트에서 사용할 수 있는 <code>ToolCallLimitMiddleware</code>는 LangChain의 호출 제한 기능이며, 이 그래프의 예산은 모델·도구 실행 코드에서 계산합니다.</p>
+    <p class="agent-sources"><a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/deep_research.py">도구·시간 예산</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/research_loop.py">모델 호출 한도</a> · <a href="../../3-langgraph-fast/src/graph/provider/ui_model.py">Responses 모델 설정</a></p>
+  </details>
+  <details id="agent-q4">
+    <summary>도구가 많으면 무엇을 모델에 미리 보내고, 무엇을 검색할까?</summary>
+    <p>OAuth Responses의 <code>gpt-6.1-terra</code>에서 기능이 활성화되면 모델 호출에 <code>tool_search</code>를 추가하고, 지연 로딩 가능한 근거 조회 스키마에 <code>defer_loading</code>을 붙인 요청별 복사본을 보냅니다. 활성 예산과 현재 턴이 허용하는 도구 중에서만 검색합니다. 공급자가 설정을 명시적으로 거절하면 검색을 끄고 다음 예산 내 호출에서 허용 목록을 직접 바인딩합니다. 검색만 반환한 호출도 모델 예산을 소모합니다. 후보 제한과 도구 설명은 불필요한 호출을 줄일 수 있는 별도 개입 지점입니다.</p>
+    <p class="agent-sources"><a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/provider_tool_search.py">Provider Tool Search 구현</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/research_loop.py">허용 목록과 재호출</a></p>
+  </details>
+  <details id="agent-q5">
+    <summary>대화 문맥 압축과 화면의 추론 요약은 어떻게 다를까?</summary>
+    <p><strong>문맥 압축</strong>의 대상은 다음 모델 호출에 넣을 대화입니다. 원문의 85%·10% 또는 170,000토큰·최근 6개는 라이브러리 동작을 설명하는 항목이고, 24,000토큰·최근 12개는 별도 설정 예입니다. 현재 캔버스 그래프에는 <code>SummarizationMiddleware</code>가 연결되어 있지 않습니다. 연결형 조사에서는 최근 대화 항목을 최대 6개 발췌하고, 일부 경로는 최근 4개를 전달합니다. DSL과 바인딩은 작업본에 따로 저장하고 필요한 블록 맥락을 요청에 전달합니다. 향후 문맥 압축을 붙인다면 요약할 메시지와 보존할 DSL 원본을 별도 채널로 다룰 수 있습니다.</p>
+    <p><strong>추론 요약</strong>은 모델 공급자가 공개한 진행 설명입니다. OpenAI Responses에 <code>reasoning.summary="auto"</code>를 요청하고 <code>summary_text</code>만 받아 같은 호출 ID를 갱신합니다. 완료 응답의 요약이 스트리밍 조각을 확정합니다. 옵션이 명시적으로 거절되면 요약 없이 한 번 재시도하고, 공급자가 요약을 보내지 않은 호출의 활동 항목은 생기지 않습니다. Claude의 도구 사이 진행 설명은 공급자별 예시입니다. 저장된 추론 요약은 다음 질문의 모델 대화 맥락에 포함하지 않습니다.</p>
+    <p class="agent-sources"><a href="3.dynamic-canvas-openui/runbook/dynamic-canvas.md#미들웨어---summarizationmiddleware-context-compression">원문의 압축 예시</a> · <a href="../../3-langgraph-fast/src/graph/provider/reasoning_summary.py">추론 요약 수집</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_execution.py">모델 입력 구성</a></p>
+  </details>
+  <details id="agent-q6">
+    <summary>시스템 프롬프트와 OpenUI 상태는 어디에 있고, 클라이언트가 무엇을 받을까?</summary>
+    <p>Host의 OpenUI 라이브러리에서 카탈로그 프롬프트를 생성하고 <code>pnpm -C 1-fe-host sec-ui:generate</code>로 Python 생성기에 동기화합니다. 화면을 만들거나 편집할 때 필요한 근거·참조 블록·프로그램을 해당 경로의 모델에 전달합니다. 왼쪽 선언문은 작업본의 <code>program</code>, 변수 값은 <code>state</code>, 배치·고정 정보는 <code>blocks</code>에 저장합니다. 대화의 인라인 프로그램은 API 응답의 <code>conversation[].inlineChatProgram</code>에 있고, 체크포인트에서는 메시지와 턴 메타데이터로 관리한 뒤 API 작업본 형태로 투영합니다.</p>
+    <p><code>status</code>와 도구 활동, <code>todos</code>, <code>reasoning_summary</code>는 커스텀 SSE로 진행 중에 보입니다. 도구와 추론 요약은 각각 호출 ID의 기존 행을 갱신합니다. 실행 활동은 질문 아래·답변 위에 놓이고 실행 중 기본으로 펼쳐집니다. 성공한 턴의 활동은 저장되어 다시 열면 기본으로 접힌 기록에서 볼 수 있습니다.</p>
+    <p>LangGraph의 <code>push_ui_message(..., message=...)</code> 예제에서는 <code>ui.metadata.message_id === message.id</code>로 메시지에 UI를 연결하고 <code>ui.id</code>로 UI 자체를 갱신합니다. 현재 캔버스는 커스텀 <code>answer</code>에 텍스트와 선택적 <code>program</code>을 함께 보내고 <code>done</code> 뒤 Host가 서버 작업본을 다시 읽어 턴 ID로 저장된 결과를 찾습니다. 인라인 표가 없다면 해당 턴의 <code>inlineChatProgram</code>을 확인할 수 있습니다.</p>
+    <p class="agent-sources"><a href="../../1-fe-host/package.json">프롬프트 생성 명령</a> · <a href="../../3-langgraph-fast/src/graph/subgraph/openui_output/catalog.py">Python 카탈로그 경로</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/conversation.py">턴 투영</a> · <a href="../../1-fe-host/src/_pages/research-canvas/api/research-canvas.ts">SSE 처리</a></p>
+  </details>
+  <details id="agent-q7">
+    <summary>OpenUI가 깨지거나 두 번째 편집이 실패하면 무엇이 저장될까?</summary>
+    <p>파서의 문법·참조 검증과 편집 계약 검증은 코드로 수행합니다. 공용 생성기는 최초 형식·문법 오류를 모델에 넘겨 한 번 수정할 수 있습니다. 시각 패널 경로에는 확인한 근거에 따라 차트·표·데이터 패널·설명으로 대체하는 경로가 있습니다. 인라인 프로그램이 없어도 텍스트 답변만 저장할 수 있습니다. 최종 실행까지 실패하면 이전 작업본을 유지하며, 편집을 승인받지 못한 턴이 정상 완료하면 실패 이유를 대화에 남길 수 있습니다.</p>
+    <p>한 번의 <code>edit_canvas</code> 작업 목록이 검증 단위입니다. A 설명 수정 후 고정된 B를 이동하려다 거절되면 목록 전체가 적용되지 않습니다. 두 작업이 모두 통과하면 턴 완료 때 하나의 리비전으로 저장됩니다. 따로 호출할 경우 동일 목록은 기존 후보를 재사용하고, 다른 후속 목록은 거절하면서 앞서 검증한 후보를 유지합니다. 화면의 미리보기와 저장 후 재조회 결과를 함께 확인하면 임시 후보와 확정된 블록을 구분할 수 있습니다.</p>
+    <p class="agent-sources"><a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/openui/edit_validation.py">편집 계약 검증</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_execution.py">후보와 대체 렌더링</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/commit_turn.py">최종 저장</a></p>
+  </details>
+  <details id="agent-q8">
+    <summary>실모델 품질, 운영 신뢰성, 모델 비용은 각각 어떻게 검증할까?</summary>
+    <p>“A를 참고해 B의 설명을 줄여 줘”를 A 보존, B만 변경, 수치·단위 유지, 재열기 복원으로 나눠 실행 전에 판정 기준을 정합니다. 파싱·바인딩·대상 ID·저장은 자동으로 검사하고, 평가자가 실제 모델 화면과 인용 원문을 읽어 근거·의도·기간·수치를 판정합니다. 필요한 조작은 전후 화면도 수집합니다. 화면 수집 성공과 문항 판정인 <code>PASS</code>, <code>PARTIAL</code>, <code>FAIL</code>, <code>UNVERIFIED</code>를 따로 기록하고, 서비스 장애로 평가를 시작할 수 없으면 전체 <code>BLOCKED</code>를 기록합니다.</p>
+    <p>현재 근거에는 조사 한도 로그, 인프라 Prometheus 수집 설정, 문항별 품질 평가가 있습니다. SEC 파일럿에서 클릭한 인용 894건은 모두 HTTP 200이었고, 엄격한 답변 통과는 세 검색 방식에서 각각 1/30이었습니다. 운영 지표로는 완료·저장·복원 비율, 최초·복구 후 문법/참조 검증 통과율, 렌더 오류율, 첫 피드백 및 조작 가능 시점 p50·p95, 도구별 오류·지연, 예산 초과, 토큰·재시도 횟수를 관찰할 수 있습니다. 사용자 취소와 시스템 실패를 구분하고 같은 분모·기간으로 비교합니다.</p>
+    <p>모델 비용 비교는 같은 입력·카탈로그·자료·초기 작업본에서 생성 모델만 바꾸고 반복합니다. 최초·복구 후 통과율과 실제 저장·수치 품질을 기록한 뒤 실패·복구를 포함한 비용을 품질 통과 턴 수로 나눕니다. OAuth 청구액을 알 수 없다면 토큰·지연을 기록하고 단가 환산값을 추정치로 표시합니다.</p>
+    <p class="agent-sources"><a href="../../1-fe-host/llm-e2e/README.md">실모델 평가 지침</a> · <a href="../stock/research-canvas/INDEX.md#검증">캔버스 검증과 현재 제약</a> · <a href="../stock/research-canvas/INDEX.md#sec-산업-질문의-답변-품질">SEC 파일럿 결과</a></p>
+  </details>
+  <script>
+    (() => {
+      const root = document.getElementById('agent-story');
+      const demo = root.querySelector('.agent-demo');
+      const stages = [...root.querySelectorAll('.agent-stages li')];
+      const select = root.querySelector('#agent-example');
+      const part = name => root.querySelector('[data-agent="' + name + '"]');
+      const old = '리비전 7 · A 설명과 B 위치 유지';
+      const common = [
+        ['prepare_turn', '요청의 expectedRevision=7과 서버 작업본을 대조하고 turnId를 확인합니다.', ['실행 준비 중'], old],
+        ['SkillsMiddleware.before_agent', '서버가 전달된 스킬 ID를 확인하고 해당 지침을 읽을 준비를 합니다.', ['실행 준비 중'], old],
+        ['SkillsMiddleware.before_model', '선택한 자료 조회 지침을 읽어 이번 실행의 모델 입력에 추가할 메시지를 준비합니다.', ['실행 준비 중'], old],
+        ['prepare_research', '“근거를 확인하고 A 설명을 줄인 뒤 B를 그 위로 옮겨 줘” 요청을 연결형 조사로 준비합니다.', ['작업본과 참고 블록 확인'], old],
+        ['model → TodoListMiddleware.after_model', '모델이 조사 계획과 근거 조회를 요청합니다. 할 일 요청을 검증한 후 도구 단계로 넘어갑니다.', ['추론 요약 예시 · 관련 관측을 먼저 확인합니다.', '할 일 0/2 · 근거 조회, 편집'], old]
+      ];
+      const read = ['tools → model', '조회 도구의 시작과 완료가 같은 호출 ID의 항목을 갱신합니다. 모델은 조회 결과를 받아 다시 판단합니다.', ['추론 요약 예시 · 관련 관측을 먼저 확인합니다.', '할 일 1/2 · 근거 조회 완료', '조회 도구 · 완료'], old];
+      const variants = {
+        saved: [...common, read,
+          ['model → tools · edit_canvas', 'A 설명 수정과 B 이동을 한 목록으로 제출합니다. 임시 작업본에서 두 작업과 전체 프로그램이 검증을 통과합니다.', ['조회 도구 · 완료', '추론 요약 예시 · 두 편집을 한 목록으로 제출합니다.', 'edit_canvas · 완료'], old],
+          ['finalize_research', '검증된 후보의 미리보기와 answer 이벤트를 보내고 저장할 결과를 준비합니다. 이 시점의 블록은 아직 저장 전입니다.', ['할 일 2/2 · 편집 후보 준비', 'edit_canvas · 완료', 'answer · 편집 결과 안내'], old],
+          ['commit_turn → Host 재조회', '새 리비전에 블록과 대화를 기록합니다. Host가 작업본을 다시 읽어 turnId로 저장된 답변과 활동을 찾습니다.', ['done · 저장된 실행 활동 복원'], '리비전 8 · A 설명 수정, B 이동']
+        ],
+        rejected: [...common, read,
+          ['model → tools · edit_canvas', '같은 편집 목록을 제출하지만 B가 고정되어 있습니다. 임시 작업본에서 적용한 A 수정도 이 목록과 함께 폐기합니다.', ['조회 도구 · 완료', 'edit_canvas · 실패 · 고정 블록 이동 불가'], old],
+          ['finalize_research', '조사가 정상적으로 끝나면 서버가 편집을 적용하지 못한 이유를 answer 이벤트에 싣습니다. 저장할 편집 후보는 없습니다.', ['edit_canvas · 실패', 'answer · 이동 불가 안내'], old],
+          ['commit_turn → Host 재조회', 'Host는 거절 이유가 있는 저장된 대화를 복원합니다. A 설명과 B 위치는 요청 전과 같습니다.', ['done · 저장된 실행 활동 복원'], '리비전 8 · 대화만 추가, A와 B 유지']
+        ],
+        timeout: [...common,
+          ['tools · 시간 초과', '모델·도구를 기다리는 동안 조사 시간 90초를 넘겨 실행을 중단합니다. finalize_research와 commit_turn에 도달하지 않습니다.', ['할 일 0/2 · 근거 조회 중', '조사 시간 초과 · 실행 실패'], old]
+        ]
+      };
+      let index = 0;
+      let timer = null;
+      const frames = () => variants[select.value];
+      function render() {
+        const [node, effect, events, revision] = frames()[index];
+        const positions = [[88,31],[265,31],[442,31],[442,99],[265,99],[88,99],[88,167],[265,167],[442,167]];
+        const shown = frames().length;
+        const svg = root.querySelector(".agent-flow");
+        const timeout = select.value === "timeout";
+        svg.querySelectorAll("[data-station]").forEach((g,i) => {
+          g.classList.toggle("reached",i<index); g.classList.toggle("current",i===index);
+          g.classList.toggle("unvisited",i>=shown);g.classList.toggle("failed", (timeout && i===5 || select.value==="rejected" && i===6) && i===index);
+          if (i===5) {g.querySelector("text").textContent=timeout?"시간 초과":"조회 도구";g.querySelector(".station-code").textContent=timeout?"timeout":"tools → model";}
+        });
+        svg.querySelectorAll("[data-edge]").forEach(line => line.classList.toggle("reached",Number(line.dataset.edge)<=index));
+        const [px,py]=positions[index];svg.querySelector(".agent-cursor").style.transform="translate("+ (px-55)+"px,"+(py-14)+"px)";
+        part('node').textContent = node;
+        part('effect').textContent = effect;
+        part('revision').textContent = revision;
+        part('count').textContent = (index + 1) + ' / ' + frames().length + ' · ' + stages[index].textContent;
+        part('activities').replaceChildren(...events.map(event => {
+          const item = document.createElement('li');
+          item.textContent = event;
+          return item;
+        }));
+        stages.forEach((stage, position) => {
+          if (position === index) stage.setAttribute('aria-current', 'step');
+          else stage.removeAttribute('aria-current');
+          stage.toggleAttribute('data-passed', position < index);
+          stage.hidden = position >= frames().length;
+        });
+        part('back').disabled = index === 0;
+        part('next').disabled = index === frames().length - 1;
+        part('play').disabled = timer !== null;
+        part('stop').disabled = timer === null;
+        demo.toggleAttribute('data-playing', timer !== null);
+      }
+      function stop() {
+        window.clearInterval(timer);
+        timer = null;
+      }
+      function step(delta) {
+        stop();
+        index = Math.max(0, Math.min(frames().length - 1, index + delta));
+        render();
+      }
+      part('back').addEventListener('click', () => step(-1));
+      part('next').addEventListener('click', () => step(1));
+      part('stop').addEventListener('click', () => { stop(); render(); });
+      function restart() { stop(); index = 0; render(); }
+      part('reset').addEventListener('click', restart);
+      select.addEventListener('change', restart);
+      part('play').addEventListener('click', () => {
+        if (index === frames().length - 1) index = 0;
+        timer = window.setInterval(() => {
+          index += 1;
+          if (index === frames().length - 1) stop();
+          render();
+        }, 1750);
+        render();
+      });
+      render();
+    })();
+  </script>
+<div class="lesson-next"><a href="#editor-story">블록은 어디로 움직일까? →</a></div></section>
+
+<section id="editor-story" class="lesson">
+  <div class="chapter-path">리서치 캔버스 <span>/</span> 선택</div><h2>블록을 옮겼는데 저장은 어디까지 된 걸까?</h2>
+  <p>분석 대화의 OpenUI 표는 독립된 화면입니다. ‘캔버스에 추가’를 누르면 필요한 선언이 복사됩니다. 캔버스의 편집은 검증과 리비전 저장을 거칩니다.</p>
+  <div class="ed-workbench">
+    <div>
+      <h3>분석 캔버스</h3>
+      <p data-ed="revision">r1 · 편집 가능</p>
+      <div class="ed-root" data-ed="canvas"></div>
+      <div class="ed-actions">
+        <button type="button" data-ed="pin" aria-pressed="true">B 핀 해제</button>
+        <button type="button" data-ed="undo">되돌리기</button>
+        <button type="button" data-ed="reset">실습 초기화</button>
+      </div>
+    </div>
+    <div>
+      <h3>분석 대화</h3>
+      <div class="ed-block">
+        <strong>분기 매출</strong>
+        <table class="ed-sales"><thead><tr><th scope="col">분기</th><th scope="col">매출 (십억 USD)</th></tr></thead><tbody><tr><th scope="row">1분기</th><td>12</td></tr><tr><th scope="row">2분기</th><td>15</td></tr></tbody></table>
+        <button type="button" data-ed="add">캔버스에 추가</button>
+        <p class="ed-destination" data-ed="destination"></p>
+      </div>
+      <div class="ed-actions">
+        <button type="button" data-ed="run">AI 복합 편집 시작</button>
+        <button type="button" data-ed="finish" hidden>검증하고 저장</button>
+      </div>
+      <p>편집 요청 <q>A의 설명을 한 줄로 줄이고 B를 그 위로 옮겨 줘.</q></p>
+    </div>
+    <p class="ed-feedback" data-ed="feedback" role="status">A는 표를 담을 수 있는 카드입니다. A를 선택한 뒤 ‘캔버스에 추가’를 눌러 보세요.</p>
+  </div>
+  <details id="edit-q1">
+    <summary>인라인 표가 캔버스 안으로 들어가면 무엇이 달라질까?</summary>
+    <p>한 작업본은 <code>root</code>와 Renderer 하나를 사용합니다. 필터와 차트가 같은 변수를 참조하면 입력 변경을 서로 공유합니다. 채팅 답변은 턴마다 별도 root와 Renderer를 갖습니다. 채팅에 렌더링된 OpenUI 블록의 추가 버튼은 블록 ID와 현재 입력 상태를 전달합니다. 캔버스로 이름 충돌을 피한 블록·의존 선언을 복사합니다. 자식 배열을 가진 컨테이너 하나를 선택하면 그 안에 넣으며, 선택 없음·복수·표나 차트 선택 시에는 최상위에 놓습니다. 선택은 입력창에 참조 칩으로 뜨고 ×로 해제할 수 있습니다. A를 참고하면서 B를 편집하도록 명시할 수도 있습니다.</p>
+    <p><a href="../stock/research-canvas/INDEX.md#단일-프로그램과-편집-경계">단일 프로그램과 편집 경계</a> · <a href="../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx">Host 작업 화면</a> · <a href="../../1-fe-host/src/_pages/research-canvas/model/canvas-program.ts">선언과 자식 배열</a></p>
+  </details>
+  <details id="edit-q2">
+    <summary>어떤 컴포넌트가 편집 경계이고, Grafana와 어디까지 비슷할까?</summary>
+    <p>Host가 공용 레지스트리와 DSL의 자식 배열을 읽어 안정적인 블록 ID를 만들고 선택·이동·핀·삭제를 붙입니다. 이름 있는 표와 카드 안에 직접 작성한 인라인 차트 모두 경계가 될 수 있습니다. 부모 핸들은 자식까지 함께 옮기며, 자식 핸들은 해당 블록만 옮깁니다. 공개 카탈로그의 독립 편집 경계 23종에 저장본 호환 4종을 더하면 27종입니다. 자식을 받는 공개 컨테이너는 <code>Card</code>, <code>Col</code>, <code>Row</code>, <code>Box</code>, <code>Grid</code>, <code>Form</code>, <code>QueryPanel</code>, <code>Disclosure</code>이며 호환용 <code>CanvasItem</code>을 더하면 9종입니다.</p>
+    <p>형제 블록은 한 열에 배치되고 콘텐츠 높이에 맞춰 12px 간격으로 정렬됩니다. 가장자리는 앞·뒤, 컨테이너 가운데는 내부, 캔버스 하단은 최상위 마지막 위치입니다. 수동 리사이징·블록 전체화면은 제공되지 않습니다. 핀은 직접 이동을 잠그고 같은 그룹 재정렬에서 순번을 보존합니다. 다른 그룹과 주고받거나 콘텐츠 높이가 달라지면 화면 좌표는 달라질 수 있습니다. Ctrl/⌘는 선택을 추가·해제하고 Shift는 범위를 선택합니다.</p>
+    <p><a href="../stock/research-canvas/INDEX.md#rc-grid-001-1열-고정-grafana-방식-그리드">배치와 드롭 계약</a> · <a href="../../1-fe-host/src/shared/lib/research-canvas-components.ts">편집 경계와 자식 슬롯 레지스트리</a> · <a href="../../1-fe-host/src/_pages/research-canvas/model/canvas-grid.ts">배치 계산</a></p>
+  </details>
+  <details id="edit-q3">
+    <summary>사람과 AI가 같은 문서를 편집하거나 제목을 바꾸면 어떻게 될까?</summary>
+    <p>내 탭은 전송 즉시 읽기 전용이 되고, 다른 탭의 실행 상태는 약 2초 간격으로 확인합니다. 블록과 조회 입력, 제목, 인라인 추가 등을 잠그고 완료 후 최신 작업본을 읽습니다. 보이는 <code>patch</code>는 미리보기입니다. 서버는 스레드별 LangGraph 체크포인트에 <code>canvasDocument</code>와 <code>canvasRevision</code>을 저장합니다. 브라우저 직접 편집은 <code>PATCH /research-canvas/drafts/{threadId}</code>에 <code>changes</code>와 <code>expectedRevision</code>을 전송합니다. 전용 API가 문서 검증과 리비전 비교를 공동으로 처리합니다. OSS의 <code>update_state</code>·<code>aupdate_state</code> 및 일반 <code>POST /threads/{thread_id}/state</code>도 별도로 있습니다.</p>
+    <p>제목 옆 연필을 눌러 바꾸고, Enter나 저장으로 확정하며, Escape나 취소로 닫습니다. 앞뒤 공백을 제거한 빈 제목과 같은 제목은 제출할 수 없습니다. 제목 PATCH는 제목과 기준 리비전을 보내므로 충돌 시 최신 작업본을 읽어도 입력한 제목은 남습니다. 비공개 작업 주소를 새로고침하면 홈으로 돌아가며, 저장 목록에서 다시 열면 복원됩니다.</p>
+    <p><a href="../stock/research-canvas/INDEX.md#rc-title-001-캔버스-제목-수정">제목 수정 계약</a> · <a href="../../3-langgraph-fast/src/server/research_canvas/drafts.py">작업본 PATCH</a> · <a href="../../1-fe-host/src/_pages/research-canvas/ui/ResearchCanvasPage.tsx">잠금과 제목 UI</a></p>
+  </details>
+  <details id="edit-q4">
+    <summary>A 수정이 성공했는데 B 이동이 실패하면 A도 되돌아갈까?</summary>
+    <p>같은 <code>edit_canvas</code> 목록이면 임시 작업본에서 순서대로 적용합니다. B가 핀에 걸리면 A 변경을 포함한 후보 전체를 폐기합니다. 두 작업이 통과하고 턴의 커밋까지 성공하면 캔버스 변경과 대화를 한 리비전에 담고 한 번에 되돌릴 수 있습니다. 동일 목록의 반복 호출은 검증된 후보를 재사용합니다. 이미 수락한 목록 이후 다른 목록을 보내면 후속 목록을 거절하고 최초 후보를 유지합니다.</p>
+    <p>AI는 새 블록 생성, 선언 부분 수정, 같은 그룹 안 재배치·다른 부모로 이동, 삭제를 지원합니다. 삭제 시 하위 블록을 제거하고 다른 블록이 계속 사용하는 상태·조회 선언은 보존합니다. 핀 고정과 해제는 사람이 직접 조작합니다. 이 실습에서 실패하면 편집 리비전은 그대로 남습니다. 실서비스에서는 오류를 설명하는 답변의 저장과 캔버스 변경 성공 여부를 따로 확인합니다.</p>
+    <p><a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_execution.py">도구 후보 적용</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/commit_turn.py">턴 확정</a> · <a href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/tools/editing/layout_operations.py">이동·삭제 연산</a></p>
+  </details>
+  <details id="edit-q5">
+    <summary>증분 편집의 실패와 기존 기능 회귀를 어떻게 확인할까?</summary>
+    <ul>
+      <li><strong>문법·참조·구조</strong> — 기존 선언을 합친 전체 DSL에서 미정의 참조, 잘못된 부모, 충돌하는 선언을 검사합니다. 허용된 복구만 신규 표시 선언을 한 번 고치고 전체를 재검증합니다.</li>
+      <li><strong>용량·깊이</strong> — 중첩 포함 100블록, 합성 DSL의 UTF-16 256,000단위 상한을 적용합니다. 과거에는 상한 이내 21,021자·중첩 깊이 3,000인 사례도 파싱에서 거절됐습니다. 요청과 중첩을 줄이는 것이 대응이며 관측 깊이는 보장치가 아닙니다.</li>
+      <li><strong>근거·실행 예산</strong> — 조회값을 확보하지 못했거나 모델·도구·시간 한도에 도달하면 검증되지 않은 후보를 저장하지 않습니다. 확인한 자료와 반영하지 못한 변경을 구분합니다.</li>
+      <li><strong>충돌·스트림 중단</strong> — 최신 작업본에서 원래 턴 ID와 실제 블록을 확인합니다. 서버가 저장한 직후 연결이 끊겨도 중복 추가를 피할 수 있습니다. Markdown 완료와 DSL 완료도 따로 검사합니다.</li>
+    </ul>
+    <p>재현용 작업본에서는 대상 밖 ID·핀·Query·입력 바인딩을 고정하고, 복합 작업 중 두 번째를 실패시켜 첫 번째도 사라지는지 확인합니다. API와 브라우저는 SSE 미리보기에서 최종 작업본·재열기·undo까지 확인합니다. 실모델 평가는 실행 전에 세운 기준으로 원자료와 화면의 기간·값·단위·출처를 대조합니다. 현재 편집 신뢰성 검증에 기록된 실모델·실데이터 6개 사례와 과거 6회차 전체 품질 33문항은 실행 범위가 다릅니다.</p>
+    <p><a href="../stock/research-canvas/edit-reliability/INDEX.md">실패 유형·실모델 판정 기록</a> · <a href="../../1-fe-host/llm-e2e/README.md">품질 판정 절차</a> · <a href="../../1-fe-host/tests/e2e/research-canvas-nested-drag.spec.ts">브라우저 중첩 이동 시나리오</a></p>
+  </details>
+  <details id="edit-q6">
+    <summary>AG-UI, 슬래시 스킬, Explainable block은 어디까지 구현됐을까?</summary>
+    <p>현재 전송은 LangGraph <code>custom</code> SSE입니다. <code>status</code>는 진행, <code>patch</code>는 임시 변경, <code>answer</code>는 본문과 선택적 인라인 프로그램, <code>done</code>은 실행 완료입니다. 여러 에이전트와 클라이언트에서 메시지·도구 이벤트를 재사용하려면 AG-UI가 선택지가 됩니다. 이 경우 FastAPI·LangGraph 이벤트 및 상태 업데이트 어댑터와 서브그래프 식별 규칙이 필요합니다.</p>
+    <p>슬래시 메뉴는 구현돼 있습니다. 홈이나 분석 대화에서 <code>/검색어</code>로 서버 카탈로그를 검색해 최대 3개를 칩으로 선택합니다. 요청의 <code>skillIds</code>를 받은 서버가 해당 <code>SKILL.md</code> 지침을 모델 입력에 더합니다. 원 질문은 그대로 저장됩니다.</p>
+    <p>Explainable block의 최상위 전용 ‘LLM에게 질문하기’ 버튼은 기획 메모입니다. 현재는 블록을 선택해 참조 칩을 만든 뒤 분석 대화에서 질문할 수 있습니다. Composer scope는 생성 경로에 적용됩니다. 전체 캔버스, 기존 프로그램의 편집, 채팅 인라인에 다른 출력 지침을 사용하고, 편집 때는 대상 선언과 기존 바인딩 보존을 검증합니다. 요약 카드·추천 질문·재사용 위젯은 원문의 패턴 제안으로 읽습니다.</p>
+    <p><a href="../stock/research-canvas/skills.md">슬래시 스킬 계약</a> · <a href="../../3-langgraph-fast/src/domains/research_canvas/skill_catalog.py">서버 카탈로그</a> · <a href="../stock/tech-shared/1-fe-host/open-ui.md">OpenUI 카탈로그·생성 지침</a> · <a href="3.dynamic-canvas-openui/runbook/dynamic-canvas.md#canvas">원문 [Canvas]</a></p>
+  </details>
+<div class="lesson-next"><a href="#quality-story">무엇이 실패했을까? →</a></div></section>
+<style>
+  #editor-story .ed-workbench { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:1rem; padding:1rem; border:1px solid currentColor; border-radius:12px; margin-block:1rem; }
+  #editor-story .ed-workbench h3 { margin:.2rem 0 .6rem; }
+  #editor-story .ed-actions { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.8rem; }
+  #editor-story .ed-root, #editor-story .ed-children { display:grid; gap:.6rem; }
+  #editor-story .ed-children:not(:empty) { padding:.6rem 0 0 .8rem; border-left:2px solid #5b8191; margin-top:.45rem; }
+  #editor-story .ed-block { display:block; border:1px solid #6d8192; border-radius:8px; padding:.65rem; min-width:0; }
+  #editor-story .ed-block:has(> button[aria-pressed="true"]) { outline:2px solid #2680b4; outline-offset:1px; }
+  #editor-story .ed-block p { margin:.45rem 0 0; }
+  #editor-story .ed-sales { width:100%; margin:.4rem 0; }
+  #editor-story .ed-sales :is(th,td) { padding:.2rem .3rem; text-align:left; }
+  #editor-story .ed-feedback { grid-column:1/-1; margin:0; border-top:1px solid #768796; padding-top:.7rem; }
+  #editor-story button:disabled { opacity:.6; cursor:default; }
+  #editor-story [hidden] { display:none !important; }
+  @media(max-width:720px) { #editor-story .ed-workbench { grid-template-columns:minmax(0,1fr); } }
+  @media(prefers-reduced-motion:reduce) { #editor-story .ed-block { animation:none !important; } }
+</style>
+<script>
+(() => {
+  const section = document.getElementById("editor-story");
+  const get = name => section.querySelector('[data-ed="' + name + '"]');
+  const canvas = get("canvas");
+  const history = [];
+  const initial = () => ({ order:["a","b"], children:[], pinned:true, concise:false, count:0 });
+  let doc = initial();
+  let selected = "";
+  let revision = 1;
+  let running = false;
+
+  const article = (key, title) => {
+    const element = document.createElement("article");
+    element.className = "ed-block";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = title;
+    button.addEventListener("click", () => {
+      selected = selected === key ? "" : key;
+      render();
+    });
+    element.append(button);
+    return element;
+  };
+  const a = article("a","A · 조사 요약 카드");
+  const aText = a.appendChild(document.createElement("p"));
+  const children = a.appendChild(document.createElement("div"));
+  children.className = "ed-children";
+  const b = article("b","B · 거래량 표");
+  const bText = b.appendChild(document.createElement("p"));
+  const tables = new Map();
+
+  function sales(key) {
+    if (!tables.has(key)) {
+      const item = article(key,"분기 매출 " + key.slice(1));
+      item.append(section.querySelector(".ed-sales").cloneNode(true));
+      tables.set(key, item);
+    }
+    return tables.get(key);
+  }
+  function render() {
+    const before = new Map(Array.from(canvas.querySelectorAll(".ed-block"), block => [block, block.getBoundingClientRect()]));
+    const focus = document.activeElement;
+    aText.textContent = doc.concise ? "두 분기 매출이 증가했습니다." : "첫 분기부터 두 번째 분기까지 매출이 증가하는 흐름이 나타났습니다.";
+    bText.textContent = doc.pinned ? "핀 고정됨" : "핀 해제됨";
+    children.replaceChildren(...doc.children.map(sales));
+    canvas.replaceChildren(...doc.order.map(key => key === "a" ? a : key === "b" ? b : sales(key)));
+    for (const [key, block] of [["a",a],["b",b],...tables]) {
+      block.firstElementChild.setAttribute("aria-pressed", String(selected === key));
+      block.firstElementChild.disabled = running;
+    }
+    if (canvas.contains(focus) && !focus.disabled) focus.focus({ preventScroll:true });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const [block, old] of before) {
+        if (block.parentElement !== canvas) continue;
+        const delta = old.top - block.getBoundingClientRect().top;
+        if (delta) block.animate([{ transform:"translateY(" + delta + "px)" }, { transform:"translateY(0)" }], { duration:220, easing:"ease-out" });
+      }
+    }
+    get("revision").textContent = "r" + revision + (running ? " · 읽기 전용" : " · 편집 가능");
+    get("destination").textContent = selected === "a" ? "추가 위치 · A 카드 안" : "추가 위치 · 캔버스 최상위";
+    get("pin").textContent = doc.pinned ? "B 핀 해제" : "B 핀 고정";
+    get("pin").setAttribute("aria-pressed", String(doc.pinned));
+    for (const name of ["add","pin","run"]) get(name).disabled = running;
+    get("undo").disabled = running || !history.length;
+    get("finish").hidden = !running;
+  }
+  function announce(message) { get("feedback").textContent = message; }
+  function save(next, message) {
+    history.push(doc);
+    doc = next;
+    revision++;
+    render();
+    announce(message + " · r" + revision);
+  }
+  get("add").addEventListener("click", () => {
+    const next = { ...doc, count:doc.count + 1 };
+    const id = "t" + next.count;
+    if (selected === "a") next.children = [...doc.children, id];
+    else next.order = [...doc.order, id];
+    save(next, selected === "a" ? "표를 A 카드의 자식으로 저장했습니다." : "표를 캔버스 최상위에 저장했습니다.");
+  });
+  get("pin").addEventListener("click", () => save({ ...doc, pinned:!doc.pinned }, doc.pinned ? "B의 이동 잠금을 풀었습니다." : "B의 이동을 잠갔습니다."));
+  get("run").addEventListener("click", () => {
+    if (doc.concise && doc.order.indexOf("b") < doc.order.indexOf("a")) {
+      announce("두 작업이 이미 반영되어 있습니다. 되돌리기로 이전 상태를 연 뒤 다시 시도해 보세요.");
+      return;
+    }
+    running = true;
+    render();
+    get("finish").focus();
+    announce("AI 실행 중입니다. 이 상태에서 블록 선택, 핀, 인라인 추가가 잠깁니다.");
+  });
+  get("finish").addEventListener("click", () => {
+    running = false;
+    const candidate = { ...doc, concise:true };
+    if (doc.pinned) {
+      render();
+      get("run").focus();
+      announce("실패 · B는 핀 고정 상태입니다. 임시 A 수정도 폐기했습니다. r" + revision + " 유지");
+      return;
+    }
+    candidate.order = doc.order.filter(key => key !== "b");
+    candidate.order.splice(candidate.order.indexOf("a"), 0, "b");
+    save(candidate, "A 수정과 B 이동을 한 번에 저장했습니다.");
+    get("run").focus();
+  });
+  get("undo").addEventListener("click", () => {
+    doc = history.pop();
+    if (selected.startsWith("t") && !doc.order.includes(selected) && !doc.children.includes(selected)) selected = "";
+    revision++;
+    render();
+    if (get("undo").disabled) get("run").focus();
+    announce("이전 작업본을 새 리비전 r" + revision + "에 복원했습니다.");
+  });
+  get("reset").addEventListener("click", () => {
+    doc = initial();
+    running = false;
+    selected = "";
+    revision = 1;
+    history.length = 0;
+    tables.clear();
+    render();
+    announce("실습을 초기화했습니다. B가 핀 고정된 상태에서 AI 복합 편집을 실행해 보세요.");
+  });
+  render();
+})();
+</script>
+
+<section id="quality-story" class="lesson"><div class="chapter-path">검증 <span>/</span> 실패 재현</div><h2>차트가 그려지면 정답일까?</h2><p class="lesson-lead">입력 하나를 바꿔 같은 검사를 돌려 보세요. 파서, 저장 확인, 내용 평가가 서로 다른 오류를 찾아냅니다.</p>
+<div class="q-board"><div class="q-toolbar"><label for="quality-case">검사할 사례</label><select id="quality-case"><option value="good">정상 · 월별 매출</option><option value="dangling">DSL의 참조 선언 누락</option><option value="lost">화면만 갱신되고 커밋 전 중단</option><option value="wrong">차트에 2월·3월 값 뒤바뀜</option></select><button id="quality-run">▷ 검사 실행</button></div>
+<div class="q-compare"><div><div class="mock-label">원자료 <small>예시 · 백만원</small></div><div class="src-months"><span>1월<b>30</b></span><span>2월<b>70</b></span><span>3월<b>50</b></span></div></div><div><div class="mock-label">렌더링 후보 <small id="q-preview"></small></div><div id="q-bars"></div></div></div>
+<div class="q-gates" aria-label="검사 단계"><div><i>1</i><strong>DSL 파싱·참조</strong><small></small></div><div><i>2</i><strong>저장본 재조회</strong><small></small></div><div><i>3</i><strong>원자료 대조</strong><small></small></div></div><div id="q-result" role="status">검사할 사례를 고르세요.</div></div>
+<details id="quality-q1"><summary>어떤 실패를 복구하고, 언제 멈추나?</summary><ul><li>문법·참조 오류는 허용된 경로에서 생성한 조각을 한 차례 고치고 전체 프로그램을 다시 검사합니다.</li><li>중첩 포함 100블록, 합성 DSL 256,000 UTF-16 단위 같은 용량 한도에는 작업을 줄여 대응합니다. 깊은 단일 표현식은 길이 한도 안에서도 파싱에 실패할 수 있습니다.</li><li>시간·도구 예산이 끝나거나 원자료가 부족하면 확인한 범위와 미적용 편집을 기록합니다. 문법 통과 후의 잘못된 기간·단위는 내용 평가에서 발견합니다.</li></ul><p><a href="../stock/research-canvas/edit-reliability/INDEX.md">편집 실패 분류와 재현 결과</a></p></details>
+<details id="quality-q2"><summary>모델이나 프롬프트를 교체해도 기존 기능이 유지된다는 증거는?</summary><p>먼저 바뀔 값과 보존할 값, 기간·단위·출처를 문항별로 정합니다. 고정 입력에서는 편집 전후 ID·참조·핀·조회 바인딩을 비교합니다. 브라우저에서는 미리보기, 서버 재조회, 같은 턴, 되돌리기를 확인합니다. 실제 모델 응답은 저장본과 원자료를 직접 비교해 PASS·PARTIAL·FAIL·UNVERIFIED로 기록합니다. 서비스 장애로 판정할 수 없으면 BLOCKED입니다.</p><p>운영 시에는 시작 턴 대비 완료·저장·복원 비율, 첫 이벤트와 조작 가능 시각의 p50·p95, 복구 횟수, 모델·도구 호출 수, 품질 통과 턴당 비용을 서로 다른 지표로 봅니다. 이 목록은 측정 제안이며 각 수치의 현재 대시보드 제공 여부와 구분합니다.</p><p><a href="../../1-fe-host/llm-e2e/README.md">실제 모델 회귀 판정 지침</a> · <a href="../stock/research-canvas/INDEX.md">검증 범위와 기록</a></p></details><div class="lesson-next"><a href="#system-story">뒤에서 무엇이 연결될까? →</a></div></section>
+
+<section class="lesson" id="system-story"><div class="chapter-path">워크스페이스 <span>/</span> 요청 경로</div><h2>화면의 데이터는 어느 서버에서 올까?</h2><p class="lesson-lead">요청 하나를 골라 경로를 재생하세요. 연결도에서 서비스를 누르면 설계와 코드가 열립니다.</p><div class="atlas"><div class="atlas-head"><div><span class="statusdot"></span><b>요청 경로 탐색기</b></div><span class="mono">LOCAL TOPOLOGY</span></div>
 <div class="atlas-body"><div class="scenario" role="group" aria-label="요청 시나리오"><button data-route="filing" aria-pressed="false">공시 원문</button><button data-route="canvas" aria-pressed="false">캔버스 질문</button><button data-route="chart" aria-pressed="false">차트 조회</button><button data-route="remote" aria-pressed="false">원격 앱</button></div>
 <div class="track" id="track" role="group" aria-label="선택한 요청의 단계"></div><div class="stage-bottom"><div class="stage-live" aria-live="polite" aria-atomic="true"><span id="stage-no" class="mono"></span><h3 id="stage-title"></h3><p id="stage-desc"></p><code id="stage-code"></code></div><button id="play" aria-pressed="false">▷ 경로 재생</button></div></div>
-<noscript><p>공시 원문 조회는 브라우저 → Next.js → NestJS → PostgreSQL 순서로 진행합니다. 각 장에서 다른 경로와 실제 코드도 읽을 수 있습니다.</p></noscript></div>
-<div class="starters"><a href="#filings"><span class="glyph blue">▤</span><strong>공시와 근거</strong><small>원문 → 청크 → 그래프</small><span class="arrow">↗</span></a><a href="#runtime"><span class="glyph purple">⑂</span><strong>실행과 복구</strong><small>스레드 → 실행 → 기록</small><span class="arrow">↗</span></a><a href="#canvas"><span class="glyph green">▦</span><strong>캔버스 편집</strong><small>도구 → OpenUI → 작업본</small><span class="arrow">↗</span></a></div>
-<h2>먼저 구분할 세 가지 데이터</h2><p>“화면을 다시 열면 무엇이 남을까?”라는 질문으로 시스템을 나눌 수 있습니다. 공시 원문을 읽을 때, 대화를 이어갈 때, 공유된 결과를 가져올 때 찾는 저장 단위가 각각 다릅니다.</p>
+<noscript><p>공시 원문 조회는 브라우저 → Next.js → NestJS → PostgreSQL 순서로 진행합니다. 각 장에서 다른 경로와 실제 코드도 읽을 수 있습니다.</p></noscript></div><figure class="map-figure"><figcaption><b>서비스 연결도</b><small>화살표는 요청·읽기·쓰기의 시작 방향을 표시합니다. 상자를 선택하면 해당 장으로 이동합니다.</small></figcaption>
+<div class="svg-scroll" tabindex="0" role="region" aria-label="서비스 연결도, 작은 화면에서 가로 스크롤 가능"><svg viewBox="0 0 790 255" aria-labelledby="map-title" role="group"><title id="map-title">브라우저에서 Host, BFF와 FastAPI를 거쳐 저장소로 이어지는 연결</title>
+<defs><marker id="endcap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8396ab"/></marker></defs>
+<g fill="none" stroke="#8396ab" stroke-width="2" marker-end="url(#endcap)"><path d="M125 121 H174"/><path d="M316 121 H340 Q350 121 350 111 V82 Q350 72 360 72 H391"/><path d="M316 121 H340 Q350 121 350 131 V171 Q350 181 360 181 H391"/><path d="M535 72 H645"/><path d="M464 98 V153"/><path d="M535 181 H559 Q569 181 569 171 V84 Q569 72 580 72 H645"/><path d="M535 181 H585 Q595 181 595 171 V148 Q595 138 606 138 H645"/><path d="M535 181 H585 Q595 181 595 191 V203 Q595 213 607 213 H645"/></g>
+<g class="map-label"><text x="24" y="23">CLIENT</text><text x="178" y="23">ROUTING</text><text x="395" y="23">SERVICES</text><text x="647" y="23">DEPENDENCIES</text></g>
+<a href="#host"><rect x="13" y="96" width="111" height="51" rx="8"/><text x="28" y="119">브라우저</text><text class="meta" x="28" y="136">UI · SDK</text></a>
+<a href="#host"><rect x="176" y="96" width="139" height="51" rx="8"/><text x="190" y="119">Next.js Host</text><text class="meta" x="190" y="136">2983 · proxy</text></a>
+<a href="#filings"><rect x="394" y="47" width="140" height="50" rx="8"/><text x="408" y="69">NestJS BFF</text><text class="meta" x="408" y="86">2980 · 공시 / Remote</text></a>
+<a href="#runtime"><rect x="394" y="156" width="140" height="50" rx="8"/><text x="408" y="178">FastAPI</text><text class="meta" x="408" y="195">2981 · LangGraph</text></a>
+<a href="#operations"><rect x="647" y="51" width="130" height="43" rx="8"/><text x="658" y="78">PostgreSQL</text></a><a href="#filings"><rect x="647" y="117" width="130" height="43" rx="8"/><text x="658" y="144">Neo4j</text></a><a href="#operations"><rect x="647" y="192" width="130" height="43" rx="8"/><text x="658" y="219">모델 공급자</text></a><text class="meta" x="471" y="132">모델링 위임</text></svg></div>
+<p>주요 로컬 경로를 표시했습니다. 원격 앱의 Vite, SEC·DART·Yahoo 등 외부 데이터 원천과 관측 서비스는 각 기능 장에서 다룹니다.</p></figure><details class="libentry" id="system-data"><summary>먼저 구분할 세 가지 데이터</summary><p>“화면을 다시 열면 무엇이 남을까?”라는 질문으로 시스템을 나눌 수 있습니다. 공시 원문을 읽을 때, 대화를 이어갈 때, 공유된 결과를 가져올 때 찾는 저장 단위가 각각 다릅니다.</p>
 <table><thead><tr><th>다시 찾을 대상</th><th>찾는 열쇠</th><th>어디에서 읽는가</th></tr></thead><tbody>
 <tr><td>회사가 제출한 문서</td><td>CIK + accession 번호</td><td>BFF가 관리하는 PostgreSQL 원문. 가공된 근거는 Neo4j에서 조회합니다.</td></tr>
 <tr><td>분석하던 맥락</td><td>thread_id + checkpoint</td><td>그래프가 저장한 상태. 한 대화 안에서도 run_id로 이번 실행과 이벤트를 구분합니다.</td></tr>
@@ -42,26 +656,15 @@ dialog{width:min(610px,calc(100% - 28px));border:1px solid var(--line);border-ra
 <details><summary>검색 후보와 상세 근거가 같은 세대인지 확인하는 실제 코드</summary><p><a class="ref" href="../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/tools/research/sec_research.py">sec_research.py · with_citation</a></p><pre><code>        if (detail.get("isActive") is not True or detail.get("id") != identity
                 or detail.get("filingId") != row["filingId"] or not row.get("generationId")
                 or detail.get("generationId") != row["generationId"]):
-            return None</code></pre></details></section>
-<section id="host" data-chapter><h2>화면에서 서버까지</h2><p>브라우저에서 보이는 주소는 하나지만 응답을 만드는 주체는 기능마다 다릅니다. 먼저 Next.js의 <code>app/</code>에서 화면을 찾고, Host가 호출한 API 접두사를 확인하면 다음에 읽을 패키지가 정해집니다.</p>
+            return None</code></pre></details></details><details class="libentry" id="host"><summary>화면에서 서버까지</summary><p>브라우저에서 보이는 주소는 하나지만 응답을 만드는 주체는 기능마다 다릅니다. 먼저 Next.js의 <code>app/</code>에서 화면을 찾고, Host가 호출한 API 접두사를 확인하면 다음에 읽을 패키지가 정해집니다.</p>
 <table><thead><tr><th>사용자 동작</th><th>Host의 진입점</th><th>뒤에서 일어나는 일</th></tr></thead><tbody>
 <tr><td>공시 열기</td><td><code>/sec-collector</code> → <code>/api/remote-proxy/api/sec/…</code></td><td>NestJS가 이미 수집한 행과 원문을 조회합니다. 새로 수집할 때만 외부 SEC에 접근합니다.</td></tr>
 <tr><td>캔버스에 질문</td><td><code>/research-canvas</code> → <code>/api/fastapi-langgraph</code></td><td>FastAPI의 등록 그래프로 실행을 만들고 이벤트를 받습니다. 발행은 별도 Next 공유 API가 담당합니다.</td></tr>
-<tr><td>공시를 놓고 대화</td><td><code>/sec-chat</code> → <code>/api/sec-chat/…</code></td><td>SEC 전용 준비·근거·표현 흐름. 관리자용 <code>/sec-api-agent</code>는 독립 조사 에이전트를 사용합니다.</td></tr>
+<tr><td>공시와 기술 지표로 대화</td><td><code>/deep-agent-chat</code> → <code>/api/fastapi-langgraph</code></td><td>현재 작업 트리의 통합 그래프 <code>unified_chat_agent</code>가 SEC·가격·기술분석 도구를 선택합니다. <code>/research-canvas</code>는 별도 작업본을 소유합니다.</td></tr>
 <tr><td>그래프 개발·비교</td><td><code>/langgraph-dev-chat</code> 또는 <code>/fastapi-chat</code></td><td>같은 그래프 이름으로도 dev(2982)와 FastAPI(2981)의 실행·기록 공간은 분리됩니다. 런타임 선택과 대화 ID를 함께 기록합니다.</td></tr>
 <tr><td>등록 UI로 화면 생성</td><td><code>/open-ui/dynamic</code> · <code>/open-ui/fixed</code></td><td>FastAPI 세션이 업무 상태와 허용 액션을 관리하고 Host가 결과 프로그램을 렌더링합니다.</td></tr>
 <tr><td>Todo 원격 앱 열기</td><td><code>/remotes/todo</code> → <code>/api/remote-proxy/remotes/todo/remoteEntry.js</code></td><td>BFF가 등록된 앱의 진입 모듈을 전달합니다. 브라우저가 실행한 모듈이 Host의 DOM에 화면을 마운트합니다.</td></tr></tbody></table>
-<figure class="map-figure"><figcaption><b>서비스 연결도</b><small>화살표는 요청·읽기·쓰기의 시작 방향을 표시합니다. 상자를 선택하면 해당 장으로 이동합니다.</small></figcaption>
-<div class="svg-scroll" tabindex="0" role="region" aria-label="서비스 연결도, 작은 화면에서 가로 스크롤 가능"><svg viewBox="0 0 790 255" aria-labelledby="map-title" role="group"><title id="map-title">브라우저에서 Host, BFF와 FastAPI를 거쳐 저장소로 이어지는 연결</title>
-<defs><marker id="endcap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8396ab"/></marker></defs>
-<g fill="none" stroke="#8396ab" stroke-width="2" marker-end="url(#endcap)"><path d="M125 121 H174"/><path d="M316 121 H340 Q350 121 350 111 V82 Q350 72 360 72 H391"/><path d="M316 121 H340 Q350 121 350 131 V171 Q350 181 360 181 H391"/><path d="M535 72 H645"/><path d="M464 98 V153"/><path d="M535 181 H559 Q569 181 569 171 V84 Q569 72 580 72 H645"/><path d="M535 181 H585 Q595 181 595 171 V148 Q595 138 606 138 H645"/><path d="M535 181 H585 Q595 181 595 191 V203 Q595 213 607 213 H645"/></g>
-<g class="map-label"><text x="24" y="23">CLIENT</text><text x="178" y="23">ROUTING</text><text x="395" y="23">SERVICES</text><text x="647" y="23">DEPENDENCIES</text></g>
-<a href="#host"><rect x="13" y="96" width="111" height="51" rx="8"/><text x="28" y="119">브라우저</text><text class="meta" x="28" y="136">UI · SDK</text></a>
-<a href="#host"><rect x="176" y="96" width="139" height="51" rx="8"/><text x="190" y="119">Next.js Host</text><text class="meta" x="190" y="136">2983 · proxy</text></a>
-<a href="#filings"><rect x="394" y="47" width="140" height="50" rx="8"/><text x="408" y="69">NestJS BFF</text><text class="meta" x="408" y="86">2980 · 공시 / Remote</text></a>
-<a href="#runtime"><rect x="394" y="156" width="140" height="50" rx="8"/><text x="408" y="178">FastAPI</text><text class="meta" x="408" y="195">2981 · LangGraph</text></a>
-<a href="#operations"><rect x="647" y="51" width="130" height="43" rx="8"/><text x="658" y="78">PostgreSQL</text></a><a href="#filings"><rect x="647" y="117" width="130" height="43" rx="8"/><text x="658" y="144">Neo4j</text></a><a href="#operations"><rect x="647" y="192" width="130" height="43" rx="8"/><text x="658" y="219">모델 공급자</text></a><text class="meta" x="471" y="132">모델링 위임</text></svg></div>
-<p>주요 로컬 경로를 표시했습니다. 원격 앱의 Vite, SEC·DART·Yahoo 등 외부 데이터 원천과 관측 서비스는 각 기능 장에서 다룹니다.</p></figure>
+
 <h3>폴더 구조가 알려주는 변경 위치</h3><p>Next의 라우트 파일은 페이지와 요청 핸들러의 진입점입니다. <a class="ref" href="../../1-fe-host/src/_pages"><code>1-fe-host/src/_pages</code></a>의 기능별 슬라이스가 페이지 흐름을, <code>widgets</code>가 조합 가능한 화면 단위를, <code>shared</code>가 공용 Renderer·조회 도구·설정을 소유합니다. <code>_app</code>에는 앱 구성과 API 전달 구현이 있습니다. 예컨대 캔버스에서 차트가 비면 페이지의 Query 조건, 공용 금융 조회 함수, FastAPI의 차트 응답 순으로 좁힐 수 있습니다.</p>
 <h3>원격 앱이 하나의 페이지처럼 보이는 이유</h3><ol><li>Host의 이름표에는 <code>template</code>과 <code>todo</code>의 same-origin 진입 URL이 있습니다. Federation runtime에 이름을 등록한 뒤 <code>name/mount</code>를 로드합니다.</li><li>BFF는 이름을 개발 서버 또는 빌드 디렉터리에 대응시킵니다. <code>REMOTES_SERVE_MODE</code>가 설정되면 그 값을 쓰고, 기본적으로 production은 <code>dist</code>, 개발은 Vite로 보냅니다.</li><li>Vite의 <code>shared: {}</code> 설정으로 각 Remote가 React를 소유합니다. Host와 주고받는 계약은 DOM 컨테이너와 정리 함수입니다. 페이지 이동 중 로드가 끝나면 취소 플래그로 늦은 마운트를 막고, 떠날 때 기존 마운트를 해제합니다.</li></ol>
 <details><summary>원격 모듈이 준비되는 순간</summary><p class="refs"><a class="ref" href="../../1-fe-host/src/widgets/remote-app/ui/remote-mount.tsx">1-fe-host/src/widgets/remote-app/ui/remote-mount.tsx</a></p><pre><code>const mount = await loadRemoteMount(name);
@@ -82,8 +685,7 @@ setState(&quot;ready&quot;);</code></pre></details>
   return process.env.NODE_ENV === &#x27;production&#x27; ? &#x27;static&#x27; : &#x27;dev&#x27;;</code></pre></details>
 <h3>OpenUI의 데이터·표현·행동 계약</h3><p>가상 매출 분석을 예로 들면 업무 그래프가 필터와 합계를 구하고 출력 서브그래프가 그 근거로 표나 차트 프로그램을 만듭니다. Host의 등록 카탈로그가 이름·인자를 해석해 React 컴포넌트로 그립니다. 항공편 선택 데모의 확정 버튼처럼 상태를 바꾸는 동작에는 서버가 발급한 control과 revision이 필요합니다. 화면에서 이전 결과의 버튼을 클릭해도 서버가 현재 허용 동작과 일치하는지 검사합니다.</p><p><code>/open-ui/catalog</code>에서 같은 컴포넌트 예시와 입력 문법을 확인할 수 있습니다. 카탈로그 정의를 바꾸면 <code>sec-ui:generate</code>로 Host 명세와 Python용 산출물을 맞추고 <code>openui:check</code>로 불일치를 찾습니다. 파서가 통과한 표도 금액·단위·인용은 업무 근거로 따로 검증해야 합니다.</p>
 <p class="refs"><a class="ref" href="../../1-fe-host/src/shared/lib/module-federation.ts">1-fe-host/src/shared/lib/module-federation.ts</a> <a class="ref" href="../../2-bff-apps/src/remote-delivery/remotes.config.ts">2-bff-apps/src/remote-delivery/remotes.config.ts</a> <a class="ref" href="../../3-langgraph-fast/src/graph/subgraph/openui_output/workflow.py">3-langgraph-fast/src/graph/subgraph/openui_output/workflow.py</a> <a class="ref" href="../../1-fe-host/src/shared/ui/intelligent-ui/library.ts">1-fe-host/src/shared/ui/intelligent-ui/library.ts</a></p>
-</section>
-<section id="runtime" data-chapter><h2>그래프 실행과 복구</h2><p>한 사용자가 연속으로 두 질문을 하면 대화는 하나, 실행은 두 개입니다. 그래프는 각 질문을 처리하는 절차이고 체크포인트는 절차를 거치며 저장한 상태입니다. 이 구분이 있어야 “실행이 끝났는가”와 “다시 열었을 때 무엇을 복구하는가”에 각각 답할 수 있습니다.</p>
+</details><details class="libentry" id="runtime"><summary>그래프 실행과 복구</summary><p>한 사용자가 연속으로 두 질문을 하면 대화는 하나, 실행은 두 개입니다. 그래프는 각 질문을 처리하는 절차이고 체크포인트는 절차를 거치며 저장한 상태입니다. 이 구분이 있어야 “실행이 끝났는가”와 “다시 열었을 때 무엇을 복구하는가”에 각각 답할 수 있습니다.</p>
 <table><thead><tr><th>식별자</th><th>설계에서의 역할</th><th>개발자가 확인할 값</th></tr></thead><tbody><tr><td><code>graph_id</code> / <code>assistant_id</code></td><td>어떤 그래프 구현과 실행 설정을 쓸지 선택</td><td>등록 그래프 이름, assistant 설정·버전</td></tr><tr><td><code>thread_id</code></td><td>대화 및 상태 변경의 연속성</td><td>현재 graph와 runtime, 가장 최근 성공 상태</td></tr><tr><td><code>run_id</code></td><td>한 번의 실행과 이벤트</td><td>접수·실행·종료 상태, 이벤트 sequence, 취소 여부</td></tr><tr><td><code>checkpoint_ns</code> + <code>checkpoint_id</code></td><td>한 스레드 내부에서 서브그래프 범위와 특정 상태 버전을 식별</td><td>values, state history, 실행 중 기록한 pending writes</td></tr></tbody></table>
 <h3>같은 그래프를 두 런타임이 읽는 방법</h3><p><code>langgraph.json</code>은 그래프 ID와 Python 심벌을 연결합니다. FastAPI가 시작하면 <code>GraphRegistry</code>가 등록 심벌의 builder를 선택한 checkpointer로 다시 컴파일하고 API에 노출할 스키마와 기본 assistant를 준비합니다. 예를 들어 <code>main_graph</code>의 소스에는 <code>START → call_llm → END</code>가 명시돼 있습니다. 시세·기술분석·10-K는 카탈로그의 다른 그래프에서 독립적으로 진입할 수 있습니다. <code>desk_agent</code>는 리서치 캔버스 그래프와 구현을 공유하는 호환 이름입니다.</p>
 <details><summary>등록 심벌과 체크포인터를 묶는 코드</summary><p class="refs"><a class="ref" href="../../3-langgraph-fast/src/server/graph_registry.py">3-langgraph-fast/src/server/graph_registry.py</a></p><pre><code>exported = getattr(importlib.import_module(module), symbol)
@@ -104,9 +706,8 @@ yield AsyncPostgresSaver(connection, serde=self.serde)
 await self._guard(connection, thread_id, authority)</code></pre></details>
 <p><code>/health/runtime</code>에서 mode와 큐 상태를 읽을 수 있습니다. postgres 모드에서 DB 상태 조회가 실패하면 503을 반환합니다. 다중 worker 계약은 assistants·threads·runs와 run별 SSE에 적용됩니다. 메모리 세션을 소유하는 일부 SEC Chat·Generative UI API는 이 모드에서 501을 반환합니다.</p>
 <p class="refs"><a class="ref" href="../../3-langgraph-fast/langgraph.json">3-langgraph-fast/langgraph.json</a> <a class="ref" href="../../3-langgraph-fast/src/server/server.py">3-langgraph-fast/src/server/server.py</a> <a class="ref" href="../../3-langgraph-fast/src/infrastructure/postgres/runtime_queue.py">3-langgraph-fast/src/infrastructure/postgres/runtime_queue.py</a> <a class="ref" href="../../3-langgraph-fast/tests/test_runtime_queue_postgres.py">3-langgraph-fast/tests/test_runtime_queue_postgres.py</a></p>
-</section>
-<section id="filings" data-chapter>
-<h2>SEC 공시 수집부터 원문 근거까지</h2>
+</details><details class="libentry" id="filings"><summary>SEC 공시 수집부터 원문 근거까지</summary>
+
 <p>SEC 공시는 CIK와 accession number로 식별한다. PostgreSQL의 수집 원문, Neo4j의 활성 게시본, 화면에 표시된 근거는 각각 준비되는 조건이 다르다. 본문이 보이지만 검색이 비거나, 검색 결과가 있어도 채팅에서 인용되지 않을 때 이 세 경계를 순서대로 확인한다.</p>
 
 <h3>수집 원문과 수정공시</h3>
@@ -171,8 +772,8 @@ MATCH (slot)-[:LIGHT_ACTIVE]-&gt;(g:SecLightGeneration)-[:USES_SOURCE]-&gt;(base
 <table>
 <thead><tr><th scope="col">진입점</th><th scope="col">근거 연결</th><th scope="col">실패 진단</th></tr></thead>
 <tbody>
-<tr><td><code>/sec-chat</code></td><td>저장된 최신 10-K를 기본으로 준비하고, 명시적 refresh에서만 SEC 동기화를 요청한다. LangGraph는 Item 선택 → 원문 근거 선택 → 게시 모델링 조회 → 답변·인용 검증 → 추천 질문 → Intelligent UI 구성 순서로 실행한다.</td><td>더 최신인 저장 행의 원문이 <code>downloaded</code>인지 확인한다. Python 메모리 세션이 사라졌다면 브라우저 기록을 열 수 있어도 새 질문에는 공시 준비가 필요하다.</td></tr>
-<tr><td>게시 모델링 보강</td><td>이번 공시 ID로만 검색·사실 도구를 호출한다. 상세 도구는 이번 회차에서 돌려받은 근거 ID를 받고, 최종 <code>sec.evidence.modeling</code>에는 답변이 선택한 게시 근거만 전달한다.</td><td>조회 가능 상태에서도 선택 근거는 비어 있을 수 있다. 범위 위반·빈 결과·장애가 있으면 원문 Item 근거와 제약을 표시한다. 모델링 전용 <code>/sec-modeling-chat</code>은 별도 <code>sec_modeling_agent</code> 그래프다.</td></tr>
+<tr><td>기존 SEC Chat 전용 API 흐름</td><td>저장된 최신 10-K를 기본으로 준비하고, 명시적 refresh에서만 SEC 동기화를 요청한다. LangGraph는 Item 선택 → 원문 근거 선택 → 게시 모델링 조회 → 답변·인용 검증 → 추천 질문 → Intelligent UI 구성 순서로 실행한다.</td><td>더 최신인 저장 행의 원문이 <code>downloaded</code>인지 확인한다. Python 메모리 세션이 사라졌다면 브라우저 기록을 열 수 있어도 새 질문에는 공시 준비가 필요하다.</td></tr>
+<tr><td>게시 모델링 보강</td><td>이번 공시 ID로만 검색·사실 도구를 호출한다. 상세 도구는 이번 회차에서 돌려받은 근거 ID를 받고, 최종 <code>sec.evidence.modeling</code>에는 답변이 선택한 게시 근거만 전달한다.</td><td>조회 가능 상태에서도 선택 근거는 비어 있을 수 있다. 범위 위반·빈 결과·장애가 있으면 원문 Item 근거와 제약을 표시한다. 현재 Host의 이전 SEC 채팅 주소는 <code>/deep-agent-chat</code>으로 연결된다.</td></tr>
 <tr><td><code>/sec-viewer</code></td><td>수집된 원문을 lxml과 명시적 변환 목록으로 읽는다. 같은 <code>sourceHash</code>·<code>extractorVersion</code>의 metadata, facts, 정제 HTML을 사용한다. fact 상세는 raw·normalized 값, 기간·단위·차원, hidden·continuation 정보를 보존한다.</td><td>404는 저장 행 없음, 409는 다운로드 미완료 또는 해시 불일치, 413은 원문 크기 초과다. <code>degraded</code>는 표시용 파싱이고 <code>unsupported</code> 수치의 정규화 값은 null이다. hidden 또는 위치가 없는 fact는 위치 이동을 확인할 수 없다.</td></tr>
 </tbody>
 </table>
@@ -205,9 +806,8 @@ return this.client.extract(view, { cik, accessionNo, sourceHtml: filing.document
 <li>iXBRL stock의 실행 기록은 저장된 AAPL·CPNG·NVDA 10-K의 세 API가 <code>ready</code>이고 정제 HTML 응답 해시가 metadata와 일치한 결과를 담고 있다. Host iframe 양방향 클릭과 격리는 별도 검증 범위다.</li>
 </ol>
 <p>현재 계약과 검증 범위는 <a class="ref" href="../stock/us-corporate-filings"><code>docs/stock/us-corporate-filings/</code></a>의 <code>system-design.md</code>, <code>collector-dashboard.md</code>, <code>sec-modeling.md</code>, <code>intelligent-ui.md</code>, <code>ixbrl-viewer.md</code>에서 확인한다.</p>
-</section>
-<section id="canvas" data-chapter>
-<h2>리서치 캔버스 · 질문에서 공개 발행까지</h2>
+</details><details class="libentry" id="canvas"><summary>리서치 캔버스 · 질문에서 공개 발행까지</summary>
+
 <p><code>/research-canvas</code>에서 사용자가 보낸 질문을 따라가면 브라우저의 미리보기, LangGraph 스레드의 편집 가능한 작업본, 공개 SQLite 스냅샷이 각각 언제 만들어지는지 확인할 수 있다. 공용 OpenUI Lang은 화면과 상호작용을 기술하고, Host와 그래프가 저장 및 편집 규칙을 집행한다.</p>
 <h3>요청 경로와 데이터 소유권</h3>
 <table>
@@ -505,14 +1105,13 @@ data: {"type":"done"}
 pnpm -C 1-fe-host exec vitest run --project generative-ui canvas-program.test.ts incremental-editing.test.ts
 pnpm -C 3-langgraph-fast test -q tests/server/test_research_canvas_drafts_api.py tests/test_research_canvas_connected_workflow.py</code></pre></details>
 <p>설계 기준은 <a class="ref" href="../stock/research-canvas/INDEX.md"><code>docs/stock/research-canvas/INDEX.md</code></a>, <a class="ref" href="../stock/research-canvas/edit-reliability/INDEX.md"><code>docs/stock/research-canvas/edit-reliability/INDEX.md</code></a>, <a class="ref" href="../stock/tech-shared/1-fe-host/open-ui.md"><code>docs/stock/tech-shared/1-fe-host/open-ui.md</code></a>, <a class="ref" href="../stock/tech-shared/3-langgraph-fast/fastapi-runtime.md"><code>docs/stock/tech-shared/3-langgraph-fast/fastapi-runtime.md</code></a>에 있다.</p>
-</section>
-<section id="analytics" data-chapter>
-  <h2>기술적 분석, Index DCF, Open DART</h2>
+</details><details class="libentry" id="analytics"><summary>기술적 분석, Index DCF, Open DART</summary>
+
   <p>세 기능은 같은 금융 화면에 속해도 실행 경계가 다르다. 기술적 분석은 시세 조회와 지표 계산을 분리하고 모델이 결과를 설명한다. DCF는 입력 가정만으로 계산하는 보존 모듈이다. DART는 Host와 BFF를 거쳐 공시 원형 응답을 확인하는 수동 도구다.</p>
 
   <h3>기술적 분석과 TA20</h3>
   <ol>
-    <li>Host의 <code>/technical-analysis</code>와 <code>/technical-analysis/canvas</code>는 FastAPI 런타임의 <code>technical_analysis_agent</code>와 <code>technical_analysis_canvas_agent</code>에 각각 고정된다. <code>/talib-chat</code>은 네이티브 TA-Lib 함수 탐색과 계산을 제공하는 별도의 <code>talib_agent</code> 경로다.</li>
+    <li>현재 작업 트리에서 <code>/technical-analysis</code>, <code>/technical-analysis/canvas</code>, <code>/talib-chat</code>은 <code>/deep-agent-chat</code>으로 이동한다. 통합 에이전트가 가격·기술 지표와 SEC 도구를 같은 스레드에서 선택한다.</li>
     <li><code>get_price_ohlcv</code>가 Yahoo OHLCV를 조회해 전체 배열을 그래프 상태에 넣고 모델에는 메타데이터를 돌려준다. <code>analyze_ohlcv_with_talib</code>에서 지표의 준비 구간에 맞춰 필요하면 이력을 다시 확보한다. 전체 결과는 상태에, 시그널과 시계열 요약은 모델이 사용할 출력에 남는다. 구조화 재분석은 인라인의 <code>input.analysis_request</code> 또는 Canvas의 <code>input.canvas_context.request</code>를 공통 실행기로 전달한다.</li>
     <li>모델은 OpenUI 프로그램을 조합한다. 차트의 실제 수치는 프로그램의 Query가 <code>/api/fastapi-langgraph/technical-analysis/chart</code>를 읽어 채운다. 같은 계산 로직을 사용하는 읽기 요청에는 모델·thread·run이 필요 없다. 차트 조건을 바꾸면 차트는 다시 조회되며 기존 설명은 처음 분석한 데이터 기준으로 남는다.</li>
     <li>Canvas가 문답 근거로 사용할 서버 보고서는 <code>canvas_reports[reportId]</code>에 보존된다. 고정한 패널의 배치와 조작 상태는 브라우저에서 보존된다. 같은 요소를 여러 번 고정하면 개별 패널 ID가 생기고, 인용 요청은 원본 요소 ID와 보고서 ID를 보낸다. 서버는 현재 대화에 해당 요소가 속하는지 검사한다.</li>
@@ -601,8 +1200,7 @@ pnpm -C 3-langgraph-fast test -q tests/server/test_research_canvas_drafts_api.py
       }</code></pre>
   </details>
   <p>요청 검증은 <a class="ref" href="../../2-bff-apps/src/open-dart/open-dart.dto.ts"><code>2-bff-apps/src/open-dart/open-dart.dto.ts</code></a>, 프리셋과 응답 표시 코드는 <a class="ref" href="../../1-fe-host/src/_pages/dart-collector"><code>1-fe-host/src/_pages/dart-collector/</code></a>에서 확인한다. 해당 slice의 <code>ui/DartCollector.stories.tsx</code>는 좁은 너비에서 고정 JSON 결과와 복사 버튼을 다룬다. <a class="ref" href="../stock/dart-api-testing/system-design.md"><code>docs/stock/dart-api-testing/system-design.md</code></a>에 Host 정적 검사 이력과 실제 DART 호출·ZIP 다운로드·브라우저 흐름의 미검증 범위가 명시되어 있다.</p>
-</section>
-<section id="operations" data-chapter><h2>로컬 인프라와 장애 진단</h2><p>같은 PostgreSQL을 사용해도 공시, 작업 이력, 대화 상태의 소유자는 다릅니다. 아래에서 증상에 해당하는 데이터와 읽기 경로를 먼저 찾으면 불필요한 재수집이나 모델 재실행을 줄일 수 있습니다.</p>
+</details><details class="libentry" id="operations"><summary>로컬 인프라와 장애 진단</summary><p>같은 PostgreSQL을 사용해도 공시, 작업 이력, 대화 상태의 소유자는 다릅니다. 아래에서 증상에 해당하는 데이터와 읽기 경로를 먼저 찾으면 불필요한 재수집이나 모델 재실행을 줄일 수 있습니다.</p>
 <h3>데이터를 소유하는 곳</h3><table><thead><tr><th>저장 위치</th><th>쓰기 주체와 내용</th><th>읽는 목적</th></tr></thead><tbody>
 <tr><td>PostgreSQL · <code>public</code></td><td>NestJS / TypeORM. 회사·제출 메타데이터·원문·일별 수집 기록</td><td>공시 단위로 다운로드 상태와 실제 본문을 대조</td></tr>
 <tr><td>PostgreSQL · <code>sec_modeling</code></td><td>BFF 관리 경로의 모델링 작업·run·작업 단위·이벤트</td><td>선택한 공시의 처리 상태, 실패 및 재시도 이력</td></tr>
@@ -634,10 +1232,8 @@ pnpm -C infra/1-infra-graph-rag infra:ps</code></pre><p>그래프 개발 서버�
 <h3>관측 경로와 증상별 첫 확인</h3><p>Docker 로그에는 Alloy가 Compose의 service·project 라벨을 붙여 Loki에 보냅니다. 메트릭은 Prometheus가 cAdvisor와 DB exporter를 주기적으로 수집합니다. Grafana는 두 경로를 조회합니다. 호스트에서 직접 실행한 BFF의 콘솔·Winston 파일은 Docker 로그 수집 경로 밖에 있으므로 해당 프로세스 로그에서 먼저 확인합니다.</p>
 <div class="lab" data-lab="diagnose"><div class="lab-head"><label for="diagnose-case">화면에서 관찰한 증상</label><select id="diagnose-case"><option>공시 목록은 보이는데 원문이 열리지 않음</option><option>채팅 기록이 다른 화면에서 사라짐</option><option>Todo 화면만 로딩 실패</option><option>FastAPI는 정상인데 생성 화면이 501</option><option>그래프 검색은 되지만 수치의 단위가 다름</option></select></div><output aria-live="polite"></output></div>
 <h3>무엇을 검증하면 결론을 내릴 수 있는가</h3><p>수집 HTTP·SSE 계약은 Bruno가, 순수 View의 상태별 표현은 Storybook이, 브라우저에서의 이동·편집·복원은 Playwright가 확인합니다. 테스트 대역으로 이벤트 순서를 재현한 결과와 실모델이 올바른 수치·인용·단위를 선택했는지는 별도로 확인합니다. 다중 worker 장애 복구에는 격리 PostgreSQL과 독립 프로세스가 필요합니다.</p>
-<p>이 런북의 요청 탐색기·리비전 예시·DCF 계산은 브라우저 안에서 돌리는 설명용 예제입니다. 본문은 기준 커밋의 소스와 stock을 대조했으며, 서비스 상태나 실모델 품질의 측정 결과는 각 기능의 근거 문서와 검증 절에서 확인할 수 있습니다.</p>
-<p class="refs"><a class="ref" href="../../package.json">package.json</a> <a class="ref" href="../../infra/1-infra-graph-rag/package.json">infra/1-infra-graph-rag/package.json</a> <a class="ref" href="../../infra/2-codex-oauth-proxy/core/proxy_server.py">infra/2-codex-oauth-proxy/core/proxy_server.py</a> <a class="ref" href="../../infra/4-agy-oauth-proxy/server.mts">infra/4-agy-oauth-proxy/server.mts</a> <a class="ref" href="../stock/tech-shared/test-design.md">docs/stock/tech-shared/test-design.md</a> <a class="ref" href="%EC%8B%9C%EC%9E%91%EA%B0%80%EC%9D%B4%EB%93%9C.md">docs/human-docs/시작가이드.md</a></p></section>
-
-<footer>Reason Hwang <span>·</span> 개발자용 시스템 역설계 런북 <a href="#overview">처음으로 ↑</a></footer></main></div>
+<p>이 런북의 요청 탐색기·리비전 예시·DCF 계산은 브라우저 안에서 돌리는 설명용 예제입니다. 본문은 저장소 소스와 stock을 대조했으며, 서비스 상태나 실모델 품질의 측정 결과는 각 기능의 근거 문서와 검증 절에서 확인할 수 있습니다.</p>
+<p class="refs"><a class="ref" href="../../package.json">package.json</a> <a class="ref" href="../../infra/1-infra-graph-rag/package.json">infra/1-infra-graph-rag/package.json</a> <a class="ref" href="../../infra/2-codex-oauth-proxy/core/proxy_server.py">infra/2-codex-oauth-proxy/core/proxy_server.py</a> <a class="ref" href="../../infra/4-agy-oauth-proxy/server.mts">infra/4-agy-oauth-proxy/server.mts</a> <a class="ref" href="../stock/tech-shared/test-design.md">docs/stock/tech-shared/test-design.md</a> <a class="ref" href="%EC%8B%9C%EC%9E%91%EA%B0%80%EC%9D%B4%EB%93%9C.md">docs/human-docs/시작가이드.md</a></p></details></section><footer>Reason Hwang <span>·</span> 개발자용 시스템 역설계 런북 <a href="#overview">처음으로 ↑</a></footer></main></div>
 <dialog id="searchbox"><form method="dialog"><label for="query">런북 검색</label><button aria-label="검색 닫기">✕</button></form><input type="search" id="query" placeholder="예: checkpoint, 공시, 공유, remote"><div id="hits" aria-live="polite"></div></dialog>
 <script>"use strict";
 const byId = id => document.getElementById(id);
@@ -770,43 +1366,120 @@ function dcf() {
 }
 rate.oninput = dcf; dcf();
 
-const headings = all("main h2, main h3, main summary");
-for (const [i,heading] of headings.entries()) if (!heading.id) heading.id = "topic-" + (i+1);
-const dialog = byId("searchbox"), query = byId("query");
-const searchText = new Map(headings.map(heading => {
-  if (heading.tagName === "SUMMARY") return [heading, heading.parentElement.textContent.toLowerCase()];
-  let text = heading.textContent;
-  for (let next = heading.nextElementSibling; next && !/^H[23]$/.test(next.tagName); next = next.nextElementSibling) {
-    if (next.tagName !== "DETAILS") text += " " + next.textContent;
-  }
-  return [heading, text.toLowerCase()];
-}));
+const frames = [
+ ["작업본","질문 준비","expectedRevision: 7","작업본 r7에서 출발합니다.","선택한 표가 편집의 기준입니다."],
+ ["요청","질문 전송","turnId: turn-08","Host가 한 턴을 시작합니다.","질문·턴 ID·기준 리비전·선택 블록을 FastAPI로 보냅니다."],
+ ["도구","표의 표시값 확인","status → tool","에이전트가 표시된 값을 읽습니다.","조회 도구의 진행 상황은 채팅의 실행 활동에 나타납니다."],
+ ["미리보기","차트 후보 도착","custom: patch","점선 차트는 미리보기입니다.","패치를 받아 그려도 서버의 마지막 저장본은 아직 r7일 수 있습니다."],
+ ["커밋","편집과 대화 확정","commit_turn","검증된 차트가 r8에 저장됩니다.","프로그램과 턴의 메시지·메타데이터를 함께 기록합니다."],
+ ["복원","서버 작업본 재조회","GET /research-canvas/drafts/…","다시 읽은 작업본에 차트가 남았습니다.","Host는 서버 응답에서 turn-08과 새 블록을 확인합니다."]
+];
+const turn = byId("turn-demo"), rail=turn.querySelector(".turn-rail");
+let currentFrame=0, turnTimer=null;
+function stopTurn(){clearInterval(turnTimer);turnTimer=null;byId("turn-play").textContent="▶ 재생";byId("turn-play").setAttribute("aria-pressed","false");}
+function drawFrame(index){
+ currentFrame=index;turn.dataset.frame=String(index);
+ const item=frames[index];
+ byId("turn-rev").textContent=index<4?"r7":"r8";
+ byId("chart-kind").textContent=index===3?"미리보기":"저장된 블록";
+ byId("turn-activity").textContent=item[1];byId("turn-wire").textContent=item[2];byId("turn-caption").textContent=item[3];byId("turn-note").textContent=item[4];
+ byId("turn-back").disabled=!index;byId("turn-next").disabled=index===frames.length-1;
+ Array.from(rail.children).forEach((node,i)=>{node.setAttribute("aria-pressed",String(i===index));node.classList.toggle("past",i<index);});
+}
+function startTurn(){
+ if(turnTimer!==null){stopTurn();return;}
+ if(currentFrame===frames.length-1)drawFrame(0);
+ byId("turn-play").textContent="Ⅱ 정지";byId("turn-play").setAttribute("aria-pressed","true");
+ turnTimer=setInterval(()=>{drawFrame(currentFrame+1);if(currentFrame===frames.length-1)stopTurn();},2350);
+}
+frames.forEach((item,i)=>{const button=document.createElement("button");button.textContent=item[0];button.onclick=()=>{stopTurn();drawFrame(i);};rail.append(button);});
+byId("turn-back").onclick=()=>{stopTurn();drawFrame(Math.max(0,currentFrame-1));};
+byId("turn-next").onclick=()=>{stopTurn();drawFrame(Math.min(frames.length-1,currentFrame+1));};
+byId("turn-play").onclick=startTurn;drawFrame(0);
+
+const selectQuality=byId("quality-case"), gates=all(".q-gates>div");
+const qCases={
+ good:[3,"세 검사를 통과했습니다. 서버에서 다시 읽은 1~3월 값이 각각 30·70·50입니다."],
+ dangling:[0,"파서가 선언되지 않은 차트 참조를 발견했습니다. 검증 가능한 후보가 필요합니다."],
+ lost:[1,"브라우저에는 차트가 보였지만 다시 읽은 작업본에는 없습니다. 저장 성공으로 집계할 수 없습니다."],
+ wrong:[2,"저장본의 2월 값은 50, 원자료는 70입니다. 올바른 DSL도 잘못된 차트를 만들 수 있습니다."]
+};
+let qualityTimer=null;
+function resetQuality(){
+ clearTimeout(qualityTimer);qualityTimer=null;
+ const key=selectQuality.value;
+ byId("q-bars").replaceChildren();
+ if(key!=="dangling"){for (const n of key==="wrong"?[30,50,70]:[30,70,50]) {
+  const col=document.createElement("i"), label=document.createElement("b");
+  col.style.setProperty("--h",n+"%");label.textContent=n;col.append(label);byId("q-bars").append(col);
+ }}else{byId("q-bars").textContent="미정의 참조 · chart_2";}
+ byId("q-preview").textContent=key==="lost"?"미리보기":"입력 예시";
+ for(const g of gates){delete g.dataset.state;g.querySelector("small").textContent="대기";}
+ byId("quality-run").disabled=false;byId("q-result").textContent="검사 실행으로 실패 지점을 확인하세요.";
+}
+function runQuality(){
+ resetQuality();byId("quality-run").disabled=true;const [fail,reason]=qCases[selectQuality.value];
+ function check(i){
+  const g=gates[i];g.dataset.state=i===fail?"fail":"pass";g.querySelector("small").textContent=i===fail?"실패":"통과";
+  if(i===fail || i===2){byId("q-result").textContent=reason;byId("quality-run").disabled=false;return;}
+  qualityTimer=setTimeout(()=>check(i+1),matchMedia("(prefers-reduced-motion: reduce)").matches?0:380);
+ }
+ check(0);
+}
+selectQuality.onchange=resetQuality;byId("quality-run").onclick=runQuality;resetQuality();
+const chapters = all("main > .lesson");
+const indexLinks = all(".navitem");
+const picker=byId("chapter-picker");
+const headings=all("main h1, main h2, main h3, main summary");
+headings.forEach((h,i)=>{if(!h.id)h.id="topic-"+(i+1);});
+let activeChapter;
+function displayDestination(scroll=true){
+ let key;
+ try{key=decodeURIComponent(location.hash.slice(1));}catch{key="overview";}
+ const target=byId(key)||byId("overview");
+ const current=target.closest("main>.lesson")||byId("overview");
+ if(activeChapter!==current){
+  if(activeChapter){stopTurn();stopPlayback();one('[data-agent="stop"]')?.click();}
+  for(const chapter of chapters)chapter.hidden=chapter!==current;
+  activeChapter=current;
+ }
+ picker.value=current.id;
+ for(const link of indexLinks){if(link.hash==="#"+current.id)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current");}
+ let parent=target.parentElement;
+ while(parent){if(parent.tagName==="DETAILS")parent.open=true;parent=parent.parentElement;}
+ if(target.tagName==="DETAILS")target.open=true;
+ if(target.tagName==="SUMMARY")target.parentElement.open=true;
+ if(scroll) requestAnimationFrame(()=>{if(target===current)window.scrollTo(0,0);else target.scrollIntoView({block:"start"});});
+ byId("progress").style.width=(100*(chapters.indexOf(current)+1)/chapters.length)+"%";
+}
+picker.onchange=()=>{location.hash=picker.value;};
+window.addEventListener("hashchange",()=>displayDestination());
+document.addEventListener("click",event=>{
+ const a=event.target.closest("a[href^='#']");if(!a)return;
+ if(event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+ event.preventDefault();
+ const hash=a.getAttribute("href");
+ if(hash!==location.hash)history.pushState(null,"",hash);
+ displayDestination();
+});
+displayDestination(true);
+if(activeChapter.id==="overview"&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)startTurn();
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stopTurn();one('[data-agent="stop"]')?.click();}});
+const dialog=byId("searchbox"), query=byId("query");
+const qLinks=all("#source-map a[href^='#']");
 function listHits(){
-  const needle=query.value.trim().toLowerCase();
-  const rows = headings.filter(h => searchText.get(h).includes(needle));
-  const hits=byId("hits"); hits.replaceChildren();
-  const summary=document.createElement("small"); summary.textContent=rows.length+"개 항목";hits.append(summary);
-  for (const h of rows) {
-    const a=document.createElement("a");a.href="#"+h.id;
-    a.textContent=h.textContent;
-    a.onclick=()=>{dialog.close(); if(h.tagName==="SUMMARY")h.parentElement.open=true; h.tabIndex=-1; h.focus({preventScroll:true});};
-    hits.append(a);
-  }
+ const needle=query.value.trim().toLowerCase();
+ const hits=byId("hits"); hits.replaceChildren();
+ const entries=needle?[...qLinks.map(a=>({id:a.hash.slice(1),label:a.textContent,text:a.textContent})),...headings.map(h=>{
+   let body=h.tagName==="SUMMARY"?h.parentElement.textContent:h.textContent+" "+(h.nextElementSibling?.textContent||"");
+   return {id:h.id,label:h.textContent,text:body};
+ })]:qLinks.map(a=>({id:a.hash.slice(1),label:a.textContent,text:a.textContent}));
+ const rows=entries.filter(e=>e.text.toLowerCase().includes(needle));const note=document.createElement("small");note.textContent=rows.length+"개 항목";hits.append(note);
+ for(const e of rows){const a=document.createElement("a");a.href="#"+e.id;a.textContent=e.label;a.onclick=()=>{dialog.close();if(location.hash===a.hash)displayDestination();};hits.append(a);}
 }
-const showSearch = () => {listHits();dialog.showModal();query.focus();query.select();};
-dialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); dialog.close(); } });
+function showSearch(){listHits();dialog.showModal();query.focus();query.select();}
+dialog.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();dialog.close();}});
 byId("find").onclick=showSearch;query.oninput=listHits;
-document.addEventListener("keydown",e=>{if(e.key==="/"&&!dialog.open&&!e.target.matches("input:not([type=range]),textarea,[contenteditable=true]")){e.preventDefault();showSearch();}});
+document.addEventListener("keydown",e=>{if(e.key==="/"&&!dialog.open&&!e.target.matches("input,textarea,select,[contenteditable=true]")){e.preventDefault();showSearch();}});
 byId("theme").onclick=()=>{const dark=document.documentElement.classList.toggle("dark");byId("theme").setAttribute("aria-label",dark?"밝은 테마로 전환":"어두운 테마로 전환");};
-const sections = all("main > section"), links = all(".navitem");
-let frame = false;
-function trackScroll(){
-  let active=sections[0];
-  for(const section of sections) if(section.getBoundingClientRect().top<=105)active=section;
-  for(const link of links) if(link.hash==="#"+active.id)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current");
-  const max=document.documentElement.scrollHeight-window.innerHeight;
-  byId("progress").style.width=(max>0?Math.min(100,window.scrollY/max*100):100)+"%";
-  frame=false;
-}
-window.addEventListener("scroll",()=>{if(!frame){frame=true;requestAnimationFrame(trackScroll);}},{passive:true});trackScroll();
 </script></body></html>
