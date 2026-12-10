@@ -59,6 +59,7 @@ def test_preview_run_then_execute_and_reconcile(monkeypatch, tmp_path, reconcile
         "SEC_BENCHMARK_USAGE_DIR",
         "SEC_EXTRACTION_BASE_URL",
     ):
+        monkeypatch.setenv(key, "")
         monkeypatch.delenv(key, raising=False)
     args.append("--execute")
     assert resume.main() == int(not reconciled)

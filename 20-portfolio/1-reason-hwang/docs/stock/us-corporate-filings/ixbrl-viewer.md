@@ -43,3 +43,5 @@ parent는 현재 iframe의 contentWindow와 event.source, opaque origin `null`, 
 ## 현재 상태
 
 로컬에 저장한 AAPL·CPNG·NVDA 10-K에서 BFF의 metadata·facts·document 세 API를 조회했다. 모두 ready였고 전체 fact는 각각 1,242·1,329·1,305개였다. 각 document의 응답 헤더가 metadata의 sourceHash와 일치했다. 오프라인 추출기는 SNDK 포함 4개 기업의 10-K·10-Q 8건을 처리했다. Host iframe의 양방향 클릭과 격리 동작은 별도 검증 대상이다.
+
+`sec-ixbrl-local/2`는 유효한 문서 참조를 가진 미지원 변환을 `unsupported`로 표시하고 정상 종료한 128단계 continuation의 전체 값을 보존한다. 서비스 인증이 있는 격리 FastAPI에서 Bruno `20-sec-modeling/ixbrl-*.bru` 두 요청을 검증했다. 합성 공시와 테스트용 BFF 연결을 사용한 Playwright MCP에서 fact 상세의 `unsupported` 및 128단계를 모두 포함한 변환값을 확인했다.

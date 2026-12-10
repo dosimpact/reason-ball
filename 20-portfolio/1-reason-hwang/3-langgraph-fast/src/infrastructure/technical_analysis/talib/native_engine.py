@@ -283,13 +283,10 @@ def execute_batch(requests, datasets, prior_outputs=None):
         request = dict(original) if isinstance(original, dict) else {}
         identifier = request.get("id", f"result-{index}")
         request["id"] = identifier
+        valid_id = isinstance(identifier, str) and 0 < len(identifier) <= 100
+        record_result = valid_id and identifier not in seen
         try:
-            if (
-                not isinstance(identifier, str)
-                or not identifier
-                or len(identifier) > 100
-                or identifier in seen
-            ):
+            if not record_result:
                 raise ValueError(
                     "Result IDs must be unique nonempty strings of at most 100 characters"
                 )
@@ -306,7 +303,7 @@ def execute_batch(requests, datasets, prior_outputs=None):
                 "warnings": [],
             }
         outcomes.append(outcome)
-        if isinstance(identifier, str):
+        if record_result:
             results[identifier] = outcome
     return {"version": talib.__version__, "results": outcomes}
 

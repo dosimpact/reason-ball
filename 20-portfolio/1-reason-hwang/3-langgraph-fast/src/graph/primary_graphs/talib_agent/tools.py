@@ -294,7 +294,12 @@ def build_tools(*, fetcher=None, engine=None, price_tool_name="get_price_ohlcv")
             # Resolve the backwards-compatible ticker alias NOW, so a later
             # weekly fetch cannot change a daily result's dependency identity.
             requests = canonical_requests(requests, datasets)
-            for request in requests:
+            seen = set()
+            for index, request in enumerate(requests):
+                identifier = request.get("id", f"result-{index}")
+                if not isinstance(identifier, str) or not 0 < len(identifier) <= 100 or identifier in seen:
+                    continue
+                seen.add(identifier)
                 try:
                     required = required_lookback(
                         request["function"], request.get("parameters", {})
@@ -342,16 +347,17 @@ def build_tools(*, fetcher=None, engine=None, price_tool_name="get_price_ohlcv")
                         )
             report = engine(requests, datasets, previous)
             rows = report["results"]
-            results = {**previous, **{r["id"]: r for r in rows}}
-            request_map.update(
-                {
-                    row["id"]: {**request, "id": row["id"]}
-                    for row, request in zip(rows, requests)
-                }
-            )
+            batch_results = {}
+            for row, request in zip(rows, requests, strict=True):
+                identifier = row["id"]
+                if not isinstance(identifier, str) or not 0 < len(identifier) <= 100 or identifier in batch_results:
+                    continue
+                batch_results[identifier] = row
+                request_map[identifier] = {**request, "id": identifier}
+            results = {**previous, **batch_results}
             ids = list(
                 dict.fromkeys(
-                    [*state.get("current_result_ids", []), *[r["id"] for r in rows]]
+                    [*state.get("current_result_ids", []), *batch_results]
                 )
             )
             return reply(

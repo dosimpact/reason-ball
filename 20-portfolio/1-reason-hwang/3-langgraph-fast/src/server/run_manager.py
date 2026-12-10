@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from collections import deque
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from copy import deepcopy
 
@@ -230,6 +230,46 @@ class RunManager:
             )
         return self.snapshot_document(snapshot, tid)
 
+    async def copy_thread(self, tid):
+        from uuid import uuid4
+
+        async with self._state_control(tid):
+            source = self.runtime.require_thread(tid)
+            target_id = str(uuid4())
+            saver = self.registry.checkpointer
+            source_config = {"configurable": {"thread_id": tid}}
+            # Finish the read before opening writes, even with a one-connection pool.
+            checkpoints = [item async for item in saver.alist(source_config)]
+            try:
+                for item in reversed(checkpoints):
+                    config = {**item.config["configurable"], "thread_id": target_id}
+                    parent = {key: value for key, value in config.items() if key != "checkpoint_id"}
+                    if item.parent_config:
+                        parent["checkpoint_id"] = item.parent_config["configurable"]["checkpoint_id"]
+                    metadata = dict(item.metadata)
+                    if "thread_id" in metadata:
+                        metadata["thread_id"] = target_id
+                    await saver.aput(
+                        {"configurable": parent}, item.checkpoint, metadata,
+                        item.checkpoint["channel_versions"],
+                    )
+                    writes_by_task = defaultdict(list)
+                    for task_id, channel, value in item.pending_writes or ():
+                        writes_by_task[task_id].append((channel, value))
+                    for task_id, writes in writes_by_task.items():
+                        await saver.aput_writes({"configurable": config}, writes, task_id)
+                target = self.runtime.create_thread({
+                    "thread_id": target_id, "metadata": source["metadata"],
+                })
+                target["values"] = deepcopy(source["values"])
+                await self.runtime.persist_thread(target)
+            except (Exception, asyncio.CancelledError):
+                self.runtime.threads.pop(target_id, None)
+                self.runtime.states.pop(target_id, None)
+                await saver.adelete_thread(target_id)
+                raise
+        return target
+
     async def delete_thread(self, tid, automatic=False) -> bool:
         async with self._state_control(tid):
             await self.registry.checkpointer.adelete_thread(tid)
@@ -277,12 +317,12 @@ class RunManager:
                 raise HTTPException(409, "Thread belongs to another graph")
             live = [r for r in self.runtime.runs.values() if r["status"] in {"pending", "running"}]
             same_thread = any(r["thread_id"] == thread_id for r in live)
+            if strategy == "reject" and same_thread:
+                raise HTTPException(409, "Thread already has an active run")
             immediate = len(self.reserved) < self.max_active and not same_thread
             queued_count = sum(r["run_id"] not in self.reserved for r in live)
             if not immediate and queued_count >= self.max_queued:
                 raise HTTPException(429, "Run capacity exceeded", headers={"Retry-After": "1"})
-            if strategy == "reject" and any(r["thread_id"] == thread_id for r in live):
-                raise HTTPException(409, "Thread already has an active run")
             now = utc_now()
             run = {"run_id": str(uuid4()), "thread_id": thread_id,
                    "assistant_id": str(payload["assistant_id"]), "created_at": now,
@@ -415,21 +455,31 @@ class RunManager:
                     await self.runtime.persist_thread(thread)
                 await self.publish(run, "end", {})
 
-    async def stream(self, run):
-        rid, index = run["run_id"], 0
-        if rid not in self.logs:
+    async def stream(self, run, cursor=0):
+        rid, index = run["run_id"], cursor
+        log = self.logs.get(rid)
+        if log is None and not cursor:
             yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
             yield "event: values\ndata: " + json.dumps(canvas_run_response(self.runtime.run_results.get(rid))) + "\n\n"
             yield "event: end\ndata: {}\n\n"
             return
-        if self.logs[rid] and self.logs[rid][0][0] > 1:
-            yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
+        gap = 'event: error\ndata: {"error":"stream_buffer_gap","message":"Fetch thread state to recover latest values"}\n\n'
+        if log is None:
+            yield gap
+            yield "event: end\ndata: {}\n\n"
+            return
+        condition = self.conditions[rid]
         while True:
-            async with self.conditions[rid]:
-                await self.conditions[rid].wait_for(lambda: self.sequences[rid] > index)
-                batch = [item for item in self.logs[rid] if item[0] > index]
-            if batch and index and batch[0][0] > index + 1:
-                yield 'event: error\ndata: {"error":"stream_buffer_gap","message":"Fetch thread state to recover latest values"}\n\n'
+            async with condition:
+                await condition.wait_for(lambda: bool(log) and (log[-1][0] > index or log[-1][1] == "end"))
+                batch = [item for item in log if item[0] > index]
+            if not batch:
+                return
+            if batch[0][0] > index + 1:
+                if not index:
+                    yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
+                yield gap
+                yield "event: end\ndata: {}\n\n"
                 return
             for sequence, kind, data, _size in batch:
                 index = sequence

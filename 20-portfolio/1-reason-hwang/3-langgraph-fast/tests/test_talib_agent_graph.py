@@ -135,6 +135,31 @@ def test_invalidation_dependency_closure_preserves_independent_results():
 
 
 @pytest.mark.asyncio
+async def test_duplicate_result_id_keeps_first_result_available_for_chaining():
+    tools = build_tools(fetcher=fetcher)
+    state = await call(tools, "get_price_ohlcv", {}, ticker="AAPL")
+    update = await call(
+        tools,
+        "run_talib_functions",
+        state,
+        requests=[
+            {"id": "source", "function": "SMA"},
+            {"id": "source", "function": "RSI"},
+            {
+                "id": "dependent",
+                "function": "EMA",
+                "inputs": {"price": {"result": "source", "output": "real"}},
+            },
+        ],
+    )
+    rows = json.loads(update["messages"][-1].content)["results"]
+    assert [row["status"] for row in rows] == ["success", "error", "success"]
+    assert update["results"]["source"]["function"] == "SMA"
+    assert update["results"]["dependent"]["status"] == "success"
+    assert update["result_requests"]["source"]["function"] == "SMA"
+
+
+@pytest.mark.asyncio
 async def test_messages_only_public_input_and_private_agent_adapter_multi_turn():
     tools = build_tools(fetcher=fetcher)
 

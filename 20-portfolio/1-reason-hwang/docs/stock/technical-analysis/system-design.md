@@ -118,6 +118,8 @@ native core를 각각 `0.8.3`으로 고정하고 설치된 네이티브 카탈�
 다른 티커 추가는 독립 결과를 보존하고, 같은 데이터셋 갱신은 의존 결과와 그 결과를 참조하는 후속
 결과를 무효화한다. 설명만 요청한 후속 턴은 가격/배열을 재사용할 수 있고 새 계산을 강제하지 않는다.
 
+한 호출에서 같은 결과 ID를 반복하면 두 번째부터 해당 요청만 오류로 반환한다. 첫 결과와 해당 계산 요청을 보존하여 같은 호출 안과 이후 턴에서 참조할 수 있다. `pnpm -C 3-langgraph-fast test -q tests/test_talib_agent_graph.py -k duplicate_result_id`와 고정 가격·모델 응답을 사용한 Bruno, Deep Agent Chat의 Playwright MCP 실행에서 SMA 결과를 참조한 EMA 계산을 확인했다.
+
 출력은 날짜 정렬 배열과 타입, flags, lookback, warnings, 마지막 봉의 `lastBarValue` 및
 `lastValidAt`을 가진다. 마지막 봉이 null이면 이전 유효값을 현재값으로 바꾸지 않는다. 패턴 정수 코드와
 인덱스 출력은 가격·확률로 해석하지 않는다. DPO/FRACTAL/ICHIMOKU의 displayShift는 표시 의미만

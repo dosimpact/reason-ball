@@ -16,13 +16,13 @@ registry는 실제 input/output/state/config schema를 제공하고 graph ID별 
 
 ## LG-OSS-002: Task와 streaming
 
-`LANGGRAPH_RUNTIME_MODE=memory`의 단일 프로세스 `RunManager`가 background Task, 전역 semaphore, thread별 잠금을 소유한다. `LANGGRAPH_MAX_ACTIVE=10`, `LANGGRAPH_MAX_QUEUED=10`이 기본이다. 같은 thread는 enqueue로 직렬화하며 reject는409다. 용량 초과는429 및 Retry-After다. 다른 multitask 전략·rollback 취소·resume command는422로 명시한다. 이 memory 실행 소유권 모드는 다중 worker를 지원하지 않는다. 다중 worker는 아래 PostgreSQL 모드를 명시적으로 사용한다.
+`LANGGRAPH_RUNTIME_MODE=memory`의 단일 프로세스 `RunManager`가 background Task, 전역 semaphore, thread별 잠금을 소유한다. `LANGGRAPH_MAX_ACTIVE=10`, `LANGGRAPH_MAX_QUEUED=10`이 기본이다. 같은 thread는 enqueue로 직렬화하며 reject는 대기열이 가득 찼을 때도409다. 용량 초과는429 및 Retry-After다. 다른 multitask 전략·rollback 취소·resume command는422로 명시한다. 이 memory 실행 소유권 모드는 다중 worker를 지원하지 않는다. 다중 worker는 아래 PostgreSQL 모드를 명시적으로 사용한다.
 
 `/runs/stream`은 실제 graph.astream의 values/updates/messages/custom 등 요청 mode를 전달한다. messages는 SDK용 messages-tuple로 직렬화하며 stream_subgraphs 요청 시 namespace를 event 이름에 보존한다. metadata.run_id가 먼저 오고 실패는 error event와 error run 상태, 종료는 end다. AIMessage/ToolMessage는 JSON 구조와 tool call ID·이름·상태를 보존한다. Canvas custom payload는 변형하지 않는다. 두 TA graph의 inline presentation과 별도 Canvas 동작은 유지한다.
 
-subscriber 연결이 끊겨도 background 실행·저장은 계속한다. 명시적 cancel은 실제 Task 취소를 기다리고 interrupted로 종료하며 rollback은 하지 않는다. 동기 외부 작업 자체가 이미 시작되었다면 그 부작용까지 취소한다고 보장하지 않는다. wait/join은 shield로 실행 수명과 HTTP 수명을 분리한다.
+subscriber 연결이 끊겨도 background 실행·저장은 계속한다. 명시적 cancel은 실제 Task 취소를 기다리고 interrupted로 종료하며 rollback은 하지 않는다. 동기 외부 작업 자체가 이미 시작되었다면 그 부작용까지 취소한다고 보장하지 않는다. wait/join은 shield로 실행 수명과 HTTP 수명을 분리한다. 대기 중이거나 실행·저장이 끝나지 않은 run의 삭제는409다.
 
-memory 모드 stream 버퍼는 run당 기본8MiB/256events로 제한한다(`LANGGRAPH_STREAM_BUFFER_BYTES`). 단일 큰 event는 유지한다. 느린 subscriber가 버퍼를 놓치면 gap error로 최신 state 조회를 안내한다. 종료60초 후 버퍼를 해제하므로 전체 token replay는 보장하지 않는다. 완료 run은 저장된 최종 결과/state로 복구한다.
+memory 모드 stream 버퍼는 run당 기본8MiB/256events로 제한한다(`LANGGRAPH_STREAM_BUFFER_BYTES`). 단일 큰 event는 유지한다. 재연결은 `Last-Event-ID` 이후 보존된 이벤트를 순서대로 반환한다. 필요한 이벤트가 버퍼에서 빠졌으면 `stream_buffer_gap`과 `end`를 반환해 최신 state 조회를 안내한다. 종료60초 후 버퍼를 해제한다. 완료 run은 저장된 최종 결과/state로 복구한다.
 
 ## LG-OSS-003: PostgreSQL 상태
 
@@ -32,6 +32,8 @@ memory 모드 stream 버퍼는 run당 기본8MiB/256events로 제한한다(`LANG
 
 memory 모드 재시작은 기존 pending/running metadata를 interrupted로 정리하며 자동 재실행하지 않는다. PostgreSQL 모드는 아래 lease 정책으로 정상 다른 worker의 실행을 보존한다. 대화와 실행 checkpoint는 PostgreSQL에서 읽는다. 개발 런타임 데이터는 이전하거나 삭제하지 않는다.
 
+memory 실행 모드의 `POST /threads/{id}/copy`는 saver의 체크포인트·이력·pending writes를 새 thread ID에 복사한다. 원본과 복사본은 독립적으로 이어서 실행하며, 활성 실행이 있는 원본의 복사 요청은409다.
+
 `prepare_schema`는 기본적으로 public legacy table을 이동하지 않는다. 명시적 `move_legacy_tables=True`를 사용한 별도 이전만 가능하다. lifespan의 예전 snapshot backfill도 `FASTAPI_ENABLE_LEGACY_MIGRATION=true`인 경우에만 실행한다. 일반 실행은 과거 데이터를 자동 이전하지 않는다. `FASTAPI_STARTUP_GRAPH_ONLY=true`는 Neo4j/SEC 모델링 초기화와 legacy backfill을 건너뛰되 PostgreSQL 설정·연결은 유지한다. 운영 schema 준비 정책은 기존 DB saver 문서를 따른다.
 
 ## 경계와 검증
@@ -39,6 +41,8 @@ memory 모드 재시작은 기존 pending/running metadata를 interrupted로 정
 실행 API의 사용 범위는 신뢰하는 내부 사용자의 공유 대화다. 사용자별 소유권과 인증은 제공하지 않는다. memory 모드는 단일 프로세스용이고, 명시적 postgres 모드는 아래 범위에서 여러 프로세스 실행을 지원한다. 나머지 HTTP scaffold API가 LangGraph dev와 모두 동등하다고 주장하지 않는다.
 
 코드는 `server/graph_registry.py`, `server/run_manager.py`, `server/postgres_run_manager.py`, 기존 assistants/threads/runs 라우트에 있다. API 검증은 별도 소유 FastAPI·validator와 격리 PostgreSQL schema를 사용한다. 실제 graph stream, 취소, disconnect 후 완료, 동일 thread/용량 제한, 프로세스 재시작 복구를 검증하며 브라우저 검증은 사용자 담당이다. [Multiworker 검증 계약](multiworker-validation.md)은 PostgreSQL 모드의 검증과 남은 범위를 설명한다.
+
+`pnpm -C 3-langgraph-fast test -q tests/server/test_memory_runtime_regressions.py`로 활성 run 삭제, reject 우선순위, SSE 재생·누락, 체크포인트 복사를 재현한다. 동일 계약을 격리 FastAPI와 고정 그래프에서 Bruno 20개 요청으로 확인했다. 전용 PostgreSQL 16의 연결 풀을 1개로 제한한 단일 프로세스에서 체크포인트 이력 4개와 복사본의 독립 실행을 확인했다.
 
 ## LG-OSS-MULTI-001: PostgreSQL 여러 worker
 

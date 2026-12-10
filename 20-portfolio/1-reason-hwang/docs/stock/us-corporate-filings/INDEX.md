@@ -41,7 +41,7 @@ Detailed supporting references currently include:
 
 - [SEC Collector 운영 화면](collector-dashboard.md): SEC-COLLECTOR-001, 기업·공시 조회와 명시적 API 수집 실행.
 
-- [SEC iXBRL 자체 뷰어](ixbrl-viewer.md): SEC-IXBRL-001, 저장된 원문의 taxonomy-free fact 추출과 원문 위치 연결. 구현 작성 완료·실행 미검증·사용자 직접 검증.
+- [SEC iXBRL 자체 뷰어](ixbrl-viewer.md) — SEC-IXBRL-001 저장 원문의 taxonomy-free fact 추출·원문 위치 연결과 검증 범위.
 
 - [10-K 모델링 리소스 실측](../../human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#sec-modeling-benchmark)에는 이전 모델링 2·3의 공시별 게시 결과, 단계별 소요 시간·메모리·디스크·모델 사용량과 재시도 비용이 포함된다.
 

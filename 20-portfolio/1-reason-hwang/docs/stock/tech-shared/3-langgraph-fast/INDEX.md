@@ -49,4 +49,4 @@ Host `/langgraph-dev-chat`은 기존 `/threads/search`와 `/threads/{id}/state`�
 
 `POST /internal/sec-ixbrl/extract`는 기존 `X-SEC-Modeling-Key` 서비스 인증을 사용한다. BFF가 DB 원문·SHA-256·CIK·접수번호를 전달하며 Python이 해시를 다시 확인한다. 원문 32MiB, HTTP JSON 64MiB, 250000 element/50000 fact, continuation 128단계, 30초 대기 한도다. 해시+추출기버전 단위 process-local singleflight/LRU(최대 4개·128MiB·5분), worker 동시 2개·inflight 최대 8개를 사용한다. 요청 시간 초과 뒤 이미 시작한 read-only 추출은 제한된 worker 안에서 끝나 캐시에 남을 수 있다.
 
-공개 BFF는 metadata/facts/document 세 GET을 제공한다. Python 정제 HTML에는 원문 script·외부 리소스·meta/base·위험 CSS가 없고, fact 앵커 `data-fact-id` 및 `ix-segment-*`만 생성한다. 신뢰 bridge는 FE가 별도 nonce wrapper로 삽입한다. DB 변경·LLM·외부 SEC/taxonomy 요청은 없다. 도메인 계약은 [자체 iXBRL 뷰어](../../us-corporate-filings/ixbrl-viewer.md)를 따른다. 사용자 요청에 따라 실행 검증은 미수행이다.
+공개 BFF는 metadata/facts/document 세 GET을 제공한다. Python 정제 HTML에는 원문 script·외부 리소스·meta/base·위험 CSS가 없고, fact 앵커 `data-fact-id` 및 `ix-segment-*`만 생성한다. 신뢰 bridge는 FE가 별도 nonce wrapper로 삽입한다. DB 변경·LLM·외부 SEC/taxonomy 요청은 없다. 추출기 버전과 Bruno·브라우저 검증 범위는 [자체 iXBRL 뷰어](../../us-corporate-filings/ixbrl-viewer.md#현재-상태)를 따른다.

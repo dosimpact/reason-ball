@@ -351,6 +351,8 @@ def test_strict_repair_cache_rejects_corruption_and_tracks_model_identity(tmp_pa
     path, = tmp_path.glob("cache/sec-model2-topic-repair/*.json")
     path.write_text("{}")
     assert retry_topic_extraction(propositions) == expected
+    assert retry_topic_extraction(propositions) == expected
+    assert calls == propositions * 2
     llm.to_json = lambda: "second-model"
     assert retry_topic_extraction(propositions) == expected
     assert len(list(tmp_path.glob("cache/sec-model2-topic-repair/*.json"))) == 2

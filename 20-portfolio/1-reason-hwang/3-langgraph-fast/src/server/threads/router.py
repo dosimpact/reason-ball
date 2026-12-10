@@ -142,6 +142,8 @@ async def history_post(thread_id: str, payload: dict[str, Any] = Body(default_fa
 async def copy_thread(thread_id: str):
     if getattr(runtime.manager,"durable",False):
         raise HTTPException(501,"Checkpoint copy is outside the multi-worker runtime contract")
+    if runtime.manager is not None:
+        return await runtime.manager.copy_thread(thread_id)
     source = await runtime.ensure_thread(thread_id)
     copy = await runtime.create_thread_persisted({"metadata": deepcopy(source.get("metadata", {}))})
     copy["values"] = deepcopy(source.get("values", {}))

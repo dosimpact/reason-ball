@@ -333,13 +333,17 @@ def retry_topic_extraction(propositions):
         llm.to_json(), llm.api_base, extraction_policy_hash(), prompt, propositions,
     ]).encode()).hexdigest()
     path = Path("cache/sec-model2-topic-repair") / (key + ".json")
-    response = cached_response(path, lambda: json.dumps(repair(propositions)))
-    try:
-        collection = json.loads(response)
-        validate_extraction(collection, propositions)
-    except (AttributeError, KeyError, TypeError, ValueError):
-        return repair(propositions)
-    return collection
+
+    def valid(content):
+        try:
+            validate_extraction(json.loads(content), propositions)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return False
+        return True
+
+    return json.loads(cached_response(
+        path, lambda: json.dumps(repair(propositions)), valid=valid,
+    ))
 
 
 TOPIC_REFUSAL_RECOVERY_VERSION = "single-required-question/1"
