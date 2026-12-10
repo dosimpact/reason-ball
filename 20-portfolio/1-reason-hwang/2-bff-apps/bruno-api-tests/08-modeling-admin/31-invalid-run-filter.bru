@@ -1,0 +1,13 @@
+meta {
+  name: duplicate modeling run CIK is invalid
+  type: http
+  seq: 31
+}
+get {
+  url: {{baseUrl}}/modeling/runs?cik=1&cik=2
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 400
+}

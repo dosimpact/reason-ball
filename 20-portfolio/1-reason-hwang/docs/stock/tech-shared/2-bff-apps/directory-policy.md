@@ -141,4 +141,4 @@ POST /all-company-filing-sync-jobs는 실행 시작 시 DB companies에서 ticke
 
 기존 `api/sec` 전역 prefix는 유지한다. `main.ts`는 고정 DART 5개 경로만 prefix 적용에서 제외하고 `@Controller('api/dart')`에 연결한다. 기존 SEC 경로를 바꾸거나 DART를 SEC URL 아래에 묶지 않기 위한 예외다. 동작 계약은 [DART API Testing 시스템 설계](../../dart-api-testing/system-design.md)를 따른다.
 
-이번 구현은 사용자 지시에 따라 테스트·typecheck·lint·build·브라우저·실제 API 호출을 실행하지 않았다. 구현 상태와 검증 완료를 구분한다.
+기업 개황 중계의 고정 응답 및 브라우저 검증 범위는 [DART 시스템 설계](../../dart-api-testing/system-design.md#실행-검증-상태)를 따른다.

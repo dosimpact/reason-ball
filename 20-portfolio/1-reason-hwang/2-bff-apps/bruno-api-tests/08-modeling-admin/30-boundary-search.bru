@@ -1,0 +1,14 @@
+meta {
+  name: modeling search matches one field
+  type: http
+  seq: 30
+}
+get {
+  url: {{baseUrl}}/modeling/overview?q=fixture%20AAPL
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+  res.body.totalFilings: eq 0
+}

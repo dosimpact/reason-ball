@@ -4,14 +4,23 @@ const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
+const { createServer } = require('node:http');
+const { gzipSync } = require('node:zlib');
 const routeSuite = process.argv.includes('--filing-routes');
 let fixtureDir;
 const { setTimeout: delay } = require('node:timers/promises');
 const name = `sec-company-test-${randomUUID()}`;
 let app;
+let remote;
+const originalFetch = globalThis.fetch;
 let created = false;
 async function cleanup() {
+  globalThis.fetch = originalFetch;
   if (app) { const current = app; app = null; await current.close(); }
+  if (remote) {
+    remote.closeAllConnections();
+    await new Promise(resolve => remote.close(resolve));
+  }
   if (fixtureDir) fs.rmSync(fixtureDir, { recursive: true, force: true });
   if (created) { created = false; execFileSync('docker', ['rm', '-f', name], { stdio: 'ignore' }); }
 }
@@ -27,6 +36,24 @@ async function main() {
   if (!ready) throw new Error('Temporary PostgreSQL did not become ready');
   process.env.DATABASE_URL = `postgresql://postgres:fixture@127.0.0.1:${port}/company_test`;
   if (routeSuite) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><title>Fixture</title></svg>';
+    remote = createServer((request, response) => {
+      if (request.url !== '/fixture.svg') return response.writeHead(404).end();
+      response.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Content-Encoding': 'gzip' });
+      response.end(gzipSync(svg));
+    });
+    await new Promise(resolve => remote.listen(0, '127.0.0.1', resolve));
+    process.env.REMOTE_TEMPLATE_URL = `http://127.0.0.1:${remote.address().port}`;
+    process.env.REMOTES_SERVE_MODE = 'dev';
+    process.env.API_K_DART = 'fixture-dart-key';
+    globalThis.fetch = (input, init) => {
+      const url = new URL(input);
+      if (url.origin !== 'https://opendart.fss.or.kr') return originalFetch(input, init);
+      if (url.searchParams.get('corp_code') === '00126380') {
+        return Promise.resolve(Response.json({ status: '000', message: '정상', corp_name: 'Fixture Co' }));
+      }
+      return Promise.resolve(Response.json({ status: '000', corp_name: 'Fixture Co' }));
+    };
     fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-route-fixture-'));
     process.env.STATIC_CACHE_DIR = fixtureDir;
     fs.mkdirSync(path.join(fixtureDir, 'sec-cache'));
@@ -46,7 +73,12 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   const { AppModule } = require('../dist/app.module');
   const { Company } = require('../dist/us-corporate-filings/entity/company.entity');
   app = await NestFactory.create(AppModule, { logger: ['error'] });
-  app.setGlobalPrefix('api/sec');
+  const { DART_ENDPOINTS } = require('../dist/lib/dart/dart.client');
+  app.setGlobalPrefix('api/sec', { exclude: DART_ENDPOINTS.map(endpoint => `api/dart/${endpoint}`) });
+  if (routeSuite) {
+    const { createRemotesMiddleware } = require('../dist/remote-delivery/remotes.middleware');
+    app.use('/remotes/:name', createRemotesMiddleware());
+  }
   SwaggerModule.setup('docs/sec', app, SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Company pagination fixture').setVersion('1').build()));
   await app.init();
   await app.get(DataSource).getRepository(Company).save(Array.from({ length: 5 }, (_, i) => ({
@@ -110,7 +142,8 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     ];
     await app.get(DataSource).getRepository(Filing).save(collectorOverviewFixtures.map(([cik, formType, documentContent], index) => ({
       cik: cik.padStart(10, '0'),
-      accessionNo: `overview-${index}`,
+      accessionNo: index === 1 ? '0000000002-26-000001' : `overview-${index}`,
+      filingDate: index === 1 ? '2026-01-01' : null,
       formType,
       documentContent,
       filingUrl: 'https://example.invalid/overview',
@@ -182,7 +215,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   const reportDir = path.resolve(__dirname, '../bruno-api-tests/reports');
   fs.mkdirSync(reportDir, { recursive: true });
   const log = fs.createWriteStream(path.join(reportDir, routeSuite ? 'filing-routes.log' : 'company-pagination.log'));
-  const child = spawn(command, [...prefix, 'run', '--env-var', `baseUrl=${baseUrl}`], {
+  const child = spawn(command, [...prefix, 'run', '--env-var', `baseUrl=${baseUrl}`, '--env-var', `appUrl=${await app.getUrl()}`], {
     cwd: path.resolve(__dirname, routeSuite ? '../tests/bruno-filing-routes' : '../tests/bruno-companies'), stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', data => { process.stdout.write(data); log.write(data); });
@@ -197,6 +230,8 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     console.log('PASS bulk content round trip and zero persisted jobs');
     const { Filing } = require('../dist/us-corporate-filings/entity/filing.entity');
     const filings = app.get(DataSource).getRepository(Filing);
+    const legacy = await filings.findOneByOrFail({cik:'0000000002',accessionNo:'0000000002-26-000001'});
+    if (legacy.status !== 'pending' || legacy.retryCount !== 0) throw new Error('Backfill must skip legacy filings with a stored body');
     if (await filings.countBy({cik:'0000000012'}) !== 0) throw new Error('Blank ticker ZIP entries must be excluded');
     for (const [suffix,status] of [['000006','pending'],['000007','failed']]) {
       const row = await filings.findOneByOrFail({cik:'0000000011',accessionNo:`0000000011-26-${suffix}`});

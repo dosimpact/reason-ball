@@ -18,7 +18,7 @@ NestJS BFF의 독립 DART 업무 모듈과 Host의 독립 FSD slice를 사용한
 
 ## 응답과 오류 경계
 
-JSON은 DART 원형 `status/message`를 보존하므로 HTTP200만으로 업무 성공을 판단하지 않는다. ZIP은 signature 확인 후 `application/zip` attachment로 전달한다. HTTP200의 오류 XML은 성공 ZIP으로 보내지 않고 BFF502와 `{message, dart:{status,message}}`를 반환한다. 입력 오류400, 서버 키 누락503, 외부 통신·상위 응답 실패502로 구분한다. 외부 요청은30초, JSON8MiB/ZIP64MiB 제한과 redirect 거부를 적용한다. JSON·ZIP 응답은 cache no-store를 사용하며 자동 retry하지 않는다. client는 요청 시작 사이에250ms 간격을 둔다. 이는 서버 인스턴스 안의 시작 간격이며 실제 인증키의 일일 한도를 보장하지 않는다. 브라우저 연결 중단은 이미 시작된 BFF 외부 요청 취소를 보장하지 않는다.
+JSON은 문자열 `status`와 `message`가 모두 있어야 전달한다. 두 필드를 보존하므로 HTTP 200만으로 업무 성공을 판단할 수 없다. ZIP은 signature 확인 후 `application/zip` attachment로 전달한다. HTTP 200의 오류 XML은 BFF 502와 `{message, dart:{status,message}}`로 변환한다. 입력 오류 400, 서버 키 누락 503, 외부 통신·응답 형식 오류 502로 구분한다. 외부 요청은 30초, JSON 8 MiB/ZIP 64 MiB 제한과 redirect 거부를 적용한다. JSON·ZIP 응답은 cache no-store를 사용하며 자동 retry하지 않는다. client는 요청 시작 사이에 250ms 간격을 둔다. 이는 서버 인스턴스 안의 시작 간격이며 실제 인증키의 일일 한도를 보장하지 않는다. 브라우저 연결 중단은 이미 시작된 BFF 외부 요청 취소를 보장하지 않는다.
 
 ## Host 수동 요청 화면
 
@@ -39,6 +39,6 @@ JSON은 DART 원형 `status/message`를 보존하므로 HTTP200만으로 업무 
 
 ## 실행 검증 상태
 
-Host typecheck와 lint는 통과했다. DART 업무 경로의 실제 외부 HTTP·ZIP 다운로드 및 사용자 브라우저 검증은 미완료다. [BFF 구현](../../../2-bff-apps/src/open-dart/) · [Host 구현](../../../1-fe-host/src/_pages/dart-collector/).
+Host typecheck와 lint는 통과했다. `pnpm -C 2-bff-apps test:filing-routes:e2e`의 DART Bruno 2건과 전용 Playwright MCP의 `/dart-collector`에서 기업 개황 정상 JSON 200과 메시지가 빠진 응답 502를 검증했다. 격리 Nest와 고정 외부 응답을 사용했다. 실제 Open DART HTTP와 ZIP 다운로드는 미검증이다. [BFF 구현](../../../2-bff-apps/src/open-dart/) · [Host 구현](../../../1-fe-host/src/_pages/dart-collector/).
 
 DART 응답의 요청·응답 복사 버튼은 좁은 영역에서 줄바꿈한다. `DART/Collector/NarrowResult`는 300px 영역과 로컬 JSON 응답 fixture를 사용해 두 버튼이 패널 안에서 활성화되는지 확인한다. 실제 Open DART 호출과 ZIP 다운로드는 이 검증 범위 밖이다.

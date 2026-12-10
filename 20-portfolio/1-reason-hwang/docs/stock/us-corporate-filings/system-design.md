@@ -69,6 +69,7 @@ PostgreSQL 접속은 BFF 환경 설정을 따른다. 기본 논리 DB 이름은 
 - 다운로드 완료 DB 제약은 본문이 비어 있지 않음, 저장 시각 존재, 실제 크기 일치, 64자리 hex checksum 존재를 강제한다. 해시 일치는 저장 코드와 검증 명령에서 계산한다.
 - HTTP 실패, 잘못된 UTF-8, 빈 원문, NUL, 크기 초과는 실패 처리한다. DB 자체가 연결 불가하면 실패 상태 기록도 실패할 수 있으며 원문 없는 완료 상태는 커밋되지 않는다.
 - 백필 재실행이 failed를 pending으로 되돌린 후 다시 다운로드한다.
+- 배치에서 상태를 되돌리거나 원문을 다운로드하는 대상은 본문이 비어 있는 공시다. 과거 데이터에 본문이 남아 있으면 그 공시를 건너뛴다.
 
 ## API
 
@@ -80,6 +81,7 @@ PostgreSQL 접속은 BFF 환경 설정을 따른다. 기본 논리 DB 이름은 
 - 선택 페이지의 원문 크기 합계를 먼저 조회하고 64 MiB 초과 시 HTTP 413 반환. pageSize를 줄여 재요청한다.
 - 이 예산은 JSON 인코딩/객체 메모리 전체가 아닌 원문 byte 합계이다. 동시 데이터 변경 시 두 쿼리의 페이지가 달라질 수 있어 엄격한 프로세스 메모리 상한은 아니다.
 - 메타데이터 목록은 원문을 기본 포함하지 않는다. 단일 원문은 GET /filings/:cik/:accessionNo/content로 직접 조회한다.
+- 단일 원문은 `downloaded` 상태이고 본문이 있을 때 응답한다. 목록의 `hasContent`는 저장된 본문 존재 여부다. 날짜 필터는 유효한 서기 날짜를 받으며 연도 `0000`은 HTTP 400이다.
 - 기본 목록은 현재 ticker가 있는 회사로 제한한다. `includeFormerRegistrants=true`는 명시적 `cik`와 함께만 사용할 수 있으며, 법인 재편으로 ticker가 없어진 이전 법인의 저장 공시도 반환한다. 기존 ticker 기본 범위는 유지한다. SEC Intelligent UI의 검토된 이전 법인 연결에 사용한다(SEC-IUI-002).
 
 ## 마이그레이션과 기존 파일
@@ -106,6 +108,7 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 ```
 
 - 일반 test는 외부 네트워크/DB 없이 Node test runner로 회귀 검증한다.
+- `pnpm -C 2-bff-apps test:filing-routes:e2e`의 격리 Nest·PostgreSQL에서 저장 본문이 있는 레거시 행의 백필 제외, 단일 원문 조회 409, 연도 `0000`의 400을 검증했다. 전용 Playwright MCP의 Swagger에서도 완료 원문 200, 미완료 원문 409, 잘못된 날짜 400을 확인했다.
 - test:sec-live는 명시적 실행 시 실제 Apple 10-K와 회사 metadata를 설정된 sec_collector에 저장한다. 임시 localhost 포트의 API 서버를 닫지만 실데이터는 DB에 남긴다.
 - SEC HTTP 원문은 로그에 출력하지 않는다. 직접 원문 응답에는 CSP sandbox와 nosniff를 적용해 스크립트 실행을 제한한다.
 - 실제 SEC 연락처를 `SEC_USER_AGENT`에 설정해야 한다. 예시 연락처를 운영 설정으로 사용하지 않는다.
@@ -190,7 +193,7 @@ pnpm sec:sync
 
 `pnpm sec:sync --help`는 사용법만 출력하고 빌드·DB 연결·수집을 수행하지 않는다. 원문을 생략하려면 백필 API에 downloadDocuments=false를 명시한다. 이 자동 스크립트는 원문까지 수집한다.
 
-이미 저장된 메타데이터의 원문 보유율만 높일 때는 웹 BFF(기본 2980)를 실행하고 프로젝트 루트에서 `node 2-bff-apps/scripts/collect-sec-coverage.cjs --percent 30`을 실행한다. 이 명령은 수집 범위와 부족 건수를 조회한다. `--execute`를 추가하면 기존 단건 원문 수집 API로 미보유·대기 공시를 양식별 최신순으로 수집한다. 매 회차에 수집 범위의 보유율을 다시 읽어 목표 달성 여부를 확인한다.
+이미 저장된 메타데이터의 원문 보유율만 높일 때는 웹 BFF(기본 2980)를 실행하고 프로젝트 루트에서 `node 2-bff-apps/scripts/collect-sec-coverage.cjs --percent 30`을 실행한다. 이 명령은 수집 범위와 부족 건수를 조회한다. 대상이 비어 있으면 대상·보유·부족 건수 0을 출력하고 정상 종료한다. `--execute`를 추가하면 기존 단건 원문 수집 API로 미보유·대기 공시를 양식별 최신순으로 수집한다. 매 회차에 수집 범위의 보유율을 다시 읽어 목표 달성 여부를 확인한다.
 
 요청 하나가 끝나면 1초 쉬고 다음 공시를 요청한다. 확정된 SEC 404·410은 공시별 실패 기록을 남기고 이어간다. 403·429, 기타 수집 오류와 작업 디스크 여유 15 GiB 미만은 실행을 중지한다. 실행 중에는 루프백 포트 32987로 같은 스크립트의 중복 실행을 차단한다. 다시 실행하면 DB에 남은 대기 공시부터 이어간다. 보유율 계산과 SSE 결과 판정은 `node --test 2-bff-apps/tests/sec-collection-coverage.test.cjs`로 검증한다.
 
@@ -228,7 +231,7 @@ Host `/sec-collector`가 수집 API를 generic same-origin BFF proxy로 호출�
 
 ## SEC-IXBRL-001: 저장 원문 자체 뷰어
 
-iXBRL viewer는 수집된 PostgreSQL 원문을 읽고 다운로드 상태와 해시를 확인한다. 실행 검증은 미완료다. BFF의 filing별 ixbrl 및 그 아래 facts/document 조회와 Host `/sec-viewer` 상세 계약·미검증 상태는 [뷰어 설계](ixbrl-viewer.md)에 둔다.
+iXBRL viewer는 수집된 PostgreSQL 원문을 읽고 다운로드 상태와 해시를 확인한다. BFF의 filing별 ixbrl 및 그 아래 facts/document 조회와 Host `/sec-viewer` 상세 계약·검증 범위는 [뷰어 설계](ixbrl-viewer.md)에 둔다.
 
 ### SEC 수집 현황 집계
 

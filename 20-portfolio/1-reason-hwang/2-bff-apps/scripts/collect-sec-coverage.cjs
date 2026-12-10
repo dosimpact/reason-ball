@@ -21,7 +21,7 @@ async function json(api, path, options = {}) {
 }
 
 function remaining({ total, content }, percent) {
-  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(content) || total <= 0 || content < 0 || content > total) {
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(content) || total < 0 || content < 0 || content > total) {
     throw new Error('Invalid collector coverage');
   }
   return Math.max(0, Math.ceil(total * percent / 100) - content);

@@ -7,6 +7,7 @@ const { remaining, outcome } = require('../scripts/collect-sec-coverage.cjs');
 test('coverage rounds up to the first document reaching the requested percentage', () => {
   assert.equal(remaining({ total: 1057408, content: 159503 }, 30), 157720);
   assert.equal(remaining({ total: 101, content: 31 }, 30), 0);
+  assert.equal(remaining({ total: 0, content: 0 }, 30), 0);
   assert.throws(() => remaining({ total: 100, content: 101 }, 30), /Invalid/);
 });
 

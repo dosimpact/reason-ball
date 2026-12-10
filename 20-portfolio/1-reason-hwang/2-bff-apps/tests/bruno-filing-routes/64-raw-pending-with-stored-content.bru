@@ -1,0 +1,14 @@
+meta {
+  name: raw-pending-with-stored-content
+  type: http
+  seq: 64
+}
+get {
+  url: {{baseUrl}}/filings/2/0000000002-26-000001/content
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 409
+  res.body.message: eq Filing content is not downloaded yet.
+}

@@ -166,13 +166,13 @@ test('audit verifies current publication only for catalog entries and counts eve
   }
 });
 
-test('stage 2 runner revisits only filings waiting for source publication', async t => {
+test('stage 2 runner completes a limited batch and revisits only filings waiting for source publication', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-batch-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const manifest = join(directory, 'manifest.json');
-  const filings = [1, 2, 3].map(number => ({
+  const filings = [1, 2, 3, 4].map(number => ({
     cik: '0000000001', accessionNo: `0000000001-26-00000${number}`,
-    sourceHash: 'a'.repeat(64), recentSp500: number !== 3,
+    sourceHash: 'a'.repeat(64), recentSp500: number !== 4,
   }));
   await writeFile(manifest, JSON.stringify({ version: 1, filings }));
   const [early, late] = filings;
@@ -182,7 +182,7 @@ test('stage 2 runner revisits only filings waiting for source publication', asyn
     const url = new URL(request.url, 'http://localhost');
     const reply = data => response.writeHead(200, { 'content-type': 'application/json' })
       .end(JSON.stringify(data));
-    const run = accession => ({ runId: accession, stage: 2,
+    const run = accession => ({ runId: accession, stage: 2, sourceHash: early.sourceHash,
       status: 'SUCCEEDED', config: { batchTag: 'test' } });
     if (url.pathname === '/internal/sec-modeling/filings/status') {
       const bytes = [];
@@ -214,7 +214,7 @@ test('stage 2 runner revisits only filings waiting for source publication', asyn
   const base = `http://127.0.0.1:${server.address().port}`;
   const { stdout } = await promisify(execFile)(process.execPath, [
     require.resolve('../scripts/sec-modeling-batch.cjs'), 'run', '--apply',
-    '--cohort', 'sp500', '--analysis-stage', '2', '--wait-for-source',
+    '--cohort', 'sp500', '--analysis-stage', '2', '--wait-for-source', '--limit', '2',
     '--bff', base + '/api/sec/modeling', '--fastapi', base,
     '--manifest', manifest, '--min-free-gib', '0',
   ], { env: { SEC_MODELING_WORKER_BATCH_TAG: 'test', SEC_MODELING_KEY: 'test' }, timeout: 22000 });
@@ -222,6 +222,7 @@ test('stage 2 runner revisits only filings waiting for source publication', asyn
   assert.deepEqual(batches, [[early.accessionNo, late.accessionNo], [early.accessionNo],
     [late.accessionNo], [late.accessionNo]]);
   const progress = stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(progress.at(-1).selected, 3);
   assert.deepEqual(progress.map(item => [item.visited, item.published[2], item.pending]), [[2, 1, 1], [2, 2, 0]]);
   const journal = await readFile(manifest + '.sp500.stage-2.ndjson', 'utf8');
   assert.equal(journal.trim().split('\n').length, 2);
@@ -234,7 +235,7 @@ test('source runner recovers interrupted reads and reconciles a lost submission 
   const filing = { cik: '0000000001', accessionNo: '0000000001-26-000001',
     sourceHash: 'a'.repeat(64), recentSp500: false };
   await writeFile(manifest, JSON.stringify({ version: 1, filings: [filing] }));
-  const run = { runId: 'accepted-run', stage: 1, status: 'SUCCEEDED', config: { batchTag: 'test' } };
+  const run = { runId: 'accepted-run', stage: 1, status: 'SUCCEEDED', sourceHash: filing.sourceHash, config: { batchTag: 'test' } };
   let submissions = 0, publications = 0, polls = 0;
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://localhost');
@@ -252,6 +253,7 @@ test('source runner recovers interrupted reads and reconciles a lost submission 
       return reply({ items: submissions ? [run] : [] });
     }
     if (pathname.endsWith('/model-1/runs')) {
+      assert.equal(request.headers['x-expected-source-hash'], filing.sourceHash);
       submissions++;
       return response.destroy();
     }
@@ -273,6 +275,61 @@ test('source runner recovers interrupted reads and reconciles a lost submission 
   assert.equal(event.observedPublication, true);
 });
 
+test('terminal Decisions quota failure stops submissions even if publication reads fail', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-quota-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const manifest = join(directory, 'manifest.json');
+  const journal = join(directory, 'journal.ndjson');
+  const sourceHash = 'a'.repeat(64);
+  const filings = Array.from({ length: 8 }, (_, index) => ({
+    cik: '0000000001', accessionNo: `0000000001-26-00000${index + 1}`, sourceHash, recentSp500: true,
+  }));
+  const quota = 'OpenAI Decisions API failed with HTTP 429 (quota exhausted)';
+  const runs = new Map();
+  let statusReads = 0;
+  await writeFile(manifest, JSON.stringify({ version: 1, filings }));
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://localhost');
+    const reply = (data, status = 200) => response.writeHead(status, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify(data));
+    if (url.pathname === '/internal/sec-modeling/filings/status') {
+      if (++statusReads > 1) return reply({}, 503);
+      return reply({ items: filings.map(filing => ({ ...filing, stages: {} })) });
+    }
+    if (url.pathname === '/runs') {
+      const run = runs.get(url.searchParams.get('accessionNo'));
+      return reply({ items: run ? [run] : [] });
+    }
+    const submitted = url.pathname.match(/\/filings\/\d+\/([^/]+)\/model-3\/runs$/);
+    if (submitted) {
+      const runId = submitted[1];
+      runs.set(runId, { runId, stage: 3, sourceHash, status: 'FAILED', config: { batchTag: 'test' }, error: { message: quota } });
+      return reply({ runId, status: 'QUEUED' }, 202);
+    }
+    return reply({}, 404);
+  });
+  t.after(() => {
+    server.closeAllConnections();
+    return new Promise(resolve => server.close(resolve));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  await assert.rejects(promisify(execFile)(process.execPath, [
+    require.resolve('../scripts/sec-modeling-batch.cjs'), 'run', '--apply', '--cohort', 'sp500',
+    '--analysis-stage', '3', '--manifest', manifest, '--journal', journal, '--min-free-gib', '0',
+    '--bff', base, '--fastapi', base,
+  ], { env: { SEC_MODELING_KEY: 'test', SEC_MODELING_WORKER_BATCH_TAG: 'test' }, timeout: 5000 }), error => {
+    assert.equal(error.code, 2);
+    assert.match(error.stderr, /Decisions quota exhausted/);
+    return true;
+  });
+  const entries = (await readFile(journal, 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.ok(runs.size > 0 && runs.size <= 4);
+  assert.equal(statusReads, 1);
+  assert.equal(entries.length, runs.size);
+  assert.ok(entries.every(entry => entry.status === 'FAILED' && entry.error.message === quota));
+});
+
 test('the source runner uses a free slot on the next status page', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'sec-modeling-source-pages-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -289,7 +346,7 @@ test('the source runner uses a free slot on the next status page', async t => {
   let maxActive = 0;
   let priorPageStillActive = 0;
   const source = { generationId: 'source', sourceHash: filings[0].sourceHash, searchableChunks: 1 };
-  const run = accession => ({ runId: accession, stage: 1, status: 'SUCCEEDED', config: { batchTag: 'test' } });
+  const run = accession => ({ runId: accession, stage: 1, status: 'SUCCEEDED', sourceHash: source.sourceHash, config: { batchTag: 'test' } });
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     const reply = data => response.writeHead(200, { 'content-type': 'application/json' })

@@ -22,7 +22,7 @@ Companies: page=1, pageSize=50 (max 100000), legacy limit fallback, cik/ticker/q
 Each company item includes `collectorFilings: {total, content}`. Both counts cover that issuer’s stored filings across all dates for the same six forms as the dashboard. `content` counts filings with a non-null, nonempty document body. Both counts are zero for issuers with no eligible filings. The existing `filingCounts` field covers every stored form type.
 Filings: page=1, pageSize=50 (max 500), legacy limit fallback, cik/ticker/since/formType/status/parserStatus, includeContent=false, includeAmendments=true, includeFormerRegistrants=false. Setting includeFormerRegistrants=true requires an explicit cik (otherwise 400) and includes that issuer even when its current ticker is empty.
 Pagination: page, pageSize, totalItems, totalPages, hasNextPage. Empty result totalPages=0.
-CIKs normalize to 10 digits, tickers uppercase. Invalid page/date/filter returns 400.
+CIKs normalize to 10 digits, tickers uppercase. Invalid page/date/filter returns 400, including dates with year `0000`.
 Raw content only with includeContent=true; missing body yields content=null. Page body limit 64 MiB, otherwise 413.
 
 ## Single filing download
@@ -36,6 +36,8 @@ Selected: `{ "ciks": ["320193"], "years": 20, "downloadDocuments": true }`.
 All: `{ "years": 20, "refreshArchive": false, "downloadDocuments": true }`.
 Years 1..30 (default 20). Metadata comes first. Documents default on; false skips them. Existing downloaded bodies/parser state survive reruns; failed documents are reset once and retried.
 Supported forms: 10-K, 10-Q, 8-K and amendments. Selected includes historical files, bulk includes archive JSON.
+
+Batch download and retry select records with missing bodies. Stored bodies are preserved even when a legacy record still has pending or failed status.
 
 Both requests stay open until completion and emit:
 
@@ -119,6 +121,7 @@ GET /companies와 GET /filings의 기본값은 DB companies.ticker가 NULL·빈 
 - CIK는 10자리로 정규화하고 accession은 `0000320193-26-000026` 형식이다. filingId는 `filing:{cik}:{accessionNo}`이다.
 - `readiness`: `input_required`, `unprocessed`, `ready`, `stale`. 실행 상태 `QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED`와 구분한다. 실패한 새 실행이 이전 공개 결과를 지우지 않는다.
 - 400 잘못된 입력, 404 없는 공시/실행, 409 중복 활성 실행 또는 선행 입력 부족. 모델링 2는 현재 원문 해시와 일치하는 모델링 1 공개 세대가 필요하다.
+- 작업 접수의 선택 헤더 `X-Expected-Source-Hash`는 64자리 소문자 SHA-256을 받는다. 헤더 형식 오류는 400, 현재 원문 해시 불일치는 409다. `GET /runs`의 중복 `cik` 필터는 400이다.
 - PostgreSQL `sec_modeling.jobs/runs/work_units/events`가 작업 이력 원본이다. 하나의 실행자가 짧은 advisory transaction + 원자적 claim으로 작업을 가져간다. HTTP 대기 동안 DB 트랜잭션을 유지하지 않는다.
 - 실행이 종료되면 미완료 work unit도 같은 트랜잭션에서 종료 상태로 전환하고 `payload.terminalReason`에 사유를 기록한다. 이미 SUCCEEDED/FAILED/CANCELLED/INTERRUPTED인 작업 단위는 보존한다. 대기 실행 취소에도 같은 규칙을 적용한다. 기동 시 이미 종료된 실행에 남아 있던 미완료 작업 단위도 멱등적으로 정합성을 복구한다.
 - lease 90초, heartbeat 15초. 실행 토큰으로 오래된 실행자의 쓰기를 차단한다. 연결 종료/재시작 시 Neo4j 공개 manifest를 확인하고 성공을 복구하거나 이전 실행을 취소한 후 실패 이력을 남긴다.

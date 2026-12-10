@@ -164,7 +164,7 @@ function getProxyContentType(response: globalThis.Response) {
 
 function rewriteViteDevAsset(remoteName: string, source: string) {
   const publicProxyPrefix = (
-    process.env.REMOTES_PUBLIC_PROXY_PREFIX ?? '/proxy/remotes'
+    process.env.REMOTES_PUBLIC_PROXY_PREFIX ?? '/api/remote-proxy/remotes'
   ).replace(/\/+$/, '');
   const remotePrefix = `${publicProxyPrefix}/${remoteName}`;
 
@@ -218,11 +218,11 @@ function shouldSkipResponseHeader(header: string, rewritten = false) {
   const normalizedHeader = header.toLowerCase();
 
   return (
-    ['connection', 'content-length', 'transfer-encoding'].includes(
+    ['connection', 'content-encoding', 'content-length', 'transfer-encoding'].includes(
       normalizedHeader,
     ) ||
     (rewritten &&
-      ['cache-control', 'content-encoding', 'etag', 'last-modified'].includes(
+      ['cache-control', 'etag', 'last-modified'].includes(
         normalizedHeader,
       ))
   );

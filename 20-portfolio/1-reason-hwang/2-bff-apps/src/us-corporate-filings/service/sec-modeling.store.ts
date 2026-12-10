@@ -25,7 +25,11 @@ const HAS_SOURCE = `coalesce(octet_length(f.document_content),0)>0`;
 const FILING_FILTER = `f.form_type = ANY($5::text[])
   AND NULLIF(BTRIM(c.ticker), '') IS NOT NULL
   AND ($1::text IS NULL OR f.cik=$1)
-  AND ($2::text IS NULL OR position(lower($2) in lower(coalesce(c.name,'') || ' ' || coalesce(c.ticker,'') || ' ' || f.cik || ' ' || f.accession_no))>0)
+  AND ($2::text IS NULL
+    OR position(lower($2) in lower(c.name)) > 0
+    OR position(lower($2) in lower(c.ticker)) > 0
+    OR position($2 in f.cik) > 0
+    OR position($2 in f.accession_no) > 0)
   AND ($3::text IS NULL OR f.form_type=$3)
   AND ($4::text='all' OR ($4='collected' AND ${HAS_SOURCE}) OR ($4='missing' AND NOT (${HAS_SOURCE})))`;
 const COMPLETED_PUBLICATIONS = `

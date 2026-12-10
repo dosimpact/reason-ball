@@ -1,0 +1,19 @@
+meta {
+  name: remote-encoded-asset
+  type: http
+  seq: 66
+}
+get {
+  url: {{appUrl}}/remotes/template/fixture.svg
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Remote proxy sends decoded SVG without gzip metadata", function() {
+    expect(res.getHeader("content-encoding")).to.be.undefined;
+    expect(res.getBody()).to.contain("<title>Fixture</title>");
+  });
+}

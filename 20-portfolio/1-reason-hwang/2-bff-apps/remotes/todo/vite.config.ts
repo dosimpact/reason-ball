@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
         dts: false,
         shared: {},
         exposes: {
-          './mount': './src/mount.tsx',
+          './mount': '/src/mount.tsx',
         },
       }),
     ],

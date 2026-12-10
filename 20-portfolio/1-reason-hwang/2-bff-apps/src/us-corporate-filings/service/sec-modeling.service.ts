@@ -12,9 +12,9 @@ export function filingIdentity(cik: string, accessionNo: string): [string, strin
   if (!/^\d{1,10}$/.test(cik) || !/^\d{10}-\d{2}-\d{6}$/.test(accessionNo)) throw new BadRequestException('Invalid SEC filing identity');
   return [cik.padStart(10, '0'), accessionNo];
 }
-export function pageNumber(value: string | undefined, fallback: number, max: number): number {
+export function pageNumber(value: unknown, fallback: number, max: number): number {
   if (value === undefined) return fallback;
-  if (!/^\d+$/.test(value) || Number(value) > max) throw new BadRequestException('Invalid pagination');
+  if (typeof value !== 'string' || !/^\d+$/.test(value) || Number(value) > max) throw new BadRequestException('Invalid pagination');
   return Number(value);
 }
 
@@ -47,13 +47,18 @@ export function pageLimit(value: string | undefined, fallback: number): number {
 @Injectable()
 export class SecModelingService {
   constructor(readonly store: SecModelingStore, readonly client: SecModelingClient) {}
-  async create(cik: string, accessionNo: string, stage: number, body: any = {}, retryOf?: string): Promise<any> {
+  async create(cik: string, accessionNo: string, stage: number, body: unknown = {},
+    { retryOf, expectedSourceHash }: { retryOf?: string; expectedSourceHash?: string } = {}): Promise<any> {
     [cik, accessionNo] = filingIdentity(cik, accessionNo);
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => key !== 'extractionModel')) throw new BadRequestException('Body must be an object containing only optional extractionModel');
-    if ('extractionModel' in body && typeof body.extractionModel !== 'string') throw new BadRequestException('extractionModel must be a string');
-    const model = body.extractionModel ?? (stage === 3 ? 'gpt-6-luna' : 'gpt-5.6-sol');
+    const model = 'extractionModel' in body ? body.extractionModel : stage === 3 ? 'gpt-6-luna' : 'gpt-5.6-sol';
+    if (typeof model !== 'string') throw new BadRequestException('extractionModel must be a string');
     if (!(stage === 3 ? ['gpt-6-luna'] : ['gpt-5.6-sol', 'gpt-5.6-luna']).includes(model)) throw new BadRequestException('Unsupported extractionModel');
+    if (expectedSourceHash !== undefined && !/^[a-f0-9]{64}$/.test(expectedSourceHash)) throw new BadRequestException('Invalid X-Expected-Source-Hash');
     const filing = await this.store.filing(cik, accessionNo);
+    if (expectedSourceHash !== undefined && filing.sourceHash !== expectedSourceHash) {
+      throw new ConflictException('SEC filing source has changed since the batch manifest was created');
+    }
     if (!filing.ticker?.trim()) throw new ConflictException('An issuer ticker is required');
     if (!SEC_CORE_REPORT_FORMS.some(form => form === filing.formType)) throw new ConflictException('Unsupported SEC report form');
     if (!filing.hasSource) throw new ConflictException('Source HTML is required');
@@ -84,7 +89,7 @@ export class SecModelingService {
   async retry(id: string): Promise<any> {
     const run = await this.store.run(id);
     if (!['FAILED', 'CANCELLED'].includes(run.status)) throw new ConflictException('Only failed or cancelled runs can be retried');
-    return this.create(run.cik, run.accessionNo, run.stage, run.config?.extractionModel ? { extractionModel: run.config.extractionModel } : {}, run.id);
+    return this.create(run.cik, run.accessionNo, run.stage, run.config?.extractionModel ? { extractionModel: run.config.extractionModel } : {}, { retryOf: run.id });
   }
   async filings(limit: number, offset: number, cik?: string, filters: ModelingFilingFilters = {}): Promise<any> {
     filters = await this.publicationFilters(filters);

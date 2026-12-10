@@ -17,6 +17,12 @@ SEC 업무는 `UsCorporateFilingsModule`이 소유한다. 한국 Open DART 5개 
 
 검증은 Node 회귀, 실제 Nest/PostgreSQL Bruno, Swagger MCP로 수행한다. 상세 절차는 [검증 정책](../../../validation/INDEX.md)을 따른다. 재현 명령과 기능별 검증 범위는 관련 설계 문서에서 확인한다.
 
+## Remote 전달
+
+개발 모드에서 BFF는 JavaScript 모듈 경로를 Host의 `/api/remote-proxy/remotes/{name}` 아래로 다시 쓴다. `REMOTES_PUBLIC_PROXY_PREFIX`로 프록시 경로를 지정할 수 있다. Node Fetch가 압축을 해제한 개발 에셋에는 upstream `Content-Encoding`을 전달하지 않는다. 각 Vite Remote는 루트 기준으로 마운트 모듈을 노출하고 React Refresh preamble을 가져온다.
+
+두 Remote의 production build가 통과했다. 전용 Playwright MCP에서 실제 Next Host와 Vite에 연결해 Template과 Todo의 개발 모드 마운트, Todo 추가·완료·정리를 확인했다. 압축 SVG 전달은 `pnpm -C 2-bff-apps test:filing-routes:e2e`의 Bruno에서 검증했다. 브라우저 검증 범위는 화면 마운트와 동작이며 HMR 웹소켓은 별도다. [공통 전달 경로](../system-design.md#micro-frontend-delivery)
+
 ## LOCAL-PORTS-002: 개발 포트 연결
 
 로컬 `.env`와 `.env.example`은 `PORT=2980`,
@@ -30,7 +36,7 @@ Remote 등록 설정은 dotenv 로드 후 이 주소를 읽는다.
 
 JSON은 공식 `status/message`를 포함해 원형 반환하며 본문 업무 오류가 HTTP 200일 수 있다. ZIP은 시그니처 확인 후 `application/zip` attachment로 반환하고, ZIP 대신 받은 오류 XML은 `502` JSON 오류로 변환한다. 로컬 입력 오류 `400`, 키 미설정 `503`, 공급자·형식·크기·연결 오류 `502`를 구분한다. 고정 origin·redirect 차단·30초 timeout·JSON 8MiB/ZIP 64MiB 제한을 적용한다. 자동 재시도는 없다.
 
-[DART 도메인 지도](../../dart-api-testing/INDEX.md), [모듈 정책](directory-policy.md#dart-api-001-독립-open-dart-모듈). 사용자 검증 위임에 따라 실행 검증은 미수행 상태다.
+기업 개황은 정상 `status/message` 응답과 `message`가 없을 때의 502를 격리 BFF에서 검증했다. [DART 도메인 지도](../../dart-api-testing/INDEX.md) · [모듈 정책](directory-policy.md#dart-api-001-독립-open-dart-모듈).
 
 ## SEC-IXBRL-001: 저장 원문 자체 뷰어 API
 

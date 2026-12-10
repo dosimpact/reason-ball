@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, BadRequestException } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, BadRequestException } from '@nestjs/common';
+import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { SecModelingService, filingIdentity, pageNumber, pageLimit, modelingFilters, stageNumber } from './service/sec-modeling.service';
 
 @ApiTags('SEC Modeling')
@@ -17,12 +17,18 @@ export class SecModelingController {
   }
   @Post('filings/:cik/:accessionNo/model-:stage/runs')
   @HttpCode(202)
-  create(@Param('cik') cik: string, @Param('accessionNo') accession: string, @Param('stage') stage: string, @Body() body: any) {
-    return this.modeling.create(cik, accession, stageNumber(stage), body);
+  @ApiHeader({ name: 'X-Expected-Source-Hash', required: false, description: 'SHA-256 of the pinned SEC filing source' })
+  create(@Param('cik') cik: string, @Param('accessionNo') accession: string, @Param('stage') stage: string,
+    @Body() body: unknown, @Headers('x-expected-source-hash') expectedSourceHash?: string) {
+    return this.modeling.create(cik, accession, stageNumber(stage), body, { expectedSourceHash });
   }
   @Get('runs')
   runs(@Query('limit') limit?: string, @Query('offset') offset?: string, @Query('cik') cik?: string, @Query('accessionNo') accession?: string) {
-    return this.modeling.store.runs(pageLimit(limit, 50), pageNumber(offset, 0, 1000000), cik?.padStart(10, '0'), accession);
+    const filters = modelingFilters({ cik });
+    if (accession !== undefined && typeof accession !== 'string') {
+      throw new BadRequestException('Invalid accessionNo');
+    }
+    return this.modeling.store.runs(pageLimit(limit, 50), pageNumber(offset, 0, 1000000), filters.cik, accession);
   }
   @Get('runs/:runId')
   async run(@Param('runId', new ParseUUIDPipe()) id: string) {

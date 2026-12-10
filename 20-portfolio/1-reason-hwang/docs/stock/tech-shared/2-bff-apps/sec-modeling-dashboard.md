@@ -7,7 +7,7 @@
 목록과 신규 GET `/api/sec/modeling/overview`는 같은 필터를 사용한다.
 
 - cik:1~10자리 숫자를10자리로 정규화.
-- q:최대100자, 회사명·ticker·CIK·accession의 대소문자 무시 부분 문자열. `%`/`_`는 검색 wildcard가 아닌 문자다.
+- q:최대100자, 회사명·ticker·CIK·accession 중 한 필드 안에서 대소문자를 무시한 부분 문자열을 찾는다. `%`/`_`는 문자 그대로 찾는다.
 - formType: 10-K, 10-K/A, 10-Q, 10-Q/A, 8-K, 8-K/A. 기본 조회는 티커가 있는 기업에 대해 여섯 양식을 모두 포함하며 제출일과 원문 보유 여부로 제한하지 않는다.
 - sourceStatus:all/collected/missing. 비어 있지 않은 document_content를 collected로 판단하며 다운로드 상태 문자열과 혼동하지 않는다.
 
@@ -35,9 +35,11 @@ Python 장애나 불완전한 batch 응답은 공시 행을 삭제하거나 성�
 
 create/cancel/retry/results/search/facts/evidence 등 기존 pipeline과 URL은 유지한다. create body는 optional extractionModel만 가진 object이며 null/array/알 수 없는 필드/비문자열 모델은400이다. 모델1/2는gpt-5.6-sol(default) 또는gpt-5.6-luna,모델3은gpt-6-luna(default)만 지원한다. 잘못된 body를 실제 job으로 접수하지 않는다. stage별 실행 가능 조건은 [모델링 도메인 문서](../../us-corporate-filings/sec-modeling.md)를 따른다.
 
+배치가 `X-Expected-Source-Hash`를 보내면 접수 시 현재 원문 체크섬과 비교한다. 헤더 형식 오류는 400, 원문 해시 불일치는 409이며 둘 다 작업을 만들지 않는다. 실행 이력의 `cik` 필터가 중복되거나 잘못된 형식이면 400을 반환한다.
+
 브라우저의 수동 API 시험은 고정 경로를 사용한다. Python 내부 인증키는 SecModelingClient가 서버에서만 주입하며 브라우저 입력·응답·요청 inspector에 노출하지 않는다. 실제 모델링 작업/SEC 수집을 검증 목적으로 사용자 데이터에 실행하지 않는다.
 
-구현은 sec-modeling.controller.ts,service/sec-modeling.service.ts,service/sec-modeling.store.ts가 소유한다. 격리 PostgreSQL로 필터·페이지·전체 통계·최신 run 분리와 잘못된 실행 요청의 비생성을 확인했다. Bruno 22개 요청 및 Host executor HTTP 2건과 Node 정책 회귀가 통과했다. Python 내부 batch 검증은 [활성 publication 배치 조회](../3-langgraph-fast/sec-modeling-status.md)를 참조한다. 브라우저는 사용자 지정 API-only 범위로 미실행이다.
+구현은 sec-modeling.controller.ts, service/sec-modeling.service.ts, service/sec-modeling.store.ts가 소유한다. `scripts/serve-sec-modeling-admin-fixture.cjs`의 격리 PostgreSQL·Nest에 Bruno `08-modeling-admin`의 BFF·fixture 요청 27건을 실행했다. 필드 경계를 넘는 검색어와 실제 기업명, 중복 CIK, 원문 버전 불일치를 확인했다. 전용 Playwright MCP의 Host 모델링 화면에서도 두 검색어의 결과 차이를 확인했다. Python 내부 batch 검증은 [활성 publication 배치 조회](../3-langgraph-fast/sec-modeling-status.md)를 참조한다.
 
 ## 배포와 호환성
 

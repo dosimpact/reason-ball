@@ -142,10 +142,10 @@ export class FilingBackfillService {
       if (!remaining.length) continue;
 
       const storedMetadata = await repository.find({
-        select: { cik: true, accessionNo: true, primaryDoc: true },
+        select: { accessionNo: true, filingUrl: true },
         where: { cik, accessionNo: In(remaining) },
       });
-      const ready = new Set(storedMetadata.filter(filing => filing.primaryDoc).map(filing => filing.accessionNo));
+      const ready = new Set(storedMetadata.filter(filing => filing.filingUrl.trim()).map(filing => filing.accessionNo));
       const unresolved = new Set(remaining.filter(accession => !ready.has(accession)));
       if (unresolved.size) await this.storeIndexedMetadata(cik, unresolved, manager);
 
@@ -203,7 +203,8 @@ export class FilingBackfillService {
     // Reset failures once per invocation. HTTP retry is bounded in the SEC client.
     const reset = this.filingRepository.createQueryBuilder().update(Filing)
       .set({ status: 'pending', errorMessage: null })
-      .where('status = :status AND filing_date >= :since', { status: 'failed', since });
+      .where('status = :status AND filing_date >= :since', { status: 'failed', since })
+      .andWhere("(document_content IS NULL OR document_content = '')");
     if (ciks) reset.andWhere('cik IN (:...ciks)', { ciks });
     await reset.execute();
     report({ phase: 'documents', downloaded: 0, failed: 0 });
@@ -212,6 +213,7 @@ export class FilingBackfillService {
     while (true) {
       const query = this.filingRepository.createQueryBuilder('filing')
         .where('filing.status = :status AND filing.filing_date >= :since', { status: 'pending', since })
+        .andWhere("(filing.document_content IS NULL OR filing.document_content = '')")
         .orderBy('filing.cik', 'ASC').addOrderBy('filing.accession_no', 'ASC').limit(100);
       if (ciks) query.andWhere('filing.cik IN (:...ciks)', { ciks });
       const rows = await query.getMany();
@@ -243,6 +245,7 @@ export class FilingBackfillService {
         .update(Filing)
         .set({ status: 'failed', retryCount: () => 'retry_count + 1', errorMessage: message.slice(0, 1000) })
         .where('accession_no = :accessionNo AND cik = :cik AND status = :status', { ...identity, status: 'pending' })
+        .andWhere("(document_content IS NULL OR document_content = '')")
         .execute();
     }
     const current = await repository.findOneByOrFail(identity);

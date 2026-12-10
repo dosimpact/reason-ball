@@ -16,7 +16,7 @@ export class FilingService {
       .addSelect('filing.documentContent')
       .where({ cik, accessionNo }).getOne();
     if (!filing) throw new NotFoundException('Filing not found.');
-    if (!filing.documentContent) {
+    if (filing.status !== 'downloaded' || !filing.documentContent) {
       throw new ConflictException('Filing content is not downloaded yet.');
     }
     const mime = filing.documentContentType?.split(';')[0].trim().toLowerCase();

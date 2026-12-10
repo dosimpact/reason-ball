@@ -71,8 +71,8 @@ async function main() {
   await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
     VALUES('0000320193','0000320193-26-000026','10-K','https://example.invalid/fixture',$1,$2)`, [html, createHash('sha256').update(html).digest('hex')]);
   const base = `${await app.getUrl()}/api/sec/modeling`;
-  async function request(route, body, status = 200) {
-    const res = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  async function request(route, body, status = 200, headers = {}) {
+    const res = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await res.json(); assert.equal(res.status, status, JSON.stringify(data)); return data;
   }
   await db.query(`UPDATE filings SET filing_date='2026-11-03',report_date='2026-09-26' WHERE cik='0000320193'`);
@@ -83,7 +83,9 @@ async function main() {
   await db.query(`UPDATE filings SET document_content=$1 WHERE cik='0000320193'`, [html]);
   await request(`${route}/model-4/runs`, {}, 400);
   await request(`${route}/model-1/runs`, { extractionModel: 'unsafe-model' }, 400);
-  const run = await request(`${route}/model-1/runs`, {}, 202);
+  const run = await request(`${route}/model-1/runs`, {}, 202, {
+    'X-Expected-Source-Hash': createHash('sha256').update(html).digest('hex'),
+  });
   await request(`${route}/model-1/runs`, {}, 409);
   await worker.tick();
   const finished = await request(`/runs/${run.runId}`);
