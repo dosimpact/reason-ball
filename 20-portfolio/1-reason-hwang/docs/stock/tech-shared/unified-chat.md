@@ -28,6 +28,8 @@ FastAPI는 기존 `/api/sec-chat/*`의 기업 조회, 저장 공시 준비, 수�
 
 ## 검증
 
+Studio에서는 `pnpm -C 3-langgraph-fast dev:langgraph`로 개발 서버를 열고 `unified_chat_agent`를 선택한다. CLI는 그래프를 Python 패키지 경로로 불러온다. 터널을 통한 그래프 조회에서 노드 8개와 간선 9개를 확인했다.
+
 격리한 FastAPI와 실제 모델을 연결한 Bruno [23-unified-chat](../../../3-langgraph-fast/bruno-api-tests/23-unified-chat/) 9개 요청을 통과했다. 통합 그래프 탐색, AAPL 인라인 분석과 MSFT Canvas 분석, 별도 스레드의 결과 격리와 정리를 확인했다. Host는 Storybook 5건과 타입 검사·린트를 통과했다. 리서치 캔버스·기술 분석 Python 회귀 404건과 격리 시세 fixture의 차트 HTTP 4건을 통과했다. 차트 검증은 v1 지표, v2 가격 전용, 잘못된 봉 수, 리서치 캔버스 120일봉 조회를 포함한다.
 
 Chromium 회귀 14건에서 기존 주소 이동, 같은 스레드의 시장·SEC 후속 질문, 이전 그래프 기록 복원, 차트 고정·인용을 확인했다. 일반 대화는 빈 Canvas 선택값을 보내지 않으며 서버도 빈 선택을 일반 질문으로 처리한다. 실제 모델을 사용한 Playwright MCP 검사에서 AAPL 일봉 분석과 차트 고정 버튼을 확인했다. 실데이터 SEC 브라우저 검사에서는 AAPL 10-K 원문 링크와 모델링 단계 조회 도구 활동을 확인했다. SEC 금융 검산은 고정 원문과 모델 응답으로 Bruno 10건을 통과했다. 모델링 작업 생성·재시도·취소는 격리 도구 테스트로 검증했다.

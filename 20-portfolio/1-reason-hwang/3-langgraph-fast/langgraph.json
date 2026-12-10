@@ -11,7 +11,7 @@
     "price_agent": "./src/graph/subgraph/price_agent/workflow.py:price_agent_graph",
     "starter_graph": "./src/graph/subgraph/starter_graph/workflow.py:starter_graph",
     "tenk_subgraph": "./src/graph/subgraph/tenk/workflow.py:tenk_subgraph",
-    "unified_chat_agent": "./src/graph/primary_graphs/unified_chat_agent/workflow.py:unified_chat_agent",
+    "unified_chat_agent": "graph.primary_graphs.unified_chat_agent.workflow:unified_chat_agent",
     "research_canvas_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent",
     "desk_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent"
   },
