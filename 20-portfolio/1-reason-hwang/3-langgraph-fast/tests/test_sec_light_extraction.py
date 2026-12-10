@@ -148,6 +148,35 @@ def test_persistently_malformed_oauth_response_fails_after_two_retries(monkeypat
     assert delays == [15, 60]
 
 
+@pytest.mark.parametrize("too_long", [False, True])
+def test_final_retry_caps_quotes_and_preserves_exact_source_validation(
+    monkeypatch, too_long
+):
+    requested_limits = []
+    quote = (
+        "q" * (light.RETRY_QUOTE_CHARACTERS + 1) if too_long else "Alpha may use Beta."
+    )
+    monkeypatch.setattr(light.time, "sleep", lambda _: None)
+
+    def request(_name, schema, _instructions, _payload, _purpose):
+        quote_fields = schema["properties"]["facts"]["items"]["properties"]["quote"]
+        requested_limits.append(quote_fields.get("maxLength"))
+        if len(requested_limits) < 3:
+            raise light.MalformedStructuredPayload("Incomplete OAuth response")
+        return {"facts": [relation(quote=quote), relation(quote="Not in the source")]}
+
+    monkeypatch.setattr(light, "request_structured", request)
+    source = [chunk(1, quote)]
+    if too_long:
+        with pytest.raises(light.MalformedStructuredPayload, match="short-quote"):
+            light.extract_facts("Alpha", source)
+    else:
+        result = light.extract_facts("Alpha", source)
+        assert (result["accepted"], result["rejected"]) == (1, 1)
+        assert result["facts"][0]["evidence"][0]["quote"] == quote
+    assert requested_limits == [None, None, light.RETRY_QUOTE_CHARACTERS]
+
+
 def test_select_metrics_keeps_context_values_units_and_duplicate_occurrences():
     value = {
         "namespaceUri": "http://fasb.org/us-gaap/2025",

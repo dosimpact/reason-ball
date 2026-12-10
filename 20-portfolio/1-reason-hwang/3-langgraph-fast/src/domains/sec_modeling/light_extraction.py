@@ -4,6 +4,7 @@ import logging
 import re
 import time
 from collections import defaultdict
+from copy import deepcopy
 
 from domains.sec_modeling.classification import (
     MalformedStructuredPayload,
@@ -16,6 +17,7 @@ PROFILE = "light-v1"
 MAX_CHUNKS = 24
 MAX_CHARACTERS = 42_000
 MAX_FACTS = 6
+RETRY_QUOTE_CHARACTERS = 80
 METRICS = frozenset(
     {
         "Assets",
@@ -67,6 +69,17 @@ INSTRUCTIONS = (
     "and its chunk number. Give each fact one canonical topic and each chunk at most "
     "two topics. Omit unsupported, ambiguous or boilerplate claims. Return [] for "
     "facts when there is no suitable evidence."
+)
+SHORT_QUOTE_SCHEMA = deepcopy(SCHEMA)
+SHORT_QUOTE_SCHEMA["properties"]["facts"]["items"]["properties"]["quote"][
+    "maxLength"
+] = RETRY_QUOTE_CHARACTERS
+SHORT_QUOTE_INSTRUCTIONS = INSTRUCTIONS + (
+    f" For each supporting quote use at most {RETRY_QUOTE_CHARACTERS} characters and twelve words. "
+    "Keep only the shortest verbatim contiguous wording that supports the fact. "
+    "Return business and financial relationships and omit legal boilerplate. "
+    "Use concise paraphrases for the relationship fields. "
+    "If no short exact quote can support the proposed fact, omit it."
 )
 
 
@@ -134,18 +147,34 @@ def _request_batch(issuer, batch, batch_number, cancelled):
     for delay in (15, 60, None):
         if cancelled and cancelled():
             raise InterruptedError("Execution cancelled")
+        short_quotes = delay is None
         try:
-            return request_structured(
-                "sec_light_facts", SCHEMA, INSTRUCTIONS, payload, "sec_light_facts"
+            result = request_structured(
+                "sec_light_facts",
+                SHORT_QUOTE_SCHEMA if short_quotes else SCHEMA,
+                SHORT_QUOTE_INSTRUCTIONS if short_quotes else INSTRUCTIONS,
+                payload,
+                "sec_light_facts",
             )
+            if short_quotes:
+                facts = result.get("facts")
+                if not isinstance(facts, list) or any(
+                    not isinstance(fact, dict)
+                    or not isinstance(fact.get("quote"), str)
+                    or len(fact["quote"]) > RETRY_QUOTE_CHARACTERS
+                    for fact in facts
+                ):
+                    raise MalformedStructuredPayload("Invalid SEC short-quote response")
+            return result
         except MalformedStructuredPayload:
             if delay is None:
                 raise
             logger.warning(
-                "SEC Model 2 received an invalid OAuth response for %s batch %d. Retrying in %ds.",
+                "SEC Model 2 received an invalid OAuth response for %s batch %d. Retrying in %ds%s.",
                 issuer,
                 batch_number,
                 delay,
+                " with shorter source quotes" if delay == 60 else "",
             )
             time.sleep(delay)
 
