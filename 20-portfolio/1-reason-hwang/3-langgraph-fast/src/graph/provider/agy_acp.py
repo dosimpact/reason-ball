@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import signal
 from contextlib import suppress
@@ -10,6 +11,9 @@ from tempfile import TemporaryDirectory
 
 from .canvas_runtime import CanvasAgentRequest, CanvasMcpEndpoint, TextReceiver
 
+_MODEL = "gemini-4-hydrogen"
+_THOUGHT_LEVEL = "medium"
+_LOGGER = logging.getLogger(__name__)
 _MAX_MESSAGE = 4 * 1024 * 1024
 _RESEARCH_AGENT = """---
 name: canvas-research
@@ -104,6 +108,25 @@ class _AcpSession:
                     return {"outcome": "selected", "optionId": option["optionId"]}
         return {"outcome": "cancelled"}
 
+    async def select_research_model(self) -> None:
+        # ACP splits agy's gemini-4-hydrogen-medium ID into two session options.
+        for key, value in (("model", _MODEL), ("thought_level", _THOUGHT_LEVEL)):
+            state = await self.request(
+                "session/set_config_option",
+                {"sessionId": self.session_id, "configId": key, "value": value},
+            )
+            options = {
+                item["id"]: item.get("currentValue")
+                for item in state.get("configOptions", [])
+            }
+            if options.get(key) != value or options.get("model") != _MODEL:
+                raise RuntimeError(f"AGY ACP did not confirm {key}={value}")
+        _LOGGER.info(
+            "AGY ACP session confirmed model=%s thought_level=%s",
+            _MODEL,
+            _THOUGHT_LEVEL,
+        )
+
     async def run(self, cwd: str, request: CanvasAgentRequest) -> str:
         info = await self.request(
             "initialize", {"protocolVersion": 1, "clientCapabilities": {}}
@@ -126,6 +149,7 @@ class _AcpSession:
         await self.request(
             "session/set_mode", {"sessionId": self.session_id, "modeId": "default"}
         )
+        await self.select_research_model()
         # This agent cannot read AGY's on-disk discovery files. Supply the same turn's
         # MCP descriptions and argument schemas in the official user's prompt.
         definitions = [

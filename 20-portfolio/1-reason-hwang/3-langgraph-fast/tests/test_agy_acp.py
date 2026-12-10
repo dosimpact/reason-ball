@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -38,6 +39,7 @@ def permission(name, server):
     with (folder / "outcomes").open("a") as file:
         print(json.loads(input())["result"]["outcome"]["outcome"], file=file)
 (folder / "process").write_text(json.dumps({"pid":os.getpid(),"cwd":os.getcwd(),"args":sys.argv[1:]}))
+model, effort = "gemini-4-neon", "high"
 for line in sys.stdin:
     msg=json.loads(line)
     method=msg["method"]
@@ -51,7 +53,18 @@ for line in sys.stdin:
         result={"sessionId":"s1"}
     elif method=="session/set_mode":
         result={}
+    elif method=="session/set_config_option":
+        config=msg["params"]
+        assert config["sessionId"]=="s1"
+        if config["configId"]=="model":
+            model=config["value"]
+        elif config["configId"]=="thought_level":
+            effort=config["value"]
+            if (folder / "ignore-effort").exists(): effort="high"
+            if (folder / "reset-model").exists(): model="gemini-4-neon"
+        result={"configOptions":[{"id":"model","currentValue":model},{"id":"thought_level","currentValue":effort}]}
     elif method=="session/prompt":
+        assert (model, effort)==("gemini-4-hydrogen", "medium")
         text=msg["params"]["prompt"][0]["text"]
         (folder / "prompt").write_text(text)
         if text.splitlines()[0]=="wait":
@@ -77,7 +90,10 @@ for line in sys.stdin:
 
 
 @pytest.mark.asyncio
-async def test_task_only_accepts_own_session_answer_and_mcp_permissions(agy_cli):
+async def test_task_only_accepts_own_session_answer_and_mcp_permissions(
+    agy_cli, caplog
+):
+    caplog.set_level(logging.INFO, logger="graph.provider.agy_acp")
     chunks = []
 
     async def receive(text):
@@ -99,6 +115,7 @@ async def test_task_only_accepts_own_session_answer_and_mcp_permissions(agy_cli)
         json.loads((agy_cli / "prompt").read_text().splitlines()[-1])[0]["name"]
         == "lookup"
     )
+    assert "confirmed model=gemini-4-hydrogen thought_level=medium" in caplog.text
     assert chunks == ["one ", "two"]
     assert (agy_cli / "outcomes").read_text().splitlines() == [
         "selected",
@@ -137,3 +154,12 @@ async def test_task_timeout_and_cancellation_reap_session(agy_cli, cancel):
 async def test_provider_error_excludes_raw_data(agy_cli):
     with pytest.raises(RuntimeError, match=r"session/prompt failed \(-31999\)$"):
         await run_agy_acp(CanvasAgentRequest("error", ENDPOINT))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["ignore-effort", "reset-model"])
+async def test_unconfirmed_model_never_receives_the_prompt(agy_cli, failure):
+    (agy_cli / failure).touch()
+    with pytest.raises(RuntimeError, match="AGY ACP did not confirm"):
+        await run_agy_acp(CanvasAgentRequest("do research", ENDPOINT))
+    assert not (agy_cli / "prompt").exists()

@@ -51,9 +51,11 @@ SEC 임베딩은 로컬 Ollama의 `SEC_OLLAMA_BASE_URL`을 사용한다. 추출 
 | --- | --- |
 | 미설정 | 기존 LangGraph 조사 루프가 공통 모델 설정을 사용한다. |
 | `codex-cli` | 로그인된 공식 Codex CLI의 `codex exec`에 질문과 턴 전용 MCP 서버를 전달한다. |
-| `agy-acp` | 공식 Antigravity CLI의 `agy acp`와 ACP 세션을 열어 질문과 같은 MCP 서버를 전달한다. |
+| `agy-acp` | 공식 Antigravity CLI의 `agy acp`에서 세션별 기본 모델 Gemini 4 Hydrogen (Medium)을 선택하고 질문과 같은 MCP 서버를 전달한다. |
 
 실행 전 서버 OS 계정에서 Codex는 `codex login status`, AGY는 `agy models`로 로그인 상태를 확인한다. 검증한 버전은 Codex CLI 0.175.0과 AGY CLI 1.5.28이다. 실행 중인 서버에서는 턴의 실행 활동에 나타나는 “Codex CLI” 또는 “Antigravity ACP”로 선택된 경로를 확인한다. 선택한 실행 파일이나 인증에 문제가 있으면 해당 턴에서 오류를 반환한다.
+
+AGY는 질문을 보내기 전에 ACP 세션에서 `model=gemini-4-hydrogen`과 `thought_level=medium`을 설정하고, 최종 응답의 두 `currentValue`가 모두 일치하는지 검사한다. 값이 다르면 추론 전에 중단한다. 이 선택은 해당 캔버스 세션에만 적용된다.
 
 두 CLI 모드는 개인이 자신의 로그인으로 실행하는 로컬 캔버스용이다. AGY 작업 위임 프록시와 Codex HTTP 프록시를 별도로 기동할 필요가 없다. 일반 채팅·SEC 추출·임베딩은 각 기능의 기존 설정을 따른다. [캔버스 턴과 도구](../../research-canvas/INDEX.md#rc-runtime-001-외부-에이전트와-공유-도구)
 
