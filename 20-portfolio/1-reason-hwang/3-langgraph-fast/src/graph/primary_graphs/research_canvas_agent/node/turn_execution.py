@@ -582,6 +582,7 @@ def _bounded_evidence(snapshot: dict) -> dict:
     return {
         "source": snapshot["source"],
         "asOf": snapshot["as_of"],
+        "autoAdjust": snapshot.get("auto_adjust"),
         "currency": snapshot["currency"],
         "symbol": snapshot["symbol"],
         "firstBar": bars[0] if bars else None,
@@ -677,6 +678,7 @@ def _synthesis_evidence(snapshot: dict) -> dict:
         bars = snapshot["bars"]
         return {
             **metadata,
+            "autoAdjust": snapshot.get("auto_adjust"),
             "currency": snapshot.get("currency"),
             "observationCount": len(bars),
             "firstBar": bars[0] if bars else None,
@@ -856,7 +858,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None, skill_messages=(),
+        reference_context=None, skill_messages=(), rendered_prices=None,
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -1909,6 +1911,18 @@ def build_turn_execution(
                     query = None
                     metadata.pop("query", None)
                     delta = await stage(parts, [name], lines)
+                if (
+                    rendered_prices is not None and panel.type == "price" and not price_detail
+                    and isinstance(observed_query, PriceQuery) and snapshot.get("bars")
+                ):
+                    # Return exactly the displayed bar window to the agent that writes the answer.
+                    bars = snapshot["bars"]
+                    rendered_prices[observed_query.model_dump_json()] = {
+                        "ticker": observed_query.ticker, "interval": observed_query.interval,
+                        "count": len(bars), "currency": snapshot.get("currency"),
+                        "autoAdjust": snapshot.get("auto_adjust"),
+                        "firstBar": bars[0], "lastBar": bars[-1],
+                    }
                 if emit:
                     names = [name]
                     declarations = statements(delta)
@@ -2132,6 +2146,7 @@ def build_turn_execution(
                     ensure_edit_budget()
                     candidate = document
                     completed = []
+                    rendered_prices = {}
                     patches = []
                     for operation_index, operation in enumerate(operations, start=1):
                         kind = operation["kind"]
@@ -2164,6 +2179,7 @@ def build_turn_execution(
                                 prepared_edit="inline" if is_inline else kind, observed=evidence,
                                 connected_model=active_model, cached_reader=lookup, original_question=request.question,
                                 edit_target_ids=sources, reference_context=references, skill_messages=skill_messages,
+                                rendered_prices=rendered_prices,
                             ))["result"]
                             stage = "check_generated_openui"
                             if is_inline:
@@ -2171,7 +2187,8 @@ def build_turn_execution(
                                     raise ValueError("채팅에 표시할 OpenUI를 만들지 못했습니다.")
                                 inline_program = output["inlineChatProgram"]
                                 staged_operations = operations
-                                return {"status": "staged", "destination": "inline"}
+                                return {"status": "staged", "destination": "inline",
+                                        **({"chartPrices": list(rendered_prices.values())} if rendered_prices else {})}
                             if not output["patches"]:
                                 raise ValueError("검증할 OpenUI 변경분을 만들지 못했습니다.")
                             edit = {"kind": kind, "patches": output["patches"]}
@@ -2194,7 +2211,8 @@ def build_turn_execution(
                     if len(operations) == 1 and operations[0]["kind"] in ("create", "update") and not operations[0].get("placement"):
                         preview = patches
                     last_rejection = None
-                    return {"status": "staged", "operations": completed}
+                    return {"status": "staged", "operations": completed,
+                            **({"chartPrices": list(rendered_prices.values())} if rendered_prices else {})}
                 except (Exception, asyncio.CancelledError) as error:
                     if isinstance(error, asyncio.CancelledError):
                         reason = "cancelled"

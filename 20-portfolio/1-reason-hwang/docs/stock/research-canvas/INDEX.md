@@ -153,6 +153,8 @@ AI 패치나 인라인 가져오기로 연속된 편집 블록 그룹의 끝에 
 - AI 실행은 질문, 턴 ID, 선택 블록, 기준 버전과 필요한 화면 조회 근거를 받는다. 그래프가 체크포인트에서 프로그램·입력값·대화를 읽고 OpenUI 검증기를 거쳐 완료 패치와 대화 턴을 함께 저장한다. 브라우저는 스트림 종료 후 체크포인트를 다시 읽는다. 처리 중 미리보기는 임시이며 커밋 전에 취소하거나 실행이 실패하면 마지막 저장본을 표시한다. 탭 연결 종료 후에도 서버 실행은 계속된다.
 - 기존 브라우저 작업본은 처음 열 때 이전한다. 기존 스레드가 있으면 연결하고 사라졌으면 새 스레드를 발급한다. 서버에 저장된 작업본은 `?thread=<thread_id>`로 같은 서버의 다른 브라우저에서 명시적으로 열 수 있다. 작업 화면을 새로고침하면 홈으로 돌아가므로 다시 열려면 저장 목록에서 선택한다. 로컬 저장소는 최근 작업본 목록과 화면 캐시를 보관한다. 서버에서 삭제된 작업본을 캐시에서 재생성하지 않는다. 이 API는 프로젝트 FastAPI의 신뢰하는 내부 사용자 범위에서 사용한다.
 
+스트림이 끊기면 같은 턴 ID로 서버 상태와 작업본을 다시 읽는다. 완료한 턴은 대화에 한 번만 표시한다. 결과를 확인할 수 없으면 질문을 보존하고 다시 불러오기 동작을 제공한다. 최근 작업본 캐시가 손상되면 이전 형식의 목록에서 복구한다. 현재 목록이 비어 있으면 빈 상태를 유지하고, 일부 항목만 손상됐으면 현재 목록의 유효한 항목을 표시한다.
+
 사용자가 버전 `7`의 작업본 제목만 바꾸는 요청이다. 성공하면 서버 응답의 `revision`은 `8`이다.
 
 ```http
@@ -313,11 +315,14 @@ WTI 현물은 EIA의 공개 일별 관측치를, 금·은·구리는 Yahoo Finan
 - `GET /api/research-canvas/shares`는 공개 항목의 제목 검색, 주제·데이터 종류 필터, 최신순·가져오기순을 지원한다. 상세 조회는 `GET /api/research-canvas/shares/{id}`다.
 - `POST /api/research-canvas/shares/{id}/import`는 사본에 사용할 데이터를 반환하고 가져오기 횟수를 증가시킨다.
 - `PATCH` 및 `DELETE /api/research-canvas/shares/{id}`는 발행자 관리 키를 Bearer 헤더로 요구한다. 발행 브라우저의 데이터를 삭제하면 관리 키도 사라진다.
+- 브라우저는 공유 ID별로 관리 키를 저장하고 같은 출처의 다른 탭에 변경을 반영한다. 기존 목록에 있는 관리 키도 읽는다. 삭제한 ID는 별도로 기록해 이전 목록이나 뒤늦은 수정 응답이 해당 항목의 관리 권한을 되살리는 일을 방지한다.
 - Host Node 런타임의 SQLite에 발행본을 보관한다. 기본 경로는 Host 작업 디렉터리의 `.data/research-canvas-shares.sqlite`다. 배포 시 `RESEARCH_CANVAS_SHARES_DB`를 쓰기 가능한 영구 볼륨 경로로 설정한다. 이 구성은 단일 저장소를 사용하는 Host 인스턴스 기준이다.
 
 기존 `/desk` 링크는 저장 ID와 공유 ID를 유지해 새 경로로 이동한다. 기존 SQLite 파일이나 `DESK_SHARES_DB` 설정이 있으면 같은 저장소에서 공유 테이블을 이관한다.
 
 ## 검증
+
+공유 권한·캐시·실행 복구 변경은 Host 단위 테스트 195건과 Chromium E2E 17건을 통과했다. Playwright MCP에서 두 탭의 수정·공유 중단, 손상된 캐시와 빈 캐시, 스트림 중단 후 취소 재시도를 확인했다. 가격 근거 변경은 Python 회귀 91건과 Bruno API 요청 6건을 통과했다. 실제 모델 답변의 가격·RSI 검증 범위는 NVDA 한 문항이다. [다중 탭 회귀](../../../1-fe-host/tests/e2e/research-canvas-owner-tabs.spec.ts) · [가격·RSI 판정](../../../1-fe-host/llm-e2e/reports/rounds/08-2026-12-11-adjusted-chart-prices.json)
 
 리서치 캔버스 그래프의 가격 근거와 `/technical-analysis/chart` HTTP 조회는 [Yahoo Finance 어댑터](../../../3-langgraph-fast/src/graph/subgraph/price_agent/tools/yahoo_finance.py)의 `load_prices`를 공유한다. 어댑터가 완료 봉, 지표 준비 구간, 출처 메타데이터를 제공한다. `3-langgraph-fast`에서 `pnpm test -q tests/test_research_canvas*.py tests/server/test_research_canvas*.py tests/test_technical_analysis_agent.py tests/graph/subgraph/price_agent`로 404건을 검증했다. 고정 시세를 사용한 격리 HTTP 서버에서 Bruno로 기존 v1, v2 가격 전용, 잘못된 요청의 422 응답, 리서치 캔버스 120일봉 조회를 확인했다.
 
@@ -477,7 +482,7 @@ OpenUI 객체의 한글·구두점 필드명은 큰따옴표로 감싸고, 차�
 
 카탈로그에서 제거한 두 컴포넌트를 참조하던 로컬 작업본 39개와 발행 스냅샷 1개는 ID와 리비전 또는 스냅샷을 대조해 삭제하고 재조회했다. 새 프로그램은 지표 조작에 `IndicatorControls`, 동일 조건 재조회에 `Button`과 `@Run`을 사용한다. Host Vitest 186건, Python 캔버스·기술분석 회귀 417건, Bruno 카탈로그 테스트 7건과 생성·저장 예제 5건이 통과했다. Playwright MCP에서 지표 재조회의 호출 증가와 중첩 블록을 최상위로 꺼낸 뒤 저장된 부모를 확인했다.
 
-실모델 `price-and-volume-01`의 NVDA 63일봉과 RSI(14)는 같은 날짜를 사용했고 마지막 RSI는 독립 계산값 33.81과 일치했다. 모델 설명은 미조정 종가, 차트는 수정주가를 사용해 시작값이 218.29 USD와 217.94 USD로 달랐다. 이 사례의 종합 품질 판정은 **PARTIAL**이다. [평가 기준](../../../1-fe-host/llm-e2e/test-assets/cases.md#price-and-volume-01)
+기술 차트를 설명할 때 모델은 차트에 표시한 봉의 조정 여부, 날짜와 종가를 사용한다. 가치평가에 쓰는 미조정 종가는 별도로 조회한다. 실모델 문항 `price-and-volume-01` 재검증에서 NVDA 63일봉의 시작·종료 수정 종가 217.94 USD와 132.82 USD가 답변과 일치했다. 마지막 RSI(14)는 화면에서 33.81이었고 같은 봉으로 독립 계산한 값과 일치했다. 이 문항의 판정은 **PASS**다. [평가 기준](../../../1-fe-host/llm-e2e/test-assets/cases.md#price-and-volume-01) · [실모델 판정](../../../1-fe-host/llm-e2e/reports/rounds/08-2026-12-11-adjusted-chart-prices.json)
 
 원가 전가 비교의 Bruno 33은 고정 입력·실제 Host 파서로 7개 시계열 차트와 저장된 해석을 확인했다(2/2). 같은 질문을 실모델로 실행하면 조사 실행 한도에 도달해 저장 전 오류로 끝났다. 이 실모델 경로의 결과 품질은 미확인이다.
 

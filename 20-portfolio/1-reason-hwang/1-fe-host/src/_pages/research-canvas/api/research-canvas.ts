@@ -121,6 +121,43 @@ export async function isCanvasThreadRunning(threadId: string, signal: AbortSigna
   return status === "busy";
 }
 
+/** Wait for the submitted turn, including a brief lag between idle and draft visibility. */
+export async function recoverCanvasRun(thread: string, turnId: string, signal: AbortSignal) {
+  const unavailable = "서버에서 실행 결과를 확인할 수 없습니다. 캔버스를 다시 불러오세요.";
+  try {
+    return await withQueryDeadline(async bounded => {
+      let unknownChecks = 0;
+      let idleChecks = 0;
+      for (;;) {
+        bounded.throwIfAborted();
+        const running = await isCanvasThreadRunning(thread, bounded).catch(() => undefined);
+        bounded.throwIfAborted();
+        const draft = await getDraft(thread, bounded).catch(() => undefined);
+        bounded.throwIfAborted();
+        const turn = draft?.document.conversation.find(item => item.id === turnId);
+        if (draft && turn && turn.status !== "pending") return draft;
+        idleChecks = running === false && draft && !turn ? idleChecks + 1 : 0;
+        if (draft && idleChecks >= 3) return draft;
+        unknownChecks = !draft || running === undefined || (running === false && turn?.status === "pending")
+          ? unknownChecks + 1 : 0;
+        if (unknownChecks >= 3) throw new Error(unavailable);
+        await new Promise<void>(resolve => {
+          const finish = () => {
+            clearTimeout(timer);
+            bounded.removeEventListener("abort", finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, 1000);
+          bounded.addEventListener("abort", finish, { once: true });
+        });
+      }
+    }, signal, 120_000);
+  } catch {
+    signal.throwIfAborted();
+    throw new Error(unavailable);
+  }
+}
+
 export async function saveDraft(threadId: string, expectedRevision: number, changes: DraftChanges, signal?: AbortSignal) {
   return serverDraft.parse(await request(draftPath(threadId), { ...json("PATCH", { expectedRevision, changes }), signal }));
 }

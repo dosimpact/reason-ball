@@ -7,12 +7,12 @@ import { getShare, importShare, listShares, stopShare, updateShare, type Listing
 
 type Props = {
   owners: Owned[];
-  onOwners: (owners: Owned[]) => void;
+  onOwner: (id: string, owner: Owned | null) => void;
   onOpen: (published: Published) => void;
   onImport: (published: Published) => Promise<void>;
 };
 
-export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Props) {
+export function ResearchCanvasLibrary({ owners, onOwner, onOpen, onImport }: Props) {
   const [tab, setTab] = useState<"library" | "owned">("library");
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("");
@@ -70,7 +70,7 @@ export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Pr
     if (!edit) return;
     void action(async () => {
       await updateShare(edit, { title: edit.title, topic: edit.topic, listed: edit.listed });
-      onOwners(owners.map(owner => owner.id === edit.id ? edit : owner));
+      onOwner(edit.id, edit);
       setEdit(undefined);
     });
   }
@@ -109,7 +109,7 @@ export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Pr
         {tab === "owned" && <Button size="sm" disabled={working} onClick={() => setEdit(owners.find(owner => owner.id === item.id))}>관리</Button>}
       </div>
     </article>)}
-    {edit && <form className="research-canvas-publish" onSubmit={save}>
+    {edit && owners.some(owner => owner.id === edit.id) && <form className="research-canvas-publish" onSubmit={save}>
       <h3>공유 설정</h3>
       <label>제목<input value={edit.title} required maxLength={120} onChange={event => setEdit({ ...edit, title: event.target.value })} /></label>
       <label>주제<input value={edit.topic} maxLength={60} onChange={event => setEdit({ ...edit, topic: event.target.value })} /></label>
@@ -121,7 +121,7 @@ export function ResearchCanvasLibrary({ owners, onOwners, onOpen, onImport }: Pr
           if (!window.confirm("이 공유 링크를 닫으시겠습니까? 기존에 가져간 캔버스는 계속 열립니다.")) return;
           void action(async () => {
             await stopShare(edit);
-            onOwners(owners.filter(owner => owner.id !== edit.id));
+            onOwner(edit.id, null);
             setEdit(undefined);
           });
         }}>공유 중지</Button>

@@ -79,6 +79,7 @@ only when the user requests a clearly labeled hypothetical illustration.
 Use FRED panel titles for the series subject only. The connector provides frequency and units.
 Use FRED IDs supplied by the user, verified in the research brief and consultedQueries, or found in the catalog. Do not invent IDs.
 For price or technical analysis use price panels and specify indicator names and parameters.
+Price panels use adjusted OHLCV. Label titles accordingly. Represent explicitly requested unadjusted closes with a verified raw observation panel.
 For a request for dates or OHLCV rows meeting a technical condition, keep the chart and matching
 table in the same type=price panel. Set price_detail=indicator_threshold for dates above or below
 an explicit single indicator threshold with indicator_threshold and threshold_relation (gt/ge/lt/le);

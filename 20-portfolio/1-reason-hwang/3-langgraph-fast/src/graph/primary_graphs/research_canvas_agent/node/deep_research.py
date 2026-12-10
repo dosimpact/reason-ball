@@ -925,9 +925,12 @@ def prepare_research(
         ticker: _Symbol,
         interval: Literal["1d", "1wk"] = "1d",
         count: Annotated[int, Field(ge=2, le=200)] = 63,
-        auto_adjust: bool = True,
+        auto_adjust: Annotated[bool, Field(description=(
+            "Use true for price and technical-indicator charts. False is a separate unadjusted "
+            "dataset for explicit raw-close observations or valuation calculations."
+        ))] = True,
     ) -> dict:
-        """Read completed closes and the highest-volume session. Set auto_adjust=false for unadjusted closes."""
+        """Read completed closes and the highest-volume session. Defaults to the technical chart’s adjusted prices."""
         ticker = ticker.upper()
         query_type = PriceQuery if auto_adjust else ClosingPriceQuery
         evidence = await observe(query_type(ticker=ticker, interval=interval, count=count))

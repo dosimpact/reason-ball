@@ -216,9 +216,14 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   } });
   let input: DraftRunInput | undefined;
   let running = false;
-  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route =>
-    route.fulfill({ json: { status: running ? "busy" : "idle" } }));
+  let runRequests = 0;
+  let statusChecks = 0;
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => {
+    if (running && ++statusChecks === 1) return route.fulfill({ status: 503, json: { detail: "잠시 후 다시 확인" } });
+    return route.fulfill({ json: { status: running ? "busy" : "idle" } });
+  });
   await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs/stream`, route => {
+    runRequests++;
     input = route.request().postDataJSON().input as DraftRunInput;
     running = true;
     return route.fulfill({
@@ -233,7 +238,12 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   const log = chat.getByRole("log", { name: "질문 및 답변" });
   await chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill(recoveryQuestion);
   await chat.getByRole("button", { name: "보내기", exact: true }).click();
-  await expect(log.getByRole("alert")).toContainText("연결이 종료되었습니다.");
+  await expect(log.getByText("연결이 끊겨 서버에서 실행 결과를 확인하고 있습니다.")).toBeVisible();
+  await expect.poll(() => statusChecks).toBeGreaterThanOrEqual(2);
+  const composer = chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+  await expect(composer).toBeDisabled();
+  await expect(composer).toHaveValue("");
+  await expect(log.getByRole("alert")).toHaveCount(0);
   expect(input).toMatchObject({ question: recoveryQuestion, turnId: expect.any(String), selectedIds: [snapshot.blocks[0].id] });
 
   fixture.commit(threadId, input!, recoveryAnswer, {
@@ -251,6 +261,9 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   running = false;
 
   await expect(log.getByText(recoveryAnswer, { exact: true })).toBeVisible();
+  await expect(composer).toBeEnabled();
+  await expect(composer).toHaveValue("");
+  expect(runRequests).toBe(1);
   await expect(log.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("완료 내용", { exact: true })).toBeVisible();
   await expect(log.getByText(recoveryQuestion)).toHaveCount(1);

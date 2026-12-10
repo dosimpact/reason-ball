@@ -22,6 +22,7 @@ def observation_catalog(observations: dict) -> dict:
         catalog[key] = {
             "tool": observation["tool"],
             "arguments": observation["args"],
+            **({"autoAdjust": payload["autoAdjust"]} if "autoAdjust" in payload else {}),
             "title": payload.get("title"),
             "unit": payload.get("unit"),
             "asOf": payload.get("asOf") or payload.get("periodEnd"),

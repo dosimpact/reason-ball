@@ -1,13 +1,8 @@
 import type { Client } from "@langchain/langgraph-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { researchCanvasDocument } from "../model/research-canvas";
 import { recordCanvasActivity, type CanvasActivity } from "../model/run-activity";
-import { runResearchCanvas } from "./research-canvas";
-
-vi.mock("@/shared/ui/intelligent-ui", () => ({}));
-vi.mock("@/shared/config", () => ({
-  OpenuiSystemPromptSpec: { schema: { $defs: { Chart: { properties: {} } } } },
-}));
+import { recoverCanvasRun, runResearchCanvas } from "./research-canvas";
 
 describe("research canvas run activity", () => {
   it("keeps tool, todo, and reasoning updates in their original activity positions", async () => {
@@ -57,4 +52,35 @@ describe("research canvas run activity", () => {
     const canonical = { type: "reasoning_summary", id: "reasoning-1", summary: "새 공시 요약" };
     expect(parse({ ...legacy, activities: [canonical, status] }).activities).toEqual([canonical, status]);
   });
+});
+
+describe("interrupted canvas runs", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each(["unavailable", "idle-pending", "alternating"] as const)(
+    "requires a confirmed result and stops polling for %s", async scenario => {
+      vi.useFakeTimers();
+      let probes = 0;
+      const draft = { revision: 1, document: { id: "canvas", title: "캔버스", blocks: [], conversation: [
+        { id: "another-turn", question: "이전 질문", status: "complete" },
+        ...(scenario === "idle-pending" ? [{ id: "submitted", question: "질문", status: "pending" }] : []),
+      ] } };
+      vi.stubGlobal("fetch", async (url: string) => {
+        if (url.includes("/drafts/")) return Response.json(draft);
+        probes++;
+        if (scenario === "idle-pending") return Response.json({ status: "idle" });
+        if (scenario === "alternating" && probes % 2 === 0) return Response.json({ status: "busy" });
+        return Response.json({}, { status: 503 });
+      });
+      const outcome = expect(recoverCanvasRun("thread", "submitted", new AbortController().signal))
+        .rejects.toThrow("캔버스를 다시 불러오세요.");
+      await vi.advanceTimersByTimeAsync(120_000);
+      await outcome;
+      expect(probes).toBe(scenario === "alternating" ? 120 : 3);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 });

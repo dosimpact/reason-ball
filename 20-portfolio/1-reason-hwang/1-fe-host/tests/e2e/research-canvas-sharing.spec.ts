@@ -3,10 +3,12 @@ import { openSavedCanvas, reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./f
 
 test.afterEach(async ({ page }) => {
   if (page.url() === "about:blank") return;
-  const owned = await page.evaluate(() => JSON.parse(localStorage.getItem("research-canvas-owners-v1") ?? "[]")) as {
-    id: string;
-    ownerToken: string;
-  }[];
+  const owned = await page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith("research-canvas-owner-v2:"))
+    .flatMap(key => {
+      const owner = JSON.parse(localStorage.getItem(key) ?? "null");
+      return owner ? [owner as { id: string; ownerToken: string }] : [];
+    }));
   for (const { id, ownerToken } of owned) {
     const removal = await page.request.delete(`/api/research-canvas/shares/${id}`, {
       headers: { Authorization: `Bearer ${ownerToken}` },

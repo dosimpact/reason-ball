@@ -13,11 +13,11 @@ import { ConversationText } from "@/shared/ui/agent-conversation";
 import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
 import {
-  CanvasRequestError, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, researchCanvasClient,
+  CanvasRequestError, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, recoverCanvasRun, researchCanvasClient,
   runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ResearchCanvasSkill, type ServerDraft,
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
-import { readCanvases, readOwners, writeCanvases, writeOwners, type CachedCanvas } from "../model/storage";
+import { isOwnerStorageKey, readCanvases, readOwners, writeCanvases, writeOwner, type CachedCanvas } from "../model/storage";
 import { canNestCanvasBlock, canvasInitialState, canvasStateForSave, canvasStatements, canvasTicker, extractBlockProgram, indexCanvasProgram, isLegacyCanvasBlock, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, pruneCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
@@ -299,7 +299,6 @@ export function ResearchCanvasPage() {
     const local = readCanvases();
     canvasesRef.current = local;
     setCanvases(local);
-    setOwners(readOwners());
     const url = new URL(window.location.href);
     const id = url.searchParams.get("id");
     const thread = url.searchParams.get("thread") ?? undefined;
@@ -325,6 +324,15 @@ export function ResearchCanvasPage() {
     setReady(true);
     return () => { controller.abort(); loadRequest.current?.abort(); execution.current?.controller.abort(); };
   }, [loadCanvas]);
+
+  useEffect(() => {
+    function syncOwners(event: StorageEvent) {
+      if (event.storageArea === localStorage && isOwnerStorageKey(event.key)) setOwners(readOwners());
+    }
+    window.addEventListener("storage", syncOwners);
+    setOwners(readOwners());
+    return () => window.removeEventListener("storage", syncOwners);
+  }, []);
 
   useLayoutEffect(() => {
     if (followChat.current && chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight;
@@ -397,15 +405,19 @@ export function ResearchCanvasPage() {
     future.current = [];
   }
 
-  const refreshDraft = useCallback(async (threadId: string, signal?: AbortSignal) => {
-    const draft = await getDraft(threadId, signal);
-    if (!draft) throw new Error("서버에서 캔버스를 찾을 수 없습니다.");
-    if (signal?.aborted) throw signal.reason;
+  const applyRefreshedDraft = useCallback((draft: ServerDraft) => {
     acceptDraft(draft);
     setLoadFailed(false);
     setSelection(current => retainCanvasSelection(current, id => draft.document.blocks.some(block => block.id === id)));
     return draft;
   }, [acceptDraft]);
+
+  const refreshDraft = useCallback(async (threadId: string, signal?: AbortSignal) => {
+    const draft = await getDraft(threadId, signal);
+    if (!draft) throw new Error("서버에서 캔버스를 찾을 수 없습니다.");
+    signal?.throwIfAborted();
+    return applyRefreshedDraft(draft);
+  }, [applyRefreshedDraft]);
 
   useEffect(() => {
     if (!threadId || running) return;
@@ -679,6 +691,7 @@ export function ResearchCanvasPage() {
     let revision = revisionRef.current;
     if (current && revision === undefined) return;
     const active: Execution = { activities: [], controller: new AbortController(), client: researchCanvasClient() };
+    let reconciling = false;
     execution.current = active;
     setRunning(true);
     setError("");
@@ -740,13 +753,22 @@ export function ResearchCanvasPage() {
         streamError = errorMessage(failure);
       }
 
+      if (active.controller.signal.aborted) return;
+      if (streamError) {
+        reconciling = true;
+        const recovery = { type: "status", message: "연결이 끊겨 서버에서 실행 결과를 확인하고 있습니다." } as const;
+        setActivity({ turnId, initialStatus: recovery.message, items: [...active.activities, recovery], latest: recovery });
+      } else {
+        setCancellable(false);
+      }
+      const draft = streamError
+        ? await recoverCanvasRun(active.thread, turnId, active.controller.signal)
+        : await refreshDraft(active.thread, active.controller.signal);
+      if (active.controller.signal.aborted) return;
+      if (streamError) applyRefreshedDraft(draft);
       setCancellable(false);
       const cancelled = await active.cancellation;
       if (active.controller.signal.aborted) return;
-      if (streamError && await isCanvasThreadRunning(active.thread, active.controller.signal).catch(() => false)) {
-        observeThread(active.thread, true);
-      }
-      const draft = await refreshDraft(active.thread, active.controller.signal);
       const committedTurn = draft.document.conversation.find(turn => turn.id === turnId);
       if (committedTurn) {
         setLocalTurn(undefined);
@@ -768,8 +790,10 @@ export function ResearchCanvasPage() {
     } catch (failure) {
       if (!active.controller.signal.aborted) {
         setError(errorMessage(failure));
-        setPrompt(text);
-        setLocalTurn(undefined);
+        if (!reconciling) {
+          setPrompt(text);
+          setLocalTurn(undefined);
+        }
         if (active.thread) {
           showCanvas(canvasRef.current);
           setLoadFailed(true);
@@ -835,10 +859,14 @@ export function ResearchCanvasPage() {
     setCanvasLocation(draft.document);
   }
 
-  function saveOwners(next: Owned[]) {
-    setOwners(next);
-    try { writeOwners(next); }
-    catch { setError("이 브라우저에 발행 관리 권한을 저장할 수 없습니다."); }
+  function saveOwner(id: string, owner: Owned | null) {
+    try {
+      writeOwner(id, owner);
+      setOwners(readOwners());
+    } catch {
+      setOwners(current => [...current.filter(item => item.id !== id), ...(owner ? [owner] : [])]);
+      setError("이 브라우저에 발행 관리 권한을 저장할 수 없습니다.");
+    }
   }
 
   const materialized = useMemo(() => canvas && materializeCanvas(snapshotResearchCanvas(canvas)), [canvas]);
@@ -874,7 +902,7 @@ export function ResearchCanvasPage() {
       }) };
       const response = await publishShare(title, topic, listed, pruneCanvasPublication(snapshot));
       const owner = { title, topic, listed, imports: 0, updatedAt: new Date().toISOString(), ...response };
-      saveOwners([...owners, owner]);
+      saveOwner(owner.id, owner);
       setCopyStatus("");
       setShareLink(new URL(withBase(`/research-canvas?share=${encodeURIComponent(owner.id)}`), window.location.origin).href);
       setShareForm(false);
@@ -1113,7 +1141,7 @@ export function ResearchCanvasPage() {
     {view === "canvas" && canvasStateFailure === "retry" && <Button variant="outline" disabled={savingState} onClick={() => void flushCanvasState()}>저장 다시 시도</Button>}
     {view === "canvas" && canvasStateFailure === "conflict" && <Button variant="outline" disabled={syncing} onClick={() => void discardConflictedCanvasState()}>편집을 버리고 서버 작업본 불러오기</Button>}
     {view === "canvas" && loadFailed && <Button variant="outline" disabled={busy} onClick={() => openCanvas(canvasRef.current, requestedThread.current)}>캔버스 다시 불러오기</Button>}
-    {view === "library" && <ResearchCanvasLibrary owners={owners} onOwners={saveOwners} onOpen={openShare} onImport={importPublished} />}
+    {view === "library" && <ResearchCanvasLibrary owners={owners} onOwner={saveOwner} onOpen={openShare} onImport={importPublished} />}
     {view === "published" && (published ? <section className="research-canvas-workspace">
       <header className="research-canvas-document-header">
         <div className="research-canvas-document-identity">
