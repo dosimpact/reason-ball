@@ -48,7 +48,6 @@ const developmentGroups = [
   {
     title: "Generative UI",
     items: [
-      { title: "UI Demos", href: "/open-ui", icon: Boxes },
       { title: "OpenUI Lang Catalog", href: "/open-ui/catalog", icon: LayoutTemplate },
       { title: "OpenUI Gallery", href: "/open-ui/gallery", icon: Images },
     ],

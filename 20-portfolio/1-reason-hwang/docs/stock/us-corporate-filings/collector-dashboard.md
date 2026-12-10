@@ -61,7 +61,7 @@ Send 후 실제 전송 요청 snapshot과 HTTP status/statusText·응답headers�
 
 `sec_daily_index_runs` 한 테이블에 날짜별 실행 시도와 결과를 남긴다. 날짜별 성공 시도는 한 건으로 제한한다. PostgreSQL 세션 잠금으로 수동·자동 실행과 BFF 인스턴스 간 중복을 방지하며, 서버 중단으로 남은 실행 중 시도는 다음 작업이 잠금을 얻으면 실패로 기록한다. 일별 인덱스는 신규 공개를 발견하는 데 사용한다. 공개 이후 SEC에서 소급 철회한 공시의 대조는 별도 운영 절차다.
 
-`SEC_DAILY_INDEX_START_DATE`에 시작일을 지정하면 POST를 사용할 수 있다. `SEC_DAILY_INDEX_INTERVAL_MINUTES`는 기본 0이며, 양수로 지정하면 BFF가 해당 분 간격으로 같은 수집 서비스를 호출한다. 회사 범위를 넓혀 과거 날짜를 재수집해야 할 때에는 기존 백필을 사용한다. [API 요청·응답](../../../2-bff-apps/src/us-corporate-filings/.docs/api-spec.md#daily-index-sync)
+로컬 개발 서버에서 `SEC_DAILY_INDEX_START_DATE`에 시작일을 지정하면 일별 수집을 HTTP POST로 실행할 수 있다. 수동 실행과 HTTP 상태 조회의 공개 범위는 [BFF 서버 프로필](../tech-shared/2-bff-apps/INDEX.md#bff-routes-001-개발-도구와-운영-api)을 따른다. `SEC_DAILY_INDEX_INTERVAL_MINUTES`는 기본 0이며, 양수로 지정하면 BFF가 해당 분 간격으로 같은 수집 서비스를 호출한다. 회사 범위를 넓혀 과거 날짜를 재수집해야 할 때에는 기존 백필을 사용한다. [API 요청·응답](../../../2-bff-apps/src/us-corporate-filings/.docs/api-spec.md#daily-index-sync)
 
 ### 검증
 

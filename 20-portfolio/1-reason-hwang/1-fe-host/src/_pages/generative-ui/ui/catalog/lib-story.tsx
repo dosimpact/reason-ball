@@ -7,7 +7,6 @@ import { Alert } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { runLibraryAction, webUrl, Col, legacyFinancialLibrary, library, listFunctions, numberFunctions, textFunctions, colorFunctions, dateFunctions, dataFunctions } from "@/shared/ui/intelligent-ui";
 import { canvasBlockExamples } from "../canvas-block-examples";
 import { Label } from "@/shared/ui/label";
@@ -29,7 +28,7 @@ const researchCanvasStories = canvasBlockExamples.map(example => ({
 const stories = [...libraryStories, ...builtinStories, indicatorControlsStory, financialSeriesStory, ...canvasComponentStories, ...legacyCanvasComponentStories, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
-const categories = ["components", "canvas", "functions", "actions", "builtins"];
+const categories = ["all", "components", "canvas", "functions", "actions", "builtins"];
 const componentGroupLabels: Record<string, string> = {
   Layout: "레이아웃", Text: "텍스트·문서", Inputs: "입력·폼",
   "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형·HTML",
@@ -139,8 +138,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   const [selectedId, setSelectedId] = useState("components-col");
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
-  const [category, setCategory] = useState("components");
-  const [componentGroup, setComponentGroup] = useState("");
+  const [category, setCategory] = useState("all");
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const sync = () => {
@@ -152,15 +150,26 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   }, []);
   const selected = stories.find(story => story.id === selectedId) ?? stories[0];
   const searchTerm = query.trim().toLowerCase();
-  const configuredGroups = navigationGroups[category] ?? [];
-  const activeGroup = category === "components" ? configuredGroups.find(group => group.label === componentGroup) : undefined;
-  const filtered = stories.filter(story => story.category === category
-    && (!activeGroup || activeGroup.names.includes(story.name))
-    && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm));
-  const groupedNames = new Set(configuredGroups.flatMap(group => group.names));
-  const groups = [...configuredGroups, { label: "기타", names: filtered.filter(story => !groupedNames.has(story.name)).map(story => story.name) }]
-    .map(group => ({ ...group, items: filtered.filter(story => group.names.includes(story.name)) }))
-    .filter(group => group.items.length > 0);
+  const filtered = stories.filter(story =>
+    (category === "all" || story.category === category)
+    && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm),
+  );
+  const configuredGroups = category === "all"
+    ? Object.entries(navigationGroups).flatMap(([cat, list]) => list.map(group => ({ ...group, category: cat })))
+    : (navigationGroups[category] ?? []).map(group => ({ ...group, category }));
+  const groupedKeys = new Set(configuredGroups.flatMap(group => group.names.map(name => `${group.category}:${name}`)));
+  const groups = [
+    ...configuredGroups.map(group => ({
+      key: `${group.category}-${group.label}`,
+      label: group.label,
+      items: filtered.filter(story => story.category === group.category && group.names.includes(story.name)),
+    })),
+    {
+      key: `${category}-other`,
+      label: "기타",
+      items: filtered.filter(story => !groupedKeys.has(`${story.category}:${story.name}`)),
+    },
+  ].filter(group => group.items.length > 0);
   const onAction = useCallback((event: ActionEvent) => {
     const custom = runLibraryAction(event);
     if (custom) { void custom.then(ok => setNotice(ok ? "클립보드에 복사했습니다." : "복사하지 못했습니다. 권한과 포커스를 확인하세요.")); return; }
@@ -194,16 +203,9 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <Button key={id} type="button" size="lg"
         variant={category === id ? "secondary" : "ghost"} aria-pressed={category === id}
         onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-financialchartplot"; }}>
-        {id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{stories.filter(story => story.category === id).length}</small>
+        {id === "all" ? "전체" : id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{id === "all" ? stories.length : stories.filter(story => story.category === id).length}</small>
       </Button>)}</div>
-      {category === "components" && <div className="mb-4 grid gap-2">
-        <Label htmlFor="catalog-component-group">컴포넌트 그룹</Label>
-        <NativeSelect id="catalog-component-group" value={componentGroup} onChange={event => setComponentGroup(event.target.value)}>
-          <NativeSelectOption value="">전체</NativeSelectOption>
-          {configuredGroups.map(group => <NativeSelectOption key={group.label} value={group.label}>{group.label}</NativeSelectOption>)}
-        </NativeSelect>
-      </div>}
-      <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.label} aria-label={group.label}>
+      <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.key} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label}</h2>
         <ul className="story-nav-items">{group.items.map(story => <li key={story.id}><a href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>
           <span className="story-nav-label"><span>{story.name}</span><CanvasCapabilityBadges name={story.name} iconOnly /></span><small>{story.examples.length}</small>

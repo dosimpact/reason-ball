@@ -129,7 +129,7 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 | GET /companies | 응답은 pagination과 items만 포함; 페이지 조회, pageSize 기본 50·최대 100000, limit 호환 |
 | GET /filings | 공시 페이지 조회, pageSize 최대 500, includeContent 옵션 |
 | GET /filings/:cik/:accessionNo/content | 저장된 단일 원문 직접 반환 |
-| POST /filings/:cik/:accessionNo/download-jobs | 저장된 특정 공시 원문 다운로드·재시도, 200 SSE |
+| POST /filings/:cik/:accessionNo/download-jobs | 로컬 관리용 특정 공시 원문 다운로드·재시도, 200 SSE |
 | POST /company-filing-sync-jobs | 지정 기업 recent·역사 JSON 수집 후 원문, 200 SSE |
 | POST /all-company-filing-sync-jobs | 티커 보유 회사의 archive 메타데이터 적재 후 원문, 200 SSE |
 
@@ -235,7 +235,7 @@ iXBRL viewer는 수집된 PostgreSQL 원문을 읽고 다운로드 상태와 해
 
 ### SEC 수집 현황 집계
 
-`GET /api/sec/overview`의 `collectorFilings`는 전체 백필의 `SEC_CORE_REPORT_FORMS`를 `formTypes`로 반환한다. `total`은 현재 티커가 있는 기업의 CIK와 이 양식에 해당하는 전체 기간의 공시 메타데이터 수, `content`는 그중 원문이 저장된 수다. 기존 `totalFilings`, `contentFilings`, `forms`는 DB 전체 범위의 통계다. 원문 보유는 `document_content`가 NULL 또는 빈 문자열이 아닌 경우이며 `GET /filings`의 `hasContent`와 같은 기준을 사용한다.
+로컬 관리용 `GET /api/sec/overview`의 `collectorFilings`는 전체 백필의 `SEC_CORE_REPORT_FORMS`를 `formTypes`로 반환한다. `total`은 현재 티커가 있는 기업의 CIK와 이 양식에 해당하는 전체 기간의 공시 메타데이터 수, `content`는 그중 원문이 저장된 수다. 기존 `totalFilings`, `contentFilings`, `forms`는 DB 전체 범위의 통계다. 원문 보유는 `document_content`가 NULL 또는 빈 문자열이 아닌 경우이며 `GET /filings`의 `hasContent`와 같은 기준을 사용한다.
 
 ## SEC-COMPANY-COUNTS-001: 기업 목록 공시 집계
 

@@ -44,6 +44,9 @@ export const FinancialShowcases: Story = {
       }
     }
     await userEvent.click(index.getByText("캔들 · 지표 통합", { exact: true }));
+    const theme = within(canvas.getByRole("navigation", { name: "Theme" }));
+    await expect(theme.getByRole("link", { name: "Light" })).toHaveAttribute("href", "?theme=light#financial-combined");
+    await expect(theme.getByRole("link", { name: "Dark" })).toHaveAttribute("href", "?theme=dark#financial-combined");
     const combined = within(canvas.getByRole("region", { name: "캔들 · 지표 통합" }));
     await userEvent.click(combined.getByText("OpenUI Lang", { selector: "summary" }));
     await expect(combined.getByText(/FinancialChartPlot\(snapshot\)/)).toBeVisible();

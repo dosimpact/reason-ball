@@ -3,7 +3,7 @@
 import "./gallery.css";
 
 import { Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
-import { Fragment, useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { runLibraryAction, webUrl, library } from "@/shared/ui/intelligent-ui";
 import { canvasBlockExamples } from "../canvas-block-examples";
 import { financialShowcases } from "../financial-examples";
@@ -57,8 +57,43 @@ function Example({ program, onAction }: { program: Program; onAction: (event: Ac
   );
 }
 
+const findProgramById = (id: string) => {
+  for (const section of sections) {
+    const program = section.programs.find((p) => p.id === id);
+    if (program) return { section, program };
+  }
+  return null;
+};
+
+const defaultProgramId = sections[0]?.programs[0]?.id ?? "";
+
 export function Gallery({ theme }: { theme: "light" | "dark" }) {
+  const [selectedId, setSelectedId] = useState(defaultProgramId);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hashId = window.location.hash.slice(1);
+      if (hashId && findProgramById(hashId)) {
+        setSelectedId(hashId);
+      }
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  const selectProgram = useCallback((id: string) => {
+    setSelectedId(id);
+    window.history.replaceState(null, "", `#${id}`);
+  }, []);
+
+  const selected = useMemo(
+    () => findProgramById(selectedId) ?? (defaultProgramId ? findProgramById(defaultProgramId) : null),
+    [selectedId],
+  );
+  const selectedHash = selected ? `#${selected.program.id}` : "";
+
   const onAction = useCallback((event: ActionEvent) => {
     const custom = runLibraryAction(event);
     if (custom) {
@@ -83,8 +118,8 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
           <span className="gallery-sub">Component gallery</span>
         </div>
         <nav className="gallery-theme" aria-label="Theme">
-          <a href="?theme=light" aria-current={theme === "light" ? "page" : undefined}>Light</a>
-          <a href="?theme=dark" aria-current={theme === "dark" ? "page" : undefined}>Dark</a>
+          <a href={`?theme=light${selectedHash}`} aria-current={theme === "light" ? "page" : undefined}>Light</a>
+          <a href={`?theme=dark${selectedHash}`} aria-current={theme === "dark" ? "page" : undefined}>Dark</a>
         </nav>
       </header>
       <main className="gallery-content">
@@ -93,16 +128,25 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
           <p>Hand-written OpenUI Lang 1.0 programs rendered by the 1.0 Renderer with this app&apos;s library. {Object.keys(library.components).length} components and {Object.keys(library.functions).length} functions.</p>
           {sections.map((section) => (
             <nav key={section.title} className="gallery-index" aria-label={section.title}>
-              {section.programs.map((p) => <a key={p.id} href={`#${p.id}`}>{p.title}</a>)}
+              {section.programs.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={selected?.program.id === p.id}
+                  onClick={() => selectProgram(p.id)}
+                >
+                  {p.title}
+                </button>
+              ))}
             </nav>
           ))}
         </div>
-        {sections.map((section) => (
-          <Fragment key={section.title}>
-            <h2 className="gallery-section">{section.title}</h2>
-            {section.programs.map((program) => <Example key={program.id} program={program} onAction={onAction} />)}
-          </Fragment>
-        ))}
+        {selected && (
+          <>
+            <h2 className="gallery-section">{selected.section.title}</h2>
+            <Example key={selected.program.id} program={selected.program} onAction={onAction} />
+          </>
+        )}
       </main>
       {notice && (
         <div className="gallery-notice" role="status">

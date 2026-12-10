@@ -92,6 +92,8 @@ chat 요청은 기존 한 번의 runs.stream에서 configured 모드를 보존�
 
 `/open-ui/catalog`의 Canvas 탭에서 금융과 리서치 캔버스 항목을 함께 찾는다. `FinancialChartPlot`, `FinancialSeriesChart`, `IndicatorControls`는 컴포넌트 항목이다. `FinancialSeriesChart` 한 항목에서 기본 차트 유형 5개와 축·마커·지표 전용 예제를 실행한다. `/open-ui/gallery`는 캔들·거래량, SMA, RSI, MACD, 지표 통합, 복수 SMA, BBANDS·PSAR, 준비 구간·부분 오류의 쇼케이스 8개를 제공한다. 두 페이지의 예제는 가상 데이터를 사용한다.
 
+Gallery는 테마를 바꿀 때 URL의 예제 ID를 유지한다. `Gallery.stories`에서 두 테마 링크의 예제 ID를 검사하고, Playwright MCP에서 SMA 예제 선택 후 다크 테마로 전환해 같은 예제가 표시되는 것을 확인했다.
+
 ## OPENUI-CHART-001: 차트 선택과 툴팁
 
 단순 시계열과 10개 미만의 관측값은 일반 SVG `Chart`를 사용한다. TradingView는 공백과 중복을 제외한 관측일 10개 이상의 복잡한 시계열 또는 완료 봉 10개 이상의 기술적 분석에 사용한다. 일반 `Chart`는 선·막대 혼합과 계열별 보조 축을 제공한다. 관측이 빠진 `null` 구간은 비워 둔다. 막대가 하나인 차트도 가리키거나 키보드로 포커스하면 범주·지표·수치를 표시한다. 샌키·히트맵·트리맵은 디자인 시스템의 계열·상승·하락·중립 색상과 표면 토큰을 사용한다. [금융 시계열의 선택 기준](financial-series-chart.md)
