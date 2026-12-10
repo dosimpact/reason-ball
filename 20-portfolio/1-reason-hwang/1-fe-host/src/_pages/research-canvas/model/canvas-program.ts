@@ -1,6 +1,6 @@
 import { mergeStatements, parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
 import { researchCanvasBlockComponents, researchCanvasChildSlots, researchCanvasDropContainers } from "@/shared/lib/research-canvas-components";
-import { canvasCommonTicker, normalizeCanvasTicker, MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
+import { canvasCommonTicker, normalizeCanvasTicker, MAX_RESEARCH_CANVAS_BLOCKS, MAX_RESEARCH_CANVAS_LAYOUT_Y, MAX_RESEARCH_CANVAS_PROGRAM_LENGTH, RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "./canvas-grid";
 import type { Block, Snapshot } from "./research-canvas";
 
@@ -135,6 +135,10 @@ export function normalizeCanvasProgram(program: string): string {
 
 type Location = { declaration: string; parent?: string; owner: string; slot: number; component: string; run: number; runLength: number; runIndex: number };
 
+function canvasRunKey({ owner, slot, run }: Location): string {
+  return `${owner}:${slot}:${run}`;
+}
+
 function locations(statements: Map<string, string>) {
   const seen = new Set<string>(["root"]);
   const result: Location[] = [];
@@ -259,13 +263,30 @@ export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata
   const statements = canvasStatements(normalizeCanvasProgram(program));
   const before = canvasStatements(snapshot.program ?? "");
   const prior = new Map(snapshot.blocks.map(block => [block.declaration, block]));
+  const entries = locations(statements);
+  const savedTails = new Map<string, { lastIndex: number; layout: Block["layout"] }>();
+  for (const entry of entries) {
+    const layout = prior.get(entry.declaration)?.layout;
+    if (!layout) continue;
+    const key = canvasRunKey(entry);
+    const tail = savedTails.get(key);
+    const isLater = !tail || layout.y > tail.layout.y || (layout.y === tail.layout.y && layout.x > tail.layout.x);
+    savedTails.set(key, { lastIndex: entry.runIndex, layout: isLater ? layout : tail.layout });
+  }
   const ids = new Map<string, string>();
-  const blocks = locations(statements).map(({ declaration, parent, component, owner, runLength, runIndex }): Block => {
+  const blocks = entries.map((entry): Block => {
+    const { declaration, parent, component, owner, runLength, runIndex } = entry;
     const container = componentCall(statements.get(owner) ?? "");
     const columns = container?.name === "Row" ? Math.min(6, runLength)
       : container?.name === "Grid" ? Math.max(1, Math.min(6, Math.round(Number(container.args[1]) || 2))) : 1;
     const width = Math.floor(24 / columns);
-    const initialLayout = { x: (runIndex % columns) * width, y: Math.floor(runIndex / columns) * 10, w: width, h: 10 };
+    let initialLayout = { x: (runIndex % columns) * width, y: Math.floor(runIndex / columns) * 10, w: width, h: 10 };
+    const tail = savedTails.get(canvasRunKey(entry));
+    if (tail && runIndex > tail.lastIndex) {
+      const y = Math.min(MAX_RESEARCH_CANVAS_LAYOUT_Y, tail.layout.y + runIndex - tail.lastIndex);
+      const x = y === tail.layout.y ? tail.layout.x : 0;
+      initialLayout = { x, y, w: 24 - x, h: 10 };
+    }
     const previous = prior.get(declaration);
     const extra = metadata?.get(declaration);
     const id = previous?.id ?? extra?.id ?? crypto.randomUUID();
@@ -289,7 +310,7 @@ export function indexCanvasProgram(snapshot: Snapshot, program: string, metadata
 /** Model-only collision scope mirrors each projected child slot/run, not just parentId. */
 export function canvasGridBlocks(snapshot: Snapshot): Block[] {
   const entries = locations(canvasStatements(snapshot.program ?? ""));
-  const scopes = new Map(entries.map(entry => [entry.declaration, `${entry.owner}:${entry.slot}:${entry.run}`]));
+  const scopes = new Map(entries.map(entry => [entry.declaration, canvasRunKey(entry)]));
   return snapshot.blocks.map(block => ({ ...block, parentId: scopes.get(block.declaration ?? "") ?? block.parentId }));
 }
 

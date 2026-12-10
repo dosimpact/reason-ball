@@ -3,6 +3,7 @@ import { richTextDocumentSchema } from "./rich-text-document";
 
 export const MAX_RESEARCH_CANVAS_BLOCKS = 100;
 export const MAX_RESEARCH_CANVAS_PROGRAM_LENGTH = 256_000;
+export const MAX_RESEARCH_CANVAS_LAYOUT_Y = 10_000;
 export const RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE =
   `캔버스에는 블록을 ${MAX_RESEARCH_CANVAS_BLOCKS}개까지 배치할 수 있습니다.`;
 
@@ -38,7 +39,7 @@ export const researchCanvasQuery = z.discriminatedUnion("type", [
   z.object({ type: z.literal("fred"), series: z.string() }),
 ]);
 const dimensions = z.object({
-  x: z.number().int().min(0).max(23), y: z.number().int().min(0).max(10000),
+  x: z.number().int().min(0).max(23), y: z.number().int().min(0).max(MAX_RESEARCH_CANVAS_LAYOUT_Y),
   w: z.number().int().min(4).max(24), h: z.number().int().min(4).max(40),
 }).refine(layout => layout.x + layout.w <= 24);
 export const researchCanvasBlockDraft = z.object({

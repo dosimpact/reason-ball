@@ -81,3 +81,29 @@ test("legacy bookmarks redirect and the unified entry is usable on mobile", asyn
   await expect(composer).toHaveValue("");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
 });
+
+test("opening mobile history refreshes conversations saved in another session", async ({ page }) => {
+  let saved = false;
+  let historyRequests = 0;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockUnifiedChat(page);
+  await page.route("**/api/fastapi-langgraph/threads/search", route => {
+    const { metadata } = route.request().postDataJSON();
+    if (metadata.graph_id !== "unified_chat_agent") return route.fulfill({ json: [] });
+    historyRequests++;
+    return route.fulfill({ json: saved ? [{
+      thread_id: "saved-in-another-session",
+      created_at: "2026-12-10T00:00:00Z",
+      updated_at: "2026-12-10T00:00:00Z",
+      status: "idle",
+      metadata: { source: "host-chat", runtime: "fastapi", graph_id: "unified_chat_agent", title: "다른 세션에서 저장한 대화" },
+    }] : [] });
+  });
+  await page.goto("/deep-agent-chat");
+  await expect.poll(() => historyRequests).toBe(1);
+  saved = true;
+
+  await page.getByRole("button", { name: "대화 기록 열기", exact: true }).click();
+  const history = page.getByRole("dialog", { name: "대화 기록", exact: true });
+  await expect(history.getByRole("button", { name: /다른 세션에서 저장한 대화/ })).toBeVisible();
+});

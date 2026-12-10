@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { blockEvidence, blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
-import { canvasStatements, extractBlockProgram, renderCanvasProgram, validateCanvasBlockStructure } from "./canvas-program";
+import { canvasStatements, extractBlockProgram, renderCanvasProgram, validateCanvasBlockStructure, visibleCanvasSiblings } from "./canvas-program";
 import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
 import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock, validateCanvasProgram } from "./incremental-editing";
 
@@ -121,6 +121,22 @@ describe("Research Canvas incremental editing", () => {
     expect(next.blocks.slice(0, base.blocks.length).map(block => block.id)).toEqual(base.blocks.map(block => block.id));
     expect(next.blocks.at(-1)?.declaration).toBe("added");
     expect(() => mergeCanvasPatch(base, { type: "patch", program: program.replace("parent, sibling", "sibling, parent") }, [])).toThrow();
+  });
+
+  it.each([4, 10_000])("appends new blocks after the saved visible order at y=%i", y => {
+    const indexed = indexInlineProgram('root = Row([first, second])\nfirst = Card([Text("첫째")])\nsecond = Card([Text("둘째")])');
+    const [first, second] = indexed.blocks;
+    const base = { ...indexed, blocks: [{ ...first, layout: { ...first.layout, x: 12, y } }, second] };
+    const program = 'root = Row([first, second, added])\nadded = Card([Text("셋째")])';
+    const inline = indexInlineProgram('root = Col([added])\nadded = Card([Text("셋째")])');
+    const patched = mergeCanvasPatch(base, { type: "patch", program }, []);
+    const pinned = pinInlineBlock(base, inline, inline.blocks[0].id, {});
+
+    for (const result of [patched, pinned]) {
+      const added = result.blocks.find(block => block.declaration === "added")!;
+      expect(visibleCanvasSiblings(result, added.id)).toEqual([second.id, first.id, added.id]);
+      expect(result.blocks.slice(0, 2)).toEqual(base.blocks);
+    }
   });
 
   it("pins a dependency closure under the destination, shares ticker, and isolates same-name local state", () => {

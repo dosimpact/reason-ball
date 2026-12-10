@@ -111,7 +111,10 @@ export function DeepAgentChatSidebar(props: DeepAgentChatNavigation) {
 
 export function DeepAgentChatMobileHistory(props: DeepAgentChatNavigation) {
   const [open, setOpen] = useState(false);
-  return <Sheet open={open} onOpenChange={setOpen}>
+  return <Sheet open={open} onOpenChange={nextOpen => {
+    setOpen(nextOpen);
+    if (nextOpen) void props.onRefresh();
+  }}>
     <SheetTrigger
       render={<Button type="button" size="icon" variant="ghost" className="deep-agent-chat__mobile-history" />}
       aria-label="대화 기록 열기"
