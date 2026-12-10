@@ -306,7 +306,7 @@ Host의 FastAPI 프록시는 2981, `REMOTE_BFF_URL`은 BFF 2980이다.
 
 ## HOST-NAV-001: 사이드바 그룹
 
-로컬 개발 서버의 **개발 도구**를 펼치면 Operations(SEC 수집·모델링 관리, DART API Testing), AI Chat(Deep Agent Chat), Debugging(Langgraph dev chat, FastAPI 채팅), Generative UI(OpenUI Lang Catalog, OpenUI Gallery), Remote Apps(Template, Todo)를 연다. 개발 페이지를 직접 열어도 같은 노출 기준을 적용한다. 기존 `/chat` 링크는 개발 채팅으로 연결한다.
+FE를 `pnpm dev`로 실행하면 localhost와 프록시 도메인 양쪽에 **개발 도구** 메뉴가 표시된다. 메뉴를 펼치면 Operations(SEC 수집·모델링 관리, DART API Testing), AI Chat(Deep Agent Chat), Debugging(Langgraph dev chat, FastAPI 채팅), Generative UI(OpenUI Lang Catalog, OpenUI Gallery), Remote Apps(Template, Todo)를 연다. 개발 페이지를 직접 열어도 같은 노출 기준을 적용한다. 기존 `/chat` 링크는 개발 채팅으로 연결한다.
 
 [Deep Agent Chat](../unified-chat.md)의 `/deep-agent-chat`은 FastAPI의 `unified_chat_agent`에 고정된다. 그래프 탐색과 런타임별 기록은 `/langgraph-dev-chat`과 `/fastapi-chat`에서 제공한다.
 모바일은 채팅 헤더의 메뉴 열기를 사용하며 메뉴 링크 선택 후 Sidebar를 닫는다.
@@ -456,4 +456,4 @@ Library Explorer와 생성용 prompt·spec·Python 사본에는 현재 컴포넌
 
 사이드바와 캔버스 시작 화면은 `pnpm -C 1-fe-host exec vitest run --project storybook --maxWorkers=1 AppSidebar.stories ResearchCanvasHome.stories`로 검증한다.
 
-개발 모드에서 Host가 loopback이고 전달된 호스트도 로컬인 요청에 개발 도구를 표시한다. Cloudflare 경유 요청과 운영 빌드에서는 개발 페이지가 404를 반환한다. 이 기준은 Host 화면 경로에 적용한다. Chromium에서 루트 진입·작업본 복원과 개발 메뉴 왕복을 확인했고, 운영 빌드에서 캔버스 홈 응답과 개발 메뉴 10개 목적지의 404를 확인했다. [진입 회귀](../../../../1-fe-host/tests/e2e/research-canvas-entry.spec.ts) · [경로 정책 테스트](../../../../1-fe-host/tests/local-dev-tools.test.ts)
+Host 사이드바와 개발 페이지 미들웨어는 FE 서버의 `NODE_ENV === "development"` 조건을 공유한다. 운영 빌드는 개발 메뉴를 숨기고 개발 페이지 요청에 404를 반환한다. localhost와 `reason-web.flin-ai.com`에서 Deep Agent Chat에 직접 진입해 Operations의 SEC 모델링 관리 링크로 이동하는 동작을 브라우저에서 확인했다. 별도로 기동한 운영 빌드에서 캔버스 홈 200, 개발 메뉴 숨김, 개발 경로와 별칭 14개의 최종 404를 확인했다. [진입 회귀](../../../../1-fe-host/tests/e2e/research-canvas-entry.spec.ts) · [경로 정책 테스트](../../../../1-fe-host/tests/local-dev-tools.test.ts)

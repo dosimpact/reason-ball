@@ -1,8 +1,8 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { localDevToolsEnabled } from "./src/shared/config/local-dev-tools";
 
-export function middleware(request: NextRequest) {
-  if (localDevToolsEnabled(request.headers)) return NextResponse.next();
+export function middleware() {
+  if (localDevToolsEnabled()) return NextResponse.next();
   return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
 }
 
