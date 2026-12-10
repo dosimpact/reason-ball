@@ -151,7 +151,7 @@ pnpm --filter @reason-hwang/bff-apps sec:import-files
 - Swagger MCP: 특정 기업 메타데이터→문서→completed, 잘못된 대상 400, 저장 원문 재조회.
 - 실제 실행: `node scripts/run-sec-backfill.cjs 20`은 별도 임시 포트에서 회사 전체 동기화 후 전체 기업 20년 백필을 실행한다. configured DB를 변경하므로 명시적 요청 시만 실행한다. `STATIC_CACHE_DIR/runs`에 SSE 기록을 남긴다.
 - 과거 opt-in `test:sec-live`는 단일 Apple 문서 실연동 검증이며 전체 수집 명령과 다르다.
-- 실제 SEC·DB 확인은 단일 공시 범위로 해석한다. 전체 기업 원문 수집 완료와 장기 처리 성능은 이 검증의 범위 밖이다. [수집 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/04-backfill-jobs/).
+- 실제 SEC·DB 확인은 단일 공시 범위로 해석한다. 전체 기업 원문 수집 완료와 장기 처리 성능은 이 검증의 범위 밖이다. [수집 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/sec/backfill-jobs/).
 
 ## SEC-AMEND-001: 원본과 수정본 연결 조회
 

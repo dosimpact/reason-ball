@@ -135,7 +135,7 @@ GET /companies와 GET /filings의 기본값은 DB companies.ticker가 NULL·빈 
 - `SEC_MODELING_URL`: 내부 Python 주소, 기본 `http://127.0.0.1:2981`.
 - `SEC_MODELING_KEY`: 두 서비스에 같은 비밀값 설정. 브라우저에 전달하지 않는다. 미설정 BFF는 작업 claim을 시작하지 않는다.
 - `SEC_MODELING_WORKER_ENABLED`: 기본 true. 격리 검증 또는 조회 전용 BFF에서는 false.
-- `pnpm -C 2-bff-apps test:modeling:e2e`: 소유한 임시 PostgreSQL·Nest HTTP와 외부 모델링 fixture로 중복/취소/재시도/lease/복구/날짜/페이지 경계 검증, Bruno 07-modeling 실행, 자원 정리.
+- `pnpm -C 2-bff-apps test:modeling:e2e`: 소유한 임시 PostgreSQL·Nest HTTP와 외부 모델링 fixture로 중복/취소/재시도/lease/복구/날짜/페이지 경계 검증, Bruno modeling/runs 실행, 자원 정리.
 - `pnpm -C 2-bff-apps test:modeling:live`: 명시적 opt-in 실제 AAPL/CPNG/NVDA 모델링 1/3 실행. `SEC_MODELING_BFF_URL` 기본 `http://127.0.0.1:3980/api/sec/modeling`. 새 실행 이력과 공개 세대를 생성하고 기존 데이터는 보존한다. `SEC_MODELING_STAGES=2`는 모델링 2만 검증하며 실제 LLM·임베딩 캐시가 없다면 외부 호출 비용이 발생한다.
 
 GET /filings returns hasContent for each listed filing, based on non-null and nonempty stored document_content. GET /overview counts all company and filing rows, including non-ticker registrants; tickerCompanies counts nonblank tickers and forms groups each actual form_type separately. The additional collectorFilings object reports the two dashboard filing counts. Its total counts stored filing metadata across all dates for a company with a nonblank ticker and a form in formTypes (10-K, 10-K/A, 10-Q, 10-Q/A, 8-K, 8-K/A). Its content counts the same rows with non-null, nonempty document_content. The form list follows the bulk collector configuration.

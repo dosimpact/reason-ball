@@ -235,7 +235,7 @@ async function main() {
   assert.equal(statementClaims[0].runId, statementCandidates[0].runId);
   assert.equal((await store.run(statementCandidates[1].runId)).status, 'QUEUED');
   await new Promise((resolve, reject) => {
-    const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
+    const cli = spawn('bru', ['run', 'modeling/runs', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));
   });
   console.log('PASS: real HTTP/PostgreSQL modeling lifecycle, duplicate claims, retries, lease recovery, lost response, events, validation + Bruno');

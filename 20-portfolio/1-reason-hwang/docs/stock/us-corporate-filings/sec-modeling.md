@@ -367,7 +367,7 @@ measure 중복은 보존해 USD와 USD/share를 구분한다. 잘못된 단위 J
 
 배치 접수에는 계획의 원문 SHA-256을 `X-Expected-Source-Hash`로 보낸다. BFF가 해시 불일치에 409를 반환하면 새 작업을 만들지 않는다. 이미 접수된 실행을 추적할 때도 계획 해시와 실행 해시가 일치해야 한다. `--limit`을 사용하면 `selected`는 전체 선별 건수로 유지하고 종료 코드는 제한된 실행 범위를 기준으로 결정한다.
 
-격리 Nest·PostgreSQL과 로컬 HTTP fixture에서 원문 교체 시 작업 접수 거절, 요청한 제한 범위 완료 시 정상 종료, 게시 조회 장애 중 확정된 Decisions 소진의 저널 보존과 새 제출 중단을 확인했다. [관리 API 회귀](../../../2-bff-apps/bruno-api-tests/08-modeling-admin/32-stale-source-run.bru) · [CLI 회귀](../../../2-bff-apps/tests/sec-modeling-batch.test.cjs).
+격리 Nest·PostgreSQL과 로컬 HTTP fixture에서 원문 교체 시 작업 접수 거절, 요청한 제한 범위 완료 시 정상 종료, 게시 조회 장애 중 확정된 Decisions 소진의 저널 보존과 새 제출 중단을 확인했다. [관리 API 회귀](../../../2-bff-apps/bruno-api-tests/modeling/admin/32-stale-source-run.bru) · [CLI 회귀](../../../2-bff-apps/tests/sec-modeling-batch.test.cjs).
 
 단계나 재시도 범위를 지정하지 않은 감사에서 `completed.filings`는 코호트별 필수 단계가 모두 게시된 공시를 세고, `completed.recentSp500`는 이 중 모델링 1·2·3이 모두 게시된 최근 S&P 500 공시를 센다. CLI 검증에서는 모델링 1이 다시 게시되어 모델링 2의 입력 세대가 오래된 공시가 완료 집계에서 제외되는 경우를 확인했다. 운영에서는 고정된 전체 명단과 S&P 500 명단을 각각 끝까지 순회해 두 감사의 `completed.recentSp500` 결과가 일치했다.
 
@@ -730,7 +730,7 @@ PostgreSQL은 요약 목록에서 선택한 단계가 모두 활성인 `(CIK, �
 기존 조회 동작을 유지한다. 목록과 통계는 별도 요청이므로 동시 게시 변경에 대한 단일 snapshot은 아니다.
 활성 게시가 약 32,000건일 때 이전 완료 목록의 병렬 쿼리가 PostgreSQL 컨테이너의 64MiB 공유 메모리 한도에서 HTTP 500을 반환했다. 공시 기본 키로 조회하는 경로를 적용한 뒤 Playwright MCP에서 모델링 1 완료 31,920건과 세 단계 완료 28건을 확인했다. 각 목록은 통계와 일치했고 원문 미보유는 0건이었다. 두 응답이 모두 표시되기까지 각각 16.5초와 3.5초가 걸린 단일 실행이다. 운영 API 단독 재조회에서는 모델링 1 완료 31,993건의 목록 3.7초, 통계 2.1초가 관측됐다. 읽기 전용 SQL 검사에는 고정 원문 159,503건이 모두 모델링 1 게시 상태이고 그중 최근 S&P 500 원문 6,853건이 세 단계 게시 상태인 모의 요약을 사용했다. 모델링 1 목록 5.9초·통계 3.5초, 세 단계 목록 1.2초·통계 1.3초에 각 대상 수와 원문 보유 건수가 일치했다. 목록 실행 계획은 공시 기본 키 `filings_pkey`를 사용했다. 이 측정 범위는 운영 PostgreSQL의 조회 단계이며, 실제 159,503건 활성 게시 이후의 Neo4j 요약 수집과 화면 응답은 미측정이다. 검증용 브라우저, 격리 PostgreSQL 및 fixture 프로세스는 종료했다.
 
-완료 조건의 교집합, 페이지 total, 실패 503은 격리 PostgreSQL과 게시 fixture로 검증했다. [완료 필터 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/09-modeling-completion/).
+완료 조건의 교집합, 페이지 total, 실패 503은 격리 PostgreSQL과 게시 fixture로 검증했다. [완료 필터 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/modeling/completion/).
 
 ### API Testing 계약
 
@@ -742,9 +742,9 @@ PostgreSQL은 요약 목록에서 선택한 단계가 모두 활성인 `(CIK, �
 
 ### 검증과 남은 범위
 
-격리 PostgreSQL·Nest와 인증된 Python router/storage fixture로 Bruno `08-modeling-admin` 27건, `09-modeling-completion` 16건을 통과했다. 관리 fixture는 기본 설정으로 시작하고 완료 필터는 `SEC_COMPLETION_FIXTURE=1`로 새로 시작한다. Storybook `ModelingView.stories.tsx` 16건과 Playwright MCP의 fixture 연동 화면에서 6개 양식 옵션, 추가 3개 양식의 조회 및 통계 전환, `8-K/A`의 3개 실행 버튼 비활성화, 전체 공시 초기화를 확인했다. 검증용 Chromium·서버·DB 컨테이너와 임시 fixture를 정리했다. 현재 `pnpm -C 2-bff-apps test`는 원문 다운로드, 응답 크기 제한, 관리 조회, 대량 실행 접수 중단과 전체 계획 감사를 포함한 BFF 테스트 39건을 통과했다.
+격리 PostgreSQL·Nest와 인증된 Python router/storage fixture로 Bruno `modeling/admin` 27건, `modeling/completion` 16건을 통과했다. 관리 fixture는 기본 설정으로 시작하고 완료 필터는 `SEC_COMPLETION_FIXTURE=1`로 새로 시작한다. Storybook `ModelingView.stories.tsx` 16건과 Playwright MCP의 fixture 연동 화면에서 6개 양식 옵션, 추가 3개 양식의 조회 및 통계 전환, `8-K/A`의 3개 실행 버튼 비활성화, 전체 공시 초기화를 확인했다. 검증용 Chromium·서버·DB 컨테이너와 임시 fixture를 정리했다. 현재 `pnpm -C 2-bff-apps test`는 원문 다운로드, 응답 크기 제한, 관리 조회, 대량 실행 접수 중단과 전체 계획 감사를 포함한 BFF 테스트 39건을 통과했다.
 
-Host executor 실제 HTTP 2개 시나리오는 별도 격리 검증에서 통과했다. Playwright MCP에서 AAPL 접수번호 검색, 행 펼치기, 실행 이력 조회, 모델링 1(23개)에서 3(8개)으로의 결과 전환을 확인했다. 검증용 Chrome을 종료하고 프로세스 정리를 확인했다. 전용 테스트 스레드 삭제 후 404를 확인했다. Research Chat의 ‘애플 공급망 위험’과 ‘애플 매출원’은 Host API를 통해 준비·응답·공시 식별자·Item 인용·OpenUI 유효성 검사를 각각 통과했다(약 116초·147초). 두 검증 스레드를 삭제하고 임시 서버를 종료했다. 모바일·테마·접근성 및 전체 시장 성능은 미검증이다. [관리 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/08-modeling-admin/).
+Host executor 실제 HTTP 2개 시나리오는 별도 격리 검증에서 통과했다. Playwright MCP에서 AAPL 접수번호 검색, 행 펼치기, 실행 이력 조회, 모델링 1(23개)에서 3(8개)으로의 결과 전환을 확인했다. 검증용 Chrome을 종료하고 프로세스 정리를 확인했다. 전용 테스트 스레드 삭제 후 404를 확인했다. Research Chat의 ‘애플 공급망 위험’과 ‘애플 매출원’은 Host API를 통해 준비·응답·공시 식별자·Item 인용·OpenUI 유효성 검사를 각각 통과했다(약 116초·147초). 두 검증 스레드를 삭제하고 임시 서버를 종료했다. 모바일·테마·접근성 및 전체 시장 성능은 미검증이다. [관리 HTTP 시나리오](../../../2-bff-apps/bruno-api-tests/modeling/admin/).
 
 모델링 관리의 실행(1·2·3)·취소·실패 작업 재시도 버튼은 파란색 primary 배경과 primary-foreground 글자를 사용한다. 비활성 상태는 기존 조건과 투명도를 유지한다.
 

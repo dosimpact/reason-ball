@@ -17,6 +17,8 @@ SEC 업무는 `UsCorporateFilingsModule`이 소유한다. 한국 Open DART 5개 
 
 검증은 Node 회귀, 실제 Nest/PostgreSQL Bruno, Swagger MCP로 수행한다. 상세 절차는 [검증 정책](../../../validation/INDEX.md)을 따른다. 재현 명령과 기능별 검증 범위는 관련 설계 문서에서 확인한다.
 
+Bruno 컬렉션은 SEC 수집·조회(`sec/`)와 모델링(`modeling/`)으로 나눈다. `pnpm -C 2-bff-apps test:modeling:e2e`는 격리 PostgreSQL과 Nest에서 모델링 실행 흐름과 `modeling/runs`의 요청 3건을 검증한다. [Bruno 시나리오 안내](../../../../2-bff-apps/bruno-api-tests/README.md)
+
 ## Remote 전달
 
 개발 모드에서 BFF는 JavaScript 모듈 경로를 Host의 `/api/remote-proxy/remotes/{name}` 아래로 다시 쓴다. `REMOTES_PUBLIC_PROXY_PREFIX`로 프록시 경로를 지정할 수 있다. Node Fetch가 압축을 해제한 개발 에셋에는 upstream `Content-Encoding`을 전달하지 않는다. 각 Vite Remote는 루트 기준으로 마운트 모듈을 노출하고 React Refresh preamble을 가져온다.

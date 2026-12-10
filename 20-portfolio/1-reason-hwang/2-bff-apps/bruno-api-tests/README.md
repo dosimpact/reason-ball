@@ -1,11 +1,15 @@
 # SEC BFF Bruno requests
 
-현재 업무 API 6개를 반영한다. 회사 페이지네이션, SSE 백필, 원본·수정본 연결 조회를 포함한다.
+Bruno 요청은 `sec/`(회사·공시 수집과 조회)와 `modeling/`(공시 모델링 실행과 관리)으로 구성한다. 실행할 때는 아래 시나리오를 선택한다.
 
-- `01-companies`: 전체 회사 동기화, 회사 목록·페이지 조회 (최대 100000).
-- `02-filing-jobs`: 특정 기업 메타데이터→원문 SSE, 메타데이터만 수집하는 변형.
-- `03-filings`: 공시 목록, 원본·수정본 원문, 10-K/A 연결 조회.
-- `04-backfill-jobs`: 전체 기업 백필 SSE. 기본 20년, 원문 포함.
+- `sec/companies`: 전체 회사 동기화, 회사 목록·페이지 조회 (최대 100000).
+- `sec/filing-jobs`: 특정 기업 메타데이터→원문 SSE, 메타데이터만 수집하는 변형.
+- `sec/filings`: 공시 목록, 원본·수정본 원문, 10-K/A 연결 조회.
+- `sec/backfill-jobs`: 전체 기업 백필 SSE. 기본 20년, 원문 포함.
+- `sec/former-registrants`: 이전 법인 CIK의 공시 조회.
+- `modeling/runs`: 작업 목록과 잘못된 실행 요청.
+- `modeling/admin`: 관리 조회, 배치 상태 및 장애 처리.
+- `modeling/completion`: 완료 단계 필터, 요약 및 장애 처리.
 
 `pnpm --filter @reason-hwang/bff-apps bruno`로 연다. local 환경의 baseUrl/sampleCik/sampleTicker를 확인한다. 사용자 환경값은 보존했다.
 
@@ -21,7 +25,7 @@
 
 ## 단일 원문 조회
 
-`03-filings/05-raw-content.bru`: 목록에서 downloaded 공시의 cik/accessionNo를 골라 환경의 sampleCik/accessionNo에 설정한 후 실행한다. HTML/XML/text를 JSON 없이 반환한다. 초기 accessionNo는 교체가 필요한 placeholder다.
+`sec/filings/05-raw-content.bru`: 목록에서 downloaded 공시의 cik/accessionNo를 골라 환경의 sampleCik/accessionNo에 설정한 후 실행한다. HTML/XML/text를 JSON 없이 반환한다. 초기 accessionNo는 교체가 필요한 placeholder다.
 
 전체 기업 백필은 DB ticker가 비어 있지 않은 회사만 대상으로 한다. 회사 동기화 후 실행하며, 기존 티커 없는 공시는 삭제하거나 다운로드하지 않는다.
 
@@ -31,11 +35,11 @@ GET /companies와 GET /filings는 DB companies.ticker가 NULL·빈 문자열·�
 
 ## SEC Intelligent UI 이전 법인 검증
 
-`05-sec-intelligent-ui`는 XOM 이전 법인 CIK `0000034088`의 실제 원문 수집 후 실행하는 opt-in 검사다. 새 `includeFormerRegistrants` 옵션의 CIK 필수 조건, 기존 기본 조회 범위, 이전 법인 10-K 반환을 확인한다.
+`sec/former-registrants`는 XOM 이전 법인 CIK `0000034088`의 실제 원문 수집 후 실행하는 opt-in 검사다. 새 `includeFormerRegistrants` 옵션의 CIK 필수 조건, 기존 기본 조회 범위, 이전 법인 10-K 반환을 확인한다.
 
 위 SEC-QUERY-TICKER-001은 기본값의 설명이다. `GET /filings?cik=...&includeFormerRegistrants=true`로 특정 이전 법인을 명시하면 해당 CIK의 티커 없는 공시도 반환한다.
 
 ```bash
 # bruno-api-tests 디렉터리에서 (작업 소유 BFF 실행 필요)
-../../3-langgraph-fast/node_modules/.bin/bru run 05-sec-intelligent-ui --env local
+../../3-langgraph-fast/node_modules/.bin/bru run sec/former-registrants --env local
 ```

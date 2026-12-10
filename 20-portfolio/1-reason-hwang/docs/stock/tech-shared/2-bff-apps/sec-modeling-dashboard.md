@@ -39,7 +39,7 @@ create/cancel/retry/results/search/facts/evidence 등 기존 pipeline과 URL은 
 
 브라우저의 수동 API 시험은 고정 경로를 사용한다. Python 내부 인증키는 SecModelingClient가 서버에서만 주입하며 브라우저 입력·응답·요청 inspector에 노출하지 않는다. 실제 모델링 작업/SEC 수집을 검증 목적으로 사용자 데이터에 실행하지 않는다.
 
-구현은 sec-modeling.controller.ts, service/sec-modeling.service.ts, service/sec-modeling.store.ts가 소유한다. `scripts/serve-sec-modeling-admin-fixture.cjs`의 격리 PostgreSQL·Nest에 Bruno `08-modeling-admin`의 BFF·fixture 요청 27건을 실행했다. 필드 경계를 넘는 검색어와 실제 기업명, 중복 CIK, 원문 버전 불일치를 확인했다. 전용 Playwright MCP의 Host 모델링 화면에서도 두 검색어의 결과 차이를 확인했다. Python 내부 batch 검증은 [활성 publication 배치 조회](../3-langgraph-fast/sec-modeling-status.md)를 참조한다.
+구현은 sec-modeling.controller.ts, service/sec-modeling.service.ts, service/sec-modeling.store.ts가 소유한다. `scripts/serve-sec-modeling-admin-fixture.cjs`의 격리 PostgreSQL·Nest에 Bruno `modeling/admin`의 BFF·fixture 요청 27건을 실행했다. 필드 경계를 넘는 검색어와 실제 기업명, 중복 CIK, 원문 버전 불일치를 확인했다. 전용 Playwright MCP의 Host 모델링 화면에서도 두 검색어의 결과 차이를 확인했다. Python 내부 batch 검증은 [활성 publication 배치 조회](../3-langgraph-fast/sec-modeling-status.md)를 참조한다.
 
 ## 배포와 호환성
 
