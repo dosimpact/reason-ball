@@ -14,6 +14,14 @@ uv sync
 pnpm install
 ```
 
+### Personal Research Canvas runtime
+
+To run the canvas with the signed-in Codex CLI or Antigravity ACP, set
+`RESEARCH_CANVAS_AGENT_RUNTIME=codex-cli` or `RESEARCH_CANVAS_AGENT_RUNTIME=agy-acp`
+in this package's `.env`, then restart the graph server. Leaving it unset preserves
+the existing LangGraph model and tool loop. Both CLI modes call the same turn-local
+research tools over MCP. See [runtime configuration](../docs/stock/tech-shared/3-langgraph-fast/chat-llm-provider.md#rc-runtime-001-리서치-캔버스-개인용-에이전트).
+
 ## Installed wheel
 
 Build with `pnpm build`, then install the wheel in a separate environment. From

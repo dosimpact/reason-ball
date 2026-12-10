@@ -163,6 +163,7 @@ def test_real_chat_client_invokes_only_selected_endpoint(monkeypatch, provider):
 
 @pytest.mark.parametrize("name,value", [
     ("CHAT_LLM_PROVIDER", "openai"),
+    ("RESEARCH_CANVAS_AGENT_RUNTIME", "agy-acp"),
     ("CHAT_LLM_OAUTH_MODEL", "changed-oauth-model"),
     ("CHAT_LLM_OPENAI_MODEL", "changed-openai-model"),
 ])

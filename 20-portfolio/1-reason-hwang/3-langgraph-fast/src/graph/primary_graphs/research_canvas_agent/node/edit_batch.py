@@ -19,7 +19,7 @@ class EditBatch:
         return {"chartPrices": list(self.rendered_prices.values())} if self.rendered_prices else {}
 
 
-async def stage_edit_batch(document, operations, observations, *, generate, validate, turn_id):
+async def stage_edit_batch(document, operations, observations, *, generate, validate, turn_id, patches_only=False):
     batch = EditBatch(document)
     stage = "check_edit_batch"
     operation_index = kind = None
@@ -35,6 +35,8 @@ async def stage_edit_batch(document, operations, observations, *, generate, vali
             placement = operation.get("placement")
             is_inline = operation.get("destination") == "inline"
             stage = "check_inline_destination"
+            if patches_only and (kind in ("move", "delete") or placement):
+                raise ValueError("블록 이동·삭제와 위치 지정에는 저장된 캔버스 작업본이 필요합니다.")
             if is_inline and (len(operations) != 1 or placement):
                 raise ValueError("채팅에 표시할 표나 차트는 단독으로 만들어 주세요.")
 
@@ -58,8 +60,8 @@ async def stage_edit_batch(document, operations, observations, *, generate, vali
                 edit = {"kind": kind, "patches": output["patches"]}
                 if placement:
                     edit["placement"] = {"targetId": placement["anchorId"], "position": placement["position"]}
-                elif len(operations) == 1:
-                    batch.preview = output["patches"]
+                elif patches_only or len(operations) == 1:
+                    batch.preview.extend(output["patches"])
 
             stage = "validate_draft_edit"
             batch.document = await validate(batch.document, [edit], sources)

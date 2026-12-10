@@ -64,6 +64,7 @@ from ..schemas import (
     SecQuery,
 )
 from ..state import ResearchCanvasState
+from ..tools.editing.agent_edit_input import AgentPanel
 from ..tools.research.filing_collection import sec_collection_ticker
 from ..tools.research.research_metrics import volume_profile_tool
 from ..tools.research.verified_observations import (
@@ -75,6 +76,7 @@ from ..tools.research.verified_observations import (
     verified_observation_views,
 )
 from . import deep_research
+from .agent_runtime import run_agent_research
 from .canvas_templates import (
     CANVAS_TEMPLATE_QUESTIONS,
     STARTER_TEMPLATES,
@@ -872,7 +874,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None, skill_messages=(), rendered_prices=None,
+        reference_context=None, skill_messages=(), rendered_prices=None, agent_edit=None,
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -1102,7 +1104,7 @@ def build_turn_execution(
             try:
                 await validate(next_program)
             except CanvasProgramValidationError as error:
-                if not allow_repair or not error.retryable:
+                if agent_edit is not None or not allow_repair or not error.retryable:
                     raise
                 status("추가할 화면의 형식을 확인해 한 번 수정하고 있습니다.")
                 additions = await repair_additions(parts, additions, error, active_model, check)
@@ -1174,12 +1176,12 @@ def build_turn_execution(
                 ),
             ]
             last_error = None
-            for _ in range(2):
+            for _ in range(1 if agent_edit is not None else 2):
                 ensure_edit_budget()
                 schema = RichTextEdit if editable else GeneratedUI
-                response = await active_model.with_structured_output(
-                    schema, method="function_calling", strict=False
-                ).ainvoke(messages)
+                response = agent_edit["replacement"] if agent_edit is not None else (
+                    await active_model.with_structured_output(schema, method="function_calling", strict=False).ainvoke(messages)
+                )
                 try:
                     proposal = schema.model_validate(response)
                 except ValidationError as error:
@@ -1305,7 +1307,7 @@ def build_turn_execution(
             if use_shortcuts and prepared_edit is None and request.contextMode != "answer"
             and not request.quote else None
         )
-        active_model = None if verified_request else connected_model or model or ModelSettings.from_env().build()
+        active_model = None if verified_request or agent_edit is not None else connected_model or model or ModelSettings.from_env().build()
         if request.quote and request.contextMode != "auto":
             return complete(await answer_from_canvas([request.quote.id]))
 
@@ -1319,6 +1321,7 @@ def build_turn_execution(
 
         if (
             prepared_edit == "create"
+            and agent_edit is None
             and not skill_messages
             and not has_sec_graph_observations
             and new_canvas
@@ -1371,11 +1374,14 @@ def build_turn_execution(
                 normalized["existingQueries"] = {
                     name: query.model_dump(exclude_none=True) for name, query in existing_queries.items()
                 }
-            plan = await _plan_turn(
-                active_model, normalized, observations, panel_destination="inline" if prepared_edit == "inline" else "canvas",
-                selection=prompt_selection if has_sec_graph_observations else None,
-            )
-            if prepared_edit == "create" and len(plan.panels) == 1:
+            if agent_edit is not None:
+                plan = Plan(panels=[AgentPanel.model_validate(panel) for panel in agent_edit["panels"]])
+            else:
+                plan = await _plan_turn(
+                    active_model, normalized, observations, panel_destination="inline" if prepared_edit == "inline" else "canvas",
+                    selection=prompt_selection if has_sec_graph_observations else None,
+                )
+            if agent_edit is None and prepared_edit == "create" and len(plan.panels) == 1:
                 panel = plan.panels[0]
                 intent = f"{request.question} {original_question or ''}"
                 references = set(re.findall(rf"(?<![\w$]){NAME}(?!\w)", intent)) & existing_queries.keys()
@@ -1534,7 +1540,7 @@ def build_turn_execution(
                 live_ticker if isinstance(live_ticker, str) else None
             )
             async for name, panel, visual_lines in prepare_views():
-                if panel.type == "valuation" and panel.valuation_basis == "trailing":
+                if agent_edit is None and panel.type == "valuation" and panel.valuation_basis == "trailing":
                     symbol = panel.ticker or default_ticker
                     if (symbol and symbol.upper() in verified_ttm_symbols) or (
                         not symbol and len(verified_ttm_symbols) == 1
@@ -1689,7 +1695,7 @@ def build_turn_execution(
                         if key in observations
                     }) if panel.plot == "table" and graph_context else {}
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if selected_graph_rows:
+                    if selected_graph_rows and agent_edit is None:
                         lines.extend(await _visual_program(
                             name, panel, request.question, None, "", [], selected_graph_rows,
                             model=active_model, check=check,
@@ -1760,6 +1766,11 @@ def build_turn_execution(
                     metadata.pop("asOf", None)
                     metadata["title"] = fiscal_title
                     content = f"Col([{','.join(items)}])"
+                elif panel.type == "prose" and agent_edit is not None:
+                    if not panel.visualization.strip():
+                        raise ValueError("본문 패널에 표시할 텍스트를 입력해 주세요.")
+                    binding, content = rich_text_block(name, panel_title, panel.visualization)
+                    lines.append(binding)
                 elif panel.type == "prose":
                     instruction, section_brief = request.question, panel.visualization
                     if overview_ticker:
@@ -2118,9 +2129,9 @@ def build_turn_execution(
 
     async def run_connected_canvas(
         state: ResearchCanvasState, request: Request, document: dict, writer, *,
-        skill_messages=(), defer=False, sec_pilot=False,
+        skill_messages=(), defer=False, sec_pilot=False, agent_runtime=None,
     ):
-        active_model = model or ModelSettings.from_env().build()
+        active_model = None if agent_runtime else model or ModelSettings.from_env().build()
         staged = document
         inline_program = None
         applied: list[dict] = []
@@ -2164,12 +2175,20 @@ def build_turn_execution(
                 prepared_edit=destination, observed=evidence, connected_model=active_model,
                 cached_reader=lookup, original_question=request.question, edit_target_ids=sources,
                 reference_context=references, skill_messages=skill_messages, rendered_prices=rendered_prices,
+                agent_edit=operation if agent_runtime else None,
             )
             return update["result"]
+
+        answer_only = request.contextMode == "answer" or (request.quote and request.contextMode != "auto")
 
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
             nonlocal staged, inline_program, applied, preview, last_rejection, staged_operations, preserved_rejection
             async with lock:
+                if agent_runtime and answer_only and not (
+                    len(operations) == 1 and operations[0].get("destination") == "inline"
+                ):
+                    return {"status": "rejected", "code": "answer_only", "retryable": True,
+                            "message": "이 턴은 채팅 답변 또는 인라인 시각화만 지원합니다."}
                 if applied or inline_program:
                     if operations == staged_operations:
                         return {"status": "staged", "operations": applied, "alreadyStaged": True}
@@ -2180,6 +2199,7 @@ def build_turn_execution(
                     batch = await stage_edit_batch(
                         document, operations, observations, generate=generate_edit,
                         validate=stage_draft_edits, turn_id=state.get("turnId"),
+                        patches_only=bool(agent_runtime and state.get("canvasDocument") is None),
                     )
                 except ValueError as error:
                     last_rejection = str(error)
@@ -2244,13 +2264,19 @@ def build_turn_execution(
                 return {"status": "staged", "templateId": template_id, "summary": summary, "operations": applied}
 
         declarations = statements(request.program) if request.program else {}
+        canvas_blocks = {block.id: block for block in (request.blocks or [])} if agent_runtime else {}
+        for block in request.canvas or []:
+            legacy = canvas_blocks.get(block.id)
+            if legacy and legacy.program and not block.program:
+                block = block.model_copy(update={"program": legacy.program})
+            canvas_blocks[block.id] = block
         references = []
         evidence_budget = 16_000
-        for block in request.canvas or []:
+        for block in canvas_blocks.values():
             if block.id not in reference_ids:
                 continue
-            related = reachable_statements(declarations, block.statement)
-            evidence, evidence_budget = displayed_evidence(related, block.evidence, evidence_budget)
+            related = reachable_statements(declarations, getattr(block, "statement", None))
+            evidence, evidence_budget = displayed_evidence(related, getattr(block, "evidence", []), evidence_budget)
             current_text = rich_text_excerpt(related, request.richTextState or {})
             references.append({
                 "blockId": block.id,
@@ -2264,10 +2290,11 @@ def build_turn_execution(
         canvas = {
             "newCanvas": not request.program,
             "selectedIds": reference_ids,
-            "blocks": [_context_summary(block) for block in request.canvas or []],
+            "blocks": [_context_summary(block) for block in canvas_blocks.values()],
             "references": references,
             "history": [message.model_dump() for message in (request.history or [])[-6:]],
             **({"quote": request.quote.model_dump()} if request.quote else {}),
+            **({"answerOnly": True} if agent_runtime and answer_only else {}),
         }
 
         async def finish_connected_canvas(result):
@@ -2310,6 +2337,17 @@ def build_turn_execution(
                 invalidate_sec=invalidate_sec, skill_messages=skill_messages, sec_pilot=sec_pilot,
                 stage_canvas_template=stage_canvas_template,
             )
+        if agent_runtime:
+            runtime_name = "Antigravity ACP" if agent_runtime == "agy-acp" else "Codex CLI"
+            writer({"type": "status", "message": f"{runtime_name}로 리서치 캔버스 조사를 시작합니다."})
+            if answer_only:
+                kwargs.pop("stage_canvas_template", None)
+            kwargs["agent_edits"] = True
+            prepared = deep_research.prepare_research(*args, **kwargs)
+            result = prepared if isinstance(prepared, deep_research.ResearchResult) else await run_agent_research(
+                agent_runtime, prepared,
+            )
+            return await finish_connected_canvas(result)
         if defer:
             research = deep_research.prepare_research(*args, **kwargs)
             return research, finish_connected_canvas

@@ -22,6 +22,14 @@ Studio는 `3-langgraph-fast`에서 `LANGGRAPH_DISABLE_FILE_PERSISTENCE=true uv r
 
 작업본 Bruno 컬렉션 `31-research-canvas-drafts`는 중복 ID 거절 뒤 기존 대화와 버전이 보존되는지 검사한다. 격리된 Host·FastAPI와 Playwright MCP의 실제 모델 편집에서는 기존 메모를 유지하고 끝에 새 편집 가능한 메모를 추가했다. 새 브라우저에서 두 블록의 본문과 대화 두 턴을 복원했고 버전은 1에서 2로 증가했다.
 
+### RC-RUNTIME-001 외부 에이전트와 공유 도구
+
+개인용 Codex CLI와 Antigravity ACP는 한 턴의 조사 작업을 수행한다. 캔버스는 현재 질문·작업본 맥락을 전달하고 해당 턴의 허용 도구를 임시 로컬 MCP 서버로 제공한다. 두 에이전트가 같은 조사를 요청하면 같은 도구와 관측값 저장소를 사용한다. 실행 중 검증된 편집은 기존 턴 확정 절차로 저장한다. MCP 서버는 턴마다 다른 포트와 임의 경로를 사용하며 턴이 끝나면 종료된다. [환경변수와 실행 방식](../tech-shared/3-langgraph-fast/chat-llm-provider.md#rc-runtime-001-리서치-캔버스-개인용-에이전트)
+
+작업본 없이 API를 직접 호출하면 최상위 추가와 대상 수정은 순서 있는 패치로 반환한다. 블록 이동·삭제·특정 위치 삽입에는 저장된 작업본이 필요하다.
+
+라이브 회귀 문항은 `price-and-volume-01`이다. 두 모드의 독립 브라우저에서 같은 63개 일봉(2026-09-14~2026-12-10)으로 두 차트를 표시하고 작업본에 저장했다. 마지막 수정 종가는 125.57 USD, Wilder RSI(14)의 독립 재계산값은 31.2037, 화면값은 31.20이었다. 시작 질문 전체와 모든 편집 유형의 실모델 동등성은 미검증이다. 재현 시 각 모드의 전용 Host에서 [LLM 회귀 절차](../../../1-fe-host/llm-e2e/README.md)에 따라 `--grep price-and-volume-01`을 실행한다.
+
 ## 캔버스와 분석 대화
 
 저장형 대화는 그래프의 `messages`와 `turnMetadata`에 기록한다. 작업본 API의 `conversation[]`에서 인라인 채팅의 DSL과 입력값을 각각 `inlineChatProgram`·`inlineChatState`로 읽고 편집한다. SSE `answer` 이벤트의 `program`은 Host에서 `inlineChatProgram`으로 매핑한다. [저장 및 호환 계약](#rc-conversation-001-대화-메시지와-실행-응답)

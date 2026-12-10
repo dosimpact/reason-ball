@@ -613,6 +613,7 @@ def prepare_research(
     skill_messages: tuple[HumanMessage, ...] | list[HumanMessage] = (),
     invalidate_sec: Callable[[str], None] | None = None,
     sec_pilot: bool | None = None,
+    agent_edits: bool = False,
 ) -> PreparedResearch | ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
     from ..schemas import (
@@ -969,7 +970,9 @@ def prepare_research(
     if connected and stage_canvas_edit is not None:
         stage = stage_canvas_edit
 
-        @tool
+        from ..tools.editing.agent_edit_input import AgentEditInput
+
+        @tool(args_schema=AgentEditInput if agent_edits else None)
         async def edit_canvas(operations: CanvasEdits) -> dict:
             """Stage an ordered batch of changes to the current canvas using known block IDs."""
             async with edit_lock:

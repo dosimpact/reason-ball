@@ -23,6 +23,7 @@ from ..diagnostics import log_failure
 from ..schemas import CanvasBlockLimitError, Request
 from ..state import PendingCanvasTurn, ResearchCanvasState
 from ..tools.editing.layout_operations import LayoutRequest, requested_canvas_operation
+from .agent_runtime import selected_agent_runtime
 from .deep_research import PreparedResearch, ResearchResult, research_brief
 from .openui.edit_validation import edit_deadline
 from .research_loop import apply_skills, call_model, run_tools, validate_todos
@@ -124,6 +125,29 @@ def _load_canvas_skills(state: ResearchCanvasState, *, automatic: bool):
     )}
 
 
+def _stateless_draft(request: Request) -> dict:
+    """Use the same Host staging contract for API requests without a saved draft."""
+    blocks = {}
+    for block in [*(request.blocks or []), *(request.canvas or [])]:
+        existing = blocks.get(block.id, {})
+        fields = block.model_dump(exclude_none=True, include={
+            "id", "title", "program", "parentId", "query", "source", "sourceUrl", "asOf", "analysisAt",
+        })
+        if declaration := getattr(block, "statement", None):
+            fields["declaration"] = declaration
+        layout = {"x": 0, "y": len(blocks), "w": 24, "h": 10}
+        for key in layout:
+            if (value := getattr(block, key, None)) is not None:
+                layout[key] = value
+        blocks[block.id] = {**existing, **fields, "layout": layout, "pinned": False}
+    return {
+        "id": "stateless", "title": "리서치 캔버스", "conversation": [],
+        "blocks": list(blocks.values()), "state": request.state or {},
+        **({"ticker": request.ticker} if request.ticker else {}),
+        **({"program": request.program} if request.program else {}),
+    }
+
+
 def _execution_error(turn_id, error):
     if isinstance(error, CanvasBlockLimitError):
         log_failure("run_failed", stage="execute_graph", reason="block_limit", turn_id=turn_id)
@@ -167,6 +191,15 @@ def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
             layout = None if pilot else layout_request(turn)
             if layout:
                 turn.stage(_turn_result([], layout.answer), turn.draft_for_editing(), connected=False, layout=layout)
+                return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
+            runtime = selected_agent_runtime() if canvas_agent is research_brief else None
+            if runtime:
+                draft = turn.draft_for_editing() or _stateless_draft(request)
+                update, staged = await run_connected_canvas(
+                    state, request, draft, turn.write, skill_messages=turn.skill_messages,
+                    sec_pilot=pilot, agent_runtime=runtime,
+                )
+                turn.stage(update, staged, connected=True)
                 return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
             if use_response_renderer:
                 return Command(update={"canvasTurnRuntime": turn}, goto="model")

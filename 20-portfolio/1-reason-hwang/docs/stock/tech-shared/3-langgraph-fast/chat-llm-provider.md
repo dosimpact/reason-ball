@@ -43,6 +43,20 @@ SEC 임베딩은 로컬 Ollama의 `SEC_OLLAMA_BASE_URL`을 사용한다. 추출 
 `uv run pytest tests/test_chat_model_settings.py`로 Terra 기본값과 세 모델 선택의 우선순위를 확인했다.
 실제 OAuth 프록시에서 서버 설정으로 선택한 세 모델이 각각 응답했고, 리서치 캔버스와 같은 Responses 클라이언트의 기본 응답 모델은 `gpt-6.1-terra`였다. FastAPI와 LangGraph 재시작 후 상태 응답 및 프로세스의 Terra 환경값을 확인했다.
 
+## RC-RUNTIME-001 리서치 캔버스 개인용 에이전트
+
+`3-langgraph-fast/.env`에서 `RESEARCH_CANVAS_AGENT_RUNTIME` 하나로 캔버스에서 조사 작업을 수행할 에이전트를 선택한다. 실제 서비스를 실행하는 OS 사용자가 해당 CLI에 먼저 로그인한다. 설정을 바꾸면 FastAPI와 Studio 및 관련 워커를 다시 시작한다.
+
+| 설정 | 실행 방식 |
+| --- | --- |
+| 미설정 | 기존 LangGraph 조사 루프가 공통 모델 설정을 사용한다. |
+| `codex-cli` | 로그인된 공식 Codex CLI의 `codex exec`에 질문과 턴 전용 MCP 서버를 전달한다. |
+| `agy-acp` | 공식 Antigravity CLI의 `agy acp`와 ACP 세션을 열어 질문과 같은 MCP 서버를 전달한다. |
+
+실행 전 서버 OS 계정에서 Codex는 `codex login status`, AGY는 `agy models`로 로그인 상태를 확인한다. 검증한 버전은 Codex CLI 0.175.0과 AGY CLI 1.5.28이다. 실행 중인 서버에서는 턴의 실행 활동에 나타나는 “Codex CLI” 또는 “Antigravity ACP”로 선택된 경로를 확인한다. 선택한 실행 파일이나 인증에 문제가 있으면 해당 턴에서 오류를 반환한다.
+
+두 CLI 모드는 개인이 자신의 로그인으로 실행하는 로컬 캔버스용이다. AGY 작업 위임 프록시와 Codex HTTP 프록시를 별도로 기동할 필요가 없다. 일반 채팅·SEC 추출·임베딩은 각 기능의 기존 설정을 따른다. [캔버스 턴과 도구](../../research-canvas/INDEX.md#rc-runtime-001-외부-에이전트와-공유-도구)
+
 ## AGY-TASK-001 Antigravity 작업 provider
 
 개인 로컬 환경에서 Antigravity에 독립된 작업을 맡길 때 아래 변수를 `3-langgraph-fast/.env`에 설정한다. `AGENT_TASK_PROVIDER=disabled`가 배포 예시와 미설정 시 기본값이다.

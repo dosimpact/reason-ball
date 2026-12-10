@@ -52,7 +52,7 @@ def execution_version():
     for name in ("langgraph.json", "uv.lock"):
         digest.update(distribution_file(name).read_bytes())
     for name in (
-        "OPENAI_MODEL", "OPENAI_BASE_URL", "CHAT_LLM_PROVIDER",
+        "OPENAI_MODEL", "OPENAI_BASE_URL", "CHAT_LLM_PROVIDER", "RESEARCH_CANVAS_AGENT_RUNTIME",
         "CHAT_LLM_OAUTH_MODEL", "CHAT_LLM_OAUTH_BASE_URL",
         "CHAT_LLM_OPENAI_MODEL", "CHAT_LLM_OPENAI_BASE_URL",
     ):
