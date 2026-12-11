@@ -17,6 +17,19 @@ def render_panel(payload, **kwargs):
     return observation_panel(observations, model)
 
 
+def test_chart_preserves_partial_operating_income_without_inventing_a_zero():
+    result = render_panel(
+        {"rows": [
+            {"periodEnd": "2024-12-31", "revenueBillions": 3},
+            {"periodEnd": "2025-12-31", "revenueBillions": 2, "operatingIncomeBillions": -1},
+        ]},
+        plot="bar", category="periodEnd", value_fields=["revenueBillions", "operatingIncomeBillions"],
+    )
+    args = json.loads("[" + result.split('Chart(', 1)[1].split(')', 1)[0] + "]")
+    assert args[3] == ["revenueBillions", "operatingIncomeBillions"]
+    assert [point["operatingIncomeBillions"] for point in args[1]] == [None, -1]
+
+
 def test_observation_table_links_each_verified_sec_filing():
     source = "https://www.sec.gov/Archives/edgar/data/320193/facts.htm"
     result = render_panel(

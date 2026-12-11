@@ -23,7 +23,7 @@ _FILING_TERMS = re.compile(
     r"(?:annual|quarterly|earnings|business)\s+reports?|"
     r"earnings (?:release|results|call)|financial statements?|"
     r"(?:annual|quarterly)\s+(?:revenue|earnings|results|net income)|"
-    r"operating margin|company (?:profile|overview|introduction)|"
+    r"operating margin|company (?:profile|overview|introduction|analysis)|business analysis|"
     r"suppliers?|supply[- ]chain|customer concentration|major customers?|key customers?|"
     r"introduce\s+[\w.-]+)\b|"
     r"공시|공급업체|공급사|고객사|거래\s*관계|공급망.{0,14}(?:의존|위험)|"
@@ -55,7 +55,7 @@ _REPORTED_EARNINGS = re.compile(
 )
 _BROAD_TERMS = re.compile(
     r"\b(?:summari[sz]e|summary|overview|introduction|introduce|report|"
-    r"analyse|analyze|review|assessment|dashboard|drivers|outlook|risks)\b|"
+    r"analyse|analyze|analysis|review|assessment|dashboard|drivers|outlook|risks)\b|"
     r"요약|정리해|개요|소개|분석|검토|대시보드|브리핑|모니터|전망|"
     r"동향|현황|핵심|주요\s*사업|보고서|리스크|위험\s*요인",
     re.IGNORECASE,
@@ -70,8 +70,8 @@ _EXPLICIT_FOCUS = re.compile(
     re.IGNORECASE,
 )
 _BUSINESS_REPORT_TERMS = re.compile(
-    r"\b(?:overview|introduction|introduce|dashboard|drivers|outlook|risks)\b|"
-    r"개요|소개|대시보드|브리핑|모니터|전망|핵심|주요\s*사업|리스크|위험\s*요인",
+    r"\b(?:overview|introduction|introduce|dashboard|drivers|outlook|risks|(?:company|business) analysis)\b|"
+    r"(?:회사|기업)\s*분석|개요|소개|대시보드|브리핑|모니터|전망|핵심|주요\s*사업|리스크|위험\s*요인",
     re.IGNORECASE,
 )
 _SUMMARY_TERMS = re.compile(r"요약|\b(?:summari[sz]e|summary)\b", re.IGNORECASE)

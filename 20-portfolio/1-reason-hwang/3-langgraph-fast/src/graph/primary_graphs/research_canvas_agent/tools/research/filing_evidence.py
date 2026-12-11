@@ -391,17 +391,35 @@ def _visible_blocks(source: str) -> list[str]:
 
 def _excerpts(source: str, filing: dict) -> list[dict]:
     blocks = _visible_blocks(source)
+    if filing["form"].startswith("8-K"):
+        # Current reports are organized by event Item (e.g. 5.02), irrespective of topic keywords.
+        excerpts = []
+        for index, line in enumerate(blocks):
+            header = ITEM_HEADER_RE.match(line)
+            if not header or not re.fullmatch(r"\d\.\d{2}", header["code"]):
+                continue
+            passage = [line]
+            for following in blocks[index + 1:index + 6]:
+                if ITEM_HEADER_RE.match(following) or following.casefold().strip(". ") in {"signature", "signatures"}:
+                    break
+                passage.append(following)
+            excerpts.append({"topic": "currentReportItem", "itemCode": header["code"],
+                             "text": "\n".join(passage)[:660], "sourceUrl": filing["sourceUrl"]})
+        if excerpts:
+            return excerpts[:12]
     management_code = "2" if filing["form"].startswith("10-Q") else "7"
     management = None
     topics: dict[str, list[tuple[int, int]]] = {
         key: [] for key in ("business", *_TOPICS, "riskFactors")
     }
     item = ""
+    item_codes = []
     for index, line in enumerate(blocks):
         if (header := ITEM_HEADER_RE.match(line)) and len(line) < 200:
             item = header["code"].upper()
             if item == management_code and "discussion" in line.casefold():
                 management = index
+        item_codes.append(item)
         if index < 1 or re.search(
             r"forward.looking statements|you should carefully read|should be read in conjunction",
             line,
@@ -453,7 +471,7 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
             following = (
                 blocks[index + 1 : index + 5] if len(blocks[index]) < 180 else []
             )
-            if topic == "business":
+            if following:
                 next_item = next((i for i, line in enumerate(following) if ITEM_HEADER_RE.match(line)), len(following))
                 following = following[:next_item]
             excerpt = "\n".join([blocks[index], *following])[:660].strip()
@@ -462,7 +480,7 @@ def _excerpts(source: str, filing: dict) -> list[dict]:
             used.add(index)
             excerpts.append(
                 {"topic": topic, "text": excerpt, "sourceUrl": filing["sourceUrl"],
-                 **({"itemCode": "1"} if topic == "business" else {})}
+                 **({"itemCode": item_codes[index]} if item_codes[index] else {})}
             )
     return excerpts
 
@@ -551,7 +569,8 @@ async def read_filing_evidence(
     metadata = None
     for filing in sorted(
         candidates.values(),
-        key=lambda row: (row["reportDate"], row["filingDate"]),
+        key=lambda row: (row["filingDate"] if form.startswith("8-K") else row["reportDate"],
+                         row["filingDate"], row["accession"]),
         reverse=True,
     ):
         try:

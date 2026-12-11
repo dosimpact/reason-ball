@@ -22,13 +22,31 @@
 | `sec-filing-pilot` | 명시 선택 또는 기존 파일럿 진입 조건이 지정 검색 도구를 활성화한다. 기존 답변 지침과 함께 적용할 수 있다. |
 | `evidence-brief`, `compare-scenarios`, `review-assumptions` | 동일한 턴의 조사·작성 지침으로 적용한다. |
 
+## RC-PROMPT-001 조사 규칙 작성과 탐색
+
+[프롬프트 디렉터리](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts/)에서 다음 순서로 관리한다.
+
+| 용도 | 편집 위치 | 모델이 받는 시점 |
+| --- | --- | --- |
+| 조사 역할과 공통 계약 | `research.md` | 조사 시스템 프롬프트의 첫 부분 |
+| 매번 필요한 기본 지침 | `defaults/*.md` | 메인 파일 뒤에 파일명 오름차순으로 결합 |
+| 특정 주제의 상세 규칙 | `catalog/<주제>/<규칙>.md` | 모델이 해당 파일을 요청한 턴 |
+| 계획과 주제별 지침 | `planning.md`, `profiles/*.md` | 기존 계획 단계와 질문 유형 선택에 따라 추가 |
+
+기본 규칙을 추가할 때는 `defaults/25-example.md`처럼 적용 순서를 나타내는 이름으로 UTF-8 Markdown을 저장하고 FastAPI를 재시작한다. 상세 규칙은 주제 디렉터리 아래 내용이 드러나는 이름으로 저장한다. 하위 디렉터리를 더 나눌 수 있으며 별도 등록 코드는 필요 없다. 사용자에게 제공하는 `/스킬`은 기존 스킬 카탈로그가 관리한다.
+
+일반 조사 루프에서 에이전트는 `canvas_prompt_catalog(action="list")`로 주제 목록을 보고, 관련 경로를 다시 목록 조회한 뒤 `action="read"`로 선택한 본문을 읽는다. `name_contains`는 현재 디렉터리의 이름에서 대소문자를 구분하지 않고 후보를 좁힌다. 목록은 20개, 본문은 4,000자씩 반환한다. 다음 페이지가 있으면 응답의 `nextOffset`을 같은 경로의 `offset`으로 전달한다. 파일당 한도는 64 KiB다. 탐색 전용 호출은 턴당 여섯 번까지 별도로 집계해 공시 조회와 편집에 필요한 조사 예산을 확보한다. 카탈로그는 로컬 Markdown 전용이며 숨김 파일과 심볼릭 링크를 제외한다. 조회한 규칙은 방법론으로 사용하고, 차트와 인용은 별도의 데이터 조회 결과에 연결한다. LangGraph 조사 모델은 도구를 직접 호출하며 Codex CLI와 AGY ACP는 같은 도구를 턴 전용 MCP로 호출한다. 단일 전용 검색기로 고정된 SEC 어휘 파일럿은 기존 범위를 유지한다.
+
 ## SEC 기반 기업 소개
 
-1. `read_filing_report`에서 요청 종목의 10-K와 Item 1 사업 설명을 확인한다. 원문 발췌와 공시 링크를 본문 생성에 전달한다.
-2. `read_company_filings(annual_years=3)`로 최근 완료 회계연도의 연결 매출과 확인 가능한 영업이익률을 읽는다. 회계연도 종료일과 단위, 공시 원문을 함께 확인한다.
-3. `edit_canvas`에서 사업 소개와 매출 차트, 링크가 있는 표를 한 번에 작성한다. 차트와 표는 같은 연간 관측을 사용한다. 확인 가능한 기간만 표시하고 비교 가능한 수치가 없으면 조회 범위를 설명한다. 명시적인 표 전용·대화 전용·인라인 요청은 요청 범위를 따른다.
+1. [회사 분석 기본 규칙](../../../3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/prompts/defaults/20-company-analysis.md)에 따라 미국 국내 발행사의 최근 10-K 한 건에서 Item 1·1A·7·8의 사업, 위험, 경영진 설명, 연결 재무제표를 확인한다. 최신 8-K 한 건의 제출일과 실제 Item에서 무엇이 달라졌는지 확인하고 공시 링크를 붙인다. 로컬 자료만 확인했거나 원문이 없으면 조회 범위를 밝힌다.
+2. `read_company_filings(annual_years=3)`로 최근 완료 회계연도의 연결 매출과 영업이익 금액을 확인한다. 같은 통화·배율로 차트를 작성하고 원문 링크를 표에 제공한다. 결측은 비워 두고 손실은 음수로 표시한다. 사용자가 영업이익률을 요청하면 금액과 단위를 구분한다.
+3. 캔버스에는 확보한 관측 ID를 하나의 생성 작업에 전달해 공시 요약과 차트·출처를 함께 작성한다. 작업본이 연결된 포괄적 공시 분석은 여러 공시와 재무 차트를 렌더링할 수 있도록 기존 조사·편집의 전체 시간 한도를 150초로 적용한다. 일반 조사와 전용 SEC 어휘 파일럿은 90초다. 특정 공시·기간·단일 지표나 표·대화 전용 요청은 지정 범위에 맞춘다.
 
 ## 검증
+
+- RC-PROMPT-001은 Python 캔버스 회귀 406건과 Bruno 도구·스킬 회귀 5요청으로 확인했다. wheel에 조사 프롬프트와 규칙 Markdown 25개가 포함됐고 별도 환경에서 설치된 FastAPI 기동과 OpenAPI 조회가 성공했다. Codex CLI·AGY ACP는 모의 모델 실행기와 실제 턴 MCP 연결로 같은 카탈로그 도구 제공을 검증했다.
+- 격리 Host와 GPT OAuth 실모델에 NVIDIA 기본 회사 분석을 요청했다. 모델이 루트와 공시 디렉터리를 차례로 조회하고 8-K 규칙 본문을 읽은 뒤, 저장소에서 확인한 10-K·8-K와 연간 재무를 조사했다. 브라우저의 매출·영업이익 차트와 공시 출처 표가 같은 세 회계기간을 사용했고 83.1초에 작업본 리비전 2로 저장됐다. 공시 본문에 연간 관측을 함께 전달하며, 이미 본문이 해석한 자료로 재무 수치만 보는 별도 자동 요약을 덧붙이지 않는다.
 
 - Python은 `3-langgraph-fast`에서 `pnpm test tests/test_research_canvas*.py tests/server/test_research_canvas*.py tests/test_sec_lexical_pilot.py tests/server/test_threads_runs_api.py tests/server/test_postgres_runtime_contract.py`로 재현한다. 자동·명시 지침 병합, 원문 보존, 분기 자료 필터링, SEC 파일럿의 1회 검색·해석, 인용, 정형 예제, 기존 체크포인트와 저장 직전 재개, 커밋 실패 롤백을 확인했다. 382건이 통과했으며 wheel에 카탈로그의 `SKILL.md` 9개가 포함된다.
 - [Bruno](../../../3-langgraph-fast/bruno-api-tests/01-langgraph/research-canvas/51-research-canvas-skills/) 5요청은 공개 메타데이터, 잘못된 ID 거절, 자동·명시 스킬의 공존, 원문·후속 턴 저장, SSE 조회·편집 기록을 검증한다. 분기 매출 픽스처에 연간 값과 다른 지표를 섞어 표·차트에 섞이지 않는지 확인한다.

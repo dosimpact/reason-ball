@@ -346,13 +346,14 @@ async def test_standard_company_overview_repairs_missing_chart_and_keeps_one_int
     annual = {
         "evidenceKind": "annual_company_financials",
         "ticker": "NVDA",
-        "rows": [{"periodEnd": "2026-01-25", "revenueBillions": 215.938, "filingUrl": "https://www.sec.gov/Archives/source"}],
+        "rows": [{"periodEnd": "2026-01-25", "revenueBillions": 215.938, "operatingIncomeBillions": 130,
+                  "filingUrl": "https://www.sec.gov/Archives/source"}],
     }
     table = {
         "type": "observation", "title": "연간 실적", "plot": "table", "observation_id": "annual",
         "category": "periodEnd", "value_fields": ["revenueBillions", "filingUrl"],
     }
-    chart = {**table, "title": "매출 추이", "plot": "bar", "value_fields": ["revenueBillions"]}
+    chart = {**table, "title": "매출 추이", "plot": "bar", "value_fields": ["revenueBillions", "operatingIncomeBillions"]}
     prose = {"type": "prose", "title": "기업 소개"}
     prompts = []
 
@@ -371,9 +372,29 @@ async def test_standard_company_overview_repairs_missing_chart_and_keeps_one_int
     )
 
     assert "chart of revenueBillions by periodEnd" in prompts[1]
+    assert "operatingIncomeBillions by periodEnd" in prompts[1]
     assert {(panel.observation_id, panel.plot) for panel in result.panels if panel.type == "observation"} == {
         ("annual", "table"), ("annual", "bar"),
     }
+    assert result.synthesize_evidence is False
+
+
+@pytest.mark.asyncio
+async def test_freeform_filing_overview_keeps_only_the_grounded_interpretation():
+    class Model:
+        def with_structured_output(self, *_args, **_kwargs):
+            async def plan(_messages):
+                return {"panels": [{"type": "prose", "title": "사업과 공시 해석"}], "synthesize_evidence": True}
+            return SimpleNamespace(ainvoke=plan)
+
+    result = await _plan_turn(
+        Model(), {"question": "NVIDIA 회사 분석", "turnContext": "NVIDIA의 기본 회사 분석 캔버스를 만들어 줘"},
+        {
+            "filing": {"tool": "read_filing_report", "args": {}, "payload": {}},
+            "annual": {"tool": "read_company_filings", "args": {}, "payload": {"evidenceKind": "annual_company_financials"}},
+        }, panel_destination="canvas",
+    )
+    assert result.panels[0].type == "prose"
     assert result.synthesize_evidence is False
 
 
@@ -384,7 +405,7 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
         return {
             "source": "SEC EDGAR",
             "annualFinancials": [
-                {"periodEnd": "2026-01-25", "revenue": 215.938e9, "operatingMarginPct": 60.4,
+                {"periodEnd": "2026-01-25", "revenue": 215.938e9, "operatingIncome": -1.25e9, "operatingMarginPct": -0.58,
                  "filed": "2026-02-25", "filingUrl": "https://www.sec.gov/Archives/edgar/data/1045810/2026"},
                 {"periodEnd": "2024-01-28", "revenue": 60.922e9, "operatingMarginPct": 54.1},
                 {"periodEnd": "2025-01-26", "revenue": 130.497e9,
@@ -405,6 +426,8 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
     assert payload["evidenceKind"] == "annual_company_financials"
     assert payload["missingCount"] == 1
     assert [row["revenueBillions"] for row in payload["rows"]] == [130.497, 215.938]
+    assert [row["operatingIncomeBillions"] for row in payload["rows"]] == [None, -1.25]
+    assert payload["fieldUnits"]["operatingIncomeBillions"] == "billion USD"
     assert payload["rows"][0]["operatingMarginPct"] is None
     assert payload["fieldUnits"]["revenueBillions"] == "billion USD"
 

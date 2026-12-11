@@ -87,7 +87,7 @@ def _table(columns, rows, extras=None):
 
 
 def _chart(plot, rows, category, values, unit=None):
-    data = [{key: row[key] for key in [category, *values]} for row in rows]
+    data = [{key: row.get(key) for key in [category, *values]} for row in rows]
     arguments = [plot, data, category, values]
     if unit == "%":
         arguments.append("percent")
@@ -284,7 +284,11 @@ def observation_panel(observations, panel, *, extended_charts=False):
         ))
     else:
         table = _table(columns, rows)
-        numeric = [key for key in values if all(_number(row.get(key)) for row in rows)]
+        numeric = [
+            key for key in values
+            if any(_number(row.get(key)) for row in rows)
+            and all(row.get(key) is None or _number(row[key]) for row in rows)
+        ]
         units = {payload.get("fieldUnits", {}).get(field, payload.get("unit")) for field in numeric}
         if len(units) > 1 and panel.plot in ("line", "bar"):
             for field in numeric:

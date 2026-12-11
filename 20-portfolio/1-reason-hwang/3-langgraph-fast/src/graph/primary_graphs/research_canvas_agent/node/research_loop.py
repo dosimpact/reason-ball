@@ -12,6 +12,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command
 from typing_extensions import TypedDict
 
+from ..tools.prompt_catalog import MAX_CATALOG_CALLS, canvas_prompt_catalog
 from .provider_tool_search import (
     ResearchToolSearch,
     ToolSearchRejected,
@@ -39,6 +40,7 @@ class ResearchLoopState(TypedDict, total=False):
     todos: list[dict]
     todo_errors: dict
     model_turns: int
+    catalog_turns: int
     route: Literal["model", "validate_todos", "__end__"]
     answer: BaseMessage
 
@@ -69,6 +71,11 @@ async def call_model(state: ResearchLoopState, runtime: Runtime[ResearchLoopCont
             f"tool calls: {json.dumps(list(context.guard.sec_rechecks.values()), ensure_ascii=False)}"
         ))
         return {"model_turns": turns + 1, "route": "model", "messages": [*messages, reminder]}
+    # A catalog-only exchange uses its own bounded allowance so walking a directory
+    # and reading a rule still leaves a full research and editing budget.
+    catalog_turns = state.get("catalog_turns", 0)
+    if catalog_turns < MAX_CATALOG_CALLS and all(call["name"] == canvas_prompt_catalog.name for call in answer.tool_calls):
+        return {"catalog_turns": catalog_turns + 1, "route": "validate_todos", "messages": [*messages, answer]}
     if turns + 1 == context.max_model_turns:
         raise ResearchModelTurnLimit
     return {"model_turns": turns + 1, "route": "validate_todos", "messages": [*messages, answer]}

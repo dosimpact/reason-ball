@@ -23,6 +23,7 @@ from graph.subgraph.openui_output.catalog import load_openui_catalog
 from graph.subgraph.openui_output.workflow import GeneratedUI
 
 from ...diagnostics import log_failure
+from ...prompts.turn import REPAIR_PROMPT
 from ...schemas import BLOCK_LIMIT_MESSAGE, MAX_CANVAS_PROGRAM_LENGTH
 from .program import reachable_statements, render, scoped_patch, tokens
 
@@ -158,12 +159,7 @@ async def repair_additions(
         raise error
     ensure_edit_budget()
     messages = [
-        SystemMessage(content=load_openui_catalog() + """
-Repair only the listed new declarations using the exact component catalog. Return those declarations
-in GeneratedUI.program with the same names. Keep the intended panels, their content/data,
-and existing dependent references. Preserve the same Query and Action calls. Read-only
-declarations and diagnostic values are context; never include or edit them in the response.
-"""),
+        SystemMessage(content=load_openui_catalog() + "\n" + REPAIR_PROMPT),
         HumanMessage(content=json.dumps({
             **error.model_payload(),
             "invalidNewDeclarations": mutable,

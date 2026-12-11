@@ -44,7 +44,9 @@ from ..prompts.compose import (
     select_prompt_profiles,
 )
 from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
+from ..prompts.turn import SEC_PILOT_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
+from ..tools.prompt_catalog import MAX_CATALOG_CALLS, canvas_prompt_catalog
 from .canvas_templates import CanvasTemplateId
 from .openui.edit_validation import edit_deadline
 from .openui.panels.sec_fiscal_views import _quarter_slots, _quarterly_rows
@@ -63,6 +65,7 @@ _MAX_READS = 16
 _MAX_EDIT_ATTEMPTS = 3
 _MAX_MODEL_TURNS = 12
 _RESEARCH_TIMEOUT_SECONDS = 90
+_BROAD_FILING_CANVAS_TIMEOUT_SECONDS = 150
 _MAX_TOOL_RESULT = 24_000
 _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
@@ -84,6 +87,7 @@ _SPECIALIST_ACTIVITY = {
 }
 _TOOL_ACTIVITY = {
     **_SPECIALIST_ACTIVITY,
+    "canvas_prompt_catalog": "분석 규칙 카탈로그",
     "list_fred_series": "FRED 시계열 목록",
     "read_fred_series": "FRED 시계열 조회",
     "read_company_filings": "기업 공시 조회",
@@ -228,7 +232,7 @@ def _sec_rows(snapshot: dict) -> dict:
             "coverage": "Latest period in the service snapshot. A filing feed check is required before claiming it is the issuer's latest public filing."}
 
 
-def _annual_revenue_evidence(snapshot: dict, years: int) -> dict:
+def _annual_financial_evidence(snapshot: dict, years: int) -> dict:
     currency = _label(snapshot.get("currency"), 8)
     source = _label(snapshot.get("source"))
     if not currency and source and source.startswith("SEC EDGAR"):
@@ -237,6 +241,7 @@ def _annual_revenue_evidence(snapshot: dict, years: int) -> dict:
         row["periodEnd"]: {
             "periodEnd": row["periodEnd"],
             "revenueBillions": row["revenue"] / 1e9,
+            "operatingIncomeBillions": row["operatingIncome"] / 1e9 if _number(row.get("operatingIncome")) else None,
             "operatingMarginPct": row["operatingMarginPct"] if _number(row.get("operatingMarginPct")) else None,
             "filed": row["filed"] if _iso_day(row.get("filed")) else None,
             "filingUrl": row["filingUrl"],
@@ -254,7 +259,10 @@ def _annual_revenue_evidence(snapshot: dict, years: int) -> dict:
         "asOf": rows[-1]["periodEnd"] if rows else None,
         "frequency": "annual",
         "unit": currency,
-        "fieldUnits": {"revenueBillions": f"billion {currency}", "operatingMarginPct": "%"} if currency else {},
+        "fieldUnits": {
+            "revenueBillions": f"billion {currency}", "operatingIncomeBillions": f"billion {currency}",
+            "operatingMarginPct": "%",
+        } if currency else {},
         "rows": rows,
         "sources": [{"id": row["periodEnd"], "url": row["filingUrl"]} for row in rows],
         "requestedCount": years,
@@ -262,7 +270,7 @@ def _annual_revenue_evidence(snapshot: dict, years: int) -> dict:
         "missingCount": years - len(rows),
         "scopeNote": (
             f"{years}개 회계연도 요청 · 출처로 확인된 연간 연결 매출 {len(rows)}개. "
-            "영업이익률은 비교 가능한 보고 수치가 있는 경우에만 표시합니다."
+            "영업이익과 영업이익률은 비교 가능한 보고 수치가 있는 경우에만 표시합니다."
         ),
     }
 
@@ -290,6 +298,7 @@ class _ResearchTools:
         self._observation_ids: dict[str, str] = {}
         self._next_observation_id = 1
         self.reads = 0
+        self.catalog_reads = 0
         self.edit_attempts = 0
         self.has_evidence = False
         self.sec_rechecks: dict[str, tuple] = {}
@@ -312,9 +321,9 @@ class _ResearchTools:
         names = self.finalization_tools if self.finalizing else self.names
         return [
             candidate for candidate in tools
-            if candidate.name in names and (
-                candidate.name != "collect_missing_sec_filings" or self.collection_available()
-            )
+            if candidate.name in names
+            and (candidate.name != canvas_prompt_catalog.name or self.catalog_reads < MAX_CATALOG_CALLS)
+            and (candidate.name != "collect_missing_sec_filings" or self.collection_available())
         ]
 
     async def awrap_tool_call(self, request, handler):
@@ -333,9 +342,13 @@ class _ResearchTools:
                 name=name,
                 tool_call_id=call_id,
             )
-        limit_reached = self.edit_attempts >= _MAX_EDIT_ATTEMPTS if editing else (
-            name != "write_todos" and self.reads >= _MAX_READS
-        )
+        catalog = name == canvas_prompt_catalog.name
+        if catalog:
+            limit_reached = self.catalog_reads >= MAX_CATALOG_CALLS
+        elif editing:
+            limit_reached = self.edit_attempts >= _MAX_EDIT_ATTEMPTS
+        else:
+            limit_reached = name != "write_todos" and self.reads >= _MAX_READS
         if name not in names or limit_reached:
             if editing:
                 reason = "tool_unavailable" if name not in names else "edit_attempt_limit"
@@ -357,6 +370,8 @@ class _ResearchTools:
             return result
         if editing:
             self.edit_attempts += 1
+        elif catalog:
+            self.catalog_reads += 1
         else:
             self.reads += 1
         self.attempted_evidence |= name in self.evidence_names
@@ -531,7 +546,7 @@ def _research_inputs(model, tools, guard, prompt, context, skill_messages):
 async def _invoke_loop(dependencies, state):
     output = await research_loop.ainvoke(
         state,
-        config={"recursion_limit": 3 * dependencies.max_model_turns + 3,
+        config={"recursion_limit": 3 * (dependencies.max_model_turns + MAX_CATALOG_CALLS) + 3,
                 "configurable": {CONFIG_KEY_CHECKPOINTER: None}},
         context=dependencies,
     )
@@ -573,13 +588,7 @@ async def _run_pilot_research(model, tool, guard, context, skill_messages=()):
     if not rows:
         return AIMessage(content="선택한 파일럿 범위에서 확인할 수 있는 SEC 공시 근거를 찾지 못했습니다.")
     evidence = guard.pilot_filing_synthesis or synthesis_rows(rows)
-    prompt = (
-        "Answer the user's SEC research question in their language from only the supplied filing evidence. "
-        "Distinguish undirected co-mentions from directed statements with exact quotes. "
-        "State what the filings do and do not establish. Prefer decision-relevant findings over search notes. "
-        "Identify evidence using issuer, filing date and Item. The UI adds the original links automatically. "
-        "Write at most 1,200 characters."
-    )
+    prompt = SEC_PILOT_PROMPT
     try:
         async with asyncio.timeout(35):
             summary = await model.ainvoke([
@@ -729,7 +738,7 @@ def prepare_research(
         annual_years: Annotated[int | None, Field(ge=1, le=3)] = None,
     ) -> dict:
         """Read reported corporate financials. Set revenue_quarters for standalone quarterly USD revenue,
-        or annual_years for fiscal-year revenue and available operating margin. Use one scope at a time.
+        or annual_years for fiscal-year revenue, operating income and operating margin. Use one scope at a time.
         """
         ticker = sec_collection_ticker(ticker)
         if revenue_quarters is not None and annual_years is not None:
@@ -742,7 +751,7 @@ def prepare_research(
                 snapshot = {"error": str(error), "localMissing": isinstance(error, SecLocalDataMissing)}
             evidence = observation(query, snapshot)
             if annual_years is not None and not snapshot.get("error"):
-                evidence = _annual_revenue_evidence(snapshot, annual_years)
+                evidence = _annual_financial_evidence(snapshot, annual_years)
             read_args = ("read_company_filings", ticker)
             guard.mark_sec_rechecked(ticker, read_args)
             local_missing = (
@@ -965,7 +974,7 @@ def prepare_research(
     recorded_names = evidence_names if connected else {
         read_sec_quarters.name, *(item.name for item in specialist_tools)
     } | sec_evidence_names
-    tools = [list_fred_series, *research_tools, *sec_tools, collect_missing_sec_filings]
+    tools = [canvas_prompt_catalog, list_fred_series, *research_tools, *sec_tools, collect_missing_sec_filings]
     edit_lock = asyncio.Lock()
     if connected and stage_canvas_edit is not None:
         stage = stage_canvas_edit
@@ -1020,7 +1029,14 @@ def prepare_research(
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
     if connected:
         context["canvas"] = canvas
-    deadline = time.monotonic() + _RESEARCH_TIMEOUT_SECONDS
+    # Multi-filing canvas turns can require two originals, an annual series, and
+    # validated rendering under the same deadline in both local and CLI runtimes.
+    timeout_seconds = (
+        _BROAD_FILING_CANVAS_TIMEOUT_SECONDS
+        if connected and not pilot and selection.primary == "filings" and selection.scope == "broad"
+        else _RESEARCH_TIMEOUT_SECONDS
+    )
+    deadline = time.monotonic() + timeout_seconds
     base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
     prompt = compose_prompt(base, phase="research", selection=selection)
     if pilot_available and filing_research and not pilot:
@@ -1045,7 +1061,8 @@ def prepare_research(
             reason = "wall_clock_timeout" if time.monotonic() >= deadline else "upstream_timeout"
         log_failure(
             "research_limit_reached", reason=reason, error_type=type(error).__name__,
-            timeout_seconds=_RESEARCH_TIMEOUT_SECONDS, reads=guard.reads, edit_attempts=guard.edit_attempts,
+            timeout_seconds=timeout_seconds, reads=guard.reads, catalog_reads=guard.catalog_reads,
+            edit_attempts=guard.edit_attempts,
         )
         message = "조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다."
         status(message)

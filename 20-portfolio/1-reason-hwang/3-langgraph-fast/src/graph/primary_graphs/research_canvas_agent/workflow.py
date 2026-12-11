@@ -36,6 +36,9 @@ from graph.primary_graphs.research_canvas_agent.state import (
     ResearchCanvasOutput,
     ResearchCanvasState,
 )
+from graph.primary_graphs.research_canvas_agent.tools.prompt_catalog import (
+    MAX_CATALOG_CALLS,
+)
 
 
 def build_research_canvas_agent(
@@ -71,7 +74,7 @@ def build_research_canvas_agent(
     graph.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)
     # The model-call budget remains enforced by the research loop. Leave room for
     # validation and tool nodes to execute between model calls.
-    return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=48)
+    return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=48 + 3 * MAX_CATALOG_CALLS)
 
 
 research_canvas_agent = build_research_canvas_agent(canvas_agent=research_brief)

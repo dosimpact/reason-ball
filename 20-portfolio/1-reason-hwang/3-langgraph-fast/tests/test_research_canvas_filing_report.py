@@ -1,3 +1,7 @@
+from unittest.mock import AsyncMock
+
+import pytest
+
 from graph.primary_graphs.research_canvas_agent.node.openui.panels.filing_report import (
     filing_report_blocks,
     select_filing_evidence,
@@ -110,6 +114,36 @@ def test_business_excerpt_comes_from_item_one_and_reaches_narrative_model():
     }, "rows")
 
     assert context["filing"]["issuer"] == "Example Co."
-    assert context["excerpts"] == [{
+    assert context["excerpts"][0] == {
         "topic": "business", "text": business, "sourceUrl": filing["sourceUrl"], "itemCode": "1",
-    }]
+    }
+    assert context["excerpts"][1]["itemCode"] == "1A"
+
+
+def test_current_report_excerpts_keep_each_event_with_its_own_item():
+    from graph.primary_graphs.research_canvas_agent.tools.research.filing_evidence import _excerpts
+
+    filing = {**_filing("2026-01-25"), "form": "8-K"}
+    result = _excerpts(
+        "<h2>Item 5.02 Appointment</h2><p>The board appointed a new director.</p>"
+        "<h2>Item 9.01 Exhibits</h2><p>Exhibit 99.1</p><p>Signatures</p>", filing,
+    )
+    assert [entry["itemCode"] for entry in result] == ["5.02", "9.01"]
+    assert "appointed" in result[0]["text"] and "Exhibits" not in result[0]["text"]
+    assert "Exhibit 99.1" in result[1]["text"] and "Signatures" not in result[1]["text"]
+
+
+@pytest.mark.asyncio
+async def test_latest_current_report_uses_submission_date(monkeypatch):
+    from graph.primary_graphs.research_canvas_agent.tools.research import filing_evidence
+
+    latest = {**_filing("2026-04-01"), "form": "8-K", "filingDate": "2026-04-16"}
+    earlier = {**_filing("2026-04-12"), "form": "8-K", "filingDate": "2026-04-13"}
+    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
+    monkeypatch.setattr(filing_evidence, "_stored_filings", AsyncMock(return_value=[earlier, latest]))
+    document = AsyncMock(return_value=("<p>Item 5.02 Appointment</p>", True))
+    monkeypatch.setattr(filing_evidence, "_document", document)
+
+    result = await filing_evidence.read_filing_evidence("NVDA", "8-K")
+    assert result["filing"]["filingDate"] == latest["filingDate"]
+    assert document.await_count == 1

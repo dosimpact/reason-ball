@@ -50,6 +50,9 @@ async def test_graph_runs_selected_agent_with_real_mcp_and_stages_evidence(monke
             ClientSession(read, write) as session,
         ):
             await session.initialize()
+            catalog = await session.call_tool("canvas_prompt_catalog", {"action": "list"})
+            assert not catalog.isError
+            assert {"type": "directory", "path": "filings"} in json.loads(catalog.content[0].text)["entries"]
             closing = await session.call_tool("read_market_closes", {"ticker": "NVDA"})
             assert not closing.isError, closing.content
             evidence = json.loads(closing.content[0].text)

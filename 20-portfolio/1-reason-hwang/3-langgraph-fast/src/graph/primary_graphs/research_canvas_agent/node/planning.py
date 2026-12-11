@@ -207,13 +207,14 @@ async def _plan_turn(
             "Do not plan other operations from the request, update existing panels, or return a chat-only answer."
         )
 
-    overview_ticker = _company_introduction_ticker(normalized.get("turnContext") or "")
+    turn_context = normalized.get("turnContext") or ""
+    overview_ticker = _company_introduction_ticker(turn_context)
     annual_evidence = {
-        key for key, item in (observations or {}).items()
+        key: item["payload"]["rows"] for key, item in (observations or {}).items()
         if item["payload"].get("evidenceKind") == "annual_company_financials"
         and item["payload"].get("ticker") == overview_ticker.upper()
         and item["payload"].get("rows")
-    } if panel_destination == "canvas" and overview_ticker else set()
+    } if panel_destination == "canvas" and overview_ticker else {}
 
     def issues_for(plan: Plan) -> list[str]:
         issues = _view_errors(plan, observations or {})
@@ -224,11 +225,18 @@ async def _plan_turn(
                 panel for panel in plan.panels
                 if panel.type == "observation" and panel.observation_id in annual_evidence
                 and panel.dataset == "rows" and panel.category == "periodEnd"
-                and "revenueBillions" in panel.value_fields
             ]
-            if not any(panel.plot in {"bar", "line"} for panel in annual_panels):
+            chart_fields = {
+                field for panel in annual_panels if panel.plot in {"bar", "line"} for field in panel.value_fields
+            }
+            if "revenueBillions" not in chart_fields:
                 issues.append("Add a chart of revenueBillions by periodEnd from the verified annual observation.")
-            if not any(panel.plot == "table" and "filingUrl" in panel.value_fields for panel in annual_panels):
+            if "operatingIncomeBillions" not in chart_fields and COMPANY_INTRODUCTION.fullmatch(turn_context.strip()) and any(
+                row.get("operatingIncomeBillions") is not None
+                for rows in annual_evidence.values() for row in rows
+            ):
+                issues.append("Chart verified operatingIncomeBillions by periodEnd alongside annual revenue.")
+            if not any(panel.plot == "table" and {"revenueBillions", "filingUrl"}.issubset(panel.value_fields) for panel in annual_panels):
                 issues.append("Add a visible table from the same annual observation with filingUrl.")
         if panel_destination and not plan.panels:
             issues.append("Return at least one new panel for the current creation instruction in question.")
@@ -238,8 +246,14 @@ async def _plan_turn(
         if observations:
             plan.panels = reconcile_views(normalized["question"], plan.panels, observations)
             plan = monthly_index_views(plan, observations, PanelPlan, new_canvas=normalized.get("newCanvas"))
-        if annual_evidence and any(panel.type == "prose" for panel in plan.panels):
-            # The business introduction already interprets the filing and the annual observations.
+        filing_overview = panel_destination == "canvas" and any(
+            item["tool"] == "read_filing_report" for item in (observations or {}).values()
+        ) and any(
+            item["payload"].get("evidenceKind") == "annual_company_financials"
+            for item in (observations or {}).values()
+        )
+        if (annual_evidence or filing_overview) and any(panel.type == "prose" for panel in plan.panels):
+            # Authored prose already interprets both the filing excerpts and the annual observations.
             plan.synthesize_evidence = False
         return plan
 

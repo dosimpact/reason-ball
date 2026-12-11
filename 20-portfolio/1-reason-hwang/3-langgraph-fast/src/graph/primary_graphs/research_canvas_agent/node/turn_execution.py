@@ -733,6 +733,13 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         }
     if observation.get("tool") == "read_filing_report":
         filing = payload.get("filing") or {}
+        excerpts = [entry for entry in (payload.get("excerpts") or []) if isinstance(entry.get("text"), str)]
+        # Give each verified Item or topic one slot before taking more from the same section.
+        representatives = {}
+        for entry in excerpts:
+            representatives.setdefault(entry.get("itemCode") or entry.get("topic"), entry)
+        sample_excerpts = list(representatives.values())
+        sample_excerpts.extend(entry for entry in excerpts if entry not in sample_excerpts)
         report_context = {
             "filing": {
                 key: filing.get(key)
@@ -740,10 +747,9 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
             },
             "excerpts": [
                 {**excerpt, "text": excerpt["text"][:660]}
-                for excerpt in (payload.get("excerpts") or [])
-                if excerpt.get("topic") in {"business", "segments"}
-                and isinstance(excerpt.get("text"), str)
-            ][:6],
+                for excerpt in sample_excerpts[:8]
+            ],
+            "limitations": payload.get("limitations", []),
         }
     return {
         **_source_metadata(payload),
