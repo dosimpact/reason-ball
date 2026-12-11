@@ -1,3 +1,4 @@
+import { chartColor, parseChartColorToken } from "@/shared/lib/openui-palette";
 import { tagSchemaId } from "@openuidev/react-lang";
 import type { CSSProperties } from "react";
 import { z } from "zod/v4";
@@ -39,7 +40,6 @@ const FOREGROUND: Record<string, string> = {
   canvas: "var(--iui-canvas)",
   surface: "var(--iui-surface)",
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--iui-${s})`])),
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`chart${i + 1}`, `var(--chart-${i + 1})`])),
 };
 const BACKGROUND: Record<string, string> = {
   ...FOREGROUND,
@@ -51,17 +51,23 @@ const BACKGROUND: Record<string, string> = {
 
 const cssValue = (value: unknown) => (typeof value === "string" && value.trim() && isSafeCss(value) ? value.trim() : undefined);
 
+function chartValue(value: string) {
+  const token = parseChartColorToken(value);
+  return token ? chartColor(token) : undefined;
+}
+
 /** Text, icon and stroke colors: a token or a CSS color. */
-export const fg = (value: unknown) => (typeof value === "string" ? (FOREGROUND[value] ?? cssValue(value)) : undefined);
+export const fg = (value: unknown) => (typeof value === "string" ? (FOREGROUND[value] ?? chartValue(value) ?? cssValue(value)) : undefined);
 /** Backgrounds: status tokens become their soft tints. */
-export const bg = (value: unknown) => (typeof value === "string" ? (BACKGROUND[value] ?? cssValue(value)) : undefined);
+export const bg = (value: unknown) => (typeof value === "string" ? (BACKGROUND[value] ?? chartValue(value) ?? cssValue(value)) : undefined);
 
 /**
- * Text color for a model-chosen CSS color background (hex or rgb). Raw colors
- * do not follow the theme, so text on them is set dark or light to stay legible.
+ * Text on a chart swatch uses the chart surface color. Explicit hex and RGB
+ * backgrounds use a contrasting ink calculated from their own values.
  */
 function contrastOn(background: unknown): string | undefined {
   if (typeof background !== "string" || background in BACKGROUND) return undefined;
+  if (parseChartColorToken(background)) return "var(--chart-surface)";
   let rgb: number[] | null = null;
   const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(background.trim());
   if (hex) {
@@ -76,7 +82,10 @@ function contrastOn(background: unknown): string | undefined {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.36 ? "#0d0d0d" : "#ffffff";
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const contrastWithWhite = 1.05 / (luminance + 0.05);
+  const contrastWithBlack = (luminance + 0.05) / 0.05;
+  return contrastWithBlack >= contrastWithWhite ? "#000000" : "#ffffff";
 }
 
 /** Style for content on a raw-color background: text tokens switch to the readable color. */

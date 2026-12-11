@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
+import { chartColor, chartDirectionToken, chartSeriesToken, parseChartColorToken, type ChartColorToken } from "@/shared/lib/openui-palette";
 import { ChartView, type ChartProps } from "../chart";
+import { createChartTokenResolver } from "../chart-colors";
 import type { FinancialSnapshot, IndicatorInstance } from "./financial-schema";
 import type { FinancialSeries, FinancialSeriesChartConfig } from "./series-chart/schema";
 
@@ -25,7 +28,13 @@ const period = "기간";
 const percent = (label: string): boolean => /%|퍼센트/.test(label);
 const seriesLabel = (series: FinancialSeries) => series.title && series.title !== period ? series.title : series.id;
 
-function alignedSeries(config: FinancialSeriesChartConfig): ChartProps | null {
+type ResolveToken = (color: string | undefined, fallback: ChartColorToken) => ChartColorToken;
+type RegularChartProps = ChartProps & { seriesColors?: string[] };
+
+const resolveNamedToken: ResolveToken = (value, fallback) =>
+  (value && parseChartColorToken(value)) || fallback;
+
+function alignedSeries(config: FinancialSeriesChartConfig, resolveToken: ResolveToken): RegularChartProps | null {
   const series = config.series;
   if (series.length < 2 || series.length > 8 || series.some(item =>
     item.type === "candlestick" || item.type === "baseline" || item.markers?.length || item.priceLines?.length)) return null;
@@ -44,13 +53,19 @@ function alignedSeries(config: FinancialSeriesChartConfig): ChartProps | null {
   return {
     type: useBars ? "bar" : series.every(item => item.type === "area") ? "area" : "line",
     data, series: labels, x: period, height: config.height,
+    seriesColors: series.map((item, index) => chartColor(resolveToken(item.color, chartSeriesToken(index)))),
     format: primary.every(percent) ? "percent" : "number",
     ...(useBars ? { lineSeries: labels.filter((_, index) => series[index].type !== "histogram") } : {}),
     ...(right.length ? { secondaryAxis: { series: right, format: right.every(percent) ? "percent" : "number" } } : {}),
   };
 }
 
-function regularSeries(series: FinancialSeries, height?: number): ChartProps | null {
+function regularSeries(
+  series: FinancialSeries,
+  index: number,
+  resolveToken: ResolveToken,
+  height?: number,
+): RegularChartProps | null {
   const label = seriesLabel(series);
   const type = series.type === "histogram" ? "bar" : series.type === "area" ? "area" : "line";
   if (series.type === "candlestick") {
@@ -59,21 +74,31 @@ function regularSeries(series: FinancialSeries, height?: number): ChartProps | n
     }] : []);
     return data.length ? { type, data, x: period, series: ["시가", "고가", "저가", "종가"], height, focusAxis: true } : null;
   }
-  const references = series.priceLines?.length ? series.priceLines : series.type === "baseline" ? [{ price: series.baseValue ?? 0, title: "기준선" }] : [];
-  const levels = Object.fromEntries(references.map((reference, index) => [
-    reference.title && reference.title !== label && reference.title !== period ? reference.title : `기준선 ${index + 1}`, reference.price,
+  const references = series.priceLines?.length ? series.priceLines : series.type === "baseline" ? [{ price: series.baseValue ?? 0, title: "기준선", color: undefined }] : [];
+  const referenceLevels = Object.fromEntries(references.map((reference, index) => [
+    reference.title && reference.title !== label && reference.title !== period ? reference.title : `기준선 ${index + 1}`,
+    reference,
   ]));
-  const levelLabels = Object.keys(levels);
+  const levels = Object.fromEntries(Object.entries(referenceLevels).map(([name, { price }]) => [name, price]));
+  const levelLabels = Object.keys(referenceLevels);
+  const seriesColors = [
+    chartColor(resolveToken(series.color, chartSeriesToken(index))),
+    ...levelLabels.map(name => chartColor(resolveToken(referenceLevels[name].color, "chart-neutral"))),
+  ];
   const data = series.data.map(point => ({ [period]: point.time, [label]: "value" in point ? point.value : null, ...levels }));
-  return observedDates(series.data).length ? { type, data, x: period, series: [label, ...levelLabels], height, format: percent(label) ? "percent" : "number",
+  return observedDates(series.data).length ? { type, data, x: period, series: [label, ...levelLabels], seriesColors, height, format: percent(label) ? "percent" : "number",
     ...(type === "bar" && levelLabels.length ? { lineSeries: levelLabels } : {}) } : null;
 }
 
 export function RegularSeriesCharts({ config }: { config: FinancialSeriesChartConfig }) {
-  const combined = alignedSeries(config);
+  const [resolveToken, setResolveToken] = useState<ResolveToken>(() => resolveNamedToken);
+  useEffect(() => {
+    setResolveToken(() => createChartTokenResolver(document));
+  }, []);
+  const combined = alignedSeries(config, resolveToken);
   if (combined) return <ChartView {...combined} />;
-  const series = config.series.flatMap(item => {
-    const props = regularSeries(item, config.height);
+  const series = config.series.flatMap((item, index) => {
+    const props = regularSeries(item, index, resolveToken, config.height);
     return props ? [{ item, props }] : [];
   });
   return <div className="grid gap-3">
@@ -99,16 +124,22 @@ export function ShortFinancialChart({ snapshot, indicators, lineView }: {
   return <div className="grid gap-3">
     <ChartView type="line" data={data} x={period} series={lineView ? ["종가"] : ["시가", "고가", "저가", "종가"]}
       format={snapshot.currency ? "currency" : "number"} currency={snapshot.currency} focusAxis />
-    <ChartView type="bar" data={data} x={period} series={["거래량"]} height={160} />
+    <ChartView type="bar" data={data} x={period} series={["거래량"]} height={160}
+      barColor={index => {
+        const { close, open } = snapshot.bars[index];
+        return chartColor(chartDirectionToken(close - open));
+      }} />
     {indicators.flatMap(indicator => indicator.series.map(series => {
       const label = `${indicator.label} · ${series.label}${series.unit ? ` (${series.unit})` : ""}`;
       const values = snapshot.bars.map((bar, index) => {
         const value = series.values[index];
         return { [period]: bar.time, [label]: typeof value === "number" && Number.isFinite(value) ? value : null };
       });
+      const histogram = series.display === "histogram";
       return values.some(value => value[label] !== null) ? <div key={`${indicator.instanceId}:${series.key}`}>
         <p className="text-sm font-medium">{label}</p>
-        <ChartView type={series.display === "histogram" ? "bar" : "line"} data={values} x={period} series={[label]} height={160}
+        <ChartView type={histogram ? "bar" : "line"} data={values} x={period} series={[label]} height={160}
+          barColor={histogram ? index => chartColor(chartDirectionToken(Number(values[index][label]))) : undefined}
           format={percent(label) ? "percent" : "number"} />
       </div> : null;
     }))}

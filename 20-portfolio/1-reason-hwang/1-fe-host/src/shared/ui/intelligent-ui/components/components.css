@@ -65,11 +65,11 @@
 .iui-row > .iui-badge { align-self: center; flex: none; }
 /* Badges stay calm: info is the neutral grey pill, and the other tones are soft tints with same-hue text. */
 .iui-badge-info { background: var(--iui-info-soft); color: var(--iui-info); }
-.iui-badge-success { background: var(--iui-badge-success-soft); color: var(--iui-badge-success); }
-.iui-badge-warning { background: var(--iui-badge-warning-soft); color: var(--iui-badge-warning); }
-.iui-badge-danger { background: var(--iui-badge-danger-soft); color: var(--iui-badge-danger); }
-.iui-badge-purple { background: var(--iui-badge-purple-soft); color: var(--iui-badge-purple); }
-.iui-badge-pink { background: var(--iui-badge-pink-soft); color: var(--iui-badge-pink); }
+.iui-badge-success { background: var(--iui-success-soft); color: var(--iui-success); }
+.iui-badge-warning { background: var(--iui-warning-soft); color: var(--iui-warning); }
+.iui-badge-danger { background: var(--iui-danger-soft); color: var(--iui-danger); }
+.iui-badge-purple { background: var(--iui-purple-soft); color: var(--iui-purple); }
+.iui-badge-pink { background: var(--iui-pink-soft); color: var(--iui-pink); }
 .iui-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 0; }
 
 /* Lists: dots, ink number circles, or a text lane (times); timeline joins them. */
@@ -135,12 +135,34 @@
 .iui-button-ghost { background: transparent; color: var(--iui-ink); padding-inline: 10px; }
 :is(.iui-button-outline, .iui-button-ghost):not(:disabled):hover { background: var(--iui-hover); }
 .iui-button-soft:not(:disabled):hover, :is(.iui-button-outline, .iui-button-ghost):not(:disabled):active { background: var(--iui-pressed); }
-.iui-button-solid.iui-button-danger { background: var(--iui-danger); color: #fff; }
-.iui-button-solid.iui-button-success { background: var(--iui-success); color: #fff; }
-:is(:root[data-openui-theme="dark"], [data-theme="dark"]) .iui-button-solid:is(.iui-button-danger, .iui-button-success) { color: #121212; }
+.iui-button-solid.iui-button-danger { background: var(--iui-danger); color: var(--iui-on-status); }
+.iui-button-solid.iui-button-success { background: var(--iui-success); color: var(--iui-on-status); }
 .iui-button-solid:is(.iui-button-danger, .iui-button-success):not(:disabled):hover { filter: brightness(1.08); }
 :is(.iui-button-outline, .iui-button-soft, .iui-button-ghost).iui-button-danger { color: var(--iui-danger); }
 :is(.iui-button-outline, .iui-button-soft, .iui-button-ghost).iui-button-success { color: var(--iui-success); }
+.iui-control-button[data-iui-tone="danger"] {
+  --iui-button-tone: var(--iui-danger);
+  --iui-button-tint: var(--iui-danger-soft);
+}
+.iui-control-button[data-iui-tone="success"] {
+  --iui-button-tone: var(--iui-success);
+  --iui-button-tint: var(--iui-success-soft);
+}
+.iui-control-button[data-iui-tone] { color: var(--iui-button-tone); }
+.iui-control-button[data-iui-tone]:hover { background-color: var(--iui-button-tint); }
+.iui-control-button[data-iui-tone]:is([data-iui-variant="secondary"], [data-iui-variant="destructive"]) {
+  background-color: var(--iui-button-tint);
+}
+.iui-control-button[data-iui-tone]:is([data-iui-variant="secondary"], [data-iui-variant="destructive"]):hover {
+  background-color: color-mix(in srgb, var(--iui-button-tone) 6%, var(--iui-button-tint));
+}
+.iui-control-button[data-iui-tone][data-iui-variant="default"] {
+  background-color: var(--iui-button-tone);
+  color: var(--iui-on-status);
+}
+.iui-control-button[data-iui-tone][data-iui-variant="default"]:hover {
+  background-color: color-mix(in srgb, var(--iui-button-tone) 92%, var(--iui-ink));
+}
 .iui-button:disabled { opacity: .4; cursor: not-allowed; }
 .iui-block { width: 100%; align-self: stretch; }
 .iui-icon-button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--iui-border); border-radius: 50%; background: var(--iui-canvas); color: var(--iui-ink); cursor: pointer; transition: background .15s; }
@@ -189,8 +211,7 @@
 .iui-segmented.iui-block { display: flex; }
 .iui-segmented > button { flex: 1 0 auto; padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--iui-muted); font-size: 13px; line-height: 1.4; white-space: nowrap; cursor: pointer; transition: background .2s, color .2s; }
 .iui-segmented > button:hover:not(.is-selected) { color: var(--iui-ink); }
-.iui-segmented > button.is-selected { background: var(--iui-canvas); color: var(--iui-ink); font-weight: 560; box-shadow: var(--iui-shadow-sm), 0 0 0 1px var(--iui-border); }
-:root[data-openui-theme="dark"] .iui-segmented > button.is-selected, [data-theme="dark"] .iui-segmented > button.is-selected { background: var(--iui-surface-strong); }
+.iui-segmented > button.is-selected { background: var(--iui-segmented-selected); color: var(--iui-ink); font-weight: 560; box-shadow: var(--iui-shadow-sm), 0 0 0 1px var(--iui-border); }
 
 /* Range: a 24px pill track with an 18px thumb inside a 40px hit area. */
 .iui-slider { display: flex; flex-direction: column; min-width: 0; }

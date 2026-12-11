@@ -16,8 +16,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Host, OpenUI status, and chart palettes share the same theme scopes. */
 :root,
-.light {
+.light:not([data-openui-theme], [data-theme]),
+[data-openui-theme="light"],
+[data-theme="light"]:not([data-openui-theme]) {
   --muted: oklch(0.97 0 0);
   --primary: oklch(0.488 0.243 264.376);
   --primary-foreground: oklch(0.97 0.014 254.604);
@@ -41,9 +44,37 @@
   --sidebar-primary: oklch(0.546 0.245 262.881);
   --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
   --sidebar-ring: oklch(0.708 0 0);
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --chart-1: #1d60ce;
+  --chart-2: #007568;
+  --chart-3: #7044c5;
+  --chart-4: #a65300;
+  --chart-5: #ac2c72;
+  --chart-6: #08758f;
+  --chart-7: #637313;
+  --chart-8: #b4382d;
+  --status-success: #007553;
+  --status-success-soft: #edf9f2;
+  --status-warning: #8a5300;
+  --status-warning-soft: #ffefc7;
+  --status-danger: #b82e2a;
+  --status-danger-soft: #fff0ee;
+  --status-purple: #7040c1;
+  --status-purple-soft: #f4f0ff;
+  --status-pink: #b7377c;
+  --status-pink-soft: #fff0f6;
+  --status-on-fill: #ffffff;
+  --chart-neutral: #586373;
 }
 
-.dark {
+.dark:not([data-openui-theme], [data-theme]),
+[data-openui-theme="dark"],
+[data-theme="dark"]:not([data-openui-theme]) {
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
   --primary: oklch(0.424 0.199 265.638);
@@ -65,34 +96,7 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
-}
 
-/* Shared chart colors for CSS, SVG, and canvas renderers. */
-:root,
-.light,
-[data-openui-theme="light"],
-[data-theme="light"] {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --chart-1: #1d60ce;
-  --chart-2: #007568;
-  --chart-3: #7044c5;
-  --chart-4: #a65300;
-  --chart-5: #ac2c72;
-  --chart-6: #08758f;
-  --chart-7: #637313;
-  --chart-8: #b4382d;
-  --chart-up: #00805d;
-  --chart-down: #c1322c;
-  --chart-neutral: #586373;
-}
-
-.dark,
-[data-openui-theme="dark"],
-[data-theme="dark"] {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --muted-foreground: oklch(0.708 0 0);
@@ -106,8 +110,17 @@
   --chart-6: #62c9e7;
   --chart-7: #c2d56c;
   --chart-8: #ff9382;
-  --chart-up: #5bcf9c;
-  --chart-down: #ff7d74;
+  --status-success: #5bcf9c;
+  --status-success-soft: #13291f;
+  --status-warning: #f0b84f;
+  --status-warning-soft: #30250f;
+  --status-danger: #ff7d74;
+  --status-danger-soft: #3a1b19;
+  --status-purple: #b49cff;
+  --status-purple-soft: #261f3a;
+  --status-pink: #f28cc0;
+  --status-pink-soft: #371b2a;
+  --status-on-fill: #121212;
   --chart-neutral: #a1abba;
 }
 
@@ -116,6 +129,10 @@
 .dark,
 [data-openui-theme],
 [data-theme] {
+  --status-info: var(--foreground);
+  --status-info-soft: color-mix(in srgb, var(--status-info) 6%, transparent);
+  --chart-up: var(--status-success);
+  --chart-down: var(--status-danger);
   --chart-surface: var(--background);
   --chart-text: var(--foreground);
   --chart-axis: var(--muted-foreground);

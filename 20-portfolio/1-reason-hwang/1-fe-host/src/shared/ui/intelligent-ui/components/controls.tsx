@@ -78,17 +78,15 @@ export const Button = defineComponent({
     const streaming = useIsStreaming();
     const label = String(props.label ?? "");
     const variant = props.variant === "soft" ? "secondary" : props.variant === "solid" ? "default" : props.variant ?? "default";
-    const textVariant = variant === "outline" || variant === "ghost" || variant === "link";
+    const tone = variant === "destructive" ? "danger" : props.color === "primary" ? undefined : props.color;
     return (
       <ShadcnButton
         type="button"
         variant={variant}
         size={props.size === "md" ? "default" : props.size ?? "default"}
-        className={cx(
-          props.block && "w-full",
-          props.color === "danger" && variant !== "destructive" && (textVariant ? "text-destructive hover:bg-destructive/10" : variant === "secondary" ? "bg-destructive/10 text-destructive hover:bg-destructive/20" : "bg-destructive text-white hover:bg-destructive/80"),
-          props.color === "success" && variant !== "destructive" && (textVariant ? "text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400" : variant === "secondary" ? "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400" : "bg-emerald-700 text-white hover:bg-emerald-700/80"),
-        )}
+        className={cx(props.block && "w-full", tone && "iui-control-button")}
+        data-iui-tone={tone}
+        data-iui-variant={tone ? variant : undefined}
         disabled={!!props.disabled || streaming}
         onClick={() => run(label, props.action, true)}
       >

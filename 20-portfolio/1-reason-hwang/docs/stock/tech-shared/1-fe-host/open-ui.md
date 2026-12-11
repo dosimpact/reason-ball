@@ -206,7 +206,11 @@ Library Explorer 왼쪽 목록은 **독립 드래그** 아이콘으로 이동 �
 
 Canvas 탭의 컴포넌트 예제는 기존 리서치 캔버스 데모를 재사용한다. 이전 저장본을 위한 `DeskData`, `FinancialChart`, `FinancialChartSummary` 예제는 Canvas 탭의 **기존 저장본 호환**에서 확인한다. 두 레거시 차트 미리보기는 전용 확장 라이브러리로 렌더링한다.
 
-Host의 `globals.css`가 라이트·다크의 계열 토큰 `--chart-1`부터 `--chart-8`과 방향 토큰 `--chart-up`, `--chart-down`, `--chart-neutral`을 정의한다. SVG 렌더러와 특수 차트는 CSS 토큰을 참조한다. TradingView Lightweight Charts는 현재 테마의 토큰을 브라우저가 해석한 RGB로 적용하고 테마가 바뀌면 다시 그린다. 이전에 저장한 사용자 지정 색상은 가장 가까운 팔레트 색으로 연결하고, 캔들의 상승·하락은 방향 토큰으로 표시한다.
+Host의 `globals.css`가 라이트·다크 팔레트를 정의한다. OpenUI Lang은 배경·본문에 `canvas`, `surface`, `ink`, `muted`를, 상태 표시에 `info`, `success`, `warning`, `danger`를 사용한다. 상태 텍스트·배지·버튼은 같은 상태색을 참조하며 강조 강도에 따라 단색 또는 배경 틴트를 적용한다. 로컬 테마는 가장 가까운 테마 범위를 상속하고 같은 요소의 테마 표시가 겹치면 `data-openui-theme`을 우선한다.
+
+서로 다른 데이터 계열은 `chart1`부터 `chart8`까지 순서대로 사용한다. 증가·감소·변화 없음은 `chart-up`, `chart-down`, `chart-neutral`로 표현한다. 상승·하락은 성공·위험과 색상을 공유한다. 일반 SVG와 Lightweight Charts는 같은 팔레트에서 색을 읽는다. Lightweight Charts는 브라우저가 해석한 RGB를 적용하고 테마가 바뀌면 다시 그린다. 저장된 `chart-1` 등의 별칭과 기존 금융 차트의 CSS 색상 입력도 지원한다.
+
+팔레트 회귀는 Storybook의 `OpenUI/ChartPalette`와 `OpenUI/ShadcnControls`에서 확인한다. 계열 8개와 축이 배경과 4.5:1 이상의 대비를 유지하는지, 짧은 SVG 금융 차트와 Lightweight Charts가 같은 계열·방향 토큰을 사용하는지, 중첩된 라이트·다크에서 상태색이 일치하는지 검증한다. 실제 Host의 Library Explorer에서는 두 테마로 같은 `Color` 값을 적용해 확인하고, Gallery에서는 GDP 막대의 숫자가 배경에 맞는 전경색을 사용하는지 확인한다. 팔레트 관련 Storybook 46건과 Catalog의 차트 Story 3건이 통과했다. Catalog 전체 실행은 변경 전후 모두 브라우저 연결이 끊겨 완료되지 않았다.
 
 [Catalog Storybook](../../../../1-fe-host/src/_pages/generative-ui/ui/Catalog.stories.tsx)은 드롭 배지, 제거된 생성자 검색, 지표 적용·재조회를 검증한다. [Host E2E](../../../../1-fe-host/tests/e2e/generative-ui.spec.ts)는 카탈로그 검색·선택·편집·초기화를 검증한다.
 

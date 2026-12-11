@@ -21,7 +21,8 @@ const bars = Array.from({ length: 12 }, (_, index) => {
 
 const meta = {
   title: "OpenUI/ChartPalette",
-  render: () => <div data-theme="light" data-testid="chart-theme">
+  render: () => <div data-theme="light" data-testid="chart-theme"
+    style={{ backgroundColor: "var(--chart-surface)", color: "var(--chart-text)" }}>
     <Renderer library={library} response={charts} />
     <FinancialSeriesChartView config={{
       series: [{
@@ -32,6 +33,25 @@ const meta = {
         priceLines: [{ price: 45, color: "invalid color", title: "Reference" }],
       }],
     }} />
+    <div data-testid="compact-legend-chart">
+      <FinancialSeriesChartView config={{
+        series: [
+          { ...financialSeriesFixtures.line.series[0], id: "legacy", title: "Legacy", color: "#007568", priceLines: [] },
+          { ...financialSeriesFixtures.line.series[0], id: "custom", title: "Custom", color: "chart7", priceLines: [] },
+        ],
+      }} />
+    </div>
+    <div data-testid="compact-reference-chart">
+      <FinancialSeriesChartView config={{
+        series: [{
+          ...financialSeriesFixtures.line.series[0],
+          color: "chart-7",
+          data: financialSeriesFixtures.line.series[0].data.slice(0, 6),
+          priceLines: [{ price: 40, color: "var(--chart-down)", title: "Threshold" }],
+        }],
+      }} />
+    </div>
+    <div data-testid="compact-volume-chart"><FinancialChartPlotView snapshot={{ bars: bars.slice(0, 3) }} /></div>
     <FinancialChartPlotView snapshot={{ bars }} />
   </div>,
 } satisfies Meta;
@@ -78,6 +98,9 @@ export const ThemedSeries: StoryObj<typeof meta> = {
     const wrapper = canvas.getByTestId("chart-theme");
     const financial = canvas.getByTestId("financial-series-chart-canvas");
     const price = canvas.getByTestId("financial-chart-canvas");
+    const compactLegend = within(canvas.getByTestId("compact-legend-chart"));
+    const compactReference = within(canvas.getByTestId("compact-reference-chart"));
+    const compactVolume = within(canvas.getByTestId("compact-volume-chart"));
     const token = (name: string) => getComputedStyle(wrapper).getPropertyValue(`--chart-${name}`).trim();
     const fill = (element: Element) => channels(getComputedStyle(element).fill);
     const initialSeries = token("1");
@@ -85,14 +108,23 @@ export const ThemedSeries: StoryObj<typeof meta> = {
       for (const theme of ["normal", "light", "dark"]) {
         if (theme === "normal") delete wrapper.dataset.theme;
         else wrapper.dataset.theme = theme;
-        await waitFor(() => expect(canvas.getByRole("img", { name: /^bar chart/ }).querySelectorAll("rect")).toHaveLength(8));
-        const series = [...canvas.getByRole("img", { name: /^bar chart/ }).querySelectorAll("rect")].map(fill);
+        await waitFor(() => expect(canvas.getByRole("img", { name: "bar chart of a, b, c, d, e, f, g, h by date" }).querySelectorAll("rect")).toHaveLength(8));
+        await expect(channels(getComputedStyle(wrapper).backgroundColor)).toEqual(channels(token("surface")));
+        const series = [...canvas.getByRole("img", { name: "bar chart of a, b, c, d, e, f, g, h by date" }).querySelectorAll("rect")].map(fill);
         await expect(new Set(series.map(color => color.join(","))).size).toBe(8);
         for (let index = 0; index < series.length; index++) {
           const color = token(String(index + 1));
           await expect(series[index]).toEqual(channels(color));
           await expect(contrast(color, token("surface"))).toBeGreaterThanOrEqual(4.5);
         }
+        const compactPaths = compactLegend.getByRole("img", { name: /^line chart/ }).querySelectorAll("path");
+        await expect([...compactPaths].map(path => channels(getComputedStyle(path).stroke))).toEqual(["2", "7"].map(name => channels(token(name))));
+        const compactKeys = [...canvas.getByTestId("compact-legend-chart").querySelectorAll(".iui-chart-legend i")];
+        await expect(compactKeys.map(key => channels(getComputedStyle(key).backgroundColor))).toEqual(["2", "7"].map(name => channels(token(name))));
+        const referencePaths = compactReference.getByRole("img", { name: /^line chart/ }).querySelectorAll("path");
+        await expect([...referencePaths].map(path => channels(getComputedStyle(path).stroke))).toEqual(["7", "down"].map(name => channels(token(name))));
+        const volumeBars = compactVolume.getByRole("img", { name: "bar chart of 거래량 by 기간" }).querySelectorAll("rect");
+        await expect([...volumeBars].map(fill)).toEqual(["up", "down", "neutral"].map(name => channels(token(name))));
         const waterfall = canvas.getByRole("img", { name: "Directional values" });
         await expect([...waterfall.querySelectorAll("rect")].map(fill)).toEqual(["1", "up", "down", "1"].map(name => channels(token(name))));
         await expect(contrast(token("axis"), token("surface"))).toBeGreaterThanOrEqual(4.5);

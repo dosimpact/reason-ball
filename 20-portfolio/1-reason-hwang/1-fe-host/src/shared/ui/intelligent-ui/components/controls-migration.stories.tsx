@@ -122,13 +122,40 @@ export const CanonicalButtonsAndSegmentKeyboard: Story = {
 };
 
 export const SemanticColorAliases: Story = {
-  args: { program: 'root = Row([Button("Alias",null,"soft","danger"),Button("Canonical",null,"secondary","danger"),Button("Danger link",null,"link","danger"),Button("Explicit",null,"destructive","success")])' },
+  args: {
+    program: 'root = Col([Row([Text("Successful","sm","success"),Badge("Ready","success"),Button("Save",null,"solid","success")]),Row([Text("Failed","sm","danger"),Badge("Error","danger"),Button("Alias",null,"soft","danger"),Button("Canonical",null,"secondary","danger"),Button("Danger link",null,"link","danger"),Button("Explicit",null,"destructive","success")])])',
+  },
+  render: (args) => <section className="dark" aria-label="Dark controls">
+    <div data-testid="dark-control-set"><ControlsExample {...args} /></div>
+    <section data-openui-theme="light" data-theme="dark" aria-label="Light controls"><ControlsExample {...args} /></section>
+  </section>,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "Alias" }).className).toBe(canvas.getByRole("button", { name: "Canonical" }).className);
-    await expect(canvas.getByRole("button", { name: "Canonical" })).toHaveClass("bg-destructive/10");
-    await expect(canvas.getByRole("button", { name: "Danger link" })).not.toHaveClass("bg-destructive");
-    await expect(canvas.getByRole("button", { name: "Explicit" })).toHaveClass("text-destructive");
-    await expect(canvas.getByRole("button", { name: "Explicit" })).not.toHaveClass("bg-emerald-700");
+    const darkScope = canvas.getByRole("region", { name: "Dark controls" });
+    const lightScope = canvas.getByRole("region", { name: "Light controls" });
+    const style = (element: Element) => getComputedStyle(element);
+    const darkControls = within(canvas.getByTestId("dark-control-set"));
+    const lightControls = within(lightScope);
+    await expect(style(darkScope).colorScheme).toBe("dark");
+    await expect(style(lightScope).colorScheme).toBe("light");
+    for (const scope of [darkControls, lightControls]) {
+      const success = style(scope.getByText("Successful", { exact: true })).color;
+      const danger = style(scope.getByText("Failed", { exact: true })).color;
+      const dangerTint = style(scope.getByText("Error", { exact: true })).backgroundColor;
+      const dangerButton = (name: string) => style(scope.getByRole("button", { name }));
+      await expect(style(scope.getByText("Ready", { exact: true })).color).toBe(success);
+      await expect(dangerButton("Save").backgroundColor).toBe(success);
+      await expect(style(scope.getByText("Error", { exact: true })).color).toBe(danger);
+      for (const label of ["Alias", "Canonical", "Explicit"]) {
+        await expect(dangerButton(label).color).toBe(danger);
+        await expect(dangerButton(label).backgroundColor).toBe(dangerTint);
+      }
+      await expect(dangerButton("Danger link").color).toBe(danger);
+      await expect(dangerButton("Danger link").backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    }
+    const darkFill = style(darkControls.getByRole("button", { name: "Save" }));
+    const lightFill = style(lightControls.getByRole("button", { name: "Save" }));
+    await expect(darkFill.color).not.toBe(lightFill.color);
+    await expect(darkFill.backgroundColor).not.toBe(lightFill.backgroundColor);
   },
 };

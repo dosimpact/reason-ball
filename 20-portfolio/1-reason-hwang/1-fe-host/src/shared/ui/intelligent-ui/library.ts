@@ -3,6 +3,7 @@ import { financialSeriesPromptExamples } from "./components/financial/series-cha
 import { financialPromptExamples } from "./components/financial/prompt-examples";
 import { actions } from "./actions";
 import { functions } from "@/shared/lib/openui-functions";
+import { CHART_COLOR_NAMES } from "@/shared/lib/openui-palette";
 import "./components/theme.css";
 import "./components/components.css";
 import "./components/map/map.css";
@@ -66,7 +67,8 @@ export const library = createLibrary({
       components: ["Col", "Row", "Box", "Grid", "Card", "Carousel", "Popover", "Divider", "Spacer"],
       notes: [
         '- gap and padding count 4px steps. Length is px or a CSS length like "50%". Radius is "sm", "md", "lg", "xl", "full" or px.',
-        '- Color is "ink", "muted", "faint", "surface", "info", "success", "warning", "danger", "purple", "pink", "chart1" to "chart6", or a CSS color. As a background, status colors are soft tints.',
+        '- For Color, use "ink", "muted", "faint", "canvas", "surface", "surface-strong" or "border" for neutral surfaces and text. Use "info", "success", "warning" and "danger" for status. "purple" and "pink" are decorative accents. Status backgrounds use soft tints.',
+        `- Use "${CHART_COLOR_NAMES[0]}" through "${CHART_COLOR_NAMES.at(-1)}" to distinguish chart series. Use "chart-up", "chart-down" and "chart-neutral" for direction. Prefer these theme-aware tokens in new programs. CSS colors are also supported.`,
       ],
     },
     { name: "Text", components: ["Title", "Text", "Caption", "Label", "Badge", "Link", "List", "ListItem", "Markdown", "Quote", "Code", "Math"] },

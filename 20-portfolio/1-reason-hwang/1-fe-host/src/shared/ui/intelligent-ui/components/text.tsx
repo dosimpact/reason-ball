@@ -103,19 +103,23 @@ export const Badge = defineComponent({
     variant: z.enum(["default", "secondary", "destructive", "outline", "ghost", "link"]).optional(),
   }),
   description: "Pill tag; icon is an optional leading lucide name. variant uses canonical shadcn variants; color is an optional semantic extension.",
-  component: ({ props }) => (
-    <ShadcnBadge
-      variant={props.variant ?? (props.color === "danger" ? "destructive" : props.color ? "secondary" : "default")}
-      className="max-w-full self-start align-middle"
-      style={!props.variant && props.color && props.color !== "neutral" && props.color !== "danger" ? {
-        background: `var(--iui-${props.color === "info" ? "info" : `badge-${props.color}`}-soft)`,
-        color: `var(--iui-${props.color === "info" ? "info" : `badge-${props.color}`})`,
-      } : undefined}
-    >
-      {props.icon ? <span data-icon="inline-start" className="inline-flex [&>svg]:size-2.5"><Glyph name={props.icon} size={10} /></span> : null}
-      {str(props.text)}
-    </ShadcnBadge>
-  ),
+  component: ({ props }) => {
+    const tone = props.variant === "destructive" ? "danger" : props.variant ? undefined : props.color;
+    const semanticStyle = tone && tone !== "neutral" ? {
+      background: `var(--iui-${tone}-soft)`,
+      color: `var(--iui-${tone})`,
+    } : undefined;
+    return (
+      <ShadcnBadge
+        variant={props.variant ?? (props.color === "danger" ? "destructive" : props.color ? "secondary" : "default")}
+        className="max-w-full self-start align-middle"
+        style={semanticStyle}
+      >
+        {props.icon ? <span data-icon="inline-start" className="inline-flex [&>svg]:size-2.5"><Glyph name={props.icon} size={10} /></span> : null}
+        {str(props.text)}
+      </ShadcnBadge>
+    );
+  },
 });
 
 export const Link = defineComponent({
