@@ -102,14 +102,13 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=edit-limits-live \
   pnpm -C 1-fe-host test:llm:edit-reliability a b c d-ambiguous d-unavailable d-capacity
 ```
 
-실행 전에 기준을 동결하고, 수집한 화면·SSE·저장본·조회 응답을 직접 대조해 실행 폴더의 `review.json`을 작성한다. 같은 환경 변수로 `test:llm:edit-reliability --verify-review`를 실행하면 누락·미충족을 검출한다. 수집 성공은 품질 통과가 아니다. 실행기는 소유 스레드와 브라우저를 정리하며 별도로 시작한 서버는 호출자가 종료한다. 장애 유형과 현재 계약은 [편집 신뢰성 설계](../../docs/stock/research-canvas/edit-reliability/INDEX.md)에서 확인한다.
+실행 전에 기준을 동결하고, 수집한 화면·SSE·저장본·조회 응답을 직접 대조해 실행 폴더의 `review.json`을 작성한다. 같은 환경 변수로 `test:llm:edit-reliability --verify-review`를 실행하면 누락·미충족을 검출한다. 수집 성공은 품질 통과가 아니다. 실행기는 소유 스레드와 브라우저를 정리하며 별도로 시작한 서버는 호출자가 종료한다. 장애 유형과 현재 계약은 [편집 신뢰성 설계](../../docs/stock/INDEX.md#canvas)에서 확인한다.
 
 ## 기존 검증 참고
 
-- 시작 질문과 자유 입력을 별도로 확인한 검증 4와 표/차트·자료 조회·조작 증거. [Deep Agents 검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-4/deep-agents/INDEX.md)
-- 한 문항의 핵심 조건을 종합점수로 상쇄하지 않는 검증 5 방법과 예제. [평가 방법](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/method.md) · [회귀 판정](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/regression.md)
-- 동일 질문 재실행의 개선 비교와 실연동 증거. [검증 2](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-2/INDEX.md) · [검증 3 재검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-3/recheck.html)
-- YoY/MoM 전환 전후 실제 수치 및 차트, 최신 관측월과 계산 가능 월의 구분. [물가 검증 19](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-19/INDEX.md)
+- 실제 모델의 응답과 브라우저 화면을 대조한 초기 검증 자료. [실행 기록](../../docs/assets/research-canvas/deep-agent-validation/runs.json) · [캔버스 화면](../../docs/assets/research-canvas/deep-agent-validation/liquidity.png)
+- 문항별 핵심 조건과 판정 근거. [테스트 자산](test-assets/cases.md) · [회차별 판정 결과](reports/rounds/)
+- 질문을 다시 실행해 비교한 실제 데이터와 화면 기록. [화면 개선 검증](../../docs/assets/research-canvas/ux-review/report.html)
 
 ### SEC Graph RAG 회귀
 

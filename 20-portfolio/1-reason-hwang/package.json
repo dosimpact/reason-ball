@@ -17,9 +17,18 @@
     "infra:up": "turbo run infra:up --filter='./infra/*'",
     "infra:down": "turbo run infra:down --filter='./infra/*'",
     "infra:ps": "turbo run infra:ps --filter='./infra/*'",
-    "test:dev": "node --test scripts/dev-ports.test.mjs"
+    "test:dev": "node --test scripts/dev-ports.test.mjs",
+    "docs:view": "node scripts/docs-viewer.mjs",
+    "test:docs-viewer": "node --test scripts/docs-viewer.test.mjs"
   },
   "devDependencies": {
-    "turbo": "^2.9.18"
+    "github-slugger": "^2.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "turbo": "^2.9.18",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0"
   }
 }

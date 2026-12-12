@@ -1,0 +1,418 @@
+# 리서치 캔버스 통합 설계
+
+“애플의 최근 분기 매출과 주가 흐름을 한 화면에서 보고 싶어.” 이런 질문을 입력하면 공시와 가격을 조사한 결과를 작업본에서 보고, 필요한 표와 차트를 고쳐 공유할 수 있습니다. 이 문서는 그 작업이 어떻게 돌아가는지, 어디를 바꾸고 어떻게 확인하는지 설명합니다.
+
+- 시작하기 · [서비스와 용어](#overview) · [설치와 실행](#setup)
+- 개발하기 · [구조와 개발 원칙](#architecture) · [리서치 캔버스](#canvas) · [OpenUI](#openui)
+- 데이터 확인하기 · [미국 공시와 모델링](#sec) · [기술적 분석과 가치평가](#analysis) · [국내 공시와 외부 데이터](#dart)
+- 서비스 유지하기 · [인프라와 운영](#operations) · [검증과 장애 대응](#validation)
+
+[문서 뷰어와 이전 기록](../INDEX.md) · [캔버스 실습 런북](../assets/research-canvas/dynamic-canvas-runbook.html) · [기존 화면 검증 자료](../assets/research-canvas/ux-review/report.html)
+
+<a id="overview"></a>
+
+## 1. 서비스와 용어
+
+**리서치 캔버스**는 질문 하나에서 시작해 주가·공시·경제지표를 조사하고, 차트·표·해설이 담긴 작업본을 편집·공유하는 금융 리서치 도구입니다. 첫 주소 `/`는 `/research-canvas`로 연결됩니다. 로컬 개발 서버에서는 사이드바의 **개발 도구**를 통해 수집·모델링 관리, 분석 채팅, API 검사, OpenUI 라이브러리와 Remote 데모를 열 수 있습니다.
+
+| 용어 | 의미 |
+| --- | --- |
+| Host | 브라우저가 접속하는 Next.js 앱. 화면·내비게이션·같은 출처의 API 프록시를 제공합니다. |
+| BFF | NestJS 앱. SEC 수집·조회·모델링 관리, Open DART 중계, Remote 에셋 전달을 맡습니다. |
+| FastAPI / LangGraph dev | 같은 그래프 정의를 사용하는 별도 실행 서버입니다. FastAPI는 서비스용 API, LangGraph dev는 그래프 개발 및 Studio용입니다. |
+| thread · run · checkpoint | 대화 단위, 한 번의 그래프 실행, 실행 단계에서 저장한 상태를 각각 뜻합니다. `thread_id`·`checkpoint_ns`·`checkpoint_id`로 상태를 찾습니다. |
+| SSE | HTTP 연결을 유지하면서 진행, 데이터, 종료 이벤트를 순서대로 보내는 방식입니다. |
+| lease | worker가 일정 시간 동안 실행을 소유한다는 DB 기록입니다. heartbeat로 갱신하고 만료되면 다른 worker가 상태를 정리할 수 있습니다. |
+| 게시 세대 | 한 번의 모델링이 만들어 공개한 결과 묶음(generation)입니다. 활성 세대를 가리키는 포인터를 바꾸면 해당 공시의 검색 결과가 전환됩니다. |
+| CIK · accession number | SEC에서 회사를 식별하는 번호와 제출 건을 식별하는 접수번호입니다. |
+| iXBRL | 사람이 읽는 공시 HTML에 수치의 뜻·기간·단위 등을 기계가 읽을 수 있도록 표시하는 형식입니다. |
+| 인라인 채팅 | 답변 안에 직접 표시하는 OpenUI입니다. 소스는 `inlineChatProgram`, 입력 바인딩은 `inlineChatState`로 표현합니다. Python에서는 `inline_chat_` 접두사를 씁니다. |
+| 작업본 | 스레드에 저장한 편집 문서 `canvasDocument`입니다. 최상위 OpenUI 소스와 바인딩은 `program`·`state`, 저장 버전과 편집 기준 버전은 `canvasRevision`·`expectedRevision`입니다. |
+
+[리서치 캔버스](#canvas) · [OpenUI](#openui) · [SEC 공시](#sec) · [기술적 분석과 DCF](#analysis)
+
+<a id="setup"></a>
+
+## 2. 설치와 실행
+
+`20-portfolio/1-reason-hwang`의 `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`이 이 프로젝트의 설치와 작업 범위를 결정합니다. 이 디렉터리에서 Node.js, pnpm 10.33.4, uv, Docker 및 `docker-compose`를 준비합니다. Python 버전은 각 패키지의 `pyproject.toml`을 확인합니다. Antigravity 작업 서버는 Node.js 24 이상이 필요합니다. **WORKSPACE-BOUNDARY-001**. 상위 저장소에서 실행할 때는 `pnpm -C 20-portfolio/1-reason-hwang <명령>`을 사용합니다.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm -C 3-langgraph-fast sync
+pnpm -C infra/1-infra-graph-rag infra:config
+pnpm -C infra/1-infra-graph-rag infra:up
+pnpm dev
+```
+
+설치 전에 필요한 패키지의 `.env.example`을 읽고 호스트 주소와 비밀값을 로컬 `.env`에 준비합니다. Host의 BFF 주소는 `REMOTE_BFF_URL=http://127.0.0.1:2980`입니다. BFF는 `PORT` → `APP_PORT` → 코드 기본값 `2801` 순으로 선택하므로 로컬 프로필은 `PORT=2980`을 설정합니다. FastAPI와 LangGraph dev는 각각 `SERVER_PORT`·`LANGGRAPH_PORT`를 읽고, Host는 `pnpm -C 1-fe-host dev --port <포트>`로 바꿉니다. Remote는 각자의 `PORT`를 읽고 포트 충돌 시 실패합니다. **LOCAL-PORTS-002**.
+
+| 앱 | 로컬 주소 · 실행 |
+| --- | --- |
+| Host | `http://127.0.0.1:2983` · `pnpm dev:fe-host` |
+| BFF | `http://127.0.0.1:2980` · `pnpm dev:bff-apps` |
+| FastAPI | `http://127.0.0.1:2981/health` · `pnpm dev:langgraph-fast-api` |
+| LangGraph dev | `http://127.0.0.1:2982` · `pnpm -C 3-langgraph-fast dev:langgraph` |
+| Template / Todo Remote | `2984` / `2985` · `pnpm -C 2-bff-apps/remotes/template dev` / `pnpm -C 2-bff-apps/remotes/todo dev` |
+
+루트 `pnpm dev`는 Host·BFF·FastAPI를 기동합니다. 전체 서비스 재시작 요청의 기본 범위는 이 세 앱과 LangGraph dev입니다. Remote는 필요할 때 각각 시작합니다. 기존 리스너는 소유권과 역할을 확인한 뒤 다룹니다. 운영형 실행에는 패키지별 `build`·`start`와 서비스 설정을 사용합니다. 루트 `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`는 Turbo를 통해 각 패키지에 선언된 작업을 실행합니다.
+
+<a id="dev-output-001"></a>
+
+### DEV-OUTPUT-001 · 실행 중인 앱과 빌드 출력 분리
+
+Host 개발 출력은 `.next`, 프로덕션 `build`·`start`는 `.next-production`입니다. 런타임이 읽고 있는 매니페스트를 다른 빌드가 바꾸면 HTTP 500이 발생할 수 있습니다. 동시 검증이나 별도 프로덕션 빌드는 고유한 `NEXT_DIST_DIR`를 `pnpm -C 1-fe-host build`와 `start` 양쪽에 전달합니다. Turbo는 기본 프로덕션 경로를 캐시합니다. Next가 생성한 `next-env.d.ts`·타입 include를 확인하고 검증이 추가한 설정만 되돌립니다. BFF도 개발 `dist-dev/`와 빌드·테스트 `dist/`를 분리합니다. `pnpm -C 1-fe-host test:next-output-dir`로 Host 경로 선택을 재현합니다.
+
+<a id="architecture"></a>
+
+## 3. 구조와 개발 원칙
+
+브라우저는 Host에 연결하고, Host는 업무에 맞는 서버로 전달합니다. 이 경계로 서비스 주소와 서버 자격 증명을 UI에서 분리합니다. [아키텍처 그림](../assets/tech-shared/overall-architecture.excalidraw.png) · 편집 원본 `docs/assets/tech-shared/overall-architecture.excalidraw`
+
+| 진입점 | 전달 경로 |
+| --- | --- |
+| Remote·SEC BFF 호출 | Host `/api/remote-proxy/*` → BFF `/remotes/*` 또는 `/api/sec/*` |
+| FastAPI 채팅·서비스 그래프 | Host `/api/fastapi-langgraph/*` → `FASTAPI_RUNTIME_API_URL`(2981). 호환 `/api/langgraph/*`는 로컬 설정의 `LANGGRAPH_INTERNAL_API_URL`(2981)을 사용합니다. |
+| 개발 채팅 | Host `/api/langgraph-runtime/*` → `LANGGRAPH_RUNTIME_API_URL`(2982). `/chat`은 `/langgraph-dev-chat`으로 연결됩니다. |
+| 데이터 | PostgreSQL의 `public`에는 SEC 수집·원문, `sec_modeling`에는 관리 실행 이력, `langgraph`에는 실행 상태·체크포인트를 저장합니다. Neo4j는 가공 공시·관계·근거·벡터를 저장합니다. |
+
+### Host와 Remote
+
+**FE-FSD-001**. Next 라우트는 `1-fe-host/app/`의 얇은 진입점입니다. `src/_app`에는 레이아웃·스타일·서버 프록시, `src/_pages`에는 페이지 전용 UI·상태·API, `src/widgets`에는 독립 화면 블록, `src/shared`에는 공용 UI·라이브러리·설정을 둡니다. 상위 레이어에서 하위 레이어의 공개 API를 사용합니다. `pnpm -C 1-fe-host lint`가 ESLint와 Steiger를 함께 실행합니다.
+
+**HOST-NAV-001/002**. 개발 메뉴와 개발 경로는 `NODE_ENV=development`에서만 활성화됩니다. 운영 빌드에서는 개발 페이지가 404를 반환합니다. Host는 사이드바와 테마를 조립하고 페이지가 헤더를 소유합니다. 테마는 `reason-hwang-theme`에 저장하며 미설정 시 OS를 따릅니다. Pretendard Variable은 `src/_app/styles/fonts/`에서 로컬 번들로 제공하고 코드 텍스트에는 고정폭을 씁니다.
+
+Remote는 Vite가 만든 `remoteEntry.js`와 `./mount`를 Host Module Federation 런타임에 등록합니다. `shared: {}`로 앱마다 자체 React를 사용합니다. Host `src/shared/lib/remotes.ts`와 BFF `src/remote-delivery/remotes.config.ts`에 이름을 맞춥니다. 로컬 BFF는 Vite 에셋을 프록시하며 모듈 경로를 같은 출처의 Host URL로 다시 씁니다. 빌드 모드에서는 각 Remote의 `dist/`를 제공합니다.
+
+<a id="bff-routes-001"></a>
+
+### BFF 모듈과 공개 범위
+
+**BFF-DIR-001**. `2-bff-apps/src`에서 SEC는 `us-corporate-filings/`, Open DART는 `open-dart/`, 외부 연동은 `lib/<provider>/`, 공통 설정·로거는 `shared/`가 소유합니다. ORM Entity와 DTO는 SEC의 `entity/` 안에서 파일 접미사로 구분하고, 서비스는 회사·공시·모델링처럼 업무 기준으로 나눕니다. AppModule이 TypeORM 연결을, 업무 모듈이 repository 등록을 담당합니다.
+
+**BFF-ROUTES-001**. local 프로필이면서 `NODE_ENV`가 production이 아닌 서버에서 Swagger·Remote·DART와 SEC 관리 전용 API가 열립니다. SEC의 관리 전용 경로와 운영 API는 [공시 수집](#sec)에서 확인합니다. 직접 브라우저 요청의 CORS는 `CORS_ALLOWED_ORIGINS`에 쉼표로 나열한 정확한 origin만 허용합니다. Swagger는 `/docs/sec`, `/docs/sec/openapi.json`, `/docs/sec/openapi.yaml`에 있으며 `SWAGGER_ENABLED=false`로 끕니다. controller·DTO 메타데이터를 실제 입력 검증과 맞춥니다.
+
+### FastAPI 실행과 상태
+
+**FASTAPI-RUNTIME-001 · LG-OSS-001/002/003**. `3-langgraph-fast/src/server/server.py`의 `GraphRegistry`가 `langgraph.json`에 등록된 그래프를 실제 업무 노드·saver와 함께 컴파일합니다. 한 스레드는 한 그래프에 연결되며 다른 그래프 실행 요청은 409입니다. Host는 연결한 런타임별로 실행·대화 기록·상태·차트 조회를 고정합니다. FastAPI 기록은 `runtime: fastapi`로 구분합니다.
+
+기본 memory 모드는 프로세스 하나가 Task와 스레드별 실행 순서를 관리합니다. 기본 수용량은 active 10·queued 10입니다. SSE는 모델 메시지·도구 식별자·custom 이벤트를 보존합니다. 재연결은 `Last-Event-ID` 이후 남은 이벤트를 읽습니다. 누락 시 최종 상태를 재조회합니다. 연결이 끊겨도 실행을 계속하고 명시적 취소가 들어오면 Task를 중단합니다. PostgreSQL 연결 시 실제 step checkpoint와 pending writes가 남으며, 연결을 설정하지 않으면 상태는 프로세스 수명에 한정됩니다. PostgreSQL을 사용하는 memory 모드가 재기동되면 이전 pending/running을 interrupted로 정리합니다.
+
+checkpoint가 상태 원본이고 repository의 thread values는 검색용 사본입니다. memory local은 DB 스키마를 준비할 수 있으며 dev/staging/production은 준비 상태를 검사합니다. 기존 public 테이블 이동과 레거시 스냅샷 backfill은 명시적으로 실행합니다. `FASTAPI_STARTUP_GRAPH_ONLY=true`는 Neo4j·SEC 모델링 초기화와 레거시 backfill을 건너뛰면서 PostgreSQL 연결을 유지합니다. `pnpm -C 3-langgraph-fast test:wheel`은 체크아웃 밖에서 패키지 시작, 그래프 목록·OpenAPI·생성 카탈로그를 확인합니다.
+
+### 개발 원칙
+
+**DESIGN-SLAP-001**. 업무 함수에서는 검증→조회→저장처럼 같은 추상화 수준의 흐름을 읽을 수 있게 합니다. SQL·HTTP·파싱이 흐름을 가릴 때 의미 있는 이름으로 분리하고, 기존 반환값·예외·실행 순서·트랜잭션 경계를 보존합니다. TypeScript는 `camelCase`와 `PascalCase`, Python은 `snake_case`를 쓰고 핵심 변환은 가능하면 순수 함수로 둡니다.
+
+<a id="code-explore-001"></a>
+
+**CODE-EXPLORE-001**. Codebase Memory MCP를 구성한 환경에서는 패키지별 인덱스로 심볼·호출 경로를 찾고 현재 소스를 `rg`로 대조합니다. 인덱싱 루트의 `.cbmignore`를 확인하고 `persistence=false`를 사용합니다. MCP·Storybook·Bruno 설정 방법은 [README](../../README.md#검증용-mcp-설치-및-연결)에 있습니다.
+
+<a id="canvas"></a>
+
+## 4. 리서치 캔버스
+
+`/`에서 `/research-canvas`로 이동합니다. 질문을 직접 입력하거나 시작 질문을 선택해 편집한 뒤 전송합니다. 왼쪽 작업본에서 표·차트와 원문을 보고 오른쪽 대화에서 근거를 설명하거나 편집을 요청합니다. 화면이 1024px보다 좁으면 하단 버튼으로 두 영역을 오갑니다. 비공개 작업본을 새로고침하면 홈으로 돌아갑니다. **이어서 작업하기**, 저장 목록 또는 명시적인 `?thread=<thread_id>` 링크로 다시 엽니다. 공개 `?share=<id>`는 새로고침해도 발행본을 보여줍니다. 이전 `/desk` 링크도 해당 식별자를 전달합니다. **RC-ENTRY-001**
+
+### 질문에서 화면까지
+
+1. “NVDA 최근 3개월 주가와 RSI를 같이 보여줘”처럼 종목·기간·원하는 결과를 보냅니다. 명확한 단일 시세나 정형 예제는 전용 경로를 사용할 수 있습니다. 자유 질문은 모델이 조회 결과를 보고 필요한 자료를 더 찾는 과정을 거칩니다. 값이나 설명만 요청하면 대화에서 답하고, 새 블록 또는 수정이 필요하면 캔버스에 반영합니다.
+2. **실행 활동**에서 자료 조회, 편집과 결과, 여러 작업의 할 일 상태를 확인합니다. 제공자가 보내는 `reasoning_summary`도 호출 ID별로 기록하며 완료한 턴의 활동은 작업본을 다시 열 때 복원합니다. 새 자료가 생기면 차트의 기준일·출처가 갱신되고, 작성한 해설의 시점은 유지됩니다.
+3. 블록을 클릭해 참조를 지정합니다. Ctrl/⌘는 개별 추가·해제, Shift는 기준점부터 범위 선택입니다. 선택과 인용을 합해 8개까지 참조할 수 있습니다. 질문 입력은 Enter, 줄바꿈은 Shift+Enter이며 입력기 조합 중 Enter는 입력기가 처리합니다. 참조가 문맥을 제공하고 실제 편집 대상은 사용자의 요청과 명시 ID로 확인합니다. 인라인 답변의 **캔버스에 추가**는 선택한 블록과 의존 선언을 가져옵니다. 직접 작성한 자식 배열이 있는 `Col`·`Row`·`Grid` 하나를 선택했으면 그 안에 넣고, 그 외에는 최상위에 추가합니다.
+4. 제목·본문은 직접 고칠 수 있습니다. 새 설명 블록은 주로 `RichTextEditor`로 작성합니다. 드래그 핸들로 블록을 앞·뒤 또는 유효한 자식 슬롯에 옮기고 핀으로 위치를 고정합니다. AI에게 같은 이동·삭제를 요청하거나 여러 편집을 한 번에 적용할 수 있습니다. 실행 중에는 조작이 잠기고 작업 진행·미리보기·현재 탭의 취소를 확인할 수 있습니다.
+
+### 그래프, 조사 스킬과 데이터
+
+**RC-GRAPH-001 / 002.** `3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/`의 `workflow.py`가 턴 준비와 기준 리비전을 확인합니다. 스킬 메타데이터를 준비한 후 `prepare_research → model ↔ tools → finalize_research → commit_turn`을 거칩니다. `node/`는 준비·실행·편집·커밋, `tools/research/`는 조회·결정적 계산, `tools/editing/`는 편집 입력, `prompts/`는 조사 지침을 맡습니다. 작업본 없는 직접 호출은 패치와 결과를 반환합니다. 이동·삭제·특정 위치 추가는 저장된 작업본에서 실행합니다. Studio는 `pnpm -C 3-langgraph-fast dev:langgraph`를 사용하고 `research_canvas_agent`를 선택합니다. 기존 `desk_agent` 및 과거 인터럽트 요청 이름은 호환합니다.
+
+**RC-SKILL-001 / RC-PROMPT-001.** 입력창에서 `/` 또는 **스킬**을 눌러 최대 3개를 해당 요청에 적용합니다. 예를 들어 분기 재무와 근거 브리핑을 함께 선택할 수 있습니다. 서버의 `3-langgraph-fast/src/domains/research_canvas/skills/*/SKILL.md`가 원본이며 `GET /research-canvas/data/skills`가 목록을 제공합니다. 질문의 원문과 `skillIds`는 별도로 전달합니다. 명시 선택과 요청에 맞는 자동 선택을 ID로 중복 제거해 적용합니다. 조사 지침은 `prompts/research.md`, 파일명 순으로 붙는 `defaults/*.md`, 계획 단계의 `planning.md`·`profiles/*.md`, 필요한 경우 찾는 `catalog/<주제>/*.md`에 둡니다. 모델은 `canvas_prompt_catalog`의 `list`로 규칙 제목을 찾은 뒤 해당 문서만 `read`하는 방식으로 지침을 단계적으로 불러옵니다. 조회는 턴당 최대 6회이며 목록 20개, 본문 4,000자, 파일 64 KiB 한도입니다. 새 규칙이나 스킬을 배포하면 FastAPI를 재시작합니다. 시작 질문을 추가할 때는 `1-fe-host/src/_pages/research-canvas/model/starter-groups.ts`와 실모델 평가 문항의 사용자 입력을 함께 갱신합니다.
+
+| 조사 요청 | 실제 자료와 계산 기준 |
+| --- | --- |
+| 시세와 기술지표 | 동일한 Yahoo 완료 봉을 가격·RSI·거래량에서 공유합니다. 약 3개월은 63일봉, 빈도를 별도로 말하지 않은 1년은 52주봉을 사용합니다. 공통 기간은 연결된 조회만 바꿉니다. 이전 기간 비교는 종목·빈도·통화·수정 방식이 같은 두 연속 구간에서 종가 등락률과 평균 거래량을 구합니다. |
+| SEC 결산과 TTM PER | 원문의 회계기간과 단위, 연결 범위 및 단독 분기 여부를 확인합니다. 분기 순이익·희석 EPS는 SEC Company Facts와 제출 이력을 대조합니다. 연말 단독 분기가 비면 해당 8-K 수치의 3개월 기간을 확인합니다. TTM PER은 최근 완료 비수정 종가와 그날까지 공시된 연속 4분기의 희석 EPS를 사용합니다. 최신 10-K 사업 설명과 실제 8-K 변경을 함께 읽을 수 있습니다. |
+| 기업 간 공시 근거 | 확인한 CIK·접수번호를 `list_sec_filings`, `get_sec_filing_content`, `graph_search_evidence_sec`, `graph_query_xbrl_facts_sec`에 전달합니다. 익명 거래 상대나 공통 위험은 원문 범위 그대로 설명합니다. 저장 데이터가 필요한 경우 `collect_missing_sec_filings`로 해당 기업에 한해 수집하고 같은 조건을 다시 조회합니다. 기본 최근 365일, 기간을 지정한 경우 최대 최근 730일에서 범위를 정하며 한 턴에 최대 두 회사, 각 40초까지 기다립니다. |
+| 거시·원자재·포지션 | FRED의 관측 빈도·단위를 확인합니다. 카탈로그에 없는 계열은 공식 시계열 페이지에서 ID와 메타데이터를 확인할 수 있습니다. 월별 비교는 완료된 공통 관측월을 같은 집계·변환으로 다시 계산합니다. 연준 순유동성 기여는 WALCL−TGA−ON RRP의 부호를 보존합니다. WTI 현물은 EIA 일별 값, 금·은·구리는 COMEX 연속 선물의 완료 비수정 종가를 사용합니다. CFTC 포지션은 보고 기준과 계약 단위를 표시합니다. |
+| 사례와 실습 | 시작 예제 5개는 가상 데이터와 실제 조회 패널을 구분합니다. 글로벌 유동성, 거래량 가중 지지·저항, 금속 CFTC, 석유 산업, Tiger Cub·Fundsmith, OECD 경기, 코스피 연간 낙폭을 주제별로 연습할 수 있습니다. 예를 들어 연간 장중 낙폭은 먼저 기록된 고가와 이후 거래일 저가로 계산하며 같은 날 고·저는 제외합니다. |
+
+일반 조사 한도는 90초, 조회 16회, 편집 시도 3회, 일반 모델 호출 12회입니다. 작업본에 연결된 포괄적 공시 조사는 150초를 사용합니다. 규칙 탐색은 호출과 관련 모델 단계를 각각 최대 6회로 따로 집계합니다. **RC-TOOL-SEARCH-001.** 일반 OAuth `gpt-6.1-terra`의 Responses 조사에서는 허용된 전문 조회·계산 도구를 검색해 필요할 때 불러옵니다. 편집·할 일·누락 공시 수집 및 필수 재조회는 즉시 사용할 수 있습니다. 공급자가 검색을 명시적으로 거절하면 남은 모델 호출 예산 안에서 허용 도구를 직접 제공합니다. 비교 실행은 `RESEARCH_CANVAS_PROVIDER_TOOL_SEARCH=0`을 사용합니다. 기존 실모델 3문항 비교에서 로컬 도구 호출 수는 두 방식 모두 0·1·3회였습니다.
+
+SEC 어휘 그래프의 선택적 파일럿은 `SEC_LEXICAL_PILOT_GENERATION`과 `SEC_LEXICAL_PILOT_MODE`를 설정합니다. A는 키워드와 벡터 순위를 결합하고 B는 최대 두 홉의 공시 개체 연결을 더하며 C는 원문에 연결된 구조화 근거를 추가합니다. 세대의 준비 상태에 따라 예제를 표시합니다. 각 방식의 검색과 최종 답변을 따로 평가합니다. 기존 30문항의 캔버스 비교에서 세 방식의 엄격한 답변 통과는 각각 1건이었습니다.
+
+### 공통 모델과 개인용 외부 실행기 · CHAT-LLM-001 / RC-RUNTIME-001
+
+`3-langgraph-fast/.env`에서 설정한 뒤 FastAPI와 LangGraph dev 및 관련 워커를 재시작합니다. Host의 `FASTAPI_RUNTIME_API_URL`은 사용할 FastAPI를 가리키고, Python의 `SEC_CHAT_UI_VALIDATOR_URL`에는 실제 Host의 `/api/sec-ui/validate`를 지정합니다. 기본 로컬 예시는 2981과 2983입니다.
+
+```dotenv
+CHAT_LLM_PROVIDER=oauth-proxy
+CHAT_LLM_OAUTH_BASE_URL=http://127.0.0.1:2890/v1
+CHAT_LLM_OAUTH_MODEL=gpt-6.1-terra
+CHAT_LLM_OAUTH_API_KEY=chatgpt-oauth-placeholder
+SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
+```
+
+- OAuth 모드는 프록시에 로그인한 뒤 `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna`를 선택할 수 있습니다. 전용 환경 설정이 비어 있으면 이전 `OPENAI_*` 값을 확인합니다. 직접 OpenAI를 사용하려면 `CHAT_LLM_PROVIDER=openai`와 유효한 `CHAT_LLM_OPENAI_API_KEY`를 사용합니다. 기본 직접 주소·모델은 `https://api.openai.com/v1`, `gpt-4.1-mini`입니다. `OPENAI_API_KEY`도 실제 키라면 대체값이 되며 placeholder는 거부됩니다. SEC 추출·Ollama 임베딩은 각 기능 설정을 따릅니다.
+- `RESEARCH_CANVAS_AGENT_RUNTIME`이 비어 있으면 LangGraph 조사 루프를 사용합니다. 서버 실행 계정에서 `codex login status`를 확인하고 `codex-cli`를 설정하면 공식 `codex exec`가 그 턴을 실행합니다. 같은 계정에서 `agy models`를 확인하고 `agy-acp`를 설정하면 공식 `agy acp`가 Gemini 4 Hydrogen의 medium으로 실행합니다. ACP는 질문 전 세션의 두 설정값을 대조합니다. CLI 경로·인증 오류는 해당 턴 오류로 표시합니다.
+- 두 CLI는 한 턴에만 열리는 로컬 MCP의 같은 허용 도구와 관측값을 사용합니다. 질문과 실행 활동에서 경로를 확인하고 결과는 기존 작업본 검증과 저장을 거칩니다. 같은 가격·거래량 검증 문항에서 두 모드가 63일봉의 수정 종가와 RSI를 동일하게 표시·저장했으며, 전체 시작 질문과 편집 유형의 동등성은 별도 검증 범위입니다. 독립적인 AGY 작업 위임은 인프라의 `AGENT_TASK_PROVIDER` 설정을 따릅니다.
+
+### 작업본의 편집, 저장, 복구 · RC-DRAFT-001 / RC-CONVERSATION-001 / RC-TICKER-001
+
+- **편집 경계.** 작업본은 하나의 `root`와 Renderer를 쓰고 최대 100개 편집 블록 및 256,000 UTF-16 코드 단위를 허용합니다. `CanvasGrid`는 Host가 한 열에 콘텐츠 높이로 배치하는 내부 어댑터입니다. 중첩된 표·차트에도 안정적인 ID와 부모를 부여하므로 개별 또는 부모 단위로 이동할 수 있습니다. 예전 열 설정은 1열로 표시합니다. 명시적으로 연 예전 작업본은 필요할 때만 ID·부모·프로그램을 함께 정규화합니다.
+- **편집 원자성.** `edit_canvas`의 `create`·`update`·`move`·`delete`는 순서 있는 작업 목록입니다. 임시 미리보기를 보내더라도 전체 목록과 합성 프로그램을 검사한 뒤 저장합니다. 복합 편집에서 뒤 작업이 실패하면 앞 작업도 적용하지 않습니다. 파서 오류는 신규 표시 선언만 한 번 수정하고 같은 전체 작업본을 다시 검증합니다. 용량·실행 예산 초과는 기존 작업본을 보존한 채 종료합니다. 한 턴의 성공한 작업은 한 번에 되돌릴 수 있습니다.
+- **리비전.** `GET /research-canvas/drafts/{thread_id}`로 `{document, revision}`을 읽고, `PATCH`에는 `{expectedRevision: 7, changes: {title: "분기 실적 비교"}}`처럼 변경할 최상위 필드만 전달합니다. 최초 저장은 0에서 시작합니다. 오래된 버전과 AI 실행 중의 변경은 409입니다. 최신 상태를 읽고 내용을 비교한 뒤 다시 적용합니다. PostgreSQL 체크포인터는 재시작 후 복원하고 메모리 모드는 프로세스 종료까지 유지합니다. 브라우저에서 서버 작업본으로 접근할 때 `/api/fastapi-langgraph`를 거칩니다.
+- **대화.** 질문·답변은 `MessagesState.messages`의 안정된 턴 ID, 선택한 블록·인라인 DSL과 입력·활동은 `turnMetadata`로 기록합니다. 검증된 편집과 대화는 같은 리비전에 저장합니다. `conversation[]`을 읽을 때 기존 필드도 해석하며 중복 턴은 한 번만 표시합니다. 저장형 `wait`·`values`는 API 응답에서 호환 결과를 구성하며, 작업본 없는 직접 실행은 기존 `result` 형식을 사용합니다. 스트림이 끊기면 같은 턴 ID로 서버 상태를 확인합니다. 연결 종료 뒤 서버 실행은 이어질 수 있으며 커밋 전 취소나 실패 시 마지막 저장본으로 복구합니다.
+- **공통 종목.** `canvasDocument.state["$ticker"]`가 헤더·같은 바인딩의 Query·AI 입력에 전달됩니다. 고정 `ticker: "AAPL"`이나 독립 `$peer`를 쓰는 블록은 각자의 값을 사용합니다. 예전 작업본은 유효한 최상위 종목 → 상태 바인딩 → DSL 기본값으로 읽고 다음 쓰기부터 상태만 저장합니다. 기존 발행본은 저장 바인딩 → DSL 기본값 → 최상위 값 순으로 읽으며 과거 블록별 조회값도 보존합니다. 공통 기간과 비교 상태도 바인딩으로 저장합니다.
+
+### 공개 발행과 검증
+
+준비된 패널의 프로그램·배치·조회 결과를 복사해 공개 링크를 발급합니다. 대기하거나 실패한 패널이 있으면 공유·PDF 화면에서 항목과 재조회 위치를 확인합니다. 공유본은 원본 스레드에 접근하지 않고 발행 시점의 값을 표시합니다. 루트에서 참조하는 선언·상태·조회만 스냅샷에 남깁니다. 라이브러리에서 검색·필터로 찾고 **가져오기**로 독립 사본을 만들 수 있습니다. 목록 공개를 끄면 기존 링크는 유지되고 발행을 삭제하면 해당 링크가 닫힙니다. 앞서 가져간 사본은 각 사용자의 작업본으로 남습니다.
+
+`/api/research-canvas/shares`의 POST는 공개 ID와 관리 키를 발급합니다. GET은 목록·상세, `POST /{id}/import`는 사본 데이터·횟수 집계를 제공합니다. PATCH/DELETE는 발행자 Bearer 관리 키를 검사하며 DB에는 SHA-256 해시만 저장합니다. 브라우저의 관리 키가 삭제되면 같은 브라우저에서 관리 권한을 복원할 수 없습니다. Host SQLite 파일 기본은 `.data/research-canvas-shares.sqlite`이고 배포에서는 `RESEARCH_CANVAS_SHARES_DB`를 영구 쓰기 볼륨으로 지정합니다. SQLite 발행본은 그래프 체크포인트와 별도 저장소입니다.
+
+```sh
+(cd 3-langgraph-fast && pnpm test -q tests/test_research_canvas*.py tests/server/test_research_canvas*.py)
+pnpm -C 1-fe-host test:e2e --project=chromium research-canvas
+LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=canvas-live \
+  pnpm -C 1-fe-host test:e2e --project=llm-e2e --workers=1
+```
+
+이전 작업본 API 검증에서는 리비전 충돌·예전 대화·공통 종목과 공유를 격리 FastAPI/Host의 Bruno와 Chromium·Playwright MCP로 확인했습니다. 실제 모델 검증은 `1-fe-host/llm-e2e/README.md`에 따라 먼저 문항별 기준을 동결하고 캔버스 캡처·대화·저장 DSL·원문 관측을 같은 실행에서 수집합니다. 차트 값·기간·단위와 실제 조작까지 대조해 판정하고 실행 성공과 데이터·답변 품질을 따로 기록합니다. 증분 편집 여섯 사례에서 실제 자료·모델로 편집과 안전한 거절을 확인했으며 마지막 수정 이후 33문항 전체 재실행은 별도 범위입니다. 검증을 마치면 작업이 연 브라우저·서버·스레드를 정리하고 포트 해제를 확인합니다. 이전 실행 기록은 `docs/assets/research-canvas/deep-agent-validation/runs.json`에 있습니다.
+
+<a id="openui"></a>
+
+## 5. OpenUI와 차트
+
+### 화면 프로그램과 렌더링 · OPENUI-MIG-001 / OPENUI-CATALOG-SYNC-001
+
+OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포넌트로 렌더링합니다. LangGraph는 업무 도구와 근거를 확보하고 `3-langgraph-fast/src/graph/subgraph/openui_output/`의 공통 composer가 답변·근거·표시 조건을 `program`으로 만듭니다. 모델 응답은 `GeneratedUI`의 `program` 문자열이며 `root`를 첫 선언으로 둡니다. Host의 실제 카탈로그 파서가 구조·참조·인자를 검사합니다. 구조화 응답이나 DSL 오류는 전체 두 번의 호출 내에서 한 번 수정하고, 통신·취소 오류는 별도로 처리합니다. 차트 필드는 원본 행의 키에 맞추고 한글·공백이 있는 객체 키는 큰따옴표로 표현합니다. 숫자와 맥락의 일치는 실제 근거와 대조해 확인합니다. TA와 TA-Lib의 UI가 실패하면 기존 계산 상태와 설명을 보존합니다.
+
+`1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
+
+- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`의 시각화와 쇼케이스는 예제 데이터를 사용합니다. 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
+- Button, Input, Select, ToggleGroup, Table, Popover 등은 Host의 Base UI shadcn 프리미티브에 연결합니다. 공개 DSL의 이름·위치 인자·반응형 바인딩과 Form 계약을 유지합니다. `RichTextEditor($body, "분석 메모")`는 Tiptap JSON을 상태에 저장하고 이전 Markdown 제목·표를 변환합니다. 이전 프로그램의 `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData`는 호환 경로로 읽습니다. `CanvasGrid`는 앱 내부에 두며 `Disclosure`·`QueryPanel`은 공개 및 저장 스키마에서 제거했습니다.
+- `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test:openui-sync`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
+
+### 차트와 데이터 조회 · OPENUI-CHART-001 / OPENUI-FIN-SERIES-001
+
+| 화면 요구 | 컴포넌트 선택 |
+| --- | --- |
+| 단순 시계열, 짧은 비교, 이중 축 선·막대 | SVG `Chart`. 10개 미만의 실관측 날짜와 빈 구간을 있는 그대로 표현합니다. 단일 막대도 포인터·키보드 툴팁을 제공합니다. |
+| 10개 이상 관측 날짜의 복합 시계열 | `FinancialSeriesChart`의 TradingView candle·line·area·baseline·histogram. 좌우 축·기준선·가격선·마커를 조합합니다. 날짜는 정렬된 고유 `YYYY-MM-DD`이며 값 없는 날짜는 차트 선택 개수에서 제외합니다. OHLC, 유한 수치, 마커의 날짜 참조를 검증합니다. |
+| 서버가 계산한 기술적 분석 | `FinancialChartPlot`에 공유 bars와 지표 인스턴스가 있는 스냅샷을 전달합니다. 10개 미만 완료 봉은 SVG를 사용합니다. `IndicatorControls`는 같은 상태 변수와 `technical_analysis_catalog`의 지표 범위를 사용합니다. |
+| 리서치 표와 특수 시각화 | `ResearchCanvasData`가 SEC·FRED Query의 관측값·출처를 표시합니다. 폭포 차트는 부호 있는 기여도를 누적하고, Sankey는 비순환 흐름을 배치하며 순환 입력은 표로 확인합니다. Heatmap은 공통 색 범위와 결측을, Treemap은 양수 값의 비율을 표시합니다. |
+
+`Query`는 허용된 조회만 실행하고 원본 수치 배열을 생성 DSL에 복제할 필요가 없습니다. 예를 들어 `Button("데이터 새로고침", Action([@Run(priceQuery)]))`는 해당 선언을 다시 조회합니다. 조건 편집이나 재조회는 모델을 호출하지 않으며, 새 해석은 대화의 재분석으로 생성합니다. 작업본의 공통 Query를 여러 블록이 공유할 수 있습니다. 기술 분석 차트는 같은 출처의 HTTP API를 사용하고 요청 인자와 응답 스키마를 검사합니다. 공개 발행본은 발행 당시 Query 결과를 표시합니다.
+
+SVG와 Lightweight Charts는 계열에 `chart1`~`chart8`을 쓰며 `openui-palette.ts`가 이를 `chart-1`~`chart-8`로 해석합니다. 상승·하락·보합에는 `chart-up`·`chart-down`·`chart-neutral`, 성공·경고·오류에는 상태 토큰을 사용합니다. 색 값은 Host의 `globals.css`에서 밝은·어두운 테마별로 정하며, Storybook의 palette 예제가 계열·축·레이블과 배경의 대상 대비를 4.5:1 이상으로 확인합니다.
+
+### 통합 대화와 호환 경로 · UNIFIED-CHAT-001~003
+
+`/deep-agent-chat`은 FastAPI의 `unified_chat_agent`에서 `prepare → analyze → present → finalize`로 실행합니다. 같은 턴에서 가격·TA20·TA-Lib·SEC 조사·모델링을 연결할 수 있습니다. 과거 기술적 분석·TA-Lib·SEC 채팅 URL은 통합 경로로 이동합니다. 이전 FastAPI 채팅 그래프의 `source=host-chat` 기록은 원래 ID로 복원합니다. 이전 SEC 브라우저 localStorage와 페이지 메모리 기록은 각자의 저장 범위에 있습니다. `/fastapi-chat`과 `/langgraph-dev-chat`은 각각의 런타임과 그래프를 탐색하고 JSON 실행도 확인하는 개발 도구입니다. 작업본의 편집·저장·발행은 리서치 캔버스에서 엽니다.
+
+기존 `/api/sec-chat/*`와 `/api/sec-deep-agent/research`·`/chat`은 API 호환 경로입니다. SEC 보고서의 인용·회사·기간과 공시 링크는 업무 도구가 검증해 표시합니다. 별도 SEC 전용 OpenUI 데모 경로는 제거됐습니다. 통합 채팅 브라우저에서는 과거 기록 열기, 인라인 차트 조건 편집, 모바일 패널을 검증했습니다. Storybook은 SVG/TradingView 경계·축·마커·포커스·테마를, 실제 CPNG 공시 사례는 두 기간의 매출과 영업이익률을 함께 표시하는 이중 축을 확인했습니다.
+
+<a id="sec"></a>
+
+## 6. 미국 공시와 재무 모델링
+
+SEC EDGAR 공시는 회사의 CIK와 제출 건의 accession number로 식별합니다. `10-K`는 연차, `10-Q`는 분기, `8-K`는 주요 사건 공시이고, `/A`는 각 양식의 수정본입니다. 수집·조회·모델링은 이 여섯 양식을 다룹니다. Host에서 원문을 준비하려면 `/sec-collector`, 태그를 확인하려면 `/sec-viewer`, 구조화 결과와 작업 상태를 확인하려면 `/sec-modeling`, 공시를 질문하려면 `/deep-agent-chat`을 엽니다. 기존 `/sec-chat`은 통합 채팅으로 이동합니다.
+
+### 공시 수집과 보관 · SEC-COLLECTOR-001 / SEC-DAILY-INDEX-001
+
+1. `/sec-collector`에서 기업 목록을 동기화하고 CIK를 찾습니다. 기업을 펼쳐 양식, 제출일, 원문 보유 여부를 선택합니다. 목록의 기본 범위는 DB에 비공백 티커가 있는 기업입니다. 티커가 없어진 이전 법인은 `GET /api/sec/filings?cik=…&includeFormerRegistrants=true`로 명시적으로 조회할 수 있습니다.
+2. 공시 한 건은 행의 **원문 수집**으로 처리합니다. 선택 기업·전체 기업 일괄 수집은 메타데이터를 먼저 적재하고 원문을 받습니다. 기간 기본 20년, 최대 30년이며 `downloadDocuments=false`로 메타데이터만 준비할 수 있습니다. 전체 기업 범위는 시작 시점의 티커 보유 CIK로 고정합니다.
+3. POST SSE의 `started → progress → completed/error`와 실패 건수를 확인합니다. HTTP 200 뒤 `completed`에서 실패가 1건 이상이면 부분 실패이며 종결 이벤트 없는 EOF는 연결 중단입니다. 재호출 시 저장 원문을 보존하고 실패분을 다시 시도합니다. 화면의 중단은 브라우저 연결을 종료합니다. 이미 저장된 데이터는 유지합니다.
+4. 현황 카드는 티커 보유 기업의 저장된 6종 메타데이터와 실제 원문 보유 수를 집계합니다. 기업 행에서도 같은 기준의 보유율과 모든 양식의 공시 수를 따로 확인할 수 있습니다. 검색·날짜·페이지 변경은 이 집계 범위를 바꾸지 않습니다. API Testing의 고정 6개 요청은 사용자가 전송한 시점의 조건, HTTP·SSE 결과와 원문 텍스트를 표시합니다. 운영 탭과 실행 잠금을 공유하고 페이지 세션에서만 실행 기록을 유지합니다.
+
+`2-bff-apps/src/us-corporate-filings/`가 `/api/sec`를 소유하고 SEC HTTP·ZIP 처리는 `2-bff-apps/src/lib/sec/`에 둡니다. Host는 `/api/remote-proxy/api/sec/*`를 사용합니다. `GET /overview`, `GET|POST /daily-index-sync`, `POST /filings/:cik/:accessionNo/download-jobs`, `GET /modeling/overview`는 `/api/sec` 아래의 로컬 개발 전용 경로입니다. 설정에 따른 일별 수집 자동 실행과 기업 동기화·백필, 모델링 목록·작업 제어·조회 API는 배포 환경의 내부 소비자에게도 제공됩니다.
+
+| 메서드와 경로 · `/api/sec` 기준 | 동작 |
+| --- | --- |
+| `POST /companies/:ticker/ensure` | 해당 종목만 등록. 기존 CIK에 다른 티커가 연결돼 있으면 409 |
+| `GET /companies`, `POST /company-sync-jobs` | 기업 페이지 조회 및 회사 목록 동기화. 조회 기본 50, 최대 100,000행 |
+| `GET /filings`, `GET /filings/:cik/:accessionNo/content` | 공시 페이지 최대 500행. 원문은 저장본 UTF-8 본문으로 직접 응답. 미등록 404, 다운로드 미완료 409 |
+| `POST /filings/:cik/:accessionNo/download-jobs`, `POST /company-filing-sync-jobs`, `POST /all-company-filing-sync-jobs` | 단건(로컬 개발 전용)·지정 기업·전체 티커 보유 기업 원문 수집, SSE 반환 |
+
+**SEC-CONTENT-001 / SEC-AMEND-001.** 대표 문서는 `sec_collector.public.filings.document_content`에 저장하고 SHA-256·바이트 수·저장 시각을 기록합니다. `SEC_DOCUMENT_MAX_BYTES` 기본은 32 MiB이고, `includeContent=true`의 응답 예산은 연결 문서까지 합해 64 MiB입니다. 이전 로컬 파일은 `pnpm -C 2-bff-apps sec:import-files`로 해시를 대조해 이관할 수 있습니다. 현행 조회는 PostgreSQL 저장본을 사용하므로 백업에도 본문을 포함합니다. 원본과 수정본은 각 접수번호로 보존하고, 동일 CIK·기본 양식·보고일에 시간 조건을 만족하는 원본이 유일할 때 연결합니다. 원본이 없거나 여럿이면 상태로 표시하고, 목록의 `includeAmendments=false`는 평면 응답을 반환합니다.
+
+**일별 증분 수집.** `SEC_DAILY_INDEX_START_DATE`부터 SEC 동부시간의 공개 일별 인덱스를 확인합니다. 티커 보유 기업의 `10-K`·`10-Q`와 해당 수정본을 오래된 날짜부터 처리하고, 원문이 없는 항목은 저장 URL 또는 submissions 메타데이터로 채웁니다. 원문 보유 건은 건너뜁니다. `sec_daily_index_runs`에 날짜별 결과를 저장하고 PostgreSQL 잠금으로 중복 실행을 막습니다. 미공개 날짜는 다음에 다시 발견할 수 있고, 실패한 날짜부터 재시도합니다. `SEC_DAILY_INDEX_INTERVAL_MINUTES` 기본값 0은 예약 실행 꺼짐입니다. 로컬 API 세부 경로는 `2-bff-apps/src/us-corporate-filings/.docs/api-spec.md`에서 확인합니다.
+
+```sh
+pnpm -C 2-bff-apps sec:sync --help
+pnpm -C 2-bff-apps sec:sync
+node 2-bff-apps/scripts/collect-sec-coverage.cjs --percent 30
+pnpm -C 2-bff-apps test:filing-routes:e2e
+pnpm -C 2-bff-apps test:daily-index:e2e
+```
+
+`sec:sync`는 DB 설정과 연락처를 포함한 `SEC_USER_AGENT`를 사용해 회사 동기화와 20년 원문 백필을 실행합니다. 기록은 `STATIC_CACHE_DIR/runs/`에 남습니다. 보유율 명령은 실행 중인 BFF에서 부족분을 조회하고, `--execute`를 추가하면 미보유 공시를 양식별 최신순으로 수집합니다. 운영 수집에서는 SEC 403·429와 작업 디스크 여유 15 GiB 미만을 중단 조건으로 사용합니다. 검증은 격리 PostgreSQL·Nest와 고정 SEC 응답을 사용한 Bruno, Playwright MCP에서의 본문·통계·일별 실행 확인을 포함합니다. 실제 SEC 일별 인덱스 읽기까지 검증했고 전체 기업의 장기 수집 성능은 별도 확인이 필요합니다.
+
+### iXBRL 원문 뷰어 · SEC-IXBRL-001
+
+Collector에서 원문을 수집한 뒤 **XBRL 보기**를 열면 수치의 태그·기간·단위·차원과 원문 위치를 함께 확인할 수 있습니다. BFF `GET /api/sec/filings/:cik/:accessionNo/ixbrl`은 추출 상태와 `sourceHash`·`extractorVersion`을 반환합니다. 하위 `/facts`와 `/document`는 같은 해시를 요구합니다. fact는 페이지당 100개이며 검색 `q`는 최대 200자, `factId`와 동시 사용은 거부됩니다. 원문 없음 404, 미수집·해시 변경 409, 32 MiB 초과 413, 추출 실패 422를 구분합니다.
+
+FastAPI의 `POST /internal/sec-ixbrl/extract`는 저장 원문의 fact·context·unit을 읽습니다. 외부 taxonomy를 내려받지 않는 추출이며 수치 정규화가 불가능하면 원시 값과 경고를 표시합니다. XML 추출이 불가능한 문서는 원문만 표시하는 `degraded` 상태가 될 수 있습니다. Host는 문서를 허용 목록으로 다시 정제하고 격리된 iframe에서 fact 위치를 연결합니다. 원문 버전이 바뀌면 metadata부터 다시 불러옵니다. 계산 의미를 확인하려면 공시의 단위, 기간, 차원과 원문 표를 함께 봅니다.
+
+### 공시 지식 모델 · SEC-MODELING-001 / SEC-MODELING-LIGHT-001
+
+공시 본문은 PostgreSQL에, Item·Chunk·정형 사실과 검색 벡터는 Neo4j에 저장합니다. 파싱·색인·게시의 구현은 `3-langgraph-fast/src/domains/sec_modeling/`에 있습니다. 비어 있지 않은 원문의 해시, SEC 아카이브의 CIK·접수번호, 양식과 보고 기간을 대조합니다. 다중 제출자나 보고일과 사건일이 다른 문서는 검증한 XBRL 문맥·SEC 파일 번호·접수 시각을 사용합니다. 알려진 예외는 검증된 원문의 고정 SHA-256과 제출 정보에 묶습니다.
+
+| 단계 | 현재 결과와 근거 |
+| --- | --- |
+| 모델링 1 · SEC-MODELING-101-RAG | `Company → Filing → Item` 구조를 만들고 표·문단·제목을 보존한 HTML과 텍스트를 저장합니다. 목차와 본문의 Item을 구분하고 분기 Part와 8-K 소수점 Item을 보존합니다. Chunk를 로컬 Ollama의 EmbeddingGemma로 768차원 벡터화해 Item과 같은 generation에 게시합니다. 일반 텍스트는 `BODY` Item으로, 이미지 공시는 Tesseract 영어 OCR을 거쳐 페이지별 Item으로 보존할 수 있습니다. OCR 근거는 이미지 URL과 SHA-256을 포함합니다. |
+| 모델링 2 · `light-v1` | 모델링 1의 활성 Chunk에서 관계·속성을 추출합니다. OAuth 호출당 최대 24개 Chunk·42,000자에서 최대 6개 Fact를 요청하고, 8개 주제와 원문 인용을 기록합니다. 같은 공시의 동일한 관계는 근거를 모읍니다. 게시 전에 Chunk 소속과 인용의 유니코드 문자 범위를 검증합니다. 문서 벡터는 모델링 1 것을 재사용합니다. |
+| 모델링 3 · `light-v1` | 원문을 Arelle로 검사해 지정 US-GAAP 개념의 자산·부채·순이익·매출·영업이익·현금및현금성자산·희석 EPS·영업활동현금흐름을 선별합니다. 값·단위·문맥·차원·원문 XPath를 보존하며 지정 지표가 없으면 0건 게시도 유효합니다. |
+| 이전 모델링 2·3 | GraphRAG Toolkit 기반 Chunk·Statement와 모델 선별 XBRL 사실입니다. 기존 공시 채팅 도구·관리 화면·호환 API와 게시 이력에서 확인합니다. |
+
+BFF 실행기는 모델링 1과 이전 모델링 2·3의 `sec_modeling.jobs/runs/work_units/events`를 PostgreSQL에 보존합니다. 실행 생성 202는 접수 상태입니다. 중복 또는 입력 미준비는 409이며, lease와 execution token으로 오래된 실행기의 상태 갱신을 막습니다. FastAPI는 staging에서 결과를 검증한 뒤 활성 포인터를 바꿉니다. 재실행 실패·취소 시 기존 성공본을 보존하고, 게시 뒤 응답이 사라져도 실제 generation을 대조해 복구합니다. 과거 게시본을 인용한 근거는 `isActive`와 함께 재현할 수 있습니다. 운영 `light-v1`의 두 단계는 현재 모델링 1 원문 해시와 입력 generation에 연결하며, 해당 입력이 교체되면 새 입력을 기준으로 다시 처리합니다.
+
+**검색과 관리.** `POST /api/sec-analysis/search`는 지정 공시에서 현재 입력에 연결된 이전 모델링 2의 Chunk·Statement 또는 모델링 1의 검색 Chunk를 선택합니다. topK 기본 10, 최대 50입니다. 모델링 1 Chunk만 512개 이하면 범위 내 정확 코사인 순위를 계산하고 그 외에는 ANN 후보를 사용한 뒤 부족하면 보완합니다. 임베딩 장애 시 `retrievalMode=keyword`로 표시합니다. 근거 상세는 `GET /api/sec-analysis/evidence/{evidenceId}`, 기존 선별 사실은 `POST /api/sec-analysis/facts/query`에서 조회합니다. 운영 모델링 2의 Fact와 인용은 인증된 `POST /api/sec-analysis/light-v1/search`, 운영 모델링 3의 지표는 `GET /api/sec-analysis/light-v1/filings/{cik}/{accession}/metrics`에서 읽습니다. 지표 페이지는 최대 200건입니다.
+
+**SEC-MODELING-ADMIN-002 / 003.** `/sec-modeling`에서 공시를 검색하고 행을 펼쳐 원문 상태·최신 실행·활성 게시·근거를 각각 확인합니다. `/api/sec/modeling/filings`와 로컬 개발용 `/api/sec/modeling/overview`는 회사, 양식, 원문, 완료 단계 필터를 공유합니다. `completedStages=1,3`은 현재 원문·입력에 유효한 두 활성 게시본을 모두 요구합니다. 최신 재실행이 실패해도 유효한 게시본이 있으면 포함합니다. 완료 필터에서 게시 조회 장애는 503, 일반 페이지의 게시 조회 장애는 `unavailable`로 표시하며 PostgreSQL 실행 통계는 유지합니다. 페이지 최대는 100행이며 내부 상태를 한 번에 읽습니다. 15개 API Testing 요청은 경로·본문을 편집해 명시 전송할 수 있습니다. 이벤트 API는 cursor 기반 JSON이고 실제 작업 취소는 cancel API를 사용합니다. 화면의 단계 2·3과 운영 `light-v1` 완료 수는 각자의 게시 포인터로 집계합니다.
+
+### 대량 게시와 검증 · SEC-MODELING-106
+
+2026-12-08 기준 고정 계획은 6종 메타데이터 1,057,408건 중 수집 원문 **159,503건**을 모델링 1 대상으로 삼았습니다. 같은 계획에서 503개 종목을 500개 CIK로 합치고, 구성 기업의 기준일 직전 1년(기준일 포함, 전년 동일 날짜 제외) 제출 원문 **6,853건**을 모델링 2·3 대상으로 삼았습니다. 다음 명령은 프로젝트 루트에서 실행합니다. `--manifest` 상대 경로는 해당 패키지 기준입니다.
+
+```sh
+pnpm -C 2-bff-apps sec:modeling:batch plan --as-of YYYY-MM-DD --constituents <snapshot.json> --manifest <plan.json>
+pnpm -C 2-bff-apps sec:modeling:batch audit --source-only --manifest <plan.json> --cohort all
+pnpm -C 3-langgraph-fast modeling:light:resume
+
+# 실제 작업을 등록하는 쓰기 명령
+SEC_MODELING_WORKER_BATCH_TAG='<전용 BFF와 동일한 배치 태그>' \
+  pnpm -C 2-bff-apps sec:modeling:batch run --apply --source-only --cohort remaining --manifest <plan.json> --bff <modeling-api> --fastapi <worker-url>
+pnpm -C 3-langgraph-fast modeling:light:resume --execute
+```
+
+- 같은 계획·저널에서 모델링 1을 재개합니다. 고정 원문 해시와 양수 `searchableChunks`가 있는 유효 게시본을 건너뜁니다. 실패 복구는 저널 잠금·프로세스·대기 및 실행 작업을 대조한 뒤 같은 계획의 실패 행만 `--retry-from`으로 넘깁니다. 운영 기본 자료는 `.tmp/sec-modeling-bulk-20261208/`에 있으며 Git에는 포함하지 않습니다. 전용 BFF와 FastAPI의 배치 태그를 맞추고 `source` 레인에서 최대 4슬롯을 사용합니다. 운영 문서 임베딩 요청 상한은 128청크이며, 남은 공간 10 GiB가 추가 작업 제출 중단 기준입니다.
+- 최종 모델링 1 감사는 고정 원문 해시, 활성 세대, 실제 Item과 양수 청크 수, Gemma 모델·입력 버전·768차원 및 원문 링크를 전량 확인한 뒤 여섯 양식의 검색·근거 조회와 작업 범위를 확인합니다. 로컬 운영 자료의 `audit-model1-full-physical-search-final.py`는 완료 0, 불일치·검사 중 세대 변경 1, 게시 미완료 2를 반환합니다. 2026-12-09 19:52 KST 운영 기록에서는 97,324건 게시, 미복구 오류 0건이었습니다. 전량 모델링 1의 현 상태는 현재 감사로 확인합니다.
+- 인수 없는 `modeling:light:resume`은 읽기 전용입니다. 실행은 `3-langgraph-fast/.env`의 Neo4j, 수집 BFF(기본 2980)와 OAuth 프록시(기본 2890/v1)를 사용합니다. `light-full`의 잠금·체크포인트와 현재 원문·입력 세대·프로필·모델을 대조합니다. 응답 형식이 반복해서 깨지면 오류 묶음만 제한적으로 재시도하고 공시를 보류해 나머지를 처리합니다. 2026-12-10 18:33 KST의 운영 감사에서 고정 6,853건 모두 두 단계와 검증 보고서가 일치했습니다. 이전 2·3의 Decisions 할당량과 추출 준비 기록은 별도 이력입니다.
+- `pnpm -C 3-langgraph-fast test:sec-modeling`, `pnpm -C 3-langgraph-fast test:modeling:light`, `pnpm -C 2-bff-apps test:modeling:e2e`로 단계 계약, 스트림·lease 복구, 게시 전환을 확인할 수 있습니다. 운영 검증은 양식별 실제 공시, 근거 인용과 XBRL 원문 위치를 대조했습니다. Gemma 기업 간 비교는 사전 고정 여섯 질문에서 벡터·그래프 모두 완전 정답 1개였으며, 별도 캔버스 평가에서는 양쪽 모두 완전 정답 0개였습니다. 단건 검색 성공과 기업 간 답변 정확도를 각각 평가합니다.
+
+### 공시 질문과 출처 · SEC-IUI-001 / SEC-PREPARE-001
+
+`/deep-agent-chat`에서 “AAPL의 최신 10-K Item 1A 공급망 위험을 원문과 함께 알려줘”처럼 질문합니다. 회사가 여러 후보면 대화에서 확정하고, 기존 저장본에서 최신 공시·다운로드 상태·본문을 차례로 확인합니다. 공시가 준비되지 않았으면 해당 상태를 표시합니다. 명시적으로 최신 동기화나 수집을 요청할 때는 선택 기업만 처리합니다. 별도 `/api/sec-chat/collect`의 기본 기간은 2년이며 직접 지정하면 1~30년 또는 `since`를 사용합니다. BFF는 6종을 함께 동기화하므로 양식별로 수집했다는 표현은 피합니다. 동기화 건수와 새 원문 수는 별개입니다.
+
+답변에는 회사·접수번호·제출일·원문 URL·분석 범위와 확인 가능한 근거를 남깁니다. 이전 법인의 공시는 SEC로 확인한 법인 관계와 실제 발행사를 표시합니다. 전용 `/api/sec-chat/*`의 SEC Intelligent UI는 Item 1·1A·3·7·8을 지원하며 인용 ID를 서버가 실제 문구로 복원합니다. `sec.evidence`는 생성 UI와 독립적으로 전달합니다. 추천 질문 생성 실패는 기존 답변을 보존하고, 공시 준비 실패는 별도 설명으로 남깁니다. API의 Python 메모리 세션이 만료됐다면 다시 공시를 준비합니다. DEV의 `sec_modeling_agent`에서는 게시 상태와 실행 이력을 조회하고, 실행은 명시 요청으로 관리합니다. 수집 수치·게시 건수·인용의 의미는 각각 실제 출처로 확인합니다.
+
+<a id="analysis"></a>
+
+## 7. 기술적 분석과 가치평가
+
+### 완료 봉으로 기술적 분석하기 · TA-001 / TA-QUERY-001
+
+`/deep-agent-chat`에서 “AAPL 일봉 120개에 RSI 14와 MACD를 함께 그려줘”처럼 티커·주기·설정을 요청합니다. 기본은 Yahoo 수정 OHLCV의 완료 일봉 120개입니다. `1d`와 `1wk`를 지원하고, `.KS`·`.KQ`도 공급자가 인식하면 조회합니다. 주봉은 거래소 다음 월요일부터 완료로 간주합니다. 같은 스레드의 후속 분석에는 이전 분석 조건을 사용할 수 있습니다. 차트에서 조건을 변경하거나 **데이터 새로고침**을 눌러도 대화의 이전 해석은 해당 답변 시점의 기록으로 남습니다. 최신 차트의 30초 자동 갱신은 선택 사항이며 서버 완료 봉·캐시 정책을 따릅니다.
+
+**TA-IND-020.** 기본 RSI14·SMA20·MACD12/26/9에 EMA, PSAR, CCI, STOCH, STOCHRSI, WILLIAMS_R, AO, TSI, UO, TRIX, BBANDS, KELTNER, DONCHIAN, OBV, PVT, AD, CMF를 더한 20종을 선택할 수 있습니다. FastAPI `GET /technical-analysis/catalog`가 기본값·매개변수·표시 형태를 제공하고, `GET /technical-analysis/chart`가 모델 호출 없이 숫자를 계산합니다. 기존 schema v1은 3개 기본 지표를 사용합니다. v2의 `instances`는 개별 ID와 설정을 담고 최대 40개, 표시 2~200봉을 받습니다. 명시한 빈 배열은 가격만 조회합니다. 중복 ID나 잘못된 기간은 422입니다. 차트에서 동시에 볼 수 있는 oscillator pane은 최대 4개이며 전체 선택 데이터는 응답에 유지합니다. Query는 응답 본문을 포함해 30초 후 중단합니다.
+
+RSI는 70 이상·30 이하를 경계로 표시하고, SMA는 종가와 평균 차이, MACD는 signal과의 차이를 비교합니다. 교차는 직전 차이가 0 이하에서 현재 양수 또는 직전 0 이상에서 현재 음수가 되는 경우이며 유효 봉 두 개가 필요합니다. Donchian 돌파는 직전 완성 채널과 비교합니다. OBV·PVT·AD는 Yahoo에서 2000-01-01 이후 확보한 첫 완료 봉을 계산 시작점으로 삼으며 표시 구간만 자릅니다. 준비 구간·실제 시작일·결측과 0 분모를 응답에 보존합니다. 시그널은 계산 시점의 위치와 변화로 설명합니다.
+
+### 네이티브 함수와 재현 · TALIB-AGENT-001
+
+`list_talib_functions`, `describe_talib_function`, `get_talib_price_ohlcv`, `run_talib_functions`는 설치된 TA-Lib 0.8.3의 237개 함수를 탐색하고 결정적으로 계산합니다. 한 호출당 최대 40개, 표시 최대 200봉을 사용하고 lookback에 따라 내부 이력을 최대 5,000봉까지 조회합니다. 가격 필드·명시한 상수·날짜 배열·앞선 계산 결과를 조합할 수 있습니다. 여러 입력의 날짜는 교집합으로 정렬하고 결측을 보간하지 않습니다. 일봉·주봉 데이터는 `ticker:interval`로 보존하며, 같은 주기의 원본을 갱신하면 의존하는 결과와 연쇄 계산만 무효화됩니다. 이전 계산 결과가 여러 개면 ID로 참조합니다. 패턴 정수는 함수 코드의 뜻을 표시합니다. 마지막 봉이 null이면 이전 유효 날짜를 따로 보고합니다.
+
+`3-langgraph-fast/src/domains/technical_analysis/`에서 시그널·보고서·표시 데이터, `src/domains/talib_agent/`에서 네이티브 함수 계약을 관리합니다. `pnpm -C 3-langgraph-fast test -q tests/test_ta20.py`와 `pnpm -C 3-langgraph-fast test -q tests/domains/talib_agent`로 고정값과 계산 입력을 확인할 수 있습니다. Bruno와 실제 Yahoo 검증은 v1/v2, 20종과 누적 지표, 브라우저는 대화의 SMA를 EMA에 재사용하는 경로를 확인했습니다.
+
+### Index DCF
+
+Index DCF는 지수 구성 기업이 앞으로 시현할 지급액을 현재 가치로 할인하는 Host 모델입니다. 기본 예제로 계산을 확인한 뒤 현재 지수와 주당순이익(EPS), 성장률, 배당·순자사주 매입 지급률을 바꿉니다. 무위험률·주식 위험 프리미엄(ERP)으로 할인율을 조정하고, 장기 성장률과 정상 자기자본이익률(ROE)을 입력해 적정가와 현재 지수의 차이를 읽습니다. 기존 공개 URL `/index-dcf-visualizer`는 404이므로 예제와 계산은 `1-fe-host/src/_pages/index-dcf-visualizer/`의 코드와 아래 회귀 명령에서 확인합니다.
+
+1. 1~5년 EPS는 전년 EPS에 `(1 + 성장률)`을 곱합니다. 각 해 지급액은 EPS에 배당과 순자사주 매입 지급률의 합을 곱하고, 무위험률과 내재 ERP를 합한 할인율로 현재가치를 구합니다.
+2. 6년 차 EPS에는 영구성장률 `g`를 적용하고 장기 지급률은 `1 − g / 정상 ROE`입니다. 6년 차 지급액을 `장기 할인율 − g`로 나눈 잔존가치를 5년 할인해 연간 지급액의 현재가치에 더합니다.
+3. 현재 지수와 점수 차이, 상승·하락 여력 `(적정/현재 − 1) × 100`, 할증·할인 `(현재/적정 − 1) × 100`을 구분합니다. 여력의 절댓값이 0.005%p 미만이면 적정입니다. 기본 예제는 EPS 350, 현재 5,000, 할인율 8.50%에서 적정가 약 5,577.33과 여력 11.55%를 계산합니다.
+
+장기 할인율은 연동하거나 독립 입력할 수 있습니다. `g`가 정상 ROE나 장기 할인율 이상이면 해당 결과를 막습니다. 지급률 합이 0~100% 밖, 할인율과 성장률 차이가 1%p 미만, 잔존가치 비중이 80% 초과일 때는 경고를 표시합니다. 정확한 입력 범위와 예제는 `config/defaults.ts`에서 확인합니다. 계산 검증은 `pnpm -C 1-fe-host test:e2e:calculation`, URL과 사이드바 회귀는 `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts`를 사용합니다.
+
+<a id="dart"></a>
+
+## 8. 국내 공시와 외부 데이터
+
+### Open DART 수동 검사 · DART-TESTING-001
+
+로컬 개발 프로필의 `/dart-collector`에서 금융감독원 API 5개를 직접 호출합니다. 브라우저는 `/api/remote-proxy/api/dart/*`로 보내고, BFF의 `2-bff-apps/src/open-dart/`와 `src/lib/dart/`가 입력을 검증하고 서버 환경변수 `API_K_DART`로 통신합니다. API 키는 응답, 복사한 요청, 브라우저에 포함하지 않습니다. SEC의 CIK·accession number와 DART의 고유번호·접수번호는 서로 다른 식별자입니다.
+
+| GET 경로 · `/api/dart` 기준 | 입력과 결과 |
+| --- | --- |
+| `/corpCode.xml` | 8자리 회사 고유번호를 찾는 ZIP |
+| `/list.json` | 회사·기간 등을 조건으로 공시 검색, JSON |
+| `/document.xml` | 14자리 `rcept_no`의 공시 원문 ZIP |
+| `/company.json` | `corp_code`의 기업 개황 JSON |
+| `/fnlttSinglAcntAll.json` | `corp_code`, `bsns_year`, `reprt_code`, `fs_div=CFS/OFS`의 전체 재무제표 JSON |
+
+1. 고유번호 ZIP에서 회사 코드를 찾고 기업 개황과 공시 검색을 실행합니다. 검색 결과의 접수번호로 원문을 열고, 사업연도·보고서 코드·연결 또는 별도를 선택해 전체 재무제표를 불러옵니다.
+2. HTTP 상태와 DART 본문 `status`·`message`를 함께 확인합니다. 예를 들어 `000`은 업무 성공, `013`은 결과 없음입니다. 키 누락은 BFF 503, 입력 오류는 400, 외부 통신·응답 형식 오류는 502입니다. ZIP 응답은 signature를 검사하고 HTTP 200의 오류 XML은 DART 상태를 담은 502로 전달합니다.
+3. 화면의 요청 탭이나 preset을 선택한 뒤 명시적으로 전송합니다. 실행 중 중복 전송을 막고 HTTP·DART 상태·응답 및 전송 당시 조건과 중단 동작을 확인합니다. BFF 외부 통신은 요청 시작 간격 250ms, 제한시간 30초, JSON 8 MiB·ZIP 64 MiB 상한을 적용합니다. 화면 텍스트는 1 MiB까지 표시하고 ZIP은 내려받기를 선택할 때 저장합니다. 중단 버튼은 브라우저 연결을 끊습니다.
+
+`pnpm -C 2-bff-apps test:filing-routes:e2e`와 Playwright MCP에서 고정 응답으로 기업 개황 정상 200 및 잘못된 응답 502를 확인했습니다. 실제 DART 호출과 ZIP 다운로드는 별도 검증 범위입니다.
+
+리서치 캔버스의 미국 기업 실적은 저장된 SEC iXBRL을 우선 사용하고, 기관 연락처를 포함한 `SEC_USER_AGENT`가 설정되어 있으면 공개 SEC Company Facts를 조회할 수 있습니다. 삼성전자 보통주·우선주는 BFF의 Open DART 연결 재무제표를 사용하며 다른 국내 종목의 공시 연결 부재는 화면에 표시합니다. Yahoo 시세·FRED 거시 시계열을 함께 볼 때 각 데이터의 단위, 관측 빈도, 기준일과 출처를 확인합니다. [리서치 캔버스](#canvas)
+
+<a id="operations"></a>
+
+## 9. 인프라와 운영
+
+**INFRA-COMPOSE-003**. `infra/1-infra-graph-rag`는 PostgreSQL 16, Neo4j 5.26과 APOC, 모니터링을 세 Compose 파일로 선언해 한 프로젝트·`graph-rag` 네트워크에서 실행합니다. Docker 로그는 Alloy → Loki, 지표는 DB exporter·cAdvisor → Prometheus → Grafana로 흐릅니다. `pnpm -C infra/1-infra-graph-rag infra:config`·`infra:up`·`infra:ps`·`infra:logs`를 사용합니다. 같은 패키지에서 `infra:postgres:up`, `infra:neo4j:up`, `infra:monitoring:up`과 각 그룹의 `stop`·`ps`를 실행할 수 있습니다. 일반 종료 `infra:down` 뒤에도 `VOLUME_PREFIX` 아래 bind mount 데이터는 남습니다. 루트 `pnpm infra:up`은 Graph RAG와 OAuth 프록시의 선언된 작업을 실행합니다.
+
+| 지역 설정 예시 | 포트 |
+| --- | --- |
+| Graph RAG `.env.example` | PostgreSQL 55432 · Neo4j Browser 7474 / Bolt 7687 · Loki 3100 · Prometheus 9090 · cAdvisor 8080 · Grafana 3001 |
+| Mac Studio 로컬 프로필 | Neo4j Browser 2970 / Bolt 2971 · PostgreSQL 2972 · Loki 2973 · Grafana 2974 |
+| 선택 서비스 | Codex OAuth 2890(Compose 내부 18741) · Antigravity 작업 2891 · Ollama 11434 |
+
+호스트에서 실행한 앱은 `127.0.0.1`과 공개 포트로 DB에 연결합니다. DB 사용자·비밀번호·DB 이름은 인프라 설정과 일치시킵니다. 실제 설정값을 우선 확인하고 운영 모니터링은 권한을 제한합니다. `.env`, OAuth 토큰, 런타임 데이터·볼륨, 캐시와 빌드 출력은 커밋에서 제외합니다.
+
+<a id="lg-oss-multi-001"></a>
+
+### LG-OSS-MULTI-001 · PostgreSQL 여러 worker
+
+기존 memory worker를 drain하고 대상 DB에 스키마를 준비한 뒤, 동일한 실행 버전과 용량을 사용하는 worker를 시작합니다. `postgres` 모드는 모든 프로필에서 기존 스키마를 확인하며 DB 또는 마이그레이션이 준비되지 않으면 기동을 거부합니다. 아래 명령은 `3-langgraph-fast`에서 실행하며, baseline/saver가 없는 새 DB에만 `--bootstrap-base`를 붙입니다.
+
+```sh
+uv run --env-file .env python -m infrastructure.postgres.runtime_migration
+LANGGRAPH_RUNTIME_MODE=postgres pnpm start --workers 2
+```
+
+- DB가 전역 active·queued 용량과 같은 스레드의 FIFO를 관리합니다. `request_id` 또는 `Idempotency-Key`를 지원하는 stateful 요청은 같은 키와 본문에서 기존 run을 반환하고 다른 본문에는 409를 반환합니다.
+- 실행은 접수 시의 설정과 버전으로 고정됩니다. worker는 heartbeat와 lease로 owner를 갱신하며, checkpoint·pending writes·event·terminal 저장 시 DB에서 owner와 epoch를 검사합니다. 만료된 실행은 interrupted로 회수하고 안전한 queued 작업만 이어갑니다. 외부 효과가 불명확한 스레드는 `POST /threads/{id}/runtime/review` 확인이 필요합니다.
+- 연결 종료는 `on_disconnect=continue`를 지원합니다. 명시적 취소는 DB에 기록하며 다른 worker에서도 요청할 수 있습니다. SSE는 DB cursor로 재생하고 보존 범위를 벗어나면 `stream_buffer_gap` 후 저장 상태를 읽습니다. 기본 보존량은 8 MiB/256 events, 종료 후 60초입니다. 단일 event 상한은 16 MiB, 최종 결과 상한은 64 MiB입니다.
+- `GET /health/runtime`에서 용량, lease, heartbeat, 차단된 실행 버전, listener 상태를 확인합니다. worker당 기본 pool 최대 8개와 LISTEN 1개에 운영·배포 여유를 더합니다. 여러 worker 보장은 graph assistants/threads/runs와 run SSE 범위에 한정됩니다. 별도 process-local 세션 API·thread 전체 event bus·checkpoint copy 등 미지원 경로는 501을 반환합니다. 현재 사용 범위는 신뢰하는 내부 사용자의 공유 대화입니다.
+
+### 모델과 로컬 프록시
+
+**CHAT-LLM-001**. FastAPI와 LangGraph dev의 공통 모델을 바꿀 때는 [캔버스의 모델 설정](#canvas)을 따릅니다. 프록시 자체의 기본 모델과 앱에서 명시한 모델은 각각 선택할 수 있습니다.
+
+**OAUTH-MODEL-001 · OAUTH-RELOAD-001**. `infra/2-codex-oauth-proxy`에서 `pnpm run install`, `pnpm oauth`, `pnpm infra:up`, `pnpm infra:ps` 순으로 시작합니다. 수동 callback 로그인으로 만든 `.config/chatgpt_auth.json`을 Compose에 마운트합니다. aiohttp가 `/v1/responses`, `/v1/chat/completions`, `/v1/models`, `/health`를 제공합니다. 응답 모델 기본값은 `gpt-6.1-terra`입니다. SSE는 upstream 응답을 전달합니다. 401이 발생하면 같은 로컬 계정에서 `pnpm oauth:force`로 인증을 갱신하고 다음 인증 조회를 확인합니다. 파일 누락·손상은 인증 실패로 처리합니다. Compose 호스트 포트는 `CODEX_OAUTH_PROXY_PORT`로 변경할 수 있습니다. 패키지의 `pnpm start`로 직접 실행하면 기본 18741이므로 클라이언트 주소도 이 포트로 맞춥니다.
+
+**OLLAMA-RUNTIME-001**. Apple Silicon의 `embeddinggemma-2:270m-nvfp4-text`는 네이티브 MLX로 실행합니다. 독립 Linux Compose는 CPU에서 `qwen3-embedding:0.6b`를 사용할 수 있습니다. 루트 인프라 시작과 별도이며, 클라이언트는 Ollama 기본 주소 또는 OpenAI 호환 `/v1`을 사용합니다. 기존 격리 검증에서 네이티브 768차원 배치와 Compose 1,024차원 응답·모델 영속성을 확인했습니다. [Ollama 실행 명령](../../infra/3-ollama/README.md)
+
+**AGY-TASK-001**. 로그인한 동일 OS 계정에서 `pnpm -C infra/4-agy-oauth-proxy start`를 실행합니다. loopback `2891`의 `POST /v1/tasks`에 `task` 문자열을 보내면, 격리 작업 디렉터리에서 공식 CLI가 한 작업을 실행하고 완료된 `result`를 반환합니다. 입력 상한은 32 KiB이며 실행 중에는 429입니다. LangGraph에서 `AGENT_TASK_PROVIDER=agy-oauth-proxy`, `AGY_TASK_BASE_URL`을 설정하고 `agy_task` 그래프 또는 `simple_llm`의 위임 도구를 사용합니다. 기본값은 비활성입니다. `/health`는 CLI 탐색 결과이며 로그인된 실제 작업은 별도로 확인합니다. [작업 호출 예시](../../infra/4-agy-oauth-proxy/README.md#작업-호출)
+
+### 로그
+
+**BFF-LOG-001**. `2-bff-apps/src/shared/logger.ts`가 Nest Logger를 Winston에 연결합니다. 환경 선택은 `APP_ENV` → `NODE_ENV` → local입니다. local은 콘솔/debug, stage·prod는 JSON 파일/info를 기본으로 씁니다. `LOG_DIR`의 기본값은 `./data/logs`이며 `application.log`와 `error.log` 각각 10 MiB·5개로 순환합니다. API와 별도 수집 프로세스에는 서로 다른 로그 경로를 지정합니다. 파일의 Loki 전송과 HTTP 접근 로그는 현재 범위 밖입니다.
+
+<a id="validation"></a>
+
+## 10. 검증과 장애 대응
+
+| 변경 | 실행할 검증 |
+| --- | --- |
+| **VAL-API-001** · 경로·인증·오류·데이터 계약 | 커밋된 Bruno collection으로 소유한 서버에 실제 HTTP 요청을 보내고 정상·경계 응답 및 저장 뒤 조회를 확인합니다. FastAPI는 `pnpm -C 3-langgraph-fast test:api:smoke` 또는 관련 collection, BFF는 `2-bff-apps/bruno-api-tests/`의 시나리오를 사용합니다. [Bruno 스킬](../../../../.agentic-playbook-rc/apb-bruno-api-tests/SKILL.md) |
+| **VAL-VIEW-001** · 순수 View | `pnpm -C 1-fe-host storybook`(6006)에서 실제 story를 열어 로딩·오류·빈 상태와 해당 키보드·클릭 동작을 확인합니다. `pnpm -C 1-fe-host exec vitest run --project storybook <story>`로 회귀를 실행합니다. |
+| **VAL-BROWSER-001** · 업무 동작 | Playwright MCP 또는 Chrome DevTools MCP에서 실제 클릭·입력·이동과 새로고침 뒤 상태를 확인합니다. 실패·경계 흐름, 콘솔, 네트워크도 확인합니다. `pnpm -C 1-fe-host test:e2e <spec>`은 반복 검증에 사용합니다. |
+| 문서 · 정적 자료 | 링크·앵커, 이동한 HTML의 리소스 경로, 구조, diff를 확인합니다. |
+
+**로컬 문서 뷰어**. `pnpm test:docs-viewer`의 렌더링·검색·파일 제공 3개 테스트 그룹이 통과했습니다. 격리 서버의 Bruno 3건에서 정확한 절 제목 검색, stock 원문 제시, 제공 범위 밖 경로의 404를 확인했습니다. Playwright MCP에서 원본 노트 25개와 통합 문서가 표시됐고, 데스크톱·390px 화면에서 탐색과 PNG 열기를 확인했습니다. [뷰어 실행과 제공 범위](../INDEX.md)
+
+변경에 해당하는 검증을 모두 적용합니다. 실행 전에 요구사항과 예상 결과를 정하고 현재 문서에 재현 명령·실행 범위·남은 제한을 기록합니다. 검증 증거에는 환경, 명령·MCP 도구, 시나리오별 결과와 관련 로그·스크린샷 위치를 남깁니다. 문서에 기록된 이전 검증 결과와 운영 환경의 현재 상태는 구분합니다. fixture·실서비스·실모델 결과를 구분하고 필수 검증이 누락되거나 실패하면 미완료로 보고합니다. 리서치 캔버스의 모델·도구·생성 품질은 실제 입력과 모델 응답을 수집해 미리 확정한 기준으로 판정합니다. [캔버스 LLM 실행 가이드](../../1-fe-host/llm-e2e/README.md)
+
+기본 Host Playwright는 전용 포트 32983과 `.next-e2e`를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `pnpm -C 2-bff-apps test:routes:e2e`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
+
+**장애 확인**. Host에서 chunk/manifest 오류가 나면 소유한 개발 프로세스를 종료하고 그 서버의 `.next` 생성 캐시만 격리한 후 다시 시작합니다. 주요 경로의 HTTP 응답과 오류 재발 여부를 봅니다. 인프라에서는 Compose 상태에 이어 DB 연결, Loki `/ready`, Prometheus targets, Grafana datasource를 확인합니다. OAuth는 `test:unit`과 격리 인증 재로드 검사로 파일 변경을, `test:api`·`health-check:sdk`로 실제 upstream 응답을 확인합니다.
+
+<a id="val-cleanup-001"></a>
+
+### VAL-CLEANUP-001 · 검증 자원 정리
+
+성공·실패·중단 모두 정리합니다. 시작 전에 작업이 만든 서버·Chrome·MCP/CDP 연결·컨테이너·프로필과 데이터의 소유권을 기록합니다. 증거를 저장한 뒤 만든 탭·컨텍스트를 닫고 연결을 해제합니다. 전용 Chrome과 서버는 정상 종료를 우선하며, 남은 프로세스는 PID·부모·실행 명령을 대조한 다음 소유한 것만 처리합니다. 공유 MCP와 사용자 브라우저·DB·볼륨은 보존합니다. 작업이 생성한 임시 컨테이너·프로필·데이터는 증거를 보존한 뒤 정리합니다. `ps -p <PID> -o pid,ppid,command`와 `lsof -nP -iTCP:<PORT> -sTCP:LISTEN` 등으로 자식 프로세스와 포트의 잔존을 확인하고, 정리가 확인되지 않으면 항목과 사유를 함께 보고합니다.

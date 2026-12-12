@@ -151,7 +151,7 @@ GET /filings accepts optional `until` (inclusive filing date) and `hasContent` (
 - 목록의 실제 publication 준비 상태는 인증된 Python batch로 조회한다. Python 장애/불완전 응답 시 행은 유지하고 unavailable을 명시한다. overview는 PostgreSQL 집계만 사용한다.
 - 기존 create/cancel/retry/results/search/facts/evidence 경로는 유지한다. create body는 `{}` 또는 optional extractionModel만 허용하며 잘못된 JSON schema는400이다. retry는 저장 extractionModel을 재사용한다.
 
-배포 순서·오류·필터 상세는 [BFF 모델링 관리 조회](../../../../docs/stock/tech-shared/2-bff-apps/sec-modeling-dashboard.md)를 따른다. 신규 BFF는 Python batch API가 필요하므로 Python을 먼저 배포하는 순서를 권장한다.
+배포 순서·오류·필터 상세는 [BFF 모델링 관리 조회](../../../../docs/stock/INDEX.md#sec)를 따른다. 신규 BFF는 Python batch API가 필요하므로 Python을 먼저 배포하는 순서를 권장한다.
 
 ## Daily index sync
 

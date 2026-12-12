@@ -20,7 +20,7 @@ To run the canvas with the signed-in Codex CLI or Antigravity ACP, set
 `RESEARCH_CANVAS_AGENT_RUNTIME=codex-cli` or `RESEARCH_CANVAS_AGENT_RUNTIME=agy-acp`
 in this package's `.env`, then restart the graph server. Leaving it unset preserves
 the existing LangGraph model and tool loop. Both CLI modes call the same turn-local
-research tools over MCP. See [runtime configuration](../docs/stock/tech-shared/3-langgraph-fast/chat-llm-provider.md#rc-runtime-001-리서치-캔버스-개인용-에이전트).
+research tools over MCP. See [runtime configuration](../docs/stock/INDEX.md#canvas).
 
 ## Installed wheel
 
@@ -135,7 +135,7 @@ The original SEC HTML remains in BFF PostgreSQL. Neo4j contains processed Item H
 lexical evidence and XBRL facts. Existing PoC data remains intact.
 
 The accepted contract and validation status are in
-[SEC modeling](../docs/stock/us-corporate-filings/sec-modeling.md).
+[SEC modeling](../docs/stock/INDEX.md#sec).
 Implementation is complete. Further validation is deferred at the user’s request; NVDA model 2 and the full 30-question retrieval evaluation remain incomplete.
 
 
@@ -154,4 +154,4 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm run start --workers 2
 
 The shared defaults are10 active reservations/executions and10 queued across all workers, with local Task limits independent. Same-thread execution is serialized. Request idempotency, leases, fenced checkpoint writes, cross-worker cancel and durable SSE use PostgreSQL. Running work is not automatically retried after a crash; never-started compatible queued work survives. Ambiguous external effects require explicit thread review.
 
-See [runtime stock](../docs/stock/tech-shared/3-langgraph-fast/fastapi-runtime.md#lg-oss-multi-001-postgresql-여러-worker) for immutable execution versions, deployment order, environment settings, connection budgets, retention/gaps and supported API boundaries. The guarantee covers graph assistants/threads/runs, not all process-local session APIs mounted in the same app. `GET /health/runtime` exposes operational counts and blocked deployment versions. No production `.env` is changed by this implementation.
+See [runtime stock](../docs/stock/INDEX.md#lg-oss-multi-001) for immutable execution versions, deployment order, environment settings, connection budgets, retention/gaps and supported API boundaries. The guarantee covers graph assistants/threads/runs, not all process-local session APIs mounted in the same app. `GET /health/runtime` exposes operational counts and blocked deployment versions. No production `.env` is changed by this implementation.

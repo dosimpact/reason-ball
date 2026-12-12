@@ -1,10 +1,9 @@
 # BFF Apps
 
-NestJS SEC 공시 수집·조회 API와 Vite Remote 전달 서버. 기본 포트 2801.
+NestJS SEC 공시 수집·조회 API와 Vite Remote 전달 서버. 로컬 프로필 포트 2980.
 
-- [디렉터리 정책](../docs/stock/tech-shared/2-bff-apps/directory-policy.md)
-- [BFF 문서 지도](../docs/stock/tech-shared/2-bff-apps/INDEX.md)
-- [업무·저장·수정본 연결 설계](../docs/stock/us-corporate-filings/system-design.md)
+- [BFF 모듈과 공개 범위](../docs/stock/INDEX.md#bff-routes-001)
+- [업무·저장·수정본 연결 설계](../docs/stock/INDEX.md#sec)
 - [API 명세](src/us-corporate-filings/.docs/api-spec.md) / [SEC upstream](src/lib/sec/.docs/api-spec.md)
 - [Bruno 사용법](bruno-api-tests/README.md)
 

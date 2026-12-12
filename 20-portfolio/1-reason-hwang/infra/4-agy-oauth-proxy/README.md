@@ -33,6 +33,6 @@ curl --fail-with-body http://127.0.0.1:2891/v1/tasks \
 pnpm -C infra/4-agy-oauth-proxy test:api
 ```
 
-[HTTP 계약과 검증 범위](../../docs/stock/tech-shared/infra/4-agy-oauth-proxy/INDEX.md)
+[HTTP 계약과 검증 범위](../../docs/stock/INDEX.md#operations)
 
 런타임은 Node.js 24 이상이다. API 테스트에는 Python 3 및 PATH에서 실행할 수 있는 Bruno CLI(`bru`)가 필요하다. 테스트는 임시 CLI를 사용하며 개인 계정의 사용 한도를 소비하지 않는다.
