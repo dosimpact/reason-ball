@@ -4,18 +4,14 @@ import logging
 from typing import cast
 from uuid import uuid4
 
-from deepagents import create_deep_agent
-from langchain.agents.middleware import wrap_model_call, wrap_tool_call
 from langchain.agents.middleware.types import InputAgentState
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from domains.sec_chat.follow_ups import suggest_follow_ups
-from domains.sec_modeling_agent.tools import build_sec_modeling_test_tools
 from domains.sec_tools.research_answer import build_verified_research_answer
-from domains.sec_tools.tools import build_sec_tools, compact
+from domains.sec_tools.tools import compact
 from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.request import AnalysisRequest
 from graph.identifiers import UNIFIED_CHAT_GRAPH_ID
@@ -33,10 +29,8 @@ from graph.primary_graphs.technical_analysis_agent.tools import execute_analysis
 from graph.provider.chat_model import chat_model
 from graph.subgraph.openui_output.workflow import OutputState, build_output_graph
 
-from .prompt import SYSTEM
-from .sec_authorization import sec_write_authorized
-from .sec_evidence import build_sec_item_tool
-from .state import UnifiedBusinessState, UnifiedChatInput, UnifiedChatState
+from .composition import build_business, build_filing_tools
+from .state import UnifiedChatInput, UnifiedChatState
 
 logger = logging.getLogger(__name__)
 
@@ -69,49 +63,6 @@ def _sec_evidence(state, sec_tool_names):
         # Use the actual model-visible filing excerpt, never its complete raw artifact.
         evidence.append({"tool": message.name, "data": compact(str(message.content))})
     return evidence[-6:]
-
-
-def _build_business(model, tools):
-    allowed = {tool.name for tool in tools} | {"write_todos"}
-
-    @wrap_model_call
-    async def business_tools_only(request, handler):
-        visible = [
-            tool
-            for tool in request.tools
-            if tool.name in allowed
-            and sec_write_authorized(tool.name, request.state.get("messages", []))
-        ]
-        return await handler(request.override(tools=visible))
-
-    @wrap_tool_call
-    async def enforce_business_tools(request, handler):
-        call = request.tool_call
-        if call["name"] not in allowed or not sec_write_authorized(
-            call["name"], request.state.get("messages", [])
-        ):
-            return ToolMessage(
-                name=call["name"],
-                tool_call_id=call["id"],
-                status="error",
-                content="This tool is unavailable or requires an explicit action in the current user request.",
-            )
-        return await handler(request)
-
-    if isinstance(model, ChatOpenAI):
-        model = model.model_copy(
-            update={
-                "model_kwargs": {**model.model_kwargs, "parallel_tool_calls": False}
-            }
-        )
-    return create_deep_agent(
-        model=model,
-        tools=tools,
-        middleware=[business_tools_only, enforce_business_tools],
-        state_schema=UnifiedBusinessState,
-        system_prompt=SYSTEM,
-        name="unified_chat_business",
-    )
 
 
 def _business_update(state, result):
@@ -151,22 +102,15 @@ def build_unified_chat_agent(
     native_tools = build_native_tools(
         fetcher=fetcher, engine=native_engine, price_tool_name="get_talib_price_ohlcv"
     )
-    sec_tools = {
-        tool.name: tool
-        for tool in [
-            *build_sec_modeling_test_tools(client, activity),
-            *build_sec_tools(client, activity, include_arguments=True),
-            build_sec_item_tool(client),
-        ]
-    }
-    business = agent or _build_business(
+    sec_tools = build_filing_tools(client, activity)
+    business = agent or build_business(
         model, [*chart_tools, *native_tools, *sec_tools.values()]
     )
 
     output = build_output_graph(model, validator=validator)
     recommend = followups or suggest_follow_ups
 
-    async def prepare(_state):
+    async def prepare(state):
         return {
             "analysis_result": None,
             "analysis_error": None,

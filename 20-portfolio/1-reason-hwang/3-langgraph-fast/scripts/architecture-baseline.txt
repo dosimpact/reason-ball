@@ -1,0 +1,191 @@
+ARCH-001 domains/research_canvas/commodity_prices.py -> graph.subgraph.price_agent.tools.yahoo_finance
+ARCH-001 domains/research_canvas/liquidity.py -> graph.subgraph.price_agent.tools.yahoo_finance
+ARCH-001 domains/sec_chat/failure_reply.py -> graph.primary_graphs.sec_intelligent_ui.workflow
+ARCH-001 domains/sec_chat/presentation.py -> graph.subgraph.openui_output.workflow
+ARCH-001 domains/sec_chat/source.py -> settings
+ARCH-001 domains/sec_ixbrl/extractor.py -> infrastructure.edgar_transforms
+ARCH-001 domains/sec_modeling/model1.py -> infrastructure.neo4j.writer
+ARCH-001 domains/sec_modeling/model2.py -> settings
+ARCH-001 domains/sec_modeling/model3.py -> infrastructure.edgar_transforms
+ARCH-001 domains/sec_modeling/store.py -> settings
+ARCH-001 domains/sec_tools/tools.py -> settings
+ARCH-001 domains/talib_agent/catalog.py -> infrastructure.technical_analysis.talib.native_catalog
+ARCH-001 domains/talib_agent/engine.py -> infrastructure.technical_analysis.talib.native_engine
+ARCH-001 domains/technical_analysis/ports.py -> graph.shared.value_objects
+ARCH-001 domains/tenk/sec_client.py -> settings
+ARCH-001 domains/tenk/segmenter.py -> settings
+ARCH-002 infrastructure/postgres/assistant_repository.py -> server.assistants.models
+ARCH-002 infrastructure/postgres/assistant_repository.py -> server.assistants.repository
+ARCH-002 infrastructure/postgres/runtime_queue.py -> graph.identifiers
+ARCH-002 infrastructure/technical_analysis/talib/engine.py -> graph.shared.value_objects
+ARCH-004 graph/primary_graphs/research_canvas_agent/draft_document.py -> settings
+ARCH-004 graph/primary_graphs/research_canvas_agent/node/turn_execution.py -> infrastructure.technical_analysis.talib
+ARCH-004 graph/primary_graphs/technical_analysis_agent/tools.py -> infrastructure.technical_analysis.talib
+ARCH-004 graph/subgraph/openui_output/workflow.py -> settings
+ARCH-004 graph/subgraph/technical_analysis/composition.py -> infrastructure.technical_analysis.talib
+ARCH-006 server/generative_ui/router.py -> domains.generative_ui.actions
+ARCH-006 server/generative_ui/router.py -> domains.generative_ui.contracts
+ARCH-006 server/postgres_run_manager.py -> infrastructure.postgres.fenced_saver
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.commodity_prices
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.data
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.kospi
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.monthly_comparison
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.positioning
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.skill_catalog
+ARCH-006 server/research_canvas/router.py -> domains.sec_modeling.lexical_pilot
+ARCH-006 server/research_canvas/router.py -> domains.sec_modeling.store
+ARCH-006 server/routers/sec_ixbrl.py -> domains.sec_ixbrl.extractor
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.contracts
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.lexical_pilot
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.light_search
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.light_store
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.runtime
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.search
+ARCH-006 server/routers/sec_modeling.py -> domains.sec_modeling.store
+ARCH-006 server/run_manager.py -> domains.research_canvas.skill_catalog
+ARCH-006 server/sec_chat/router.py -> domains.sec_chat.conversation
+ARCH-006 server/sec_chat/router.py -> domains.sec_chat.failure_reply
+ARCH-006 server/sec_chat/router.py -> domains.sec_tools.agent
+ARCH-006 server/sec_chat/router.py -> domains.tenk.sec_client
+ARCH-006 server/sec_deep_agent/router.py -> domains.sec_chat.conversation
+ARCH-006 server/sec_deep_agent/router.py -> domains.sec_tools.research_answer
+ARCH-006 server/server.py -> domains.sec_modeling.store
+ARCH-006 server/server.py -> infrastructure.neo4j
+ARCH-006 server/server.py -> infrastructure.postgres
+ARCH-006 server/server.py -> infrastructure.postgres.a2a_task_repository
+ARCH-006 server/server.py -> infrastructure.postgres.assistant_repository
+ARCH-006 server/server.py -> infrastructure.postgres.cron_repository
+ARCH-006 server/server.py -> infrastructure.postgres.fenced_saver
+ARCH-006 server/server.py -> infrastructure.postgres.run_repository
+ARCH-006 server/server.py -> infrastructure.postgres.runtime_queue
+ARCH-006 server/server.py -> infrastructure.postgres.snapshot_migration
+ARCH-006 server/server.py -> infrastructure.postgres.store_repository
+ARCH-006 server/server.py -> infrastructure.postgres.thread_repository
+ARCH-006 server/technical_analysis/router.py -> domains.technical_analysis.catalog
+ARCH-006 server/technical_analysis/router.py -> domains.technical_analysis.chart
+ARCH-006 server/technical_analysis/router.py -> domains.technical_analysis.chart_v2
+ARCH-006 server/technical_analysis/router.py -> domains.technical_analysis.report
+ARCH-006 server/technical_analysis/router.py -> infrastructure.technical_analysis.talib
+ARCH-008 domains/research_canvas/data.py -> domains.research_canvas.fred_series
+ARCH-008 domains/research_canvas/fred_series.py -> domains.research_canvas.data
+ARCH-008 domains/sec_modeling/benchmark_usage.py -> domains.sec_modeling.embedding
+ARCH-008 domains/sec_modeling/embedding.py -> domains.sec_modeling.benchmark_usage
+ARCH-008 graph/primary_graphs/research_canvas_agent/node/openui/program.py -> graph.primary_graphs.research_canvas_agent.node.openui.rich_text
+ARCH-008 graph/primary_graphs/research_canvas_agent/node/openui/rich_text.py -> graph.primary_graphs.research_canvas_agent.node.openui.program
+ARCH-009 graph/primary_graphs/__init__.py
+ARCH-009 graph/primary_graphs/agy_task
+ARCH-009 graph/primary_graphs/generative_ui
+ARCH-009 graph/primary_graphs/main_graph
+ARCH-009 graph/primary_graphs/main_graph/node
+ARCH-009 graph/primary_graphs/research_canvas_agent
+ARCH-009 graph/primary_graphs/research_canvas_agent/node
+ARCH-009 graph/primary_graphs/sec_deep_agent
+ARCH-009 graph/primary_graphs/sec_intelligent_ui
+ARCH-009 graph/primary_graphs/simple_llm
+ARCH-009 graph/primary_graphs/simple_llm/node
+ARCH-009 graph/primary_graphs/talib_agent
+ARCH-009 graph/primary_graphs/technical_analysis_agent
+ARCH-009 graph/primary_graphs/unified_chat_agent
+ARCH-009 graph/subgraph/__init__.py
+ARCH-009 graph/subgraph/openui_output
+ARCH-009 graph/subgraph/price_agent
+ARCH-009 graph/subgraph/price_agent/node
+ARCH-009 graph/subgraph/starter_graph
+ARCH-009 graph/subgraph/starter_graph/node
+ARCH-009 graph/subgraph/technical_analysis
+ARCH-009 graph/subgraph/technical_analysis/node
+ARCH-009 graph/subgraph/template
+ARCH-009 graph/subgraph/template/node
+ARCH-009 graph/subgraph/tenk
+ARCH-009 graph/subgraph/tenk/node
+GRAPH-001 graph/primary_graphs/unified_chat_agent/state.py -> graph.primary_graphs.talib_agent.state
+GRAPH-001 graph/primary_graphs/unified_chat_agent/state.py -> graph.primary_graphs.technical_analysis_agent.state
+GRAPH-001 graph/primary_graphs/unified_chat_agent/workflow.py -> graph.primary_graphs.sec_deep_agent.presentation
+GRAPH-001 graph/primary_graphs/unified_chat_agent/workflow.py -> graph.primary_graphs.talib_agent.completion
+GRAPH-001 graph/primary_graphs/unified_chat_agent/workflow.py -> graph.primary_graphs.talib_agent.presentation
+GRAPH-001 graph/primary_graphs/unified_chat_agent/workflow.py -> graph.primary_graphs.talib_agent.tools
+GRAPH-001 graph/primary_graphs/unified_chat_agent/workflow.py -> graph.primary_graphs.technical_analysis_agent.tools
+GRAPH-003 graph/primary_graphs/research_canvas_agent/tools/editing/agent_edit_input.py -> graph.primary_graphs.research_canvas_agent.node.openui.rich_text
+GRAPH-005 graph/primary_graphs/research_canvas_agent/schemas.py -> graph.primary_graphs.research_canvas_agent.node.openui.answer_evidence
+GRAPH-005 graph/primary_graphs/research_canvas_agent/schemas.py -> graph.primary_graphs.research_canvas_agent.node.openui.program
+GRAPH-005 graph/primary_graphs/research_canvas_agent/schemas.py -> graph.primary_graphs.research_canvas_agent.node.openui.rich_text
+GRAPH-005 graph/primary_graphs/research_canvas_agent/schemas.py -> graph.primary_graphs.research_canvas_agent.node.research_response
+GRAPH-005 graph/primary_graphs/research_canvas_agent/state.py -> graph.primary_graphs.research_canvas_agent.tools.editing.layout_operations
+GRAPH-007 domains/research_canvas/commodity_prices.py -> graph.subgraph.price_agent.tools.yahoo_finance
+GRAPH-007 domains/research_canvas/liquidity.py -> graph.subgraph.price_agent.tools.yahoo_finance
+GRAPH-007 domains/sec_chat/failure_reply.py -> graph.primary_graphs.sec_intelligent_ui.workflow
+GRAPH-007 domains/sec_chat/presentation.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/generative_ui/workflow.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/openui/edit_validation.py -> graph.subgraph.openui_output.catalog
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/openui/edit_validation.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/openui/rendering.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/openui/rich_text.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/turn_execution.py -> graph.subgraph.openui_output.catalog
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/turn_execution.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/research_canvas_agent/node/turn_execution.py -> graph.subgraph.price_agent.tools.yahoo_finance
+GRAPH-007 graph/primary_graphs/sec_deep_agent/presentation.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 graph/primary_graphs/talib_agent/tools.py -> graph.subgraph.price_agent.tools.yahoo_finance
+GRAPH-007 graph/primary_graphs/technical_analysis_agent/tools.py -> graph.subgraph.price_agent.tools.yahoo_finance
+GRAPH-007 graph/primary_graphs/unified_chat_agent/workflow.py -> graph.subgraph.openui_output.workflow
+GRAPH-007 server/generative_ui/router.py -> graph.primary_graphs.generative_ui.workflow
+GRAPH-007 server/mcp/router.py -> graph.primary_graphs.main_graph.workflow
+GRAPH-007 server/mcp/router.py -> graph.subgraph.starter_graph.workflow
+GRAPH-007 server/mcp/router.py -> graph.subgraph.tenk.workflow
+GRAPH-007 server/research_canvas/drafts.py -> graph.primary_graphs.research_canvas_agent.conversation
+GRAPH-007 server/research_canvas/drafts.py -> graph.primary_graphs.research_canvas_agent.draft_document
+GRAPH-007 server/research_canvas/responses.py -> graph.primary_graphs.research_canvas_agent.conversation
+GRAPH-007 server/run_manager.py -> graph.primary_graphs.research_canvas_agent.conversation
+GRAPH-007 server/run_manager.py -> graph.primary_graphs.research_canvas_agent.node.turn_nodes
+GRAPH-007 server/run_manager.py -> graph.primary_graphs.research_canvas_agent.workflow
+GRAPH-007 server/sec_chat/router.py -> graph.primary_graphs.sec_intelligent_ui.conversation
+GRAPH-007 server/sec_chat/router.py -> graph.primary_graphs.sec_intelligent_ui.workflow
+GRAPH-007 server/sec_deep_agent/router.py -> graph.primary_graphs.sec_deep_agent.presentation
+GRAPH-007 server/sec_deep_agent/router.py -> graph.primary_graphs.sec_intelligent_ui.workflow
+GRAPH-007 server/sec_deep_agent/router.py -> graph.primary_graphs.unified_chat_agent.state
+GRAPH-007 server/sec_deep_agent/router.py -> graph.primary_graphs.unified_chat_agent.workflow
+GRAPH-007 server/server.py -> graph.primary_graphs.main_graph.workflow
+GRAPH-007 server/technical_analysis/router.py -> graph.subgraph.price_agent.tools.yahoo_finance
+GRAPH-008 graph/primary_graphs/main_graph/mcp/__init__.py
+GRAPH-008 graph/primary_graphs/research_canvas_agent/conversation.py
+GRAPH-008 graph/primary_graphs/research_canvas_agent/diagnostics.py
+GRAPH-008 graph/primary_graphs/research_canvas_agent/draft_document.py
+GRAPH-008 graph/primary_graphs/sec_deep_agent/presentation.py
+GRAPH-008 graph/primary_graphs/sec_intelligent_ui/conversation.py
+GRAPH-008 graph/primary_graphs/simple_llm/mcp/__init__.py
+GRAPH-008 graph/primary_graphs/talib_agent/completion.py
+GRAPH-008 graph/primary_graphs/talib_agent/presentation.py
+GRAPH-008 graph/primary_graphs/talib_agent/tools.py
+GRAPH-008 graph/primary_graphs/technical_analysis_agent/tools.py
+GRAPH-008 graph/provider/__init__.py
+GRAPH-008 graph/provider/agy_acp.py
+GRAPH-008 graph/provider/agy_task.py
+GRAPH-008 graph/provider/canvas_runtime.py
+GRAPH-008 graph/provider/chat_model.py
+GRAPH-008 graph/provider/chatgpt_oauth_proxy.py
+GRAPH-008 graph/provider/codex_cli.py
+GRAPH-008 graph/provider/openai.py
+GRAPH-008 graph/provider/pilot_usage.py
+GRAPH-008 graph/provider/reasoning_summary.py
+GRAPH-008 graph/provider/ui_model.py
+GRAPH-008 graph/subgraph/openui_output/catalog.py
+GRAPH-008 graph/subgraph/openui_output/controls.py
+GRAPH-008 graph/subgraph/template/mcp/__init__.py
+GRAPH-008 graph/subgraph/tenk/mcp/__init__.py
+GRAPH-009 graph/primary_graphs/research_canvas_agent/node/canvas_mcp.py -> socket
+GRAPH-009 graph/primary_graphs/research_canvas_agent/node/provider_tool_search.py -> openai
+GRAPH-009 graph/primary_graphs/research_canvas_agent/node/turn_execution.py -> infrastructure.technical_analysis.talib
+GRAPH-009 graph/primary_graphs/research_canvas_agent/tools/research/macro_evidence.py -> httpx
+GRAPH-009 graph/primary_graphs/research_canvas_agent/workflow.py -> graph.primary_graphs.research_canvas_agent.tools.prompt_catalog
+GRAPH-009 graph/primary_graphs/simple_llm/tools/weather.py -> httpx
+GRAPH-009 graph/primary_graphs/talib_agent/presentation.py -> graph.primary_graphs.talib_agent.tools
+GRAPH-009 graph/primary_graphs/technical_analysis_agent/tools.py -> infrastructure.technical_analysis.talib
+GRAPH-009 graph/subgraph/openui_output/workflow.py -> httpx
+GRAPH-009 graph/subgraph/price_agent/tools/yahoo_finance.py -> yfinance
+GRAPH-009 graph/subgraph/price_agent/workflow.py -> graph.subgraph.price_agent.tools
+GRAPH-009 graph/subgraph/starter_graph/tools/weather.py -> httpx
+GRAPH-009 graph/subgraph/starter_graph/workflow.py -> graph.subgraph.starter_graph.tools
+GRAPH-009 graph/subgraph/technical_analysis/workflow.py -> graph.subgraph.technical_analysis.tools
+GRAPH-010 graph/primary_graphs/sec_deep_agent/workflow.py
+GRAPH-010 graph/primary_graphs/talib_agent/workflow.py
+GRAPH-010 graph/primary_graphs/technical_analysis_agent/workflow.py
+GRAPH-010 graph/subgraph/template/workflow.py
