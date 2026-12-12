@@ -28,7 +28,7 @@ ChatGPT OAuth 인증으로 Codex 응답 API를 호출하고 로컬에 OpenAI 호
 프로젝트 디렉터리에서 의존성을 설치하고 로그인합니다.
 
 ```bash
-pnpm install:frozen
+uv sync --frozen
 pnpm oauth
 ```
 
@@ -133,12 +133,11 @@ curl -s http://127.0.0.1:2890/v1/chat/completions \
 ### 단위 테스트와 정적 검사
 
 ```bash
-pnpm test:unit
+pnpm test
 pnpm lint
-pnpm typecheck
 ```
 
-`test:unit`은 `tests/test_*.py`를 Python `unittest`로 실행합니다. `lint`와 `typecheck`는 현재 Python 소스의 컴파일 가능 여부를 검사합니다.
+`test`은 `tests/test_*.py`를 Python `unittest`로 실행합니다. `lint`는 현재 Python 소스의 컴파일 가능 여부를 검사합니다.
 
 ### Bruno API 테스트
 
@@ -171,20 +170,20 @@ pnpm health-check:langgraph
 
 | 명령 | 설명 |
 | --- | --- |
-| `pnpm install:frozen` | `uv.lock`에 고정된 로컬 의존성 설치 |
+| `uv sync --frozen` | `uv.lock`에 고정된 로컬 의존성 설치 |
 | `pnpm oauth` | 수동 callback 방식으로 OAuth 로그인 |
 | `pnpm start` | 로컬 프록시 실행 (`127.0.0.1:18741`) |
 | `pnpm infra:up` | Compose 프록시 시작 |
 | `pnpm infra:ps` | SDK 기반 health check 후 컨테이너 상태 표시 |
 | `pnpm infra:down` | Compose 프록시 종료 |
 | `pnpm build` | `codex-oauth-proxy` Docker 이미지 빌드 |
-| `pnpm test:unit` | Python 단위·컴포넌트 테스트 실행 |
+| `pnpm test` | Python 단위·컴포넌트 테스트 실행 |
 | `pnpm test:api` | 실제 OAuth와 Docker를 사용하는 Bruno API 테스트 실행 |
 | `pnpm health-check:sdk` | OpenAI SDK 호출 확인 |
 | `pnpm health-check:langgraph` | LangGraph 호출 확인 |
 | `pnpm clean` | 가상환경, 테스트 산출물, Python 캐시 제거 |
 
-`pnpm clean`은 `.venv`를 제거하므로 이후 `pnpm install:frozen`으로 환경을 복원하세요. `.config`와 OAuth 인증 파일은 삭제하지 않습니다.
+`pnpm clean`은 `.venv`를 제거하므로 이후 `uv sync --frozen`으로 환경을 복원하세요. `.config`와 OAuth 인증 파일은 삭제하지 않습니다.
 
 ## 보안 주의사항
 
@@ -205,5 +204,5 @@ refresh HTTP 응답을 기다리는 동안 파일 내용이 바뀌면 새 파일
 마지막 파일 확인과 저장 사이의 다른 프로세스 쓰기까지 원자적으로 잠그지는 않는다.
 이 기능을 처음 배포할 때는 `docker compose up -d --build`로 새 코드를 적용한다.
 
-검증: `pnpm test:unit`, `PYTHONPATH=. uv run python api-test/check-auth-reload.py`.
+검증: `pnpm test`, `PYTHONPATH=. uv run python api-test/check-auth-reload.py`.
 후자는 Bruno CLI가 필요하며 임시 인증 파일과 소유한 HTTP 서버만 사용한다.

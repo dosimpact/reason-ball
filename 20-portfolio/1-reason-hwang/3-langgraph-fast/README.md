@@ -38,6 +38,24 @@ The debug turn has no draft editing, template staging or missing filing collecti
 Data tools can contact real providers. Export any required settings before launch.
 Running canvas agents continue to use their own per-turn servers.
 
+## Focused checks
+
+Run these from this package. Pass paths or expressions directly to pytest.
+
+```sh
+pnpm test tests/test_sec_intelligent_ui.py
+pnpm test -k sec_light
+pnpm test tests/domains/talib_agent tests/test_talib_agent_graph.py
+```
+
+For HTTP checks, choose a [Bruno folder and environment](bruno-api-tests/README.md).
+Run individual Python tools with `uv run --env-file .env python scripts/<file>.py`.
+Examples include `tenk_model1_sample.py`, `model3_three_samples.py`, `sec_light_pilot.py`
+and the `validate_*.py` tools. Run `validate_sec_starters.py` without the env file.
+Check the target database and external services first. The separate
+`reset_sec_model3.py` tool can delete data. Use `pnpm modeling:light:resume`
+for the read-only status check before resuming a batch.
+
 ## Installed wheel
 
 Build with `pnpm build`, then install the wheel in a separate environment. From

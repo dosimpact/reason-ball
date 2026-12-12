@@ -12,7 +12,9 @@ function configuration(flag) {
   else env.OPENUI_DEVTOOLS = flag;
   const code = `
     const imported=await import('./next.config.ts');
-    const config=imported.default.default??imported.default;
+    const configureNext=imported.default.default??imported.default;
+    const { PHASE_DEVELOPMENT_SERVER }=await import("next/constants.js");
+    const config=configureNext(PHASE_DEVELOPMENT_SERVER);
     const webpack=config.webpack({resolve:{alias:{'private-next-pages':'preserved',react:'native'}}});
     const target=config.turbopack.resolveAlias['@openuidev/devtools'];
     let widget;

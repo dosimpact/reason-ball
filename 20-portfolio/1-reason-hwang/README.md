@@ -94,10 +94,11 @@ pnpm -C infra/2-codex-oauth-proxy infra:up
 
 ## 검증
 
-전체 Reason Hwang 영역 빌드:
+[워크스페이스 명령과 테스트 범위](docs/stock/INDEX.md#setup)
 
 ```bash
 pnpm build
+pnpm test
 ```
 
 개별 테스트:

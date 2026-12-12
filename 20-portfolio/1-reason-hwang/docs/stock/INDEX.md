@@ -49,19 +49,23 @@ pnpm dev
 
 | 앱 | 로컬 주소 · 실행 |
 | --- | --- |
-| Host | `http://127.0.0.1:2983` · `pnpm dev:fe-host` |
-| BFF | `http://127.0.0.1:2980` · `pnpm dev:bff-apps` |
-| FastAPI | `http://127.0.0.1:2981/health` · `pnpm dev:langgraph-fast-api` |
+| Host | `http://127.0.0.1:2983` · `pnpm -C 1-fe-host dev` |
+| BFF | `http://127.0.0.1:2980` · `pnpm -C 2-bff-apps dev` |
+| FastAPI | `http://127.0.0.1:2981/health` · `pnpm -C 3-langgraph-fast dev` |
 | LangGraph dev | `http://127.0.0.1:2982` · `pnpm -C 3-langgraph-fast dev:langgraph` |
 | Template / Todo Remote | `2984` / `2985` · `pnpm -C 2-bff-apps/remotes/template dev` / `pnpm -C 2-bff-apps/remotes/todo dev` |
 
-루트 `pnpm dev`는 Host·BFF·FastAPI를 기동합니다. 전체 서비스 재시작 요청의 기본 범위는 이 세 앱과 LangGraph dev입니다. Remote는 필요할 때 각각 시작합니다. 기존 리스너는 소유권과 역할을 확인한 뒤 다룹니다. 운영형 실행에는 패키지별 `build`·`start`와 서비스 설정을 사용합니다. 루트 `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`는 Turbo를 통해 각 패키지에 선언된 작업을 실행합니다.
+루트 `pnpm dev`는 Host·BFF·FastAPI를 기동합니다. 전체 서비스 재시작 요청의 기본 범위는 이 세 앱과 LangGraph dev입니다. Remote는 필요할 때 각각 시작합니다. 기존 리스너는 소유권과 역할을 확인한 뒤 다룹니다. Host와 BFF를 먼저 빌드한 뒤 `pnpm start`로 같은 세 앱을 운영 모드로 시작합니다. 루트 `pnpm build`, `pnpm lint`, `pnpm typecheck`는 Turbo를 통해 각 패키지에 선언된 작업을 실행합니다.
+
+**WORKSPACE-SCRIPTS-001**. 루트 `pnpm test`는 포트 처리·문서 뷰어의 Node 테스트를 먼저 실행하고 Turbo로 Host, BFF, FastAPI, Codex OAuth 프록시의 기본 테스트를 실행합니다. 브라우저·실서비스·실모델 검증은 별도입니다. 프록시의 `lint`는 Python 컴파일 검사만 수행하며 별도 타입 검사 작업은 없습니다.
+
+패키지에는 공통 작업과 반복해서 쓰는 실행 절차를 둡니다. 단일 파일이나 옵션은 [pytest와 Python 실행 예시](../../3-langgraph-fast/README.md#focused-checks), [Bruno 경로](../../3-langgraph-fast/bruno-api-tests/README.md), [BFF 검증](../../2-bff-apps/README.md)처럼 직접 지정합니다. 원본 런북의 `dev:fe-host`, `dev:bff-apps`, `dev:langgraph-fast-api`는 위 표의 개별 실행 명령으로, `test:e2e:calculation`은 Host의 `pnpm test:e2e --project=calculation`으로 대체합니다.
 
 <a id="dev-output-001"></a>
 
 ### DEV-OUTPUT-001 · 실행 중인 앱과 빌드 출력 분리
 
-Host 개발 출력은 `.next`, 프로덕션 `build`·`start`는 `.next-production`입니다. 런타임이 읽고 있는 매니페스트를 다른 빌드가 바꾸면 HTTP 500이 발생할 수 있습니다. 동시 검증이나 별도 프로덕션 빌드는 고유한 `NEXT_DIST_DIR`를 `pnpm -C 1-fe-host build`와 `start` 양쪽에 전달합니다. Turbo는 기본 프로덕션 경로를 캐시합니다. Next가 생성한 `next-env.d.ts`·타입 include를 확인하고 검증이 추가한 설정만 되돌립니다. BFF도 개발 `dist-dev/`와 빌드·테스트 `dist/`를 분리합니다. `pnpm -C 1-fe-host test:next-output-dir`로 Host 경로 선택을 재현합니다.
+Host 개발 출력은 `.next`, 프로덕션 `build`·`start`는 `.next-production`입니다. 런타임이 읽고 있는 매니페스트를 다른 빌드가 바꾸면 HTTP 500이 발생할 수 있습니다. 동시 검증이나 별도 프로덕션 빌드는 고유한 `NEXT_DIST_DIR`를 `pnpm -C 1-fe-host build`와 `start` 양쪽에 전달합니다. Turbo는 기본 프로덕션 경로를 캐시합니다. Next가 생성한 `next-env.d.ts`·타입 include를 확인하고 검증이 추가한 설정만 되돌립니다. BFF도 개발 `dist-dev/`와 빌드·테스트 `dist/`를 분리합니다. `pnpm -C 1-fe-host test`로 Host 경로 선택을 재현합니다.
 
 <a id="architecture"></a>
 
@@ -199,7 +203,7 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 - `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`의 시각화와 쇼케이스는 예제 데이터를 사용합니다. 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
 - Button, Input, Select, ToggleGroup, Table, Popover 등은 Host의 Base UI shadcn 프리미티브에 연결합니다. 공개 DSL의 이름·위치 인자·반응형 바인딩과 Form 계약을 유지합니다. `RichTextEditor($body, "분석 메모")`는 Tiptap JSON을 상태에 저장하고 이전 Markdown 제목·표를 변환합니다. 이전 프로그램의 `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData`는 호환 경로로 읽습니다. `CanvasGrid`는 앱 내부에 두며 `Disclosure`·`QueryPanel`은 공개 및 저장 스키마에서 제거했습니다.
-- `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test:openui-sync`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
+- `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
 
 ### 차트와 데이터 조회 · OPENUI-CHART-001 / OPENUI-FIN-SERIES-001
 
@@ -250,8 +254,8 @@ SEC EDGAR 공시는 회사의 CIK와 제출 건의 accession number로 식별합
 pnpm -C 2-bff-apps sec:sync --help
 pnpm -C 2-bff-apps sec:sync
 node 2-bff-apps/scripts/collect-sec-coverage.cjs --percent 30
-pnpm -C 2-bff-apps test:filing-routes:e2e
-pnpm -C 2-bff-apps test:daily-index:e2e
+(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs --filing-routes)
+(cd 2-bff-apps && pnpm build && node scripts/verify-sec-daily-index.cjs)
 ```
 
 `sec:sync`는 DB 설정과 연락처를 포함한 `SEC_USER_AGENT`를 사용해 회사 동기화와 20년 원문 백필을 실행합니다. 기록은 `STATIC_CACHE_DIR/runs/`에 남습니다. 보유율 명령은 실행 중인 BFF에서 부족분을 조회하고, `--execute`를 추가하면 미보유 공시를 양식별 최신순으로 수집합니다. 운영 수집에서는 SEC 403·429와 작업 디스크 여유 15 GiB 미만을 중단 조건으로 사용합니다. 검증은 격리 PostgreSQL·Nest와 고정 SEC 응답을 사용한 Bruno, Playwright MCP에서의 본문·통계·일별 실행 확인을 포함합니다. 실제 SEC 일별 인덱스 읽기까지 검증했고 전체 기업의 장기 수집 성능은 별도 확인이 필요합니다.
@@ -297,7 +301,7 @@ pnpm -C 3-langgraph-fast modeling:light:resume --execute
 - 같은 계획·저널에서 모델링 1을 재개합니다. 고정 원문 해시와 양수 `searchableChunks`가 있는 유효 게시본을 건너뜁니다. 실패 복구는 저널 잠금·프로세스·대기 및 실행 작업을 대조한 뒤 같은 계획의 실패 행만 `--retry-from`으로 넘깁니다. 운영 기본 자료는 `.tmp/sec-modeling-bulk-20261208/`에 있으며 Git에는 포함하지 않습니다. 전용 BFF와 FastAPI의 배치 태그를 맞추고 `source` 레인에서 최대 4슬롯을 사용합니다. 운영 문서 임베딩 요청 상한은 128청크이며, 남은 공간 10 GiB가 추가 작업 제출 중단 기준입니다.
 - 최종 모델링 1 감사는 고정 원문 해시, 활성 세대, 실제 Item과 양수 청크 수, Gemma 모델·입력 버전·768차원 및 원문 링크를 전량 확인한 뒤 여섯 양식의 검색·근거 조회와 작업 범위를 확인합니다. 로컬 운영 자료의 `audit-model1-full-physical-search-final.py`는 완료 0, 불일치·검사 중 세대 변경 1, 게시 미완료 2를 반환합니다. 2026-12-09 19:52 KST 운영 기록에서는 97,324건 게시, 미복구 오류 0건이었습니다. 전량 모델링 1의 현 상태는 현재 감사로 확인합니다.
 - 인수 없는 `modeling:light:resume`은 읽기 전용입니다. 실행은 `3-langgraph-fast/.env`의 Neo4j, 수집 BFF(기본 2980)와 OAuth 프록시(기본 2890/v1)를 사용합니다. `light-full`의 잠금·체크포인트와 현재 원문·입력 세대·프로필·모델을 대조합니다. 응답 형식이 반복해서 깨지면 오류 묶음만 제한적으로 재시도하고 공시를 보류해 나머지를 처리합니다. 2026-12-10 18:33 KST의 운영 감사에서 고정 6,853건 모두 두 단계와 검증 보고서가 일치했습니다. 이전 2·3의 Decisions 할당량과 추출 준비 기록은 별도 이력입니다.
-- `pnpm -C 3-langgraph-fast test:sec-modeling`, `pnpm -C 3-langgraph-fast test:modeling:light`, `pnpm -C 2-bff-apps test:modeling:e2e`로 단계 계약, 스트림·lease 복구, 게시 전환을 확인할 수 있습니다. 운영 검증은 양식별 실제 공시, 근거 인용과 XBRL 원문 위치를 대조했습니다. Gemma 기업 간 비교는 사전 고정 여섯 질문에서 벡터·그래프 모두 완전 정답 1개였으며, 별도 캔버스 평가에서는 양쪽 모두 완전 정답 0개였습니다. 단건 검색 성공과 기업 간 답변 정확도를 각각 평가합니다.
+- `pnpm -C 3-langgraph-fast test tests/test_sec_modeling.py`, `pnpm -C 3-langgraph-fast test -k sec_light`, `(cd 2-bff-apps && pnpm build && node scripts/verify-sec-modeling.cjs)`로 단계 계약, 스트림·lease 복구, 게시 전환을 확인할 수 있습니다. 운영 검증은 양식별 실제 공시, 근거 인용과 XBRL 원문 위치를 대조했습니다. Gemma 기업 간 비교는 사전 고정 여섯 질문에서 벡터·그래프 모두 완전 정답 1개였으며, 별도 캔버스 평가에서는 양쪽 모두 완전 정답 0개였습니다. 단건 검색 성공과 기업 간 답변 정확도를 각각 평가합니다.
 
 ### 공시 질문과 출처 · SEC-IUI-001 / SEC-PREPARE-001
 
@@ -331,7 +335,7 @@ Index DCF는 지수 구성 기업이 앞으로 시현할 지급액을 현재 가
 2. 6년 차 EPS에는 영구성장률 `g`를 적용하고 장기 지급률은 `1 − g / 정상 ROE`입니다. 6년 차 지급액을 `장기 할인율 − g`로 나눈 잔존가치를 5년 할인해 연간 지급액의 현재가치에 더합니다.
 3. 현재 지수와 점수 차이, 상승·하락 여력 `(적정/현재 − 1) × 100`, 할증·할인 `(현재/적정 − 1) × 100`을 구분합니다. 여력의 절댓값이 0.005%p 미만이면 적정입니다. 기본 예제는 EPS 350, 현재 5,000, 할인율 8.50%에서 적정가 약 5,577.33과 여력 11.55%를 계산합니다.
 
-장기 할인율은 연동하거나 독립 입력할 수 있습니다. `g`가 정상 ROE나 장기 할인율 이상이면 해당 결과를 막습니다. 지급률 합이 0~100% 밖, 할인율과 성장률 차이가 1%p 미만, 잔존가치 비중이 80% 초과일 때는 경고를 표시합니다. 정확한 입력 범위와 예제는 `config/defaults.ts`에서 확인합니다. 계산 검증은 `pnpm -C 1-fe-host test:e2e:calculation`, URL과 사이드바 회귀는 `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts`를 사용합니다.
+장기 할인율은 연동하거나 독립 입력할 수 있습니다. `g`가 정상 ROE나 장기 할인율 이상이면 해당 결과를 막습니다. 지급률 합이 0~100% 밖, 할인율과 성장률 차이가 1%p 미만, 잔존가치 비중이 80% 초과일 때는 경고를 표시합니다. 정확한 입력 범위와 예제는 `config/defaults.ts`에서 확인합니다. 계산 검증은 `pnpm -C 1-fe-host test:e2e --project=calculation`, URL과 사이드바 회귀는 `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts`를 사용합니다.
 
 <a id="dart"></a>
 
@@ -353,7 +357,7 @@ Index DCF는 지수 구성 기업이 앞으로 시현할 지급액을 현재 가
 2. HTTP 상태와 DART 본문 `status`·`message`를 함께 확인합니다. 예를 들어 `000`은 업무 성공, `013`은 결과 없음입니다. 키 누락은 BFF 503, 입력 오류는 400, 외부 통신·응답 형식 오류는 502입니다. ZIP 응답은 signature를 검사하고 HTTP 200의 오류 XML은 DART 상태를 담은 502로 전달합니다.
 3. 화면의 요청 탭이나 preset을 선택한 뒤 명시적으로 전송합니다. 실행 중 중복 전송을 막고 HTTP·DART 상태·응답 및 전송 당시 조건과 중단 동작을 확인합니다. BFF 외부 통신은 요청 시작 간격 250ms, 제한시간 30초, JSON 8 MiB·ZIP 64 MiB 상한을 적용합니다. 화면 텍스트는 1 MiB까지 표시하고 ZIP은 내려받기를 선택할 때 저장합니다. 중단 버튼은 브라우저 연결을 끊습니다.
 
-`pnpm -C 2-bff-apps test:filing-routes:e2e`와 Playwright MCP에서 고정 응답으로 기업 개황 정상 200 및 잘못된 응답 502를 확인했습니다. 실제 DART 호출과 ZIP 다운로드는 별도 검증 범위입니다.
+`(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs --filing-routes)`와 Playwright MCP에서 고정 응답으로 기업 개황 정상 200 및 잘못된 응답 502를 확인했습니다. 실제 DART 호출과 ZIP 다운로드는 별도 검증 범위입니다.
 
 리서치 캔버스의 미국 기업 실적은 저장된 SEC iXBRL을 우선 사용하고, 기관 연락처를 포함한 `SEC_USER_AGENT`가 설정되어 있으면 공개 SEC Company Facts를 조회할 수 있습니다. 삼성전자 보통주·우선주는 BFF의 Open DART 연결 재무제표를 사용하며 다른 국내 종목의 공시 연결 부재는 화면에 표시합니다. Yahoo 시세·FRED 거시 시계열을 함께 볼 때 각 데이터의 단위, 관측 빈도, 기준일과 출처를 확인합니다. [리서치 캔버스](#canvas)
 
@@ -361,7 +365,7 @@ Index DCF는 지수 구성 기업이 앞으로 시현할 지급액을 현재 가
 
 ## 9. 인프라와 운영
 
-**INFRA-COMPOSE-003**. `infra/1-infra-graph-rag`는 PostgreSQL 16, Neo4j 5.26과 APOC, 모니터링을 세 Compose 파일로 선언해 한 프로젝트·`graph-rag` 네트워크에서 실행합니다. Docker 로그는 Alloy → Loki, 지표는 DB exporter·cAdvisor → Prometheus → Grafana로 흐릅니다. `pnpm -C infra/1-infra-graph-rag infra:config`·`infra:up`·`infra:ps`·`infra:logs`를 사용합니다. 같은 패키지에서 `infra:postgres:up`, `infra:neo4j:up`, `infra:monitoring:up`과 각 그룹의 `stop`·`ps`를 실행할 수 있습니다. 일반 종료 `infra:down` 뒤에도 `VOLUME_PREFIX` 아래 bind mount 데이터는 남습니다. 루트 `pnpm infra:up`은 Graph RAG와 OAuth 프록시의 선언된 작업을 실행합니다.
+**INFRA-COMPOSE-003**. `infra/1-infra-graph-rag`는 PostgreSQL 16, Neo4j 5.26과 APOC, 모니터링을 세 Compose 파일로 선언해 한 프로젝트·`graph-rag` 네트워크에서 실행합니다. Docker 로그는 Alloy → Loki, 지표는 DB exporter·cAdvisor → Prometheus → Grafana로 흐릅니다. `pnpm -C infra/1-infra-graph-rag infra:config`·`infra:up`·`infra:ps`·`infra:logs`를 사용합니다. 개별 DB에는 `pnpm infra:up postgres`, `pnpm infra:compose stop neo4j`, `pnpm infra:ps postgres`처럼 서비스명을 넘깁니다. 모니터링 묶음은 `infra:monitoring:up`·`stop`·`ps`로 관리합니다. 일반 종료 `infra:down` 뒤에도 `VOLUME_PREFIX` 아래 bind mount 데이터는 남습니다. 루트 `pnpm infra:up`은 Graph RAG와 OAuth 프록시의 선언된 작업을 실행합니다.
 
 | 지역 설정 예시 | 포트 |
 | --- | --- |
@@ -391,7 +395,7 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm start --workers 2
 
 **CHAT-LLM-001**. FastAPI와 LangGraph dev의 공통 모델을 바꿀 때는 [캔버스의 모델 설정](#canvas)을 따릅니다. 프록시 자체의 기본 모델과 앱에서 명시한 모델은 각각 선택할 수 있습니다.
 
-**OAUTH-MODEL-001 · OAUTH-RELOAD-001**. `infra/2-codex-oauth-proxy`에서 `pnpm run install`, `pnpm oauth`, `pnpm infra:up`, `pnpm infra:ps` 순으로 시작합니다. 수동 callback 로그인으로 만든 `.config/chatgpt_auth.json`을 Compose에 마운트합니다. aiohttp가 `/v1/responses`, `/v1/chat/completions`, `/v1/models`, `/health`를 제공합니다. 응답 모델 기본값은 `gpt-6.1-terra`입니다. SSE는 upstream 응답을 전달합니다. 401이 발생하면 같은 로컬 계정에서 `pnpm oauth:force`로 인증을 갱신하고 다음 인증 조회를 확인합니다. 파일 누락·손상은 인증 실패로 처리합니다. Compose 호스트 포트는 `CODEX_OAUTH_PROXY_PORT`로 변경할 수 있습니다. 패키지의 `pnpm start`로 직접 실행하면 기본 18741이므로 클라이언트 주소도 이 포트로 맞춥니다.
+**OAUTH-MODEL-001 · OAUTH-RELOAD-001**. `infra/2-codex-oauth-proxy`에서 `pnpm run install`, `pnpm oauth`, `pnpm infra:up`, `pnpm infra:ps` 순으로 시작합니다. 수동 callback 로그인으로 만든 `.config/chatgpt_auth.json`을 Compose에 마운트합니다. aiohttp가 `/v1/responses`, `/v1/chat/completions`, `/v1/models`, `/health`를 제공합니다. 응답 모델 기본값은 `gpt-6.1-terra`입니다. SSE는 upstream 응답을 전달합니다. 401이 발생하면 같은 로컬 계정에서 `pnpm oauth --force`로 인증을 갱신하고 다음 인증 조회를 확인합니다. 파일 누락·손상은 인증 실패로 처리합니다. Compose 호스트 포트는 `CODEX_OAUTH_PROXY_PORT`로 변경할 수 있습니다. 패키지의 `pnpm start`로 직접 실행하면 기본 18741이므로 클라이언트 주소도 이 포트로 맞춥니다.
 
 **OLLAMA-RUNTIME-001**. Apple Silicon의 `embeddinggemma-2:270m-nvfp4-text`는 네이티브 MLX로 실행합니다. 독립 Linux Compose는 CPU에서 `qwen3-embedding:0.6b`를 사용할 수 있습니다. 루트 인프라 시작과 별도이며, 클라이언트는 Ollama 기본 주소 또는 OpenAI 호환 `/v1`을 사용합니다. 기존 격리 검증에서 네이티브 768차원 배치와 Compose 1,024차원 응답·모델 영속성을 확인했습니다. [Ollama 실행 명령](../../infra/3-ollama/README.md)
 
@@ -420,19 +424,21 @@ echo "$experiment_dir"
 | **VAL-BROWSER-001** · 업무 동작 | Playwright MCP 또는 Chrome DevTools MCP에서 실제 클릭·입력·이동과 새로고침 뒤 상태를 확인합니다. 실패·경계 흐름, 콘솔, 네트워크도 확인합니다. `pnpm -C 1-fe-host test:e2e <spec>`은 반복 검증에 사용합니다. |
 | 문서 · 정적 자료 | 링크·앵커, 이동한 HTML의 리소스 경로, 구조, diff를 확인합니다. |
 
+**WORKSPACE-SCRIPTS-001 검증**. `pnpm test --force --continue`로 루트 12건, Host 10건, BFF 53건, FastAPI 1,562건, 프록시 21건이 통과했습니다. FastAPI 25건은 건너뛰었고 경고 162건이 남았습니다. 실제 운영 서비스와 외부 API 실행은 포함하지 않습니다.
+
 **MCP-DEBUG-001 검증** · [독립 실행 테스트](../../3-langgraph-fast/tests/test_debug_canvas_mcp.py)와 기존 ACP·런타임·MCP 테스트 14건을 통과했습니다. 기본 질문의 독립 서버에서 MCP 클라이언트로 도구 23개, `canvas_prompt_catalog` 목록 조회, `read_market_closes` 필수 인자 누락 오류 및 종료 후 포트 해제를 확인했습니다. 외부 데이터와 실제 모델 호출은 검증 범위에서 제외했습니다.
 
-**로컬 문서 뷰어**. `pnpm test:docs-viewer`의 렌더링·검색·파일 제공 3개 테스트 그룹이 통과했습니다. 격리 서버의 Bruno 3건에서 정확한 절 제목 검색, stock 원문 제시, 제공 범위 밖 경로의 404를 확인했습니다. Playwright MCP에서 원본 노트 25개와 통합 문서가 표시됐고, 데스크톱·390px 화면에서 탐색과 PNG 열기를 확인했습니다. [뷰어 실행과 제공 범위](../INDEX.md)
+**로컬 문서 뷰어**. `node --test scripts/docs-viewer.test.mjs`의 렌더링·검색·파일 제공 3개 테스트 그룹이 통과했습니다. 격리 서버의 Bruno 3건에서 정확한 절 제목 검색, stock 원문 제시, 제공 범위 밖 경로의 404를 확인했습니다. Playwright MCP에서 원본 노트 25개와 통합 문서가 표시됐고, 데스크톱·390px 화면에서 탐색과 PNG 열기를 확인했습니다. [뷰어 실행과 제공 범위](../INDEX.md)
 
 변경에 해당하는 검증을 모두 적용합니다. 실행 전에 요구사항과 예상 결과를 정하고 현재 문서에 재현 명령·실행 범위·남은 제한을 기록합니다. 검증 증거에는 환경, 명령·MCP 도구, 시나리오별 결과와 관련 로그·스크린샷 위치를 남깁니다. 문서에 기록된 이전 검증 결과와 운영 환경의 현재 상태는 구분합니다. fixture·실서비스·실모델 결과를 구분하고 필수 검증이 누락되거나 실패하면 미완료로 보고합니다. 리서치 캔버스의 모델·도구·생성 품질은 실제 입력과 모델 응답을 수집해 미리 확정한 기준으로 판정합니다. [캔버스 LLM 실행 가이드](../../1-fe-host/llm-e2e/README.md)
 
-기본 Host Playwright는 전용 포트 32983과 `.next-e2e`를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `pnpm -C 2-bff-apps test:routes:e2e`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
+기본 Host Playwright는 전용 포트 32983과 `.next-e2e`를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `(cd 2-bff-apps && pnpm build && node scripts/verify-route-modes.cjs)`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
 
-**LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:graph`는 이전 경로, 디렉터리와 필수 파일, 그래프 간 공개 API 경계, 등록 경로와 심볼을 예외 없이 검사합니다. 위반은 0건입니다. 일반 lint의 첫 단계인 `lint:architecture`는 이 규칙과 계층·구성 요소 의존성을 함께 검사합니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`로 확인할 수 있는 138건에는 모델 공급자 이동으로 드러난 직접 인프라 참조, 그래프 내부 의존성과 순환 참조가 포함됩니다. SLAP과 동적 호출은 별도 리뷰 대상입니다.
+**LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:architecture --graph-layout`는 이전 경로, 디렉터리와 필수 파일, 그래프 간 공개 API 경계, 등록 경로와 심볼을 예외 없이 검사합니다. 위반은 0건입니다. 일반 lint의 첫 단계인 `lint:architecture`는 이 규칙과 계층·구성 요소 의존성을 함께 검사합니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`로 확인할 수 있는 138건에는 모델 공급자 이동으로 드러난 직접 인프라 참조, 그래프 내부 의존성과 순환 참조가 포함됩니다. SLAP과 동적 호출은 별도 리뷰 대상입니다.
 
 `pnpm -C 3-langgraph-fast test -q -rs`에서 1,561건이 통과했고 격리 PostgreSQL 23건과 Neo4j 2건은 선택 실행입니다. `test:wheel`의 설치 후 FastAPI 기동과 등록 경로, Host `openui:check`의 68개 컴포넌트, 격리 메모리 서버의 Bruno 스모크 3건이 통과했습니다. 테스트 서버와 임시 자원을 정리했습니다. 린트 스크립트·아키텍처 테스트의 Ruff와 Pyright는 통과했으며 패키지 전체 Ruff는 134건으로 실패합니다. 실제 모델 품질이나 운영 DB 검증은 포함하지 않습니다.
 
-**장애 확인**. Host에서 chunk/manifest 오류가 나면 소유한 개발 프로세스를 종료하고 그 서버의 `.next` 생성 캐시만 격리한 후 다시 시작합니다. 주요 경로의 HTTP 응답과 오류 재발 여부를 봅니다. 인프라에서는 Compose 상태에 이어 DB 연결, Loki `/ready`, Prometheus targets, Grafana datasource를 확인합니다. OAuth는 `test:unit`과 격리 인증 재로드 검사로 파일 변경을, `test:api`·`health-check:sdk`로 실제 upstream 응답을 확인합니다.
+**장애 확인**. Host에서 chunk/manifest 오류가 나면 소유한 개발 프로세스를 종료하고 그 서버의 `.next` 생성 캐시만 격리한 후 다시 시작합니다. 주요 경로의 HTTP 응답과 오류 재발 여부를 봅니다. 인프라에서는 Compose 상태에 이어 DB 연결, Loki `/ready`, Prometheus targets, Grafana datasource를 확인합니다. OAuth는 `pnpm -C infra/2-codex-oauth-proxy test`과 격리 인증 재로드 검사로 파일 변경을, `test:api`·`health-check:sdk`로 실제 upstream 응답을 확인합니다.
 
 <a id="val-cleanup-001"></a>
 

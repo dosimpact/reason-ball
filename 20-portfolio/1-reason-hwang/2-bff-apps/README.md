@@ -14,9 +14,11 @@ pnpm --filter @reason-hwang/bff-apps dev
 pnpm --filter @reason-hwang/bff-apps test
 pnpm --filter @reason-hwang/bff-apps lint
 pnpm --filter @reason-hwang/bff-apps typecheck
-pnpm --filter @reason-hwang/bff-apps test:companies:e2e
-pnpm --filter @reason-hwang/bff-apps test:filing-routes:e2e
+(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs)
+(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs --filing-routes)
 ```
+
+여러 검증을 연달아 실행할 때는 BFF 디렉터리에서 한 번 빌드한 뒤 필요한 파일을 선택한다. 실제 DB 검사는 `node scripts/verify-sec-database.cjs`로 실행한다. 실제 모델링은 [API 명세](src/us-corporate-filings/.docs/api-spec.md)의 쓰기 범위를 먼저 확인한다.
 
 실제 수집은 명시적으로 실행한다. `node scripts/run-sec-backfill.cjs 20`은 회사 전체 동기화 후 20년 공시 메타데이터→원문을 수집하며 configured DB를 변경한다. 실행 중이라면 재시작하지 말고 `tail -f data/runs/20-year-backfill.log`로 현재 기록을 확인한다.
 

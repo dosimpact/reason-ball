@@ -18,7 +18,7 @@ Bruno 요청은 `sec/`(회사·공시 수집과 조회)와 `modeling/`(공시 �
 
 구형 상태 조회·다운로드·재시도·parser-status 요청은 제거했다. 이전 환경의 backfillRunId 등 미사용 변수는 요청에서 참조하지 않는다.
 
-격리 HTTP 회귀: `pnpm --filter @reason-hwang/bff-apps test:filing-routes:e2e` (SEC fixture + 임시 PostgreSQL). 실제 전체 백필은 `data/runs/20-year-backfill.log`를 확인한다.
+격리 HTTP 회귀: `(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs --filing-routes)` (SEC fixture + 임시 PostgreSQL). 실제 전체 백필은 `data/runs/20-year-backfill.log`를 확인한다.
 
 로컬 baseUrl은 `http://127.0.0.1:2801/api/sec`를 사용한다. 서버 기본 APP_HOST=0.0.0.0은 IPv4이며 localhost가 IPv6 ::1로 해석되면 ECONNREFUSED가 발생할 수 있다.
 
@@ -36,7 +36,7 @@ GET /companies와 GET /filings는 DB companies.ticker가 NULL·빈 문자열·�
 
 ## Modeling 검증
 
-실행 이력과 상태 전이는 워크스페이스 루트에서 `pnpm -C 2-bff-apps test:modeling:e2e`로 확인한다. 이 명령은 임시 PostgreSQL과 Nest에서 실행한다.
+실행 이력과 상태 전이는 워크스페이스 루트에서 `(cd 2-bff-apps && pnpm build && node scripts/verify-sec-modeling.cjs)`로 확인한다. 이 명령은 임시 PostgreSQL과 Nest에서 실행한다.
 
 관리 조회는 루트에서 `node 2-bff-apps/scripts/serve-sec-modeling-admin-fixture.cjs`를 실행하고 준비 로그를 기다린다. 별도 터미널의 컬렉션 디렉터리에서 다음 명령을 실행한 뒤 fixture를 Ctrl+C로 종료한다.
 
