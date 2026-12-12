@@ -27,18 +27,19 @@ from domains.research_canvas.data import (
 from domains.research_canvas.sec_quarters import read_sec_quarters
 from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
-from infrastructure.llm.ui_model import ModelSettings
-from graph.subgraphs.openui_output import GeneratedUI, load_openui_catalog, validate_program
-from graph.subgraphs.price_agent import (
+from graph.shared.tools.yahoo_finance import (
     PriceProviderError,
     fetch_historical_prices,
     load_prices,
 )
+from graph.subgraphs.openui_output import (
+    GeneratedUI,
+    load_openui_catalog,
+    validate_program,
+)
+from infrastructure.llm.ui_model import ModelSettings
 from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for_closes
 
-from .conversation import project_conversation
-from .diagnostics import log_failure
-from .draft_document import draft_symbol, normalize_draft_ticker, stage_draft_edits
 from ..prompts.compose import select_prompt_profiles
 from ..prompts.turn import (
     ANSWER_PROMPT,
@@ -82,7 +83,10 @@ from .canvas_templates import (
     WORKBOOK_TEMPLATES,
     CanvasTemplateId,
 )
+from .conversation import project_conversation
 from .deep_research import research_brief
+from .diagnostics import log_failure
+from .draft_document import draft_symbol, normalize_draft_ticker, stage_draft_edits
 from .edit_batch import stage_edit_batch
 from .openui.answer_evidence import (
     bounded_program,

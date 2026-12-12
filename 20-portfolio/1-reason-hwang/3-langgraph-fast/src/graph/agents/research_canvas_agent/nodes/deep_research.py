@@ -36,7 +36,6 @@ from domains.research_canvas.data import (
 )
 from domains.sec_modeling.pilot_filing_context import synthesis_rows
 
-from .diagnostics import log_failure, tool_call_id
 from ..prompts.compose import (
     PromptSelection,
     compose_prompt,
@@ -48,6 +47,7 @@ from ..prompts.turn import SEC_PILOT_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from ..tools.prompt_catalog import MAX_CATALOG_CALLS, canvas_prompt_catalog
 from .canvas_templates import CanvasTemplateId
+from .diagnostics import log_failure, tool_call_id
 from .openui.edit_validation import edit_deadline
 from .openui.panels.sec_fiscal_views import _quarter_slots, _quarterly_rows
 from .provider_tool_search import ResearchToolSearch

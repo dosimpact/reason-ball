@@ -27,8 +27,8 @@ from domains.sec_tools.agent import (
     search_companies,
 )
 from domains.tenk.sec_client import SecReadError
-from graph.subgraphs.sec_conversation import build_conversation_graph
 from graph.agents.sec_intelligent_ui import build_graph, chat_model
+from graph.subgraphs.sec_conversation import build_conversation_graph
 from server.sec_chat.activity_stream import activity_stream
 
 router = APIRouter(prefix="/api/sec-chat", tags=["SEC Intelligent UI"])

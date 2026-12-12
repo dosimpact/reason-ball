@@ -14,7 +14,7 @@ from pydantic import Field
 from domains.talib_agent.catalog import catalog
 from domains.talib_agent.engine import execute_batch, required_lookback
 from domains.talib_agent.evidence import summarize_result
-from graph.subgraphs.price_agent import (
+from graph.shared.tools.yahoo_finance import (
     PriceProviderError,
     fetch_historical_prices,
 )

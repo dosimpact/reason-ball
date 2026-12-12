@@ -266,3 +266,13 @@ def test_registry_rejects_stale_targets(tmp_path: Path, target: str) -> None:
     )
     output = lint(tmp_path, "--strict", expected=1)
     assert f"GRAPH-011 langgraph.json graphs.chat -> {target}" in output
+
+
+def test_layout_check_ignores_baseline_but_not_invalid_paths(tmp_path: Path) -> None:
+    write_source(tmp_path, "domains/example.py", "import server.router")
+    lint(tmp_path, "--graph-layout")
+    write_source(tmp_path, "graph/agents/chat/tools.py", "")
+    lint(tmp_path, "--write-baseline", "--baseline", "debt.txt")
+    output = lint(tmp_path, "--graph-layout", "--baseline", "debt.txt", expected=1)
+    assert "GRAPH-008 graph/agents/chat/tools.py" in output
+    assert "ARCH-001" not in output

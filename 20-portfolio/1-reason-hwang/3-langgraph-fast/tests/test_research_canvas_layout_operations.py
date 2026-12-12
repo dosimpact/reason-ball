@@ -1,7 +1,6 @@
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
 from graph.agents.research_canvas_agent.tools.editing.layout_operations import (
     requested_canvas_operation,
@@ -9,6 +8,7 @@ from graph.agents.research_canvas_agent.tools.editing.layout_operations import (
 from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 
 BLOCKS = [
     {"id": "sales", "title": "분기 매출"},

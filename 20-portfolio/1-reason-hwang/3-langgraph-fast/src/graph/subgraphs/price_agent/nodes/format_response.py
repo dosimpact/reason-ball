@@ -7,8 +7,8 @@ from dataclasses import asdict
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from infrastructure.llm import ChatGptOauthProxyProvider
 from graph.subgraphs.price_agent.state import PriceAgentState
+from infrastructure.llm import ChatGptOauthProxyProvider
 
 _response_model = ChatGptOauthProxyProvider().chat_model()
 

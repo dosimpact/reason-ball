@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
+from graph.shared.tools import yahoo_finance
 from graph.subgraphs.price_agent.state import PriceAgentState
-from graph.subgraphs.price_agent.tools import yahoo_finance
 from graph.subgraphs.price_agent.workflow import price_agent_graph
 
 extract_node = importlib.import_module(

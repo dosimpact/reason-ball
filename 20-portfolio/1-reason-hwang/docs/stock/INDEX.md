@@ -102,7 +102,9 @@ checkpoint가 상태 원본이고 repository의 thread values는 검색용 사�
 
 ### LangGraph 디렉터리와 의존성
 
-**LG-ARCH-001**. 새 그래프는 `3-langgraph-fast/src/graph/agents/<이름>/`, 공용 하위 그래프는 `graph/subgraphs/<이름>/`에 둡니다. `workflow.py`에 실행 흐름을, `__init__.py`에 공개 API를 둡니다. [그래프 코드 안내](../../3-langgraph-fast/src/graph/README.md)에서 노드·분기·도구·미들웨어와 권한 정책의 배치를 확인합니다. Unified Chat은 기존 등록 경로를 보존하고 `composition.py`에서 SEC 도구와 에이전트를 조립합니다.
+**LG-ARCH-001**. 새 그래프는 `3-langgraph-fast/src/graph/agents/<이름>/`, 공용 하위 그래프는 `graph/subgraphs/<이름>/`에 둡니다. `workflow.py`에 실행 흐름을, `__init__.py`에 공개 API를 둡니다. [그래프 코드 안내](../../3-langgraph-fast/src/graph/README.md)에서 노드·분기·도구·미들웨어와 권한 정책의 배치를 확인합니다. 독립 워크플로가 있는 Agent 7개와 하위 그래프 7개가 있습니다. Unified Chat의 TA·TA-Lib 도구는 `tools/`, 비교 정책은 `policies/`, 출력은 `presentation/`이 맡습니다. 공용 Yahoo 도구는 `graph/shared/tools/`, 모델 공급자는 `infrastructure/llm/`에 둡니다.
+
+`langgraph.json`의 10개 ID와 내보내는 심볼은 유지하며 `desk_agent`는 `research_canvas_agent`와 같은 워크플로를 가리킵니다. 실행 버전 해시에는 경로도 포함되므로 다중 worker 배포 전에 구버전의 진행 중인 작업을 마칩니다. 이전 Python 패키지 이름을 사용하는 외부 코드는 새 경로로 변경해야 합니다.
 
 [계층 규칙](../../3-langgraph-fast/scripts/lint_architecture.py)은 server → graph·application, graph → application·domains, application → domains, infrastructure → application·domains 방향을 허용합니다. shared는 상위 계층을 참조하지 않습니다. bootstrap은 전체 조립을 담당할 수 있습니다. application·bootstrap·최상위 shared는 향후 코드를 둘 수 있는 경계입니다. [그래프 규칙](../../3-langgraph-fast/scripts/graph_rules.py)은 Agent 간 직접 참조, 하위 그래프의 역참조, 외부의 내부 모듈 접근과 구성 요소별 잘못된 참조를 검사합니다.
 
@@ -129,7 +131,7 @@ checkpoint가 상태 원본이고 repository의 thread values는 검색용 사�
 
 ### 그래프, 조사 스킬과 데이터
 
-**RC-GRAPH-001 / 002.** `3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/`의 `workflow.py`가 턴 준비와 기준 리비전을 확인합니다. 스킬 메타데이터를 준비한 후 `prepare_research → model ↔ tools → finalize_research → commit_turn`을 거칩니다. `node/`는 준비·실행·편집·커밋, `tools/research/`는 조회·결정적 계산, `tools/editing/`는 편집 입력, `prompts/`는 조사 지침을 맡습니다. 작업본 없는 직접 호출은 패치와 결과를 반환합니다. 이동·삭제·특정 위치 추가는 저장된 작업본에서 실행합니다. Studio는 `pnpm -C 3-langgraph-fast dev:langgraph`를 사용하고 `research_canvas_agent`를 선택합니다. 기존 `desk_agent` 및 과거 인터럽트 요청 이름은 호환합니다.
+**RC-GRAPH-001 / 002.** `3-langgraph-fast/src/graph/agents/research_canvas_agent/`의 `workflow.py`가 턴 준비와 기준 리비전을 확인합니다. 스킬 메타데이터를 준비한 후 `prepare_research → model ↔ tools → finalize_research → commit_turn`을 거칩니다. `nodes/`는 준비·실행·편집·커밋, `tools/research/`는 조회·결정적 계산, `tools/editing/`는 편집 입력, `prompts/`는 조사 지침을 맡습니다. 작업본 없는 직접 호출은 패치와 결과를 반환합니다. 이동·삭제·특정 위치 추가는 저장된 작업본에서 실행합니다. Studio는 `pnpm -C 3-langgraph-fast dev:langgraph`를 사용하고 `research_canvas_agent`를 선택합니다. 기존 `desk_agent` 및 과거 인터럽트 요청 이름은 호환합니다.
 
 **RC-SKILL-001 / RC-PROMPT-001.** 입력창에서 `/` 또는 **스킬**을 눌러 최대 3개를 해당 요청에 적용합니다. 예를 들어 분기 재무와 근거 브리핑을 함께 선택할 수 있습니다. 서버의 `3-langgraph-fast/src/domains/research_canvas/skills/*/SKILL.md`가 원본이며 `GET /research-canvas/data/skills`가 목록을 제공합니다. 질문의 원문과 `skillIds`는 별도로 전달합니다. 명시 선택과 요청에 맞는 자동 선택을 ID로 중복 제거해 적용합니다. 조사 지침은 `prompts/research.md`, 파일명 순으로 붙는 `defaults/*.md`, 계획 단계의 `planning.md`·`profiles/*.md`, 필요한 경우 찾는 `catalog/<주제>/*.md`에 둡니다. 모델은 `canvas_prompt_catalog`의 `list`로 규칙 제목을 찾은 뒤 해당 문서만 `read`하는 방식으로 지침을 단계적으로 불러옵니다. 조회는 턴당 최대 6회이며 목록 20개, 본문 4,000자, 파일 64 KiB 한도입니다. 새 규칙이나 스킬을 배포하면 FastAPI를 재시작합니다. 시작 질문을 추가할 때는 `1-fe-host/src/_pages/research-canvas/model/starter-groups.ts`와 실모델 평가 문항의 사용자 입력을 함께 갱신합니다.
 
@@ -190,7 +192,7 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=canvas-live \
 
 ### 화면 프로그램과 렌더링 · OPENUI-MIG-001 / OPENUI-CATALOG-SYNC-001
 
-OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포넌트로 렌더링합니다. LangGraph는 업무 도구와 근거를 확보하고 `3-langgraph-fast/src/graph/subgraph/openui_output/`의 공통 composer가 답변·근거·표시 조건을 `program`으로 만듭니다. 모델 응답은 `GeneratedUI`의 `program` 문자열이며 `root`를 첫 선언으로 둡니다. Host의 실제 카탈로그 파서가 구조·참조·인자를 검사합니다. 구조화 응답이나 DSL 오류는 전체 두 번의 호출 내에서 한 번 수정하고, 통신·취소 오류는 별도로 처리합니다. 차트 필드는 원본 행의 키에 맞추고 한글·공백이 있는 객체 키는 큰따옴표로 표현합니다. 숫자와 맥락의 일치는 실제 근거와 대조해 확인합니다. TA와 TA-Lib의 UI가 실패하면 기존 계산 상태와 설명을 보존합니다.
+OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포넌트로 렌더링합니다. LangGraph는 업무 도구와 근거를 확보하고 `3-langgraph-fast/src/graph/subgraphs/openui_output/`의 공통 composer가 답변·근거·표시 조건을 `program`으로 만듭니다. 모델 응답은 `GeneratedUI`의 `program` 문자열이며 `root`를 첫 선언으로 둡니다. Host의 실제 카탈로그 파서가 구조·참조·인자를 검사합니다. 구조화 응답이나 DSL 오류는 전체 두 번의 호출 내에서 한 번 수정하고, 통신·취소 오류는 별도로 처리합니다. 차트 필드는 원본 행의 키에 맞추고 한글·공백이 있는 객체 키는 큰따옴표로 표현합니다. 숫자와 맥락의 일치는 실제 근거와 대조해 확인합니다. TA와 TA-Lib의 UI가 실패하면 기존 계산 상태와 설명을 보존합니다.
 
 `1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
 
@@ -415,7 +417,9 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm start --workers 2
 
 기본 Host Playwright는 전용 포트 32983과 `.next-e2e`를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `pnpm -C 2-bff-apps test:routes:e2e`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
 
-**LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:architecture`는 일반 lint의 첫 단계입니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`는 기존 위반도 모두 보고합니다. 정적 검사에서 기존 위반은 196건에서 191건으로 줄었고 신규 위반은 없습니다. 아키텍처·그래프·통합 채팅과 관련 도구 테스트 175건, 변경 파일 Ruff·Pyright 검사가 통과했습니다. 패키지 전체 Ruff는 변경 전과 같은 142건으로 실패합니다. 동적 import와 SLAP은 정적 판정 범위 밖입니다.
+**LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:graph`는 이전 경로, 디렉터리와 필수 파일, 그래프 간 공개 API 경계, 등록 경로와 심볼을 예외 없이 검사합니다. 위반은 0건입니다. 일반 lint의 첫 단계인 `lint:architecture`는 이 규칙과 계층·구성 요소 의존성을 함께 검사합니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`로 확인할 수 있는 138건에는 모델 공급자 이동으로 드러난 직접 인프라 참조, 그래프 내부 의존성과 순환 참조가 포함됩니다. SLAP과 동적 호출은 별도 리뷰 대상입니다.
+
+`pnpm -C 3-langgraph-fast test -q -rs`에서 1,561건이 통과했고 격리 PostgreSQL 23건과 Neo4j 2건은 선택 실행입니다. `test:wheel`의 설치 후 FastAPI 기동과 등록 경로, Host `openui:check`의 68개 컴포넌트, 격리 메모리 서버의 Bruno 스모크 3건이 통과했습니다. 테스트 서버와 임시 자원을 정리했습니다. 린트 스크립트·아키텍처 테스트의 Ruff와 Pyright는 통과했으며 패키지 전체 Ruff는 134건으로 실패합니다. 실제 모델 품질이나 운영 DB 검증은 포함하지 않습니다.
 
 **장애 확인**. Host에서 chunk/manifest 오류가 나면 소유한 개발 프로세스를 종료하고 그 서버의 `.next` 생성 캐시만 격리한 후 다시 시작합니다. 주요 경로의 HTTP 응답과 오류 재발 여부를 봅니다. 인프라에서는 Compose 상태에 이어 DB 연결, Loki `/ready`, Prometheus targets, Grafana datasource를 확인합니다. OAuth는 `test:unit`과 격리 인증 재로드 검사로 파일 변경을, `test:api`·`health-check:sdk`로 실제 upstream 응답을 확인합니다.
 

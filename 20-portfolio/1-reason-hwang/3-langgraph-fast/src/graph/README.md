@@ -18,11 +18,13 @@
 `3-langgraph-fast`에서 실행합니다.
 
 ```sh
+pnpm lint:graph
 pnpm lint:architecture
 pnpm lint:architecture --strict
 pnpm test -q tests/architecture
 ```
 
-- 기본 검사는 [기준 목록](../../scripts/architecture-baseline.txt)에 없는 위반이나 더 이상 발생하지 않는 항목이 있으면 실패합니다. 해결한 항목은 목록에서 지웁니다. 변경 전후의 전체 위반을 보려면 `--strict`를 사용합니다.
+- `lint:graph`는 경로와 그래프 간 경계를 예외 없이 검사합니다. 이전 경로·import(ARCH-009), Agent 및 공용 그래프 경계(GRAPH-001·002·006·007), 디렉터리 구성과 진입 파일(GRAPH-008·010), [등록 파일](../../langgraph.json)의 워크플로와 심볼(GRAPH-011)을 검사합니다. 파일 경로와 점으로 구분한 Python 모듈 경로를 모두 지원합니다.
+- `lint:architecture`는 위 검사와 나머지 계층·구성 요소 규칙을 함께 실행합니다. 기본 검사는 [기준 목록](../../scripts/architecture-baseline.txt)에 없는 위반이나 더 이상 발생하지 않는 항목이 있으면 실패합니다. 해결한 항목은 목록에서 지웁니다. 변경 전후의 전체 위반을 보려면 `--strict`를 사용합니다.
 - `--write-baseline`은 현재 위반으로 목록 전체를 교체합니다. 변경을 검토할 때는 `--baseline <별도 파일>`에 먼저 출력합니다.
 - [계층 검사](../../scripts/lint_architecture.py)는 정적 import와 순환 참조를, [그래프 검사](../../scripts/graph_rules.py)는 경로와 구성 요소 간 의존성을 검사합니다. 동적 로딩, 실제 외부 호출 여부와 함수 내부 추상화 수준은 코드 리뷰 및 동작 테스트에서 확인합니다.

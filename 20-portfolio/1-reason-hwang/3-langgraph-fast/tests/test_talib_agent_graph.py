@@ -10,8 +10,8 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.agents.unified_chat_agent.tools.talib import build_tools, invalidate_results
+from graph.agents.unified_chat_agent.workflow import _business_update
 from graph.agents.unified_chat_agent.workflow import (
-    _business_update,
     build_unified_chat_agent as build_talib_agent,
 )
 from graph.shared.value_objects import PriceData
@@ -338,7 +338,7 @@ async def test_oversized_presentation_falls_back_without_discarding_results(
 
 @pytest.mark.asyncio
 async def test_warmup_provider_failure_is_a_tool_error_not_failed_graph():
-    from graph.subgraphs.price_agent.tools.yahoo_finance import PriceProviderError
+    from graph.shared.tools.yahoo_finance import PriceProviderError
 
     def unavailable(*args):
         raise PriceProviderError("provider_error", "Unavailable")
@@ -367,7 +367,9 @@ async def test_warmup_provider_failure_is_a_tool_error_not_failed_graph():
 
 
 def test_presentation_context_selects_current_results_and_preserves_gaps():
-    from graph.agents.unified_chat_agent.presentation.talib import build_presentation_context
+    from graph.agents.unified_chat_agent.presentation.talib import (
+        build_presentation_context,
+    )
 
     result = {
         "id": "current",

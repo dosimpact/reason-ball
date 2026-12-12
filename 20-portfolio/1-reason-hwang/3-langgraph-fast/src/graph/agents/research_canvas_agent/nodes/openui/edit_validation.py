@@ -21,9 +21,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from graph.subgraphs.openui_output import GeneratedUI, load_openui_catalog
 
-from ..diagnostics import log_failure
 from ...prompts.turn import REPAIR_PROMPT
 from ...schemas import BLOCK_LIMIT_MESSAGE, MAX_CANVAS_PROGRAM_LENGTH
+from ..diagnostics import log_failure
 from .program import reachable_statements, render, scoped_patch, tokens
 
 _MAX_ERRORS = 12

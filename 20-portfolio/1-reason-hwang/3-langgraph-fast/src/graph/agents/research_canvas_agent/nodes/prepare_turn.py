@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .conversation import project_conversation
 from ..state import ResearchCanvasState
+from .conversation import project_conversation
 
 
 def prepare_turn(state: ResearchCanvasState) -> ResearchCanvasState:

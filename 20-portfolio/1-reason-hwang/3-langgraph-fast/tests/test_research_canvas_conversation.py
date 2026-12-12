@@ -6,7 +6,6 @@ from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from domains.research_canvas.data import ResearchCanvasDataError
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.agents.research_canvas_agent.nodes.conversation import (
     conversation_channels,
     managed_result_receiver,
@@ -28,6 +27,7 @@ from graph.agents.research_canvas_agent.schemas import PanelPlan, Request
 from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 PROGRAM = (

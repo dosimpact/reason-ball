@@ -17,6 +17,17 @@ from graph_rules import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+# These graph boundaries have no migration exceptions.
+GRAPH_LAYOUT = {
+    "ARCH-009",
+    "GRAPH-001",
+    "GRAPH-002",
+    "GRAPH-006",
+    "GRAPH-007",
+    "GRAPH-008",
+    "GRAPH-010",
+    "GRAPH-011",
+}
 # Allowed cross-layer dependencies. Intra-layer graph rules are checked separately.
 LAYERS = {
     "domains": ("ARCH-001", {"shared"}),
@@ -176,6 +187,11 @@ def main():
         "--baseline", type=Path, default=ROOT / "scripts/architecture-baseline.txt"
     )
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--graph-layout",
+        action="store_true",
+        help="Check graph layout, package boundaries and registration without a baseline",
+    )
     mode.add_argument("--strict", action="store_true", help="Report all violations")
     mode.add_argument(
         "--write-baseline",
@@ -185,6 +201,12 @@ def main():
     args = parser.parse_args()
     try:
         findings = scan(args.src)
+        if args.graph_layout:
+            findings = {
+                key: detail
+                for key, detail in findings.items()
+                if key.split()[0] in GRAPH_LAYOUT
+            }
         if args.write_baseline:
             args.baseline.write_text(
                 "".join(f"{key}\n" for key in sorted(findings)), encoding="utf-8"
@@ -195,7 +217,7 @@ def main():
             return 0
         known = (
             set()
-            if args.strict
+            if args.strict or args.graph_layout
             else set(args.baseline.read_text(encoding="utf-8").splitlines())
         )
     except (ImportError, SyntaxError, OSError, ValueError) as error:

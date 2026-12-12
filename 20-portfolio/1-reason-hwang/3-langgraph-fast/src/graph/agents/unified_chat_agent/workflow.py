@@ -14,20 +14,26 @@ from domains.sec_tools.research_answer import build_verified_research_answer
 from domains.sec_tools.tools import compact
 from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.request import AnalysisRequest
-from graph.identifiers import UNIFIED_CHAT_GRAPH_ID
-from graph.subgraphs.sec_research_ui import verified_financial_program
 from graph.agents.unified_chat_agent.policies.comparison import (
     comparison_requirements,
     missing_comparisons,
 )
-from graph.agents.unified_chat_agent.presentation.talib import build_presentation_context
-from graph.agents.unified_chat_agent.tools.talib import build_tools as build_native_tools
+from graph.agents.unified_chat_agent.presentation.talib import (
+    build_presentation_context,
+)
+from graph.agents.unified_chat_agent.tools.talib import (
+    build_tools as build_native_tools,
+)
 from graph.agents.unified_chat_agent.tools.technical_analysis import (
     build_tools as build_chart_tools,
 )
-from graph.agents.unified_chat_agent.tools.technical_analysis import execute_analysis_request
-from infrastructure.llm.chat_model import chat_model
+from graph.agents.unified_chat_agent.tools.technical_analysis import (
+    execute_analysis_request,
+)
+from graph.identifiers import UNIFIED_CHAT_GRAPH_ID
 from graph.subgraphs.openui_output import OutputState, build_output_graph
+from graph.subgraphs.sec_research_ui import verified_financial_program
+from infrastructure.llm.chat_model import chat_model
 
 from .composition import build_business, build_filing_tools
 from .state import UnifiedChatInput, UnifiedChatState

@@ -8,8 +8,8 @@ from typing import Literal
 
 from langchain_core.messages import AIMessage
 
-from infrastructure.llm.canvas_runtime import CanvasAgentRequest, CanvasAgentRunner
 from graph.shared.prompt_loader import read_prompt
+from infrastructure.llm.canvas_runtime import CanvasAgentRequest, CanvasAgentRunner
 
 from .openui.edit_validation import edit_deadline
 

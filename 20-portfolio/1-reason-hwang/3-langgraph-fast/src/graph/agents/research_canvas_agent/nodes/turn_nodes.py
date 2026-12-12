@@ -19,12 +19,12 @@ from domains.research_canvas.skill_catalog import (
 )
 from infrastructure.llm.reasoning_summary import capture_reasoning_summaries
 
-from .diagnostics import log_failure
 from ..schemas import CanvasBlockLimitError, Request
 from ..state import PendingCanvasTurn, ResearchCanvasState
 from ..tools.editing.layout_operations import LayoutRequest, requested_canvas_operation
 from .agent_runtime import selected_agent_runtime
 from .deep_research import PreparedResearch, ResearchResult, research_brief
+from .diagnostics import log_failure
 from .openui.edit_validation import edit_deadline
 from .research_loop import apply_skills, call_model, run_tools, validate_todos
 from .skill_selection import active_skill_ids

@@ -6,9 +6,9 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import create_react_agent
 
-from infrastructure.llm import ChatGptOauthProxyProvider
 from graph.subgraphs.starter_graph.state import StarterGraphState
 from graph.subgraphs.starter_graph.tools import get_weather
+from infrastructure.llm import ChatGptOauthProxyProvider
 
 SYSTEM_PROMPT = (
     "You are a concise assistant. Use the get_weather tool when the user asks "

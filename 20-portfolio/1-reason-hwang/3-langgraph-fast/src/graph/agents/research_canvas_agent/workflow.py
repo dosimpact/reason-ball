@@ -6,11 +6,6 @@ from collections.abc import Awaitable, Callable
 
 from langgraph.graph import END, START, StateGraph
 
-from graph.identifiers import (
-    RESEARCH_CANVAS_COMMIT_NODE,
-    RESEARCH_CANVAS_GRAPH_ID,
-    RESEARCH_CANVAS_PREPARE_NODE,
-)
 from graph.agents.research_canvas_agent.nodes.commit_turn import (
     build_commit_turn,
 )
@@ -38,6 +33,11 @@ from graph.agents.research_canvas_agent.state import (
 )
 from graph.agents.research_canvas_agent.tools.prompt_catalog import (
     MAX_CATALOG_CALLS,
+)
+from graph.identifiers import (
+    RESEARCH_CANVAS_COMMIT_NODE,
+    RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_PREPARE_NODE,
 )
 
 

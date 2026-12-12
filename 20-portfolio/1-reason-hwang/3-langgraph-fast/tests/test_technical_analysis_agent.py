@@ -17,7 +17,7 @@ from graph.agents.unified_chat_agent.workflow import (
     build_unified_chat_agent as build_technical_analysis_agent,
 )
 from graph.shared.cache import CachedPriceData
-from graph.subgraphs.price_agent.tools.yahoo_finance import (
+from graph.shared.tools.yahoo_finance import (
     PriceProviderError,
     _is_partial_bar,
     _is_partial_week,

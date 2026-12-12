@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 
-from infrastructure.llm import ChatGptOauthProxyProvider
 from graph.subgraphs.price_agent.prompts import TICKER_EXTRACTION_PROMPT
 from graph.subgraphs.price_agent.state import PriceAgentState
 from graph.subgraphs.price_agent.tools import get_historical_prices
+from infrastructure.llm import ChatGptOauthProxyProvider
 
 
 def build_request_model():

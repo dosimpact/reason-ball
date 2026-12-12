@@ -8,20 +8,20 @@ from fastapi import FastAPI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
+from graph.agents.research_canvas_agent import workflow
+from graph.agents.research_canvas_agent.nodes import commit_turn as commit_node
+from graph.agents.research_canvas_agent.nodes.conversation import (
+    conversation_channels,
+)
+from graph.agents.research_canvas_agent.state import (
+    ResearchCanvasInput,
+    ResearchCanvasState,
+)
 from graph.identifiers import (
     LEGACY_RESEARCH_CANVAS_GRAPH_ID,
     RESEARCH_CANVAS_COMMIT_NODE,
     RESEARCH_CANVAS_GRAPH_ID,
     RESEARCH_CANVAS_PREPARE_NODE,
-)
-from graph.agents.research_canvas_agent import workflow
-from graph.agents.research_canvas_agent.nodes.conversation import (
-    conversation_channels,
-)
-from graph.agents.research_canvas_agent.nodes import commit_turn as commit_node
-from graph.agents.research_canvas_agent.state import (
-    ResearchCanvasInput,
-    ResearchCanvasState,
 )
 from server.graph_registry import GraphRegistry
 from server.research_canvas import drafts

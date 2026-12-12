@@ -15,6 +15,7 @@
     "test:api:smoke": "cd bruno-api-tests && ../node_modules/.bin/bru run 01-langgraph/runtime/01-system/health-check.bru 01-langgraph/runtime/12-system/ok.bru 02-modeling/graph/20-sec-modeling/auth-required.bru --env local",
     "test:multiworker:api": "uv run python scripts/validate_fastapi_multiworker.py",
     "lint": "pnpm run lint:architecture && uv run --with ruff ruff check .",
+    "lint:graph": "uv run --no-project python scripts/lint_architecture.py --graph-layout",
     "lint:architecture": "uv run --no-project python scripts/lint_architecture.py",
     "typecheck": "uv run --with pyright pyright",
     "sync": "uv sync",

@@ -4,7 +4,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 
 from graph.agents.unified_chat_agent.tools.talib import build_tools
-from graph.subgraphs.price_agent.tools import yahoo_finance
+from graph.shared.tools import yahoo_finance
 
 app = FastAPI()
 

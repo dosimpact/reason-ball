@@ -12,6 +12,10 @@ from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
 from domains.research_canvas.skill_catalog import skill_ids_adapter, validate_skill_ids
+from graph.agents.research_canvas_agent import (
+    conversation_channels,
+    project_conversation,
+)
 from graph.identifiers import (
     LEGACY_RESEARCH_CANVAS_EXECUTE_NODE,
     LEGACY_RESEARCH_CANVAS_TURN_NODE,
@@ -19,10 +23,6 @@ from graph.identifiers import (
     RESEARCH_CANVAS_GRAPH_ID,
     RESEARCH_CANVAS_PREPARE_NODE,
     same_graph,
-)
-from graph.agents.research_canvas_agent import (
-    conversation_channels,
-    project_conversation,
 )
 from server.research_canvas.responses import (
     canvas_run_response,

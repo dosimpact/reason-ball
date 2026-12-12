@@ -5,6 +5,8 @@ from __future__ import annotations
 from langgraph.config import get_stream_writer
 from langgraph.types import Command
 
+from ..schemas import CanvasBlockLimitError
+from ..state import ResearchCanvasState
 from .conversation import (
     conversation_channels,
     managed_result_receiver,
@@ -12,8 +14,6 @@ from .conversation import (
 )
 from .diagnostics import log_failure
 from .draft_document import commit_draft_turn
-from ..schemas import CanvasBlockLimitError
-from ..state import ResearchCanvasState
 from .prepare_turn import prepare_turn
 
 

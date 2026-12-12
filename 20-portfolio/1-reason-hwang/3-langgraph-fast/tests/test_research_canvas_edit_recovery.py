@@ -10,11 +10,10 @@ from types import SimpleNamespace
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.agents.research_canvas_agent import workflow
-from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
 from graph.agents.research_canvas_agent.nodes import commit_turn as commit_node
 from graph.agents.research_canvas_agent.nodes import turn_execution
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
 from graph.agents.research_canvas_agent.nodes.deep_research import ResearchResult
 from graph.agents.research_canvas_agent.nodes.openui import (
     edit_validation,
@@ -25,6 +24,7 @@ from graph.agents.research_canvas_agent.schemas import (
     PanelPlan,
     SecQuery,
 )
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 

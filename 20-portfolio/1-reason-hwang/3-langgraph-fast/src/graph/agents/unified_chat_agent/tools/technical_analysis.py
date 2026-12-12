@@ -21,7 +21,7 @@ from domains.technical_analysis.report import (
     warmup_count,
 )
 from graph.shared.value_objects import PriceData
-from graph.subgraphs.price_agent import (
+from graph.shared.tools.yahoo_finance import (
     PriceProviderError,
     fetch_historical_prices,
     load_prices,
