@@ -162,6 +162,7 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 - OAuth 모드는 프록시에 로그인한 뒤 `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna`를 선택할 수 있습니다. 전용 환경 설정이 비어 있으면 이전 `OPENAI_*` 값을 확인합니다. 직접 OpenAI를 사용하려면 `CHAT_LLM_PROVIDER=openai`와 유효한 `CHAT_LLM_OPENAI_API_KEY`를 사용합니다. 기본 직접 주소·모델은 `https://api.openai.com/v1`, `gpt-4.1-mini`입니다. `OPENAI_API_KEY`도 실제 키라면 대체값이 되며 placeholder는 거부됩니다. SEC 추출·Ollama 임베딩은 각 기능 설정을 따릅니다.
 - `RESEARCH_CANVAS_AGENT_RUNTIME`이 비어 있으면 LangGraph 조사 루프를 사용합니다. 서버 실행 계정에서 `codex login status`를 확인하고 `codex-cli`를 설정하면 공식 `codex exec`가 그 턴을 실행합니다. 같은 계정에서 `agy models`를 확인하고 `agy-acp`를 설정하면 공식 `agy acp`가 Gemini 4 Hydrogen의 medium으로 실행합니다. ACP는 질문 전 세션의 두 설정값을 대조합니다. CLI 경로·인증 오류는 해당 턴 오류로 표시합니다.
 - 두 CLI는 한 턴에만 열리는 로컬 MCP의 같은 허용 도구와 관측값을 사용합니다. 질문과 실행 활동에서 경로를 확인하고 결과는 기존 작업본 검증과 저장을 거칩니다. 같은 가격·거래량 검증 문항에서 두 모드가 63일봉의 수정 종가와 RSI를 동일하게 표시·저장했으며, 전체 시작 질문과 편집 유형의 동등성은 별도 검증 범위입니다. 독립적인 AGY 작업 위임은 인프라의 `AGENT_TASK_PROVIDER` 설정을 따릅니다.
+- **MCP-DEBUG-001** · `pnpm -C 3-langgraph-fast dev:mcp`로 독립 조사 턴을 열고 터미널의 전체 URL을 Streamable HTTP 클라이언트에 입력합니다. 임의 포트와 경로는 로컬 전용이며 외부에 공유하지 않습니다. `--question`으로 도구 구성을 선택합니다. 연결한 클라이언트가 관측값과 호출 한도를 공유하며 Ctrl+C로 종료 후 재시작하면 초기화됩니다. 모델·CLI 없이 기존 도구를 실행하며 실제 데이터 제공자에 요청할 수 있습니다. 편집·템플릿 추가·누락 공시 수집은 제외합니다. 운영 턴의 MCP 연결은 그대로 유지합니다. [실행 예시](../../3-langgraph-fast/README.md#debug-the-canvas-mcp-server)
 
 ### 작업본의 편집, 저장, 복구 · RC-DRAFT-001 / RC-CONVERSATION-001 / RC-TICKER-001
 
@@ -418,6 +419,8 @@ echo "$experiment_dir"
 | **VAL-VIEW-001** · 순수 View | `pnpm -C 1-fe-host storybook`(6006)에서 실제 story를 열어 로딩·오류·빈 상태와 해당 키보드·클릭 동작을 확인합니다. `pnpm -C 1-fe-host exec vitest run --project storybook <story>`로 회귀를 실행합니다. |
 | **VAL-BROWSER-001** · 업무 동작 | Playwright MCP 또는 Chrome DevTools MCP에서 실제 클릭·입력·이동과 새로고침 뒤 상태를 확인합니다. 실패·경계 흐름, 콘솔, 네트워크도 확인합니다. `pnpm -C 1-fe-host test:e2e <spec>`은 반복 검증에 사용합니다. |
 | 문서 · 정적 자료 | 링크·앵커, 이동한 HTML의 리소스 경로, 구조, diff를 확인합니다. |
+
+**MCP-DEBUG-001 검증** · [독립 실행 테스트](../../3-langgraph-fast/tests/test_debug_canvas_mcp.py)와 기존 ACP·런타임·MCP 테스트 14건을 통과했습니다. 기본 질문의 독립 서버에서 MCP 클라이언트로 도구 23개, `canvas_prompt_catalog` 목록 조회, `read_market_closes` 필수 인자 누락 오류 및 종료 후 포트 해제를 확인했습니다. 외부 데이터와 실제 모델 호출은 검증 범위에서 제외했습니다.
 
 **로컬 문서 뷰어**. `pnpm test:docs-viewer`의 렌더링·검색·파일 제공 3개 테스트 그룹이 통과했습니다. 격리 서버의 Bruno 3건에서 정확한 절 제목 검색, stock 원문 제시, 제공 범위 밖 경로의 404를 확인했습니다. Playwright MCP에서 원본 노트 25개와 통합 문서가 표시됐고, 데스크톱·390px 화면에서 탐색과 PNG 열기를 확인했습니다. [뷰어 실행과 제공 범위](../INDEX.md)
 

@@ -5,6 +5,7 @@
   "scripts": {
     "bruno": "open -a Bruno bruno-api-tests",
     "dev": "uv run --env-file .env sh -c 'exec python -m uvicorn server.server:app --env-file .env --port \"${SERVER_PORT:-2981}\" --reload --reload-dir src \"$@\"' --",
+    "dev:mcp": "uv run python scripts/debug_canvas_mcp.py",
     "dev:langgraph": "uv run --env-file .env sh -c 'exec langgraph dev --no-browser --tunnel --port \"${LANGGRAPH_PORT:-2982}\" \"$@\"' --",
     "start": "uv run --env-file .env sh -c 'exec python -m uvicorn server.server:app --env-file .env --port \"${SERVER_PORT:-2981}\" \"$@\"' --",
     "start:sec-analysis": "SEC_CLASSIFICATION_PROVIDER=oauth-responses SEC_EXTRACTION_BASE_URL=\"${SEC_EXTRACTION_BASE_URL:-http://127.0.0.1:2890/v1}\" pnpm run start",

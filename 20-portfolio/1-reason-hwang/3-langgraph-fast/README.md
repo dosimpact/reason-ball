@@ -22,6 +22,22 @@ in this package's `.env`, then restart the graph server. Leaving it unset preser
 the existing LangGraph model and tool loop. Both CLI modes call the same turn-local
 research tools over MCP. See [runtime configuration](../docs/stock/INDEX.md#canvas).
 
+### Debug the canvas MCP server
+
+From this package, run `pnpm dev:mcp` or pass a question to select tools,
+for example `pnpm dev:mcp --question "AAPL 10-K SEC 공시를 조사해 줘."`.
+This starts one independent research turn without FastAPI, a model, or a CLI agent.
+
+1. Copy the full printed loopback URL into an MCP client using Streamable HTTP.
+   Keep the random path private. It changes on every start.
+2. List tools and call `canvas_prompt_catalog` with `{"action":"list"}` for a local check.
+3. Stop with Ctrl+C. Restart to reset observations and tool limits shared by all
+   clients of this process.
+
+The debug turn has no draft editing, template staging or missing filing collection.
+Data tools can contact real providers. Export any required settings before launch.
+Running canvas agents continue to use their own per-turn servers.
+
 ## Installed wheel
 
 Build with `pnpm build`, then install the wheel in a separate environment. From
