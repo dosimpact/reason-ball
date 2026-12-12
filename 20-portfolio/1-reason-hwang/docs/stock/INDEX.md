@@ -59,7 +59,7 @@ pnpm dev
 
 **WORKSPACE-SCRIPTS-001**. 루트 `pnpm test`는 포트 처리·문서 뷰어의 Node 테스트를 먼저 실행하고 Turbo로 Host, BFF, FastAPI, Codex OAuth 프록시의 기본 테스트를 실행합니다. 브라우저·실서비스·실모델 검증은 별도입니다. 프록시의 `lint`는 Python 컴파일 검사만 수행하며 별도 타입 검사 작업은 없습니다.
 
-패키지에는 공통 작업과 반복해서 쓰는 실행 절차를 둡니다. 단일 파일이나 옵션은 [pytest와 Python 실행 예시](../../3-langgraph-fast/README.md#focused-checks), [Bruno 경로](../../3-langgraph-fast/bruno-api-tests/README.md), [BFF 검증](../../2-bff-apps/README.md)처럼 직접 지정합니다. 원본 런북의 `dev:fe-host`, `dev:bff-apps`, `dev:langgraph-fast-api`는 위 표의 개별 실행 명령으로, `test:e2e:calculation`은 Host의 `pnpm test:e2e --project=calculation`으로 대체합니다.
+패키지에는 공통 작업과 반복해서 쓰는 실행 절차를 둡니다. 단일 파일이나 옵션은 [pytest와 Python 실행 예시](../../3-langgraph-fast/README.md#focused-checks), [Bruno 경로](../../3-langgraph-fast/bruno-api-tests/README.md), [BFF 검증](../../2-bff-apps/README.md)처럼 직접 지정합니다. 원본 런북의 `dev:fe-host`, `dev:bff-apps`, `dev:langgraph-fast-api`는 위 표의 개별 실행 명령으로, `test:e2e:calculation`은 Host의 `pnpm test:e2e --project=calculation`으로 대체합니다. `test:daily-index:e2e`는 [일별 수집 검증](#sec)의 `verify-sec-daily-index.cjs`를, `test:sec-modeling`은 위 pytest 예시의 SEC 모델링 파일 목록을 사용합니다.
 
 <a id="dev-output-001"></a>
 
@@ -301,7 +301,7 @@ pnpm -C 3-langgraph-fast modeling:light:resume --execute
 - 같은 계획·저널에서 모델링 1을 재개합니다. 고정 원문 해시와 양수 `searchableChunks`가 있는 유효 게시본을 건너뜁니다. 실패 복구는 저널 잠금·프로세스·대기 및 실행 작업을 대조한 뒤 같은 계획의 실패 행만 `--retry-from`으로 넘깁니다. 운영 기본 자료는 `.tmp/sec-modeling-bulk-20261208/`에 있으며 Git에는 포함하지 않습니다. 전용 BFF와 FastAPI의 배치 태그를 맞추고 `source` 레인에서 최대 4슬롯을 사용합니다. 운영 문서 임베딩 요청 상한은 128청크이며, 남은 공간 10 GiB가 추가 작업 제출 중단 기준입니다.
 - 최종 모델링 1 감사는 고정 원문 해시, 활성 세대, 실제 Item과 양수 청크 수, Gemma 모델·입력 버전·768차원 및 원문 링크를 전량 확인한 뒤 여섯 양식의 검색·근거 조회와 작업 범위를 확인합니다. 로컬 운영 자료의 `audit-model1-full-physical-search-final.py`는 완료 0, 불일치·검사 중 세대 변경 1, 게시 미완료 2를 반환합니다. 2026-12-09 19:52 KST 운영 기록에서는 97,324건 게시, 미복구 오류 0건이었습니다. 전량 모델링 1의 현 상태는 현재 감사로 확인합니다.
 - 인수 없는 `modeling:light:resume`은 읽기 전용입니다. 실행은 `3-langgraph-fast/.env`의 Neo4j, 수집 BFF(기본 2980)와 OAuth 프록시(기본 2890/v1)를 사용합니다. `light-full`의 잠금·체크포인트와 현재 원문·입력 세대·프로필·모델을 대조합니다. 응답 형식이 반복해서 깨지면 오류 묶음만 제한적으로 재시도하고 공시를 보류해 나머지를 처리합니다. 2026-12-10 18:33 KST의 운영 감사에서 고정 6,853건 모두 두 단계와 검증 보고서가 일치했습니다. 이전 2·3의 Decisions 할당량과 추출 준비 기록은 별도 이력입니다.
-- `pnpm -C 3-langgraph-fast test tests/test_sec_modeling.py`, `pnpm -C 3-langgraph-fast test -k sec_light`, `(cd 2-bff-apps && pnpm build && node scripts/verify-sec-modeling.cjs)`로 단계 계약, 스트림·lease 복구, 게시 전환을 확인할 수 있습니다. 운영 검증은 양식별 실제 공시, 근거 인용과 XBRL 원문 위치를 대조했습니다. Gemma 기업 간 비교는 사전 고정 여섯 질문에서 벡터·그래프 모두 완전 정답 1개였으며, 별도 캔버스 평가에서는 양쪽 모두 완전 정답 0개였습니다. 단건 검색 성공과 기업 간 답변 정확도를 각각 평가합니다.
+- [SEC 모델링 회귀 묶음](../../3-langgraph-fast/README.md#focused-checks), `pnpm -C 3-langgraph-fast test -k sec_light`, `(cd 2-bff-apps && pnpm build && node scripts/verify-sec-modeling.cjs)`로 단계 계약, 스트림·lease 복구, 게시 전환을 확인할 수 있습니다. 운영 검증은 양식별 실제 공시, 근거 인용과 XBRL 원문 위치를 대조했습니다. Gemma 기업 간 비교는 사전 고정 여섯 질문에서 벡터·그래프 모두 완전 정답 1개였으며, 별도 캔버스 평가에서는 양쪽 모두 완전 정답 0개였습니다. 단건 검색 성공과 기업 간 답변 정확도를 각각 평가합니다.
 
 ### 공시 질문과 출처 · SEC-IUI-001 / SEC-PREPARE-001
 

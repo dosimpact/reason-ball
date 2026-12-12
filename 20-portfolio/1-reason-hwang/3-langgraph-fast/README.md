@@ -48,6 +48,21 @@ pnpm test -k sec_light
 pnpm test tests/domains/talib_agent tests/test_talib_agent_graph.py
 ```
 
+The SEC modeling regression group from the system runbook uses these files.
+
+```sh
+pnpm test \
+  tests/test_sec_modeling.py \
+  tests/test_sec_model1_scanned_filing.py \
+  tests/test_sec_evidence_chain.py \
+  tests/test_sec_edgar_transforms.py \
+  tests/test_document_structure.py \
+  tests/test_sec_structural_chunking.py \
+  tests/test_sec_modeling_tools.py \
+  tests/test_sec_retrieval_validation.py \
+  tests/test_sec_fact_unit_filter.py
+```
+
 For HTTP checks, choose a [Bruno folder and environment](bruno-api-tests/README.md).
 Run individual Python tools with `uv run --env-file .env python scripts/<file>.py`.
 Examples include `tenk_model1_sample.py`, `model3_three_samples.py`, `sec_light_pilot.py`
