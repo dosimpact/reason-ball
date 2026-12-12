@@ -1645,6 +1645,12 @@
             },
             "name": "stream_modes",
             "in": "query"
+          },
+          {
+            "name": "once",
+            "in": "query",
+            "schema": {"type": "boolean", "default": false},
+            "description": "Return retained events after the cursor and close the connection."
           }
         ],
         "responses": {
@@ -1701,6 +1707,12 @@
               "title": "Thread Id",
               "description": "The ID of the thread to observe."
             }
+          },
+          {
+            "name": "once",
+            "in": "query",
+            "schema": {"type": "boolean", "default": false},
+            "description": "Return retained events after the cursor and close the connection."
           }
         ],
         "requestBody": {

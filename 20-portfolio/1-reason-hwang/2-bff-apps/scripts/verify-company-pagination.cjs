@@ -164,7 +164,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
       if (url.endsWith('/CIK0000000002.json')) throw new Error('Fixture SEC unavailable');
       if (url.endsWith('/CIK0000000003.json')) return { filings: { recent: columns('0000000003','26','retry.htm') } };
       if (url.endsWith('/CIK0000000001-submissions-001.json')) return columns('0000000001','20','history.htm');
-      if (url.endsWith('/CIK0000000001.json')) return { sic: 3571, filings: {
+      if (url.endsWith('/CIK0000000001.json')) return { name: 'Group 1', tickers: ['AAA-B', 'AAA'], sic: 3571, filings: {
         recent: columns('0000000001','26','fixture.htm'),
         files: [{ name: 'CIK0000000001-submissions-001.json', filingTo: '2020-12-31' }],
       } };
@@ -229,6 +229,13 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     const filings = app.get(DataSource).getRepository(Filing);
     const legacy = await filings.findOneByOrFail({cik:'0000000002',accessionNo:'0000000002-26-000001'});
     if (legacy.status !== 'pending' || legacy.retryCount !== 0) throw new Error('Backfill must skip legacy filings with a stored body');
+    const metadata = await fetch(`${baseUrl}/company-filing-sync-jobs`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tickers: ['AAA'], downloadDocuments: false }),
+    });
+    if (!(await metadata.text()).includes('event: completed')) throw new Error('Share-class fixture metadata collection did not complete');
+    const issuer = await app.get(DataSource).getRepository(Company).findOneByOrFail({ cik: '0000000001' });
+    if (issuer.ticker !== 'AAA' || issuer.sic !== 3571) throw new Error('Submission metadata must update the issuer without replacing its selected ticker');
+    console.log('PASS submission metadata preserves the registered share-class ticker');
     if (await filings.countBy({cik:'0000000012'}) !== 0) throw new Error('Blank ticker ZIP entries must be excluded');
     for (const [suffix,status] of [['000006','pending'],['000007','failed']]) {
       const row = await filings.findOneByOrFail({cik:'0000000011',accessionNo:`0000000011-26-${suffix}`});

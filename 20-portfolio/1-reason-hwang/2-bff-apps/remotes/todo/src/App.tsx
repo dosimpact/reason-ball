@@ -90,7 +90,7 @@ export function App() {
           <button type="button" onClick={clearDone}>
             Clear done
           </button>
-          <span>Remote: todo | Port: 2803 | Expose: ./mount</span>
+          <span>Remote: todo | Port: {__REMOTE_PORT__} | Expose: ./mount</span>
         </div>
       </section>
     </main>

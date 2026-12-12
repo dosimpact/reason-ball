@@ -9,6 +9,11 @@ get {
   auth: none
 }
 assert {
-  res.status: eq 409
-  res.body.message: eq Filing content is not downloaded yet.
+  res.status: eq 200
+  res.body: eq Stored document with pending status
+}
+tests {
+  test("SEC-CONTENT-001 reads the stored legacy body as text", function() {
+    expect(res.getHeader("content-type")).to.contain("text/plain");
+  });
 }

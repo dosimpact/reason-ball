@@ -36,13 +36,38 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
-  webServer: llmLiveUrl || secLiveUrl ? undefined : {
-    command: `pnpm dev --port ${testServerPort}`,
-    url: testServerUrl,
-    env: { NEXT_DIST_DIR: '.next-e2e' },
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: llmLiveUrl || secLiveUrl ? undefined : [
+    {
+      command: 'node tests/e2e/fixtures/chat-graphs-server.mjs',
+      env: { FIXTURE_PORT: '32982' },
+      port: 32982,
+    },
+    ...['template', 'todo'].map((name, index) => ({
+      command: `pnpm -C ../2-bff-apps/remotes/${name} dev --host 127.0.0.1`,
+      env: { PORT: String(32984 + index), REMOTE_BFF_URL: 'http://127.0.0.1:32980' },
+      port: 32984 + index,
+    })),
+    {
+      command: 'node tests/e2e/fixtures/remote-server.mjs',
+      env: {
+        REMOTES_SERVE_MODE: 'dev',
+        REMOTE_TEMPLATE_URL: 'http://127.0.0.1:32984',
+        REMOTE_TODO_URL: 'http://127.0.0.1:32985',
+      },
+      port: 32980,
+    },
+    {
+      command: `pnpm dev --port ${testServerPort}`,
+      url: testServerUrl,
+      env: {
+        NEXT_DIST_DIR: '.next-e2e',
+        LANGGRAPH_RUNTIME_API_URL: 'http://127.0.0.1:32982',
+        REMOTE_BFF_URL: 'http://127.0.0.1:32980',
+      },
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
   projects: llmLiveUrl ? [{
     name: 'llm-e2e',
     testDir: './llm-e2e/test-assets',

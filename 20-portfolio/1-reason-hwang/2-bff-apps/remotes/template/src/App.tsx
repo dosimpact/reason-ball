@@ -17,7 +17,7 @@ export function App() {
           </div>
           <div>
             <dt>Port</dt>
-            <dd>2802</dd>
+            <dd>{__REMOTE_PORT__}</dd>
           </div>
           <div>
             <dt>Expose</dt>

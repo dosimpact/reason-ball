@@ -1,7 +1,6 @@
 # ruff: noqa: B008
 from __future__ import annotations
 
-import json
 from copy import deepcopy
 from typing import Any
 from uuid import uuid4
@@ -58,6 +57,9 @@ async def count_threads(payload: dict[str, Any] = Body(default_factory=dict)) ->
 
 @router.post("/prune")
 async def prune_threads(payload: dict[str, Any] = Body(...)):
+    strategy = payload.get("strategy", "delete")
+    if strategy not in ("delete", "keep_latest"):
+        raise HTTPException(422, "Unsupported thread prune strategy")
     if getattr(runtime.manager,"durable",False):
         if payload.get("strategy","delete")!="delete":
             raise HTTPException(501,"Checkpoint pruning is not supported in PostgreSQL runtime mode")
@@ -65,7 +67,6 @@ async def prune_threads(payload: dict[str, Any] = Body(...)):
             await runtime.manager.delete_thread(tid)
         return {"pruned_count":len(payload.get("thread_ids",[]))}
     count = 0
-    strategy = payload.get("strategy", "delete")
     for thread_id in payload.get("thread_ids", []):
         try:
             await runtime.ensure_thread(thread_id)
@@ -77,6 +78,8 @@ async def prune_threads(payload: dict[str, Any] = Body(...)):
             continue
         if strategy == "delete" and runtime.manager is not None:
             await runtime.manager.delete_thread(thread_id)
+        elif runtime.manager is not None:
+            await runtime.manager.prune_thread(thread_id)
         elif strategy == "delete":
             if runtime.run_repository is not None:
                 await runtime.run_repository.delete_for_thread(thread_id)
@@ -84,7 +87,7 @@ async def prune_threads(payload: dict[str, Any] = Body(...)):
                 await runtime.thread_repository.delete(thread_id)
             runtime.threads.pop(thread_id, None)
             runtime.states.pop(thread_id, None)
-            runtime.events.pop(thread_id, None)
+            runtime.close_thread_events(thread_id)
         else:
             history = runtime.states.get(thread_id, [])
             runtime.states[thread_id] = history[-1:] if history else []
@@ -175,7 +178,7 @@ async def delete_thread(thread_id: str):
         await runtime.thread_repository.delete(thread_id)
     runtime.threads.pop(thread_id, None)
     runtime.states.pop(thread_id, None)
-    runtime.events.pop(thread_id, None)
+    runtime.close_thread_events(thread_id)
     for run_id in [key for key, run in runtime.runs.items() if run["thread_id"] == thread_id]:
         runtime.runs.pop(run_id, None)
         runtime.run_results.pop(run_id, None)
@@ -202,20 +205,25 @@ async def patch_thread(thread_id: str, payload: dict[str, Any] = Body(default_fa
 async def join_thread_stream(
     thread_id: str, last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
     stream_modes: list[str] = Query(default=["run_modes"]),
+    once: bool = False,
 ):
     if getattr(runtime.manager,"durable",False):
         raise HTTPException(501,"Thread-wide streaming is not supported; use run-specific stream with Last-Event-ID")
     await runtime.ensure_thread(thread_id)
-    events = runtime.events.get(thread_id, [])
-    if last_event_id and last_event_id not in {"-", "-1"}:
-        events = [event for event in events if event["seq"] > int(last_event_id)]
-
-    async def generate():
-        for event in events:
-            yield f"id: {event['seq']}\nevent: {event['method']}\ndata: {json.dumps(event['params']['data'])}\n\n"
-
-    del stream_modes
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    cursor = 0
+    if last_event_id is not None and last_event_id not in {"-", "-1"}:
+        try:
+            cursor = int(last_event_id)
+        except ValueError as error:
+            raise HTTPException(422, "Invalid Last-Event-ID") from error
+        if cursor < 0:
+            raise HTTPException(422, "Invalid Last-Event-ID")
+    modes = set(stream_modes)
+    if modes - {"run_modes", "lifecycle", "state_update"}:
+        raise HTTPException(422, "Unsupported thread stream mode")
+    stream = runtime.thread_events(thread_id).stream(cursor, lambda _, groups: bool(modes & groups), once=once)
+    return StreamingResponse(stream, media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.post("/{thread_id}/runtime/review")

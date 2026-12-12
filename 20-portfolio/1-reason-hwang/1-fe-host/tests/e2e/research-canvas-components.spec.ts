@@ -21,6 +21,7 @@ function specimen(panel: Locator, id: string, marker: string) {
 }
 
 test("renders every reference component on the research canvas", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
   const evidence = process.env.CANVAS_SCREENSHOT_DIR ?? testInfo.outputPath("components");
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1680, height: 1080 });

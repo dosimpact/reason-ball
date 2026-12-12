@@ -21,6 +21,35 @@ const program = [
 ].join("\n");
 
 describe("Research Canvas program and layout", () => {
+  it("indexes and moves nested blocks around OpenUI comments without changing quoted text", () => {
+    const first = 'Card([Text("https://example.test/#intro; note")])';
+    const source = [
+      '# Workspace',
+      'root = Col([group]) # Root comment (',
+      'group = Col([',
+      '  // Keep both editable cards ; [',
+      '  first, second',
+      '])',
+      `first = ${first} // Trailing comment [`,
+      "second = Card([Text('Literal // and # markers')])",
+    ].join("\n");
+    expect(parser.parse(source).meta).toMatchObject({ errors: [], unresolved: [] });
+    const normalized = normalizeCanvasProgram(source);
+    expect(normalized).not.toContain("Root comment");
+    expect(normalizeCanvasProgram(normalized)).toBe(normalized);
+
+    const canvas = indexCanvasProgram({ blocks: [] }, source);
+    const [group, firstCard, secondCard] = canvas.blocks;
+    expect(canvas.blocks.map(block => block.declaration)).toEqual(["group", "first", "second"]);
+    expect([firstCard.parentId, secondCard.parentId]).toEqual([group.id, group.id]);
+    expect(canvasStatements(canvas.program!).get("first")).toBe(first);
+    expect(canvasStatements(canvas.program!).get("second")).toContain("'Literal // and # markers'");
+
+    const moved = moveCanvasBlock(canvas, secondCard.id, firstCard.id, "before");
+    expect(moved.blocks.map(block => block.id)).toEqual([group.id, secondCard.id, firstCard.id]);
+    expect(parser.parse(moved.program!).meta).toMatchObject({ errors: [], unresolved: [] });
+  });
+
   it("indexes inline tables and charts through inline containers without copying their shared query", () => {
     const source = [
       'root = Col([panel])',

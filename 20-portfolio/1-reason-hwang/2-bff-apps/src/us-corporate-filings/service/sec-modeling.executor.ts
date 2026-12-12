@@ -152,8 +152,10 @@ export class SecModelingExecutor implements OnModuleInit, OnModuleDestroy {
           progress_timeout: 'Modeling progress stream stopped reporting events',
           source_changed: 'Source changed after run was queued',
         };
-        const message = messages[reason] ?? 'Modeling execution interrupted';
-        const updated = await this.store.finish(run, outcome, { code: 'INTERRUPTED', message }, true);
+        const terminalError = outcome === 'FAILED' ? await this.store.terminalError(run.id) : undefined;
+        const code = terminalError?.code || 'INTERRUPTED';
+        const message = terminalError?.message || messages[reason] || 'Modeling execution interrupted';
+        const updated = await this.store.finish(run, outcome, { code, message }, true);
         this.logger.log({ ...context, remoteStatus, outcome: updated ? outcome : 'already_settled' });
       } else {
         this.logger.warn({ ...context, remoteStatus, outcome: 'deferred' });

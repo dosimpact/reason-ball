@@ -6,10 +6,13 @@ import uuid
 
 import psycopg
 import pytest
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import empty_checkpoint
-from psycopg.rows import dict_row
+from psycopg import AsyncConnection
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
+from infrastructure.postgres.checkpoint_retention import RetainingPostgresSaver
 from infrastructure.postgres.fenced_saver import (
     CheckpointAuthority,
     CheckpointOwnershipLost,
@@ -29,7 +32,7 @@ async def test_real_postgres_atomic_saver_control_and_events():
         dsn, kwargs={"autocommit": True, "row_factory": dict_row}, open=False
     )
     await admin.open()
-    pool = None
+    pool: AsyncConnectionPool[AsyncConnection[DictRow]] | None = None
     try:
         async with admin.connection() as conn:
             await conn.execute(f'CREATE SCHEMA "{schema}"')
@@ -187,11 +190,14 @@ async def test_real_postgres_atomic_saver_control_and_events():
         # despite a deliberately long fallback poll timeout.
         notified_run = str(uuid.uuid4())
         hinted = RuntimeEvents(pool, "qa", poll_seconds=10)
-        async with pool.connection() as conn:
+        async with pool.connection() as conn, conn.transaction():
             await conn.execute(
                 "INSERT INTO runs(run_id,runtime_namespace,internal_status) VALUES(%s,'qa','running')",
                 (notified_run,),
             )
+            assert await hinted.append_locked(
+                conn, notified_run, 0, [("metadata", {"run_id": notified_run})],
+            ) == [1]
         async with await psycopg.AsyncConnection.connect(
             dsn, autocommit=True
         ) as listener:
@@ -203,7 +209,7 @@ async def test_real_postgres_atomic_saver_control_and_events():
 
             bridge = asyncio.create_task(forward_notice())
             stream = hinted.stream(notified_run)
-            assert "metadata" in await anext(stream)
+            assert (await anext(stream)).startswith("id: 1\nevent: metadata\n")
             next_frame = asyncio.create_task(anext(stream))
             await asyncio.sleep(0.02)
             async with pool.connection() as conn, conn.transaction():
@@ -221,6 +227,27 @@ async def test_real_postgres_atomic_saver_control_and_events():
             await asyncio.wait_for(bridge, 1)
             await stream.aclose()
             assert not hinted._subscriptions
+
+        retaining = RetainingPostgresSaver(pool)
+        initial: RunnableConfig = {"configurable": {"thread_id": "retention", "checkpoint_ns": ""}}
+        previous = empty_checkpoint()
+        previous["channel_values"] = {"shared": {"retained": True}, "changed": [1]}
+        previous["channel_versions"] = {"shared": "1", "changed": "1"}
+        parent = await retaining.aput(initial, previous, {}, previous["channel_versions"])
+        await retaining.aput_writes(parent, [("result", "old")], "old")
+
+        latest = empty_checkpoint()
+        latest["channel_values"] = {"shared": {"retained": True}, "changed": [2]}
+        latest["channel_versions"] = {"shared": "1", "changed": "2"}
+        expected = await retaining.aput(parent, latest, {}, {"changed": "2"})
+        await retaining.aput_writes(expected, [("result", "new")], "new")
+        await retaining.keep_latest("retention")
+
+        assert await retaining.aget_tuple(parent) is None
+        kept = await retaining.aget_tuple(initial)
+        assert kept is not None and kept.config == expected and kept.parent_config is None
+        assert kept.checkpoint["channel_values"] == latest["channel_values"]
+        assert kept.pending_writes == [("new", "result", "new")]
     finally:
         if pool is not None:
             await pool.close()

@@ -58,3 +58,21 @@ test('recovery retries an unavailable remote status without guessing durable run
   assert.equal(entry.outcome, 'retry_after_lease');
   assert.doesNotMatch(JSON.stringify(entry), /fixture-secret/);
 });
+
+test('restart recovery retains the recorded quota failure in the run detail', async t => {
+  const run = { id: 'fixture-run', stage: 3, executionToken: 'fixture-token' };
+  const error = { code: 'FAILED', message: 'OpenAI Decisions API failed with HTTP 429 (quota exhausted)' };
+  const finish = t.mock.fn(async () => true);
+  const client = { cancel: async () => {}, runStatus: async () => ({ status: 'FAILED' }) };
+  const store = {
+    expired: async () => [run],
+    claim: async () => null,
+    run: async () => ({ cancelRequested: false }),
+    terminalError: async id => { assert.equal(id, run.id); return error; },
+    finish,
+  };
+  const worker = new SecModelingExecutor(store, client, {});
+  t.mock.method(worker.logger, 'log', () => {});
+  await worker.tick();
+  assert.deepEqual(finish.mock.calls[0].arguments, [run, 'FAILED', error, true]);
+});

@@ -1,0 +1,26 @@
+meta {
+  name: LG-MEMORY-001 check-history
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{memoryUrl}}/threads/{{qaThread}}/history
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("oldCheckpoint", res.getBody().slice(-1)[0].checkpoint.checkpoint_id);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("check-history", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().length).to.be.greaterThan(1);
+  });
+}

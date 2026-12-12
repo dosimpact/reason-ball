@@ -82,6 +82,8 @@ Host 개발 출력은 `.next`, 프로덕션 `build`·`start`는 `.next-productio
 
 ### Host와 Remote
 
+Host의 FastAPI·LangGraph·런타임·Remote 프록시는 응답을 스트리밍합니다. Node fetch가 본문을 해제하면 해당 압축 헤더를 제거하고, HEAD처럼 본문 없는 응답의 인코딩 정보는 유지합니다. Template과 Todo는 Vite 설정 포트를 표시합니다. 기본값은 각각 2984와 2985입니다.
+
 **FE-FSD-001**. Next 라우트는 `1-fe-host/app/`의 얇은 진입점입니다. `src/_app`에는 레이아웃·스타일·서버 프록시, `src/_pages`에는 페이지 전용 UI·상태·API, `src/widgets`에는 독립 화면 블록, `src/shared`에는 공용 UI·라이브러리·설정을 둡니다. 상위 레이어에서 하위 레이어의 공개 API를 사용합니다. `pnpm -C 1-fe-host lint`가 ESLint와 Steiger를 함께 실행합니다.
 
 **HOST-NAV-001/002**. 개발 메뉴와 개발 경로는 `NODE_ENV=development`에서만 활성화됩니다. 운영 빌드에서는 개발 페이지가 404를 반환합니다. Host는 사이드바와 테마를 조립하고 페이지가 헤더를 소유합니다. 테마는 `reason-hwang-theme`에 저장하며 미설정 시 OS를 따릅니다. Pretendard Variable은 `src/_app/styles/fonts/`에서 로컬 번들로 제공하고 코드 텍스트에는 고정폭을 씁니다.
@@ -101,6 +103,8 @@ Remote는 Vite가 만든 `remoteEntry.js`와 `./mount`를 Host Module Federation
 **FASTAPI-RUNTIME-001 · LG-OSS-001/002/003**. `3-langgraph-fast/src/server/server.py`의 `GraphRegistry`가 `langgraph.json`에 등록된 그래프를 실제 업무 노드·saver와 함께 컴파일합니다. 한 스레드는 한 그래프에 연결되며 다른 그래프 실행 요청은 409입니다. Host는 연결한 런타임별로 실행·대화 기록·상태·차트 조회를 고정합니다. FastAPI 기록은 `runtime: fastapi`로 구분합니다.
 
 기본 memory 모드는 프로세스 하나가 Task와 스레드별 실행 순서를 관리합니다. 기본 수용량은 active 10·queued 10입니다. SSE는 모델 메시지·도구 식별자·custom 이벤트를 보존합니다. 재연결은 `Last-Event-ID` 이후 남은 이벤트를 읽습니다. 누락 시 최종 상태를 재조회합니다. 연결이 끊겨도 실행을 계속하고 명시적 취소가 들어오면 Task를 중단합니다. PostgreSQL 연결 시 실제 step checkpoint와 pending writes가 남으며, 연결을 설정하지 않으면 상태는 프로세스 수명에 한정됩니다. PostgreSQL을 사용하는 memory 모드가 재기동되면 이전 pending/running을 interrupted로 정리합니다.
+
+memory 모드의 일회성 실행은 `on_completion=delete`일 때 결과를 전달하고 임시 스레드·실행·체크포인트를 정리합니다. `keep_latest`는 메모리와 단일 프로세스 PostgreSQL saver에서 네임스페이스별 최신 체크포인트와 필요한 데이터만 남깁니다. 스레드·프로토콜 SSE는 다음 실행도 전달하며 `once=true`로 현재 버퍼만 읽을 수 있습니다. 최근 256건과 스트림 바이트 한도 안에서 커서 이후를 재생하고, 범위를 벗어나면 `stream_buffer_gap`을 보냅니다. 취소된 실행의 종료 이벤트는 한 번만 기록합니다. 다중 worker 모드에서는 스레드 전체 구독과 최신 이력만 남기는 작업을 지원하지 않습니다.
 
 checkpoint가 상태 원본이고 repository의 thread values는 검색용 사본입니다. memory local은 DB 스키마를 준비할 수 있으며 dev/staging/production은 준비 상태를 검사합니다. 기존 public 테이블 이동과 레거시 스냅샷 backfill은 명시적으로 실행합니다. `FASTAPI_STARTUP_GRAPH_ONLY=true`는 Neo4j·SEC 모델링 초기화와 레거시 backfill을 건너뛰면서 PostgreSQL 연결을 유지합니다. `pnpm -C 3-langgraph-fast test:wheel`은 체크아웃 밖에서 패키지 시작, 그래프 목록·OpenAPI·생성 카탈로그를 확인합니다.
 
@@ -171,6 +175,8 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 
 ### 작업본의 편집, 저장, 복구 · RC-DRAFT-001 / RC-CONVERSATION-001 / RC-TICKER-001
 
+카드 편집 인덱스는 OpenUI 주석 다음의 첫 선언도 포함합니다. 주석과 문자열 안의 선언처럼 보이는 텍스트를 카드로 취급하지 않습니다.
+
 - **편집 경계.** 작업본은 하나의 `root`와 Renderer를 쓰고 최대 100개 편집 블록 및 256,000 UTF-16 코드 단위를 허용합니다. `CanvasGrid`는 Host가 한 열에 콘텐츠 높이로 배치하는 내부 어댑터입니다. 중첩된 표·차트에도 안정적인 ID와 부모를 부여하므로 개별 또는 부모 단위로 이동할 수 있습니다. 예전 열 설정은 1열로 표시합니다. 명시적으로 연 예전 작업본은 필요할 때만 ID·부모·프로그램을 함께 정규화합니다.
 - **편집 원자성.** `edit_canvas`의 `create`·`update`·`move`·`delete`는 순서 있는 작업 목록입니다. 임시 미리보기를 보내더라도 전체 목록과 합성 프로그램을 검사한 뒤 저장합니다. 복합 편집에서 뒤 작업이 실패하면 앞 작업도 적용하지 않습니다. 파서 오류는 신규 표시 선언만 한 번 수정하고 같은 전체 작업본을 다시 검증합니다. 용량·실행 예산 초과는 기존 작업본을 보존한 채 종료합니다. 한 턴의 성공한 작업은 한 번에 되돌릴 수 있습니다.
 - **리비전.** `GET /research-canvas/drafts/{thread_id}`로 `{document, revision}`을 읽고, `PATCH`에는 `{expectedRevision: 7, changes: {title: "분기 실적 비교"}}`처럼 변경할 최상위 필드만 전달합니다. 최초 저장은 0에서 시작합니다. 오래된 버전과 AI 실행 중의 변경은 409입니다. 최신 상태를 읽고 내용을 비교한 뒤 다시 적용합니다. PostgreSQL 체크포인터는 재시작 후 복원하고 메모리 모드는 프로세스 종료까지 유지합니다. 브라우저에서 서버 작업본으로 접근할 때 `/api/fastapi-langgraph`를 거칩니다.
@@ -218,6 +224,8 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 ### 차트와 데이터 조회 · OPENUI-CHART-001 / OPENUI-FIN-SERIES-001
 
+짧은 OHLC 시계열을 선으로 표시할 때도 명시된 결측일은 시간축에 남기고 선을 끊습니다. 기준선은 제목이 같아도 각 가격과 레이블을 유지합니다.
+
 | 화면 요구 | 컴포넌트 선택 |
 | --- | --- |
 | 단순 시계열, 짧은 비교, 이중 축 선·막대 | SVG `Chart`. 10개 미만의 실관측 날짜와 빈 구간을 있는 그대로 표현합니다. 단일 막대도 포인터·키보드 툴팁을 제공합니다. |
@@ -243,6 +251,8 @@ SEC EDGAR 공시는 회사의 CIK와 제출 건의 accession number로 식별합
 
 ### 공시 수집과 보관 · SEC-COLLECTOR-001 / SEC-DAILY-INDEX-001
 
+동시 수집에서 실패 상태가 먼저 기록돼도 뒤이어 도착한 정상 본문을 저장합니다. 기존 본문과 회사의 주식 클래스별 티커는 유지합니다. 과거 상태가 pending·failed여도 저장 본문이 있으면 원문과 iXBRL을 조회할 수 있습니다. 해시가 없으면 저장 본문에서 계산하고 기존 해시가 다르면 iXBRL 조회에 409를 반환합니다. 목록의 `offset`은 0부터 JavaScript 안전 정수 최댓값까지 허용합니다.
+
 1. `/sec-collector`에서 기업 목록을 동기화하고 CIK를 찾습니다. 기업을 펼쳐 양식, 제출일, 원문 보유 여부를 선택합니다. 목록의 기본 범위는 DB에 비공백 티커가 있는 기업입니다. 티커가 없어진 이전 법인은 `GET /api/sec/filings?cik=…&includeFormerRegistrants=true`로 명시적으로 조회할 수 있습니다.
 2. 공시 한 건은 행의 **원문 수집**으로 처리합니다. 선택 기업·전체 기업 일괄 수집은 메타데이터를 먼저 적재하고 원문을 받습니다. 기간 기본 20년, 최대 30년이며 `downloadDocuments=false`로 메타데이터만 준비할 수 있습니다. 전체 기업 범위는 시작 시점의 티커 보유 CIK로 고정합니다.
 3. POST SSE의 `started → progress → completed/error`와 실패 건수를 확인합니다. HTTP 200 뒤 `completed`에서 실패가 1건 이상이면 부분 실패이며 종결 이벤트 없는 EOF는 연결 중단입니다. 재호출 시 저장 원문을 보존하고 실패분을 다시 시도합니다. 화면의 중단은 브라우저 연결을 종료합니다. 이미 저장된 데이터는 유지합니다.
@@ -257,7 +267,7 @@ SEC EDGAR 공시는 회사의 CIK와 제출 건의 accession number로 식별합
 | `GET /filings`, `GET /filings/:cik/:accessionNo/content` | 공시 페이지 최대 500행. 원문은 저장본 UTF-8 본문으로 직접 응답. 미등록 404, 다운로드 미완료 409 |
 | `POST /filings/:cik/:accessionNo/download-jobs`, `POST /company-filing-sync-jobs`, `POST /all-company-filing-sync-jobs` | 단건(로컬 개발 전용)·지정 기업·전체 티커 보유 기업 원문 수집, SSE 반환 |
 
-**SEC-CONTENT-001 / SEC-AMEND-001.** 대표 문서는 `sec_collector.public.filings.document_content`에 저장하고 SHA-256·바이트 수·저장 시각을 기록합니다. `SEC_DOCUMENT_MAX_BYTES` 기본은 32 MiB이고, `includeContent=true`의 응답 예산은 연결 문서까지 합해 64 MiB입니다. 이전 로컬 파일은 `pnpm -C 2-bff-apps sec:import-files`로 해시를 대조해 이관할 수 있습니다. 현행 조회는 PostgreSQL 저장본을 사용하므로 백업에도 본문을 포함합니다. 원본과 수정본은 각 접수번호로 보존하고, 동일 CIK·기본 양식·보고일에 시간 조건을 만족하는 원본이 유일할 때 연결합니다. 원본이 없거나 여럿이면 상태로 표시하고, 목록의 `includeAmendments=false`는 평면 응답을 반환합니다.
+**SEC-CONTENT-001 / SEC-AMEND-001.** 대표 문서는 `sec_collector.public.filings.document_content`에 저장하고 SHA-256·바이트 수·저장 시각을 기록합니다. `SEC_DOCUMENT_MAX_BYTES` 기본은 32 MiB이고, `includeContent=true`의 응답 예산은 메타데이터·중복 연결 문서·이스케이프를 포함한 UTF-8 JSON 전체 64 MiB입니다. 초과 시 413을 반환합니다. 이전 로컬 파일은 `pnpm -C 2-bff-apps sec:import-files`로 해시를 대조해 이관할 수 있습니다. 현행 조회는 PostgreSQL 저장본을 사용하므로 백업에도 본문을 포함합니다. 원본과 수정본은 각 접수번호로 보존하고, 동일 CIK·기본 양식·보고일에 시간 조건을 만족하는 원본이 유일할 때 연결합니다. 원본이 없거나 여럿이면 상태로 표시하고, 목록의 `includeAmendments=false`는 평면 응답을 반환합니다.
 
 **일별 증분 수집.** `SEC_DAILY_INDEX_START_DATE`부터 SEC 동부시간의 공개 일별 인덱스를 확인합니다. 티커 보유 기업의 `10-K`·`10-Q`와 해당 수정본을 오래된 날짜부터 처리하고, 원문이 없는 항목은 저장 URL 또는 submissions 메타데이터로 채웁니다. 원문 보유 건은 건너뜁니다. `sec_daily_index_runs`에 날짜별 결과를 저장하고 PostgreSQL 잠금으로 중복 실행을 막습니다. 미공개 날짜는 다음에 다시 발견할 수 있고, 실패한 날짜부터 재시도합니다. `SEC_DAILY_INDEX_INTERVAL_MINUTES` 기본값 0은 예약 실행 꺼짐입니다. 로컬 API 세부 경로는 `2-bff-apps/src/us-corporate-filings/.docs/api-spec.md`에서 확인합니다.
 
@@ -289,6 +299,8 @@ FastAPI의 `POST /internal/sec-ixbrl/extract`는 저장 원문의 fact·context�
 | 이전 모델링 2·3 | GraphRAG Toolkit 기반 Chunk·Statement와 모델 선별 XBRL 사실입니다. 기존 공시 채팅 도구·관리 화면·호환 API와 게시 이력에서 확인합니다. |
 
 BFF 실행기는 모델링 1과 이전 모델링 2·3의 `sec_modeling.jobs/runs/work_units/events`를 PostgreSQL에 보존합니다. 실행 생성 202는 접수 상태입니다. 중복 또는 입력 미준비는 409이며, lease와 execution token으로 오래된 실행기의 상태 갱신을 막습니다. FastAPI는 staging에서 결과를 검증한 뒤 활성 포인터를 바꿉니다. 재실행 실패·취소 시 기존 성공본을 보존하고, 게시 뒤 응답이 사라져도 실제 generation을 대조해 복구합니다. 과거 게시본을 인용한 근거는 `isActive`와 함께 재현할 수 있습니다. 운영 `light-v1`의 두 단계는 현재 모델링 1 원문 해시와 입력 generation에 연결하며, 해당 입력이 교체되면 새 입력을 기준으로 다시 처리합니다.
+
+실행이 중단되면 상세와 목록에 원래 오류를 보존합니다. 배치는 이 오류에서 429 할당량 소진 여부를 판별합니다.
 
 **검색과 관리.** `POST /api/sec-analysis/search`는 지정 공시에서 현재 입력에 연결된 이전 모델링 2의 Chunk·Statement 또는 모델링 1의 검색 Chunk를 선택합니다. topK 기본 10, 최대 50입니다. 모델링 1 Chunk만 512개 이하면 범위 내 정확 코사인 순위를 계산하고 그 외에는 ANN 후보를 사용한 뒤 부족하면 보완합니다. 임베딩 장애 시 `retrievalMode=keyword`로 표시합니다. 근거 상세는 `GET /api/sec-analysis/evidence/{evidenceId}`, 기존 선별 사실은 `POST /api/sec-analysis/facts/query`에서 조회합니다. 운영 모델링 2의 Fact와 인용은 인증된 `POST /api/sec-analysis/light-v1/search`, 운영 모델링 3의 지표는 `GET /api/sec-analysis/light-v1/filings/{cik}/{accession}/metrics`에서 읽습니다. 지표 페이지는 최대 200건입니다.
 
@@ -346,7 +358,7 @@ Index DCF는 지수 구성 기업이 앞으로 시현할 지급액을 현재 가
 2. 6년 차 EPS에는 영구성장률 `g`를 적용하고 장기 지급률은 `1 − g / 정상 ROE`입니다. 6년 차 지급액을 `장기 할인율 − g`로 나눈 잔존가치를 5년 할인해 연간 지급액의 현재가치에 더합니다.
 3. 현재 지수와 점수 차이, 상승·하락 여력 `(적정/현재 − 1) × 100`, 할증·할인 `(현재/적정 − 1) × 100`을 구분합니다. 여력의 절댓값이 0.005%p 미만이면 적정입니다. 기본 예제는 EPS 350, 현재 5,000, 할인율 8.50%에서 적정가 약 5,577.33과 여력 11.55%를 계산합니다.
 
-장기 할인율은 연동하거나 독립 입력할 수 있습니다. `g`가 정상 ROE나 장기 할인율 이상이면 해당 결과를 막습니다. 지급률 합이 0~100% 밖, 할인율과 성장률 차이가 1%p 미만, 잔존가치 비중이 80% 초과일 때는 경고를 표시합니다. 정확한 입력 범위와 예제는 `config/defaults.ts`에서 확인합니다. 계산 검증은 `pnpm -C 1-fe-host test:e2e --project=calculation`, URL과 사이드바 회귀는 `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts`를 사용합니다.
+장기 할인율은 연동하거나 독립 입력할 수 있습니다. 합산 시 부동소수점 오차로 생긴 미세한 차이는 동률로 처리합니다. `g`가 정상 ROE나 장기 할인율 이상이면 해당 결과를 막습니다. 지급률 합이 0~100% 밖, 할인율과 성장률 차이가 1%p 미만, 잔존가치 비중이 80% 초과일 때는 경고를 표시합니다. 정확한 입력 범위와 예제는 `config/defaults.ts`에서 확인합니다. 계산 검증은 `pnpm -C 1-fe-host test:e2e --project=calculation`, URL과 사이드바 회귀는 `pnpm -C 1-fe-host test:e2e tests/e2e/index-dcf-visualizer.spec.ts`를 사용합니다.
 
 <a id="dart"></a>
 
@@ -435,7 +447,7 @@ echo "$experiment_dir"
 | **VAL-BROWSER-001** · 업무 동작 | Playwright MCP 또는 Chrome DevTools MCP에서 실제 클릭·입력·이동과 새로고침 뒤 상태를 확인합니다. 실패·경계 흐름, 콘솔, 네트워크도 확인합니다. `pnpm -C 1-fe-host test:e2e <spec>`은 반복 검증에 사용합니다. |
 | 문서 · 정적 자료 | 링크·앵커, 이동한 HTML의 리소스 경로, 구조, diff를 확인합니다. |
 
-**WORKSPACE-SCRIPTS-001 검증**. `pnpm test --force --continue`로 루트 12건, Host 10건, BFF 53건, FastAPI 1,562건, 프록시 21건이 통과했습니다. FastAPI 25건은 건너뛰었고 경고 162건이 남았습니다. 실제 운영 서비스와 외부 API 실행은 포함하지 않습니다.
+**WORKSPACE-SCRIPTS-001 검증**. `pnpm test --force --continue`로 루트 12건, Host 11건, BFF 58건, FastAPI 1,576건, 프록시 21건이 통과했습니다. 기본 실행에서 FastAPI 25건을 건너뛰었고 경고 288건이 남았습니다. 실제 운영 서비스와 외부 API 실행은 포함하지 않습니다.
 
 **AGY-AUTH-001 검증** · 실제 로그인 계정에서 두 패키지의 상태 조회와 로그인 유지 경로를 확인했습니다. [인증 테스트](../../3-langgraph-fast/tests/test_agy_auth.py)와 ACP·런타임·MCP 테스트 22건, 프록시 Bruno 3건이 통과했습니다. 미로그인·재검사·로그인 실패·시간 초과·CLI 누락·ACP 차단은 테스트용 CLI 또는 격리 PATH로 검증했습니다. 실제 계정 로그아웃, 브라우저 재인증, 모델 사용 권한과 한도는 검증하지 않았습니다.
 
@@ -445,11 +457,15 @@ echo "$experiment_dir"
 
 변경에 해당하는 검증을 모두 적용합니다. 실행 전에 요구사항과 예상 결과를 정하고 현재 문서에 재현 명령·실행 범위·남은 제한을 기록합니다. 검증 증거에는 환경, 명령·MCP 도구, 시나리오별 결과와 관련 로그·스크린샷 위치를 남깁니다. 문서에 기록된 이전 검증 결과와 운영 환경의 현재 상태는 구분합니다. fixture·실서비스·실모델 결과를 구분하고 필수 검증이 누락되거나 실패하면 미완료로 보고합니다. 리서치 캔버스의 모델·도구·생성 품질은 실제 입력과 모델 응답을 수집해 미리 확정한 기준으로 판정합니다. [캔버스 LLM 실행 가이드](../../1-fe-host/llm-e2e/README.md)
 
-기본 Host Playwright는 전용 포트 32983과 `.next-e2e`를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `(cd 2-bff-apps && pnpm build && node scripts/verify-route-modes.cjs)`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
+기본 Host Playwright는 Host 32983과 `.next-e2e`, SEC 응답 및 BFF 미들웨어 32980, 그래프 32982, Remote 32984·32985를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `(cd 2-bff-apps && pnpm build && node scripts/verify-route-modes.cjs)`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
 
 **LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:architecture --graph-layout`는 이전 경로, 디렉터리와 필수 파일, 그래프 간 공개 API 경계, 등록 경로와 심볼을 예외 없이 검사합니다. 위반은 0건입니다. 일반 lint의 첫 단계인 `lint:architecture`는 이 규칙과 계층·구성 요소 의존성을 함께 검사합니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`로 확인할 수 있는 138건에는 모델 공급자 이동으로 드러난 직접 인프라 참조, 그래프 내부 의존성과 순환 참조가 포함됩니다. SLAP과 동적 호출은 별도 리뷰 대상입니다.
 
-`pnpm -C 3-langgraph-fast test -q -rs`에서 1,561건이 통과했고 격리 PostgreSQL 23건과 Neo4j 2건은 선택 실행입니다. `test:wheel`의 설치 후 FastAPI 기동과 등록 경로, Host `openui:check`의 68개 컴포넌트, 격리 메모리 서버의 Bruno 스모크 3건이 통과했습니다. 테스트 서버와 임시 자원을 정리했습니다. 린트 스크립트·아키텍처 테스트의 Ruff와 Pyright는 통과했으며 패키지 전체 Ruff는 134건으로 실패합니다. 실제 모델 품질이나 운영 DB 검증은 포함하지 않습니다.
+**회귀 검증 범위**. Host의 OpenUI 카탈로그 68개 동기화와 Storybook의 결측일·중복 제목 기준선, 캔버스 주석 뒤 카드 편집, DCF 동률 차단 및 네 프록시의 압축 응답을 확인했습니다. BFF는 격리 PostgreSQL·Nest에서 공시·기업·모델링·라우트 모드 Bruno 요청 188건을 통과했습니다. 동시 수집, 티커·원문 보존, 할당량 오류 전달, 100만 건 이후 페이지와 64 MiB 응답 경계를 포함합니다.
+
+FastAPI의 선택 PostgreSQL 검사 23건을 격리 DB에서 실행했고 Neo4j 2건은 실행하지 않았습니다. `test:wheel`, Bruno 스모크 3건, [이력 정리와 SSE 검사](../../3-langgraph-fast/bruno-api-tests/README.md)의 메모리·PostgreSQL 각 10건, `test:multiworker:api` 14항목이 통과했습니다. 패키지 전체 Ruff 126건과 Pyright 661건은 미해결입니다. 변경 직전의 130건·662건과 비교해 신규 진단은 없습니다. 실제 모델 품질과 운영 DB는 검증 범위에서 제외했습니다.
+
+Host 브라우저 검사는 변경 파일을 분리한 검증본에서 `CANVAS_DRAG_BENCHMARK=1 pnpm -C 1-fe-host test:e2e --workers=3 --timeout=60000`으로 119건을 통과했습니다. 첫 채팅 경로 이동이 10초를 초과한 1건은 `--last-failed --workers=1`로 재실행해 4.8초에 통과했습니다. 실제 SEC·모델 2건과 외부 데이터 워크북 7건은 선택 검사로 제외했습니다. 첫 화면 로딩 시간에 따른 간헐적 실패 가능성이 남습니다.
 
 **장애 확인**. Host에서 chunk/manifest 오류가 나면 소유한 개발 프로세스를 종료하고 그 서버의 `.next` 생성 캐시만 격리한 후 다시 시작합니다. 주요 경로의 HTTP 응답과 오류 재발 여부를 봅니다. 인프라에서는 Compose 상태에 이어 DB 연결, Loki `/ready`, Prometheus targets, Grafana datasource를 확인합니다. OAuth는 `pnpm -C infra/2-codex-oauth-proxy test`과 격리 인증 재로드 검사로 파일 변경을, `test:api`·`health-check:sdk`로 실제 upstream 응답을 확인합니다.
 

@@ -1,8 +1,8 @@
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from server.runs import router as runs_router
 from server.runs import runtime
@@ -123,10 +123,10 @@ def test_thread_and_protocol_sse() -> None:
     thread_id = client.post("/threads", json={}).json()["thread_id"]
     client.post(f"/threads/{thread_id}/state", json={"values": {"n": 1}})
 
-    joined = client.get(f"/threads/{thread_id}/stream")
+    joined = client.get(f"/threads/{thread_id}/stream?stream_modes=state_update&once=true")
     assert "event: values" in joined.text
     protocol = client.post(
-        f"/threads/{thread_id}/stream/events", json={"channels": ["values"], "since": 0}
+        f"/threads/{thread_id}/stream/events?once=true", json={"channels": ["values"], "since": 0}
     )
     assert protocol.status_code == 200
     assert '"type": "event"' in protocol.text

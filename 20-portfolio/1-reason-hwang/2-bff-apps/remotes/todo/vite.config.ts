@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
   const port = Number(env.PORT ?? 2985);
   const bffUrl = (env.REMOTE_BFF_URL ?? 'http://127.0.0.1:2980').replace(/\/$/, '');
   return {
+    define: { __REMOTE_PORT__: JSON.stringify(port) },
     server: {
       port,
       strictPort: true,

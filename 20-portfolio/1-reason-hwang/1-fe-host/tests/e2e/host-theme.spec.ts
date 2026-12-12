@@ -8,8 +8,7 @@ test('one theme controls the host, OpenUI and catalog across reloads', async ({ 
     presentation: { id: "theme", program: 'root = Col([Title("테마 테스트", "lg"), Card([Text("동일한 테마의 답변")])])' },
   } } });
   await page.goto('/deep-agent-chat');
-  await page.getByText("기업 · 공시 찾기", { exact: true }).click();
-  await page.getByRole('button', { name: 'AAPL 기업 찾기', exact: true }).click();
+  await page.getByRole('button', { name: 'AAPL 10-K 목록', exact: true }).click();
   await expect(page.getByRole('heading', { name: '테마 테스트' })).toBeVisible();
   await page.getByRole('button', { name: '다크 모드로 전환' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

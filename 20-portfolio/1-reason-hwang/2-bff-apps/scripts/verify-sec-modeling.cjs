@@ -203,6 +203,10 @@ async function main() {
   assert.equal(listing.items[0].filingDate, '2026-11-03');
   assert.equal((await request('/filings?offset=100')).total, 1);
   assert.ok((await request('/runs?offset=100')).total >= 4);
+  const distantPage = await request('/filings?offset=1057400');
+  assert.equal(distantPage.offset, 1057400);
+  assert.deepEqual(distantPage.items, []);
+  await request('/filings?offset=9007199254740992', undefined, 400);
   const ordinary = await request(`${route}/model-1/runs`, {}, 202);
   const batchStore = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch' });
   const filing = await store.filing('0000320193', '0000320193-26-000026');

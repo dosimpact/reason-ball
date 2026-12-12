@@ -231,14 +231,15 @@ export class FilingBackfillService {
     const identity = { accessionNo: filing.accessionNo, cik: filing.cik };
     try {
       const document = await this.secClient.downloadDocument(filing.filingUrl);
-      // Network IO is complete before the atomic write. A late worker cannot overwrite success.
+      // A successful download can repair a concurrent failure. Keep any stored body.
       await repository.createQueryBuilder().update(Filing).set({
         ...document,
         documentDownloadedAt: new Date(),
         status: 'downloaded',
         filePath: null,
         errorMessage: null,
-      }).where('cik = :cik AND accession_no = :accessionNo AND status = :status', { ...identity, status: 'pending' }).andWhere("(document_content IS NULL OR document_content = '')").execute();
+      }).where('cik = :cik AND accession_no = :accessionNo', identity)
+        .andWhere("(document_content IS NULL OR document_content = '')").execute();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await repository.createQueryBuilder()
@@ -388,7 +389,7 @@ export class FilingBackfillService {
       `INSERT INTO companies (cik, ticker, name, sic)
        VALUES ${placeholders.join(',')}
        ON CONFLICT (cik) DO UPDATE SET
-         ticker = COALESCE(EXCLUDED.ticker, companies.ticker),
+         ticker = CASE WHEN NULLIF(BTRIM(companies.ticker), '') IS NULL THEN EXCLUDED.ticker ELSE companies.ticker END,
          name = EXCLUDED.name,
          sic = COALESCE(EXCLUDED.sic, companies.sic),
          updated_at = now()`,

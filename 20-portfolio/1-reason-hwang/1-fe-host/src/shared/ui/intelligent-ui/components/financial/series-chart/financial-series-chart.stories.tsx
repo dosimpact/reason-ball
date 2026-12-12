@@ -38,6 +38,49 @@ export const ShortSeriesUseOrdinaryChart: Story = {
   },
 };
 
+export const ShortCandlestickWithGapAndReference: Story = {
+  args: { config: { series: [{ id: "price", type: "candlestick", data: [
+    { time: "2026-11-01", open: 10, high: 14, low: 9, close: 13 },
+    { time: "2026-11-02" },
+    { time: "2026-11-03", open: 20, high: 24, low: 19, close: 23 },
+  ], priceLines: [{ price: 17, title: "Pivot reference", color: "chart-neutral" }] }] } },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const chart = await canvas.findByRole("img", { name: /line chart/ });
+    await expect(within(chart).getByText("2026-11-02")).toBeVisible();
+    await expect(chart.querySelectorAll("path")).toHaveLength(1);
+    await expect(chart.querySelectorAll("circle")).toHaveLength(8);
+    chart.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const tooltip = within(await canvas.findByRole("tooltip"));
+    await expect(tooltip.getByText("2026-11-02")).toBeVisible();
+    await expect(tooltip.getAllByText("—")).toHaveLength(4);
+    await expect(tooltip.getByText("17")).toBeVisible();
+  },
+};
+
+export const ShortSeriesWithIdenticallyTitledReferences: Story = {
+  args: { config: { series: [{ id: "price", type: "line", data: [
+    { time: "2026-11-01", value: 13 },
+    { time: "2026-11-03", value: 23 },
+  ], priceLines: [
+    { price: 17, title: "Support", color: "chart-neutral" },
+    { price: 19, title: "Support", color: "chart-up" },
+  ] }] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chart = await canvas.findByRole("img", { name: /line chart/ });
+    const paths = Array.from(chart.querySelectorAll("path"), path => path.getAttribute("d"));
+    await expect(paths).toHaveLength(3);
+    await expect(new Set(paths).size).toBe(3);
+    chart.focus();
+    const tooltip = within(await canvas.findByRole("tooltip"));
+    await expect(tooltip.getAllByText(/Support/)).toHaveLength(2);
+    await expect(tooltip.getByText("17")).toBeVisible();
+    await expect(tooltip.getByText("19")).toBeVisible();
+  },
+};
+
 export const TenComplexObservationsUseTradingView: Story = {
   args: { config: { ...fixtures.candlestick, series: fixtures.candlestick.series.map(series => ({ ...series, data: series.data.slice(0, 10) })) } },
 };

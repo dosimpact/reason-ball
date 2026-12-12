@@ -1,17 +1,17 @@
 import { expect, test } from '@playwright/test';
 
 const ids = ['main_graph', 'simple_llm', 'technical_analysis_graph', 'price_agent', 'starter_graph', 'tenk_subgraph', 'sec_deep_agent', 'technical_analysis_agent', 'unknown_fixture_graph', 'schema_error_fixture'];
-const chat = new Set(['starter_graph', 'simple_llm', 'technical_analysis_agent', 'sec_deep_agent']);
+const chat = new Set(['price_agent', 'technical_analysis_graph', 'starter_graph', 'simple_llm', 'technical_analysis_agent', 'sec_deep_agent']);
 
 test.beforeEach(async ({ request, page }) => {
-  const fixture = await request.get('/api/langgraph/__calls');
+  const fixture = await request.get('/api/langgraph-runtime/__calls');
   expect(fixture.ok(), 'Run the owned chat-graphs-server.mjs fixture upstream').toBeTruthy();
   expect(Array.isArray(await fixture.json())).toBeTruthy();
   await page.goto('/langgraph-dev-chat');
 });
 
 test('every discovered graph is selectable and executes in its input mode', async ({ page }) => {
-  const selector = page.locator('select[aria-label="LangGraph 에이전트"]:visible');
+  const selector = page.getByRole('combobox', { name: 'LangGraph 에이전트' });
   await expect(selector.locator('option')).toHaveCount(10);
   expect((await selector.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))).sort()).toEqual([...ids].sort());
   for (const id of ids) {
@@ -31,23 +31,24 @@ test('every discovered graph is selectable and executes in its input mode', asyn
   }
 });
 
-test('invalid JSON never invokes a graph and server error is visible', async ({ page, request }) => {
-  await page.locator('select[aria-label="LangGraph 에이전트"]:visible').selectOption('price_agent');
-  const url = '/api/langgraph/__calls';
-  const before = await request.get(url).then(response => response.json());
+test('invalid JSON never invokes a graph and server error is visible', async ({ page }) => {
+  await page.getByRole('combobox', { name: 'LangGraph 에이전트' }).selectOption('main_graph');
+  const runs: string[] = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/runs/stream')) runs.push(request.url());
+  });
   await page.getByRole('textbox', { name: '그래프 입력 JSON' }).fill('{invalid');
   await page.getByRole('button', { name: '그래프 실행', exact: true }).click();
   await expect(page.getByRole('alert').first()).toBeVisible();
-  const after = await request.get(url).then(response => response.json());
-  expect(after.filter((call: { path: string }) => call.path.endsWith('/runs/stream')).length).toBe(before.filter((call: { path: string }) => call.path.endsWith('/runs/stream')).length);
+  expect(runs).toHaveLength(0);
   await page.getByRole('textbox', { name: '그래프 입력 JSON' }).fill('{"fail":true}');
   await page.getByRole('button', { name: '그래프 실행', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Fixture graph execution failed' })).toBeVisible();
 });
 
 test('cancelled JSON run does not overwrite a new graph result', async ({ page }) => {
-  const selector = page.locator('select[aria-label="LangGraph 에이전트"]:visible');
-  await selector.selectOption('price_agent');
+  const selector = page.getByRole('combobox', { name: 'LangGraph 에이전트' });
+  await selector.selectOption('main_graph');
   await page.getByRole('textbox', { name: '그래프 입력 JSON' }).fill('{"delay":true,"query":"cancel fixture"}');
   const started = page.waitForRequest(request => request.url().endsWith('/runs/stream'));
   await page.getByRole('button', { name: '그래프 실행', exact: true }).click();

@@ -5,9 +5,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 // No model, market, SEC or database calls. All registered graph contracts are visible.
 const ids = ['main_graph', 'simple_llm', 'technical_analysis_graph', 'price_agent', 'starter_graph', 'tenk_subgraph', 'sec_deep_agent', 'technical_analysis_agent', 'unknown_fixture_graph', 'schema_error_fixture'];
-const chat = new Set(['starter_graph','simple_llm','technical_analysis_agent','sec_deep_agent']);
+const chat = new Set(['price_agent', 'technical_analysis_graph', 'starter_graph','simple_llm','technical_analysis_agent','sec_deep_agent']);
 const calls = [];
 const states = new Map();
+const cancelled = new Set();
 const threads = [];
 let sequence = 0;
 const json = (response, body, status=200) => { response.writeHead(status, {'Content-Type':'application/json'}); response.end(JSON.stringify(body)); };
@@ -22,10 +23,16 @@ const server=createServer(async(request,response)=>{
  if(match)return json(response,{graph_id:match[1],input_schema:schema(match[1]),output_schema:{type:'object'},state_schema:{type:'object'}});
  if(url.pathname==='/threads/search')return json(response,threads.filter(thread => Object.entries(input.metadata||{}).every(([key,value])=>thread.metadata[key]===value)).slice(-(input.limit||50)).reverse());
  if(url.pathname==='/threads'&&request.method==='POST'){ const thread={thread_id:`fixture-thread-${++sequence}`,metadata:input.metadata||{},status:'idle',created_at:'2026-11-14T00:00:00Z',updated_at:'2026-11-14T00:00:00Z'}; threads.push(thread); return json(response,thread); }
- if(request.method === 'GET' && /^\/threads\/[^/]+\/runs\/[^/]+$/.test(url.pathname))return json(response,{status:'success'});
+ const runRequest = /^\/threads\/([^/]+)\/runs\/([^/]+)(\/cancel)?$/.exec(url.pathname);
+ if (runRequest && (request.method === 'GET' || runRequest[3])) {
+   const runId = runRequest[2];
+   if (request.method === 'POST' && runRequest[3]) cancelled.add(runId);
+   return json(response, {run_id: runId, status: cancelled.has(runId) ? 'interrupted' : 'success'});
+ }
+ if (request.method === 'GET' && /^\/threads\/[^/]+\/runs$/.test(url.pathname)) return json(response, []);
  const state=/^\/threads\/([^/]+)\/state$/.exec(url.pathname);if(state)return json(response,{values:states.get(state[1])||{messages:[]},next:[],tasks:[]});
  const run=/^\/threads\/([^/]+)\/runs\/stream$/.exec(url.pathname);
- if(run){response.writeHead(200,{'Content-Type':'text/event-stream'}); const event=(name,data)=>response.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);event('metadata',{run_id:`fixture-run-${sequence}`});
+ if(run){response.writeHead(200,{'Content-Type':'text/event-stream'}); const event=(name,data)=>response.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);const runId = `fixture-run-${sequence}`; event('metadata',{run_id:runId});
   if(input.input?.delay) await delay(2000);
   if(input.input?.fail){event('error',{message:'Fixture graph execution failed'});return response.end();}
   const prompt=input.input?.messages?.at(-1)?.content||'';
@@ -33,8 +40,9 @@ const server=createServer(async(request,response)=>{
    const previous=states.get(run[1])?.messages||[];
    const callId=`safe-tool-${sequence}-${previous.length}`;
    const messages=[...previous,...(input.input.messages||[]),{id:`call-${callId}`,type:'ai',content:'',tool_calls:[{id:callId,name:'get_price_ohlcv',args:{private:'SECRET_ARGUMENT'},type:'tool_call'}]}];
-   event('values',{messages});
+   states.set(run[1], {messages: [...messages]}); event('values',{messages});
    if(prompt.includes('running')||prompt.includes('interrupt'))await delay(3000);
+   if (cancelled.has(runId)) { event('end', {}); return response.end(); }
    messages.push({id:`result-${callId}`,type:'tool',tool_call_id:callId,name:'get_price_ohlcv',status:prompt.includes('error')?'error':'success',content:'SECRET_TOOL_RESULT'});
    messages.push({id:`answer-${callId}`,type:'ai',content:'Safe fixture assistant answer'});
    states.set(run[1],{messages});event('values',{messages});return response.end();

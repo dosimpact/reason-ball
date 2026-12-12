@@ -198,6 +198,11 @@ export class SecModelingStore {
     const items = await this.db.query('SELECT id::text,type,payload,created_at AS "createdAt" FROM sec_modeling.events WHERE run_id=$1 AND id>$2 ORDER BY id LIMIT 100', [id, cursor]);
     return { items, nextCursor: items[items.length - 1]?.id || cursor };
   }
+  async terminalError(id: string): Promise<{ code: string | null; message: string | null } | undefined> {
+    const [error] = await this.db.query(`SELECT payload->>'code' AS code,payload->>'message' AS message
+      FROM sec_modeling.events WHERE run_id=$1 AND type='error' ORDER BY id DESC LIMIT 1`, [id]);
+    return error;
+  }
   async claim(): Promise<ModelingRun | null> {
     const token = randomUUID();
     const id = await this.db.transaction(async manager => {

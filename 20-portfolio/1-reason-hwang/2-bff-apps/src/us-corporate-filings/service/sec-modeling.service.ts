@@ -13,10 +13,12 @@ export function filingIdentity(cik: string, accessionNo: string): [string, strin
   if (!/^\d{1,10}$/.test(cik) || !/^\d{10}-\d{2}-\d{6}$/.test(accessionNo)) throw new BadRequestException('Invalid SEC filing identity');
   return [cik.padStart(10, '0'), accessionNo];
 }
-export function pageNumber(value: unknown, fallback: number, max: number): number {
+export function pageNumber(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
   if (value === undefined) return fallback;
-  if (typeof value !== 'string' || !/^\d+$/.test(value) || Number(value) > max) throw new BadRequestException('Invalid pagination');
-  return Number(value);
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) throw new BadRequestException('Invalid pagination');
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number > max) throw new BadRequestException('Invalid pagination');
+  return number;
 }
 
 export function modelingFilters(query: Record<string, unknown>): ModelingFilingFilters {

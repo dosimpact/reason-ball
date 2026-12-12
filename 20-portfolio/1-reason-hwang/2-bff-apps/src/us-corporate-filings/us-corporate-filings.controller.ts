@@ -101,7 +101,7 @@ export class UsCorporateFilingsController {
   getOverview() { return this.filings.getOverview(); }
 
   @Get('filings')
-  @ApiOperation({ summary: '기업 공시 조회', description: '기본값은 ticker가 있는 회사. 특정 CIK와 includeFormerRegistrants=true로 이전 법인 공시 포함 가능. 원문은 includeContent=true로 포함. 원문 합계 최대 64 MiB.' })
+  @ApiOperation({ summary: '기업 공시 조회', description: '기본값은 ticker가 있는 회사. 특정 CIK와 includeFormerRegistrants=true로 이전 법인 공시 포함 가능. includeContent=true일 때 직렬화한 JSON 응답은 최대 64 MiB.' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, example: 50, description: '최대 500' })
   @ApiQuery({ name: 'limit', required: false, description: 'pageSize 호환 별칭' })

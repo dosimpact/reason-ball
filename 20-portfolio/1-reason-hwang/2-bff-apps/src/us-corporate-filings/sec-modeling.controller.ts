@@ -11,7 +11,7 @@ export class SecModelingController {
   @Get('filings')
   filings(@Query() query: Record<string, string>) {
     const filters = modelingFilters(query);
-    return this.modeling.filings(pageLimit(query.limit, 20), pageNumber(query.offset, 0, 1000000), filters.cik, filters);
+    return this.modeling.filings(pageLimit(query.limit, 20), pageNumber(query.offset, 0), filters.cik, filters);
   }
   @UseGuards(LocalRouteGuard)
   @Get('overview')
@@ -31,7 +31,7 @@ export class SecModelingController {
     if (accession !== undefined && typeof accession !== 'string') {
       throw new BadRequestException('Invalid accessionNo');
     }
-    return this.modeling.store.runs(pageLimit(limit, 50), pageNumber(offset, 0, 1000000), filters.cik, accession);
+    return this.modeling.store.runs(pageLimit(limit, 50), pageNumber(offset, 0), filters.cik, accession);
   }
   @Get('runs/:runId')
   async run(@Param('runId', new ParseUUIDPipe()) id: string) {
@@ -59,7 +59,7 @@ export class SecModelingController {
   results(@Param('cik') cik: string, @Param('accessionNo') accession: string, @Param('stage') stage: string,
     @Query('limit') limit?: string, @Query('offset') offset?: string) {
     [cik, accession] = filingIdentity(cik, accession);
-    return this.modeling.client.results(cik, accession, stageNumber(stage), pageLimit(limit, 50), pageNumber(offset, 0, 1000000));
+    return this.modeling.client.results(cik, accession, stageNumber(stage), pageLimit(limit, 50), pageNumber(offset, 0));
   }
   @Post('search')
   @HttpCode(200)

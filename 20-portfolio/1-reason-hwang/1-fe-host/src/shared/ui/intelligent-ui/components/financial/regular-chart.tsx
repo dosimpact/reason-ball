@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { chartColor, chartDirectionToken, chartSeriesToken, parseChartColorToken, type ChartColorToken } from "@/shared/lib/openui-palette";
-import { ChartView, type ChartProps } from "../chart";
+import { ChartView } from "../chart";
 import { createChartTokenResolver } from "../chart-colors";
 import type { FinancialSnapshot, IndicatorInstance } from "./financial-schema";
 import type { FinancialSeries, FinancialSeriesChartConfig } from "./series-chart/schema";
@@ -29,7 +29,7 @@ const percent = (label: string): boolean => /%|퍼센트/.test(label);
 const seriesLabel = (series: FinancialSeries) => series.title && series.title !== period ? series.title : series.id;
 
 type ResolveToken = (color: string | undefined, fallback: ChartColorToken) => ChartColorToken;
-type RegularChartProps = ChartProps & { seriesColors?: string[] };
+type RegularChartProps = ComponentProps<typeof ChartView>;
 
 const resolveNamedToken: ResolveToken = (value, fallback) =>
   (value && parseChartColorToken(value)) || fallback;
@@ -66,28 +66,31 @@ function regularSeries(
   resolveToken: ResolveToken,
   height?: number,
 ): RegularChartProps | null {
+  if (!observedDates(series.data).length) return null;
   const label = seriesLabel(series);
   const type = series.type === "histogram" ? "bar" : series.type === "area" ? "area" : "line";
+  const references: NonNullable<FinancialSeries["priceLines"]> = series.priceLines?.length ? series.priceLines
+    : series.type === "baseline" ? [{ price: series.baseValue ?? 0, title: "기준선", color: "chart-neutral", lineStyle: "solid" }] : [];
+  const referenceLines = references.map((reference, index) => ({
+    label: reference.title || `기준선 ${index + 1}`,
+    value: reference.price,
+    color: chartColor(resolveToken(reference.color, "chart-neutral")),
+    lineStyle: reference.lineStyle,
+  }));
   if (series.type === "candlestick") {
-    const data = series.data.flatMap(point => "open" in point ? [{
-      [period]: point.time, 시가: point.open, 고가: point.high, 저가: point.low, 종가: point.close,
-    }] : []);
-    return data.length ? { type, data, x: period, series: ["시가", "고가", "저가", "종가"], height, focusAxis: true } : null;
+    const data = series.data.map(point => ({
+      [period]: point.time,
+      ...("open" in point
+        ? { 시가: point.open, 고가: point.high, 저가: point.low, 종가: point.close }
+        : { 시가: null, 고가: null, 저가: null, 종가: null }),
+    }));
+    return { type, data, x: period, series: ["시가", "고가", "저가", "종가"], height, focusAxis: true, referenceLines };
   }
-  const references = series.priceLines?.length ? series.priceLines : series.type === "baseline" ? [{ price: series.baseValue ?? 0, title: "기준선", color: undefined }] : [];
-  const referenceLevels = Object.fromEntries(references.map((reference, index) => [
-    reference.title && reference.title !== label && reference.title !== period ? reference.title : `기준선 ${index + 1}`,
-    reference,
-  ]));
-  const levels = Object.fromEntries(Object.entries(referenceLevels).map(([name, { price }]) => [name, price]));
-  const levelLabels = Object.keys(referenceLevels);
-  const seriesColors = [
-    chartColor(resolveToken(series.color, chartSeriesToken(index))),
-    ...levelLabels.map(name => chartColor(resolveToken(referenceLevels[name].color, "chart-neutral"))),
-  ];
-  const data = series.data.map(point => ({ [period]: point.time, [label]: "value" in point ? point.value : null, ...levels }));
-  return observedDates(series.data).length ? { type, data, x: period, series: [label, ...levelLabels], seriesColors, height, format: percent(label) ? "percent" : "number",
-    ...(type === "bar" && levelLabels.length ? { lineSeries: levelLabels } : {}) } : null;
+  const data = series.data.map(point => ({ [period]: point.time, [label]: "value" in point ? point.value : null }));
+  return {
+    type, data, x: period, series: [label], height, referenceLines, format: percent(label) ? "percent" : "number",
+    seriesColors: [chartColor(resolveToken(series.color, chartSeriesToken(index)))],
+  };
 }
 
 export function RegularSeriesCharts({ config }: { config: FinancialSeriesChartConfig }) {

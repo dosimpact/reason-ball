@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { SecModelingService, modelingFilters, pageLimit } = require('../dist/us-corporate-filings/service/sec-modeling.service');
 const { SecModelingClient } = require('../dist/lib/sec-modeling/sec-modeling.client');
 const { SecModelingStore } = require('../dist/us-corporate-filings/service/sec-modeling.store');
+const { SecModelingController } = require('../dist/us-corporate-filings/sec-modeling.controller');
 
 const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', ticker:'FIXTURE', formType:'10-K', hasSource:true, sourceHash:'current' };
 const B = { ...A, cik:'0000000002', accessionNo:'0000000002-26-000001', formType:'10-Q' };
@@ -62,6 +63,27 @@ test('filters normalize CIK and preserve literal text; invalid values fail befor
   assert.deepEqual(modelingFilters({cik:'1',q:' A%_ ',sourceStatus:'missing',formType:'10-Q'}),{cik:'0000000001',q:'A%_',sourceStatus:'missing',formType:'10-Q'});
   for(const value of [{cik:'oops'},{q:'x'.repeat(101)},{q:['a','b']},{formType:'20-F'},{sourceStatus:'downloaded'}])assert.throws(()=>modelingFilters(value));
   assert.throws(()=>pageLimit('0',20));assert.equal(pageLimit(undefined,20),20);
+});
+
+test('modeling pagination preserves large offsets and rejects unsafe or malformed values', () => {
+  const controller = new SecModelingController({
+    filings: (_limit, offset) => offset,
+    store: { runs: (_limit, offset) => offset },
+    client: { results: (_cik, _accessionNo, _stage, _limit, offset) => offset },
+  });
+  const endpoints = [
+    offset => controller.filings({ offset }),
+    offset => controller.runs(undefined, offset),
+    offset => controller.results(A.cik, A.accessionNo, '1', undefined, offset),
+  ];
+  for (const read of endpoints) {
+    assert.equal(read(undefined), 0);
+    assert.equal(read('1057400'), 1057400);
+    assert.equal(read(String(Number.MAX_SAFE_INTEGER)), Number.MAX_SAFE_INTEGER);
+    for (const offset of ['-1', '1.5', '1e3', '', ['1'], '9007199254740992']) {
+      assert.throws(() => read(offset), error => error.status === 400);
+    }
+  }
 });
 
 test('invalid action body never reaches source reads or job creation',async()=>{

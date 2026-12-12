@@ -23,11 +23,11 @@ Each company item includes `collectorFilings: {total, content}`. Both counts cov
 Filings: page=1, pageSize=50 (max 500), legacy limit fallback, cik/ticker/since/formType/status/parserStatus, includeContent=false, includeAmendments=true, includeFormerRegistrants=false. Setting includeFormerRegistrants=true requires an explicit cik (otherwise 400) and includes that issuer even when its current ticker is empty.
 Pagination: page, pageSize, totalItems, totalPages, hasNextPage. Empty result totalPages=0.
 CIKs normalize to 10 digits, tickers uppercase. Invalid page/date/filter returns 400, including dates with year `0000`.
-Raw content only with includeContent=true; missing body yields content=null. Page body limit 64 MiB, otherwise 413.
+Raw content only with includeContent=true. A missing body yields `content=null`. With `includeContent=true`, the complete UTF-8 JSON response, including escaped text, metadata and repeated linked documents, has a 64 MiB limit. Larger responses return 413.
 
 ## Single filing download
 
-`POST /filings/:cik/:accessionNo/download-jobs` accepts no body and streams `started`, `progress`, and `completed` or `error`. It requires the filing metadata to already exist, downloads only the matching CIK+accession document, and retries rows in `failed` state. An already-downloaded document is left unchanged and returns a completed event with `skipped: true`.
+`POST /filings/:cik/:accessionNo/download-jobs` accepts no body and streams `started`, `progress`, and `completed` or `error`. It requires the filing metadata to already exist, downloads only the matching CIK+accession document, and retries rows in `failed` state. A stored body is preserved and returns a completed event with `skipped: true`. During concurrent collection, a successful download can replace failure status while the body is missing. Once stored, concurrent attempts preserve the body.
 
 ## Backfill
 
@@ -35,7 +35,7 @@ Selected: `{ "ciks": ["320193"], "years": 20, "downloadDocuments": true }`.
 `tickers` also accepted; at least one target required. `since` overrides years. Unknown companies produce an SSE error; sync companies first.
 All: `{ "years": 20, "refreshArchive": false, "downloadDocuments": true }`.
 Years 1..30 (default 20). Metadata comes first. Documents default on; false skips them. Existing downloaded bodies/parser state survive reruns; failed documents are reset once and retried.
-Supported forms: 10-K, 10-Q, 8-K and amendments. Selected includes historical files, bulk includes archive JSON.
+Supported forms: 10-K, 10-Q, 8-K and amendments. Selected includes historical files, bulk includes archive JSON. Submission metadata fills a missing ticker and preserves a company’s existing share-class ticker.
 
 Batch download and retry select records with missing bodies. Stored bodies are preserved even when a legacy record still has pending or failed status.
 
@@ -86,7 +86,7 @@ No automatic merging, replacement, or “latest file is complete” inference. O
 
 `GET /api/sec/filings/:cik/:accessionNo/content`는 CIK+접수번호로 저장된 대표 원문 한 건을 찾고 JSON 포장 없이 UTF-8로 반환한다. CIK는 1~10자리 숫자를 10자리로 정규화하며 접수번호는 `##########-##-######` 형식이다. 목록 응답의 cik/accessionNo를 사용한다. 원본·수정본은 각각의 접수번호로 조회하며 병합하지 않는다. SEC 추가 요청이나 파일 fallback은 없다.
 
-저장된 documentContentType의 MIME을 사용한다: text/html, application/xhtml+xml, application/xml, text/xml, text/plain. 알 수 없거나 누락된 MIME은 text/plain으로 반환한다. 저장된 문자열을 변환하지 않으며 charset은 UTF-8이다. 400은 잘못된 식별자, 404는 공시 없음, 409는 pending/failed 또는 본문 없음이며 오류 응답은 JSON이다.
+저장된 documentContentType의 MIME을 사용한다: text/html, application/xhtml+xml, application/xml, text/xml, text/plain. 알 수 없거나 누락된 MIME은 text/plain으로 반환한다. 저장된 문자열을 변환하지 않으며 charset은 UTF-8이다. 400은 잘못된 식별자, 404는 공시 없음, 409는 본문 없음이며 오류 응답은 JSON이다. 기존 상태가 pending 또는 failed인 행도 본문이 저장되어 있으면 원문과 iXBRL 조회에서 사용한다. iXBRL은 저장된 SHA-256이 있으면 대조하고, 기존 행에 해시가 없으면 저장 본문으로 계산한다.
 
 브라우저 표시용 Content-Disposition:inline, X-Content-Type-Options:nosniff와 CSP sandbox를 적용한다. 인라인 스타일·data 이미지만 허용하며 스크립트·외부 자원은 차단하므로 SEC 사이트와 화면 모양이 다를 수 있다.
 
@@ -124,7 +124,7 @@ GET /companies와 GET /filings의 기본값은 DB companies.ticker가 NULL·빈 
 - 작업 접수의 선택 헤더 `X-Expected-Source-Hash`는 64자리 소문자 SHA-256을 받는다. 헤더 형식 오류는 400, 현재 원문 해시 불일치는 409다. `GET /runs`의 중복 `cik` 필터는 400이다.
 - PostgreSQL `sec_modeling.jobs/runs/work_units/events`가 작업 이력 원본이다. 하나의 실행자가 짧은 advisory transaction + 원자적 claim으로 작업을 가져간다. HTTP 대기 동안 DB 트랜잭션을 유지하지 않는다.
 - 실행이 종료되면 미완료 work unit도 같은 트랜잭션에서 종료 상태로 전환하고 `payload.terminalReason`에 사유를 기록한다. 이미 SUCCEEDED/FAILED/CANCELLED/INTERRUPTED인 작업 단위는 보존한다. 대기 실행 취소에도 같은 규칙을 적용한다. 기동 시 이미 종료된 실행에 남아 있던 미완료 작업 단위도 멱등적으로 정합성을 복구한다.
-- lease 90초, heartbeat 15초. 실행 토큰으로 오래된 실행자의 쓰기를 차단한다. 연결 종료/재시작 시 Neo4j 공개 manifest를 확인하고 성공을 복구하거나 이전 실행을 취소한 후 실패 이력을 남긴다.
+- lease 90초, heartbeat 15초. 실행 토큰으로 오래된 실행자의 쓰기를 차단한다. 연결 종료/재시작 시 Neo4j 공개 manifest를 확인하고 성공을 복구하거나 이전 실행을 취소한 후 실패 이력을 남긴다. 실패를 확정할 때 기록된 모델링 오류의 코드와 메시지를 실행 상세에 보존한다. 배치는 이 메시지로 Decisions 할당량 소진을 확인하고 신규 분석 작업 제출을 중단한다.
 - 날짜는 시간대 변환 없이 `YYYY-MM-DD`로 반환한다. 원문과 서비스 키는 목록·이벤트·실행 설정에 포함하지 않는다.
 - 로컬 개발용 API이며 사용자별 권한 체계를 제공하지 않는다. 외부 공개 전에 접근 제어가 필요하다.
 
@@ -144,7 +144,7 @@ GET /filings accepts optional `until` (inclusive filing date) and `hasContent` (
 
 ## SEC-MODELING-UI-002: 모델링 관리 목록·통계
 
-- `GET /api/sec/modeling/filings`: 기존 `items/total`을 유지하고 `limit/offset`을 반환한다. limit은1~100(default20), offset은0~1000000(default0)이다.
+- `GET /api/sec/modeling/filings`: 기존 `items/total`을 유지하고 `limit/offset`을 반환한다. `limit`은 1~100(기본값 20)이다. 공시·실행·결과 조회의 `offset`은 0부터 9,007,199,254,740,991까지의 정수(기본값 0)다.
 - `GET /api/sec/modeling/overview`: 페이지와 무관한 필터 전체 집계다. `scope=filtered`, `filters`, `totalFilings`, `sourceCollected`, `sourceMissing`, `stages`, `retrievedAt`을 반환한다.
 - 두 GET의 공통 필터는 `cik`, `q`(최대100자 회사명/ticker/CIK/accession 부분 검색), `formType`(10-K/10-K/A/10-Q), `sourceStatus`(all/collected/missing)다.
 - 각 stages[1/2/3] 집계는 supported/unsupported와 latestRuns의 QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED/unprocessed다. latestRuns는 지원 공시의 최신 job run만 집계하며, **게시 준비 상태나 현재 페이지 합계가 아니다**.

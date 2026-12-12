@@ -6,17 +6,20 @@ import { Company } from '../entity/company.entity';
 import { Filing } from '../entity/filing.entity';
 import { FilingsQueryInput } from '../entity/filing.dto';
 
+const MAX_FILING_PAGE_BYTES = 64 * 1024 * 1024;
+const FILING_PAGE_LIMIT_MESSAGE = 'Filing response exceeds 64 MiB including amendments; reduce pageSize';
+
 @Injectable()
 export class FilingService {
   constructor(@InjectRepository(Filing) private readonly filingRepository: Repository<Filing>) { }
 
   async getContent(cik: string, accessionNo: string) {
     const filing = await this.filingRepository.createQueryBuilder('filing')
-      .select(['filing.cik', 'filing.accessionNo', 'filing.status', 'filing.documentContentType'])
+      .select(['filing.cik', 'filing.accessionNo', 'filing.documentContentType'])
       .addSelect('filing.documentContent')
       .where({ cik, accessionNo }).getOne();
     if (!filing) throw new NotFoundException('Filing not found.');
-    if (filing.status !== 'downloaded' || !filing.documentContent) {
+    if (!filing.documentContent) {
       throw new ConflictException('Filing content is not downloaded yet.');
     }
     const mime = filing.documentContentType?.split(';')[0].trim().toLowerCase();
@@ -114,8 +117,8 @@ export class FilingService {
       if (link?.original) include(link.original);
       link?.amendments.forEach(include);
     });
-    if (options.includeContent && bytes > 64 * 1024 * 1024) {
-      throw new PayloadTooLargeException('Report content including amendments exceeds 64 MiB; reduce pageSize');
+    if (options.includeContent && bytes > MAX_FILING_PAGE_BYTES) {
+      throw new PayloadTooLargeException(FILING_PAGE_LIMIT_MESSAGE);
     }
     if (options.includeContent && needed.size) {
       const contents = await this.filingRepository.createQueryBuilder('filing')
@@ -137,7 +140,16 @@ export class FilingService {
       } : {}) };
     });
     const totalPages = Math.ceil(totalItems / pageSize);
-    return { filters: options, pagination: { page, pageSize, totalItems, totalPages, hasNextPage: page < totalPages }, items };
+    const pagination = { page, pageSize, totalItems, totalPages, hasNextPage: page < totalPages };
+    if (options.includeContent) {
+      // Measure the serialized response one item at a time, including commas and the envelope.
+      let responseBytes = Buffer.byteLength(JSON.stringify({ filters: options, pagination, items: [] }));
+      for (const [index, item] of items.entries()) {
+        responseBytes += Buffer.byteLength(JSON.stringify(item)) + Number(index > 0);
+        if (responseBytes > MAX_FILING_PAGE_BYTES) throw new PayloadTooLargeException(FILING_PAGE_LIMIT_MESSAGE);
+      }
+    }
+    return { filters: options, pagination, items };
   }
 }
 

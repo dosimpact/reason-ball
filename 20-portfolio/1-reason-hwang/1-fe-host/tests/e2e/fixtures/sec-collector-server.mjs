@@ -1,4 +1,4 @@
-import { URL } from 'node:url';
+import { URL, pathToFileURL } from 'node:url';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { createServer } from 'node:http';
@@ -47,7 +47,7 @@ const forms = [...new Set(filings.map(filing => filing.formType))].map(formType 
 const calls = [];
 const json = (response, body, status = 200) => { response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(body)); };
 const pageOf = (items, search) => { const page = Number(search.get('page') || 1); const pageSize = Number(search.get('pageSize') || 50); return { filters: Object.fromEntries(search), items: items.slice((page - 1) * pageSize, page * pageSize), pagination: { page, pageSize, totalItems: items.length, totalPages: Math.ceil(items.length / pageSize), hasNextPage: page * pageSize < items.length } }; };
-const server = createServer(async (request, response) => {
+export async function handleSecRequest(request, response) {
   const url = new URL(request.url, 'http://fixture');
   let body = '';
   for await (const chunk of request) body += chunk;
@@ -112,7 +112,11 @@ const server = createServer(async (request, response) => {
     return response.end();
   }
   return json(response, { message: 'Fixture route missing' }, 404);
-});
-server.listen(Number(process.env.FIXTURE_PORT || 3980), '127.0.0.1', () => process.stdout.write(`SEC fixture ready ${server.address().port}\n`));
-process.on('SIGINT', () => server.close(() => process.exit(0)));
-process.on('SIGTERM', () => server.close(() => process.exit(0)));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const server = createServer(handleSecRequest);
+  server.listen(Number(process.env.FIXTURE_PORT || 3980), '127.0.0.1', () => process.stdout.write(`SEC fixture ready ${server.address().port}\n`));
+  process.on('SIGINT', () => server.close(() => process.exit(0)));
+  process.on('SIGTERM', () => server.close(() => process.exit(0)));
+}

@@ -9,6 +9,8 @@ const openuiDevtoolsEnabled = process.env.OPENUI_DEVTOOLS === "true";
 const disabledDevtools = path.resolve(__dirname, "src/shared/config/openui-devtools-disabled.ts");
 
 const nextConfig: NextConfig = {
+  // The bottom-left Next badge covers the sidebar toggle in development.
+  devIndicators: false,
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot, resolveAlias: openuiDevtoolsEnabled ? {} : { "@openuidev/devtools": "./src/shared/config/openui-devtools-disabled.ts" } },
   webpack(config) {

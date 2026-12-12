@@ -19,9 +19,12 @@ class PostgresRuntime:
 
     async def open(self) -> PostgresRuntime:
         try:
-            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
             from psycopg.rows import dict_row
             from psycopg_pool import AsyncConnectionPool
+
+            from infrastructure.postgres.checkpoint_retention import (
+                RetainingPostgresSaver,
+            )
         except ImportError as exc:
             raise RuntimeError(
                 "PostgreSQL runtime dependencies are not installed"
@@ -54,7 +57,7 @@ class PostgresRuntime:
                     profile=self.profile,
                     schema=self.schema,
                 )
-        self.checkpointer = AsyncPostgresSaver(self.pool)
+        self.checkpointer = RetainingPostgresSaver(self.pool)
         if self.profile == "local" and self.initialize_schema:
             await self.checkpointer.setup()
         return self

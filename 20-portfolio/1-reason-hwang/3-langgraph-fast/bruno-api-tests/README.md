@@ -25,3 +25,17 @@ pnpm -C 3-langgraph-fast test:api:smoke --env-var baseUrl=http://127.0.0.1:2981
 통합 채팅은 FastAPI의 그래프 등록, 예전 그래프 ID 호환, 인라인 응답 및 스레드 정리를 한 흐름에서 확인한다. SEC 수집은 같은 fixture에서 JSON과 SSE의 성공·실패, 호출 범위와 요청 수를 검증한다. 동일한 API·입력 형태·검증을 종목명만 바꿔 반복하던 샘플은 대표 공시로 통합했다.
 
 재배치 검증에서는 현재 FastAPI에 스모크 3개 요청과 통합 채팅의 그래프 등록 조회를 실행했다. 격리한 수집 fixture에서는 JSON·SSE 및 호출 범위 12개 요청을 실행했다. 전체 컬렉션의 요청 파일은 Bruno 파서로 확인했다.
+
+### 단일 프로세스 이력 정리와 SSE
+
+워크스페이스 루트에서 DB 설정을 상속하지 않는 전용 fixture를 시작한다. 다른 터미널에서 아래 Bruno 명령으로 스레드 생성, 실행, 이벤트 조회, 이력 축소, 후속 실행과 삭제를 확인한다. 종료 후 첫 터미널에서 Ctrl+C로 서버를 닫는다.
+
+```sh
+(cd 3-langgraph-fast && env -i PATH="$PATH" HOME="$HOME" FASTAPI_STARTUP_GRAPH_ONLY=true LANGGRAPH_RUNTIME_MODE=memory .venv/bin/python -m uvicorn tests.fixtures.fastapi_parity_app:app --host 127.0.0.1 --port 33981)
+```
+
+```sh
+pnpm -C 3-langgraph-fast api:run 01-langgraph/runtime/28-memory-retention --env local --env-var memoryUrl=http://127.0.0.1:33981
+```
+
+PostgreSQL saver와 비교할 때는 격리한 테스트 DB의 연결 변수만 추가하고 같은 명령으로 검증한다. 스레드·프로토콜 SSE 요청에서 `once=true`를 빼면 새 이벤트를 계속 기다린다.

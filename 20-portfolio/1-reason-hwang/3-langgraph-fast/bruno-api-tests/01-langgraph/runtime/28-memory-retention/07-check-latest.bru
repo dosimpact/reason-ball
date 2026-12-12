@@ -1,0 +1,23 @@
+meta {
+  name: LG-MEMORY-001 check-latest
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{memoryUrl}}/threads/{{qaThread}}/history
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("check-latest", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.length(1);
+    expect(res.getBody()[0].values.completed).to.equal(2);
+  });
+}

@@ -35,8 +35,15 @@ export function splitSource(source: string, separators: string): string[] {
   return pieces.filter(Boolean);
 }
 
+function stripCanvasComments(program: string): string {
+  // Match quoted text first so URLs and comment markers inside strings remain intact.
+  return program.replace(/"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|(?:\/\/|#)[^\r\n]*/g,
+    part => part.startsWith('"') || part.startsWith("'") ? part : "");
+}
+
 export function canvasStatements(program: string): Map<string, string> {
-  return new Map(splitSource(program.trim().replace(/^```[^\n]*\n|\n```$/g, ""), ";\n").flatMap(source => {
+  const sourceWithoutComments = stripCanvasComments(program.trim().replace(/^```[^\n]*\n|\n```$/g, ""));
+  return new Map(splitSource(sourceWithoutComments, ";\n").flatMap(source => {
     const match = /^(\$?[A-Za-z_]\w*)\s*=\s*([\s\S]+)$/.exec(source);
     return match ? [[match[1], match[2]]] : [];
   }));
@@ -126,7 +133,7 @@ export function normalizeCanvasProgram(program: string): string {
   }
   walk("root");
   // Existing full canvases remain readable; their unindexed inline content still renders.
-  const normalized = changed ? serialize(statements) : program;
+  const normalized = changed || stripCanvasComments(program) !== program ? serialize(statements) : program;
   if (normalized.length > MAX_RESEARCH_CANVAS_PROGRAM_LENGTH) return program;
   try { locations(statements); }
   catch { return program; } // An inline ancestor may expose shared or excess named boundaries.
