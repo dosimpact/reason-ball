@@ -17,6 +17,7 @@ test("proxy response headers describe the decoded bytes for each upstream", asyn
   const encoders = { gzip: gzipSync, br: brotliCompressSync, deflate: deflateSync };
   const server = createServer((req, res) => {
     assert.equal(req.headers.cookie, undefined);
+    assert.equal(req.headers["last-event-id"], "41");
     assert.equal(req.headers.authorization, undefined);
     res.setHeader("set-cookie", "upstream=blocked");
     const encoding = req.url.slice(1);
@@ -38,7 +39,7 @@ test("proxy response headers describe the decoded bytes for each upstream", asyn
     for (const encoding of Object.keys(encoders)) {
       const context = { params: Promise.resolve({ path: [encoding] }) };
       for (const method of ["GET", "HEAD"]) {
-        const request = Object.assign(new globalThis.Request("http://localhost/", { method, headers: { cookie: "session=private", authorization: "Bearer private" } }), { nextUrl: { search: "" } });
+        const request = Object.assign(new globalThis.Request("http://localhost/", { method, headers: { "last-event-id": "41", cookie: "session=private", authorization: "Bearer private" } }), { nextUrl: { search: "" } });
         const response = await handler[method](request, context);
         assert.equal(response.headers.get("set-cookie"), null);
         assert.equal(response.headers.get("x-id"), "fixture");
@@ -66,6 +67,7 @@ function check(path, method, user, data, access = {}, canvasRuntime = true) {
 test("private canvas paths require both session and ownership, including runs", async () => {
   for (const [method, path] of [
     ["GET", "threads/" + id], ["DELETE", "threads/" + id],
+    ["GET", "threads/" + id + "/runs"], ["GET", "threads/" + id + "/runs/run/stream"],
     ["POST", "threads/" + id + "/runs/stream"], ["POST", "threads/" + id + "/runs/run/cancel"],
     ["GET", "research-canvas/drafts/" + id], ["PATCH", "research-canvas/drafts/" + id],
   ]) {
@@ -75,6 +77,9 @@ test("private canvas paths require both session and ownership, including runs", 
   }
   for (const path of ["threads/search", "threads/prune", "runs/cancel", "threads/" + id + "/copy"]) {
     assert.equal((await check(path, "POST", "A")).status, 404);
+  }
+  for (const suffix of ["runs", "runs/run/stream"]) {
+    assert.deepEqual(await check("threads/" + id + "/" + suffix, "GET", "A"), {});
   }
   assert.deepEqual(await check("research-canvas/data/fred", "GET", null), {});
 });

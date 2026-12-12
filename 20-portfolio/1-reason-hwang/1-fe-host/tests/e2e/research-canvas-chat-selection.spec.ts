@@ -114,6 +114,7 @@ test("opening a busy thread locks the canvas until its completed draft loads", a
   let running = true;
   let releaseDraft!: () => void;
   const pendingDraft = new Promise<void>(resolve => { releaseDraft = resolve; });
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs?*`, route => route.fulfill({ status: 503 }));
   await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route =>
     route.fulfill({ json: { status: running ? "busy" : "idle" } }));
   await page.route(`**/api/fastapi-langgraph/research-canvas/drafts/${threadId}`, async route => {

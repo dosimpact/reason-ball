@@ -234,6 +234,8 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   let running = false;
   let runRequests = 0;
   let statusChecks = 0;
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs/disconnected-run/stream*`, route =>
+    route.fulfill({ status: 404, json: { detail: "No retained stream" } }));
   await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => {
     if (running && ++statusChecks === 1) return route.fulfill({ status: 503, json: { detail: "잠시 후 다시 확인" } });
     return route.fulfill({ json: { status: running ? "busy" : "idle" } });
@@ -396,7 +398,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
     await expect(chat.getByRole("button", { name: "취소", exact: true })).toBeVisible();
     await expect(first).toBeDisabled();
     await expect(actions).toBeDisabled();
-    await expect(saved).toBeDisabled();
+    await expect(saved).toBeEnabled();
     await expect(ticker).toBeDisabled();
     await expect(edited).toHaveCount(0);
     await expect.poll(() => fixture.runs.length).toBe(3);

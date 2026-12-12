@@ -1,3 +1,4 @@
+import { canvasRunEvents } from "./canvas-run-stream";
 import { Client } from "@langchain/langgraph-sdk";
 import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
@@ -40,7 +41,7 @@ async function fetchCanvas(input: RequestInfo | URL, init?: RequestInit) {
 }
 
 export function researchCanvasClient() {
-  return new Client({ callerOptions: { fetch: fetchCanvas }, apiUrl: new URL(withBase(runtime), window.location.origin).href });
+  return new Client({ callerOptions: { fetch: fetchCanvas, maxRetries: 0 }, apiUrl: new URL(withBase(runtime), window.location.origin).href });
 }
 export async function createThread(client: Client, signal?: AbortSignal) {
   const thread = await client.threads.create({ graphId, metadata: { graph_id: graphId }, signal });
@@ -60,31 +61,64 @@ const researchCanvasEvent = z.discriminatedUnion("type", [
 
 type CanvasContext = Omit<Draft, "program"> & { statement?: string; parentId?: string; queryIsCurrent?: boolean; evidence?: CanvasQueryEvidence[] };
 
-export async function runResearchCanvas({
-  client, threadId, question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds, signal, onActivity, onRun, onPatch,
-}: {
-  client: Client; threadId: string; question: string; expectedRevision: number; turnId: string;
-  canvas?: CanvasContext[]; selectedIds?: string[]; skillIds?: string[];
-  quote?: { id: string; text: string }; signal: AbortSignal; onActivity: (event: CanvasActivity) => void; onRun: (run: string) => void;
+const activeInput = z.object({
+  turnId: z.string().min(1), question: z.string().min(1), expectedRevision: z.number().int().nonnegative(),
+});
+const activeRun = z.object({
+  run_id: z.string().regex(/^[a-zA-Z0-9_-]+$/), status: z.enum(["pending", "running"]),
+  kwargs: z.object({ input: activeInput }),
+});
+export type ActiveCanvasRun = z.infer<typeof activeInput> & { runId: string };
+
+export async function getActiveCanvasRun(threadId: string, signal?: AbortSignal): Promise<ActiveCanvasRun | undefined> {
+  const path = `${runtime}/threads/${encodeURIComponent(threadId)}/runs?limit=10&select=run_id&select=status&select=kwargs`;
+  const rows = z.array(z.unknown()).parse(await request(path, { signal }, 4000));
+  const active = rows.flatMap(row => {
+    const result = activeRun.safeParse(row);
+    return result.success ? [result.data] : [];
+  });
+  const run = active.find(item => item.status === "running") ?? active[0];
+  return run && { runId: run.run_id, ...run.kwargs.input };
+}
+
+type CanvasObserver = {
+  threadId: string; signal: AbortSignal;
+  onActivity: (event: CanvasActivity) => void;
   onPatch: (patch: CanvasPatch) => void;
+  onReplayStart?: () => void;
+};
+
+export async function runResearchCanvas(options: CanvasObserver & {
+  client: Client; question: string; expectedRevision: number; turnId: string;
+  canvas?: CanvasContext[]; selectedIds?: string[]; skillIds?: string[];
+  quote?: { id: string; text: string }; onRun: (run: string) => void;
 }) {
-  let answer: string | undefined;
-  let inlineChatProgram: string | undefined;
-  let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
-  for await (const event of client.runs.stream(threadId, graphId, {
+  const { client, threadId, signal, question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds } = options;
+  const initial = client.runs.stream(threadId, graphId, {
     input: {
       supportsExtendedCharts,
       question, expectedRevision, turnId, quote, canvas, selectedIds, skillIds, contextMode: "auto",
     },
     streamMode: ["custom"], signal, onDisconnect: "continue",
-  })) {
-    if (event.event === "metadata" && event.data.run_id) onRun(event.data.run_id);
-    if (event.event === "error") {
-      const data = event.data as { message?: string };
-      throw new Error(data.message ?? "리서치 캔버스 실행에 실패했습니다.");
-    }
-    if (event.event !== "custom") continue;
-    const message = researchCanvasEvent.parse(event.data);
+  });
+  const lookup = async () => {
+    const active = await getActiveCanvasRun(threadId, signal);
+    return active?.turnId === turnId ? active.runId : undefined;
+  };
+  return observeCanvasRun(options, canvasRunEvents({ ...options, initial, lookup }));
+}
+
+export async function joinResearchCanvas(options: CanvasObserver & { client?: Client; runId: string }) {
+  const client = options.client ?? researchCanvasClient();
+  return observeCanvasRun(options, canvasRunEvents({ ...options, client }));
+}
+
+async function observeCanvasRun({ onActivity, onPatch }: CanvasObserver, events: AsyncIterable<unknown>) {
+  let answer: string | undefined;
+  let inlineChatProgram: string | undefined;
+  let done: Extract<z.infer<typeof researchCanvasEvent>, { type: "done" }> | undefined;
+  for await (const event of events) {
+    const message = researchCanvasEvent.parse(event);
     if (message.type === "status") {
       onActivity(message.activity ? { type: "tool", ...message.activity } : { type: "status", message: message.message });
     }
