@@ -458,7 +458,9 @@ echo "$experiment_dir"
 
 **WORKSPACE-SCRIPTS-001 검증**. `pnpm test --force --continue`로 루트 12건, Host 11건, BFF 58건, FastAPI 1,576건, 프록시 21건이 통과했습니다. 기본 실행에서 FastAPI 25건을 건너뛰었고 경고 288건이 남았습니다. 실제 운영 서비스와 외부 API 실행은 포함하지 않습니다.
 
-**RC-AUTH-001 검증** · 프로젝트 DB에 소유권 SQL을 적용했습니다. 트랜잭션에서 두 사용자 생성과 프로필 자동 등록, 본인 조회, 타인 스레드 조회·삭제 차단, 직접 등록 금지를 검증하고 테스트 데이터는 롤백했습니다. Host 빌드·타입·lint(기존 이미지 경고 1건), Node 16건, 캔버스 단위 102건, Storybook 홈 2건, Bruno 35건, Playwright 15건이 통과했습니다. 격리된 Playwright MCP에서 게스트 진입도 확인했습니다. 브라우저 및 HTTP 검증은 테스트용 Auth·PostgREST와 격리한 FastAPI를 사용했습니다. 실제 Supabase 익명 가입은 공개 키와 익명 로그인 활성화 확인 후 별도 검증이 필요합니다.
+**RC-AUTH-001 검증** · 프로젝트 DB에 소유권 SQL을 적용했습니다. 트랜잭션에서 두 사용자 생성과 프로필 자동 등록, 본인 조회, 타인 스레드 조회·삭제 차단, 직접 등록 금지를 검증하고 테스트 데이터는 롤백했습니다. Host 빌드·타입·lint(기존 이미지 경고 1건), Node 16건, 캔버스 단위 102건, Storybook 홈 2건, Bruno 35건, Playwright 15건이 통과했습니다. 격리된 Playwright MCP에서 게스트 진입도 확인했습니다. 브라우저 및 HTTP 검증은 테스트용 Auth·PostgREST와 격리한 FastAPI를 사용했습니다.
+
+**RC-AUTH-001 실서비스 검증** · 실제 Supabase Auth·PostgREST 및 격리한 로컬 Host·메모리 FastAPI에서 Playwright의 서로 다른 두 브라우저 컨텍스트로 게스트 가입, 프로필 자동 생성, 새로고침 후 세션 유지를 확인했습니다. 소유자는 스레드 생성과 초안 저장(각 200) 후 새로고침해 저장 목록에서 문서를 다시 열었습니다. 상대 계정의 목록은 비어 있었으며 해당 초안 조회·수정, 스레드 상태 조회, 실행 스트림 시작, 공유 설정 조회는 모두 404였습니다. 작업본 삭제와 두 계정 로그아웃은 204, 로그아웃 후 개인 목록은 401이었습니다. 테스트 계정과 프로필을 정리하고 해당 소유권 행이 남지 않았음을 확인했습니다. FastAPI 재시작 후 복원과 실제 모델 호출은 이 검사에 포함하지 않았습니다.
 
 회귀 시 `pnpm -C 1-fe-host test:e2e --project chromium research-canvas-auth.spec.ts`로 로그인·로그아웃 및 무효 쿠키를 검사합니다. 두 계정 교차 검사는 별도 Host·FastAPI와 인증 설정을 준비하고 `SEC_LIVE_BASE_URL`에 테스트 Host 주소, `CANVAS_AUTH_INTEGRATION=1`을 지정합니다. [Bruno 컬렉션](../../1-fe-host/tests/bruno-research-canvas/collection.bru)은 baseUrl과 별개 임시 세션의 CANVAS_COOKIE·CANVAS_OTHER_COOKIE 환경변수를 사용합니다. 실제 사용자 쿠키를 저장하거나 커밋하지 않습니다.
 
