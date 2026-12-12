@@ -404,6 +404,14 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm start --workers 2
 
 ## 10. 검증과 장애 대응
 
+**OpenUI 모델 비교 실험**. 원본 런북의 ‘실험 실행기’와 ‘액션 워크벤치 문항’ 링크는 과거 파일을 가리킵니다. 프로젝트 루트에서 다음 명령으로 당시 실행기와 입력을 현재 작업본 밖에 복원할 수 있습니다. 정기 회귀 검증은 [리서치 캔버스 LLM 가이드](../../1-fe-host/llm-e2e/README.md)를 따릅니다.
+
+```sh
+experiment_dir="$(mktemp -d)"
+git archive 56e1066f -- 3-langgraph-fast/scripts/openui-model-benchmark | tar -x -C "$experiment_dir"
+echo "$experiment_dir"
+```
+
 | 변경 | 실행할 검증 |
 | --- | --- |
 | **VAL-API-001** · 경로·인증·오류·데이터 계약 | 커밋된 Bruno collection으로 소유한 서버에 실제 HTTP 요청을 보내고 정상·경계 응답 및 저장 뒤 조회를 확인합니다. FastAPI는 `pnpm -C 3-langgraph-fast test:api:smoke` 또는 관련 collection, BFF는 `2-bff-apps/bruno-api-tests/`의 시나리오를 사용합니다. [Bruno 스킬](../../../../.agentic-playbook-rc/apb-bruno-api-tests/SKILL.md) |
