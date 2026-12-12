@@ -156,7 +156,7 @@ other = Card([Text($other)])`;
   await reloadAndOpenSavedCanvas(page);
   await expect(editor).toHaveText("AI 수정");
 
-  await page.getByRole("button", { name: "공유", exact: true }).click();
+  await page.getByRole("button", { name: "고정본 발행", exact: true }).click();
   await page.getByRole("button", { name: "발행", exact: true }).click();
   const shareLink = page.getByRole("textbox", { name: "공유 링크" });
   await expect(shareLink).toBeVisible();
@@ -214,7 +214,7 @@ card = Card([Title("고정 카드"), Text($shared)])`);
   await privateCard.getByRole("group", { name: "분석 카드 블록 도구", exact: true }).getByRole("button", { name: "분석 카드 삭제", exact: true }).click();
   await expect(privateEditor).toHaveCount(0);
   await expect(actions).toBeEnabled();
-  await page.getByRole("button", { name: "공유", exact: true }).click();
+  await page.getByRole("button", { name: "고정본 발행", exact: true }).click();
   await page.getByRole("button", { name: "발행", exact: true }).click();
   const shareLink = page.getByRole("textbox", { name: "공유 링크" });
   await expect(shareLink).toBeVisible();

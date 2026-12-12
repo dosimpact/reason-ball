@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
-import { pruneCanvasPublication, validateCanvasBlockStructure } from "@/_pages/research-canvas";
+import { projectLiveCanvas, pruneCanvasPublication, validateCanvasBlockStructure } from "@/_pages/research-canvas";
 import { researchCanvasSnapshot } from "@/shared/lib/research-canvas-snapshot";
-import { browse, manage, publish, view } from "./store";
+import { browse, findLiveShare, manage, publish, refreshLiveListing, revokeLiveShare, saveLiveShare, view } from "./store";
 
 const metadata = z.object({
   title: z.string().trim().min(1).max(180),
@@ -89,4 +89,83 @@ export async function update(request: Request, context: Context) {
   return manage(id, token, patch?.data)
     ? response({ ok: true })
     : response({ error: "Research Canvas unavailable" }, 404);
+}
+
+const liveSettings = metadata.pick({ listed: true, topic: true }).strict();
+const liveDraft = z.object({
+  document: researchCanvasSnapshot.safeExtend({ title: z.string() }),
+  revision: z.number().int().nonnegative(),
+});
+const validThreadId = /^[A-Za-z0-9_-]{1,128}$/;
+const uuidThreadId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+type DashboardContext = { params: Promise<{ threadId: string }> };
+type SharedContext = { params: Promise<{ shareId: string }> };
+const missing = () => response({ error: "Research Canvas not found" }, 404);
+const unavailable = () => response({ error: "Research Canvas draft unavailable" }, 502);
+
+async function currentDraft(threadId: string) {
+  const runtime = process.env.FASTAPI_RUNTIME_API_URL ?? "http://127.0.0.1:2981";
+  try {
+    const upstream = await fetch(`${runtime.replace(/\/$/, "")}/research-canvas/drafts/${encodeURIComponent(threadId)}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (upstream.status === 404) return null;
+    if (!upstream.ok) throw new Error("Research Canvas draft request failed");
+    const { document: { title, ...fields }, revision } = liveDraft.parse(await upstream.json());
+    const snapshot = projectLiveCanvas(fields);
+    const kinds = [...new Set(snapshot.blocks.map(block => block.query?.type ?? "static"))];
+    return { title, revision, snapshot, kinds };
+  } catch {
+    return undefined;
+  }
+}
+
+function settings(share: { id: string; listed: boolean; topic: string }) {
+  const { id, listed, topic } = share;
+  return { id, listed, topic };
+}
+
+async function dashboardThreadId(context: DashboardContext) {
+  const { threadId } = await context.params;
+  if (!validThreadId.test(threadId)) return null;
+  return uuidThreadId.test(threadId) ? threadId.toLowerCase() : threadId;
+}
+
+export async function readLiveSettings(_: Request, context: DashboardContext) {
+  const threadId = await dashboardThreadId(context);
+  if (!threadId) return missing();
+  const share = findLiveShare("threadId", threadId);
+  return response(share && settings(share));
+}
+
+export async function writeLiveSettings(request: Request, context: DashboardContext) {
+  const threadId = await dashboardThreadId(context);
+  if (!threadId) return missing();
+  const input = liveSettings.safeParse(await body(request));
+  if (!input.success) return response({ error: "Invalid Research Canvas share settings" }, 400);
+  const draft = await currentDraft(threadId);
+  if (draft === null) return missing();
+  if (!draft) return unavailable();
+  return response(settings(saveLiveShare(threadId, input.data.listed, input.data.topic, draft)));
+}
+
+export async function deleteLiveSettings(_: Request, context: DashboardContext) {
+  const threadId = await dashboardThreadId(context);
+  if (!threadId) return missing();
+  revokeLiveShare(threadId);
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function readLiveShare(_: Request, context: SharedContext) {
+  const { shareId } = await context.params;
+  const share = findLiveShare("id", shareId);
+  if (!share) return missing();
+  const draft = await currentDraft(share.threadId);
+  const current = findLiveShare("id", shareId);
+  if (!current || draft === null) return missing();
+  if (!draft) return unavailable();
+  refreshLiveListing(shareId, draft);
+  const { title, revision, snapshot } = draft;
+  return response({ ...settings(current), title, updatedAt: current.updatedAt, revision, snapshot });
 }

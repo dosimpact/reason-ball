@@ -1,0 +1,59 @@
+meta {
+  name: save private draft
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/fastapi-langgraph/research-canvas/drafts/{{liveThread}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "expectedRevision": 0,
+    "changes": {
+      "id": "private-document-id",
+      "title": "Live API initial",
+      "program": "root = Col([shown])\nshown = Card([Text($public), ResearchCanvasData(\"fred\", visibleQuery)])\nremoved = Text($unreachable)\n$public = \"Visible\"\n$unreachable = \"Unreachable default\"\nvisibleQuery = Query(\"research_canvas_fred\", {series: \"CPIAUCSL\"}, {rows: []})",
+      "blocks": [
+        {
+          "id": "shown",
+          "title": "Shown",
+          "declaration": "shown",
+          "data": {"source": "Stored block result"},
+          "pinned": false,
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 8
+          }
+        }
+      ],
+      "state": {
+        "$public": "Visible setting",
+        "$unreachable": "Unreachable setting"
+      },
+      "queryData": {
+        "research_canvas_fred:{\"series\":\"CPIAUCSL\"}": {"source": "Stored query result"}
+      },
+      "conversation": [
+        {
+          "id": "private-turn-id",
+          "question": "Private question",
+          "answer": "Private answer"
+        }
+      ]
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar("liveRevision", res.body.revision);
+}

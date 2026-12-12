@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/shared/ui/button";
-import { getShare, importShare, listShares, stopShare, updateShare, type Listing, type Owned, type Published } from "../api/research-canvas";
+import { getShare, importShare, listShares, sharedDashboardPath, stopShare, updateShare, type Listing, type Owned, type Published } from "../api/research-canvas";
 
 type Props = {
   active: boolean;
@@ -114,10 +115,12 @@ export function ResearchCanvasLibrary({ active, owners, onOwner, onOpen, onImpor
     {showResults && !items.length && <p role="status">{hasFilters ? "검색 조건에 맞는 캔버스가 없습니다." : "아직 공개된 캔버스가 없습니다."}</p>}
     {tab === "owned" && !owners.length && <p>이 브라우저에서 발행한 캔버스가 없습니다.</p>}
     {visibleItems.map(item => <article className="research-canvas-listing" key={item.id}>
-      <div className="research-canvas-listing-info"><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
+      <div className="research-canvas-listing-info"><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), item.live ? "라이브 대시보드" : `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
       <div className="research-canvas-block-actions">
-        <Button size="sm" variant="outline" disabled={working} onClick={event => preview(item.id, event.currentTarget)}>미리 보기</Button>
-        {tab === "library" && <Button size="sm" disabled={working} onClick={() => void action(async () => onImport(await importShare(item.id)))}>내 캔버스로 가져오기</Button>}
+        {item.live
+          ? <Link href={sharedDashboardPath(item.id)} className="underline underline-offset-2">대시보드 열기</Link>
+          : <Button size="sm" variant="outline" disabled={working} onClick={event => preview(item.id, event.currentTarget)}>미리 보기</Button>}
+        {tab === "library" && !item.live && <Button size="sm" disabled={working} onClick={() => void action(async () => onImport(await importShare(item.id)))}>내 캔버스로 가져오기</Button>}
         {tab === "owned" && <Button size="sm" disabled={working} onClick={() => setEdit(owners.find(owner => owner.id === item.id))}>관리</Button>}
       </div>
     </article>)}

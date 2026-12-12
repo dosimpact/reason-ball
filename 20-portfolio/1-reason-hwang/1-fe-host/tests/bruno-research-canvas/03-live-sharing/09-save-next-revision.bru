@@ -1,0 +1,31 @@
+meta {
+  name: save next revision
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/api/fastapi-langgraph/research-canvas/drafts/{{liveThread}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "expectedRevision": {{liveRevision}},
+    "changes": {
+      "title": "Live API revised",
+      "state": {
+        "$public": "Updated value"
+      }
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar("liveRevision", res.body.revision);
+}

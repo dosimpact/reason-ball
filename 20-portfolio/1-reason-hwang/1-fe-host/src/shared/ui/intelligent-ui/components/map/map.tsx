@@ -3,9 +3,10 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
 import { z } from "zod/v4";
+import { OpenUIInteractionContext } from "../interaction-context";
 import { useColorScheme } from "../scheme";
 import { loadMapLibre, rasterStyle, vectorStyle, type MapLibre } from "./basemap";
 import { boundsOf, coordinate, createPinElement, lngLat, partialLine, pinEmoji, reducedMotion, type LatLng } from "./map-utils";
@@ -74,6 +75,7 @@ export const MapView = defineComponent({
   description: "Street map fitted to its markers. route draws the road path in marker order; selected holds the clicked marker's label.",
   component: function MapComponent({ props, statementId }) {
     const streaming = useIsStreaming();
+    const { disableInputs: locked } = useContext(OpenUIInteractionContext);
     const fallbackId = useId();
     const selection = useStateField(statementId ?? `map-${fallbackId}`, props.selected);
     const selected = typeof selection.value === "string" ? selection.value : null;
@@ -107,7 +109,7 @@ export const MapView = defineComponent({
     const routingKey = visible.map((p) => `${p.lng},${p.lat}`).join(";");
     const streetPoints = useStreetRoute(routingKey, !!props.route);
     const routeKind = !props.route ? "none" : streetPoints?.length ? "street" : streetPoints === null ? "overview" : "loading";
-    select.current = (label) => selection.setValue(label);
+    select.current = (label) => { if (!locked) selection.setValue(label); };
     useDialog(container, expanded, () => setExpanded(false));
 
     useEffect(() => {

@@ -1,0 +1,22 @@
+meta {
+  name: missing draft cannot be shared
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "listed": true,
+    "topic": "Live"
+  }
+}
+
+assert {
+  res.status: eq 404
+}

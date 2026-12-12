@@ -37,6 +37,7 @@ import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
 import { researchCanvasStarterGroups } from "../model/starter-groups";
 import { ResearchCanvasHome } from "./ResearchCanvasHome";
 import { ResearchCanvasLibrary } from "./ResearchCanvasLibrary";
+import { ResearchCanvasShareSettings } from "./ResearchCanvasShareSettings";
 import { useCanvasReadingPosition } from "./use-canvas-reading-position";
 import { ResearchCanvasWorkbench, workbenchDesktop, type WorkbenchPane } from "./ResearchCanvasWorkbench";
 import "./research-canvas.css";
@@ -1182,9 +1183,10 @@ export function ResearchCanvasPage() {
               }}>캔버스 홈으로</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <ResearchCanvasShareSettings key={threadId} threadId={readOnly ? undefined : threadId} title={canvas.title} />
           <Button ref={shareTrigger} size="sm" variant="outline" disabled={locked || !allReady}
             aria-describedby={outputWait || outputBlockers.length || readOnly ? "canvas-output-status" : undefined}
-            onClick={() => openShareForm(canvas.title)}><Share2 aria-hidden="true" /> 공유</Button>
+            onClick={() => openShareForm(canvas.title)}><Share2 aria-hidden="true" /> 고정본 발행</Button>
           <DropdownMenu>
             <DropdownMenuTrigger disabled={busy} aria-label="캔버스 작업" title="캔버스 작업" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
               <Ellipsis aria-hidden="true" />
@@ -1198,10 +1200,10 @@ export function ResearchCanvasPage() {
           </DropdownMenu>
         </div>
       </header>
-      {(outputWait || outputBlockers.length > 0 || readOnly) && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="공유 및 PDF 준비 상태">
+      {(outputWait || outputBlockers.length > 0 || readOnly) && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="고정본 발행 및 PDF 준비 상태">
         <p role="status">{outputWait || outputBlockers.length > 0
-          ? <>공유와 PDF를 사용하려면 캔버스가 준비되어야 합니다. {outputWait}</>
-          : "작업본을 불러오는 동안에는 공유할 수 없습니다."}</p>
+          ? <>고정본 발행과 PDF를 사용하려면 캔버스가 준비되어야 합니다. {outputWait}</>
+          : "작업본을 불러오는 동안에는 고정본을 발행할 수 없습니다."}</p>
         {!!outputBlockers.length && <ul>{outputBlockers.map(({ block, label, failed, pending }) => <li key={block.id}>
           <span>{label} · {failed.length ? "조회 실패" : "조회 대기"}{failed.length > 0 && pending.length > 0 ? " · 조회 대기" : ""}</span>
           <Button size="xs" variant="outline" disabled={locked} onClick={() => focusOutputBlock(block.id)}>{label} 패널로 이동</Button>
@@ -1212,7 +1214,7 @@ export function ResearchCanvasPage() {
       </div>
       {projection && <ResearchCanvasPeriodControls projection={projection} disabled={locked} onChange={updatePeriod} />}
       {shareForm && <form className="research-canvas-publish" inert={canvasRunning} onSubmit={event => void publish(event)}>
-        <h2>캔버스 공유</h2>
+        <h2>캔버스 고정본 발행</h2>
         <label>제목<Input ref={shareTitleInput} maxLength={120} required value={shareTitle} onChange={event => setShareTitle(event.target.value)} /></label>
         <label>주제<Input maxLength={60} value={shareTopic} onChange={event => setShareTopic(event.target.value)} /></label>
         <label className="research-canvas-check"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} /> 라이브러리에 공개</label>

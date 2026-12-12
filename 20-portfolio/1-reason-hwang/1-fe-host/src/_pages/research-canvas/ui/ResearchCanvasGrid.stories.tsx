@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { indexCanvasProgram } from "../model/canvas-program";
-import type { Block } from "../model/research-canvas";
+import { canvasQueryKey, type Block } from "../model/research-canvas";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import "./research-canvas.css";
 
@@ -79,6 +79,72 @@ export const ReadOnly: Story = {
     for (const article of canvas.getAllByRole("article")) {
       await expect(getComputedStyle(article).borderTopColor).not.toBe("rgb(37, 99, 235)");
     }
+  },
+};
+
+const series = "DGS10";
+const liveResult = {
+  source: "FRED", sourceUrl: `https://fred.stlouisfed.org/series/${series}`, asOf: "2026-12-11",
+  rows: [{ date: "2026-12-11", value: 3 }],
+};
+const shared = {
+  ...indexCanvasProgram({ blocks: [] }, [
+    "$series = \"OLD\"",
+    "root = Col([panel])",
+    'panel = Card([Title("미국 국채 10년물"), Input($series, "계열", "text"), prompt, refresh, table, plot])',
+    'prompt = Button("질문", Action([@Set($series, "OTHER")]))',
+    'refresh = Button("데이터 새로고침", Action([@Run(result)]))',
+    'table = ResearchCanvasData("fred", result)',
+    'plot = Chart("line", result.rows, "date")',
+    'result = Query("research_canvas_fred", {series: $series}, {rows: []})',
+  ].join("\n")),
+  state: { $series: series },
+  queryData: {
+    [canvasQueryKey("research_canvas_fred", { series })]: {
+      ...liveResult, rows: [{ date: "2026-01-15", value: 99 }],
+    },
+  },
+};
+
+export const SharedLive: Story = {
+  args: { snapshot: shared, mode: "shared", onStateUpdate: fn(), onData: fn(), onQueryData: fn(), onSelect: fn() },
+  beforeEach: () => {
+    const fetch = window.fetch;
+    let requests = 0;
+    window.fetch = (input, init) => {
+      if (!String(input).includes(`/research-canvas/data/fred?series=${series}`)) return fetch(input, init);
+      requests += 1;
+      if (requests === 1) return Promise.resolve(Response.json({ error: "조회 실패" }, { status: 503 }));
+      return Promise.resolve(Response.json({ ...liveResult, rows: [{ date: "2026-12-11", value: requests === 2 ? 3 : 4 }] }));
+    };
+    return () => { window.fetch = fetch; };
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("group", { name: /블록 도구/ })).not.toBeInTheDocument();
+    await expect(canvas.getByDisplayValue(series)).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "질문" })).toBeDisabled();
+    await expect(canvas.queryByRole("cell", { name: "99" })).not.toBeInTheDocument();
+
+    await userEvent.click(await canvas.findByRole("button", { name: "조회 다시 시도" }));
+    await expect(await canvas.findByRole("cell", { name: "3" })).toBeVisible();
+    const plot = await canvas.findByRole("img", { name: /line chart/ });
+    await waitFor(() => expect(plot.getBoundingClientRect().width).toBeGreaterThan(200));
+    const rect = plot.getBoundingClientRect();
+    await fireEvent.pointerMove(plot, { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+    await expect(await canvas.findByRole("tooltip")).toHaveTextContent("2026-12-11");
+    const tableBlock = within(canvas.getByRole("table").closest("article")!);
+    await userEvent.click(tableBlock.getByText("데이터 근거", { exact: true }));
+    await expect(await tableBlock.findByText(`series = ${series}`)).toBeVisible();
+    await expect(tableBlock.getByText("기준일 2026-12-11")).toBeVisible();
+
+    await waitFor(() => expect(canvas.getByRole("button", { name: "데이터 새로고침" })).toBeEnabled());
+    await userEvent.click(canvas.getByRole("button", { name: "데이터 새로고침" }));
+    await expect(await canvas.findByRole("cell", { name: "4" })).toBeVisible();
+    await expect(args.onSelect).not.toHaveBeenCalled();
+    await expect(args.onStateUpdate).not.toHaveBeenCalled();
+    await expect(args.onData).not.toHaveBeenCalled();
+    await expect(args.onQueryData).not.toHaveBeenCalled();
   },
 };
 

@@ -4,15 +4,16 @@ import { fetchIndicatorCatalog, fetchTechnicalAnalysisChart } from "./query-tool
 import { BuiltinActionType, Renderer, type ActionEvent } from "@openuidev/react-lang";
 import { runtimeLibrary } from "./library";
 import { BusinessAction, runLibraryAction } from "./actions";
-import { RichTextReadOnlyContext } from "./components/rich-text-editor";
+import { OpenUIInteractionContext } from "./components/interaction-context";
 
 export type BusinessRequest = { name: string; context: Record<string, unknown> };
 
-export function OutputView({ program, busy = false, onMessage, onBusinessAction, onError, active = false, provisional = false, initialState, onStateUpdate, onQuerySuccess, queryEndpoint, tools, readOnly = false }: {
+export function OutputView({ program, busy = false, onMessage, onBusinessAction, onError, active = false, provisional = false, initialState, onStateUpdate, onQuerySuccess, queryEndpoint, tools, readOnly = false, disableInputs = false }: {
   program: string;
   queryEndpoint?: string;
   tools?: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
   readOnly?: boolean;
+  disableInputs?: boolean;
   active?: boolean;
   provisional?: boolean;
   initialState?: Record<string, unknown>;
@@ -62,7 +63,7 @@ export function OutputView({ program, busy = false, onMessage, onBusinessAction,
     } else void runLibraryAction(event);
   }
   return (
-    <RichTextReadOnlyContext.Provider value={readOnly}>
+    <OpenUIInteractionContext.Provider value={{ readOnly, disableInputs }}>
       <div inert={provisional || undefined} style={provisional ? { pointerEvents: "none" } : undefined}>
         {supportsLive && active && !provisional && (
           <label style={{ display: "block", marginBottom: 8 }}>
@@ -89,6 +90,6 @@ export function OutputView({ program, busy = false, onMessage, onBusinessAction,
           <Renderer.Content />
         </Renderer>
       </div>
-    </RichTextReadOnlyContext.Provider>
+    </OpenUIInteractionContext.Provider>
   );
 }

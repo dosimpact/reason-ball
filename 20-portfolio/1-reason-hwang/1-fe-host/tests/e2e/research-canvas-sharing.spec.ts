@@ -107,11 +107,11 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
   );
   await page.goto("/research-canvas");
   await openSavedCanvas(page, "publisher");
-  await page.getByRole("button", { name: "공유", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "캔버스 공유", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "고정본 발행", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "캔버스 고정본 발행", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "제목", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "취소", exact: true }).click();
-  const share = page.getByRole("button", { name: "공유", exact: true });
+  const share = page.getByRole("button", { name: "고정본 발행", exact: true });
   await expect(share).toBeFocused();
   await share.press("Enter");
   await page.getByRole("button", { name: "발행", exact: true }).click();
@@ -131,7 +131,7 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     await expect(copy).toHaveURL(url);
     await expect(copy.getByText("발행 시점 실적", { exact: true })).toBeVisible();
     await copy.getByRole("button", { name: "내 캔버스로 가져오기" }).click();
-    await expect(copy.getByRole("button", { name: "공유", exact: true })).toBeEnabled();
+    await expect(copy.getByRole("button", { name: "고정본 발행", exact: true })).toBeEnabled();
 
     await page
       .getByRole("navigation", { name: "리서치 캔버스 메뉴" })
@@ -209,7 +209,7 @@ test("published data includes current Queries and leaves a prior private ticker 
   await openSavedCanvas(page, "share-queries");
   const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
   const menu = page.getByRole("menu", { name: "캔버스 작업", exact: true });
-  const share = page.getByRole("button", { name: "공유", exact: true });
+  const share = page.getByRole("button", { name: "고정본 발행", exact: true });
   try {
     await expect.poll(() => requests.includes("BASE")).toBe(true);
     await expect(actions).toBeEnabled();

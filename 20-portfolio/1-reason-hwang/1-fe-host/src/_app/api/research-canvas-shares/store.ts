@@ -20,7 +20,15 @@ function db() {
     CREATE TABLE IF NOT EXISTS research_canvas_shares (
       id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, topic TEXT NOT NULL,
       listed INTEGER NOT NULL, snapshot TEXT NOT NULL, imports INTEGER NOT NULL DEFAULT 0, updatedAt TEXT NOT NULL
-    ); CREATE INDEX IF NOT EXISTS research_canvas_listing ON research_canvas_shares(listed,updatedAt); COMMIT`);
+    );
+    CREATE INDEX IF NOT EXISTS research_canvas_listing ON research_canvas_shares(listed,updatedAt);
+    CREATE TABLE IF NOT EXISTS research_canvas_live_shares (
+      threadId TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, listed INTEGER NOT NULL,
+      topic TEXT NOT NULL, updatedAt TEXT NOT NULL, title TEXT NOT NULL,
+      kinds TEXT NOT NULL, revision INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS research_canvas_live_listing ON research_canvas_live_shares(listed,updatedAt);
+    COMMIT`);
   } catch (error) {
     connection.exec("ROLLBACK");
     connection.close();
@@ -32,10 +40,11 @@ function db() {
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 const fields = "id,title,topic,listed,imports,updatedAt";
-function item(row: Record<string, unknown>) {
+function item({ live, ...row }: Record<string, unknown>) {
   return {
     ...row,
     listed: Boolean(row.listed),
+    ...(live ? { live: true } : {}),
     ...(typeof row.snapshot === "string"
       ? { snapshot: JSON.parse(row.snapshot) }
       : {}),
@@ -73,13 +82,18 @@ export function browse(
   const order = popular ? "imports DESC, updatedAt DESC" : "updatedAt DESC";
   return db()
     .prepare(
-      `SELECT ${fields} FROM research_canvas_shares WHERE listed=1 AND instr(lower(title),lower(?))>0
+      `SELECT ${fields},NULL AS live FROM research_canvas_shares WHERE listed=1 AND instr(lower(title),lower(?))>0
     AND (?='' OR topic=?) AND (?='' OR EXISTS (
       SELECT 1 FROM json_each(snapshot,'$.blocks') block
       WHERE COALESCE(json_extract(block.value,'$.query.type'),'static')=?
-    )) ORDER BY ${order},id LIMIT 200`,
+    ))
+    UNION ALL
+    SELECT id,title,topic,listed,0 AS imports,updatedAt,1 AS live
+    FROM research_canvas_live_shares WHERE listed=1 AND instr(lower(title),lower(?))>0
+    AND (?='' OR topic=?) AND (?='' OR EXISTS (SELECT 1 FROM json_each(kinds) WHERE value=?))
+    ORDER BY ${order},id LIMIT 200`,
     )
-    .all(q, topic, topic, kind, kind)
+    .all(q, topic, topic, kind, kind, q, topic, topic, kind, kind)
     .map(item);
 }
 export function view(id: string, imported = false) {
@@ -115,4 +129,55 @@ export function manage(
       id,
       digest(token),
     ).changes;
+}
+
+type LiveShare = {
+  id: string;
+  threadId: string;
+  listed: boolean;
+  topic: string;
+  updatedAt: string;
+};
+
+function liveShare(row: Record<string, unknown>): LiveShare {
+  return {
+    id: String(row.id),
+    threadId: String(row.threadId),
+    listed: Boolean(row.listed),
+    topic: String(row.topic),
+    updatedAt: String(row.updatedAt),
+  };
+}
+
+export function findLiveShare(key: "id" | "threadId", value: string) {
+  const row = db().prepare(`SELECT * FROM research_canvas_live_shares WHERE ${key}=?`).get(value);
+  return row ? liveShare(row) : null;
+}
+
+type LiveListing = { title: string; kinds: string[]; revision: number };
+
+export function saveLiveShare(threadId: string, listed: boolean, topic: string, listing: LiveListing) {
+  const row = db().prepare(`
+    INSERT INTO research_canvas_live_shares (threadId,id,listed,topic,updatedAt,title,kinds,revision)
+    VALUES(?,?,?,?,?,?,?,?)
+    ON CONFLICT(threadId) DO UPDATE SET
+      listed=excluded.listed, topic=excluded.topic,
+      updatedAt=CASE WHEN listed<>excluded.listed OR topic<>excluded.topic THEN excluded.updatedAt ELSE updatedAt END,
+      title=CASE WHEN excluded.revision >= revision THEN excluded.title ELSE title END,
+      kinds=CASE WHEN excluded.revision >= revision THEN excluded.kinds ELSE kinds END,
+      revision=max(revision,excluded.revision)
+    RETURNING *
+  `).get(threadId, randomUUID(), Number(listed), topic, new Date().toISOString(),
+    listing.title, JSON.stringify(listing.kinds), listing.revision);
+  return liveShare(row!);
+}
+
+export function revokeLiveShare(threadId: string) {
+  db().prepare("DELETE FROM research_canvas_live_shares WHERE threadId=?").run(threadId);
+}
+
+export function refreshLiveListing(id: string, listing: LiveListing) {
+  db().prepare(`
+    UPDATE research_canvas_live_shares SET title=?,kinds=?,revision=? WHERE id=? AND revision<?
+  `).run(listing.title, JSON.stringify(listing.kinds), listing.revision, id, listing.revision);
 }

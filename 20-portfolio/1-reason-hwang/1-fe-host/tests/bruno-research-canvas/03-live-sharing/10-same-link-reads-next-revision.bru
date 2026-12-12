@@ -1,0 +1,22 @@
+meta {
+  name: same link reads next revision
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/shared/{{liveId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body.id).to.equal(bru.getVar("liveId"));
+  expect(res.body.revision).to.equal(bru.getVar("liveRevision"));
+  expect(res.body.title).to.equal("Live API revised");
+  expect(res.body.snapshot.state.$public).to.equal("Updated value");
+}

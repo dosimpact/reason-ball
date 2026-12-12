@@ -1,9 +1,10 @@
 "use client";
 import { defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
-import { useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { z } from "zod/v4";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { OpenUIInteractionContext } from "../interaction-context";
 import { indicatorCatalogSchema, type IndicatorCatalog } from "./financial-schema";
 
 type InstanceDraft = { instanceId?: string; name: string; parameters?: Record<string, number | string>; showSignal?: boolean };
@@ -71,6 +72,7 @@ export const IndicatorControls = defineComponent({
   component: function IndicatorControlsComponent({ props, statementId }) {
     const field = useStateField(statementId ?? "indicator-instances", props.value);
     const streaming = useIsStreaming();
-    return <IndicatorControlsView catalog={props.catalog} value={String(field.value ?? "[]")} onApply={value => field.setValue(value)} disabled={streaming} />;
+    const { disableInputs: locked } = useContext(OpenUIInteractionContext);
+    return <IndicatorControlsView catalog={props.catalog} value={String(field.value ?? "[]")} onApply={value => field.setValue(value)} disabled={streaming || locked} />;
   },
 });

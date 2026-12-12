@@ -15,6 +15,6 @@ assert {
 }
 
 tests {
-  expect(res.body.snapshot.ticker).to.equal("NVDA");
+  expect(res.body.snapshot.state.$ticker).to.equal("NVDA");
   expect(res.body).not.to.have.property("ownerToken");
 }

@@ -11,10 +11,11 @@ import { TableCell, TableHeader, TableKit } from "@tiptap/extension-table";
 import { Text } from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { createContext, useContext, useEffect, useId, useMemo } from "react";
+import { useContext, useEffect, useId, useMemo } from "react";
 import { z } from "zod/v4";
 import { richTextDocumentSchema, richTextHeadingLevels } from "@/shared/lib/rich-text-document";
 import { documentLinkUrl } from "@/shared/lib/web-url";
+import { OpenUIInteractionContext } from "./interaction-context";
 import { normalizeRichTextTables, richTextFromMarkdown } from "./rich-text-markdown";
 
 const richTextInput = z.union([richTextDocumentSchema, z.string()]);
@@ -39,8 +40,6 @@ const extensions = [
 ];
 const emptyDocument = { type: "doc", content: [{ type: "paragraph" }] };
 
-export const RichTextReadOnlyContext = createContext(false);
-
 export const RichTextEditor = defineComponent({
   name: "RichTextEditor",
   props: z.object({
@@ -51,7 +50,7 @@ export const RichTextEditor = defineComponent({
   component: function RichTextEditorView({ props, statementId }) {
     const id = useId();
     const field = useStateField(statementId || id, props.value);
-    const readOnly = useContext(RichTextReadOnlyContext);
+    const { readOnly } = useContext(OpenUIInteractionContext);
     const streaming = useIsStreaming();
     const editable = !readOnly && !streaming && field.isReactive;
     const content = useMemo(() => {

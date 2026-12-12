@@ -222,14 +222,42 @@ export async function searchSymbols(q: string, signal: AbortSignal) {
 
 const listing = z.object({
   id: z.string(), title: z.string(), topic: z.string(), listed: z.boolean(), imports: z.number(), updatedAt: z.string(),
+  live: z.boolean().optional(),
 });
 const published = listing.extend({ snapshot: researchCanvasSnapshot });
+const dashboardShare = listing.pick({ id: true, topic: true, listed: true });
+const sharedDashboard = dashboardShare.extend({
+  title: z.string(),
+  updatedAt: z.string(),
+  revision: z.number().int().nonnegative(),
+  snapshot: researchCanvasSnapshot,
+});
 export type Listing = z.infer<typeof listing>;
 export type Published = z.infer<typeof published>;
 export type Owned = Listing & { ownerToken: string };
+export type DashboardShare = z.infer<typeof dashboardShare>;
+export type SharedDashboard = z.infer<typeof sharedDashboard>;
 
 function json(method: string, body: unknown, ownerToken?: string): RequestInit {
   return { method, headers: { "content-type": "application/json", ...(ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {}) }, body: JSON.stringify(body) };
+}
+function dashboardSharePath(threadId: string) {
+  return `/api/research-canvas/dashboards/${encodeURIComponent(threadId)}/share`;
+}
+export function sharedDashboardPath(shareId: string) {
+  return `/research-canvas/share/${encodeURIComponent(shareId)}`;
+}
+export async function getDashboardShare(threadId: string, signal?: AbortSignal) {
+  return dashboardShare.nullable().parse(await request(dashboardSharePath(threadId), { signal }));
+}
+export async function saveDashboardShare(threadId: string, settings: Pick<DashboardShare, "topic" | "listed">, signal?: AbortSignal) {
+  return dashboardShare.parse(await request(dashboardSharePath(threadId), { ...json("PUT", settings), signal }));
+}
+export async function revokeDashboardShare(threadId: string, signal?: AbortSignal) {
+  await request(dashboardSharePath(threadId), { method: "DELETE", signal });
+}
+export async function getSharedDashboard(shareId: string, signal?: AbortSignal) {
+  return sharedDashboard.parse(await request(`/api/research-canvas/shared/${encodeURIComponent(shareId)}`, { signal }));
 }
 export async function listShares(q: string, topic: string, sort: string, signal: AbortSignal, kind = "") {
   return z.object({ items: z.array(listing) }).parse(await request(`${shares}?${new URLSearchParams({ q, topic, sort, kind })}`, { signal })).items;

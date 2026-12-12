@@ -179,7 +179,17 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-listing-info { min-width: 0; overflow-wrap: anywhere; }
 .research-canvas-listing h3 { font-weight: 650; }
 .research-canvas-listing p { color: var(--muted-foreground); font-size: .8rem; }
+.research-canvas-shared .research-canvas-document-header { padding-block: 20px; }
+.research-canvas-shared-details { margin-top: 6px; color: var(--muted-foreground); font-size: .85rem; }
+.research-canvas-shared-status { display: grid; gap: 12px; justify-items: start; padding-block: 24px; }
+.research-canvas-shared-status h1 { font-size: 1.25rem; font-weight: 680; }
+.research-canvas-share-dialog { max-height: calc(100svh - 2rem); overflow-y: auto; }
+.research-canvas-share-title { min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.research-canvas-share-title dt { color: var(--muted-foreground); }
+.research-canvas-share-title dd { margin-top: 4px; font-weight: 600; overflow-wrap: anywhere; }
 @media print {
+  .research-canvas-share-dialog, body:has(.research-canvas-share-dialog) [data-slot="dialog-overlay"] { display: none !important; }
+  .research-canvas-shared .research-canvas-document-header { padding-block: 0; }
   .research-canvas-title-trigger svg, .research-canvas-save-status, .research-canvas-title-popover { display: none !important; }
   .research-canvas-title-trigger { min-height: 0; }
   .research-canvas-title-trigger > span { display: block; overflow: visible; }

@@ -1,0 +1,15 @@
+meta {
+  name: revoke live link
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}

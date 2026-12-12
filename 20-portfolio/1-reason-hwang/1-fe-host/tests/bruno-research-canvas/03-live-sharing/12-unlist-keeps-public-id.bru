@@ -1,0 +1,26 @@
+meta {
+  name: unlist keeps public id
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "listed": false,
+    "topic": "Private link"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body).to.deep.equal({ id: bru.getVar("liveId"), listed: false, topic: "Private link" });
+}

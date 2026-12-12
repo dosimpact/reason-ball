@@ -1,0 +1,26 @@
+meta {
+  name: enable again produces new id
+  type: http
+  seq: 19
+}
+
+put {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "listed": false,
+    "topic": ""
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body.id).not.to.equal(bru.getVar("liveId"));
+}

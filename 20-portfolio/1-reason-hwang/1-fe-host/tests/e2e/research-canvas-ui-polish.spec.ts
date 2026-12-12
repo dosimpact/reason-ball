@@ -173,7 +173,7 @@ test("checks share titles and lets users copy the address manually if clipboard 
     publishedTitles.push(route.request().postDataJSON().title);
     await route.fulfill({ json: { id: "ui-polish-demo", ownerToken: "test-only" } });
   });
-  await page.getByRole("button", { name: "공유", exact: true }).click({ timeout: 5000 });
+  await page.getByRole("button", { name: "고정본 발행", exact: true }).click({ timeout: 5000 });
   const title = page.getByRole("textbox", { name: "제목" });
   const publish = page.getByRole("button", { name: "발행", exact: true });
   await expect.poll(async () => (await title.inputValue()).length).toBe(120);

@@ -3,13 +3,9 @@ import type { ReactNode } from "react";
 
 import { localDevToolsEnabled } from "@/shared/config";
 import { AppSidebar, MobileSidebarTrigger } from "@/widgets/host-navigation";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/shared/ui/sidebar";
-
 import { HostThemeProvider } from "@/shared/lib/theme";
 import { themeInitScript } from "../config/theme-init";
+import { HostShell } from "./host-shell";
 
 import "../styles/globals.css";
 
@@ -24,15 +20,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
       <body className="font-sans" suppressHydrationWarning>
         <HostThemeProvider>
-        <SidebarProvider>
-          <AppSidebar showDevelopmentTools={localDevToolsEnabled()} />
-          <MobileSidebarTrigger />
-          <SidebarInset className="min-w-0">
-            <div className="min-h-svh w-full">
-              {children}
-            </div>
-          </SidebarInset>
-        </SidebarProvider>
+          <HostShell navigation={<>
+            <AppSidebar showDevelopmentTools={localDevToolsEnabled()} />
+            <MobileSidebarTrigger />
+          </>}>
+            {children}
+          </HostShell>
         </HostThemeProvider>
       </body>
     </html>

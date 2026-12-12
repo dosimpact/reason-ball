@@ -40,7 +40,7 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   const region = page.getByRole("region", { name: "분석 캔버스" });
   const sec = region.locator('[data-canvas-block="fundamentals"]');
   const fred = region.locator('[data-canvas-block="employment"]');
-  const status = region.getByRole("region", { name: "공유 및 PDF 준비 상태" });
+  const status = region.getByRole("region", { name: "고정본 발행 및 PDF 준비 상태" });
   try {
     await expect(fred.getByRole("cell", { name: "4.2" })).toBeVisible();
     await expect(status).toContainText("조회 대기");
@@ -52,7 +52,7 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   await expect(status.getByRole("listitem")).toContainText("샌디스크 실적 · 데이터 · 조회 실패");
   await expect(status).not.toContainText("미국 실업률");
   const menu = page.getByRole("button", { name: "캔버스 작업" });
-  await expect(page.getByRole("button", { name: "공유", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "고정본 발행", exact: true })).toBeDisabled();
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "PDF / 인쇄" })).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -65,7 +65,7 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
   await expect(sec.getByRole("cell", { name: "매출", exact: true })).toBeVisible();
   await expect(sec.getByRole("alert")).toHaveCount(0);
   await expect(status).toBeHidden();
-  await expect(page.getByRole("button", { name: "공유", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "고정본 발행", exact: true })).toBeEnabled();
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "PDF / 인쇄" })).toBeEnabled();
   expect(secRequests).toBe(2);

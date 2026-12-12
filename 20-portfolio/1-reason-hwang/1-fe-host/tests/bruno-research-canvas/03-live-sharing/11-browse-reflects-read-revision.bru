@@ -1,0 +1,19 @@
+meta {
+  name: browse reflects read revision
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/shares?q=revised&topic=Live
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body.items.map(item => item.id)).to.deep.equal([bru.getVar("liveId")]);
+}

@@ -1,0 +1,19 @@
+meta {
+  name: settings initially disabled
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body).to.equal(null);
+}

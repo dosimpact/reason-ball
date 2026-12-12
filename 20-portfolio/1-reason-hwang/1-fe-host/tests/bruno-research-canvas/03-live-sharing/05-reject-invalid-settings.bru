@@ -1,0 +1,23 @@
+meta {
+  name: reject invalid settings
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "listed": true,
+    "topic": "Live",
+    "threadId": "unexpected"
+  }
+}
+
+assert {
+  res.status: eq 400
+}
