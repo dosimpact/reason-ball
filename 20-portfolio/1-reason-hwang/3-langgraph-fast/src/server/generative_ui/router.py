@@ -14,7 +14,7 @@ from fastapi.responses import StreamingResponse
 from domains.generative_ui.actions import allowed_actions
 from domains.generative_ui.contracts import ActionError, Mode, UIRequest, validate_action
 from infrastructure.llm.ui_model import ModelSettings
-from graph.agents.generative_ui.workflow import build_ui_graph
+from graph.agents.generative_ui import build_ui_graph
 from server.generative_ui.gate import StreamGate
 from server.sec_chat.activity_stream import activity_stream
 

@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from pydantic import BaseModel, Field
 
 from domains.sec_modeling.store import GraphStore as SecModelingGraphStore
-from graph.agents.main_graph.workflow import run_graph
+from graph.agents.main_graph import run_graph
 from infrastructure.neo4j import prepare_neo4j_schema
 from infrastructure.postgres import PostgresRuntime
 from infrastructure.postgres.a2a_task_repository import PostgresA2ATaskRepository

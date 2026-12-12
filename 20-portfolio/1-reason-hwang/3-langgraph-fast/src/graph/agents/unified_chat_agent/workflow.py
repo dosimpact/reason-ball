@@ -15,7 +15,7 @@ from domains.sec_tools.tools import compact
 from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.request import AnalysisRequest
 from graph.identifiers import UNIFIED_CHAT_GRAPH_ID
-from graph.subgraphs.sec_research_ui.workflow import verified_financial_program
+from graph.subgraphs.sec_research_ui import verified_financial_program
 from graph.agents.unified_chat_agent.policies.comparison import (
     comparison_requirements,
     missing_comparisons,

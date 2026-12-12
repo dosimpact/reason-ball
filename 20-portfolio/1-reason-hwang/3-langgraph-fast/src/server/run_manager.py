@@ -20,7 +20,7 @@ from graph.identifiers import (
     RESEARCH_CANVAS_PREPARE_NODE,
     same_graph,
 )
-from graph.agents.research_canvas_agent.nodes.conversation import (
+from graph.agents.research_canvas_agent import (
     conversation_channels,
     project_conversation,
 )
@@ -39,7 +39,7 @@ DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata"
 def prepare_canvas_run(graph_id, payload, assistant_config):
     if not same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID):
         return payload
-    from graph.agents.research_canvas_agent.workflow import ResearchCanvasInput
+    from graph.agents.research_canvas_agent import ResearchCanvasInput
 
     for config in (assistant_config, payload.get("config")):
         if config is not None and not isinstance(config, dict):
@@ -64,7 +64,7 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
     input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
     input_with_defaults.update(run_input or {})
     payload = {**payload, "input": input_with_defaults}
-    from graph.agents.research_canvas_agent.nodes.turn_nodes import (
+    from graph.agents.research_canvas_agent import (
         FINALIZE_RESEARCH_NODE,
         SKILL_METADATA_NODE,
     )

@@ -14,10 +14,9 @@ from pydantic import BaseModel, Field
 
 from domains.sec_chat.conversation import ConversationMessage, ConversationRequest
 from domains.sec_tools.research_answer import build_verified_research_answer
-from graph.subgraphs.sec_research_ui.workflow import build_research_ui_graph
-from graph.agents.unified_chat_agent.state import UnifiedChatInput
-from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent
-from graph.agents.sec_intelligent_ui.workflow import chat_model
+from graph.subgraphs.sec_research_ui import build_research_ui_graph
+from graph.agents.unified_chat_agent import UnifiedChatInput, build_unified_chat_agent
+from graph.agents.sec_intelligent_ui import chat_model
 from server.sec_chat.activity_stream import activity_stream
 from server.sec_chat.router import event
 
