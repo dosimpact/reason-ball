@@ -18,11 +18,11 @@ PACKAGE = Path(__file__).resolve().parents[1]
 
 
 def verify_installation():
-    from graph.subgraph.openui_output.catalog import load_openui_catalog
+    from graph.subgraphs.openui_output.prompts.catalog import load_openui_catalog
     from server.postgres_run_manager import execution_version
     from settings import DEFAULT_BFF_URL, DEFAULT_UI_VALIDATOR_URL
 
-    for module in ("settings", "server.server", "graph.subgraph.openui_output.catalog"):
+    for module in ("settings", "server.server", "graph.subgraphs.openui_output.prompts.catalog"):
         spec = find_spec(module)
         assert spec and spec.origin
         assert Path(spec.origin).resolve().is_relative_to(Path(sys.prefix).resolve()), spec.origin

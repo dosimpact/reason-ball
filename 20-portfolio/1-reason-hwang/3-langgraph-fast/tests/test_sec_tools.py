@@ -17,7 +17,7 @@ from domains.sec_tools.agent import (
 )
 from domains.sec_tools.tools import SecBffClient, build_sec_tools
 from domains.tenk.sec_client import SecReadError
-from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_sec_deep_agent
+from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent as build_sec_deep_agent
 from tests.test_sec_intelligent_ui import FILING, HTML
 
 

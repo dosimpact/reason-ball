@@ -28,15 +28,15 @@ def _rpc(request_id: Any, *, result: Any = None, error: dict[str, Any] | None = 
 async def _call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     async with _run_slots:
         if name == "main_graph":
-            from graph.primary_graphs.main_graph.workflow import run_graph
+            from graph.agents.main_graph.workflow import run_graph
 
             result = await run_graph(arguments.get("message", ""), arguments.get("provider", "openai"))
         elif name == "tenk_subgraph":
-            from graph.subgraph.tenk.workflow import run_tenk_graph
+            from graph.subgraphs.tenk.workflow import run_tenk_graph
 
             result = await run_tenk_graph(arguments.get("query", ""), arguments.get("selected_filing"))
         elif name == "starter_graph":
-            from graph.subgraph.starter_graph.workflow import (
+            from graph.subgraphs.starter_graph.workflow import (
                 get_last_ai_message,
                 run_starter_graph,
             )

@@ -224,7 +224,7 @@ export function researchCanvasClient() {
 <h3>소스에서 확인하기</h3>
 <details><summary>노드 연결과 분기 선언</summary>
 <p>정적 간선은 add_edge로 연결합니다. destinations에 표시된 런타임 분기는 각 노드가 반환하는 Command(goto=...)로 결정됩니다. recursion_limit=48은 그래프 실행 단계의 상한이며 조사 모델에는 별도 호출 예산이 있습니다.</p>
-<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/workflow.py:55</code></p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/agents/research_canvas_agent/workflow.py:55</code></p>
 <pre tabindex="0"><code>graph = StateGraph(ResearchCanvasState, input_schema=ResearchCanvasInput, output_schema=ResearchCanvasOutput)
 graph.add_node(RESEARCH_CANVAS_PREPARE_NODE, prepare_turn)
 graph.add_node(SKILL_METADATA_NODE, load_skills)
@@ -247,7 +247,7 @@ graph.add_edge(RESEARCH_CANVAS_COMMIT_NODE, END)
 return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=48)</code></pre></details>
 <details><summary>편집을 Host에 보내는 HTTP 계약</summary>
 <p>Host는 validate·stage·commit의 세 모드를 같은 경로에서 처리합니다. 프로그램 검증 포트는 환경 설정값에 따릅니다. 코드에 보이는 2800은 이 호출의 설정 누락 시 기본값이며, 현재 작업공간의 Host 기본 포트는 2983입니다.</p>
-<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/draft_document.py:34</code></p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/agents/research_canvas_agent/nodes/draft_document.py:34</code></p>
 <pre tabindex="0"><code>async def _validate_draft(mode: Literal[&quot;validate&quot;, &quot;stage&quot;, &quot;commit&quot;], document: dict, **fields) -&gt; dict:
     url = os.getenv(&quot;SEC_CHAT_UI_VALIDATOR_URL&quot;, &quot;http://127.0.0.1:2800/api/sec-ui/validate&quot;)
     async with httpx.AsyncClient(timeout=30) as client:
@@ -273,7 +273,7 @@ return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=
     return result</code></pre></details>
 <details><summary>실행 상태에서 저장 준비 상태로 전환</summary>
 <p>일반 조사 경로는 완료된 답변과 검증한 작업본 후보를 준비하고, 실행 객체는 해제합니다. 이 함수가 반환한 준비 상태를 다음 커밋 노드가 읽습니다.</p>
-<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/turn_nodes.py:258</code></p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/agents/research_canvas_agent/nodes/turn_nodes.py:258</code></p>
 <pre tabindex="0"><code>async def finalize_research(state: ResearchCanvasState):
     turn = _turn_runtime(state)
     try:
@@ -286,7 +286,7 @@ return graph.compile(name=RESEARCH_CANVAS_GRAPH_ID).with_config(recursion_limit=
         _execution_error(state.get(&quot;turnId&quot;), error)</code></pre></details>
 <details><summary>작업본과 대화 커밋</summary>
 <p>이미 단계별로 합친 연결 작업본은 패치를 다시 적용하지 않습니다. 검증이 끝나면 대화 채널과 작업본을 한 업데이트에 모으고 리비전을 한 번 올립니다.</p>
-<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/primary_graphs/research_canvas_agent/node/commit_turn.py:50</code></p>
+<p><strong>구현 발췌</strong> · <code>3-langgraph-fast/src/graph/agents/research_canvas_agent/nodes/commit_turn.py:50</code></p>
 <pre tabindex="0"><code>operation = {&quot;operation&quot;: pending[&quot;operation&quot;]} if pending[&quot;operation&quot;] else {}
 committed = await commit_draft_turn(
     pending[&quot;staged&quot;], [] if pending[&quot;connected&quot;] else result[&quot;patches&quot;],

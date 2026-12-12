@@ -1,4 +1,4 @@
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.index_change_panel import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.index_change_panel import (
     index_change_panel,
 )
 

@@ -14,12 +14,12 @@ from graph.identifiers import (
     RESEARCH_CANVAS_GRAPH_ID,
     RESEARCH_CANVAS_PREPARE_NODE,
 )
-from graph.primary_graphs.research_canvas_agent import workflow
-from graph.primary_graphs.research_canvas_agent.conversation import (
+from graph.agents.research_canvas_agent import workflow
+from graph.agents.research_canvas_agent.nodes.conversation import (
     conversation_channels,
 )
-from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
-from graph.primary_graphs.research_canvas_agent.state import (
+from graph.agents.research_canvas_agent.nodes import commit_turn as commit_node
+from graph.agents.research_canvas_agent.state import (
     ResearchCanvasInput,
     ResearchCanvasState,
 )

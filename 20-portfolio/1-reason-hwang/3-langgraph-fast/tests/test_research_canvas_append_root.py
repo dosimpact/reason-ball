@@ -1,6 +1,6 @@
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+from graph.agents.research_canvas_agent.nodes.openui.program import (
     append_children,
     new_canvas_item_errors,
     statements,

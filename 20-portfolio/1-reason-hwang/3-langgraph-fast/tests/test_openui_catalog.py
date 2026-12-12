@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from domains.technical_analysis.presentation import presentation_input
-from graph.subgraph.openui_output import catalog
-from graph.subgraph.openui_output.workflow import GeneratedUI, _compose_ui
+from graph.subgraphs.openui_output.prompts import catalog
+from graph.subgraphs.openui_output.workflow import GeneratedUI, _compose_ui
 from tests.test_technical_analysis_agent import report_state
 
 

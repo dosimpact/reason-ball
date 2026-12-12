@@ -14,11 +14,11 @@ from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from graph.primary_graphs.research_canvas_agent.node.openui.program import render, scoped_patch, statements
-from graph.primary_graphs.research_canvas_agent.prompts.turn import EDIT_PROMPT
-from graph.provider.ui_model import OAuthResponsesChatOpenAI
-from graph.subgraph.openui_output.catalog import CATALOG_PATH, load_openui_catalog
-from graph.subgraph.openui_output.workflow import GeneratedUI, _compose_ui
+from graph.agents.research_canvas_agent.nodes.openui.program import render, scoped_patch, statements
+from graph.agents.research_canvas_agent.prompts.turn import EDIT_PROMPT
+from infrastructure.llm.ui_model import OAuthResponsesChatOpenAI
+from graph.subgraphs.openui_output.prompts.catalog import CATALOG_PATH, load_openui_catalog
+from graph.subgraphs.openui_output.workflow import GeneratedUI, _compose_ui
 
 DIRECTORY = Path(__file__).resolve().parent
 ROOT = DIRECTORY.parents[2]
@@ -152,7 +152,7 @@ async def run_trial(model, case, initial):
 
 
 async def run(args):
-    logging.getLogger("graph.subgraph.openui_output.workflow").disabled = True
+    logging.getLogger("graph.subgraphs.openui_output.workflow").disabled = True
     cases = json.loads(args.cases.read_text())
     messages = {case["id"]: await initial_messages(case) for case in cases}
     model_ids = args.models or MODELS

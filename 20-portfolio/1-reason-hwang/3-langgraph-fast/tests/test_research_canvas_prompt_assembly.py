@@ -1,4 +1,4 @@
-from graph.primary_graphs.research_canvas_agent.prompts.research import load_research_prompt
+from graph.agents.research_canvas_agent.prompts.research import load_research_prompt
 
 
 def test_main_and_ordered_defaults_are_loaded_without_catalog_bodies(tmp_path):
@@ -15,7 +15,7 @@ def test_main_and_ordered_defaults_are_loaded_without_catalog_bodies(tmp_path):
 
 
 def test_company_analysis_activates_the_filing_tools_profile():
-    from graph.primary_graphs.research_canvas_agent.prompts.compose import (
+    from graph.agents.research_canvas_agent.prompts.compose import (
         PromptSelection,
         select_prompt_profiles,
     )

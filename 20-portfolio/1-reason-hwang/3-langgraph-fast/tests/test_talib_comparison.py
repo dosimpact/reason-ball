@@ -3,12 +3,12 @@
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from graph.primary_graphs.talib_agent.completion import (
+from graph.agents.unified_chat_agent.policies.comparison import (
     comparison_requirements,
     missing_comparisons,
 )
-from graph.primary_graphs.talib_agent.tools import build_tools
-from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
+from graph.agents.unified_chat_agent.tools.talib import build_tools
+from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
 from tests.test_talib_agent_graph import PresentationModel, call, fetcher
 
 

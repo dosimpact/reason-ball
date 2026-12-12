@@ -11,21 +11,21 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent import workflow
-from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
-from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
-from graph.primary_graphs.research_canvas_agent.node import turn_execution
-from graph.primary_graphs.research_canvas_agent.node.deep_research import ResearchResult
-from graph.primary_graphs.research_canvas_agent.node.openui import (
+from graph.agents.research_canvas_agent import workflow
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
+from graph.agents.research_canvas_agent.nodes import commit_turn as commit_node
+from graph.agents.research_canvas_agent.nodes import turn_execution
+from graph.agents.research_canvas_agent.nodes.deep_research import ResearchResult
+from graph.agents.research_canvas_agent.nodes.openui import (
     edit_validation,
     rendering,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import (
+from graph.agents.research_canvas_agent.schemas import (
     MAX_CANVAS_PROGRAM_LENGTH,
     PanelPlan,
     SecQuery,
 )
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 
 def _document():
@@ -553,7 +553,7 @@ async def test_full_program_length_limit_stops_update_after_one_model_attempt(mo
 
 @pytest.mark.asyncio
 async def test_rich_text_edit_uses_saved_document_and_stages_only_the_target_binding(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent.node.openui.rich_text import (
+    from graph.agents.research_canvas_agent.nodes.openui.rich_text import (
         RichTextEdit,
         rich_text_block,
         rich_text_document,

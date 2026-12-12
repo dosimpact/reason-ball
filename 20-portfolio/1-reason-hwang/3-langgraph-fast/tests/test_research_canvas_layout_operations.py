@@ -2,11 +2,11 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
-from graph.primary_graphs.research_canvas_agent.tools.editing.layout_operations import (
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
+from graph.agents.research_canvas_agent.tools.editing.layout_operations import (
     requested_canvas_operation,
 )
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
 
@@ -107,7 +107,7 @@ async def test_managed_operation_uses_one_authoritative_checkpoint(monkeypatch, 
             "conversation": [{**turn, "answer": "선택한 블록을 옮겼습니다."}],
         }
 
-    monkeypatch.setattr("graph.primary_graphs.research_canvas_agent.node.commit_turn.commit_draft_turn", commit)
+    monkeypatch.setattr("graph.agents.research_canvas_agent.nodes.commit_turn.commit_draft_turn", commit)
     payload = {
         "question": "한 칸 위로 옮겨줘",
         "contextMode": "auto",

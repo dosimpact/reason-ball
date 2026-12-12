@@ -20,7 +20,7 @@ from domains.sec_modeling.pilot_filing_context import (
     synthesis_rows,
 )
 from domains.sec_modeling.store import GraphStore
-from graph.primary_graphs.research_canvas_agent.tools.research.sec_research import (
+from graph.agents.research_canvas_agent.tools.research.sec_research import (
     _pilot_model_evidence,
 )
 from settings import get_settings

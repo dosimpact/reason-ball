@@ -5,6 +5,7 @@ from __future__ import annotations
 AGENTS = {"agents", "primary_graphs"}
 SUBGRAPHS = {"subgraphs", "subgraph"}
 GROUPS = AGENTS | SUBGRAPHS
+LEGACY = {"primary_graphs": "agents", "subgraph": "subgraphs", "node": "nodes"}
 MODULES = {"workflow.py", "composition.py", "state.py", "schemas.py", "__init__.py"}
 COMPONENTS = {
     "nodes",
@@ -60,6 +61,26 @@ def _slice(parts: Parts) -> Parts:
     while len(parts) >= end + 2 and parts[end] in SUBGRAPHS:
         end += 2
     return parts[:end]
+
+
+def legacy_import(module: str) -> str | None:
+    """Resolve obsolete graph paths even after their packages have been removed."""
+    parts = tuple(module.split("."))
+    if parts[:2] == ("graph", "provider"):
+        return "infrastructure.llm"
+    if len(parts) < 2 or parts[0] != "graph":
+        return None
+    if parts[1] in {"primary_graphs", "subgraph"}:
+        return f"graph.{LEGACY[parts[1]]}"
+    if parts[1] in GROUPS | {"shared"}:
+        # A node symbol exported by e.g. nodes/read.py is not a legacy directory.
+        start = 2 if parts[1] == "shared" else 3
+        for index in range(start, len(parts), 2):
+            if parts[index] in {"node", "subgraph"}:
+                return LEGACY[parts[index]]
+            if parts[index] != "subgraphs":
+                break
+    return None
 
 
 def missing_entrypoints(paths: set[str]):
@@ -160,6 +181,8 @@ def _boundary(
 
 def check_import(source: str, target: str) -> list[Finding]:
     """Check one resolved import. The target is a dotted module, excluding symbols."""
+    if replacement := legacy_import(target):
+        return [("ARCH-009", f"Use {replacement} instead of the legacy graph path")]
     src = tuple(source.removesuffix(".py").split("/"))
     dst = tuple(target.split("."))
     origin, destination = _slice(src), _slice(dst)

@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from graph.provider.agy_task import agy_tasks_enabled, delegate_agy_task
+from infrastructure.llm.agy_task import agy_tasks_enabled, delegate_agy_task
 
 
 @pytest.mark.asyncio

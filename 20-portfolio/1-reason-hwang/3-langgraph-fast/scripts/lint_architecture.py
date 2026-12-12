@@ -2,11 +2,19 @@
 
 import argparse
 import ast
+import json
+import symtable
 from collections import defaultdict
 from importlib.util import resolve_name
 from pathlib import Path
 
-from graph_rules import check_import, check_path, missing_entrypoints
+from graph_rules import (
+    LEGACY,
+    check_import,
+    check_path,
+    legacy_import,
+    missing_entrypoints,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 # Allowed cross-layer dependencies. Intra-layer graph rules are checked separately.
@@ -20,7 +28,6 @@ LAYERS = {
     "settings": ("ARCH-005", {"shared"}),
     "bootstrap": ("", set()),
 }
-LEGACY = {"primary_graphs": "agents", "subgraph": "subgraphs", "node": "nodes"}
 
 
 def module_name(path: Path) -> str:
@@ -38,12 +45,47 @@ def imports(tree, package, modules):
             base = resolve_name("." * node.level + (node.module or ""), package)
             for alias in node.names:
                 child = f"{base}.{alias.name}"
-                yield (
-                    node.lineno,
-                    child
-                    if child in modules or child in {"urllib.request", "http.client"}
-                    else base,
+                is_module = (
+                    child in modules
+                    or child in {"urllib.request", "http.client"}
+                    or (alias.name in {*LEGACY, "provider"} and legacy_import(child))
                 )
+                yield node.lineno, child if is_module else base
+
+
+def registry_errors(root: Path, paths: list[Path]):
+    catalog = root.parent / "langgraph.json"
+    if not catalog.exists() and root.resolve() != ROOT / "src":
+        return  # Isolated source trees may omit the deployment catalog.
+    config = json.loads(catalog.read_text(encoding="utf-8"))
+    graphs = config.get("graphs") if isinstance(config, dict) else None
+    if not isinstance(graphs, dict) or not graphs:
+        raise ValueError("langgraph.json must define a non-empty graphs mapping")
+
+    workflows = {}
+    for path in paths:
+        if (
+            len(path.parts) == 4
+            and path.name == "workflow.py"
+            and path.parts[:2] in {("graph", "agents"), ("graph", "subgraphs")}
+        ):
+            workflows[module_name(path)] = workflows[f"./src/{path.as_posix()}"] = path
+    for name, target in graphs.items():
+        module, _, symbol = str(target).partition(":")
+        key = f"GRAPH-011 langgraph.json graphs.{name} -> {target}"
+        path = workflows.get(module)
+        if path is None:
+            yield key, "Register an existing agents/ or subgraphs/ workflow.py"
+            continue
+        # Check top-level bindings without executing a graph or its model clients.
+        table = symtable.symtable(
+            (root / path).read_text(encoding="utf-8"), str(path), "exec"
+        )
+        if not any(
+            item.get_name() == symbol and (item.is_assigned() or item.is_imported())
+            for item in table.get_symbols()
+        ):
+            yield key, f"Missing graph export in {path}"
 
 
 def layer_errors(source, target):
@@ -97,6 +139,7 @@ def scan(root: Path) -> dict[str, str]:
         f"GRAPH-010 {entry}": detail
         for entry, detail in missing_entrypoints({path.as_posix() for path in paths})
     }
+    findings.update(registry_errors(root, paths))
     edges = defaultdict(dict)
     for path in paths:
         source = module_name(path)

@@ -13,7 +13,7 @@ from graph.identifiers import (
     RESEARCH_CANVAS_GRAPH_ID,
     canonical_chat_graph,
 )
-from graph.provider.agy_task import agy_tasks_enabled
+from infrastructure.llm.agy_task import agy_tasks_enabled
 from server.assistants.models import AssistantCreate, GraphSchemaNoId
 from server.distribution import distribution_file
 

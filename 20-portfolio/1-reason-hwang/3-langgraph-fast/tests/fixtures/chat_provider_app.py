@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from fastapi import FastAPI, HTTPException, Request
 
-from graph.provider.chat_model import ChatModelSettings
+from infrastructure.llm.chat_model import ChatModelSettings
 
 app = FastAPI()
 _lock = asyncio.Lock()

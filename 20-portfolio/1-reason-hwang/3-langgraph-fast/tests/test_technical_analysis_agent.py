@@ -11,13 +11,13 @@ from pydantic import ValidationError
 
 from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.report import AgentIndicator, crossing, indicator_signal
-from graph.primary_graphs.unified_chat_agent.state import UnifiedBusinessState
-from graph.primary_graphs.technical_analysis_agent.tools import build_tools
-from graph.primary_graphs.unified_chat_agent.workflow import (
+from graph.agents.unified_chat_agent.state import UnifiedBusinessState
+from graph.agents.unified_chat_agent.tools.technical_analysis import build_tools
+from graph.agents.unified_chat_agent.workflow import (
     build_unified_chat_agent as build_technical_analysis_agent,
 )
 from graph.shared.cache import CachedPriceData
-from graph.subgraph.price_agent.tools.yahoo_finance import (
+from graph.subgraphs.price_agent.tools.yahoo_finance import (
     PriceProviderError,
     _is_partial_bar,
     _is_partial_week,

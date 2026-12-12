@@ -1,5 +1,5 @@
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.market_programs import business_cycle
-from graph.primary_graphs.research_canvas_agent.node.openui.program import reachable_statements, statements
+from graph.agents.research_canvas_agent.nodes.openui.panels.market_programs import business_cycle
+from graph.agents.research_canvas_agent.nodes.openui.program import reachable_statements, statements
 
 
 def test_business_cycle_records_monthly_choices_and_rationale_with_matching_cli():

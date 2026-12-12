@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from graph.primary_graphs.research_canvas_agent.node.openui.rich_text import (
+from graph.agents.research_canvas_agent.nodes.openui.rich_text import (
     RichTextDocument,
     rich_text_block,
     rich_text_document,

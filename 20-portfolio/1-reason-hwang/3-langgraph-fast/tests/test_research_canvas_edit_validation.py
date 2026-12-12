@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui import edit_validation
-from graph.primary_graphs.research_canvas_agent.schemas import BLOCK_LIMIT_MESSAGE
+from graph.agents.research_canvas_agent.nodes.openui import edit_validation
+from graph.agents.research_canvas_agent.schemas import BLOCK_LIMIT_MESSAGE
 
 BASE = {
     "root": "root = Col([existing],3)",

@@ -4,16 +4,16 @@
     "."
   ],
   "graphs": {
-    "agy_task": "./src/graph/primary_graphs/agy_task/workflow.py:agy_task",
-    "main_graph": "./src/graph/primary_graphs/main_graph/workflow.py:main_graph",
-    "simple_llm": "./src/graph/primary_graphs/simple_llm/workflow.py:simple_llm",
-    "technical_analysis_graph": "./src/graph/subgraph/technical_analysis/workflow.py:technical_analysis_graph",
-    "price_agent": "./src/graph/subgraph/price_agent/workflow.py:price_agent_graph",
-    "starter_graph": "./src/graph/subgraph/starter_graph/workflow.py:starter_graph",
-    "tenk_subgraph": "./src/graph/subgraph/tenk/workflow.py:tenk_subgraph",
-    "unified_chat_agent": "graph.primary_graphs.unified_chat_agent.workflow:unified_chat_agent",
-    "research_canvas_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent",
-    "desk_agent": "./src/graph/primary_graphs/research_canvas_agent/workflow.py:research_canvas_agent"
+    "agy_task": "./src/graph/agents/agy_task/workflow.py:agy_task",
+    "main_graph": "./src/graph/agents/main_graph/workflow.py:main_graph",
+    "simple_llm": "./src/graph/agents/simple_llm/workflow.py:simple_llm",
+    "technical_analysis_graph": "./src/graph/subgraphs/technical_analysis/workflow.py:technical_analysis_graph",
+    "price_agent": "./src/graph/subgraphs/price_agent/workflow.py:price_agent_graph",
+    "starter_graph": "./src/graph/subgraphs/starter_graph/workflow.py:starter_graph",
+    "tenk_subgraph": "./src/graph/subgraphs/tenk/workflow.py:tenk_subgraph",
+    "unified_chat_agent": "graph.agents.unified_chat_agent.workflow:unified_chat_agent",
+    "research_canvas_agent": "./src/graph/agents/research_canvas_agent/workflow.py:research_canvas_agent",
+    "desk_agent": "./src/graph/agents/research_canvas_agent/workflow.py:research_canvas_agent"
   },
   "env": "./.env",
   "http": {

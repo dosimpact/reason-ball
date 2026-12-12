@@ -3,8 +3,8 @@
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from graph.primary_graphs.talib_agent.tools import build_tools
-from graph.subgraph.price_agent.tools import yahoo_finance
+from graph.agents.unified_chat_agent.tools.talib import build_tools
+from graph.subgraphs.price_agent.tools import yahoo_finance
 
 app = FastAPI()
 
@@ -69,7 +69,7 @@ def evidence():
 def tool_evidence():
     import json
 
-    from graph.primary_graphs.technical_analysis_agent.tools import (
+    from graph.agents.unified_chat_agent.tools.technical_analysis import (
         build_tools as ta_tools,
     )
     from tests.test_technical_analysis_agent import call, fixture_fetcher

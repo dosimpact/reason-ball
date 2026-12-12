@@ -91,7 +91,7 @@ async def test_cancellation_propagates():
 
 
 def http_client(monkeypatch, model=None, failure=None):
-    workflow = importlib.import_module('graph.primary_graphs.sec_intelligent_ui.workflow')
+    workflow = importlib.import_module('graph.agents.sec_intelligent_ui.workflow')
     def chat_model():
         if failure:
             raise failure

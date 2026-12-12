@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.deep_research import research_brief
-from graph.primary_graphs.research_canvas_agent.tools.research import sec_research
+from graph.agents.research_canvas_agent.nodes.deep_research import research_brief
+from graph.agents.research_canvas_agent.tools.research import sec_research
 from tests.fixtures.research_canvas_sec_tools_app import (
     FILING_IDS,
     QUESTION,
@@ -129,7 +129,7 @@ async def test_canvas_cites_model1_and_reports_its_coverage_when_model2_is_stale
 
 @pytest.mark.asyncio
 async def test_large_sec_tool_message_preserves_per_issuer_citations_and_full_observation(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent.node.deep_research import _MAX_TOOL_RESULT
+    from graph.agents.research_canvas_agent.nodes.deep_research import _MAX_TOOL_RESULT
 
     monkeypatch.setattr(sec_research, "SecBffClient", lambda **kwargs: sec_client([], long_excerpts=True))
     model = SecFixtureModel()
@@ -151,9 +151,9 @@ async def test_large_sec_tool_message_preserves_per_issuer_citations_and_full_ob
 
 
 def test_graph_comparison_planner_and_renderer_keep_sources_for_each_issuer():
-    from graph.primary_graphs.research_canvas_agent.node.planning import _view_errors
-    from graph.primary_graphs.research_canvas_agent.node.turn_execution import _sec_graph_render_context
-    from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan, Plan
+    from graph.agents.research_canvas_agent.nodes.planning import _view_errors
+    from graph.agents.research_canvas_agent.nodes.turn_execution import _sec_graph_render_context
+    from graph.agents.research_canvas_agent.schemas import PanelPlan, Plan
 
     observations = {}
     for ticker, filing_id in FILING_IDS.items():
@@ -218,7 +218,7 @@ async def test_actual_agent_bound_sec_tools_for_graph_and_mixed_tasks(question, 
 async def test_graph_collection_requires_exact_missing_list_and_replays_period(monkeypatch):
     import httpx
     from domains.sec_tools.tools import SecBffClient
-    from graph.primary_graphs.research_canvas_agent.tools.research import filing_collection
+    from graph.agents.research_canvas_agent.tools.research import filing_collection
 
     writes = []
     edits = []
@@ -269,7 +269,7 @@ async def test_graph_collection_requires_exact_missing_list_and_replays_period(m
 
 @pytest.mark.asyncio
 async def test_ambiguous_issuer_and_empty_graph_stage_cannot_authorize_collection(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent.tools.research import filing_collection
+    from graph.agents.research_canvas_agent.tools.research import filing_collection
 
     monkeypatch.setattr(sec_research, "SecBffClient", lambda **kwargs: sec_client([]))
 

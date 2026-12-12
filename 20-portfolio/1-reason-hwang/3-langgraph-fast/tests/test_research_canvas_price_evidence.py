@@ -1,4 +1,4 @@
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.price_evidence import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.price_evidence import (
     price_evidence_view,
 )
 

@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from graph.primary_graphs.agy_task import workflow
+from graph.agents.agy_task import workflow
 
 
 @pytest.mark.asyncio

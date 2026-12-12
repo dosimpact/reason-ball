@@ -4,14 +4,14 @@ from domains.research_canvas.skill_catalog import (
     pin_prepared_skills,
     prepare_pinned_skills,
 )
-from graph.primary_graphs.research_canvas_agent.node.canvas_templates import (
+from graph.agents.research_canvas_agent.nodes.canvas_templates import (
     CANVAS_TEMPLATE_QUESTIONS,
 )
-from graph.primary_graphs.research_canvas_agent.node.skill_selection import (
+from graph.agents.research_canvas_agent.nodes.skill_selection import (
     active_skill_ids,
     automatic_skill_ids,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import Request
+from graph.agents.research_canvas_agent.schemas import Request
 
 
 @pytest.fixture(autouse=True)

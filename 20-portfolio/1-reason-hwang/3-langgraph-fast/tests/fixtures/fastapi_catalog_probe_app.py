@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock
 from fastapi_parity_app import app, validation_lifespan
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 
-from graph.primary_graphs.unified_chat_agent.workflow import (
+from graph.agents.unified_chat_agent.workflow import (
     build_unified_chat_agent,
 )
-from graph.subgraph.openui_output.catalog import load_openui_catalog
-from graph.subgraph.openui_output.workflow import validate_program
+from graph.subgraphs.openui_output.prompts.catalog import load_openui_catalog
+from graph.subgraphs.openui_output.workflow import validate_program
 from tests.fixtures.openui_composition_model import CompositionModel
 from tests.fixtures.openui_composition_http_app import priced_fixture
 

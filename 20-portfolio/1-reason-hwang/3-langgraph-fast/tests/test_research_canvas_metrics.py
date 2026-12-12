@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.tools.research import (
+from graph.agents.research_canvas_agent.tools.research import (
     research_metrics as metrics,
 )
 

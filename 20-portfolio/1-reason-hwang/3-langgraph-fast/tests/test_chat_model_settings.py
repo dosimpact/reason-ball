@@ -4,8 +4,8 @@ import os
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from graph.provider.chat_model import ChatModelSettings
-from graph.provider.ui_model import ModelSettings, OAuthResponsesChatOpenAI
+from infrastructure.llm.chat_model import ChatModelSettings
+from infrastructure.llm.ui_model import ModelSettings, OAuthResponsesChatOpenAI
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +85,7 @@ def test_legacy_ui_and_sec_settings_cannot_override_global_flag(monkeypatch, pro
         monkeypatch.setenv(prefix, "wrong-model")
         monkeypatch.setenv(prefix + "_BASE_URL", "http://wrong-host/v1")
         monkeypatch.setenv(prefix + "_PROVIDER", "api-key")
-    from graph.primary_graphs.sec_intelligent_ui.workflow import chat_model
+    from graph.agents.sec_intelligent_ui.workflow import chat_model
 
     settings = ChatModelSettings.from_env()
     ui = ModelSettings.from_env()
@@ -114,7 +114,7 @@ def test_ui_transport_and_role_follow_provider(monkeypatch, provider):
 
 @pytest.mark.parametrize("legacy_name", ["openai", "proxy", "chatgpt-oauth-proxy"])
 def test_main_graph_legacy_provider_argument_obeys_global_flag(monkeypatch, legacy_name):
-    from graph.provider import get_provider
+    from infrastructure.llm import get_provider
 
     assert get_provider(legacy_name).settings.provider == "oauth-proxy"
     monkeypatch.setenv("CHAT_LLM_PROVIDER", "openai")

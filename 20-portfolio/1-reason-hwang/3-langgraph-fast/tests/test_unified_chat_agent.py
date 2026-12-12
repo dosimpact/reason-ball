@@ -7,7 +7,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent
+from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent
 from tests.test_sec_tools import call
 from tests.test_talib_agent_graph import fetcher
 

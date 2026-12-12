@@ -136,10 +136,10 @@ class FixtureRegistry(registry_module.GraphRegistry):
         self.read_only_graphs = set(getattr(self, "read_only_graphs", ())) | {
             "qa_read_graph"
         }
-        from graph.primary_graphs.unified_chat_agent.workflow import (
+        from graph.agents.unified_chat_agent.workflow import (
             build_unified_chat_agent,
         )
-        from graph.subgraph.openui_output.workflow import validate_program
+        from graph.subgraphs.openui_output.workflow import validate_program
         from tests.fixtures.talib_http_app import fixed_followups
         from tests.test_technical_analysis_agent import fixture_fetcher
 

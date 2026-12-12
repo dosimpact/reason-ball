@@ -1,5 +1,6 @@
 """Exercise the architecture CLI against isolated source trees without importing them."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -205,3 +206,63 @@ def test_private_subgraph_is_visible_only_to_parent(tmp_path: Path) -> None:
         "from graph.agents.chat.subgraphs.research import run",
     )
     assert "GRAPH-007 server/caller.py" in lint(tmp_path, "--strict", expected=1)
+
+
+@pytest.mark.parametrize(
+    ("code", "replacement"),
+    [
+        ("import graph.primary_graphs.chat", "graph.agents"),
+        ("from graph import primary_graphs", "graph.agents"),
+        ("from graph.subgraph.price import run", "graph.subgraphs"),
+        ("from graph import subgraph", "graph.subgraphs"),
+        ("from .node.prepare import prepare", "nodes"),
+        ("from . import node", "nodes"),
+        ("from graph.provider import chat_model", "infrastructure.llm"),
+    ],
+)
+def test_importing_removed_graph_packages_fails(
+    tmp_path: Path, code: str, replacement: str
+) -> None:
+    write_source(tmp_path, "graph/agents/chat/__init__.py", "")
+    write_source(tmp_path, "graph/agents/chat/workflow.py", code)
+    output = lint(tmp_path, "--strict", expected=1)
+    assert "ARCH-009 graph/agents/chat/workflow.py" in output
+    assert replacement in output
+
+
+def test_registry_supports_aliases_and_both_target_formats(tmp_path: Path) -> None:
+    write_source(tmp_path, "graph/agents/chat/__init__.py", "")
+    write_source(
+        tmp_path,
+        "graph/agents/chat/workflow.py",
+        "from .nodes.read import node\nchat = node\nraise RuntimeError()",
+    )
+    write_source(tmp_path, "graph/agents/chat/nodes/read.py", "node = object()")
+    graphs = {
+        "chat": "graph.agents.chat.workflow:chat",
+        "legacy_chat": "./src/graph/agents/chat/workflow.py:chat",
+    }
+    (tmp_path / "langgraph.json").write_text(
+        json.dumps({"graphs": graphs}), encoding="utf-8"
+    )
+    lint(tmp_path, "--strict")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "graph.primary_graphs.chat.workflow:chat",
+        "./src/graph/subgraph/chat/workflow.py:chat",
+        "./src/graph/subgraphs/gone/workflow.py:chat",
+        "graph.subgraphs.chat.workflow:missing",
+        "graph.subgraphs.chat.workflow",
+    ],
+)
+def test_registry_rejects_stale_targets(tmp_path: Path, target: str) -> None:
+    write_source(tmp_path, "graph/subgraphs/chat/__init__.py", "")
+    write_source(tmp_path, "graph/subgraphs/chat/workflow.py", "chat = object()")
+    (tmp_path / "langgraph.json").write_text(
+        json.dumps({"graphs": {"chat": target}}), encoding="utf-8"
+    )
+    output = lint(tmp_path, "--strict", expected=1)
+    assert f"GRAPH-011 langgraph.json graphs.chat -> {target}" in output

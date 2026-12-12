@@ -130,7 +130,7 @@ async def test_unified_chat_calculates_all20_with_or_without_empty_canvas_contex
     from langchain_core.messages import AIMessage,HumanMessage
     from tests.fixtures.openui_composition_model import CompositionModel
     from tests.test_technical_analysis_agent import fixture_fetcher
-    from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent
+    from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent
 
     class ToolModel(FakeMessagesListChatModel):
         def bind_tools(self,*args,**kwargs):

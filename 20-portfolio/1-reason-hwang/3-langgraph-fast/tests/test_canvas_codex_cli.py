@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from graph.provider.canvas_runtime import CanvasAgentRequest, CanvasMcpEndpoint
-from graph.provider.codex_cli import run_codex_cli
+from infrastructure.llm.canvas_runtime import CanvasAgentRequest, CanvasMcpEndpoint
+from infrastructure.llm.codex_cli import run_codex_cli
 
 
 @pytest.fixture

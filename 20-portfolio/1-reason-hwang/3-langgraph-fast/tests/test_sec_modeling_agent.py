@@ -11,8 +11,8 @@ from pydantic import ValidationError
 from domains.sec_modeling_agent.tools import build_sec_modeling_test_tools
 from domains.sec_tools.tools import SecBffClient
 from domains.tenk.sec_client import SecReadError
-from graph.primary_graphs.unified_chat_agent.state import UnifiedBusinessState
-from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent as build_sec_modeling_agent
+from graph.agents.unified_chat_agent.state import UnifiedBusinessState
+from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent as build_sec_modeling_agent
 
 
 class Client:

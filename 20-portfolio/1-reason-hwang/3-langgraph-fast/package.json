@@ -23,7 +23,7 @@
     "test:sec-chat:api": "cd bruno-api-tests && ../node_modules/.bin/bru run 02-modeling/sec-chat/17-sec-intelligent-ui --env local",
     "test:sec-tools": "uv run pytest tests/test_sec_tools.py tests/test_sec_intelligent_ui.py tests/test_sec_admin_chat.py",
     "test:generative-ui:api": "cd bruno-api-tests && ../node_modules/.bin/bru run 01-langgraph/chat/18-generative-ui --env openui-validation",
-    "test:technical-analysis": "uv run pytest tests/test_technical_analysis_agent.py tests/graph/subgraph/price_agent tests/infrastructure/technical_analysis tests/graph/shared/cache",
+    "test:technical-analysis": "uv run pytest tests/test_technical_analysis_agent.py tests/graph/subgraphs/price_agent tests/infrastructure/technical_analysis tests/graph/shared/cache",
     "test:technical-analysis:api": "cd bruno-api-tests && ../node_modules/.bin/bru run 01-langgraph/technical-analysis/19-technical-analysis --env local",
     "model1:sample": "uv run --env-file .env python scripts/tenk_model1_sample.py",
     "test:model1": "uv run pytest tests/test_document_structure.py",

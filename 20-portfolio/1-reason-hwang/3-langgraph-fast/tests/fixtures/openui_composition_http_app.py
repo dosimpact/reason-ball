@@ -6,8 +6,8 @@ from dataclasses import replace
 from fastapi import FastAPI
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.primary_graphs.research_canvas_agent.workflow import research_canvas_agent
-from graph.primary_graphs.unified_chat_agent.workflow import build_unified_chat_agent
+from graph.agents.research_canvas_agent.workflow import research_canvas_agent
+from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent
 from server.assistants import router as assistants_router
 from server.assistants.repository import InMemoryAssistantRepository
 from server.assistants.router import configure_graph_registry, set_assistant_repository

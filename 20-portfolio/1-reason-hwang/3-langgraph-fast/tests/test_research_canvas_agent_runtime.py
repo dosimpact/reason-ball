@@ -4,19 +4,19 @@ import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from graph.primary_graphs.research_canvas_agent.node import turn_execution
-from graph.primary_graphs.research_canvas_agent.node.agent_runtime import (
+from graph.agents.research_canvas_agent.nodes import turn_execution
+from graph.agents.research_canvas_agent.nodes.agent_runtime import (
     _CLI_PROMPT,
     selected_agent_runtime,
 )
-from graph.primary_graphs.research_canvas_agent.node.deep_research import research_brief
-from graph.primary_graphs.research_canvas_agent.tools.editing.agent_edit_input import (
+from graph.agents.research_canvas_agent.nodes.deep_research import research_brief
+from graph.agents.research_canvas_agent.tools.editing.agent_edit_input import (
     AgentEditInput,
 )
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
-from graph.provider import agy_acp, codex_cli
+from infrastructure.llm import agy_acp, codex_cli
 
 
 def test_runtime_setting_is_explicit(monkeypatch):
@@ -144,7 +144,7 @@ async def test_answer_only_agent_can_render_inline_but_cannot_mutate_a_draft(mon
 
 @pytest.mark.asyncio
 async def test_stateless_turn_emits_all_applicable_patches():
-    from graph.primary_graphs.research_canvas_agent.node.edit_batch import (
+    from graph.agents.research_canvas_agent.nodes.edit_batch import (
         stage_edit_batch,
     )
 

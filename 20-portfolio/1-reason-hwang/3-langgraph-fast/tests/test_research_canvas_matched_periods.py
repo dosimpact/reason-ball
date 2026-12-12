@@ -1,12 +1,12 @@
 from datetime import date
 
-from graph.primary_graphs.research_canvas_agent.node.research_response import (
+from graph.agents.research_canvas_agent.nodes.research_response import (
     source_refresh_summary,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research.conditional_returns import (
+from graph.agents.research_canvas_agent.tools.research.conditional_returns import (
     monthly_return_rows,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research.liquidity_comparison import (
+from graph.agents.research_canvas_agent.tools.research.liquidity_comparison import (
     matched_changes,
 )
 

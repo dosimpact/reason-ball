@@ -4,13 +4,13 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import tool
 from openai import BadRequestError
 
-from graph.primary_graphs.research_canvas_agent.node import deep_research
-from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+from graph.agents.research_canvas_agent.nodes import deep_research
+from graph.agents.research_canvas_agent.nodes.deep_research import (
     _invoke_loop,
     _research_inputs,
     _ResearchTools,
 )
-from graph.provider.ui_model import ModelSettings
+from infrastructure.llm.ui_model import ModelSettings
 
 
 @tool

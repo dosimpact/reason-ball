@@ -1,12 +1,12 @@
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
-from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+from graph.agents.research_canvas_agent.nodes.openui.program import statements
+from graph.agents.research_canvas_agent.nodes.turn_execution import (
     _draft_request,
     _ticker_binding,
     _visible_query,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import PriceQuery
+from graph.agents.research_canvas_agent.schemas import PriceQuery
 
 
 @pytest.mark.parametrize(

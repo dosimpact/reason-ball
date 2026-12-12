@@ -1,6 +1,6 @@
 # LangGraph 디렉터리와 의존성
 
-새 그래프는 `agents/<이름>/`, 여러 그래프에서 재사용하는 실행 흐름은 `subgraphs/<이름>/`에 둡니다. 한 그래프에서만 쓰는 하위 그래프는 그 그래프의 `subgraphs/<이름>/`에 둡니다. 작은 공통 구성 요소는 `graph/shared/`에 둡니다. 기존 `primary_graphs/`, `subgraph/`, `node/` 경로는 이전 대상입니다.
+새 그래프는 `agents/<이름>/`, 여러 그래프에서 재사용하는 실행 흐름은 `subgraphs/<이름>/`에 둡니다. 한 그래프에서만 쓰는 하위 그래프는 그 그래프의 `subgraphs/<이름>/`에 둡니다. 작은 공통 구성 요소는 `graph/shared/`에 둡니다. 노드는 `nodes/`에 둡니다. LLM 공급자 구현은 `infrastructure/llm/`이 소유합니다.
 
 ## 읽는 순서
 
@@ -11,7 +11,7 @@
 
 나머지 구성 요소는 필요한 것만 만듭니다. 도구는 `tools/`, 모델 지시문은 `prompts/`, 호출 전후 처리는 `middleware/`, 실행 조건은 `policies/`, 결과 표현은 `presentation/`에 둡니다. Agent 간 직접 import는 금지합니다. 공용 하위 그래프도 패키지 공개 API로 호출합니다.
 
-[Unified Chat](primary_graphs/unified_chat_agent/workflow.py)의 실행 순서는 prepare → analyze → present → finalize입니다. [조립 코드](primary_graphs/unified_chat_agent/composition.py)에서 SEC 도구와 에이전트를 구성합니다. [미들웨어](primary_graphs/unified_chat_agent/middleware/business_tools.py)는 모델에 보여 줄 도구를 고른 뒤 호출 시점에도 [같은 쓰기 정책](primary_graphs/unified_chat_agent/policies/sec_authorization.py)을 적용합니다.
+[Unified Chat](agents/unified_chat_agent/workflow.py)의 실행 순서는 prepare → analyze → present → finalize입니다. [조립 코드](agents/unified_chat_agent/composition.py)에서 SEC 도구와 에이전트를 구성합니다. [미들웨어](agents/unified_chat_agent/middleware/business_tools.py)는 모델에 보여 줄 도구를 고른 뒤 호출 시점에도 [같은 쓰기 정책](agents/unified_chat_agent/policies/sec_authorization.py)을 적용합니다.
 
 ## 검사
 

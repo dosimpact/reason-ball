@@ -6,13 +6,13 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from graph.provider import reasoning_summary
-from graph.provider.reasoning_summary import (
+from infrastructure.llm import reasoning_summary
+from infrastructure.llm.reasoning_summary import (
     MAX_REASONING_SUMMARY_CHARS,
     active_reasoning_summary_collector,
     capture_reasoning_summaries,
 )
-from graph.provider.ui_model import ModelSettings
+from infrastructure.llm.ui_model import ModelSettings
 
 
 def event(kind, **fields):

@@ -5,8 +5,8 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import tool
 
-from graph.primary_graphs.research_canvas_agent.node.deep_research import research_brief
-from graph.primary_graphs.research_canvas_agent.tools import prompt_catalog
+from graph.agents.research_canvas_agent.nodes.deep_research import research_brief
+from graph.agents.research_canvas_agent.tools import prompt_catalog
 
 
 def browse(action, path="", offset=0):
@@ -97,7 +97,7 @@ async def test_graph_reads_methodology_without_creating_observations():
 
 @pytest.mark.asyncio
 async def test_catalog_traversal_preserves_research_budget_and_stops_at_its_own_limit(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent.node import deep_research
+    from graph.agents.research_canvas_agent.nodes import deep_research
 
     class Model(FakeMessagesListChatModel):
         def bind_tools(self, tools, **kwargs):

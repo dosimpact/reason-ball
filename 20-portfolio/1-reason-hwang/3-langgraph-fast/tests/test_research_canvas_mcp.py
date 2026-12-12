@@ -6,8 +6,8 @@ from langchain_core.tools import tool
 from mcp import ClientSession, types
 from mcp.client.streamable_http import streamable_http_client
 
-from graph.primary_graphs.research_canvas_agent.node.canvas_mcp import open_canvas_mcp
-from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+from graph.agents.research_canvas_agent.nodes.canvas_mcp import open_canvas_mcp
+from graph.agents.research_canvas_agent.nodes.deep_research import (
     _research_inputs,
     _ResearchTools,
 )

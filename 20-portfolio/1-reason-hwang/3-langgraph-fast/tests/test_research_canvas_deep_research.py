@@ -5,13 +5,13 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import Field
 
-from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+from graph.agents.research_canvas_agent.nodes.deep_research import (
     research_brief,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research import (
+from graph.agents.research_canvas_agent.tools.research import (
     filing_collection,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research.qualitative_sources import (
+from graph.agents.research_canvas_agent.tools.research.qualitative_sources import (
     read_qualitative_references,
 )
 
@@ -304,7 +304,7 @@ async def test_research_loop_rejects_unavailable_evidence_and_unregistered_tool(
 
 @pytest.mark.asyncio
 async def test_research_preserves_monthly_price_changes_without_yoy_baseline(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent.tools.research import (
+    from graph.agents.research_canvas_agent.tools.research import (
         monthly_comparison,
     )
 

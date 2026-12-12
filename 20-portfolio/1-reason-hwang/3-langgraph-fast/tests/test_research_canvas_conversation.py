@@ -7,28 +7,28 @@ from pydantic import ValidationError
 
 from domains.research_canvas.data import ResearchCanvasDataError
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent.conversation import (
+from graph.agents.research_canvas_agent.nodes.conversation import (
     conversation_channels,
     managed_result_receiver,
     project_conversation,
 )
-from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+from graph.agents.research_canvas_agent.nodes.openui.program import (
     append_children,
     reachable_statements,
     scoped_patch,
     statements,
 )
-from graph.primary_graphs.research_canvas_agent.node.openui.rendering import (
+from graph.agents.research_canvas_agent.nodes.openui.rendering import (
     _visual_program,
 )
-from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+from graph.agents.research_canvas_agent.nodes.turn_execution import (
     _draft_request,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan, Request
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.schemas import PanelPlan, Request
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 PROGRAM = (
     "root = Col([left,right],3)\n"
@@ -121,7 +121,7 @@ class ResearchCanvasModel:
 def isolate_research_loop(monkeypatch):
     async def empty_brief(*args):
         return SimpleNamespace(brief="", observations={})
-    monkeypatch.setattr("graph.primary_graphs.research_canvas_agent.node.turn_execution.research_brief", empty_brief)
+    monkeypatch.setattr("graph.agents.research_canvas_agent.nodes.turn_execution.research_brief", empty_brief)
 
 
 async def valid(_program):
@@ -742,7 +742,7 @@ async def test_new_canvas_research_precedes_planning_for_both_entry_points(legac
         return {"rows": [{"date": "2026-01-01", "value": 3}], "source": "FRED"}
 
     async def investigate(model, question, ticker, read, status):
-        from graph.primary_graphs.research_canvas_agent.schemas import FredQuery
+        from graph.agents.research_canvas_agent.schemas import FredQuery
         snapshot = await read(FredQuery(series="FEDFUNDS"))
         return SimpleNamespace(brief=f"FEDFUNDS {snapshot['rows'][0]['value']}%", observations={})
 
@@ -1179,7 +1179,7 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
         return {**source, "conversation": [*source["conversation"], turn]}
 
     monkeypatch.setattr(
-        "graph.primary_graphs.research_canvas_agent.node.commit_turn.commit_draft_turn", commit,
+        "graph.agents.research_canvas_agent.nodes.commit_turn.commit_draft_turn", commit,
     )
     payload = {
         "question": "Explain this panel",

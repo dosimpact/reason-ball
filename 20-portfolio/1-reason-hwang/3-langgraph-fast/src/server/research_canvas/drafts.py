@@ -9,8 +9,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from graph.primary_graphs.research_canvas_agent.conversation import validate_turn_ids
-from graph.primary_graphs.research_canvas_agent.draft_document import (
+from graph.agents.research_canvas_agent.nodes.conversation import validate_turn_ids
+from graph.agents.research_canvas_agent.nodes.draft_document import (
     normalize_draft_ticker,
     validate_draft_document,
 )

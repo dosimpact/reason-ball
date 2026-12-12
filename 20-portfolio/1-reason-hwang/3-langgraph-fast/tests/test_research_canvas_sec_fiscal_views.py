@@ -1,4 +1,4 @@
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.sec_fiscal_views import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.sec_fiscal_views import (
     fiscal_view,
     requested_quarterly_net_income,
     requested_quarterly_revenue,
@@ -108,10 +108,10 @@ def test_ttm_per_calculates_only_from_the_four_displayed_contiguous_quarters():
 
 
 def test_fiscal_plan_does_not_override_a_quarterly_measure():
-    from graph.primary_graphs.research_canvas_agent.node.openui.panels.sec_fiscal_views import (
+    from graph.agents.research_canvas_agent.nodes.openui.panels.sec_fiscal_views import (
         requested_fiscal_view,
     )
-    from graph.primary_graphs.research_canvas_agent.node.plan_views import (
+    from graph.agents.research_canvas_agent.nodes.plan_views import (
         sec_metric_view,
     )
 
@@ -125,7 +125,7 @@ def test_fiscal_plan_does_not_override_a_quarterly_measure():
 
 def test_quarter_evidence_uses_reported_fiscal_year_distinct_from_period_date():
     from domains.research_canvas.data import _collect_local_facts, _period_facts
-    from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    from graph.agents.research_canvas_agent.nodes.deep_research import (
         _sec_rows,
     )
 

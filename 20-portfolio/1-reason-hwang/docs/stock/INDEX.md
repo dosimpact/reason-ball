@@ -100,6 +100,12 @@ Remote는 Vite가 만든 `remoteEntry.js`와 `./mount`를 Host Module Federation
 
 checkpoint가 상태 원본이고 repository의 thread values는 검색용 사본입니다. memory local은 DB 스키마를 준비할 수 있으며 dev/staging/production은 준비 상태를 검사합니다. 기존 public 테이블 이동과 레거시 스냅샷 backfill은 명시적으로 실행합니다. `FASTAPI_STARTUP_GRAPH_ONLY=true`는 Neo4j·SEC 모델링 초기화와 레거시 backfill을 건너뛰면서 PostgreSQL 연결을 유지합니다. `pnpm -C 3-langgraph-fast test:wheel`은 체크아웃 밖에서 패키지 시작, 그래프 목록·OpenAPI·생성 카탈로그를 확인합니다.
 
+### LangGraph 디렉터리와 의존성
+
+**LG-ARCH-001**. 새 그래프는 `3-langgraph-fast/src/graph/agents/<이름>/`, 공용 하위 그래프는 `graph/subgraphs/<이름>/`에 둡니다. `workflow.py`에 실행 흐름을, `__init__.py`에 공개 API를 둡니다. [그래프 코드 안내](../../3-langgraph-fast/src/graph/README.md)에서 노드·분기·도구·미들웨어와 권한 정책의 배치를 확인합니다. Unified Chat은 기존 등록 경로를 보존하고 `composition.py`에서 SEC 도구와 에이전트를 조립합니다.
+
+[계층 규칙](../../3-langgraph-fast/scripts/lint_architecture.py)은 server → graph·application, graph → application·domains, application → domains, infrastructure → application·domains 방향을 허용합니다. shared는 상위 계층을 참조하지 않습니다. bootstrap은 전체 조립을 담당할 수 있습니다. application·bootstrap·최상위 shared는 향후 코드를 둘 수 있는 경계입니다. [그래프 규칙](../../3-langgraph-fast/scripts/graph_rules.py)은 Agent 간 직접 참조, 하위 그래프의 역참조, 외부의 내부 모듈 접근과 구성 요소별 잘못된 참조를 검사합니다.
+
 ### 개발 원칙
 
 **DESIGN-SLAP-001**. 업무 함수에서는 검증→조회→저장처럼 같은 추상화 수준의 흐름을 읽을 수 있게 합니다. SQL·HTTP·파싱이 흐름을 가릴 때 의미 있는 이름으로 분리하고, 기존 반환값·예외·실행 순서·트랜잭션 경계를 보존합니다. TypeScript는 `camelCase`와 `PascalCase`, Python은 `snake_case`를 쓰고 핵심 변환은 가능하면 순수 함수로 둡니다.
@@ -408,6 +414,8 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm start --workers 2
 변경에 해당하는 검증을 모두 적용합니다. 실행 전에 요구사항과 예상 결과를 정하고 현재 문서에 재현 명령·실행 범위·남은 제한을 기록합니다. 검증 증거에는 환경, 명령·MCP 도구, 시나리오별 결과와 관련 로그·스크린샷 위치를 남깁니다. 문서에 기록된 이전 검증 결과와 운영 환경의 현재 상태는 구분합니다. fixture·실서비스·실모델 결과를 구분하고 필수 검증이 누락되거나 실패하면 미완료로 보고합니다. 리서치 캔버스의 모델·도구·생성 품질은 실제 입력과 모델 응답을 수집해 미리 확정한 기준으로 판정합니다. [캔버스 LLM 실행 가이드](../../1-fe-host/llm-e2e/README.md)
 
 기본 Host Playwright는 전용 포트 32983과 `.next-e2e`를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `pnpm -C 2-bff-apps test:routes:e2e`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
+
+**LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:architecture`는 일반 lint의 첫 단계입니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`는 기존 위반도 모두 보고합니다. 정적 검사에서 기존 위반은 196건에서 191건으로 줄었고 신규 위반은 없습니다. 아키텍처·그래프·통합 채팅과 관련 도구 테스트 175건, 변경 파일 Ruff·Pyright 검사가 통과했습니다. 패키지 전체 Ruff는 변경 전과 같은 142건으로 실패합니다. 동적 import와 SLAP은 정적 판정 범위 밖입니다.
 
 **장애 확인**. Host에서 chunk/manifest 오류가 나면 소유한 개발 프로세스를 종료하고 그 서버의 `.next` 생성 캐시만 격리한 후 다시 시작합니다. 주요 경로의 HTTP 응답과 오류 재발 여부를 봅니다. 인프라에서는 Compose 상태에 이어 DB 연결, Loki `/ready`, Prometheus targets, Grafana datasource를 확인합니다. OAuth는 `test:unit`과 격리 인증 재로드 검사로 파일 변경을, `test:api`·`health-check:sdk`로 실제 upstream 응답을 확인합니다.
 

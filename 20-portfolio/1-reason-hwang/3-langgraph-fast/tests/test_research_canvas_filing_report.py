@@ -2,11 +2,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.filing_report import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.filing_report import (
     filing_report_blocks,
     select_filing_evidence,
 )
-from graph.primary_graphs.research_canvas_agent.prompts.compose import (
+from graph.agents.research_canvas_agent.prompts.compose import (
     PromptSelection,
     compose_prompt,
     select_prompt_profiles,
@@ -96,10 +96,10 @@ def test_filing_chart_and_requested_table_share_verified_values():
 
 
 def test_business_excerpt_comes_from_item_one_and_reaches_narrative_model():
-    from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+    from graph.agents.research_canvas_agent.nodes.turn_execution import (
         _synthesis_observation,
     )
-    from graph.primary_graphs.research_canvas_agent.tools.research.filing_evidence import (
+    from graph.agents.research_canvas_agent.tools.research.filing_evidence import (
         _excerpts,
     )
 
@@ -121,7 +121,7 @@ def test_business_excerpt_comes_from_item_one_and_reaches_narrative_model():
 
 
 def test_current_report_excerpts_keep_each_event_with_its_own_item():
-    from graph.primary_graphs.research_canvas_agent.tools.research.filing_evidence import _excerpts
+    from graph.agents.research_canvas_agent.tools.research.filing_evidence import _excerpts
 
     filing = {**_filing("2026-01-25"), "form": "8-K"}
     result = _excerpts(
@@ -135,7 +135,7 @@ def test_current_report_excerpts_keep_each_event_with_its_own_item():
 
 @pytest.mark.asyncio
 async def test_latest_current_report_uses_submission_date(monkeypatch):
-    from graph.primary_graphs.research_canvas_agent.tools.research import filing_evidence
+    from graph.agents.research_canvas_agent.tools.research import filing_evidence
 
     latest = {**_filing("2026-04-01"), "form": "8-K", "filingDate": "2026-04-16"}
     earlier = {**_filing("2026-04-12"), "form": "8-K", "filingDate": "2026-04-13"}

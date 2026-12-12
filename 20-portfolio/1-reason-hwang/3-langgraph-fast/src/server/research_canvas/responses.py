@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 
-from graph.primary_graphs.research_canvas_agent.conversation import (
+from graph.agents.research_canvas_agent.nodes.conversation import (
     managed_result_receiver,
     project_conversation,
 )

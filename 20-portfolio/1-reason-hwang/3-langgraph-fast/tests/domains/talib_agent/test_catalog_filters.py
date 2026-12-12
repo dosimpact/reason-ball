@@ -1,6 +1,6 @@
 import pytest
 
-from graph.primary_graphs.talib_agent.tools import build_tools
+from graph.agents.unified_chat_agent.tools.talib import build_tools
 
 
 @pytest.mark.parametrize("group", [None, "", "  ", "\t\n"])

@@ -118,7 +118,7 @@ def test_native_summary_has_actual_price_volume_and_output_changes_without_array
 
 import pytest
 
-from graph.primary_graphs.talib_agent.tools import build_tools
+from graph.agents.unified_chat_agent.tools.talib import build_tools
 from tests.test_talib_agent_graph import call, fetcher
 
 

@@ -5,11 +5,11 @@ import pytest
 from langchain_core.messages import ToolMessage
 
 from domains.sec_modeling.lexical_pilot import _query_excerpt, _rule_edges
-from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+from graph.agents.research_canvas_agent.nodes.deep_research import (
     _MAX_TOOL_RESULT,
     _ResearchTools,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research.sec_research import (
+from graph.agents.research_canvas_agent.tools.research.sec_research import (
     _pilot_model_evidence,
 )
 
@@ -77,13 +77,13 @@ async def test_pilot_research_uses_one_read_and_one_synthesis_and_builds_a_cited
     from langchain_core.messages import AIMessage
     from langchain_core.tools import tool
 
-    from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    from graph.agents.research_canvas_agent.nodes.deep_research import (
         _run_pilot_research,
     )
-    from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+    from graph.agents.research_canvas_agent.nodes.openui.program import (
         statements,
     )
-    from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+    from graph.agents.research_canvas_agent.nodes.turn_execution import (
         _sec_pilot_table_patch,
     )
 

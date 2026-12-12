@@ -90,7 +90,7 @@ pnpm dev:langgraph
 ```
 
 The runtime reads `langgraph.json`, loads `main_graph` from
-`src/graph/primary_graphs/main_graph/workflow.py`, and uses port 2982 by default
+`src/graph/agents/main_graph/workflow.py`, and uses port 2982 by default
 when launched with `pnpm dev:langgraph`. It runs independently of FastAPI.
 
 ## API and validation

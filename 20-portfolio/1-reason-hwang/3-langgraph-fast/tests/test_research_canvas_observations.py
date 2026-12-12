@@ -1,8 +1,8 @@
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.observation_panel import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.observation_panel import (
     observation_catalog,
     observation_panel,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
+from graph.agents.research_canvas_agent.schemas import PanelPlan
 
 
 def test_observation_chart_uses_selected_measurements_and_source():
@@ -43,7 +43,7 @@ def test_fred_metadata_checks_official_series_identity_and_units(monkeypatch):
 
 
 def test_monthly_checklist_uses_custom_criteria_and_updates_same_period():
-    from graph.primary_graphs.research_canvas_agent.node.openui.panels.checklist_panel import (
+    from graph.agents.research_canvas_agent.nodes.openui.panels.checklist_panel import (
         monthly_checklist,
     )
 

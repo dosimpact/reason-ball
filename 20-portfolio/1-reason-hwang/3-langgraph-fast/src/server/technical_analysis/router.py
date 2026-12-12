@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from domains.technical_analysis.catalog import instance_id
 from domains.technical_analysis.chart import build_chart_snapshot
 from domains.technical_analysis.report import AgentIndicator, warmup_count
-from graph.subgraph.price_agent.tools.yahoo_finance import (
+from graph.subgraphs.price_agent import (
     PriceProviderError,
     fetch_historical_prices,
     load_prices,

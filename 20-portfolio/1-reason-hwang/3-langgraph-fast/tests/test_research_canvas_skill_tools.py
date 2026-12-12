@@ -10,24 +10,24 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
 from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
-from graph.primary_graphs.research_canvas_agent.node import commit_turn, turn_execution
-from graph.primary_graphs.research_canvas_agent.node.canvas_templates import (
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
+from graph.agents.research_canvas_agent.nodes import commit_turn, turn_execution
+from graph.agents.research_canvas_agent.nodes.canvas_templates import (
     STARTER_TEMPLATES,
 )
-from graph.primary_graphs.research_canvas_agent.node.deep_research import research_brief
-from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
-from graph.primary_graphs.research_canvas_agent.node.openui.starter_examples import (
+from graph.agents.research_canvas_agent.nodes.deep_research import research_brief
+from graph.agents.research_canvas_agent.nodes.openui.program import statements
+from graph.agents.research_canvas_agent.nodes.openui.starter_examples import (
     STARTER_DEFINITIONS,
 )
-from graph.primary_graphs.research_canvas_agent.node.planning import _plan_turn
-from graph.primary_graphs.research_canvas_agent.schemas import (
+from graph.agents.research_canvas_agent.nodes.planning import _plan_turn
+from graph.agents.research_canvas_agent.schemas import (
     ClosingPriceQuery,
     SecQuarterQuery,
     SecQuery,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research import sec_research
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.tools.research import sec_research
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
 
@@ -435,8 +435,8 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rsi_period", [None, 2, 14])
 async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(host_staging, rsi_period):
-    from graph.primary_graphs.research_canvas_agent.node.deep_research import ResearchResult
-    from graph.primary_graphs.research_canvas_agent.schemas import Plan, PriceQuery
+    from graph.agents.research_canvas_agent.nodes.deep_research import ResearchResult
+    from graph.agents.research_canvas_agent.schemas import Plan, PriceQuery
 
     raw = ClosingPriceQuery(ticker="NVDA", count=3)
     adjusted = PriceQuery(ticker="NVDA", count=3)

@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from mcp.types import Tool
 
-from graph.provider.agy_acp import run_agy_acp
-from graph.provider.canvas_runtime import CanvasAgentRequest, CanvasMcpEndpoint
+from infrastructure.llm.agy_acp import run_agy_acp
+from infrastructure.llm.canvas_runtime import CanvasAgentRequest, CanvasMcpEndpoint
 
 ENDPOINT = CanvasMcpEndpoint(
     "http://127.0.0.1:1234/mcp", [Tool(name="lookup", inputSchema={"type": "object"})]
@@ -93,7 +93,7 @@ for line in sys.stdin:
 async def test_task_only_accepts_own_session_answer_and_mcp_permissions(
     agy_cli, caplog
 ):
-    caplog.set_level(logging.INFO, logger="graph.provider.agy_acp")
+    caplog.set_level(logging.INFO, logger="infrastructure.llm.agy_acp")
     chunks = []
 
     async def receive(text):

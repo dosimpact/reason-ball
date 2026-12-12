@@ -68,7 +68,7 @@ def test_event_is_associated_by_date():
 def test_kospi_panel_renders_source_bound_year_selection_and_heatmap():
     from types import SimpleNamespace
 
-    from graph.primary_graphs.research_canvas_agent.node.openui.panels.kospi_mdd import (
+    from graph.agents.research_canvas_agent.nodes.openui.panels.kospi_mdd import (
         kospi_ranking_panel,
     )
 
@@ -114,7 +114,7 @@ def test_coverage_and_heatmap_distinguish_unavailable_insufficient_and_zero(monk
 
 def test_canvas_narrative_receives_the_same_ranked_drawdowns_and_coverage_as_the_chart(monkeypatch):
     from domains.research_canvas import kospi
-    from graph.primary_graphs.research_canvas_agent.node.turn_execution import _synthesis_observation
+    from graph.agents.research_canvas_agent.nodes.turn_execution import _synthesis_observation
 
     daily = [["date", "open", "high", "low", "close"]]
     for year in range(1996, 2010):

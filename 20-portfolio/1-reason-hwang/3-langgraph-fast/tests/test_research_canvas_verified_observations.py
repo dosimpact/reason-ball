@@ -4,11 +4,11 @@ from types import SimpleNamespace
 import pytest
 
 from domains.research_canvas.data import ResearchCanvasDataError
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
-from graph.primary_graphs.research_canvas_agent.tools.research import (
+from graph.agents.research_canvas_agent.schemas import PanelPlan
+from graph.agents.research_canvas_agent.tools.research import (
     verified_observations,
 )
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
 
