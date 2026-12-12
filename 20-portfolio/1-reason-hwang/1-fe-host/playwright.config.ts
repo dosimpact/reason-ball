@@ -37,6 +37,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: llmLiveUrl || secLiveUrl ? undefined : [
+    { command: 'node tests/e2e/fixtures/canvas-auth.mjs', port: 32987 },
     {
       command: 'node tests/e2e/fixtures/chat-graphs-server.mjs',
       env: { FIXTURE_PORT: '32982' },
@@ -61,6 +62,9 @@ export default defineConfig({
       url: testServerUrl,
       env: {
         NEXT_DIST_DIR: '.next-e2e',
+        RESEARCH_CANVAS_SHARES_DB: ".next-e2e/test-shares.sqlite",
+        NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:32987',
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-key',
         LANGGRAPH_RUNTIME_API_URL: 'http://127.0.0.1:32982',
         REMOTE_BFF_URL: 'http://127.0.0.1:32980',
       },

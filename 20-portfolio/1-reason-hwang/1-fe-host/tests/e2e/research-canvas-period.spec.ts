@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import type { Snapshot } from "../../src/_pages/research-canvas/model/research-canvas";
 import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";

@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { OpenuiSystemPromptSpec } from "@/shared/config";
 import { withBase, fetchTechnicalAnalysisChart, withQueryDeadline } from "@/shared/ui/intelligent-ui";
 import { researchCanvasDocument, researchCanvasSnapshot, type Draft, type Query, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
+import { canvasSummary } from "../model/storage";
 import { canonicalCanvasSnapshot } from "../model/canvas-program";
 import type { CanvasQueryEvidence } from "../model/canvas-evidence";
 import { researchCanvasPatchEvent, researchCanvasProgram } from "@/shared/lib/research-canvas-snapshot";
@@ -32,8 +33,14 @@ export async function readSecPilotAvailability(signal: AbortSignal) {
   const result = z.object({ available: z.boolean() }).safeParse(await response.json());
   return result.success && result.data.available;
 }
+async function fetchCanvas(input: RequestInfo | URL, init?: RequestInit) {
+  const response = await fetch(input, init);
+  if (response.status === 401) window.location.replace(withBase("/research-canvas"));
+  return response;
+}
+
 export function researchCanvasClient() {
-  return new Client({ apiUrl: new URL(withBase(runtime), window.location.origin).href });
+  return new Client({ callerOptions: { fetch: fetchCanvas }, apiUrl: new URL(withBase(runtime), window.location.origin).href });
 }
 export async function createThread(client: Client, signal?: AbortSignal) {
   const thread = await client.threads.create({ graphId, metadata: { graph_id: graphId }, signal });
@@ -164,7 +171,7 @@ export async function saveDraft(threadId: string, expectedRevision: number, chan
 
 async function request(path: string, init?: RequestInit, timeoutMs?: number): Promise<unknown> {
   return withQueryDeadline(async signal => {
-    const response = await fetch(withBase(path), { cache: "no-store", ...init, signal });
+    const response = await fetchCanvas(withBase(path), { cache: "no-store", ...init, signal });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       throw new CanvasRequestError(typeof body?.detail === "string" ? body.detail : `요청에 실패했습니다 (${response.status}).`, response.status);
@@ -234,12 +241,23 @@ const sharedDashboard = dashboardShare.extend({
 });
 export type Listing = z.infer<typeof listing>;
 export type Published = z.infer<typeof published>;
-export type Owned = Listing & { ownerToken: string };
+export type Owned = Listing;
+
+export async function listCanvases(signal: AbortSignal) {
+  return z.object({ items: canvasSummary.array() }).parse(
+    await request("/api/research-canvas/threads", { signal }),
+  ).items;
+}
+export async function listOwnedShares(signal: AbortSignal) {
+  return z.object({ items: listing.array() }).parse(
+    await request("/api/research-canvas/owners", { signal }),
+  ).items;
+}
 export type DashboardShare = z.infer<typeof dashboardShare>;
 export type SharedDashboard = z.infer<typeof sharedDashboard>;
 
-function json(method: string, body: unknown, ownerToken?: string): RequestInit {
-  return { method, headers: { "content-type": "application/json", ...(ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {}) }, body: JSON.stringify(body) };
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
 }
 function dashboardSharePath(threadId: string) {
   return `/api/research-canvas/dashboards/${encodeURIComponent(threadId)}/share`;
@@ -269,14 +287,14 @@ export async function importShare(id: string) {
   return published.parse(await request(`${shares}/${encodeURIComponent(id)}/import`, { method: "POST" }));
 }
 export async function publishShare(title: string, topic: string, listed: boolean, snapshot: Snapshot) {
-  return listing.partial().extend({ id: z.string(), ownerToken: z.string() })
+  return listing.partial().extend({ id: z.string() })
     .parse(await request(shares, json("POST", { title, topic, listed, snapshot: canonicalCanvasSnapshot(snapshot) })));
 }
 export async function updateShare(owner: Owned, patch: Pick<Owned, "title" | "topic" | "listed">) {
-  await request(`${shares}/${encodeURIComponent(owner.id)}`, json("PATCH", patch, owner.ownerToken));
+  await request(`${shares}/${encodeURIComponent(owner.id)}`, json("PATCH", patch));
 }
 export async function stopShare(owner: Owned) {
-  await request(`${shares}/${encodeURIComponent(owner.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${owner.ownerToken}` } });
+  await request(`${shares}/${encodeURIComponent(owner.id)}`, { method: "DELETE" });
 }
 
 export function fetchCommodityPrices(args: Record<string, unknown>) {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import { mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 import type { ResearchCanvas } from "../../src/_pages/research-canvas/model/research-canvas";
@@ -37,9 +37,7 @@ test("removing the active chat reference sends inline additions to the canvas ro
     }
     return route.fulfill({ json: draft });
   });
-  await page.addInitScript(document => {
-    localStorage.setItem("research-canvas-v1", JSON.stringify([document]));
-  }, initial);
+  await page.route("**/api/research-canvas/threads", route => route.fulfill({ json: { items: [initial] } }));
   await page.goto(`/research-canvas?id=${initial.id}`);
 
   const canvas = page.getByRole("region", { name: "분석 캔버스" });

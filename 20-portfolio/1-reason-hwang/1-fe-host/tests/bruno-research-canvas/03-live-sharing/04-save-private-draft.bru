@@ -56,4 +56,17 @@ assert {
 
 tests {
   bru.setVar("liveRevision", res.body.revision);
+  const owner = bru.getProcessEnv("CANVAS_COOKIE") || bru.getEnvVar("canvasCookie");
+  const other = bru.getProcessEnv("CANVAS_OTHER_COOKIE") || bru.getEnvVar("otherCanvasCookie");
+  if (!other) throw new Error("Set CANVAS_OTHER_COOKIE to a second guest session");
+  const base = bru.getEnvVar("baseUrl") + "/api/";
+  for (const [cookie, status] of [[owner, 200], [other, 404], ["", 401]]) {
+    const headers = { Cookie: cookie };
+    const draft = await bru.sendRequest({ validateStatus: null, method: "GET", url: req.getUrl(), headers });
+    const settings = await bru.sendRequest({ validateStatus: null, method: "GET", url: base + "research-canvas/dashboards/" + bru.getVar("liveThread") + "/share", headers });
+    test("draft and sharing settings both return " + status, function () {
+      expect(draft.status).to.equal(status);
+      expect(settings.status).to.equal(status);
+    });
+  }
 }

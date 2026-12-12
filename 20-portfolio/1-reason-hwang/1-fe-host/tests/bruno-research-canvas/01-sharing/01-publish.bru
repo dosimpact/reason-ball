@@ -20,5 +20,21 @@ assert {
 
 tests {
   bru.setVar("shareId", res.body.id);
-  bru.setVar("owner", res.body.ownerToken);
+  expect(res.body).not.to.have.property("ownerToken");
+  const base = bru.getEnvVar("baseUrl") + "/api/research-canvas";
+  const owner = bru.getProcessEnv("CANVAS_COOKIE") || bru.getEnvVar("canvasCookie");
+  const other = bru.getProcessEnv("CANVAS_OTHER_COOKIE") || bru.getEnvVar("otherCanvasCookie");
+  if (!other) throw new Error("Set CANVAS_OTHER_COOKIE to a second guest session");
+  for (const cookie of [owner, other]) {
+    const result = await bru.sendRequest({ validateStatus: null, method: "GET", url: base + "/owners", headers: { Cookie: cookie } });
+    test(cookie === owner ? "owner sees publication" : "other guest cannot manage publication", function () {
+      expect(result.status).to.equal(200);
+      expect(result.data.items.some(item => item.id === res.body.id)).to.equal(cookie === owner);
+    });
+  }
+  const denied = await bru.sendRequest({ validateStatus: null, method: "DELETE", url: base + "/shares/" + res.body.id,
+    headers: { Cookie: other, Origin: bru.getEnvVar("baseUrl") } });
+  test("other guest cannot revoke publication", function () {
+    expect(denied.status).to.equal(404);
+  });
 }

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/canvas-session";
 import { reloadAndOpenSavedCanvas, mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 import { canvasStatements, indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import type { CanvasPatch } from "../../src/_pages/research-canvas/api/research-canvas";
@@ -30,19 +30,16 @@ const initialProgram = [
 
 test("restores legacy inline chat fields and saves edits with the canonical names", async ({ page }) => {
   const draft = await mockCanvasDrafts(page, { firstThreadId: threadId });
-  const storageKey = "research-canvas-v1";
   const program = [
     "root = Col([note])",
     "$period = 14",
     'note = Card([Title("저장된 인라인 답변"), Slider($period, 10, 30, 1, "인라인 기간")])',
   ].join("\n");
-  await page.addInitScript(({ key, inlineProgram }) => {
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, JSON.stringify([{
-      id: "inline-chat-legacy", title: "인라인 채팅 저장본", blocks: [],
-      conversation: [{ id: "legacy-turn", question: "기간을 고를 수 있게 해줘", answerProgram: inlineProgram, answerState: { $period: 19 } }],
-    }]));
-  }, { key: storageKey, inlineProgram: program });
+  const legacy = {
+    id: "inline-chat-legacy", threadId, title: "인라인 채팅 저장본", blocks: [],
+    conversation: [{ id: "legacy-turn", question: "기간을 고를 수 있게 해줘", answerProgram: program, answerState: { $period: 19 } }],
+  };
+  draft.seed(legacy);
   await page.goto("/research-canvas?id=inline-chat-legacy");
 
   const chat = page.getByRole("complementary", { name: "분석 대화" });
@@ -468,21 +465,17 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
 test("saved Research Canvas keeps the Canvas on the left and its conversation and composer on the right", async ({ page }) => {
   const fixture = await installFixture(page);
   await page.setViewportSize({ width: 1440, height: 940 });
-  await page.addInitScript(({ threadId, previousQuestion, previousAnswer }) => {
-    const key = "analysis-desk-v1";
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, JSON.stringify([{
-      id: "legacy-nvda-desk",
-      title: "NVDA 기술적 분석",
-      ticker: "NVDA",
-      threadId,
-      blocks: [
-        { id: "nvda-price", title: "NVDA 주가", program: 'root = Col([Text("NVDA 가격 패널")])', pinned: false, layout: { x: 0, y: 0, w: 12, h: 8 } },
-        { id: "nvda-rsi", title: "NVDA RSI", program: 'root = Col([Text("NVDA RSI 패널")])', pinned: false, layout: { x: 12, y: 0, w: 12, h: 8 } },
-      ],
-      conversation: [{ question: previousQuestion, answer: previousAnswer }],
-    }]));
-  }, { threadId, previousQuestion, previousAnswer });
+  fixture.seed({
+    id: "legacy-nvda-desk",
+    title: "NVDA 기술적 분석",
+    ticker: "NVDA",
+    threadId,
+    blocks: [
+      { id: "nvda-price", title: "NVDA 주가", program: 'root = Col([Text("NVDA 가격 패널")])', pinned: false, layout: { x: 0, y: 0, w: 12, h: 8 } },
+      { id: "nvda-rsi", title: "NVDA RSI", program: 'root = Col([Text("NVDA RSI 패널")])', pinned: false, layout: { x: 12, y: 0, w: 12, h: 8 } },
+    ],
+    conversation: [{ question: previousQuestion, answer: previousAnswer }],
+  });
   await page.goto("/desk?id=legacy-nvda-desk");
   await expect(page).toHaveURL(new RegExp(`/research-canvas\\?id=legacy-nvda-desk&thread=${threadId}$`));
 
@@ -601,9 +594,7 @@ test("reloads the latest draft when a local edit conflicts with a newer revision
   await expect(page.getByRole("heading", { name: "다른 탭에서 저장한 캔버스" })).toBeVisible();
   await expect(page.getByRole("button", { name: "연결 종목 AAPL" })).toBeEnabled();
   expect(fixture.writes).toEqual([{ expectedRevision: 1, changes: { state: { $ticker: "NVDA" } } }]);
-  const cached = await page.evaluate(() => JSON.parse(localStorage.getItem("research-canvas-v1") ?? "[]")[0]);
-  expect(cached.state.$ticker).toBe("AAPL");
-  expect(cached).not.toHaveProperty("ticker");
+  expect(await page.evaluate(() => localStorage.getItem("research-canvas-v1"))).toBeNull();
 });
 
 test("saves a common ticker through history and reopen while retaining fixed and independent queries", async ({ page }) => {

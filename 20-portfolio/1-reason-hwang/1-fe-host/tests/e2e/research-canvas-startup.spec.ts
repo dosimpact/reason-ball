@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 
 test("shows progress while the first workspace is opening and preserves the question on failure", async ({ page }) => {
   const question = "NVDA 최근 3개월 주가와 RSI를 보여줘";

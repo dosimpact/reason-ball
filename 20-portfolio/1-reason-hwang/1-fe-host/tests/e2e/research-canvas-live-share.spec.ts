@@ -1,8 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 
-test("a live dashboard follows saved edits across browsers and can be revoked", async ({ browser, page, request, baseURL }) => {
+test("a live dashboard follows saved edits across browsers and can be revoked", async ({ browser, page, baseURL }) => {
   test.skip(!process.env.SEC_LIVE_BASE_URL, "Requires an isolated Host and FastAPI with thread storage");
   test.setTimeout(90_000);
+  const request = page.request;
   const threads = "/api/fastapi-langgraph/threads";
   const created = await request.post(threads, { data: { graph_id: "research_canvas_agent" } });
   expect(created.ok()).toBeTruthy();
@@ -32,7 +33,8 @@ test("a live dashboard follows saved edits across browsers and can be revoked", 
     await expect(view.getByText(/내 캔버스로 가져오기|분석 대화|Toggle Sidebar/)).toHaveCount(0);
     await expect(view.getByRole("button", { name: "인쇄" })).toBeVisible();
     expect(await view.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const second = await visitor.newPage();
+    expect((await visitor.request.get(draft)).status()).toBe(401);
+    const second = await page.context().newPage();
     await second.goto(editUrl);
     await second.getByRole("button", { name: "캔버스 제목 수정" }).click();
     const title = second.getByLabel("캔버스 제목", { exact: true });

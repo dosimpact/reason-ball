@@ -15,7 +15,7 @@ assert {
 }
 
 tests {
-  expect(res.getHeader("cache-control")).to.equal("no-store");
+  expect(res.getHeader("cache-control")).to.include("no-store");
   expect(res.body).to.have.all.keys("id", "title", "listed", "topic", "updatedAt", "revision", "snapshot");
   expect(res.body.revision).to.equal(bru.getVar("liveRevision"));
   expect(res.body.title).to.equal("Live API initial");

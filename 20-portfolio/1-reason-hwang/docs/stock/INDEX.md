@@ -173,6 +173,15 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 - **AGY-AUTH-001** · 서버 실행 계정에서 `pnpm -C 3-langgraph-fast auth:agy:status`로 로그인 상태만 확인하고 `pnpm -C 3-langgraph-fast auth:agy`로 필요할 때 로그인 후 재확인합니다. `infra/4-agy-oauth-proxy`의 `oauth:status`와 `oauth`도 [같은 검사](../../3-langgraph-fast/src/infrastructure/llm/agy_auth.py)를 사용합니다. 각 AGY ACP 실행 직전에 동일한 환경에서 `agy login --status`를 실행하고 턴 잔여 시간과 10초 중 짧은 제한을 적용합니다. 종료 코드 1이면 재로그인을 안내하고, CLI 누락·시간 초과·기타 오류도 ACP 실행을 중단합니다. 서버는 로그인 절차를 시작하지 않습니다. 자격 증명 관리는 공식 CLI에 맡깁니다.
 - **MCP-DEBUG-001** · `pnpm -C 3-langgraph-fast dev:mcp`로 독립 조사 턴을 열고 터미널의 전체 URL을 Streamable HTTP 클라이언트에 입력합니다. 임의 포트와 경로는 로컬 전용이며 외부에 공유하지 않습니다. `--question`으로 도구 구성을 선택합니다. 연결한 클라이언트가 관측값과 호출 한도를 공유하며 Ctrl+C로 종료 후 재시작하면 초기화됩니다. 모델·CLI 없이 기존 도구를 실행하며 실제 데이터 제공자에 요청할 수 있습니다. 편집·템플릿 추가·누락 공시 수집은 제외합니다. 운영 턴의 MCP 연결은 그대로 유지합니다. [실행 예시](../../3-langgraph-fast/README.md#debug-the-canvas-mcp-server)
 
+<a id="rc-auth-001"></a>
+
+### RC-AUTH-001 · 게스트 세션과 작업 소유권
+
+- `/research-canvas`의 **게스트로 시작**은 `POST /api/auth/guest`에서 Supabase 익명 계정을 만들고 기존 가입 트리거가 같은 UUID의 프로필을 생성합니다. 브라우저를 다시 열면 HttpOnly 세션 쿠키를 사용합니다. `POST /api/auth/logout` 또는 쿠키 삭제 후에는 게스트 작업과 발행 관리 권한을 복구할 수 없습니다. 공개 링크는 남으므로 필요하면 먼저 공유를 중지합니다. Google 연결은 제공하지 않습니다.
+- Host는 [환경 예시](../../1-fe-host/.env.example)의 공개 URL과 Publishable Key를 사용합니다. 관리용 DB 암호는 로컬에만 보관하고 앱 쿼리에 사용하지 않습니다. 미들웨어는 세션 갱신과 변경 요청 출처 검사를, Next.js 서버는 검증된 claims의 sub와 스레드 소유권 검사를 담당합니다. 인증 없는 개인 API 요청은 401, 소유권 없는 요청은 404입니다. 운영에서 BFF·그래프 포트는 반드시 외부 접근을 차단하고 Host만 공개합니다. 프록시는 세션 쿠키를 전달하지 않습니다.
+- [소유권 SQL](../../supabase/migrations/20261212141045_canvas_ownership.sql)은 profiles 조회를 본인으로 제한합니다. allocate_canvas_thread()가 로그인 사용자와 새 UUID를 연결합니다. public.research_canvas_threads는 본인 행에만 접근할 수 있고 클라이언트는 ID를 직접 등록·변경할 수 없습니다. Host가 이 UUID로 FastAPI에 스레드를 생성합니다. 작업본 GET/PATCH의 최신 리비전에서 목록 정보를 갱신합니다. GET /api/research-canvas/threads는 저장된 본인 문서 요약을 반환합니다. 대화와 문서는 LangGraph에 두므로 재시작 후 보존하려면 영속 체크포인트가 필요합니다.
+- 기존 브라우저 사본과 소유자 없는 스레드는 삭제하거나 자동 연결하지 않습니다. 새 문서와 관리 토큰은 localStorage에 쓰지 않습니다. 스레드 실행·스트리밍·취소·삭제·공유 설정에 같은 소유권을 요구합니다. 범용 그래프 프록시의 일괄 조작·전역 실행은 차단하며 개발용 채팅은 host-chat 메타데이터로 구분합니다.
+
 ### 작업본의 편집, 저장, 복구 · RC-DRAFT-001 / RC-CONVERSATION-001 / RC-TICKER-001
 
 카드 편집 인덱스는 OpenUI 주석 다음의 첫 선언도 포함합니다. 주석과 문자열 안의 선언처럼 보이는 텍스트를 카드로 취급하지 않습니다.
@@ -189,13 +198,13 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 
 방문자가 `/research-canvas/share/{shareId}`를 열거나 새로고침하면 최신 저장 버전을 읽습니다. 이미 열린 화면은 자동으로 전환되지 않습니다. 고정 문구는 작성 시점의 내용이고 OpenUI Query는 저장된 조건으로 데이터를 다시 조회합니다. 차트 탐색, 조회 재시도와 인쇄가 가능하며 대화, 편집 도구, 앱 메뉴와 가져오기는 표시하지 않습니다.
 
-Host는 `/api/research-canvas/dashboards/{threadId}/share`에서 GET으로 설정을 읽고 PUT으로 주제와 목록 표시 여부를 저장하며 DELETE로 중지합니다. SQLite에 스레드별 공개 UUID 하나를 연결합니다. 로그인과 별도 관리 키가 없어 **원본 스레드 ID를 아는 사람은 어느 기기에서든 공유를 변경하거나 중지할 수 있습니다**. 링크 전용 설정은 목록 노출만 제어합니다.
+Host는 `/api/research-canvas/dashboards/{threadId}/share`에서 GET으로 설정을 읽고 PUT으로 주제와 목록 표시 여부를 저장하며 DELETE로 중지합니다. SQLite에 스레드별 공개 UUID 하나를 연결합니다. 원본 스레드 소유자만 공유 설정을 읽거나 변경·중지할 수 있습니다. 기존 공유 테이블에서 누락된 제목·종류·리비전 열은 시작 시 보완합니다. 링크 전용 설정은 목록 노출만 제어합니다.
 
 `GET /api/research-canvas/shared/{shareId}`는 FastAPI 작업본을 매번 읽고 표시할 프로그램과 상태만 추립니다. 대화, 원본 ID, 저장된 조회 결과는 제외합니다. 공개된 목록의 제목과 종류는 공유 설정 저장 또는 링크 조회 때 갱신합니다. 배포에서는 작업본 체크포인트와 Host 공유 DB가 모두 유지되어야 합니다.
 
 **고정본 발행**. 준비된 패널의 프로그램·배치·조회 결과를 복사해 공개 링크를 발급합니다. 대기하거나 실패한 패널이 있으면 고정본 발행·PDF 화면에서 항목과 재조회 위치를 확인합니다. 고정본은 원본 스레드에 접근하지 않고 발행 시점의 값을 표시합니다. 루트에서 참조하는 선언·상태·조회만 스냅샷에 남깁니다. 라이브러리에서 검색·필터로 찾고 **가져오기**로 독립 사본을 만들 수 있습니다. 목록 공개를 끄면 기존 링크는 유지되고 발행을 삭제하면 해당 링크가 닫힙니다. 앞서 가져간 사본은 각 사용자의 작업본으로 남습니다.
 
-`/api/research-canvas/shares`의 POST는 공개 ID와 관리 키를 발급합니다. GET은 목록·상세, `POST /{id}/import`는 사본 데이터·횟수 집계를 제공합니다. PATCH/DELETE는 발행자 Bearer 관리 키를 검사하며 DB에는 SHA-256 해시만 저장합니다. 브라우저의 관리 키가 삭제되면 같은 브라우저에서 관리 권한을 복원할 수 없습니다. Host SQLite 파일 기본은 `.data/research-canvas-shares.sqlite`이고 배포에서는 `RESEARCH_CANVAS_SHARES_DB`를 영구 쓰기 볼륨으로 지정합니다. SQLite 발행본은 그래프 체크포인트와 별도 저장소입니다.
+고정본은 `/research-canvas?share=…`로 로그인 없이 열람합니다. `/api/research-canvas/shares`의 GET은 공개 목록·상세를 제공합니다. POST 발행과 가져오기는 로그인 후 가능하며 가져오면 새 스레드를 만듭니다. `GET /api/research-canvas/owners`와 PATCH/DELETE는 SQLite에 등록한 발행자의 사용자 ID로 제한합니다. 기존 토큰으로 발행된 자료는 계속 열람할 수 있지만 게스트에게 관리 권한을 이전하지 않습니다. Host SQLite 파일 기본은 `.data/research-canvas-shares.sqlite`이고 배포에서는 `RESEARCH_CANVAS_SHARES_DB`를 영구 쓰기 볼륨으로 지정합니다. SQLite 발행본은 그래프 체크포인트와 별도 저장소입니다.
 
 ```sh
 (cd 3-langgraph-fast && pnpm test -q tests/test_research_canvas*.py tests/server/test_research_canvas*.py)
@@ -448,6 +457,10 @@ echo "$experiment_dir"
 | 문서 · 정적 자료 | 링크·앵커, 이동한 HTML의 리소스 경로, 구조, diff를 확인합니다. |
 
 **WORKSPACE-SCRIPTS-001 검증**. `pnpm test --force --continue`로 루트 12건, Host 11건, BFF 58건, FastAPI 1,576건, 프록시 21건이 통과했습니다. 기본 실행에서 FastAPI 25건을 건너뛰었고 경고 288건이 남았습니다. 실제 운영 서비스와 외부 API 실행은 포함하지 않습니다.
+
+**RC-AUTH-001 검증** · 프로젝트 DB에 소유권 SQL을 적용했습니다. 트랜잭션에서 두 사용자 생성과 프로필 자동 등록, 본인 조회, 타인 스레드 조회·삭제 차단, 직접 등록 금지를 검증하고 테스트 데이터는 롤백했습니다. Host 빌드·타입·lint(기존 이미지 경고 1건), Node 16건, 캔버스 단위 102건, Storybook 홈 2건, Bruno 35건, Playwright 15건이 통과했습니다. 격리된 Playwright MCP에서 게스트 진입도 확인했습니다. 브라우저 및 HTTP 검증은 테스트용 Auth·PostgREST와 격리한 FastAPI를 사용했습니다. 실제 Supabase 익명 가입은 공개 키와 익명 로그인 활성화 확인 후 별도 검증이 필요합니다.
+
+회귀 시 `pnpm -C 1-fe-host test:e2e --project chromium research-canvas-auth.spec.ts`로 로그인·로그아웃 및 무효 쿠키를 검사합니다. 두 계정 교차 검사는 별도 Host·FastAPI와 인증 설정을 준비하고 `SEC_LIVE_BASE_URL`에 테스트 Host 주소, `CANVAS_AUTH_INTEGRATION=1`을 지정합니다. [Bruno 컬렉션](../../1-fe-host/tests/bruno-research-canvas/collection.bru)은 baseUrl과 별개 임시 세션의 CANVAS_COOKIE·CANVAS_OTHER_COOKIE 환경변수를 사용합니다. 실제 사용자 쿠키를 저장하거나 커밋하지 않습니다.
 
 **AGY-AUTH-001 검증** · 실제 로그인 계정에서 두 패키지의 상태 조회와 로그인 유지 경로를 확인했습니다. [인증 테스트](../../3-langgraph-fast/tests/test_agy_auth.py)와 ACP·런타임·MCP 테스트 22건, 프록시 Bruno 3건이 통과했습니다. 미로그인·재검사·로그인 실패·시간 초과·CLI 누락·ACP 차단은 테스트용 CLI 또는 격리 PATH로 검증했습니다. 실제 계정 로그아웃, 브라우저 재인증, 모델 사용 권한과 한도는 검증하지 않았습니다.
 

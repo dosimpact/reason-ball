@@ -1,7 +1,8 @@
 import { z } from "zod/v4";
 import { projectLiveCanvas, pruneCanvasPublication, validateCanvasBlockStructure } from "@/_pages/research-canvas";
 import { researchCanvasSnapshot } from "@/shared/lib/research-canvas-snapshot";
-import { browse, findLiveShare, manage, publish, refreshLiveListing, revokeLiveShare, saveLiveShare, view } from "./store";
+import { canvasUser, ownsThread } from "../canvas-access";
+import { browse, findLiveShare, manage, publicationsByOwner, publish, refreshLiveListing, revokeLiveShare, saveLiveShare, view } from "./store";
 
 const metadata = z.object({
   title: z.string().trim().min(1).max(180),
@@ -48,7 +49,16 @@ export function list(request: Request) {
     ),
   });
 }
+const unauthorized = () => response({ error: "Login required" }, 401);
+
+export async function owners() {
+  const userId = await canvasUser();
+  return userId ? response({ items: publicationsByOwner(userId) }) : unauthorized();
+}
+
 export async function create(request: Request) {
+  const userId = await canvasUser();
+  if (!userId) return unauthorized();
   const result = publication.safeParse(await body(request));
   if (!result.success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
   const { title, topic, listed, snapshot } = result.data;
@@ -60,7 +70,7 @@ export async function create(request: Request) {
     return response({ error: "Invalid Research Canvas snapshot" }, 400);
   }
   if (!publication.shape.snapshot.safeParse(current).success) return response({ error: "Invalid Research Canvas snapshot" }, 400);
-  return response(publish(title, topic, listed, current), 201);
+  return response(publish(userId, title, topic, listed, current), 201);
 }
 async function read(context: Context, imported: boolean) {
   const data = view((await context.params).id, imported);
@@ -70,12 +80,12 @@ async function read(context: Context, imported: boolean) {
   return response({ ...data, snapshot: pruneCanvasPublication(snapshot.data, true) });
 }
 export const get = (_: Request, context: Context) => read(context, false);
-export const copy = (_: Request, context: Context) => read(context, true);
+export async function copy(_: Request, context: Context) {
+  return await canvasUser() ? read(context, true) : unauthorized();
+}
 export async function update(request: Request, context: Context) {
-  const token = /^Bearer (\S+)$/.exec(
-    request.headers.get("Authorization") ?? "",
-  )?.[1];
-  if (!token) return response({ error: "Owner credential required" }, 403);
+  const userId = await canvasUser();
+  if (!userId) return unauthorized();
   const id = (await context.params).id;
   const patch =
     request.method === "PATCH"
@@ -86,7 +96,7 @@ export async function update(request: Request, context: Context) {
       : undefined;
   if (patch && !patch.success)
     return response({ error: "Invalid metadata" }, 400);
-  return manage(id, token, patch?.data)
+  return manage(id, userId, patch?.data)
     ? response({ ok: true })
     : response({ error: "Research Canvas unavailable" }, 404);
 }
@@ -96,7 +106,6 @@ const liveDraft = z.object({
   document: researchCanvasSnapshot.safeExtend({ title: z.string() }),
   revision: z.number().int().nonnegative(),
 });
-const validThreadId = /^[A-Za-z0-9_-]{1,128}$/;
 const uuidThreadId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 type DashboardContext = { params: Promise<{ threadId: string }> };
 type SharedContext = { params: Promise<{ shareId: string }> };
@@ -127,21 +136,23 @@ function settings(share: { id: string; listed: boolean; topic: string }) {
 }
 
 async function dashboardThreadId(context: DashboardContext) {
-  const { threadId } = await context.params;
-  if (!validThreadId.test(threadId)) return null;
-  return uuidThreadId.test(threadId) ? threadId.toLowerCase() : threadId;
+  const userId = await canvasUser();
+  if (!userId) return unauthorized();
+  const threadId = (await context.params).threadId.toLowerCase();
+  if (!uuidThreadId.test(threadId) || !await ownsThread(userId, threadId)) return missing();
+  return threadId;
 }
 
 export async function readLiveSettings(_: Request, context: DashboardContext) {
   const threadId = await dashboardThreadId(context);
-  if (!threadId) return missing();
+  if (typeof threadId !== "string") return threadId;
   const share = findLiveShare("threadId", threadId);
   return response(share && settings(share));
 }
 
 export async function writeLiveSettings(request: Request, context: DashboardContext) {
   const threadId = await dashboardThreadId(context);
-  if (!threadId) return missing();
+  if (typeof threadId !== "string") return threadId;
   const input = liveSettings.safeParse(await body(request));
   if (!input.success) return response({ error: "Invalid Research Canvas share settings" }, 400);
   const draft = await currentDraft(threadId);
@@ -152,7 +163,7 @@ export async function writeLiveSettings(request: Request, context: DashboardCont
 
 export async function deleteLiveSettings(_: Request, context: DashboardContext) {
   const threadId = await dashboardThreadId(context);
-  if (!threadId) return missing();
+  if (typeof threadId !== "string") return threadId;
   revokeLiveShare(threadId);
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

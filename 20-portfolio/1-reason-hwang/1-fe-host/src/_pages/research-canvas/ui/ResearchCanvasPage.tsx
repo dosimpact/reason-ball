@@ -14,11 +14,11 @@ import { ConversationText } from "@/shared/ui/agent-conversation";
 import { ResearchCanvasSymbolContext, withBase } from "@/shared/ui/intelligent-ui";
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
 import {
-  CanvasRequestError, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, recoverCanvasRun, researchCanvasClient,
+  CanvasRequestError, listCanvases, listOwnedShares, createThread, getDraft, getShare, importShare, isCanvasThreadRunning, publishShare, recoverCanvasRun, researchCanvasClient,
   runResearchCanvas, saveDraft, searchSymbols, type Owned, type Published, type ResearchCanvasSkill, type ServerDraft,
 } from "../api/research-canvas";
 import { createResearchCanvas, linkedQuery, snapshotResearchCanvas, type Block, type ResearchCanvas, type Snapshot } from "../model/research-canvas";
-import { isOwnerStorageKey, readCanvases, readOwners, writeCanvases, writeOwner, type CachedCanvas } from "../model/storage";
+import { rememberCanvas, type CanvasSummary } from "../model/storage";
 import { canNestCanvasBlock, canvasInitialState, canvasStateForSave, canvasStatements, canvasTicker, extractBlockProgram, indexCanvasProgram, isLegacyCanvasBlock, materializeCanvas, moveCanvasBlock, normalizeCanvasProgram, pruneCanvasProgram, removeCanvasBlock } from "../model/canvas-program";
 import { bindingValue, blockEvidence, blockQueryContext, canvasQueryBlockers, currentCanvasQueryResults } from "../model/canvas-query-context";
 import { canvasPeriodSettings, projectCanvasPeriod, sharedPanelPeriod, withCanvasPeriodSettings, type CanvasPeriod } from "../model/canvas-period";
@@ -155,9 +155,9 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "리서치 캔버스 요청에 실패했습니다.";
 }
 
-export function ResearchCanvasPage() {
+export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
   const [ready, setReady] = useState(false);
-  const [canvases, setCanvases] = useState<CachedCanvas[]>([]);
+  const [canvases, setCanvases] = useState<CanvasSummary[]>([]);
   const [canvas, setCanvas] = useState<ResearchCanvas>();
   const canvasRef = useRef(canvas);
   const [draftRevision, setDraftRevision] = useState<number>();
@@ -180,7 +180,7 @@ export function ResearchCanvasPage() {
   const [rendererVersion, setRendererVersion] = useState(0);
   const canvasesRef = useRef(canvases);
   const [owners, setOwners] = useState<Owned[]>([]);
-  const [view, setView] = useState<View>("canvas");
+  const [view, setView] = useState<View>(guest ? "published" : "canvas");
   const [published, setPublished] = useState<Published>();
   const [libraryPreview, setLibraryPreview] = useState<Published>();
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -280,22 +280,19 @@ export function ResearchCanvasPage() {
 
   const acceptDraft = useCallback(({ document, revision }: ServerDraft) => {
     showCanvas(document, revision);
-    const updated: CachedCanvas[] = [{ ...document, serverSaved: true }, ...canvasesRef.current.filter(item => item.id !== document.id)];
-    canvasesRef.current = updated;
-    setCanvases(updated);
-    try { writeCanvases(updated); }
-    catch { setError("브라우저에 최근 캔버스를 기록할 수 없습니다."); }
+    canvasesRef.current = rememberCanvas(canvasesRef.current, document);
+    setCanvases(canvasesRef.current);
   }, [showCanvas]);
 
-  const loadCanvas = useCallback(async (cached?: CachedCanvas, thread = cached?.threadId) => {
+  const loadCanvas = useCallback(async (thread?: string) => {
     loadRequest.current?.abort();
     threadStatusRef.current = undefined;
     setThreadStatus(undefined);
     requestedThread.current = thread;
     setLoadFailed(false);
-    showCanvas(cached);
-    setCanvasLocation(cached, thread);
-    if (!cached && !thread) {
+    showCanvas();
+    setCanvasLocation(undefined, thread);
+    if (!thread) {
       loadRequest.current = null;
       setSyncing(false);
       return;
@@ -304,8 +301,7 @@ export function ResearchCanvasPage() {
     loadRequest.current = controller;
     setSyncing(true);
     try {
-      let draft = (thread && await getDraft(thread, controller.signal))
-        || (cached && !cached.serverSaved && await initializeDraft(cached, controller.signal));
+      let draft = await getDraft(thread, controller.signal);
       if (controller.signal.aborted) return;
       if (!draft) throw new Error("서버에서 캔버스를 찾을 수 없습니다.");
       draft = await normalizeDraftBoundaries(draft, controller.signal);
@@ -327,18 +323,25 @@ export function ResearchCanvasPage() {
   }, [acceptDraft, showCanvas]);
 
   useEffect(() => {
-    const local = readCanvases();
-    canvasesRef.current = local;
-    setCanvases(local);
     const url = new URL(window.location.href);
-    const id = url.searchParams.get("id");
-    const thread = url.searchParams.get("thread") ?? undefined;
-    const saved = thread ? local.find(item => item.threadId === thread)
-      : id ? local.find(item => item.id === id) : undefined;
-    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const reloaded = navigation?.type === "reload";
     const share = url.searchParams.get("share");
     const controller = new AbortController();
+    if (!guest) {
+      void listCanvases(controller.signal).then(items => {
+        if (controller.signal.aborted) return;
+        canvasesRef.current = items;
+        setCanvases(items);
+        if (share || url.searchParams.get("view") === "library" || window.location.href !== url.href) return;
+        const thread = url.searchParams.get("thread")
+          ?? items.find(item => item.id === url.searchParams.get("id"))?.threadId;
+        const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+        return loadCanvas(navigation?.type === "reload" ? undefined : thread);
+      }).catch(error => {
+        if (!controller.signal.aborted) setError(errorMessage(error));
+      }).finally(() => {
+        if (!controller.signal.aborted) setReady(true);
+      });
+    }
     if (share) {
       setView("published");
       shareRequest.current = controller;
@@ -351,14 +354,12 @@ export function ResearchCanvasPage() {
       });
     } else if (url.searchParams.get("view") === "library") {
       setView("library");
-    } else {
-      void loadCanvas(reloaded ? undefined : saved, reloaded ? undefined : thread);
     }
-    setReady(true);
     return () => { controller.abort(); loadRequest.current?.abort(); execution.current?.controller.abort(); };
-  }, [loadCanvas]);
+  }, [loadCanvas, guest]);
 
   useEffect(() => {
+    if (guest) return;
     function restoreLibraryNavigation() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("view") === "library") {
@@ -373,7 +374,7 @@ export function ResearchCanvasPage() {
     }
     window.addEventListener("popstate", restoreLibraryNavigation);
     return () => window.removeEventListener("popstate", restoreLibraryNavigation);
-  }, [libraryPreview]);
+  }, [guest, libraryPreview]);
 
   useLayoutEffect(() => {
     if (view === "published" && libraryPreview && libraryPreview.id === published?.id) {
@@ -383,13 +384,35 @@ export function ResearchCanvasPage() {
   }, [view, libraryPreview, published?.id]);
 
   useEffect(() => {
-    function syncOwners(event: StorageEvent) {
-      if (event.storageArea === localStorage && isOwnerStorageKey(event.key)) setOwners(readOwners());
+    if (guest) return;
+    function restoreSession(event: PageTransitionEvent) {
+      // A suspended tab may miss the logout notification.
+      if (event.persisted) window.location.reload();
     }
-    window.addEventListener("storage", syncOwners);
-    setOwners(readOwners());
-    return () => window.removeEventListener("storage", syncOwners);
-  }, []);
+    window.addEventListener("pageshow", restoreSession);
+    const channel = new BroadcastChannel("research-canvas-session");
+    let current: AbortController | undefined;
+    function refreshOwners() {
+      current?.abort();
+      const controller = new AbortController();
+      current = controller;
+      void listOwnedShares(controller.signal).then(items => {
+        if (!controller.signal.aborted) setOwners(items);
+      }).catch(error => {
+        if (!controller.signal.aborted) setError(errorMessage(error));
+      });
+    }
+    if (view === "library") refreshOwners();
+    channel.onmessage = ({ data }) => {
+      if (data === "logout") window.location.replace(withBase("/research-canvas"));
+      if (data === "shares" && view === "library") refreshOwners();
+    };
+    return () => {
+      current?.abort();
+      channel.close();
+      window.removeEventListener("pageshow", restoreSession);
+    };
+  }, [guest, view]);
 
   useLayoutEffect(() => {
     if (followChat.current && chatLog.current) chatLog.current.scrollTop = chatLog.current.scrollHeight;
@@ -421,7 +444,7 @@ export function ResearchCanvasPage() {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [tickerInput, busy, tickerOpen]);
 
-  function openCanvas(next?: CachedCanvas, thread = next?.threadId) {
+  function openCanvas(next?: CanvasSummary) {
     if (saving.current || pendingCanvasState.current || execution.current || conflict) return;
     shareRequest.current?.abort();
     setRetryEdit(undefined);
@@ -446,7 +469,7 @@ export function ResearchCanvasPage() {
     setView("canvas");
     past.current = [];
     future.current = [];
-    void loadCanvas(next, thread);
+    void loadCanvas(next?.threadId);
   }
 
   function backToCanvas() {
@@ -981,12 +1004,26 @@ export function ResearchCanvasPage() {
   }
 
   function saveOwner(id: string, owner: Owned | null) {
+    setOwners(current => [...current.filter(item => item.id !== id), ...(owner ? [owner] : [])]);
+    broadcast("shares");
+  }
+
+  function broadcast(event: "shares" | "logout") {
+    const channel = new BroadcastChannel("research-canvas-session");
+    channel.postMessage(event);
+    channel.close();
+  }
+
+  async function logout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!window.confirm("로그아웃하면 이 게스트 계정의 캔버스에 다시 접근할 수 없습니다. 로그아웃할까요?")) return;
     try {
-      writeOwner(id, owner);
-      setOwners(readOwners());
-    } catch {
-      setOwners(current => [...current.filter(item => item.id !== id), ...(owner ? [owner] : [])]);
-      setError("이 브라우저에 발행 관리 권한을 저장할 수 없습니다.");
+      const response = await fetch(event.currentTarget.action, { method: "POST" });
+      if (!response.ok && response.status !== 401) throw new Error("로그아웃할 수 없습니다.");
+      broadcast("logout");
+      window.location.replace(withBase("/research-canvas"));
+    } catch (failure) {
+      setError(errorMessage(failure));
     }
   }
 
@@ -1312,14 +1349,17 @@ export function ResearchCanvasPage() {
       </aside>;
   const viewClass = view === "canvas" ? (canvas ? " research-canvas-shell-active" : " research-canvas-shell-landing") : "";
   return <div className={`research-canvas-shell${viewClass}`}>
-    <header className="research-canvas-top">
+    {!guest && <header className="research-canvas-top">
       <button type="button" className="research-canvas-brand" disabled={busy} onClick={backToCanvas}><LayoutDashboard size={18} /> 리서치 캔버스</button>
       <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
         <Button aria-current={view === "canvas" ? "page" : undefined} variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
         <Button aria-current={view === "library" ? "page" : undefined} variant={view === "library" ? "secondary" : "ghost"} disabled={busy} onClick={openLibrary}><Library size={15} /> 라이브러리</Button>
         <Button variant="outline" disabled={busy || !ready} onClick={() => { openCanvas(); setPrompt(""); }}><Plus size={15} /> 새 캔버스</Button>
+        <form method="post" action={withBase("/api/auth/logout")} onSubmit={logout}>
+          <Button type="submit" variant="ghost" disabled={running || savingState || sharing}>로그아웃</Button>
+        </form>
       </nav>
-    </header>
+    </header>}
     {error && <p role="alert" className="research-canvas-feedback research-canvas-error">{error}</p>}
     {view === "canvas" && conflict && <section className="research-canvas-feedback research-canvas-conflict" aria-labelledby="research-canvas-conflict-heading">
       <h2 id="research-canvas-conflict-heading">작업본 저장 충돌</h2>
@@ -1336,7 +1376,7 @@ export function ResearchCanvasPage() {
         <textarea readOnly rows={4} aria-label="내 편집 내용" value={conflict.localEdit} onFocus={event => event.target.select()} />
       </>}
     </section>}
-    {view === "canvas" && loadFailed && <Button variant="outline" disabled={busy} onClick={() => openCanvas(canvasRef.current, requestedThread.current)}>캔버스 다시 불러오기</Button>}
+    {view === "canvas" && loadFailed && <Button variant="outline" disabled={busy} onClick={() => void loadCanvas(requestedThread.current)}>캔버스 다시 불러오기</Button>}
     {(view === "library" || view === "published" && libraryPreview) && <ResearchCanvasLibrary active={view === "library"} owners={owners} onOwner={saveOwner} onOpen={openShare} onImport={importPublished} />}
     {view === "published" && (published ? <section className="research-canvas-workspace">
       <header className="research-canvas-document-header">
@@ -1349,10 +1389,10 @@ export function ResearchCanvasPage() {
         <div className="research-canvas-document-controls research-canvas-block-actions">
           {libraryPreview?.id === published.id && <Button variant="outline" onClick={openLibrary}>라이브러리로 돌아가기</Button>}
           <Button variant="outline" onClick={() => window.print()}><ArrowDownToLine size={16} /> PDF / 인쇄</Button>
-          <Button disabled={sharing} onClick={() => {
+          {guest ? <a href={withBase("/research-canvas")}>게스트로 시작</a> : <Button disabled={sharing} onClick={() => {
             setSharing(true);
             void importShare(published.id).then(importPublished).catch(failure => setError(errorMessage(failure))).finally(() => setSharing(false));
-          }}>내 캔버스로 가져오기</Button>
+          }}>내 캔버스로 가져오기</Button>}
         </div>
       </header>
       <ResearchCanvasGrid snapshot={published.snapshot} frozen />

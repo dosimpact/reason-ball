@@ -113,7 +113,7 @@ export function ResearchCanvasLibrary({ active, owners, onOwner, onOpen, onImpor
     {tab === "library" && loading && <p role="status">캔버스를 찾고 있습니다…</p>}
     {tab === "library" && searchError && <p role="alert">{searchError}</p>}
     {showResults && !items.length && <p role="status">{hasFilters ? "검색 조건에 맞는 캔버스가 없습니다." : "아직 공개된 캔버스가 없습니다."}</p>}
-    {tab === "owned" && !owners.length && <p>이 브라우저에서 발행한 캔버스가 없습니다.</p>}
+    {tab === "owned" && !owners.length && <p>아직 발행한 캔버스가 없습니다.</p>}
     {visibleItems.map(item => <article className="research-canvas-listing" key={item.id}>
       <div className="research-canvas-listing-info"><h3>{item.title}</h3><p>{[item.topic, tab === "owned" && (item.listed ? "라이브러리 공개" : "링크로만 열기"), item.live ? "라이브 대시보드" : `가져오기 ${item.imports}회`].filter(Boolean).join(" · ")}</p></div>
       <div className="research-canvas-block-actions">

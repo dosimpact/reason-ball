@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/canvas-session";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 

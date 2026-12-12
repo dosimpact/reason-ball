@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 
 test("Research Canvas chat keeps the reading position until the user returns to the bottom", async ({ page }) => {
@@ -7,19 +7,17 @@ test("Research Canvas chat keeps the reading position until the user returns to 
   const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const draft = await mockCanvasDrafts(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(threadId => {
-    localStorage.setItem("research-canvas-v1", JSON.stringify([{
-      id: "scroll-fixture",
-      title: "스크롤 검증",
-      ticker: "NVDA",
-      threadId,
-      blocks: [],
-      conversation: Array.from({ length: 18 }, (_, index) => ({
-        question: `이전 질문 ${index + 1}`,
-        answer: `이전 답변 ${index + 1}`,
-      })),
-    }]));
-  }, threadId);
+  draft.seed({
+    id: "scroll-fixture",
+    title: "스크롤 검증",
+    ticker: "NVDA",
+    threadId,
+    blocks: [],
+    conversation: Array.from({ length: 18 }, (_, index) => ({
+      question: `이전 질문 ${index + 1}`,
+      answer: `이전 답변 ${index + 1}`,
+    })),
+  });
 
   const { promise: heldAnswer, resolve: releaseAnswer } = Promise.withResolvers<void>();
   await page.route("**/api/fastapi-langgraph/**/runs/stream", async route => {

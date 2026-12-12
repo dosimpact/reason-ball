@@ -10,10 +10,6 @@ delete {
   auth: none
 }
 
-headers {
-  Authorization: Bearer {{publicPrunedOwner}}
-}
-
 assert {
   res.status: eq 200
 }

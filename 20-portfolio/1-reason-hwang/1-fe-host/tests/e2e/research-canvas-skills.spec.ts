@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 
 test("composes one question with selected skills and clears them after the run", async ({ page }) => {

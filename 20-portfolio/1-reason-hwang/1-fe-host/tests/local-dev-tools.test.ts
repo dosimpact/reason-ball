@@ -13,11 +13,11 @@ test("development tools follow the FE server mode", () => {
 test("the Host guards the development pages and keeps canvas and share entry points available", () => {
   const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
   for (const path of [
-    "/sec-collector", "/sec-modeling", "/sec-viewer?cik=1", "/dart-collector",
+    "/research-canvas", "/api/research-canvas/shares", "/sec-collector", "/sec-modeling", "/sec-viewer?cik=1", "/dart-collector",
     "/chat", "/deep-agent-chat", "/langgraph-dev-chat", "/fastapi-chat",
     "/open-ui", "/open-ui/catalog", "/open-ui/gallery", "/remotes/template", "/remotes/todo",
   ]) assert.equal(matches(path), true, path);
-  for (const path of ["/", "/desk", "/research-canvas?share=example", "/api/research-canvas/shares"]) {
+  for (const path of ["/", "/desk", "/research-canvas/share/example"]) {
     assert.equal(matches(path), false, path);
   }
 });

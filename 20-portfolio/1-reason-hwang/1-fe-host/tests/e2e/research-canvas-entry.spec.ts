@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const saved = {
@@ -13,7 +13,7 @@ for (const privateUrl of ["thread", "id"]) {
       if (!localStorage.getItem("research-canvas-v1")) {
         localStorage.setItem("research-canvas-v1", JSON.stringify([canvas]));
       }
-    }, saved);
+    }, { ...saved, id: "legacy-only", title: "숨겨진 과거 작업본" });
 
     const home = page.getByRole("heading", { name: "분석을 한 캔버스에서.", exact: true });
     const picker = page.getByRole("combobox", { name: "저장된 캔버스", exact: true });
@@ -25,6 +25,7 @@ for (const privateUrl of ["thread", "id"]) {
     await expect(page).toHaveURL(/\/research-canvas$/);
     await expect(home).toBeVisible();
     await expect(picker).toBeVisible();
+    await expect(picker.locator('option[value="legacy-only"]')).toHaveCount(0);
     await expect(workspace).toHaveCount(0);
     expect(fixture.reads).toEqual([]);
 

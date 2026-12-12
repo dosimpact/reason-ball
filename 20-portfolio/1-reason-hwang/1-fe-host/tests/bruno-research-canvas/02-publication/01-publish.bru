@@ -36,5 +36,5 @@ assert {
 
 tests {
   bru.setVar("publicPrunedId", res.body.id);
-  bru.setVar("publicPrunedOwner", res.body.ownerToken);
+  expect(res.body).not.to.have.property("ownerToken");
 }

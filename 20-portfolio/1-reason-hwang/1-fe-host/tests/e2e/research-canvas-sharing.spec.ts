@@ -1,43 +1,45 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { openSavedCanvas, reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
+const publications = new Set<string>();
+
+test.beforeEach(async ({ page }) => {
+  page.on("response", async response => {
+    if (new URL(response.url()).pathname === "/api/research-canvas/shares"
+      && response.request().method() === "POST" && response.ok()) {
+      publications.add((await response.json()).id);
+    }
+  });
+});
+
 test.afterEach(async ({ page }) => {
-  if (page.url() === "about:blank") return;
-  const owned = await page.evaluate(() => Object.keys(localStorage)
-    .filter(key => key.startsWith("research-canvas-owner-v2:"))
-    .flatMap(key => {
-      const owner = JSON.parse(localStorage.getItem(key) ?? "null");
-      return owner ? [owner as { id: string; ownerToken: string }] : [];
-    }));
-  for (const { id, ownerToken } of owned) {
-    const removal = await page.request.delete(`/api/research-canvas/shares/${id}`, {
-      headers: { Authorization: `Bearer ${ownerToken}` },
-    });
+  for (const id of publications) {
+    publications.delete(id);
+    const removal = await page.request.delete(`/api/research-canvas/shares/${id}`);
     expect([200, 404]).toContain(removal.status());
   }
 });
 
 test("prints and reopens valid saved canvases through the document header", async ({ page }) => {
-  await mockCanvasDrafts(page);
+  const fixture = await mockCanvasDrafts(page);
   await page.addInitScript(() => {
     window.print = () => { document.documentElement.dataset.printRequested = "true"; };
-    if (localStorage.getItem("research-canvas-v1")) return;
-    const canvases = [25, 100, 101].map(count => {
-      const names = Array.from({ length: count }, (_, index) => `panel_${index}`);
-      const program = [
-        `root = Col([${names.join(", ")}])`,
-        ...names.map(name => `${name} = Card([Text("${name} ${"sample ".repeat(100)}")])`),
-      ].join("\n");
-      return {
-        id: `cap-${count}`, title: `Panels ${count}`, ticker: "", program, conversation: [],
-        blocks: names.map((declaration, index) => ({
-          id: declaration, title: declaration, declaration, pinned: false,
-          layout: { x: 0, y: index * 10, w: 24, h: 10 },
-        })),
-      };
-    });
-    localStorage.setItem("research-canvas-v1", JSON.stringify(canvases));
   });
+  const canvases = [25, 100].map(count => {
+    const names = Array.from({ length: count }, (_, index) => `panel_${index}`);
+    const program = [
+      `root = Col([${names.join(", ")}])`,
+      ...names.map(name => `${name} = Card([Text("${name} ${"sample ".repeat(100)}")])`),
+    ].join("\n");
+    return {
+      id: `cap-${count}`, title: `Panels ${count}`, ticker: "", program, conversation: [],
+      blocks: names.map((declaration, index) => ({
+        id: declaration, title: declaration, declaration, pinned: false,
+        layout: { x: 0, y: index * 10, w: 24, h: 10 },
+      })),
+    };
+  });
+  canvases.forEach(fixture.seed);
 
   await page.goto("/research-canvas?id=cap-25");
   const blocks = page.locator("[data-canvas-block]");
@@ -87,24 +89,8 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     pinned: false,
     layout: { x: 0, y: 0, w: 12, h: 8 },
   };
-  await mockCanvasDrafts(page);
-  await page.addInitScript(
-    ({ title, block }) => {
-      localStorage.setItem(
-        "analysis-desk-v1",
-        JSON.stringify([
-          {
-            id: "publisher",
-            title,
-            ticker: "",
-            blocks: [block],
-            conversation: [],
-          },
-        ]),
-      );
-    },
-    { title, block },
-  );
+  const fixture = await mockCanvasDrafts(page);
+  fixture.seed({ id: "publisher", title, ticker: "", blocks: [block], conversation: [] });
   await page.goto("/research-canvas");
   await openSavedCanvas(page, "publisher");
   await page.getByRole("button", { name: "고정본 발행", exact: true }).click();
@@ -130,6 +116,11 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     await copy.reload();
     await expect(copy).toHaveURL(url);
     await expect(copy.getByText("발행 시점 실적", { exact: true })).toBeVisible();
+    await expect(copy.getByRole("button", { name: "내 캔버스로 가져오기" })).toHaveCount(0);
+    await copy.getByRole("link", { name: "게스트로 시작" }).click();
+    await copy.getByRole("button", { name: "게스트로 시작" }).click();
+    await expect(copy.getByRole("button", { name: "로그아웃" })).toBeVisible();
+    await copy.goto(url);
     await copy.getByRole("button", { name: "내 캔버스로 가져오기" }).click();
     await expect(copy.getByRole("button", { name: "고정본 발행", exact: true })).toBeEnabled();
 
@@ -179,16 +170,16 @@ test("published data includes current Queries and leaves a prior private ticker 
     'comparison = Query("research_canvas_sec", {ticker:"AMD"}, {rows:[]})',
     '$ticker = "BASE"',
   ].join("\n");
-  await mockCanvasDrafts(page);
-  await page.addInitScript(program => {
+  const fixture = await mockCanvasDrafts(page);
+  {
     const blocks = ["company", "peer"].map((declaration, index) => ({
       id: declaration, title: declaration, declaration, pinned: false,
       layout: { x: 0, y: index * 10, w: 24, h: 10 },
     }));
-    localStorage.setItem("research-canvas-v1", JSON.stringify([{
+    fixture.seed({
       id: "share-queries", title: "발행 조회", ticker: "BASE", program, blocks, conversation: [],
-    }]));
-  }, program);
+    });
+  }
   const requests: string[] = [];
   let finishQuery!: () => void;
   const waitingForQuery = new Promise<void>(resolve => { finishQuery = resolve; });

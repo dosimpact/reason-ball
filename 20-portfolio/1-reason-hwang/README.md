@@ -4,6 +4,10 @@
 
 [통합 설계 문서](docs/stock/INDEX.md) · [문서와 뷰어 안내](docs/INDEX.md)
 
+## 캔버스 로그인 준비
+
+Supabase에서 익명 로그인을 켜고 [Host 환경 예시](1-fe-host/.env.example)를 참고해 `1-fe-host/.env.local`에 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 설정합니다. 새 프로젝트에는 가입 트리거가 있는 `public.profiles`와 [소유권 마이그레이션](supabase/migrations/20261212141045_canvas_ownership.sql)이 필요합니다. 이미 적용한 프로젝트에서는 다시 실행하지 않습니다. 개발 서버를 재시작하고 **게스트로 시작**을 누릅니다. 쿠키를 지우거나 로그아웃하면 해당 게스트의 작업을 다시 열 수 없습니다. [접근 정책 및 배포 조건](docs/stock/INDEX.md#rc-auth-001)
+
 ## 구성
 
 | 경로 | 역할 | 주요 포트 |

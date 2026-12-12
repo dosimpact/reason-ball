@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "./fixtures/canvas-session";
 import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -33,8 +33,8 @@ test("renders every reference component on the research canvas", async ({ page }
       layout: { x: 0, y: 0, w: 24, h: panelHeights[id] ?? 6 },
     }] };
   });
-  await mockCanvasDrafts(page);
-  await page.addInitScript(items => localStorage.setItem("research-canvas-v1", JSON.stringify(items)), canvases);
+  const fixture = await mockCanvasDrafts(page);
+  canvases.forEach(fixture.seed);
   for (const [id, marker] of samples) {
     await test.step(id, async () => {
       await page.goto(`/research-canvas?id=${id}`);

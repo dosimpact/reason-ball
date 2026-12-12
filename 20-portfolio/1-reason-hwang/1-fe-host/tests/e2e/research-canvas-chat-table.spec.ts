@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "./fixtures/canvas-session";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 function renderedLines(locator: Locator) {

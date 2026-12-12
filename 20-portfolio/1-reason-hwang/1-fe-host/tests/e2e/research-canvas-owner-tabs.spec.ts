@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/canvas-session";
 
 async function openOwners(page: Page) {
   await page.goto("/research-canvas", { waitUntil: "domcontentloaded" });
@@ -8,19 +8,21 @@ async function openOwners(page: Page) {
 }
 
 test("two tabs retain independent share edits and propagate revocation", async ({ page, context }) => {
-  await context.addInitScript(() => {
-    if (!location.protocol.startsWith("http")) return;
-    localStorage.setItem("research-canvas-v1", JSON.stringify([{ id: "ready", title: "ready", blocks: [], conversation: [] }]));
-    const key = "analysis-desk-owners-v1";
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, JSON.stringify(["Alpha", "Beta"].map(title => ({
-      id: title, title, topic: "", listed: true, imports: 0, updatedAt: "2026-12-01", ownerToken: title + "-token",
-    }))));
-  });
+  const owners = ["Alpha", "Beta"].map(title => ({
+    id: title, title, topic: "", listed: true, imports: 0, updatedAt: "2026-12-01",
+  }));
+  await context.route("**/api/research-canvas/threads", route => route.fulfill({
+    json: { items: [{ id: "ready", title: "ready", threadId: "ready" }] },
+  }));
+  await context.route("**/api/research-canvas/owners", route => route.fulfill({ json: { items: owners } }));
   await context.route("**/api/research-canvas/shares?**", route => route.fulfill({ json: { items: [] } }));
   await context.route("**/api/research-canvas/shares/*", route => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1);
-    expect(route.request().headers().authorization).toBe("Bearer " + id + "-token");
+    const index = owners.findIndex(owner => owner.id === id);
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(route.request().headers().authorization).toBeUndefined();
+    if (route.request().method() === "DELETE") owners.splice(index, 1);
+    else Object.assign(owners[index], route.request().postDataJSON());
     return route.fulfill({ json: {} });
   });
   const second = await context.newPage();

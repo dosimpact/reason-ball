@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 test("a missing SEC source leaves the FRED block visible and can recover independently", async ({ page }) => {
-  await mockCanvasDrafts(page);
+  const fixture = await mockCanvasDrafts(page);
   await page.route("**/api/fastapi-langgraph/threads/*", route => route.fulfill({ json: { status: "idle" } }));
   let secAvailable = false;
   let fredRequests = 0;
@@ -20,7 +20,7 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
       rows: [{ metric: "revenue", label: "매출", periodEnd: "2026-09-30", filed: "2026-11-01", value: 120, unit: "USD", form: "10-Q", accession: "fixture" }],
     } }) : route.fulfill({ status: 404, json: { detail: "조회할 수 있는 공시 실적이 없습니다." } });
   });
-  await page.addInitScript(() => {
+  {
     const program = [
       "root = Col([fundamentals, employment])",
       'sec = Query("research_canvas_sec", {ticker:"SNDK"}, {rows:[]})',
@@ -31,10 +31,10 @@ test("a missing SEC source leaves the FRED block visible and can recover indepen
     const blocks = ["fundamentals", "employment"].map((declaration, index) => ({
       id: declaration, declaration, title: declaration, pinned: false, layout: { x: 0, y: index * 10, w: 24, h: 10 },
     }));
-    localStorage.setItem("research-canvas-v1", JSON.stringify([{
+    fixture.seed({
       id: "source-failure", title: "독립 조회 검증", ticker: "", program, blocks, conversation: [],
-    }]));
-  });
+    });
+  }
 
   await page.goto("/research-canvas?id=source-failure");
   const region = page.getByRole("region", { name: "분석 캔버스" });

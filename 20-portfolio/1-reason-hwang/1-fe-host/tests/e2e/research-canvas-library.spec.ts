@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 
 const listing = {
   id: "example",
@@ -47,9 +47,7 @@ test("library hides stale results and clears a search failure after recovery", a
 
 test("the share editor closes when leaving the owned library view", async ({ page }) => {
   await page.route("**/api/research-canvas/shares?**", route => route.fulfill({ json: { items: [] } }));
-  await page.addInitScript(item => {
-    localStorage.setItem("research-canvas-owners-v1", JSON.stringify([{ ...item, ownerToken: "test-token" }]));
-  }, listing);
+  await page.route("**/api/research-canvas/owners", route => route.fulfill({ json: { items: [listing] } }));
   await page.goto("/research-canvas");
   await page.getByRole("navigation", { name: "리서치 캔버스 메뉴" }).getByRole("button", { name: "라이브러리" }).click();
   const library = page.getByRole("region", { name: "캔버스 라이브러리" });

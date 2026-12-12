@@ -1,20 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { readCanvases } from "./storage";
+import { describe, expect, it } from "vitest";
+import { canvasSummary, rememberCanvas } from "./storage";
 
-const draft = { id: "legacy", title: "기존 작업본", blocks: [], conversation: [] };
-
-describe("recent canvas recovery", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it.each([
-    ["{", ["legacy"]],
-    ["{}", ["legacy"]],
-    ["[{}]", ["legacy"]],
-    ["[]", []],
-    [JSON.stringify([{}, { ...draft, id: "current" }]), ["current"]],
-  ] as const)("reads a valid list when the current cache is %s", (current, expected) => {
-    const values = new Map([["research-canvas-v1", current], ["analysis-desk-v1", JSON.stringify([draft])]]);
-    vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key) ?? null });
-    expect(readCanvases().map(item => item.id)).toEqual(expected);
+describe("server canvas index", () => {
+  const summary = { id: "canvas", threadId: "thread", title: "기존 제목" };
+  const draft = { ...summary, title: "수정된 제목", blocks: [], conversation: [] };
+  it("keeps only summaries and moves a saved thread to the front", () => {
+    const other = { ...summary, threadId: "other" };
+    expect(rememberCanvas([other, summary], draft)).toEqual([{ ...summary, title: draft.title }, other]);
+  });
+  it("excludes an unsaved draft without a server thread", () => {
+    expect(rememberCanvas([], { ...draft, threadId: undefined })).toEqual([]);
+    expect(canvasSummary.safeParse({ ...draft, threadId: undefined }).success).toBe(false);
   });
 });

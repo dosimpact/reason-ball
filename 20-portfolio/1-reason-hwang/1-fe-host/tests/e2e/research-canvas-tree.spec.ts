@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import { canvasQueryKey } from "../../src/_pages/research-canvas/model/research-canvas";
@@ -42,11 +42,7 @@ test("nested handles move the intended subtree and price and RSI share one react
     await route.fulfill({ json: marketData(symbol, count) });
   });
   await page.route("**/api/fastapi-langgraph/research-canvas/data/symbols?**", route => route.fulfill({ json: [] }));
-  await mockCanvasDrafts(page);
-  await page.addInitScript(initial => {
-    const key = "research-canvas-v1";
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([initial]));
-  }, canvas);
+  await mockCanvasDrafts(page, { initial: canvas });
   await page.goto("/research-canvas?id=research-tree");
 
   const region = page.getByRole("region", { name: "분석 캔버스" });
@@ -154,10 +150,7 @@ test("a compact analysis group leaves both rate buttons available to the mouse",
     ...indexCanvasProgram({ ticker: "", blocks: [] }, program),
     id: "rate-selector", title: "물가 비교", conversation: [],
   };
-  await mockCanvasDrafts(page);
-  await page.addInitScript(initial => {
-    localStorage.setItem("research-canvas-v1", JSON.stringify([initial]));
-  }, canvas);
+  await mockCanvasDrafts(page, { initial: canvas });
   await page.goto("/research-canvas?id=rate-selector");
   const group = page.locator('.research-canvas-block[data-compact="true"]').filter({
     has: page.locator('[data-slot="toggle-group"]'),
@@ -181,10 +174,7 @@ test("a compact action button remains clickable when its editing tools appear", 
     ...indexCanvasProgram({ ticker: "", blocks: [] }, program),
     id: "compact-action", title: "검토 도구", conversation: [],
   };
-  await mockCanvasDrafts(page);
-  await page.addInitScript(initial => {
-    localStorage.setItem("research-canvas-v1", JSON.stringify([initial]));
-  }, canvas);
+  await mockCanvasDrafts(page, { initial: canvas });
   await page.goto("/research-canvas?id=compact-action");
   const button = page.getByRole("button", { name: "표시 전환", exact: true });
   await button.hover();
