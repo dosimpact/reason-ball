@@ -5,6 +5,8 @@
   "scripts": {
     "bruno": "open -a Bruno bruno-api-tests",
     "dev": "uv run --env-file .env sh -c 'exec python -m uvicorn server.server:app --env-file .env --port \"${SERVER_PORT:-2981}\" --reload --reload-dir src \"$@\"' --",
+    "auth:agy:status": "uv run python src/infrastructure/llm/agy_auth.py",
+    "auth:agy": "uv run python src/infrastructure/llm/agy_auth.py --ensure",
     "dev:mcp": "uv run python scripts/debug_canvas_mcp.py",
     "dev:langgraph": "uv run --env-file .env sh -c 'exec langgraph dev --no-browser --tunnel --port \"${LANGGRAPH_PORT:-2982}\" \"$@\"' --",
     "start": "uv run --env-file .env sh -c 'exec python -m uvicorn server.server:app --env-file .env --port \"${SERVER_PORT:-2981}\" \"$@\"' --",

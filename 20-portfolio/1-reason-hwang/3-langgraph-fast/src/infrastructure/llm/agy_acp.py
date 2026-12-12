@@ -9,6 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .agy_auth import agy_environment, require_login
 from .canvas_runtime import CanvasAgentRequest, CanvasMcpEndpoint, TextReceiver
 
 _MODEL = "gemini-4-hydrogen"
@@ -182,13 +183,11 @@ class _AcpSession:
 
 async def run_agy_acp(request: CanvasAgentRequest) -> str:
     """Delegate a task to the official runtime; publish only its answer text."""
-    # The CLI uses its local sign-in. Do not pass application keys to the agent.
-    env = {
-        key: os.environ[key]
-        for key in ("HOME", "PATH", "TMPDIR", "LANG", "LC_ALL", "USER")
-        if key in os.environ
-    }
+    env = agy_environment()
+    deadline = asyncio.get_running_loop().time() + request.timeout
     with TemporaryDirectory(prefix="canvas-agy-") as cwd:
+        async with asyncio.timeout_at(deadline):
+            await require_login(cwd, env)
         agent = Path(cwd, ".agents", "agents", "canvas-research.md")
         agent.parent.mkdir(parents=True)
         agent.write_text(_RESEARCH_AGENT)
@@ -214,7 +213,7 @@ async def run_agy_acp(request: CanvasAgentRequest) -> str:
             ) from error
         session = _AcpSession(process, request.on_text)
         try:
-            async with asyncio.timeout(request.timeout):
+            async with asyncio.timeout_at(deadline):
                 return await session.run(cwd, request)
         except BaseException:
             if session.session_id and process.returncode is None:

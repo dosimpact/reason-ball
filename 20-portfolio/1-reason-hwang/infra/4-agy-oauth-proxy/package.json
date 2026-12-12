@@ -2,7 +2,8 @@
   "name": "@reason-hwang/agy-oauth-proxy",
   "private": true,
   "scripts": {
-    "oauth": "agy",
+    "oauth:status": "python3 ../../3-langgraph-fast/src/infrastructure/llm/agy_auth.py",
+    "oauth": "python3 ../../3-langgraph-fast/src/infrastructure/llm/agy_auth.py --ensure",
     "start": "node server.mts",
     "typecheck": "tsc --noEmit --strict --skipLibCheck --module nodenext --target es2022 server.mts",
     "lint": "node --check server.mts",

@@ -4,12 +4,14 @@
 
 ## 로그인과 실행
 
-[공식 설치 안내](https://antigravity.google/docs/cli/install/)에 따라 `agy`를 설치한다. 프로젝트 루트에서 로그인 명령을 실행하고 Google AI Pro를 구독 중인 **개인 Google 계정**을 선택한다. 인증을 마치고 CLI를 종료한 뒤, 같은 OS 사용자로 서버를 실행한다.
+[공식 설치 안내](https://antigravity.google/docs/cli/install/)에 따라 `agy`를 설치한다. 서버를 실행할 OS 계정에서 아래 명령을 사용한다. `oauth`는 로그인 상태를 먼저 검사한다. 로그인이 필요하면 `agy login`에서 Google AI Pro를 구독 중인 **개인 Google 계정**을 선택한다. 인증이 끝나면 상태를 다시 확인한다.
 
 ```sh
 pnpm -C infra/4-agy-oauth-proxy oauth
 pnpm -C infra/4-agy-oauth-proxy start
 ```
+
+로그인 없이 상태만 확인하려면 `pnpm -C infra/4-agy-oauth-proxy oauth:status`를 실행한다. 종료 코드 0은 로그인, 1은 로그인 필요, 2는 검사 오류다. 두 명령은 Python 3.11 이상과 [공통 검사 스크립트](../../3-langgraph-fast/src/infrastructure/llm/agy_auth.py)를 사용한다. CLI가 보고하는 로그인 상태와 실제 모델 작업 성공 여부는 구분한다.
 
 구독 한도만 사용하려면 Antigravity 설정의 **AI Credit Overages**를 **Never**로 선택한다. Gemini API 키나 Google Cloud 종량제 프로필을 선택하면 해당 결제 방식이 적용된다. 계정과 요금제는 Antigravity에서 확인한다. [Google 요금제](https://antigravity.google/docs/plans/)
 

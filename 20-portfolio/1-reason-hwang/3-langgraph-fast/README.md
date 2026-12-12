@@ -22,6 +22,16 @@ in this package's `.env`, then restart the graph server. Leaving it unset preser
 the existing LangGraph model and tool loop. Both CLI modes call the same turn-local
 research tools over MCP. See [runtime configuration](../docs/stock/INDEX.md#canvas).
 
+### Check Antigravity sign-in
+
+Run `pnpm auth:agy:status` as the graph server user to check without signing in.
+Run `pnpm auth:agy` to start `agy login` only when signed out and verify afterwards.
+Both commands use the same CLI account as ACP. Each ACP turn runs
+`agy login --status` before starting the agent, within the turn deadline and
+a 10-second check timeout. On failure, fix the reported issue and retry the turn.
+The graph never starts an interactive login. Model access and quota can still
+fail after a successful check.
+
 ### Debug the canvas MCP server
 
 From this package, run `pnpm dev:mcp` or pass a question to select tools,

@@ -27,6 +27,10 @@ import json, os, sys
 from pathlib import Path
 
 folder = Path(__file__).parent
+if sys.argv[1:] == ["login", "--status"]:
+    (folder / "checked").touch()
+    sys.exit(0)
+assert sys.argv[1] == "acp" and (folder / "checked").exists()
 def send(**message):
     print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
 def update(kind, text, session="s1"):

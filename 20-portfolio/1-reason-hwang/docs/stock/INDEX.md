@@ -164,8 +164,9 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 ```
 
 - OAuth 모드는 프록시에 로그인한 뒤 `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna`를 선택할 수 있습니다. 전용 환경 설정이 비어 있으면 이전 `OPENAI_*` 값을 확인합니다. 직접 OpenAI를 사용하려면 `CHAT_LLM_PROVIDER=openai`와 유효한 `CHAT_LLM_OPENAI_API_KEY`를 사용합니다. 기본 직접 주소·모델은 `https://api.openai.com/v1`, `gpt-4.1-mini`입니다. `OPENAI_API_KEY`도 실제 키라면 대체값이 되며 placeholder는 거부됩니다. SEC 추출·Ollama 임베딩은 각 기능 설정을 따릅니다.
-- `RESEARCH_CANVAS_AGENT_RUNTIME`이 비어 있으면 LangGraph 조사 루프를 사용합니다. 서버 실행 계정에서 `codex login status`를 확인하고 `codex-cli`를 설정하면 공식 `codex exec`가 그 턴을 실행합니다. 같은 계정에서 `agy models`를 확인하고 `agy-acp`를 설정하면 공식 `agy acp`가 Gemini 4 Hydrogen의 medium으로 실행합니다. ACP는 질문 전 세션의 두 설정값을 대조합니다. CLI 경로·인증 오류는 해당 턴 오류로 표시합니다.
+- `RESEARCH_CANVAS_AGENT_RUNTIME`이 비어 있으면 LangGraph 조사 루프를 사용합니다. 서버 실행 계정에서 `codex login status`를 확인하고 `codex-cli`를 설정하면 공식 `codex exec`가 그 턴을 실행합니다. 같은 계정에서 AGY-AUTH-001에 따라 로그인하고 `agy models`를 확인한 뒤 `agy-acp`를 설정하면 공식 `agy acp`가 Gemini 4 Hydrogen의 medium으로 실행합니다. ACP는 질문 전 세션의 두 설정값을 대조합니다. CLI 경로·인증 오류는 해당 턴 오류로 표시합니다.
 - 두 CLI는 한 턴에만 열리는 로컬 MCP의 같은 허용 도구와 관측값을 사용합니다. 질문과 실행 활동에서 경로를 확인하고 결과는 기존 작업본 검증과 저장을 거칩니다. 같은 가격·거래량 검증 문항에서 두 모드가 63일봉의 수정 종가와 RSI를 동일하게 표시·저장했으며, 전체 시작 질문과 편집 유형의 동등성은 별도 검증 범위입니다. 독립적인 AGY 작업 위임은 인프라의 `AGENT_TASK_PROVIDER` 설정을 따릅니다.
+- **AGY-AUTH-001** · 서버 실행 계정에서 `pnpm -C 3-langgraph-fast auth:agy:status`로 로그인 상태만 확인하고 `pnpm -C 3-langgraph-fast auth:agy`로 필요할 때 로그인 후 재확인합니다. `infra/4-agy-oauth-proxy`의 `oauth:status`와 `oauth`도 [같은 검사](../../3-langgraph-fast/src/infrastructure/llm/agy_auth.py)를 사용합니다. 각 AGY ACP 실행 직전에 동일한 환경에서 `agy login --status`를 실행하고 턴 잔여 시간과 10초 중 짧은 제한을 적용합니다. 종료 코드 1이면 재로그인을 안내하고, CLI 누락·시간 초과·기타 오류도 ACP 실행을 중단합니다. 서버는 로그인 절차를 시작하지 않습니다. 자격 증명 관리는 공식 CLI에 맡깁니다.
 - **MCP-DEBUG-001** · `pnpm -C 3-langgraph-fast dev:mcp`로 독립 조사 턴을 열고 터미널의 전체 URL을 Streamable HTTP 클라이언트에 입력합니다. 임의 포트와 경로는 로컬 전용이며 외부에 공유하지 않습니다. `--question`으로 도구 구성을 선택합니다. 연결한 클라이언트가 관측값과 호출 한도를 공유하며 Ctrl+C로 종료 후 재시작하면 초기화됩니다. 모델·CLI 없이 기존 도구를 실행하며 실제 데이터 제공자에 요청할 수 있습니다. 편집·템플릿 추가·누락 공시 수집은 제외합니다. 운영 턴의 MCP 연결은 그대로 유지합니다. [실행 예시](../../3-langgraph-fast/README.md#debug-the-canvas-mcp-server)
 
 ### 작업본의 편집, 저장, 복구 · RC-DRAFT-001 / RC-CONVERSATION-001 / RC-TICKER-001
@@ -425,6 +426,8 @@ echo "$experiment_dir"
 | 문서 · 정적 자료 | 링크·앵커, 이동한 HTML의 리소스 경로, 구조, diff를 확인합니다. |
 
 **WORKSPACE-SCRIPTS-001 검증**. `pnpm test --force --continue`로 루트 12건, Host 10건, BFF 53건, FastAPI 1,562건, 프록시 21건이 통과했습니다. FastAPI 25건은 건너뛰었고 경고 162건이 남았습니다. 실제 운영 서비스와 외부 API 실행은 포함하지 않습니다.
+
+**AGY-AUTH-001 검증** · 실제 로그인 계정에서 두 패키지의 상태 조회와 로그인 유지 경로를 확인했습니다. [인증 테스트](../../3-langgraph-fast/tests/test_agy_auth.py)와 ACP·런타임·MCP 테스트 22건, 프록시 Bruno 3건이 통과했습니다. 미로그인·재검사·로그인 실패·시간 초과·CLI 누락·ACP 차단은 테스트용 CLI 또는 격리 PATH로 검증했습니다. 실제 계정 로그아웃, 브라우저 재인증, 모델 사용 권한과 한도는 검증하지 않았습니다.
 
 **MCP-DEBUG-001 검증** · [독립 실행 테스트](../../3-langgraph-fast/tests/test_debug_canvas_mcp.py)와 기존 ACP·런타임·MCP 테스트 14건을 통과했습니다. 기본 질문의 독립 서버에서 MCP 클라이언트로 도구 23개, `canvas_prompt_catalog` 목록 조회, `read_market_closes` 필수 인자 누락 오류 및 종료 후 포트 해제를 확인했습니다. 외부 데이터와 실제 모델 호출은 검증 범위에서 제외했습니다.
 
