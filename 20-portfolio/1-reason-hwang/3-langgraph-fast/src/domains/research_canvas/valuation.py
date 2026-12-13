@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, model_validato
 METHODS = {
     "index_dcf": ("Index DCF", "EPS × 총지급률 할인. 잔존 지급률은 1 − 영구성장률 / 정상 ROE"),
     "fcff_dcf": ("FCFF DCF", "FCFF를 WACC로 할인한 기업가치에서 순부채를 차감하고 주식 수로 나눔"),
+    "fcff_recovery": ("회복 경로 DCF", "매출 성장과 FCF 마진 회복을 별도로 가정. 예측 마지막 해의 마진을 영구 구간에 유지"),
     "reverse_dcf": ("Reverse DCF", "현재가 × 주식 수 + 순부채와 일치하는 연간 FCFF 성장률 역산"),
     "rim": ("RIM", "주당장부가 + 잔여이익 현재가치. 잔여이익은 기초 장부가 × (ROE − 자기자본비용)"),
     "ddm": ("DDM", "기준 연간 주당배당금에 성장률을 적용해 향후 배당을 자기자본비용으로 할인"),
@@ -19,6 +20,9 @@ LABELS = {
     "discount_pct": "할인율 (%)",
     "terminal_growth_pct": "영구성장률 (%)",
     "fcff": "기준 연간 FCFF",
+    "revenue": "최근 12개월 매출",
+    "starting_margin_pct": "출발 FCF 마진 (%)",
+    "target_margin_pct": "예측 마지막 해 FCF 마진 (%)",
     "net_debt": "순부채",
     "shares": "주식 수",
     "price": "현재 주가",
@@ -34,6 +38,7 @@ _FIELDS = {
     "index_dcf": ("eps", "growth_pct", "payout_pct", "roe_pct"),
     "fcff_dcf": (*_FIRM, "growth_pct"),
     "reverse_dcf": (*_FIRM, "price"),
+    "fcff_recovery": ("net_debt", "shares", "revenue", "growth_pct", "starting_margin_pct", "target_margin_pct"),
     "rim": ("book_per_share", "roe_pct", "payout_pct"),
     "ddm": ("dividend_per_share", "growth_pct"),
 }
@@ -41,13 +46,16 @@ _FIELDS = {
 
 class ValuationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    method: Literal["index_dcf", "fcff_dcf", "reverse_dcf", "rim", "ddm"]
+    method: Literal["index_dcf", "fcff_dcf", "fcff_recovery", "reverse_dcf", "rim", "ddm"]
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
     years: int = Field(default=5, ge=1, le=30)
     discount_pct: float = Field(gt=0, le=100)
     terminal_mode: Literal["standard", "zero", "fixed_payout"] = "standard"
     terminal_growth_pct: float | None = Field(default=None, gt=-100, lt=100)
     growth_pct: float | None = Field(default=None, ge=-99, le=1000)
+    revenue: PositiveFloat | None = Field(default=None, le=1e18)
+    starting_margin_pct: float | None = Field(default=None, ge=-1000, le=100)
+    target_margin_pct: float | None = Field(default=None, gt=0, le=100)
     fcff: PositiveFloat | None = Field(default=None, le=1e18)
     net_debt: float | None = Field(default=None, ge=-1e18, le=1e18)
     shares: PositiveFloat | None = Field(default=None, ge=1e-12, le=1e18)
@@ -82,7 +90,8 @@ def _validate(a: ValuationRequest) -> None:
             continue
         if key in required and getattr(a, key) is None:
             raise ValueError(f"{label} 값을 입력하세요.")
-        if key not in required and getattr(a, key) is not None:
+        optional = a.method == "fcff_recovery" and key == "price"
+        if key not in required and not optional and getattr(a, key) is not None:
             raise ValueError(f"{METHODS[a.method][0]} 계산에는 {label} 입력을 사용하지 않습니다.")
     if a.terminal_mode == "zero":
         return
@@ -93,8 +102,34 @@ def _validate(a: ValuationRequest) -> None:
         raise ValueError("지수 영구성장률은 0 이상이며 정상 ROE보다 낮아야 합니다.")
 
 
+def recovery_projection(
+    a: ValuationRequest, growth: float, end_margin: float,
+) -> list[tuple[int, float, float, float]]:
+    """Annual sales, margin and FCFF proxy from t=0 through the explicit horizon."""
+    assert a.revenue is not None and a.starting_margin_pct is not None
+    start_margin = a.starting_margin_pct / 100
+    rows = []
+    for year in range(a.years + 1):
+        sales = a.revenue * (1 + growth) ** year
+        margin = start_margin + (end_margin - start_margin) * year / a.years
+        rows.append((year, sales, margin, sales * margin))
+    return rows
+
+
+def _recovery_values(a: ValuationRequest, growth: float, end_margin: float) -> tuple[float, float]:
+    assert a.terminal_growth_pct is not None
+    discount = a.discount_pct / 100
+    terminal = a.terminal_growth_pct / 100
+    rows = recovery_projection(a, growth, end_margin)
+    forecast = sum(flow / (1 + discount) ** year for year, _, _, flow in rows[1:])
+    return forecast, rows[-1][3] * (1 + terminal) / (discount - terminal) / (1 + discount) ** a.years
+
+
 def _present_values(a: ValuationRequest, growth: float) -> tuple[float, float]:
     """Return PV of the forecast and continuing streams, in the input's base unit."""
+    if a.method == "fcff_recovery":
+        assert a.target_margin_pct is not None
+        return _recovery_values(a, growth, a.target_margin_pct / 100)
     discount = a.discount_pct / 100
     terminal = (a.terminal_growth_pct or 0) / 100
     amount = a.fcff or a.eps or a.dividend_per_share or a.book_per_share
@@ -155,7 +190,7 @@ def _estimate(a: ValuationRequest) -> dict:
     forecast, continuing = _present_values(a, growth)
     total = forecast + continuing
     row = {"forecastPV": forecast, "terminalPV": continuing}
-    if a.method in ("fcff_dcf", "reverse_dcf"):
+    if a.method in ("fcff_dcf", "fcff_recovery", "reverse_dcf"):
         assert a.shares is not None and a.net_debt is not None
         equity = total - a.net_debt
         per_share = equity / a.shares
@@ -189,6 +224,38 @@ def _sensitivity(a: ValuationRequest) -> list[list[str]]:
     return rows
 
 
+def recovery_required_margin(a: ValuationRequest) -> float | None:
+    if a.price is None or a.shares is None or a.net_debt is None:
+        return None
+    # At fixed sales growth, enterprise value is affine in the final margin.
+    growth = (a.growth_pct or 0) / 100
+    floor = sum(_recovery_values(a, growth, 0))
+    ceiling = sum(_recovery_values(a, growth, 1))
+    if ceiling <= floor:
+        return None
+    required = 100 * (a.price * a.shares + a.net_debt - floor) / (ceiling - floor)
+    return required if 0 < required <= 100 else None
+
+
+def _recovery_disclosure(a: ValuationRequest) -> list[list[str]]:
+    assert a.revenue is not None and a.starting_margin_pct is not None and a.target_margin_pct is not None
+    growth = (a.growth_pct or 0) / 100
+    first_sales = a.revenue * (1 + growth)
+    first_margin = a.starting_margin_pct + (a.target_margin_pct - a.starting_margin_pct) / a.years
+    rows = [
+        ["1년 차 가정 매출", f"{first_sales:,.2f}", a.currency],
+        ["1년 차 가정 FCF 마진", f"{first_margin:,.2f}", "%"],
+    ]
+    if a.price is not None and a.shares is not None and a.net_debt is not None:
+        required = recovery_required_margin(a)
+        rows.append([
+            "입력 주가를 설명할 예측 마지막 해 FCF 마진 · 매출 성장률 고정",
+            f"{required:,.5f}" if required is not None else "설정 범위 밖",
+            "%",
+        ])
+    return rows
+
+
 def value_scenario(a: ValuationRequest) -> dict:
     title, methodology = METHODS[a.method]
     if a.terminal_mode == "zero":
@@ -202,7 +269,7 @@ def value_scenario(a: ValuationRequest) -> dict:
     except ValueError as error:
         status = "no_solution" if isinstance(error, NoSolution) else "invalid"
         return {**base, "status": status, "error": str(error), "summary": str(error)}
-    basis = a.currency if a.method in ("fcff_dcf", "reverse_dcf") else unit
+    basis = a.currency if a.method in ("fcff_dcf", "fcff_recovery", "reverse_dcf") else unit
     table = [
         ["예측 기간 현재가치", f"{row['forecastPV']:,.2f}", basis],
         ["잔존가치의 현재가치", f"{row['terminalPV']:,.2f}", basis],
@@ -214,6 +281,8 @@ def value_scenario(a: ValuationRequest) -> dict:
             ["주주가치", f"{row['equityValue']:,.2f}", basis],
             ["주당가치", f"{row['perShare']:,.2f}", f"{basis}/주"],
         ])
+    if a.method == "fcff_recovery":
+        table.extend(_recovery_disclosure(a))
     if a.method == "rim":
         table.append(["기초 주당장부가", f"{a.book_per_share:,.2f}", unit])
     metric = "내재 연간 FCFF 성장률" if a.method == "reverse_dcf" else "추정 가치"

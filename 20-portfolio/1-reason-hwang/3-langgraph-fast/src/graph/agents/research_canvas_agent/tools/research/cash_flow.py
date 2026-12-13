@@ -23,9 +23,13 @@ from domains.research_canvas.flow_reconciliation import disclosure_bridge
 from domains.research_canvas.sec_quarters import reconcile_eps
 
 from ...schemas import ClosingPriceQuery
+from .hypothetical_recovery import applies as recovery_requested
+from .hypothetical_recovery import compare_recovery
 
 
 def intent(question):
+    if recovery_requested(question):
+        return "hypothetical_recovery"
     if re.search("가상|예제|hypothetical", question, re.IGNORECASE):
         if (
             re.search("영업현금|OCF|CFO", question, re.IGNORECASE)
@@ -316,6 +320,10 @@ async def run_plan(question, ticker, model, tool, guard, skills, read=None):
 
     mode = intent(question)
     payload = bridge(question) if mode == "bridge" else None
+    if mode == "hypothetical_recovery":
+        payload = compare_recovery(question)
+        if payload["status"] != "ready":
+            return AIMessage(content="가상 DCF 계산 보류 · " + (payload.get("error") or "가정을 확인해 주세요."))
     if payload is None:
         explicit = re.findall(r"(?<![A-Za-z0-9])[A-Z]{2,6}(?![A-Za-z0-9])", question)
         symbols = list(
@@ -464,7 +472,7 @@ async def run_plan(question, ticker, model, tool, guard, skills, read=None):
             "tool": "calculate_valuation",
             "payload": scenario,
         }
-    if mode != "bridge":
+    if mode not in ("bridge", "hypothetical_recovery"):
         try:
             async with asyncio.timeout(16):
                 response = await model.ainvoke(

@@ -1,0 +1,21 @@
+meta {
+  name: Revenue and margin recovery discounted separately
+  type: http
+  seq: 2
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/valuation?method=fcff_recovery&years=2&discount_pct=10&terminal_growth_pct=0&growth_pct=0&revenue=1000&starting_margin_pct=-10&target_margin_pct=10&net_debt=100&shares=10
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("zero first forecast cash flow, 10 percent second margin and continuing value", () => {
+    const result = res.getBody();
+    expect(result.status).to.equal("ready");
+    expect(result.rows[0].value).to.be.closeTo(((100 + 1000) / 1.21 - 100) / 10, 1e-8);
+    expect(result.sensitivity).to.have.lengthOf(3);
+  });
+}

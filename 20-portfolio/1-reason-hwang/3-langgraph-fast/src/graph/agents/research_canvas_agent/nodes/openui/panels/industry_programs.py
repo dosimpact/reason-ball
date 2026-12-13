@@ -276,6 +276,33 @@ def oil_industry_overview() -> Stages:
     ]
 
 
+def holdings_summary(holdings, period, filed, filing):
+    """Format one reporting currency and scale directly from the plotted snapshot."""
+    ranked = sorted(holdings, key=lambda row: row[3], reverse=True)
+    total = sum(row[3] for row in ranked)
+    if total <= 0:
+        raise ValueError("공시 보유가치 합계를 확인할 수 없습니다.")
+    leaders = "\n".join(
+        f"| {ticker} | {value:,} | {value / total:.2%} |"
+        for ticker, _, _, value in ranked[:5]
+    )
+    return (
+        f"[13F 신고서]({filing}) · 보유 기준일 {period} · 제출일 {filed}\n\n"
+        f"신고 대상 {len(ranked)}개 항목의 합계는 **USD {total:,}**입니다. "
+        "전체 운용자산이나 분기 이후 수익률을 뜻하지 않습니다.\n\n"
+        "| 종목 | 보유가치 (USD) | 신고액 비중 |\n|---|---:|---:|\n" + leaders
+    )
+
+
+def investment_summary():
+    return (
+        "Tiger Cub은 Tiger Management 출신 운용자의 계보로, 운용사별 투자 대상과 전략이 다릅니다. "
+        "퀄리티 투자는 기업의 자본수익성과 경쟁우위를 분석해 적정 가격에 매수하고 장기 보유하는 접근입니다. "
+        "두 관점은 기업 분석을 중시한다는 점에서 겹칠 수 있습니다.\n\n"
+        + holdings_summary(FUNDSMITH_HOLDINGS, FUNDSMITH_PERIOD, FUNDSMITH_FILED, FUNDSMITH_FILING)
+    )
+
+
 def _fundsmith_portfolio() -> list[str]:
     holdings = sorted(FUNDSMITH_HOLDINGS, key=lambda row: row[3], reverse=True)
     total = sum(value for _, _, _, value in holdings)

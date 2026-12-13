@@ -61,7 +61,7 @@ def host_staging(monkeypatch):
         blocks = []
         for patch in operation["patches"]:
             declarations.update(statements(patch["program"]))
-            for block in patch["blocks"]:
+            for block in patch.get("blocks", []):
                 name = block["statement"]
                 blocks.append({"id": name, "declaration": name, "title": block["title"]})
         candidate = {**source, "program": "\n".join(declarations.values()), "blocks": blocks}
@@ -509,9 +509,14 @@ async def test_no_pilot_generation_commits_scoped_alternative(monkeypatch, host_
     url = "https://www.sec.gov/Archives/edgar/data/1/123/abc.htm"
 
     async def originals(question):
-        return [{"ticker": "Issuer", "form": "10-K", "filingDate": "2025-01-02",
-                 "filingId": "123", "sourceUrl": url, "evidenceUrl": url, "topic": topic,
-                 "excerpt": "Our evidence sentence."}], "직접 거래는 확인하지 못했습니다."
+        return {
+            "mode": "edgar_request_graph",
+            "scopeNote": "직접 거래는 확인하지 못했습니다.",
+            "rows": [{"ticker": "Issuer", "form": "10-K", "filingDate": "2025-01-02",
+                      "reportDate": "2024-12-31", "filingId": "123", "sourceUrl": url,
+                      "evidenceUrl": url, "topic": topic, "evidenceClass": "의존·조달 위험 언급",
+                      "excerpt": "Our evidence sentence."}],
+        }
 
     monkeypatch.setattr(turn_execution, "filing_alternative", originals)
     graph, config = await _managed_graph(object(), "no-pilot")
@@ -519,7 +524,10 @@ async def test_no_pilot_generation_commits_scoped_alternative(monkeypatch, host_
                          "expectedRevision": 1, "turnId": "test-fallback"}, config)
     turn, = host_staging[1]
     assert "공시 색인" in turn["answer"] and "직접 거래" in turn["answer"]
-    assert url in turn["answer"] and url in host_staging[0][0]["program"]
+    program = host_staging[0][0]["program"]
+    assert url in turn["answer"] and url in program
+    assert "요청별 EDGAR 어휘 그래프" in program
+    assert "의존·조달 위험 언급" in program and "2024-12-31" in program
 
 
 @pytest.mark.asyncio
@@ -579,3 +587,30 @@ async def test_earnings_release_and_calendar_keep_separate_filing_dates():
     assert payload["quarterlyFilings"] == [calendar]
     assert "distinct submissions" in payload["dateBasis"]
     assert payload["missingCount"] == 0
+
+
+@pytest.mark.asyncio
+async def test_managed_oecd_template_reports_the_same_vintage_as_the_checklist(host_staging, monkeypatch):
+    async def snapshot():
+        return {
+            "oecd": [{"date": "2024-07-01", "value": 101.23}],
+            "fred": [{"date": "2024-06-01", "value": 99.08}],
+            "fetched": "2024-08-08", "fredUpdated": "2024-07-12", "common": [],
+        }
+
+    monkeypatch.setattr(turn_execution, "cli_comparison", snapshot)
+    model = ToolModel(responses=[
+        _tool_call("add_canvas_template", template_id="business-cycle"),
+        AIMessage(content="공식 OECD 6월이 최신입니다."),
+    ])
+    graph, config = await _managed_graph(model, "cli-vintage")
+    await graph.ainvoke({
+        "question": "미국 OECD 경기선행지수와 내 경기 판단을 기록할 체크리스트를 만들어 주세요.",
+        "expectedRevision": 1, "turnId": "cli-vintage",
+    }, config)
+
+    stages, _ = host_staging
+    candidate, = stages
+    turn, = project_conversation((await graph.aget_state(config)).values)
+    assert turn["answer"].startswith("OECD 원자료 2024-07 · 101.23 / FRED 재배포 2024-06 · 99.08.")
+    assert 'cli = {"rows": [{"date": "2024-07-01", "value": 101.23}]}' in candidate["program"]

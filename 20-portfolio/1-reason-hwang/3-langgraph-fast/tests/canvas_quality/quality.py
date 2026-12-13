@@ -10,6 +10,8 @@ from typing import cast
 from urllib.parse import urlsplit
 
 from evidence_checks import checks_for, source_urls, tables
+from reference_checks import independent
+from variant_checks import variant_checks
 
 from domains.research_canvas.sec_revenue import revenue_window
 from graph.agents.research_canvas_agent.nodes.canvas_templates import (
@@ -253,15 +255,40 @@ def offline(i, question):
         )
     elif i in (27, 29):
         check(profile == "valuation", "valuation profile")
-    elif i in (48, 49, 50):
+    elif i in (48, 49, 50, 51, 52, 53):
         check(
-            intent(question) == {48: "value", 49: "compare", 50: "bridge"}[i],
+            intent(question)
+            == {
+                48: "value",
+                49: "compare",
+                50: "bridge",
+                51: "eps",
+                52: "bridge",
+                53: "compare",
+            }[i],
             "complex plan",
         )
         if i == 50:
             report = bridge(question)
             assert report is not None
             check(report["rows"][-2][1] == "60", "FCF bridge")
+    elif i == 55:
+        check(intent(question) == "hypothetical_recovery", "explicit recovery plan")
+    elif i == 54:
+        result = calculate_valuation.invoke(
+            {
+                "method": "ddm",
+                "dividend_per_share": 2400,
+                "discount_pct": 9,
+                "growth_pct": 3,
+                "terminal_growth_pct": 3,
+                "currency": "KRW",
+            }
+        )
+        check(
+            abs(result["rows"][0]["value"] - 2400 * 1.03 / (0.09 - 0.03)) < 0.001,
+            "DDM units",
+        )
     else:
         raise ValueError("no contract")
     return {"skills": skills, "profile": profile}
@@ -289,7 +316,7 @@ RUBRIC = {
 }
 
 
-def replay(i, capture, review):
+def replay(i, capture, review, sources=None):
     data = json.loads(capture.read_text())
     draft = capture.with_name("draft.json")
     doc = json.loads(draft.read_text()).get("document", {}) if draft.exists() else {}
@@ -320,6 +347,10 @@ def replay(i, capture, review):
                     "evidence": ["rendered lines", data["lineCharts"]],
                 }
             )
+    baseline = len(automatic)
+    answer = data.get("answer") or data.get("chat") or ""
+    automatic.extend(independent(i, doc, answer, sources))
+    automatic.extend(variant_checks(i, doc, answer))
     failures = [item["axis"] for item in automatic if item["pass"] is False]
     if data.get("runnerError") or data.get("alerts"):
         failures.append("capture")
@@ -359,6 +390,12 @@ def replay(i, capture, review):
     # Mechanical checks can veto a dimension, never supply missing semantic judgments.
 
     review = review.get(digest, {})
+    reference_hash = hashlib.sha256(
+        json.dumps(automatic[baseline:], sort_keys=True).encode()
+    ).hexdigest()
+    if review.get("referenceHash") and review["referenceHash"] != reference_hash:
+        review = {}
+
     for name, weight in WEIGHTS.items():
         checks = review.get(name, [])
         if (
@@ -436,6 +473,8 @@ def replay(i, capture, review):
         "links": links,
         "metrics": metrics,
         "checks": automatic,
+        "legacyChecks": baseline,
+        "referenceHash": reference_hash,
         "gates": gates,
         "assessedWeight": sum(WEIGHTS[k] for k in scores),
         "points": round(sum(scores.values()), 2),
@@ -443,12 +482,21 @@ def replay(i, capture, review):
         "dimensions": scores,
         "unassessed": [name for name in WEIGHTS if name not in scores],
         "score": score,
-        "critical": True if "number" in failures else False if verified else None,
+        "critical": True
+        if "number" in failures
+        else False
+        if verified and not failures and all(c["pass"] is True for c in automatic)
+        else None,
     }
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--sources",
+        type=Path,
+        help="Frozen independent observation directory from collect_sources.py",
+    )
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--review", type=Path)
     parser.add_argument(
@@ -456,12 +504,17 @@ def main():
         type=Path,
         help="Keep earlier attempts and select the explicit rerun as current",
     )
-    parser.add_argument("--suite", choices=["fixed", "transfer"], default="fixed")
+    parser.add_argument(
+        "--suite", choices=["fixed", "transfer", "variants"], default="fixed"
+    )
     parser.add_argument("--only", type=int, nargs="+")
     args = parser.parse_args()
     review = json.loads(args.review.read_text()) if args.review else {}
     questions = json.loads((ASSETS / (args.suite + ".json")).read_text())
-    check(len(set(questions)) == (47 if args.suite == "fixed" else 3), "corpus size")
+    check(
+        len(set(questions)) == {"fixed": 47, "transfer": 3, "variants": 8}[args.suite],
+        "corpus size",
+    )
     by_input = {}
     if args.capture:
         for path in sorted(args.capture.rglob("evidence.json")):
@@ -486,13 +539,13 @@ def main():
             row["runs"] = []
             for path in by_input.get(q, []):
                 try:
-                    row["runs"].append(replay(i, path, review))
+                    row["runs"].append(replay(i, path, review, args.sources))
                 except Exception as exc:  # noqa: BLE001 - report every case
                     row["runs"].append({"failures": [str(exc)]})
         if q in repeated:
             row["previousRuns"] = row["runs"]
             try:
-                row["runs"] = [replay(i, repeated[q], review)]
+                row["runs"] = [replay(i, repeated[q], review, args.sources)]
             except Exception as exc:  # noqa: BLE001 - failed retries remain in the report
                 row["runs"] = [{"failures": [str(exc)]}]
         results.append(row)
@@ -512,6 +565,27 @@ def main():
         "captures": len(runs),
         "failed": sum(bool(r["failures"]) for r in runs),
         "checks": sum(len(r.get("checks", [])) for r in runs),
+        "legacyChecks": sum(r.get("legacyChecks", 0) for r in runs),
+        "passedChecks": sum(
+            c["pass"] is True for r in runs for c in r.get("checks", [])
+        ),
+        "pendingChecks": sum(
+            c["pass"] is None for r in runs for c in r.get("checks", [])
+        ),
+        "pendingIds": [
+            row["id"]
+            for row in results
+            if args.capture
+            and (
+                not row.get("runs")
+                or any(r.get("critical") is None for r in row["runs"])
+            )
+        ],
+        "failedIds": [
+            row["id"]
+            for row in results
+            if row.get("error") or any(r["failures"] for r in row.get("runs", []))
+        ],
         "criticalUnassessed": sum(r.get("critical") is None for r in runs),
         "priorFailures": sum(
             bool(r["failures"]) for row in results for r in row.get("previousRuns", [])

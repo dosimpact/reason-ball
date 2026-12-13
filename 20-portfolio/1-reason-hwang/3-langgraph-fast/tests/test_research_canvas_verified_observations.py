@@ -184,6 +184,10 @@ async def test_inflation_expectations_have_separate_rates_and_probability_series
     assert "2025-05-01 2.20%" in answer
     assert "2025-05-01 100.000%" in answer
     assert "향후 12개월" in answer
+    assert "전체 PCE" in answer and "근원 PCE 설문" in answer
+    assert "확률을 직접 비교할 수 없습니다" in answer
+    assert "10년 CPI 시장 지표" in programs[0]
+    assert "월별 세인트루이스 연은 모형 추정치" in programs[1]
     assert reads.count("T10YIE") == 1
     assert reads.count("STLPPM") == (2 if first_probability_error else 1)
     assert "불러오지 못" not in answer

@@ -467,6 +467,52 @@ def compare(companies, *, ai=False, highlights=None, peer_only=False):
     return table, lines
 
 
+def _delayed_recovery(rows, prior, common, total, revenue, bar):
+    from .valuation import ValuationRequest, value_scenario
+
+    if not all(r["sales"] and r["sales"] > 0 for r in prior):
+        return None, ["직전 TTM 매출 미확인 · 도달 마진을 근거로 설정할 수 없어 지연 회복 계산을 보류합니다."]
+    prior_margin = 100 * common["fcff"] / sum(r["sales"] for r in prior)
+    start_margin = 100 * total / revenue
+    # Match the existing base case's discount rate and horizon, while making sales
+    # growth an independent assumption. FCFF growth and sales growth have different meanings.
+    fields = {key: value for key, value in common.items() if key != "fcff"}
+    try:
+        args = ValuationRequest(
+            method="fcff_recovery", revenue=revenue, growth_pct=5,
+            starting_margin_pct=start_margin, target_margin_pct=prior_margin,
+            price=bar["close"] if bar else None, **fields,
+        )
+    except ValueError:
+        return None, ["직전 TTM 마진 또는 최근 매출이 회복 모형의 입력 범위를 벗어나 계산을 보류합니다."]
+    payload = value_scenario(args)
+    if payload["status"] != "ready":
+        return None, [payload["summary"]]
+    payload.update(
+        title="지연 회복 · 매출과 마진 분리",
+        inputs=args.model_dump(exclude_none=True),
+        source=f"SEC {rows[-1]['end']} 및 {prior[-1]['end']} TTM · 관측 FCF 마진과 가상 회복 경로",
+    )
+    first_margin = start_margin + (prior_margin - start_margin) / args.years
+    notes = [
+        (f"지연 회복 가정 · 매출은 연 5.00% 성장, FCF 마진은 {start_margin:z.2f}%에서 직전 TTM의 {prior_margin:z.2f}%까지 5년에 걸쳐 선형 회복. "
+        f"FCF를 FCFF 대용치로 쓰면 {payload['rows'][0]['perShare']:.2f} USD/주입니다."),
+        ("즉시 회복은 시작 FCFF와 그 성장률을 바꿉니다. 지연 회복은 적자 구간을 할인하고 매출 성장률과 도달 마진을 분리합니다. "
+        "두 가정은 전망이 아니며 회복 속도와 장기 마진이 달라지면 결과가 바뀝니다."),
+        (f"다음 공시 점검 · 1년 차 가정은 매출 {millions(revenue * 1.05)}백만 USD와 FCF 마진 {first_margin:z.2f}%입니다. "
+        "매 분기 전년 동기 매출과 최신 TTM 영업현금·현금 설비투자로 가정에 가까워지는지 점검하세요. "
+        "매입채무 유입 또는 희석에 기대거나 매출·마진 개선이 지연되면 기준 경로를 재검토하세요."),
+    ]
+    if bar:
+        required = payload["table"][-1][1]
+        required_display = required if required == "설정 범위 밖" else f"{required}%"
+        notes.insert(
+            2,
+            f"지연 회복으로 종가를 설명할 5년 차 FCF 마진 · 매출 연 5% 고정 시 {required_display}.",
+        )
+    return payload, notes
+
+
 def scenarios(c, bar, *, highlights=None):
     if highlights is None:
         highlights = []
@@ -505,10 +551,9 @@ def scenarios(c, bar, *, highlights=None):
                 f"정상화 가정 · 직전 비교 TTM({prior[-1]['end']}) FCF {millions(base)}백만 USD로 즉시 회복."
             )
         else:
-            base = revenue * 0.01
-            notes.append(
-                "과거 양수 기준 부족 · 매출의 1%를 가상 정상화 출발값으로 사용."
-            )
+            return [], notes + [
+                "직전 연속 4개 분기의 양수 FCF 미확인 · 정상화 수준과 도달 시점을 추정하지 않아 가치 계산을 보류합니다."
+            ]
     if total <= 0:
         highlights.append(
             f"현재 FCF로는 역산할 수 없어 {millions(base)}백만 USD로 정상화한 가정입니다."
@@ -596,6 +641,12 @@ def scenarios(c, bar, *, highlights=None):
             highlights.insert(
                 0, notes[0] + f" (종가 기준일 {bar.get('time', '미확인')})"
             )
+    if total <= 0:
+        delayed, recovery_notes = _delayed_recovery(rows, prior, common, total, revenue, bar)
+        notes.extend(recovery_notes)
+        if delayed:
+            models.append(delayed)
+            highlights.append(recovery_notes[0])
     notes.append(
         "다음 실적에서 영업현금 회복이 설비투자를 못 따라가거나 희석이 커지면 정상화 가설을 재검토하세요."
     )

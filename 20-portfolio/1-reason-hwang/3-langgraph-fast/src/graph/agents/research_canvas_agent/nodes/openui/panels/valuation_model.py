@@ -10,10 +10,12 @@ def valuation_panel(name: str, payload: dict) -> list[str]:
     method = inputs["method"]
     query = f"{name}_valuationData"
     labels = dict(LABELS)
-    if method in ("reverse_dcf", "fcff_dcf"):
+    if method in ("reverse_dcf", "fcff_dcf", "fcff_recovery"):
         labels["discount_pct"] = "WACC (%)"
     else:
         labels["discount_pct"] = "자기자본비용 (%)"
+    if method == "fcff_recovery":
+        labels["growth_pct"] = "매출 성장률 (%)"
     if method == "index_dcf":
         labels["payout_pct"] = "배당·순자사주 매입 지급률 (%)"
         labels["roe_pct"] = "장기 정상 ROE (%)"

@@ -138,8 +138,10 @@ def fred_note(series, snapshot):
                  "PCOPPUSDM": "월별 구리 가격"}.get(series, snapshot.get("frequency") or "관측값")
         return (f"FRED {series} {label} · {coverage}. 마지막 관측일 {last['date']} "
                 f"{last['value']:,.6g} {fred_unit(series, snapshot)}.")
-    definition = ("월별 세인트루이스 연은 모형 추정치" if series == "STLPPM"
-                  else "일별 명목 국채와 물가연동 국채의 수익률 차이")
+    definition = ("월별 세인트루이스 연은 모형 추정치 · 향후 12개월 전체 PCE 물가상승률의 "
+                  "2.5% 초과 확률 · SPF 설문은 해당 연도 4분기/전년 4분기 근원 PCE를 다뤄 직접 비교할 수 없음"
+                  if series == "STLPPM" else
+                  "일별 명목 국채와 물가연동 국채의 수익률 차이 · 10년 CPI 시장 지표")
     digits = 3 if series == "STLPPM" else 2
     if len(points) > 1 and points[-1]["value"] != points[-2]["value"]:
         while digits < 10 and round(points[-1]["value"], digits) == round(points[-2]["value"], digits):
@@ -274,9 +276,12 @@ def verified_fred_summary(kind, snapshots):
     findings = [fred_note(series, data) for series, data in snapshots.items()]
     if kind == "inflation_expectations":
         findings.extend([
-            "T10YIE는 명목 국채와 물가연동 국채 수익률 차이로, 향후 10년 평균 인플레이션의 시장 지표입니다.",
-            "STLPPM은 세인트루이스 연은 모형이 추정한 월별 확률입니다. 향후 12개월의 PCE 12개월 상승률이 2.5%를 넘을 가능성을 나타내며 모형과 입력 지표에 따라 달라집니다.",
-            "[FRED T10YIE](https://fred.stlouisfed.org/series/T10YIE) · [FRED STLPPM 산출 기준](https://fred.stlouisfed.org/series/STLPPM)",
+            "T10YIE에는 인플레이션 위험 및 채권 유동성 요인도 반영됩니다.",
+            "필라델피아 연은 SPF의 연도별 4분기/전년 4분기 근원 PCE 설문과 STLPPM은 "
+            "대상 물가지수와 예측 기간, 산출 방식이 달라 확률을 직접 비교할 수 없습니다.",
+            "[FRED T10YIE](https://fred.stlouisfed.org/series/T10YIE) · "
+            "[FRED STLPPM 산출 기준](https://fred.stlouisfed.org/series/STLPPM) · "
+            "[필라델피아 연은 SPF 정의](https://www.philadelphiafed.org/surveys-and-data/prcpce)",
         ])
     return " ".join(findings)
 

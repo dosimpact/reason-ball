@@ -606,7 +606,12 @@ async def _run_pilot_research(model, tool, guard, context, skill_messages=()):
     payload = guard._read_tool_result(result["messages"][0])
     rows = payload.get("rows", [])
     if not rows:
-        return AIMessage(content="선택한 파일럿 범위에서 확인할 수 있는 SEC 공시 근거를 찾지 못했습니다.")
+        message = (
+            "설정된 SEC 어휘 그래프 파일럿의 색인 또는 조회 연결을 확인하지 못했습니다."
+            if payload.get("status") == "source_unavailable"
+            else "선택한 SEC 어휘 그래프 파일럿 범위에서 질문을 뒷받침할 공시 문장을 찾지 못했습니다."
+        )
+        return AIMessage(content=message)
     evidence = guard.pilot_filing_synthesis or synthesis_rows(rows)
     prompt = SEC_PILOT_PROMPT
     try:
@@ -1052,7 +1057,7 @@ def prepare_research(
     mode = os.getenv("SEC_LEXICAL_PILOT_MODE", "B")
     pilot_available = bool(generation) and mode in {"A", "B", "C"}
     if pilot and not pilot_available:
-        return ResearchResult("SEC 어휘 그래프 파일럿에 사용할 공시 색인이 설정되지 않아 그래프 관계를 조회할 수 없습니다.", {})
+        return ResearchResult("저장된 SEC 어휘 그래프 파일럿의 공시 색인이 설정되지 않았습니다.", {})
     if pilot_available and (pilot or filing_research):
         pilot_tool = build_canvas_sec_pilot_tool(generation, mode)
         if pilot:

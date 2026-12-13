@@ -825,6 +825,8 @@ async def test_explicit_market_chart_preserves_symbol_window_and_indicator(
         assert "count:$period" in patches[1]
         if indicator == "ATR":
             assert "가격 변동폭" in patches[1]
+            assert "Wilder" in patches[1] and "산출용 선행 기간" in patches[1]
+            assert "origin.availableHistory - @Count(" in patches[1]
             assert 'Chart("line",' in patches[1]
         else:
             assert "FinancialSeriesChart(" in patches[1]

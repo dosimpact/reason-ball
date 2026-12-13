@@ -23,6 +23,8 @@ def calculate_valuation(**kwargs) -> dict:
     years defaults to 5. All amounts and shares in individual units, not millions.
     index_dcf: eps (index points), growth_pct, payout_pct (dividends plus net buybacks), roe_pct.
     fcff_dcf: positive annual fcff, net_debt (debt minus cash), shares, growth_pct, WACC as discount.
+    fcff_recovery: revenue, growth_pct (sales), starting_margin_pct (can be negative),
+        target_margin_pct (positive), net_debt, shares and WACC. Optional price for implied final margin.
     reverse_dcf: same as fcff_dcf but price per share instead of growth_pct, solve annual FCFF growth.
     rim: book_per_share, roe_pct, payout_pct (dividends). ddm: dividend_per_share (annual), growth_pct.
     For constant-growth DDM use the same growth_pct and terminal_growth_pct. Submit the actual

@@ -24,6 +24,7 @@ from domains.research_canvas.data import (
     read_sec,
     trailing_eps,
 )
+from domains.research_canvas.oecd_cli import cli_comparison
 from domains.research_canvas.sec_alternative import filing_alternative
 from domains.research_canvas.sec_quarters import read_sec_quarters
 from domains.research_canvas.valuation import ValuationRequest
@@ -119,6 +120,7 @@ from .openui.panels.filing_report import (
 )
 from .openui.panels.index_change_panel import index_change_panel
 from .openui.panels.kospi_mdd import kospi_ranking_panel
+from .openui.panels.market_programs import business_cycle, cycle_coverage
 from .openui.panels.monthly_comparison_panel import monthly_comparison_panel
 from .openui.panels.observation_panel import observation_catalog, observation_panel
 from .openui.panels.price_evidence import price_evidence_view, price_provenance
@@ -196,7 +198,7 @@ logger = logging.getLogger(__name__)
 
 
 
-def _template_panels(template_id: CanvasTemplateId):
+def _template_panels(template_id: CanvasTemplateId, snapshot: dict | None = None):
     starter = STARTER_TEMPLATES.get(template_id)
     if starter:
         panels = [
@@ -205,6 +207,10 @@ def _template_panels(template_id: CanvasTemplateId):
         ]
         return panels, starter.answer, starter.inline_program
     build_workbook, answer = WORKBOOK_TEMPLATES[template_id]
+    if template_id == "business-cycle" and snapshot is not None:
+        return [(children, lines, []) for children, lines in business_cycle(snapshot)], (
+            cycle_coverage(snapshot) + " " + answer
+        ), None
     return [(children, lines, []) for children, lines in build_workbook()], answer, None
 
 
@@ -938,8 +944,11 @@ def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
 
 def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     rows = {}
+    scope_note = ""
     for observation in observations.values():
         if observation["tool"] in {"search_sec_lexical_pilot", "sec_originals"}:
+            if observation["payload"].get("mode") == "edgar_request_graph":
+                scope_note = observation["payload"].get("scopeNote", "")
             for row in observation["payload"]["rows"]:
                 rows.setdefault((row["evidenceUrl"], row.get("topic")), row)
     if not rows:
@@ -952,7 +961,19 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     alternative = all("topic" in row for row in rows.values())
     for row in list(rows.values())[:10]:
         if alternative:
-            cells = [row["ticker"], row["topic"], f"{row['form']} · {row['filingDate']}", row["excerpt"]]
+            relation = row.get("evidenceClass") or "언급 · 거래 미확인"
+            if row.get("party"):
+                relation += f" · {row['party']}"
+            if row.get("sharedMention"):
+                relation += " · 여러 발행사에서 같은 제품·기술 언급"
+            if row.get("explicitAi"):
+                relation += " · AI 표현 확인"
+            elif row.get("aiContextRequested"):
+                relation += " · AI 문맥 미확인"
+            cells = [
+                row["ticker"], row["topic"], f"{row['form']} · {row['filingDate']} 제출",
+                row.get("reportDate") or "미확인", relation, row["excerpt"],
+            ]
             link = f'Link("SEC 원문",{_literal(row["sourceUrl"])})'
             table.append("[" + ",".join([*map(_literal, cells), link]) + "]")
             continue
@@ -971,10 +992,11 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     headers = _literal(["기업", "공시", "공시 발췌", "관계 근거", "발췌문", "SEC 원문"])
     title = "SEC 공시 조회 근거"
     if alternative:
-        headers = _literal(["기업", "언급 주제", "공시", "원문 발췌", "출처"])
-        title = "SEC 원문 대체 검색 · 제품 언급과 거래 관계 구분"
+        headers = _literal(["기업", "언급 주제", "공시", "회계 기간 종료일", "근거 범위", "원문 발췌", "출처"])
+        title = "요청별 EDGAR 어휘 그래프 · 원문 근거"
+    caption = f"Caption({_literal(scope_note)})," if scope_note else ""
     program = append_children(parts, [name]) + (
-        f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),Table({headers},[{','.join(table)}])])"
+        f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),{caption}Table({headers},[{','.join(table)}])])"
     )
     return {"type": "patch", "program": program, "blocks": [{"statement": name, "title": title}]}
 
@@ -1348,7 +1370,11 @@ def build_turn_execution(
             else None
         )
         if template_id:
-            panels, answer, inline = _template_panels(template_id)
+            snapshot = (
+                await read_tool("OECD 원자료와 FRED 월별 CLI 비교", cli_comparison)
+                if template_id == "business-cycle" else None
+            )
+            panels, answer, inline = _template_panels(template_id, snapshot)
             if template_id in STARTER_TEMPLATES:
                 status("선택한 예제의 패널을 구성하고 있습니다.")
             if inline:
@@ -2021,9 +2047,19 @@ def build_turn_execution(
                             price_provenance(data_name),
                         ]
                         if indicator.name == "ATR":
-                            notes.append(
-                                'Text("ATR은 가격 변동폭을 측정하며 상승·하락 방향은 나타내지 않습니다.")'
-                            )
+                            n = int(indicator.request().parameters["timeperiod"])
+                            bars = f"{data_name}.bars"
+                            origin = f"{data_name}.origin"
+                            notes.extend([
+                                f'@Count({bars}) > 0 && {origin}.availableHistory ? '
+                                f'Caption("산출용 선행 기간 " + {origin}.date + " ~ " + @First({bars}).time + '
+                                f'" 직전까지 · " + ({origin}.availableHistory - @Count({bars})) + "봉 · 완료봉 기준") : Caption("")',
+                                f'Text("ATR({n})은 가격 변동폭입니다. 첫 봉은 이전 종가가 없어 제외합니다. '
+                                f'둘째 봉부터 고가−저가, 고가와 직전 봉 종가의 차이, 저가와 직전 봉 종가의 차이 중 '
+                                f'절댓값이 가장 큰 값이 TR입니다. 첫 {n}개 TR의 평균으로 시작해 '
+                                f'이후 직전 ATR에 (TR−직전 ATR)÷{n}을 더합니다(Wilder). '
+                                f'시세 제공처·수정 방식·선행 기간에 따라 값이 달라집니다.")',
+                            ])
                         notes.insert(
                             0,
                             f'Caption({data_name}.currency ? "단위 " + {data_name}.currency : "")',
@@ -2324,6 +2360,7 @@ def build_turn_execution(
         staged_operations = None
         staged_prices: dict[str, dict] = {}
         staged_template = None
+        staged_template_summary = ""
         preserved_rejection = False
         reference_ids = request.reference_ids
         lock = asyncio.Lock()
@@ -2425,7 +2462,8 @@ def build_turn_execution(
                 return {"status": "staged", "operations": applied, **batch.price_details()}
 
         async def stage_canvas_template(template_id: CanvasTemplateId) -> dict:
-            nonlocal staged, inline_program, applied, preview, last_rejection, staged_template, preserved_rejection
+            nonlocal staged, inline_program, applied, preview, last_rejection
+            nonlocal staged_template, staged_template_summary, preserved_rejection
             async with lock:
                 if staged_template == template_id:
                     return {"status": "staged", "templateId": template_id, "alreadyStaged": True}
@@ -2438,7 +2476,8 @@ def build_turn_execution(
                             "message": "빈 캔버스에서 예제를 시작해 주세요."}
                 try:
                     ensure_edit_budget()
-                    panels, summary, inline = _template_panels(template_id)
+                    snapshot = await cli_comparison() if template_id == "business-cycle" else None
+                    panels, summary, inline = _template_panels(template_id, snapshot)
                     if inline and (errors := new_canvas_item_errors(inline) or await check(inline)):
                         raise validation_failure(inline, errors)
                     current = {}
@@ -2460,6 +2499,7 @@ def build_turn_execution(
                             "message": last_rejection}
                 staged = candidate
                 staged_template = template_id
+                staged_template_summary = summary
                 applied = [{"kind": "create", "createdBlockIds": [block["id"] for block in candidate["blocks"]]}]
                 preview = patches
                 inline_program = inline
@@ -2506,12 +2546,15 @@ def build_turn_execution(
                 raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
             if sec_pilot and not result.observations and os.getenv("SEC_LEXICAL_PILOT_ONLY") != "1":
                 writer({"type": "status", "message": "파일럿 근거가 없어 SEC 원문에서 관련 문장을 확인합니다."})
-                rows, note = await filing_alternative(request.question)
+                alternative = await filing_alternative(request.question)
                 result = deep_research.ResearchResult(
-                    f"{result.brief}\n\n{note}",
-                    {"originals": {"tool": "sec_originals", "payload": {"rows": rows}}},
+                    f"{result.brief}\n\n{alternative['scopeNote']}",
+                    {"originals": {"tool": "sec_originals", "payload": alternative}},
                 )
-            answer = result.brief or "요청을 완료했습니다."
+            answer = (
+                staged_template_summary if staged_template in ("business-cycle", "tiger-cub-overview")
+                else result.brief or "요청을 완료했습니다."
+            )
             if last_rejection and not applied and not inline_program:
                 answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
             elif preserved_rejection:

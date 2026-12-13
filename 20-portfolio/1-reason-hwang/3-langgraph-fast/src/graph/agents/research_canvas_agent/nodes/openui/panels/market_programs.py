@@ -1,5 +1,9 @@
 """Interactive workbooks for volume-based levels, positioning, and the business cycle."""
 
+from datetime import date, timedelta
+
+from domains.research_canvas.oecd_cli import FRED_TABLE, OECD_EXPLORER
+
 from ..program import literal
 
 
@@ -48,19 +52,78 @@ def metal_positions():
     ]
 
 
-def business_cycle():
+def business_cycle(snapshot: dict | None = None):
+    snapshot_lines = _business_cycle_snapshot(snapshot) if snapshot is not None else [
+        'cli = Query("research_canvas_fred",{series:"USALOLITOAASTSAM"},{rows:[]})',
+        'cycleCoverage = Caption("FRED 재배포 자료 · 실시간 조회")',
+        'cycleComparison = null',
+        "consecutivePair = @Count(months) > 1",
+    ]
+    return _cycle_workbook(snapshot_lines)
+
+
+def _latest_cli(rows):
+    if not rows:
+        return "관측값 미확인"
+    last = rows[-1]
+    return f"{last['date'][:7]} · {last['value']:,.5f}".rstrip("0").rstrip(".")
+
+
+def cycle_coverage(snapshot: dict):
+    oecd, fred = snapshot["oecd"], snapshot["fred"]
+    return f"OECD 원자료 {_latest_cli(oecd)} / FRED 재배포 {_latest_cli(fred)}."
+
+
+def _business_cycle_snapshot(snapshot):
+    oecd, fred = snapshot["oecd"], snapshot["fred"]
+    chosen = oecd or fred
+    rows = chosen[-12:]
+    has_prior_month = len(rows) > 1 and (
+        (date.fromisoformat(rows[-1]["date"]) - timedelta(days=1)).replace(day=1).isoformat()
+        == rows[-2]["date"]
+    )
+    source = "OECD 원자료" if oecd else "FRED 재배포 대체" if fred else "조회 가능한 자료 없음"
+    release = (f"FRED 갱신일 {snapshot['fredUpdated']}" if snapshot["fredUpdated"]
+               else "FRED 갱신일 미확인")
+    notice = (
+        f"기록 기준 {source} · 조회일 {snapshot['fetched']} UTC · "
+        f"OECD 관측월별 발표일 미확인 · {release}. "
+        "조회 시점의 자료이며 과거 시점의 최초 발표치를 재현하지 않습니다."
+    )
+    comparison = (
+        f'Caption({literal(cycle_coverage(snapshot))}),'
+        f'Table(["공통 관측월","OECD 지수","FRED 지수","OECD−FRED (포인트)"],{literal(snapshot["common"])})'
+        if snapshot["common"] else f'Caption({literal(cycle_coverage(snapshot) + " 공통 관측월 미확인.")})'
+    )
+    sources = (
+        f"[OECD 자료 갱신 정보와 원자료]({OECD_EXPLORER}) · "
+        f"[FRED 관측값·갱신일]({FRED_TABLE}). "
+        "공통 월의 값도 개정판과 배포 시점에 따라 다를 수 있습니다."
+    )
+    return [
+        f'cli = {literal({"rows": rows})}',
+        f'consecutivePair = {"true" if has_prior_month else "false"}',
+        f'cycleCoverage = Caption({literal(notice)})',
+        (
+            f'cycleComparison = Col([Title("OECD 원자료와 FRED 재배포 비교"),{comparison},'
+            f'Markdown({literal(sources)})])'
+        ),
+    ]
+
+
+def _cycle_workbook(snapshot_lines):
     return [
         (
             ["cycle"],
             [
-                'cli = Query("research_canvas_fred",{series:"USALOLITOAASTSAM"},{rows:[]})',
+                *snapshot_lines,
                 "months = @Take(cli.rows,-12)",
                 "latest = @Last(months)",
                 "prev = @Last(@Slice(months,0,-1))",
                 "delta = latest.value - prev.value",
                 'phase = latest.value >= 100 ? (delta >= 0 ? "확장" : "둔화") : (delta >= 0 ? "회복" : "위축")',
-                'cycle = Card([Title("경기순환 체크리스트 × 미국 OECD CLI"),Caption("월별 · 장기 추세 100 기준 · 계절조정"),(@Count(months) > 1 ? summary : Text("비교에 필요한 미국 OECD CLI 월별 관측을 아직 확인하지 못했습니다.")),(@Count(months) > 0 ? trend : null),checklist,source])',
-                'summary = Grid([Card([Caption("최근 관측 지수"),Title(@Round(latest.value,2) + "점"),Caption("관측월 " + latest.date)]),Card([Caption("지수 수준 · 전월 방향"),Title(phase),Caption("전월 대비 " + @Round(delta,3) + "포인트")])],2,160,3)',
+                'cycle = Card([Title("경기순환 체크리스트 × 미국 OECD CLI"),Caption("월별 · 장기 추세 100 기준 · 진폭 조정"),cycleCoverage,(@Count(months) > 0 ? summary : Text("비교에 필요한 미국 OECD CLI 월별 관측을 아직 확인하지 못했습니다.")),(@Count(months) > 0 ? trend : null),checklist,cycleComparison,source])',
+                'summary = Grid([Card([Caption("최근 관측 지수"),Title(@Round(latest.value,2) + "점"),Caption("관측월 " + latest.date)]),Card([Caption("지수 수준 · 전월 방향"),(consecutivePair ? Title(phase) : Text("직전 관측월 미확인")),(consecutivePair ? Caption("전월 대비 " + @Round(delta,3) + "포인트") : null)])],2,160,3)',
                 "$history = []",
                 'cliLine = {id:"cli",type:"line",color:"#107577",title:"미국 OECD CLI",data:@Each(months,"m",{time:m.date,value:m.value})}',
                 'baseline = {id:"base",type:"line",color:"#95a5ab",title:"장기 추세 100",data:@Each(months,"m",{time:m.date,value:100})}',
@@ -72,7 +135,7 @@ def business_cycle():
                 'assessment = {month:chosenMonth,demand:$demand,credit:$credit,jobs:$jobs,'
                 'rationale:@Trim($rationale),score:score,cli:@Round(chosen.value,2)}',
                 'save = Button("이 달의 평가 저장",Action([@Set($history,@Append(@Filter($history,"month","!=",chosenMonth),'
-                'assessment))]),"default","primary","sm",null,(filled == false || @Count(months) == 0))',
+                'assessment))]),"default","primary","sm",null,(filled == false || @Count(months) == 0 || chosen.date != chosenMonth))',
                 'historyTable = Table(["관측월","주문·수요","신용 여건","고용","판단 근거","개선 항목 (3개 중)","OECD CLI"],'
                 '@Each(@Sort($history,"month"),"m",[m.month,m.demand,m.credit,m.jobs,m.rationale,m.score,m.cli]))',
                 '$demand = "미입력"',
@@ -87,7 +150,7 @@ def business_cycle():
                 'Select($credit,["미입력","개선","악화"],"신용 여건"),'
                 'Select($jobs,["미입력","개선","악화"],"고용"),TextArea($rationale,"판단 근거","세 항목을 판단한 이유를 입력하세요"),'
                 'Text(filled ? ("개선 " + score + " / 3 · 평가 관측월 " + chosenMonth) : "입력 완료 대기"),save,historyTable])',
-                'source = Markdown("[OECD · FRED 월별 관측값](https://fred.stlouisfed.org/series/USALOLITOAASTSAM) · 국면은 지수의 100 상하와 전월 방향을 조합한 분류입니다. 체크리스트는 사용자 판단으로 저장됩니다.")',
+                'source = Markdown("국면은 지수의 100 상하와 전월 방향을 조합한 분류입니다. 체크리스트는 사용자 판단으로 저장됩니다.")',
             ],
         )
     ]

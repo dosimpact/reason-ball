@@ -389,8 +389,11 @@ def build_canvas_sec_pilot_tool(generation, mode):
     from langchain_core.tools import tool
     from pydantic import Field
 
-    from domains.sec_modeling.lexical_pilot import PilotQuery, PilotUnavailable, search
-    from domains.sec_modeling.store import GraphStore
+    from domains.sec_modeling.lexical_pilot import (
+        PilotQuery,
+        PilotUnavailable,
+        search_published,
+    )
 
     class CanvasPilotQuery(BaseModel):
         query: str = Field(min_length=1, max_length=1000)
@@ -399,11 +402,7 @@ def build_canvas_sec_pilot_tool(generation, mode):
         topK: Literal[10] = 10
 
     def read_pilot(args):
-        store = GraphStore()
-        try:
-            return search(store, PilotQuery(generationId=generation, mode=mode, **args))
-        finally:
-            store.close()
+        return search_published(PilotQuery(generationId=generation, mode=mode, **args))
 
     @tool(args_schema=CanvasPilotQuery)
     async def search_sec_lexical_pilot(query, asOf, config: RunnableConfig, forms=(), topK=10):

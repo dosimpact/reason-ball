@@ -13,6 +13,7 @@ from time import monotonic
 from typing import Literal
 from urllib.parse import quote
 
+from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import BaseModel, ConfigDict, Field
 
 from domains.sec_modeling.embedding import (
@@ -599,6 +600,18 @@ def _query_excerpt(text, terms, edges, maximum=560):
 
     start = max(starts, key=score)
     return text[start:start + maximum]
+
+
+def search_published(request: PilotQuery):
+    """Read a configured generation and report unavailable database connections."""
+    try:
+        store = GraphStore()
+        try:
+            return search(store, request)
+        finally:
+            store.close()
+    except (DriverError, Neo4jError) as error:
+        raise PilotUnavailable("Published pilot index is unreachable") from error
 
 
 def search(store, request, *, query_vector=None):

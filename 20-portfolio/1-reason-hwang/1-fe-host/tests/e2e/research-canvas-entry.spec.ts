@@ -42,3 +42,17 @@ for (const privateUrl of ["thread", "id"]) {
     expect(fixture.writes).toEqual([]);
   });
 }
+
+test("a successful retry removes the draft loading error without navigating away", async ({ page }) => {
+  const fixture = await mockCanvasDrafts(page, { initial: saved });
+  await page.route("**/api/fastapi-langgraph/research-canvas/drafts/*", route =>
+    route.fulfill({ status: 500, json: { detail: "작업본 조회 오류" } }), { times: 1 });
+  await page.goto(`/research-canvas?thread=${saved.threadId}`);
+  const retry = page.getByRole("button", { name: "캔버스 다시 불러오기" });
+  await expect(page.locator(".research-canvas-feedback[role=alert]")).toBeVisible();
+  await retry.click();
+  await expect(page.getByRole("heading", { name: saved.title, exact: true })).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(page.locator(".research-canvas-feedback[role=alert]")).toHaveCount(0);
+  expect(fixture.writes).toEqual([]);
+});

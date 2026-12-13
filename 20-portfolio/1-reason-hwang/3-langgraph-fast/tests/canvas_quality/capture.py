@@ -140,7 +140,7 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("--only", type=int, nargs="+")
-    parser.add_argument("--suite", choices=["fixed", "transfer"], default="fixed")
+    parser.add_argument("--suite", choices=["fixed", "transfer", "variants"], default="fixed")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
     os.environ.setdefault(

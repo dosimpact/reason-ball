@@ -168,7 +168,8 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
   const [draftRevision, setDraftRevision] = useState<number>();
   const revisionRef = useRef<number | undefined>(undefined);
   const [syncing, setSyncing] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const loadFailed = Boolean(loadError);
   const loadRequest = useRef<AbortController | null>(null);
   const requestedThread = useRef<string | undefined>(undefined);
   const saving = useRef(false);
@@ -295,7 +296,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     threadStatusRef.current = undefined;
     setThreadStatus(undefined);
     requestedThread.current = thread;
-    setLoadFailed(false);
+    setLoadError("");
     setLocalTurn(undefined);
     showCanvas();
     setCanvasLocation(undefined, thread);
@@ -321,8 +322,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
       setCanvasLocation(draft.document);
     } catch (failure) {
       if (!controller.signal.aborted) {
-        setLoadFailed(true);
-        setError(errorMessage(failure));
+        setLoadError(errorMessage(failure));
       }
     } finally {
       if (loadRequest.current === controller) {
@@ -509,7 +509,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
 
   const applyRefreshedDraft = useCallback((draft: ServerDraft) => {
     acceptDraft(draft);
-    setLoadFailed(false);
+    setLoadError("");
     setComposerQuote(quote => quote && draft.document.blocks.some(block => block.id === quote.id) ? quote : undefined);
     setSelection(current => retainCanvasSelection(current, id => draft.document.blocks.some(block => block.id === id)));
     return draft;
@@ -630,9 +630,8 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
       }
     } catch (failure) {
       if (visible()) {
-        setError(errorMessage(failure));
+        setLoadError(errorMessage(failure));
         showCanvas(canvasRef.current);
-        setLoadFailed(true);
       }
     } finally {
       if (execution.current === active && !controller.signal.aborted) finishRun();
@@ -1426,6 +1425,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         </form>
       </nav>
     </header>}
+    {view === "canvas" && loadError && <p role="alert" className="research-canvas-feedback research-canvas-error">{loadError}</p>}
     {error && <p role="alert" className="research-canvas-feedback research-canvas-error">{error}</p>}
     {view === "canvas" && conflict && <section className="research-canvas-feedback research-canvas-conflict" aria-labelledby="research-canvas-conflict-heading">
       <h2 id="research-canvas-conflict-heading">작업본 저장 충돌</h2>

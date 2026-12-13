@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from .openui.panels.industry_programs import oil_industry_overview, tiger_cub_overview
+from .openui.panels.industry_programs import investment_summary, oil_industry_overview, tiger_cub_overview
 from .openui.panels.market_programs import business_cycle, volume_levels
 from .openui.starter_examples import STARTER_DEFINITIONS, sample_valuation_panel
 
@@ -49,7 +49,7 @@ _WORKBOOK_DEFINITIONS = {
     "tiger-cub-overview": (
         "Tiger Cub의 투자 방식과 퀄리티 투자 원칙을 비교하고 Fundsmith의 공시 보유 종목도 보여줘.",
         tiger_cub_overview,
-        "Tiger Cub과 퀄리티 투자 원칙을 비교하고 Fundsmith의 기준일이 표시된 13F 스냅샷을 추가했어요.",
+        investment_summary(),
     ),
 }
 

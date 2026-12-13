@@ -52,7 +52,7 @@ def company(symbol="XYZ"):
 def test_normalization_and_hurdle():
     c = company()
     models, notes = cash.scenarios(c, {"close": 30})
-    assert len(models) == 3 and all(x["inputs"]["fcff"] == 80 for x in models)
+    assert len(models) == 4 and all(x["inputs"]["fcff"] == 80 for x in models[:3])
     assert all(x["inputs"]["net_debt"] == 17 and x["sensitivity"] for x in models)
     assert "역산은 불가능" in str(notes) and "요구 마진" in str(notes)
     assert not cash.scenarios({**c, "audit": {"cfo": "충돌"}}, None)[0]
@@ -305,3 +305,142 @@ def test_peer_digest_preserves_proxy_scope_without_quarterly_detail():
     summary = " ".join(highlights)
     assert "PEER" in summary and "대용치" in summary and "사업 구성" in summary
     assert "TTM FCF 마진" in summary and "Δ영업현금" not in summary
+
+
+def test_delayed_recovery_matches_independent_cash_flows_and_edits():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from server.research_canvas.router import router
+
+    c = company()
+    models, details = cash.scenarios(c, {"close": 30})
+    # Independent five-year estimate from the observed -4% to +20% margin.
+    forecast = sum(400 * 1.05**year * (-0.04 + 0.048 * year) / 1.1**year for year in range(1, 6))
+    terminal = 400 * 1.05**5 * 0.20 * 1.02 / 0.08 / 1.1**5
+    recovery = models[-1]
+    assert recovery["rows"][0]["perShare"] == pytest.approx((forecast + terminal - 17) / 10)
+    assert recovery["rows"][0]["perShare"] < models[1]["rows"][0]["perShare"]
+    assert "0.80%" in str(details) and "설명할 5년 차" in str(details)
+    implied = float(recovery["table"][-1][1])
+    patch = turn_execution._valuation_patch({}, {
+        "scenario": {"tool": "calculate_valuation", "payload": recovery}
+    })
+    assert patch is not None
+    assert "매출 성장률" in patch["program"] and "예측 마지막 해 FCF 마진" in patch["program"]
+    assert 'Query("research_canvas_valuation"' in patch["program"] and 'Button("재계산"' in patch["program"]
+
+    app = FastAPI()
+    app.include_router(router)
+    with TestClient(app) as client:
+        inputs = recovery["inputs"]
+        edited = client.get("/valuation", params={**inputs, "target_margin_pct": implied})
+        assert edited.status_code == 200
+        assert edited.json()["rows"][0]["perShare"] == pytest.approx(30, abs=0.01)
+        invalid = client.get("/valuation", params={**inputs, "discount_pct": 2})
+        assert invalid.json()["rows"] == []
+
+
+def test_recovery_requires_observed_prior_cash_and_prior_revenue():
+    c = company()
+    c["rows"][3]["sales"] = None
+    models, details = cash.scenarios(c, None)
+    assert len(models) == 3 and "지연 회복 계산을 보류" in str(details)
+    models, details = cash.scenarios({**c, "rows": c["rows"][-4:]}, None)
+    assert not models and "양수 FCF 미확인" in str(details) and "마진 -4.00%" in str(details)
+
+
+@pytest.mark.asyncio
+async def test_comparison_preserves_complete_common_periods_on_summary_failure(monkeypatch):
+    monkeypatch.setattr(tool, "load_company", lambda symbol, *_: company(symbol))
+    calls = []
+
+    async def fail_summary(*_):
+        calls.append("summary")
+        raise TimeoutError
+
+    guard = SimpleNamespace(observations={}, _emit_activity=lambda *_: None)
+    message = await tool.run_plan(
+        "XYZ와 OTHER의 최근 4분기 FCF 및 AI 투자 영향 비교",
+        None, SimpleNamespace(ainvoke=fail_summary), tool.cash_tool(fail_summary), guard, [],
+    )
+    report = guard.observations["cash"]["payload"]
+    assert calls == ["summary"]
+    assert "XYZ" in message.text and "OTHER" in message.text
+    assert len(report["rows"]) == 8 and all(row[-1] for row in report["rows"])
+    assert "추가 해석 실패" in str(report["notes"])
+    assert "Table(" in turn_execution._cash_patch({}, report)["program"]
+
+
+@pytest.mark.asyncio
+async def test_eps_source_rows_survive_unavailable_price(monkeypatch):
+    report = {
+        "complete": True,
+        "headers": ["단위", "기간", "양식", "제출일", "EPS", "근거"],
+        "rows": [
+            ["USD/주", "연간", "10-K", "2026-01-31", 8, ["https://www.sec.gov/Archives/edgar/data/1/"]]
+        ],
+        "notes": ["과거 분기와 연간 희석 EPS 확인."],
+        "sources": [],
+    }
+    monkeypatch.setattr(tool, "reconcile_eps", lambda symbol, year: report)
+
+    async def unavailable(*_):
+        raise TimeoutError
+
+    guard = SimpleNamespace(observations={}, _emit_activity=lambda *_: None)
+    message = await tool.run_plan(
+        "XYZ 연간 EPS와 분기합 검증 및 TTM PER 비교",
+        None, SimpleNamespace(ainvoke=unavailable), tool.cash_tool(unavailable), guard,
+        [], read=unavailable,
+    )
+    assert "PER 비교 보류" in message.text
+    saved = guard.observations["cash"]["payload"]
+    assert len(saved["rows"]) == 1
+    assert "https://www.sec.gov/Archives/edgar/data/1/" in turn_execution._cash_patch({}, saved)["program"]
+
+
+def test_recover_conflicted_sales_only_when_independent_filing_agrees(monkeypatch):
+    cik, accession = "0000001001", "0000001001-25-000001"
+    quarter = ("2025-04-01", "2025-06-30")
+    first = ("2025-01-01", "2025-03-31")
+    half = ("2025-01-01", "2025-06-30")
+    filed = "2025-07-15"
+
+    def tag(rows):
+        return {"units": {"USD": [
+            {"start": start, "end": end, "val": value, "accn": accession, "form": "10-Q", "filed": filed}
+            for (start, end), value in rows
+        ]}}
+
+    revenue_tag = cash.TAGS["sales"][0]
+    facts = {
+        revenue_tag: tag([(first, 70), (half, 159), (quarter, 90)]),
+        cash.TAGS["cfo"][0]: tag([(first, 20), (half, 49)]),
+        cash.TAGS["capex"][0]: tag([(first, 10), (half, 27)]),
+    }
+    info = {"filings": {"recent": {
+        "accessionNumber": [accession], "primaryDocument": ["report.htm"],
+        "reportDate": [quarter[1]], "form": ["10-Q"], "filingDate": [filed],
+    }}}
+    raw = f"""<xbrli:context id="q"><xbrli:startDate>{quarter[0]}</xbrli:startDate>
+    <xbrli:endDate>{quarter[1]}</xbrli:endDate></xbrli:context>
+    <xbrli:unit id="u"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>
+    <ix:nonFraction name="us-gaap:{revenue_tag}" contextRef="q" unitRef="u">90</ix:nonFraction>"""
+    monkeypatch.setattr(cash, "sec_symbols", lambda: [{"ticker": "XYZ", "cik": cik}])
+
+    def fetch(verified, url, **_):
+        if "/submissions/" in url:
+            return info
+        if "/companyfacts/" in url:
+            return {"facts": {"us-gaap": facts}}
+        if url.endswith("/report.htm"):
+            return raw if verified else raw.replace(">90<", ">91<")
+        raise AssertionError(url)
+
+    confirmed = cash.load_company("XYZ", "2025-08-01", lambda _, url, **k: fetch(True, url, **k))
+    rejected = cash.load_company("XYZ", "2025-08-01", lambda _, url, **k: fetch(False, url, **k))
+    assert confirmed["rows"][-1]["sales"] == 90
+    assert confirmed["rows"][-1]["margin"] == pytest.approx(100 * (29 - 17) / 90)
+    assert "원문에서 독립 분기" in str(confirmed["reconciliation"])
+    assert rejected["rows"][-1]["sales"] is None and rejected["rows"][-1]["margin"] is None
