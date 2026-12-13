@@ -169,7 +169,7 @@ export const DraggableBlocks: Story = {
       await expect(links.map(link => link.getAttribute("href")).sort()).toEqual(names.map(name => `#components-${name.toLowerCase()}`).sort());
     }
 
-    await checkDraggableLinks(["Box", "Card", "Carousel", "Chart", "Col", "Form", "Grid", "HtmlView", "Map", "RichTextEditor", "Row", "Table"]);
+    await checkDraggableLinks(["Box", "Card", "Carousel", "Chart", "Col", "Form", "Grid", "Map", "RichTextEditor", "Row", "Table"]);
     await expect(nav.queryByText(independent, { ignore: "title" })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: /^Canvas \d+$/ }));
     await checkDraggableLinks([
@@ -319,4 +319,25 @@ export const DarkColors: Story = {
   ...Colors,
   args: { theme: "dark" },
   render: args => <div className="w-full max-w-[390px]"><LibStory {...args} /></div>,
+};
+
+export const SvgPalette: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#components-svg");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const drawing = within(await canvas.findByRole("region", { name: "도형" }));
+    await expect(drawing.getAllByRole("link")).toHaveLength(10);
+    await expect(canvas.queryByRole("link", { name: /^HtmlView/ })).not.toBeInTheDocument();
+    const main = canvas.getByRole("main");
+    await expect(await within(main).findByRole("heading", { name: "Svg" })).toBeVisible();
+    await expect(main.querySelector("circle")).toHaveAttribute("fill", "var(--iui-chart-1)");
+    await expect(main.querySelector("rect")).toHaveAttribute("fill", "var(--iui-chart-2)");
+    await expect(Array.from(main.querySelectorAll("line"), line => line.getAttribute("stroke")))
+      .toEqual(["var(--iui-chart-up)", "var(--iui-chart-down)", "var(--iui-chart-neutral)"]);
+    await expect(within(main).queryByRole("alert")).not.toBeInTheDocument();
+  },
 };

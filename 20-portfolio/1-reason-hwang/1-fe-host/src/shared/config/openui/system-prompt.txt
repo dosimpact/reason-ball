@@ -122,6 +122,7 @@ Polyline(points: string, stroke?: string, strokeWidth?: number, fill?: string, o
 Polygon(points: string, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)
 SvgText(text: string, x: number, y: number, size?: number, fill?: string, anchor?: "start" | "middle" | "end", weight?: "normal" | "medium" | "semibold")
 HtmlView(html: string, height?: number, title?: string) — Sandboxed HTML page with inline JS, for games and canvas. No network except script CDNs. Fits its content unless height is set.
+- Prefer theme-aware Color tokens for SVG fill, stroke and labels. Use chart1 through chart8 for categories, chart-up, chart-down and chart-neutral for direction, and ink for text.
 
 ### Other
 DeskData(kind: "sec" | "fred", result: any) — Compatibility alias for saved programs. Use ResearchCanvasData in new programs.
@@ -409,6 +410,10 @@ root = Col([sample], 3)
 sample = Col([SymbolSearch($ticker, [{ticker:"AAPL",name:"Apple"},{ticker:"NVDA",name:"NVIDIA"}]), Chart("line", data[$ticker].points, "period", ["value"]), Table(["종목","샘플 값"], [[$ticker,data[$ticker].latest]])], 3)
 $ticker = "AAPL"
 data = {AAPL:{points:[{period:"1월",value:70},{period:"2월",value:73}],latest:73},NVDA:{points:[{period:"1월",value:104},{period:"2월",value:115}],latest:115}}
+
+root = Col([Svg([Circle(16, 20, 7, "chart1"), SvgText("제품", 30, 25, 14, "ink"), Rect(100, 13, 14, 14, "chart2"), SvgText("서비스", 122, 25, 14, "ink")], "0 0 200 40")])
+
+root = Col([Svg([Line(12, 32, 52, 8, "chart-up", 4), Line(80, 8, 120, 32, "chart-down", 4), Line(148, 20, 188, 20, "chart-neutral", 4)], "0 0 200 40")])
 
 ## Important Rules
 - Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)

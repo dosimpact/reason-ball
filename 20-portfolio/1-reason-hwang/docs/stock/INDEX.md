@@ -316,6 +316,8 @@ SVG와 Lightweight Charts는 계열에 `chart1`~`chart8`을 쓰며 `openui-palet
 
 **OPENUI-COLOR-001**. `Box`·`Pressable`의 배경과 `Title`·`Text`·`Caption`·`Icon`의 전경에는 [Color 열거형](../../1-fe-host/src/shared/ui/intelligent-ui/components/style.ts)의 이름만 사용합니다. 중립색 7개(`ink`, `muted`, `faint`, `canvas`, `surface`, `surface-strong`, `border`), 상태·장식색 6개(`info`, `success`, `warning`, `danger`, `purple`, `pink`), 차트 계열 8개와 방향 3개입니다. 상태·장식색은 배경에서 연하게 표시합니다. 파서는 목록 밖의 리터럴을 오류로 기록하며 렌더러는 저장본이나 동적 식에서 들어온 미등록 색상을 적용하지 않습니다. SVG의 채우기와 선에는 기존처럼 안전한 CSS 색과 `@MixColor` 결과도 쓸 수 있습니다.
 
+**OPENUI-SVG-001**. Library Explorer의 [도형](http://localhost:2983/open-ui/catalog#components-svg)은 SVG 10종을 보여 줍니다. `HtmlView`는 탐색 목록에서 제외하고 런타임과 갤러리에서는 유지합니다. SVG 예제는 범주에 `chart1`~`chart8`, 방향에 `chart-up`·`chart-down`·`chart-neutral`, 일반 글자에 `ink`를 우선합니다. [범례와 방향선 예제](../../1-fe-host/src/shared/ui/intelligent-ui/svg-examples.ts)는 생성 프롬프트와 갤러리의 Working tools에서 공유합니다.
+
 ### 통합 대화와 호환 경로 · UNIFIED-CHAT-001~003
 
 `/deep-agent-chat`은 FastAPI의 `unified_chat_agent`에서 `prepare → analyze → present → finalize`로 실행합니다. 같은 턴에서 가격·TA20·TA-Lib·SEC 조사·모델링을 연결할 수 있습니다. 과거 기술적 분석·TA-Lib·SEC 채팅 URL은 통합 경로로 이동합니다. 이전 FastAPI 채팅 그래프의 `source=host-chat` 기록은 원래 ID로 복원합니다. 이전 SEC 브라우저 localStorage와 페이지 메모리 기록은 각자의 저장 범위에 있습니다. `/fastapi-chat`과 `/langgraph-dev-chat`은 각각의 런타임과 그래프를 탐색하고 JSON 실행도 확인하는 개발 도구입니다. 작업본의 편집·저장·발행은 리서치 캔버스에서 엽니다.
@@ -649,6 +651,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-SVG-001 · 2026-12-13**. §5의 도형 예제를 현재 테마에 맞추고 모델용 팔레트 사용 예제 2개를 추가했습니다. Storybook에서 Explorer와 다크 갤러리 2건을 통과하고 Chromium에서 도형 10종의 20개 예제 모두에 실제 계열·방향색 변수가 적용되는지 확인했습니다. 드래그 배지 검사, Host 16건, 예제·카탈로그 단위 검사 80건, 68개 컴포넌트의 FE·Python 생성물 동기화와 lint 통과(기존 이미지 경고 1건). 실모델의 색상 선택 빈도는 평가하지 않았습니다.
 
 **RC-DROP-001 · 2026-12-13**. §4에서 직접 그룹을 만들지 않고도 블록을 나란히 놓고 다시 쌓을 수 있게 했습니다. 반복 편집으로 빈 그룹이 남지 않도록 이동·삭제와 자동 그룹 정리를 한 번에 처리합니다. Host 캔버스 모델 Vitest 114건, Block Controls Storybook 11건, Chromium 그리드·중첩 이동 14건이 통과했습니다. Playwright MCP에서 좌우 배치, 세로 전환과 삭제 후 너비 복구를 확인했고, [드롭 E2E](../../1-fe-host/tests/e2e/research-canvas-nested-drag.spec.ts)는 테스트용 작업본 저장소에서 한 번의 저장과 새로고침 복원을 검증합니다. Host lint는 기존 이미지 경고 1건으로 통과했습니다. 전체 타입 검사는 기존 `llm-e2e/reports/runs/graph-dec13-followup`의 임시 테스트 3개에서 실패했고, 보고서 제외 검사는 통과했습니다. 전용 탭과 검증 서버를 닫고 포트 46174–46176 해제를 확인했습니다.
 

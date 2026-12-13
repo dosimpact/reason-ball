@@ -399,6 +399,9 @@
         "Polygon",
         "SvgText",
         "HtmlView"
+      ],
+      "notes": [
+        "- Prefer theme-aware Color tokens for SVG fill, stroke and labels. Use chart1 through chart8 for categories, chart-up, chart-down and chart-neutral for direction, and ink for text."
       ]
     }
   ],

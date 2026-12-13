@@ -32,7 +32,7 @@ const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
 const categories = ["all", "components", "canvas", "colors", "functions", "actions", "builtins"];
 const componentGroupLabels: Record<string, string> = {
   Text: "텍스트·문서", Inputs: "입력·폼",
-  "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형·HTML",
+  "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형",
 };
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
   components: [

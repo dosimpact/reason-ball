@@ -853,15 +853,15 @@
     "category": "components",
     "signature": "Svg(children: Node[], viewBox: string, width?: Length, height?: Length)",
     "description": "A drawing for steps, parts, mechanisms, diagrams and layouts. Scales to its width; its shapes take expressions, so state can move them.",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "색상은 Colors의 Chart Color Palette에서 확인하세요. 계열에는 chart1~chart8, 방향에는 chart-up·chart-down·chart-neutral을 사용합니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Circle(80, 50, 30, \"info\")], \"0 0 160 100\", 320, 200)])"
+        "title": "계열별 기호",
+        "code": "root = Col([Svg([Circle(38, 36, 15, \"chart1\"), Rect(107, 21, 30, 30, \"chart2\"), SvgText(\"제품\", 38, 76, 12, \"ink\", \"middle\"), SvgText(\"서비스\", 122, 76, 12, \"ink\", \"middle\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Rect(20, 20, 120, 60, \"surface\", \"info\", 2), SvgText(\"도형\", 80, 55, 18, \"ink\", \"middle\")], \"0 0 160 100\", 320, 200)])"
+        "title": "상승·하락·보합",
+        "code": "root = Col([Svg([Line(12, 52, 40, 24, \"chart-up\", 4), Line(66, 24, 94, 52, \"chart-down\", 4), Line(120, 38, 148, 38, \"chart-neutral\", 4), SvgText(\"상승\", 26, 76, 11, \"ink\", \"middle\"), SvgText(\"하락\", 80, 76, 11, \"ink\", \"middle\"), SvgText(\"보합\", 134, 76, 11, \"ink\", \"middle\")], \"0 0 160 100\")])"
       }
     ]
   },
@@ -871,15 +871,15 @@
     "category": "components",
     "signature": "Circle(cx: number, cy: number, r: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Circle(60, 50, 25, \"info\")], \"0 0 160 100\", 320, 200)])"
+        "title": "채운 원",
+        "code": "root = Col([Svg([Circle(80, 50, 28, \"chart1\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Circle(60, 50, 30, \"surface\", \"danger\", 3)], \"0 0 160 100\", 320, 200)])"
+        "title": "원 테두리",
+        "code": "root = Col([Svg([Circle(80, 50, 30, \"surface\", \"chart2\", 3)], \"0 0 160 100\")])"
       }
     ]
   },
@@ -889,15 +889,15 @@
     "category": "components",
     "signature": "Ellipse(cx: number, cy: number, rx: number, ry: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Ellipse(80, 50, 55, 25, \"success\")], \"0 0 160 100\", 320, 200)])"
+        "title": "가로 타원",
+        "code": "root = Col([Svg([Ellipse(80, 50, 55, 25, \"chart3\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Ellipse(80, 50, 30, 40, \"surface\", \"info\", 3)], \"0 0 160 100\", 320, 200)])"
+        "title": "세로 타원",
+        "code": "root = Col([Svg([Ellipse(80, 50, 30, 40, \"surface\", \"chart4\", 3)], \"0 0 160 100\")])"
       }
     ]
   },
@@ -907,15 +907,15 @@
     "category": "components",
     "signature": "Rect(x: number, y: number, width: number, height: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number, rx?: number)",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Rect(20, 20, 100, 60, \"info\")], \"0 0 160 100\", 320, 200)])"
+        "title": "채운 사각형",
+        "code": "root = Col([Svg([Rect(30, 20, 100, 60, \"chart5\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Rect(20, 20, 100, 60, \"surface\", \"purple\", 3, 1, 12)], \"0 0 160 100\", 320, 200)])"
+        "title": "둥근 사각형",
+        "code": "root = Col([Svg([Rect(30, 20, 100, 60, \"surface\", \"chart6\", 3, 1, 12)], \"0 0 160 100\")])"
       }
     ]
   },
@@ -925,15 +925,15 @@
     "category": "components",
     "signature": "Line(x1: number, y1: number, x2: number, y2: number, stroke?: Color, strokeWidth?: number, opacity?: number)",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Line(20, 20, 140, 80, \"info\", 3)], \"0 0 160 100\", 320, 200)])"
+        "title": "상승선",
+        "code": "root = Col([Svg([Line(20, 80, 140, 20, \"chart-up\", 3)], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Line(20, 50, 140, 50, \"danger\", 6)], \"0 0 160 100\", 320, 200)])"
+        "title": "보합선",
+        "code": "root = Col([Svg([Line(20, 50, 140, 50, \"chart-neutral\", 6)], \"0 0 160 100\")])"
       }
     ]
   },
@@ -943,15 +943,15 @@
     "category": "components",
     "signature": "Path(d: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Path(\"M20 80 Q80 0 140 80\", \"none\", \"info\", 3)], \"0 0 160 100\", 320, 200)])"
+        "title": "곡선",
+        "code": "root = Col([Svg([Path(\"M20 80 Q80 0 140 80\", \"none\", \"chart7\", 3)], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Path(\"M20 20 L140 20 L80 80 Z\", \"success\")], \"0 0 160 100\", 320, 200)])"
+        "title": "닫힌 경로",
+        "code": "root = Col([Svg([Path(\"M20 20 L140 20 L80 80 Z\", \"chart8\")], \"0 0 160 100\")])"
       }
     ]
   },
@@ -961,15 +961,15 @@
     "category": "components",
     "signature": "Polyline(points: string, stroke?: Color, strokeWidth?: number, fill?: Color, opacity?: number)",
     "description": "points like \"0,0 10,5 20,0\".",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Polyline(\"20,80 60,20 100,60 140,30\", \"info\", 3)], \"0 0 160 100\", 320, 200)])"
+        "title": "상승 추세",
+        "code": "root = Col([Svg([Polyline(\"20,80 60,35 100,60 140,20\", \"chart-up\", 3)], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Polyline(\"20,20 80,80 140,20\", \"danger\", 4)], \"0 0 160 100\", 320, 200)])"
+        "title": "하락 추세",
+        "code": "root = Col([Svg([Polyline(\"20,20 60,65 100,40 140,80\", \"chart-down\", 4)], \"0 0 160 100\")])"
       }
     ]
   },
@@ -979,15 +979,15 @@
     "category": "components",
     "signature": "Polygon(points: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([Polygon(\"80,10 145,85 15,85\", \"warning\")], \"0 0 160 100\", 320, 200)])"
+        "title": "삼각형",
+        "code": "root = Col([Svg([Polygon(\"80,10 145,85 15,85\", \"chart4\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([Polygon(\"30,20 130,20 150,70 80,90 10,70\", \"info\")], \"0 0 160 100\", 320, 200)])"
+        "title": "오각형",
+        "code": "root = Col([Svg([Polygon(\"30,20 130,20 150,70 80,90 10,70\", \"chart3\")], \"0 0 160 100\")])"
       }
     ]
   },
@@ -997,15 +997,15 @@
     "category": "components",
     "signature": "G(children: Node[], transform?: string, opacity?: number)",
     "description": "Group; transform like \"rotate(30 50 50)\" or \"translate(10 0)\".",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([G([Rect(0, 0, 60, 40, \"info\"), Circle(30, 20, 10, \"surface\")], \"translate(40 30)\")], \"0 0 160 100\", 320, 200)])"
+        "title": "그룹 이동",
+        "code": "root = Col([Svg([G([Rect(0, 0, 60, 40, \"chart1\"), Circle(30, 20, 10, \"canvas\")], \"translate(50 30)\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([G([Rect(40, 30, 60, 40, \"purple\")], \"rotate(20 70 50)\", 0.7)], \"0 0 160 100\", 320, 200)])"
+        "title": "회전과 투명도",
+        "code": "root = Col([Svg([G([Rect(50, 30, 60, 40, \"chart5\")], \"rotate(20 80 50)\", 0.7)], \"0 0 160 100\")])"
       }
     ]
   },
@@ -1015,33 +1015,15 @@
     "category": "components",
     "signature": "SvgText(text: string, x: number, y: number, size?: number, fill?: Color, anchor?: \"start\" | \"middle\" | \"end\", weight?: \"normal\" | \"medium\" | \"semibold\")",
     "description": "",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다. SVG 도형은 Svg 부모 안에서 렌더링합니다.",
+    "note": "Svg 안에서 사용합니다. 색상 이름은 Colors의 Chart Color Palette에서 복사할 수 있습니다.",
     "examples": [
       {
-        "title": "기본 사용 1",
-        "code": "root = Col([Svg([SvgText(\"Hello SVG\", 80, 55, 20, \"ink\", \"middle\")], \"0 0 160 100\", 320, 200)])"
+        "title": "계열 이름",
+        "code": "root = Col([Svg([SvgText(\"시리즈 A\", 80, 55, 18, \"chart1\", \"middle\")], \"0 0 160 100\")])"
       },
       {
-        "title": "기본 사용 2",
-        "code": "root = Col([Svg([SvgText(\"가운데 정렬\", 80, 55, 16, \"info\", \"middle\", \"semibold\")], \"0 0 160 100\", 320, 200)])"
-      }
-    ]
-  },
-  {
-    "id": "components-htmlview",
-    "name": "HtmlView",
-    "category": "components",
-    "signature": "HtmlView(html: string, height?: number, title?: string)",
-    "description": "Sandboxed HTML page with inline JS, for games and canvas. No network except script CDNs. Fits its content unless height is set.",
-    "note": "대상 항목을 중심으로 구성하며 표시·상태 확인에 필요한 보조 컴포넌트를 함께 사용합니다.",
-    "examples": [
-      {
-        "title": "기본 사용 1",
-        "code": "root = Col([HtmlView(\"<h2>샌드박스 HTML</h2><p>독립된 HTML 콘텐츠입니다.</p>\", 160, \"HTML 예시\")])"
-      },
-      {
-        "title": "기본 사용 2",
-        "code": "root = Col([HtmlView(\"<button onclick=\\\"this.textContent=Number(this.textContent)+1\\\">0</button>\", 120, \"HTML 카운터\")])"
+        "title": "방향 표시",
+        "code": "root = Col([Svg([SvgText(\"▲ 상승\", 80, 55, 16, \"chart-up\", \"middle\", \"semibold\")], \"0 0 160 100\")])"
       }
     ]
   },

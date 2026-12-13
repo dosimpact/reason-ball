@@ -60,3 +60,22 @@ export const FinancialShowcases: Story = {
     await expect(canvasIndex.getAllByRole("button")[0]).toHaveAttribute("aria-pressed", "true");
   },
 };
+
+export const SvgPalette: Story = {
+  args: { theme: "dark" },
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#svg-series");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const legend = await canvas.findByRole("region", { name: "SVG 계열색 범례" });
+    await expect(legend.querySelector("circle")).toHaveAttribute("fill", "var(--iui-chart-1)");
+    await expect(legend.querySelector("rect")).toHaveAttribute("fill", "var(--iui-chart-2)");
+    await userEvent.click(canvas.getByRole("button", { name: "SVG 상승·하락·보합" }));
+    const direction = await canvas.findByRole("region", { name: "SVG 상승·하락·보합" });
+    await expect(direction.querySelectorAll("line")).toHaveLength(3);
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+  },
+};

@@ -1,4 +1,5 @@
 export { legacyFinancialLibrary, library } from "./library";
+export { svgPaletteExamples } from "./svg-examples";
 export { runLibraryAction } from "./actions";
 export { OutputView, type BusinessRequest } from "./OutputView";
 export { webUrl } from "./components/style";

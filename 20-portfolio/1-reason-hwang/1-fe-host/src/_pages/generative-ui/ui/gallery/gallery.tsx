@@ -4,7 +4,7 @@ import "./gallery.css";
 
 import { Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { runLibraryAction, webUrl, library } from "@/shared/ui/intelligent-ui";
+import { runLibraryAction, webUrl, library, svgPaletteExamples } from "@/shared/ui/intelligent-ui";
 import { canvasBlockExamples } from "../canvas-block-examples";
 import { financialShowcases } from "../financial-examples";
 import { demoTools } from "./demo-data";
@@ -15,6 +15,7 @@ import { toolPrograms } from "./tool-programs";
 
 // The prompt's worked examples, rendered so they are known to work
 const promptExamples: Program[] = [
+  ...svgPaletteExamples,
   { id: "example-list", title: "Prompt example: shopping list", note: "Example 1 of the working-tool prompt.", code: exampleShoppingList },
   { id: "example-trip", title: "Prompt example: a composed trip", note: "Example 2 of the prompt: composition with photos, rows and a form.", code: exampleTrip },
   { id: "example-steps", title: "Prompt example: steps with drawings", note: "Example 3 of the prompt: a drawing for each step, driven by $step.", code: exampleSteps },

@@ -12,6 +12,7 @@ import { RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap } from "./c
 import { LegacyDeskData, ResearchCanvasData } from "./components/research-canvas/data";
 import { ResearchCanvasRsi } from "./components/research-canvas/rsi";
 import { SymbolSearch } from "./components/research-canvas/symbol-search";
+import { svgPaletteExamples } from "./svg-examples";
 import { researchCanvasPromptExamples } from "./research-canvas-examples";
 import { CanvasGrid, LegacyCanvasItem } from "./components/canvas-item/canvas-item";
 import { FinancialSeriesChart } from "./components/financial/series-chart/financial-series-chart";
@@ -96,7 +97,9 @@ export const library = createLibrary({
       "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available.",
     ] },
     { name: "Play", components: ["Flashcard", "Celebration"] },
-    { name: "Drawing", components: ["Svg", "G", "Circle", "Ellipse", "Rect", "Line", "Path", "Polyline", "Polygon", "SvgText", "HtmlView"] },
+    { name: "Drawing", components: ["Svg", "G", "Circle", "Ellipse", "Rect", "Line", "Path", "Polyline", "Polygon", "SvgText", "HtmlView"],
+      notes: ['- Prefer theme-aware Color tokens for SVG fill, stroke and labels. Use chart1 through chart8 for categories, chart-up, chart-down and chart-neutral for direction, and ink for text.'],
+    },
   ],
 });
 
@@ -111,7 +114,7 @@ export const runtimeLibrary = library.extend({
 export const promptOptions: PromptOptions = {
   toolCalls: true,
   bindings: true,
-  examples: [...financialSeriesPromptExamples, ...financialPromptExamples, ...researchCanvasPromptExamples],
+  examples: [...financialSeriesPromptExamples, ...financialPromptExamples, ...researchCanvasPromptExamples, ...svgPaletteExamples.map(example => example.code)],
   additionalRules: [
     "Basic controls and data surfaces use the Host shadcn UI primitives. Keep the existing OpenUI names and arguments: Button and IconButton support canonical shadcn variants default/secondary/destructive/outline/ghost/link; solid/soft and size md remain backward-compatible aliases. Badge accepts an optional fourth canonical variant argument, which takes precedence over semantic color. SegmentedControl uses a single-selection ToggleGroup and keeps a nonempty selected value. Card composes CardContent, Popover uses the shadcn trigger composition, and Code uses CodeBlock. Do not emit shadcn React imports, JSX, raw class names, or invent new OpenUI components. Continue using reactive fields, actions and Form bindings as declared in this catalog.",
     "Use Title, Caption, Text, Link or Table for indicator summaries and data provenance. When including editable v2 indicators, pass the chart Query’s reactive instances binding and a verified indicator catalog to IndicatorControls.",
