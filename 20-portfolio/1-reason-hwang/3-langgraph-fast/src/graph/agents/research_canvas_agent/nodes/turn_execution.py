@@ -341,10 +341,10 @@ def _resolved_query(
         return None
 
 
-def _existing_valuations(parts: dict[str, str], state: dict) -> list[dict]:
+def _existing_valuations(parts: dict[str, str], state: dict, *, named=False) -> list[dict]:
     """Compare effective assumptions, including edited string values and defaults."""
     existing = []
-    for line in reachable_statements(parts, "root").values():
+    for identifier, line in reachable_statements(parts, "root").items():
         parsed = _query_fields(line)
         if not parsed or parsed[0] != "research_canvas_valuation":
             continue
@@ -353,7 +353,13 @@ def _existing_valuations(parts: dict[str, str], state: dict) -> list[dict]:
             for key, value in parsed[1].items():
                 current = _query_value(value, parts, state)
                 args[key] = current.get("value") if isinstance(current, dict) else current
-            existing.append(ValuationRequest.model_validate(args).model_dump(exclude_none=True))
+            model = ValuationRequest.model_validate(args).model_dump(exclude_none=True)
+            if named:
+                parent = identifier.removesuffix("_valuationData")
+                title = re.search(r'Title\(("[^"]+")', parts.get(parent, ""))
+                if title:
+                    model["title"] = json.loads(title[1])
+            existing.append(model)
         except ValueError:
             continue
     return existing
@@ -371,7 +377,7 @@ def _cash_patch(document, report):
         cell = (
             "Col([" + ",".join(links) + "])"
             if links
-            else _literal("출처 미확인" if report.get("title") else "사용자 입력·계산")
+            else _literal("출처 미확인" if report.get("title") and not report.get("local") else "사용자 입력·계산")
         )
         rows.append("[" + ",".join([*map(_literal, row[:-1]), cell]) + "]")
     items = [
@@ -379,7 +385,12 @@ def _cash_patch(document, report):
         f"Text({_literal(report['notes'][0])})",
         f"Table({_literal(report['headers'])},[{','.join(rows)}])",
     ]
-    items.extend(f"Text({_literal(note)})" for note in report["notes"][1:])
+    for note in report["notes"][1:]:
+        links = re.findall(r"\[([^\]]+)\]\((https://(?:www|data)\.sec\.gov/[^)]+)\)", note)
+        for label, url in links:
+            note = note.replace(f"[{label}]({url})", label)
+        items.append(f"Text({_literal(note)})")
+        items.extend(f"Link({_literal(label)},{_literal(url)})" for label, url in links)
     items.extend(
         f"Link({_literal(label)},{_literal(url)})" for label, url in report["sources"]
     )
@@ -2540,6 +2551,9 @@ def build_turn_execution(
             **({"quote": request.quote.model_dump()} if request.quote else {}),
             **({"answerOnly": True} if agent_runtime and answer_only else {}),
         }
+
+        if declarations and re.search(r"(?:할인율|WACC|성장률|마진).{0,30}%", request.question, re.I):
+            canvas["_savedModels"] = _existing_valuations(declarations, request.state or {}, named=True)
 
         async def finish_connected_canvas(result):
             nonlocal staged

@@ -44,11 +44,12 @@ _CASH = {
         (81273, 82886, 331839 - 241832, 92279),
         ("01-28", "04-29", "07-29", "10-28"),
     ),
+    # Filed earnings table reports 113828 vs rounded FY less 9M of 113829.
     "GOOGL": (
         1652044,
         (112311, 164713, 45790, 84859, 127149),
         (63596, 91447, 35674, 80598, 131953),
-        (402836 - 289007, 109896, 119796, 127577),
+        (113828, 109896, 119796, 127577),
         ("10-29", "04-30", "07-23", "10-29"),
     ),
     # META June-quarter direct iXBRL, context c-10, reports 60,801. The YTD
@@ -275,15 +276,38 @@ def _recovery_checks(program, models, answer, check):
     if not recovery:
         return
     r = recovery[0]
-    debt = (654 + 988 - 5444) * 1e6
-    shares = 1795 * 1e6
+    debt = (654 + 119 + 988 - 5444) * 1e6
+    shares = 1_634_494_648 + 157_802_990
     check(
         "unit",
         r["currency"] == "USD"
         and r["revenue"] == sum(sales) * 1e6
         and r["shares"] == shares,
-        "USD·미환산 매출·희석 주식 수",
+        "USD·미환산 매출·표지 기준일 두 클래스 합산",
     )
+    for m in immediate:
+        w = m["discount_pct"] / 100
+        growth = m["growth_pct"] / 100
+        terminal = m["terminal_growth_pct"] / 100
+        horizon = m["years"]
+        flux = [
+            (prior[1] - prior[2]) * 1e6 * (1 + growth) ** j
+            for j in range(1, horizon + 1)
+        ]
+        ev = (
+            sum(v / (1 + w) ** j for j, v in enumerate(flux, 1))
+            + flux[-1] * (1 + terminal) / (w - terminal) / (1 + w) ** horizon
+        )
+        expected = (ev - debt) / shares
+        label = {-5: "약세", 5: "기준", 15: "강세"}.get(round(growth * 100))
+        check(
+            "number",
+            label
+            and m["net_debt"] == debt
+            and m["shares"] == shares
+            and _claim(answer, rf"{label}\s+{_NUM}", expected, 0.00501),
+            ["시점 주식수·유동부채 포함", label, expected],
+        )
     old_margin = (prior[1] - prior[2]) / prior[0]
     new_margin = current_fcf / sum(sales)
     check(
@@ -319,7 +343,24 @@ def _recovery_checks(program, models, answer, check):
     )
     check(
         "ux",
-        "다음 공시 점검" in program and "1년 차 가정" in program,
+        ("다음 공시 점검" in program and "1년 차 가정" in program)
+        or (
+            len(re.findall(r"Text\(\w+\.monitor\)", program)) >= 4
+            and program.count(".projectionTable") >= 4
+            and program.count(".appliedInputs.") >= 4
+            and _claim(
+                program,
+                rf"1년 차 점검 기준 · TTM 매출 {_NUM}",
+                sum(sales) * (1 + growth),
+                0.00501,
+            )
+            and _claim(
+                program,
+                rf"1년 차 점검 기준.{{1,80}}?FCF 마진 {_NUM}",
+                100 * (new_margin + (old_margin - new_margin) / n),
+                0.00501,
+            )
+        ),
         "다음 실적 반증 지표와 1년 차 기준",
     )
 

@@ -1,6 +1,6 @@
 """Deterministic annual, end-of-period valuation for research and reactive queries."""
 
-from math import isclose
+from math import isclose, isfinite
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, model_validator
@@ -90,7 +90,7 @@ def _validate(a: ValuationRequest) -> None:
             continue
         if key in required and getattr(a, key) is None:
             raise ValueError(f"{label} 값을 입력하세요.")
-        optional = a.method == "fcff_recovery" and key == "price"
+        optional = a.method in ("fcff_dcf", "fcff_recovery") and key == "price"
         if key not in required and not optional and getattr(a, key) is not None:
             raise ValueError(f"{METHODS[a.method][0]} 계산에는 {label} 입력을 사용하지 않습니다.")
     if a.terminal_mode == "zero":
@@ -256,6 +256,93 @@ def _recovery_disclosure(a: ValuationRequest) -> list[list[str]]:
     return rows
 
 
+def _comparison(a: ValuationRequest, value: float) -> tuple[str, list[list[str]]]:
+    if a.price is None:
+        return "", []
+    price = a.price
+    percent = 100 * (value - price) / price
+    unit = f"{a.currency}/주"
+    if not isfinite(percent):
+        return (
+            "모형 가치와 입력 비교 가격의 차이가 표시 범위를 벗어났습니다.",
+            [
+                ["입력 비교 가격", f"{price:.6g}", unit],
+                ["입력 비교 가격 대비 차이", "표시 범위 밖", "%"],
+            ],
+        )
+    return (
+        f"입력 비교 가격 {price:,.2f} {unit} 대비 모형 주당가치 {value:,.2f} {unit} · {percent:+z,.2f}%.",
+        [
+            ["입력 비교 가격", f"{price:,.2f}", unit],
+            ["입력 비교 가격 대비 차이", f"{percent:+z,.2f}", "%"],
+        ],
+    )
+
+
+def _fcff_reactive(a: ValuationRequest, row: dict) -> dict:
+    """Use the current inputs for the conclusion and every dependent display."""
+    assert a.net_debt is not None and a.shares is not None
+    growth = (a.growth_pct or 0) / 100
+    comparison, market_rows = _comparison(a, row["perShare"])
+    years = [f"{year}년 차" if year else "기준" for year in range(a.years + 1)]
+    unit = a.currency
+    if a.method == "fcff_recovery":
+        assert a.target_margin_pct is not None
+        projection = recovery_projection(a, growth, a.target_margin_pct / 100)
+        chart = [{"시점": label, "가정 FCF 마진": margin * 100}
+                 for label, (_, _, margin, _) in zip(years, projection, strict=True)]
+        table = [[label, f"{sales:,.2f}", f"{margin * 100:z,.2f}", f"{flow:z,.2f}"]
+                 for label, (_, sales, margin, flow) in zip(years, projection, strict=True)]
+        _, year1_sales, year1_margin, _ = projection[1]
+        monitor = (
+            f"다음 공시 점검 · 1년 차 모형 기준은 매출 {year1_sales:,.2f} {unit}, "
+            f"FCF 마진 {year1_margin * 100:z.2f}%입니다. 실제 최근 12개월 매출과 "
+            "(영업현금흐름 − 현금 설비투자) ÷ 매출을 같은 기준으로 확인하세요. "
+            "회복이 늦어지거나 일회성 운전자본 유입을 빼면 마진이 기준을 밑도는 경우 가정을 재검토하세요."
+        )
+        limits = (
+            "현재 입력은 매출 성장과 마진 회복을 별도로 가정합니다. "
+            "영구 구간의 최종 마진은 고정하며, FCF를 FCFF 대용치로 쓰므로 이자·리스·희석 효과는 별도로 확인하세요."
+        )
+    else:
+        assert a.fcff is not None
+        flow, path = a.fcff, [a.fcff]
+        for _ in range(a.years):
+            flow *= 1 + growth
+            path.append(flow)
+        chart = [{"시점": label, "가정 FCFF": value}
+                 for label, value in zip(years, path, strict=True)]
+        table = [[label, f"{value:,.2f}"] for label, value in zip(years, path, strict=True)]
+        if a.price is not None:
+            required = (
+                (a.price * a.shares + a.net_debt) * a.fcff / row["enterpriseValue"]
+                if row["enterpriseValue"] > 0 else 0
+            )
+            market_rows.append([
+                "입력 비교 가격을 설명할 기준 FCFF · 나머지 가정 고정",
+                f"{required:,.2f}" if required > 0 and isfinite(required) else "설정 범위 밖",
+                unit,
+            ])
+        monitor = (
+            f"다음 공시 점검 · 1년 차 모형 FCFF는 {path[1]:,.2f} {unit}입니다. "
+            "같은 회계 정의의 최근 12개월 현금흐름을 비교하세요. "
+            "정상화 수준에 못 미치거나 개선이 운전자본의 일회성 유입에 기대는 경우 출발값을 재검토하세요."
+        )
+        limits = (
+            "입력한 기준 FCFF에서 예측 성장이 시작한다고 가정합니다. "
+            "정상화가 늦어지거나 실제 순부채·주식 수가 다르면 주당가치가 달라집니다."
+        )
+    return {
+        "comparison": comparison,
+        "marketRows": market_rows,
+        "monitor": monitor,
+        "limits": limits,
+        "projectionTable": table,
+        "projectionChart": chart,
+        "appliedInputs": a.model_dump(exclude_none=True),
+    }
+
+
 def value_scenario(a: ValuationRequest) -> dict:
     title, methodology = METHODS[a.method]
     if a.terminal_mode == "zero":
@@ -281,13 +368,17 @@ def value_scenario(a: ValuationRequest) -> dict:
             ["주주가치", f"{row['equityValue']:,.2f}", basis],
             ["주당가치", f"{row['perShare']:,.2f}", f"{basis}/주"],
         ])
+    reactive = {}
+    if a.method in ("fcff_dcf", "fcff_recovery"):
+        reactive = _fcff_reactive(a, row)
+        table.extend(reactive.pop("marketRows"))
     if a.method == "fcff_recovery":
         table.extend(_recovery_disclosure(a))
     if a.method == "rim":
         table.append(["기초 주당장부가", f"{a.book_per_share:,.2f}", unit])
     metric = "내재 연간 FCFF 성장률" if a.method == "reverse_dcf" else "추정 가치"
     return {
-        **base, "status": "ready", "rows": [row], "table": table,
+        **base, **reactive, "status": "ready", "rows": [row], "table": table,
         "summary": f"{title} · {metric} {row['value']:,.2f} {unit}",
         "sensitivity": _sensitivity(a),
         "sensitivityAxis": "ROE" if a.terminal_mode == "zero" else "영구성장률",

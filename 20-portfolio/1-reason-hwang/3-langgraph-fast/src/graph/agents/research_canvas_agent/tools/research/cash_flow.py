@@ -2,6 +2,14 @@
 
 import asyncio
 import json
+from pathlib import Path
+from graph.shared.prompt_loader import read_prompt
+from domains.research_canvas.cash_comparison import windows
+from domains.research_canvas.filing_events import filing_events
+from .perpetuity import enrich
+from .thesis import audit, revise
+from .hypothetical_pair import assess_pair
+from .hypothetical_thesis import assess_hypothesis, _parse_case, assess_inputs
 import re
 from datetime import date
 
@@ -27,10 +35,93 @@ from .hypothetical_recovery import applies as recovery_requested
 from .hypothetical_recovery import compare_recovery
 
 
+def _local(question):
+    return bool(
+        re.search(
+            r"가상|예제|hypothetical|외부.{0,6}(?:금지|없이)|(?:주어진|제공한|이|아래|다음)\s*(?:수치|숫자|정보|자료|데이터)만|^가정\s*[:：]",
+            question,
+            re.I,
+        )
+    )
+
+
+def plan_context(question, canvas, saved):
+    if not canvas or canvas.get("quote"):
+        return None, None, None
+    if not canvas.get("newCanvas"):
+        if saved and not _local(question):
+            updated = revise(question, saved)
+            if updated:
+                return "revision", None, updated
+        previous = next(
+            (
+                m["text"]
+                for m in reversed(canvas.get("history", []))
+                if m.get("role") == "user" and m["text"] != question
+            ),
+            None,
+        )
+        if (
+            previous
+            and intent(previous) == "hypothesis"
+            and re.search(
+                "바꾸|변경|대신|수정|다시|이라면|라면|재평가|달라|뒤집", question
+            )
+        ):
+            return "hypothesis", previous, None
+        if canvas.get("selectedIds") or re.search(
+            "삭제|이동|제목|서식|정렬|색상", question
+        ):
+            return None, None, None
+    return intent(question), None, None
+
+
+@tool
+def test_financial_thesis(question: str, previous: str | None = None) -> dict:
+    """Check user-provided hypothetical cash quality, distributions, equity and ROE. No external data."""
+    if previous:
+        from .hypothetical_thesis import assess_followup
+
+        result = assess_followup(previous, question)
+    else:
+        text = "가상 가정 · " + question
+        result = assess_pair(text) or assess_hypothesis(text)
+        if not result and (case := _parse_case(text, require_scope=False)):
+            result = assess_inputs(case)
+    return result or {
+        "error": "계산 보류 · 비교 기간별 항목명과 금액 단위, 대체할 수치를 구분해 주세요. 외부 수치는 사용하지 않았습니다."
+    }
+
+
 def intent(question):
     if recovery_requested(question):
         return "hypothetical_recovery"
-    if re.search("가상|예제|hypothetical", question, re.IGNORECASE):
+    if _local(question):
+        if re.search("영업현금|OCF|순이익|ROE", question, re.I) and assess_pair(
+            "가상 가정 · " + question
+        ):
+            return "hypothesis"
+        if re.search(
+            "영구|할인율|저평가|고평가|WACC|시총|시가총액", question, re.I
+        ) and bridge(question):
+            return "bridge"
+        if (
+            re.search(
+                r"영업현금|OCF|CFO|자사주|희석주|평균자본|순이익|배당총액|주식보상|매입액",
+                question,
+                re.I,
+            )
+            and (
+                re.search(
+                    r"자사주|ROE|환원|반증|가설|일회|전년|전기|직전|현금.{0,6}질|운전자본",
+                    question,
+                    re.I,
+                )
+                or not bridge(question)
+            )
+            and not re.search("DDM|잔여이익|RIM|EPS.{0,10}PER", question, re.I)
+        ):
+            return "hypothesis"
         if (
             re.search("영업현금|OCF|CFO", question, re.IGNORECASE)
             and re.search("설비투자|capex", question, re.IGNORECASE)
@@ -45,13 +136,17 @@ def intent(question):
         and not re.search("기본|basic", question, re.IGNORECASE)
     ):
         return "eps"
-    if re.search("저평가|고평가|undervalued|overvalued", question, re.IGNORECASE) or (
+    if re.search(
+        "저평가|고평가|적정(?:가| 주가)|undervalued|overvalued", question, re.IGNORECASE
+    ) or (
         re.search("FCF|잉여현금", question, re.IGNORECASE)
         and re.search("주당가치|시장 내재|시나리오", question)
     ):
         return "value"
     if re.search("영업현금|OCF|FCF|잉여현금", question, re.IGNORECASE) and re.search(
-        "비교|반증|compare", question, re.IGNORECASE
+        "비교|반증|가설|지속 가능|훼손|악화|개선|현금흐름의 질|compare",
+        question,
+        re.IGNORECASE,
     ):
         return "compare"
     return None
@@ -61,13 +156,13 @@ def bridge(question):
     values = {}
     for key, pattern in [
         ("매출", "매출"),
-        ("영업현금", "영업현금흐름|OCF|CFO"),
+        ("영업현금", "영업현금(?:흐름)?|OCF|CFO"),
         ("설비투자", "(?:현금 )?설비투자|capex"),
-        ("주식보상", "주식보상|SBC"),
+        ("주식보상", "주식(?:기준)?보상(?:비용|비)?|SBC"),
         ("제시 FCF", "FCF"),
     ]:
         found = re.findall(
-            rf"(?:{pattern})(?:이|가|은|는)?\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*(조원|억원|만원|원)",
+            rf"(?:{pattern})(?:이|가|은|는)?\s*[:=]?\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*(조원|억원|만원|원)",
             question,
             re.IGNORECASE,
         )
@@ -95,9 +190,12 @@ def bridge(question):
     notes.append(
         "현금흐름표의 비현금 조정, 투자활동 현금 지출과 경영진의 비GAAP 조정표를 같은 기간에 대조하고 주식 희석을 별도로 확인하세요."
     )
+    enrich(question, values, notes)
     return {
         "headers": ["항목", "억원", "근거"],
-        "rows": [[k, f"{v:g}", []] for k, v in values.items()],
+        "rows": [
+            [k, v if isinstance(v, str) else f"{v:g}", []] for k, v in values.items()
+        ],
         "notes": notes,
         "models": [],
         "sources": [],
@@ -186,6 +284,8 @@ def cash_tool(read):
                 company = await asyncio.wait_for(
                     asyncio.to_thread(load_company, symbol, cutoff, fetch), 10
                 )
+                company, corrections = audit(company, symbol, cutoff)
+                notes.extend(corrections)
                 if auto_peers and companies:
                     own = {(r["start"], r["end"]) for r in companies[0]["rows"][-4:]}
                     aligned = [
@@ -227,7 +327,39 @@ def cash_tool(read):
         gaps = [note for note in notes if "불가" in note or "미확인" in note]
         if valuation and companies and companies[0]["symbol"] == symbols[0]:
             models, details = scenarios(companies[0], bar, highlights=summary)
-            notes = details[:1] + notes + details[1:] + quality_notes(companies[0])
+            try:
+                events, links = await asyncio.wait_for(
+                    asyncio.to_thread(filing_events, companies[0], cutoff), 10
+                )
+            except (
+                TimeoutError,
+                ResearchCanvasDataError,
+                KeyError,
+                IndexError,
+                ValueError,
+                TypeError,
+            ):
+                events, links = [], []
+            sources.extend(links)
+            if events:
+                notes.extend(events)
+                summary.append(events[0])
+            else:
+                notes.append(
+                    "분기·연간 보고서와 실적발표 부속서에서 손익 요인 원문을 확인하지 못했습니다. 일회성 비용을 임의 조정하지 않습니다."
+                )
+            quality = quality_notes(companies[0])
+            notes = details[:1] + notes + details[1:] + quality
+            summary.extend(
+                n.split(" · [")[0]
+                for n in quality
+                if n.startswith(("직전 TTM 대비", "FCF 감소액 분해"))
+            )
+            summary.extend(
+                n
+                for n in details
+                if n.startswith(("기준 가정에서 종가", "지연 회복으로 종가"))
+            )
             if not models:
                 summary.insert(0, details[-1] + ".")
             adjustments = []
@@ -257,7 +389,7 @@ def cash_tool(read):
                 sources.append(["미 재무부", url])
             except (ValueError, TimeoutError, SyntaxError, ResearchCanvasDataError):
                 notes.append("미 재무부 금리 미확인")
-        if len(companies) < 2:
+        if len(companies) < 2 and (auto_peers or len(symbols) > 1):
             notes.append("비교 가능한 동종사 자료 미확보")
         comparison = []
         rows, details = (
@@ -265,6 +397,7 @@ def cash_tool(read):
             if companies
             else ([], [])
         )
+        comparison.sort(key=lambda n: n.startswith("마진 손익분기"))
         if valuation:
             summary.extend(
                 comparison
@@ -286,6 +419,16 @@ def cash_tool(read):
                 or "일부 기간만 확인되어 직접 비교를 보류합니다.",
             )
             details = [line for line in details if "TTM FCF 마진" not in line]
+        aligned_notes = windows(companies)
+        details.extend(aligned_notes)
+        if not valuation:
+            summary.extend(n for n in aligned_notes if "TTM 변화" in n)
+        if rows and summary:
+            lead = "잠정 판단 · " + summary[0]
+            if not valuation and len(summary) > 1 and "TTM" not in lead:
+                lead += " " + summary[1]
+            lead += " 공시 범위의 조건부 해석이며 개별 투자 효과는 분리되지 않습니다."
+            notes = [lead] + [note for note in notes if note not in lead]
         return {
             "status": "ready" if rows else "no_data",
             "rows": rows,
@@ -315,15 +458,50 @@ def cash_tool(read):
     return research_cash_flows
 
 
-async def run_plan(question, ticker, model, tool, guard, skills, read=None):
+async def run_plan(
+    question,
+    ticker,
+    model,
+    tool,
+    guard,
+    skills,
+    read=None,
+    previous=None,
+    revision=None,
+):
     from langchain_core.messages import AIMessage
 
-    mode = intent(question)
-    payload = bridge(question) if mode == "bridge" else None
+    mode = "revision" if revision else "hypothesis" if previous else intent(question)
+    payload = revision or (bridge(question) if mode == "bridge" else None)
+    if mode == "hypothesis":
+        guard._emit_activity(
+            "local-thesis",
+            test_financial_thesis.name,
+            "running",
+            "입력 가정과 반증 조건 검산",
+        )
+        payload = await test_financial_thesis.ainvoke(
+            {"question": question, "previous": previous}
+        )
+        guard._emit_activity(
+            "local-thesis",
+            test_financial_thesis.name,
+            "success" if payload.get("rows") else "error",
+            "가정 검산 종료",
+        )
+    if payload and payload.get("error"):
+        return AIMessage(content=payload["error"])
+    if mode == "bridge" and not payload:
+        return AIMessage(
+            content="통화와 기간별 영업현금·현금 설비투자·FCF를 구분해 주세요."
+        )
     if mode == "hypothetical_recovery":
         payload = compare_recovery(question)
         if payload["status"] != "ready":
-            return AIMessage(content="가상 DCF 계산 보류 · " + (payload.get("error") or "가정을 확인해 주세요."))
+            return AIMessage(
+                content="가상 DCF 계산 보류 · "
+                + (payload.get("error") or "가정을 확인해 주세요.")
+            )
     if payload is None:
         explicit = re.findall(r"(?<![A-Za-z0-9])[A-Z]{2,6}(?![A-Za-z0-9])", question)
         symbols = list(
@@ -472,37 +650,45 @@ async def run_plan(question, ticker, model, tool, guard, skills, read=None):
             "tool": "calculate_valuation",
             "payload": scenario,
         }
-    if mode not in ("bridge", "hypothetical_recovery"):
+    if mode in ("compare", "value"):
         try:
-            async with asyncio.timeout(16):
+            evidence = payload["notes"][1:]
+            async with asyncio.timeout(12):
                 response = await model.ainvoke(
                     [
                         SystemMessage(
-                            content=f"실제 기준일 {date.today().isoformat()}. SEC 공시와 대조 결과는 입력에 명시됨. 시점이나 진위를 임의 추측하지 마세요. 근거 범위에서 핵심 판단, 반대 해석과 다음에 검증할 지표를 한국어 세 문장으로 작성. 숫자·URL·편집 주장 금지. 시나리오는 가상이며 투자 권유 금지."
+                            content=read_prompt(
+                                Path(__file__).parents[2]
+                                / "prompts/profiles/thesis.research.md"
+                            )
                         ),
                         *skills,
                         HumanMessage(
                             content=json.dumps(
-                                [
-                                    question,
-                                    payload["notes"],
-                                    [row[:-1] for row in payload["rows"]],
-                                ],
+                                {
+                                    "question": question,
+                                    "evidence": dict(enumerate(evidence)),
+                                },
                                 ensure_ascii=False,
                             )
                         ),
                     ]
                 )
-                interpretation = response.text.strip()
+                selected = json.loads(response.text)
+                pair = [selected.get(k) for k in ("support", "challenge")]
                 if (
-                    interpretation.endswith((".", "!", "?"))
-                    and len(interpretation) <= 600
-                    and not re.search(
-                        r"\d|https?://|가상|제공된 자료|시뮬레이션|미래|검증|가정된|확인할 수 없|기준일|아닙니다|날짜",
-                        interpretation,
-                    )
+                    all(type(i) is int and 0 <= i < len(evidence) for i in pair)
+                    and pair[0] != pair[1]
                 ):
-                    payload["notes"].insert(1, interpretation)
+                    chosen = [evidence[i] for i in pair]
+                    payload["notes"] = [
+                        payload["notes"][0],
+                        *chosen,
+                        *[n for n in evidence if n not in chosen],
+                    ]
+                    for n in chosen:
+                        if n not in payload["summary"] and len(n) <= 240 and "Δ" in n:
+                            payload["summary"].append(n)
         except Exception:  # noqa: BLE001 - retain verified tool data
             payload["notes"].append("추가 해석 실패 · 검산한 근거만 표시합니다.")
     return AIMessage(content="\n\n".join(payload.get("summary") or payload["notes"]))

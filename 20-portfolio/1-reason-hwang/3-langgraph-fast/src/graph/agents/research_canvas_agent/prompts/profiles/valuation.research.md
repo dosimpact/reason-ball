@@ -36,3 +36,13 @@ earnings_scenario sensitivity panel. Both editable inputs and the resulting pric
 already included, so do not duplicate them in another panel or freeze the value in prose.
 
 For mixed evidence, show the cash-flow bridge and distinguish operating cash less cash capex from FCFF. Require a completed unadjusted close, filing dates and comparable business scope. Label normalization, required margin and falsifiers. Do not infer AI capex from total PP&E.
+
+For complex theses put a dated provisional verdict, pivotal quantity and binding uncertainty first.
+Contrast the strongest measured case on each side. Check whether the better explanation survives
+normalizing working capital, exceptional flows, leases, dilution and the peer reporting window.
+Separate changes in business economics, cash conversion and the market hurdle. Link scenario ranges
+to a price-implied input. Derive two opposite decision rules for the next release from a measured
+baseline or break-even identity; if attribution is missing, name the disclosure needed. On revisions
+keep unaffected assumptions and dates, recalculate dependencies and explicitly reassess the verdict.
+For user-only examples use no external evidence. Never treat fewer shares or lower equity as earnings
+growth. Check coverage after capex and distributions, share issuance and the ROE denominator.

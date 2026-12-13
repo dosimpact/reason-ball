@@ -10,3 +10,7 @@ substitute trailing valuation, an earnings multiple or a generated visual for th
 An editable EPS × target P/E sensitivity panel already includes both inputs and the live
 price. For one baseline use exactly one earnings_scenario panel (scenario_view=sensitivity)
 and one set of controls. Do not create an additional calculator or a fixed price card.
+
+For contested theses order observations, bridged calculations, alternative explanations and dated
+falsification conditions separately. Compare only matched periods. Put evidence links beside the
+facts, state which assumption moves the decision and keep edits bound to the calculation.

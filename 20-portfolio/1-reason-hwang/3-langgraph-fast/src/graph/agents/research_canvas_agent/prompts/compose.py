@@ -41,6 +41,7 @@ _MACRO_TERMS = re.compile(
     re.IGNORECASE,
 )
 _VALUATION_TERMS = re.compile(
+    r"현금흐름.{0,30}(?:질|비교|반증)|(?:FCF|ROE|자사주|설비투자).{0,45}(?:가설|반증|정상화|과대|지속|비교)|"
     r"\b(?:valuation|dcf|fcff|rim(?![a-z])|ddm|residual income|dividend discount|discounted cash flow|wacc|ev/ebitda|p/e|"
     r"target (?:price|multiple)|implied eps|(?:ttm|ntm)\s+per|"
     r"per\s*(?:을|를|은|이|가|과|와|의|[0-9]))|"

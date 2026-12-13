@@ -984,12 +984,11 @@ def prepare_research(
             evidence["rsi"] = rsi_evidence(snapshot, rsi_period)
         return {"ticker": ticker, "interval": interval, "requestedCount": count, **evidence}
 
-    from ..tools.research.cash_flow import bridge, cash_tool, intent, run_plan
+    from ..tools.research.cash_flow import cash_tool, plan_context, run_plan
     from ..tools.research.valuation import calculate_valuation
 
-    focus = intent(question) if canvas and canvas.get("newCanvas") else None
-    if focus=="bridge" and not bridge(question):
-        focus=None
+    saved = (canvas or {}).pop("_savedModels", [])
+    focus, previous, revision = plan_context(question, canvas, saved)
     cash=cash_tool(read)
     specialist_tools = [
         *([cash] if focus else []),
@@ -1196,7 +1195,7 @@ def prepare_research(
     if focus and not pilot:
         return PreparedResearch(
             dependencies, state, deadline, finish, fail,
-            lambda: run_plan(question, ticker, model, cash, guard, skill_messages,read),
+            lambda: run_plan(question, ticker, model, cash, guard, skill_messages, read, previous, revision),
         )
     return PreparedResearch(
         dependencies, state, deadline, finish, fail,
