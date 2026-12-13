@@ -1,5 +1,6 @@
 "use client";
 
+import { canvasHomeRequest } from "@/shared/lib/research-canvas-navigation";
 import { Boxes, CheckSquare, ChevronDown, Images, LayoutTemplate, MessagesSquare, PanelsTopLeft, Wrench } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
@@ -74,7 +75,13 @@ export function AppSidebar({ showDevelopmentTools = false, ...props }: React.Com
               size="lg"
               tooltip="리서치 캔버스"
               isActive={pathname === "/research-canvas"}
-              render={<Link href="/research-canvas" aria-current={pathname === "/research-canvas" ? "page" : undefined} onClick={closeMobileMenu} />}
+              render={<Link href="/research-canvas" aria-current={pathname === "/research-canvas" ? "page" : undefined}
+                onClick={closeMobileMenu}
+                onNavigate={event => {
+                  if (pathname === "/research-canvas" && !window.dispatchEvent(new Event(canvasHomeRequest, { cancelable: true }))) {
+                    event.preventDefault();
+                  }
+                }} />}
             >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                 <PanelsTopLeft className="size-4" aria-hidden="true" />

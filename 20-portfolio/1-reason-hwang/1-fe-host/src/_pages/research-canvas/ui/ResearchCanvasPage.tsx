@@ -1,5 +1,6 @@
 "use client";
 
+import { canvasHomeRequest } from "@/shared/lib/research-canvas-navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Client } from "@langchain/langgraph-sdk";
@@ -489,6 +490,22 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     future.current = [];
     void loadCanvas(next?.threadId);
   }
+
+  function goHome() {
+    if (navigationLocked) return;
+    if (view !== "canvas" || canvas || requestedThread.current) openCanvas();
+    requestAnimationFrame(() => homePicker.current?.focus());
+  }
+
+  useEffect(() => {
+    if (guest) return;
+    function handleHome(event: Event) {
+      event.preventDefault();
+      goHome();
+    }
+    window.addEventListener(canvasHomeRequest, handleHome);
+    return () => window.removeEventListener(canvasHomeRequest, handleHome);
+  });
 
   function startCanvas() {
     openCanvas();
@@ -1237,10 +1254,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
             <DropdownMenuContent align="start" className="research-canvas-saved-menu">
               <DropdownMenuItem disabled={!ready} onClick={startCanvas}><Plus /> 새 캔버스</DropdownMenuItem>
               <DropdownMenuItem onClick={openLibrary}><Library /> 라이브러리</DropdownMenuItem>
-              <DropdownMenuItem disabled={navigationLocked} onClick={() => {
-                openCanvas();
-                requestAnimationFrame(() => homePicker.current?.focus());
-              }}><House /> 캔버스 홈으로</DropdownMenuItem>
+              <DropdownMenuItem disabled={navigationLocked} onClick={goHome}><House /> 캔버스 홈으로</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuRadioGroup value={canvas.id} onValueChange={id => openCanvas(canvases.find(item => item.id === id))}>
                 {canvases.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.title}</DropdownMenuRadioItem>)}

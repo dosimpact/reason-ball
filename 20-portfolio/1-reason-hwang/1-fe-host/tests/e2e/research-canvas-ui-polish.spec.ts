@@ -256,3 +256,22 @@ test("checks share titles and lets users copy the address manually if clipboard 
     .toBe((await link.inputValue()).length);
   expect(publishedTitles).toEqual(["분기 실적 요약"]);
 });
+
+for (const width of [1440, 390]) {
+  test(`sidebar canvas link returns to the start screen at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const fixture = await openDraft(page);
+    const workspace = page.getByRole("region", { name: "분석 캔버스", exact: true });
+    await expect(workspace.getByRole("button", { name: "캔버스 작업" })).toBeEnabled();
+    if (width < 768) await page.getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
+    const link = page.getByRole("link", { name: "리서치 캔버스", exact: true });
+    await link.click();
+    await expect(page).toHaveURL(/\/research-canvas$/);
+    await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
+    await expect(workspace).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+    await page.getByRole("combobox", { name: "저장된 캔버스" }).selectOption("ui-polish");
+    await expect(workspace).toBeVisible();
+    expect(fixture.writes).toHaveLength(0);
+  });
+}
