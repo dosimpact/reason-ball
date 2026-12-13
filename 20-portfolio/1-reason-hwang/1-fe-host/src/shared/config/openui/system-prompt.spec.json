@@ -234,31 +234,31 @@
       "description": "A drawing for steps, parts, mechanisms, diagrams and layouts. Scales to its width; its shapes take expressions, so state can move them."
     },
     "Circle": {
-      "signature": "Circle(cx: number, cy: number, r: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
+      "signature": "Circle(cx: number, cy: number, r: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)",
       "description": ""
     },
     "Ellipse": {
-      "signature": "Ellipse(cx: number, cy: number, rx: number, ry: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
+      "signature": "Ellipse(cx: number, cy: number, rx: number, ry: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)",
       "description": ""
     },
     "Rect": {
-      "signature": "Rect(x: number, y: number, width: number, height: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number, rx?: number)",
+      "signature": "Rect(x: number, y: number, width: number, height: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number, rx?: number)",
       "description": ""
     },
     "Line": {
-      "signature": "Line(x1: number, y1: number, x2: number, y2: number, stroke?: Color, strokeWidth?: number, opacity?: number)",
+      "signature": "Line(x1: number, y1: number, x2: number, y2: number, stroke?: string, strokeWidth?: number, opacity?: number)",
       "description": ""
     },
     "Path": {
-      "signature": "Path(d: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
+      "signature": "Path(d: string, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)",
       "description": ""
     },
     "Polyline": {
-      "signature": "Polyline(points: string, stroke?: Color, strokeWidth?: number, fill?: Color, opacity?: number)",
+      "signature": "Polyline(points: string, stroke?: string, strokeWidth?: number, fill?: string, opacity?: number)",
       "description": "points like \"0,0 10,5 20,0\"."
     },
     "Polygon": {
-      "signature": "Polygon(points: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)",
+      "signature": "Polygon(points: string, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)",
       "description": ""
     },
     "G": {
@@ -266,7 +266,7 @@
       "description": "Group; transform like \"rotate(30 50 50)\" or \"translate(10 0)\"."
     },
     "SvgText": {
-      "signature": "SvgText(text: string, x: number, y: number, size?: number, fill?: Color, anchor?: \"start\" | \"middle\" | \"end\", weight?: \"normal\" | \"medium\" | \"semibold\")",
+      "signature": "SvgText(text: string, x: number, y: number, size?: number, fill?: string, anchor?: \"start\" | \"middle\" | \"end\", weight?: \"normal\" | \"medium\" | \"semibold\")",
       "description": ""
     },
     "HtmlView": {
@@ -291,7 +291,7 @@
       "notes": [
         "- gap and padding count 4px steps. Length is px or a CSS length like \"50%\". Radius is \"sm\", \"md\", \"lg\", \"xl\", \"full\" or px.",
         "- For Color, use \"ink\", \"muted\", \"faint\", \"canvas\", \"surface\", \"surface-strong\" or \"border\" for neutral surfaces and text. Use \"info\", \"success\", \"warning\" and \"danger\" for status. \"purple\" and \"pink\" are decorative accents. Status backgrounds use soft tints.",
-        "- Use \"chart1\" through \"chart8\" to distinguish chart series. Use \"chart-up\", \"chart-down\" and \"chart-neutral\" for direction. Prefer these theme-aware tokens in new programs. CSS colors are also supported."
+        "- Use \"chart1\" through \"chart8\" to distinguish chart series. Use \"chart-up\", \"chart-down\" and \"chart-neutral\" for direction. Box and Pressable backgrounds and Title, Text, Caption and Icon colors only accept the listed Color tokens. CSS colors and @MixColor results are allowed only for SVG paint."
       ]
     },
     {
@@ -1016,7 +1016,33 @@
             "type": "number"
           },
           "background": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ink",
+              "muted",
+              "faint",
+              "canvas",
+              "surface",
+              "surface-strong",
+              "border",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink",
+              "chart1",
+              "chart2",
+              "chart3",
+              "chart4",
+              "chart5",
+              "chart6",
+              "chart7",
+              "chart8",
+              "chart-up",
+              "chart-down",
+              "chart-neutral"
+            ]
           },
           "radius": {
             "anyOf": [
@@ -1218,7 +1244,33 @@
             ]
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ink",
+              "muted",
+              "faint",
+              "canvas",
+              "surface",
+              "surface-strong",
+              "border",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink",
+              "chart1",
+              "chart2",
+              "chart3",
+              "chart4",
+              "chart5",
+              "chart6",
+              "chart7",
+              "chart8",
+              "chart-up",
+              "chart-down",
+              "chart-neutral"
+            ]
           }
         },
         "required": [
@@ -1251,7 +1303,33 @@
             ]
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ink",
+              "muted",
+              "faint",
+              "canvas",
+              "surface",
+              "surface-strong",
+              "border",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink",
+              "chart1",
+              "chart2",
+              "chart3",
+              "chart4",
+              "chart5",
+              "chart6",
+              "chart7",
+              "chart8",
+              "chart-up",
+              "chart-down",
+              "chart-neutral"
+            ]
           },
           "weight": {
             "type": "string",
@@ -1287,7 +1365,33 @@
             "type": "string"
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ink",
+              "muted",
+              "faint",
+              "canvas",
+              "surface",
+              "surface-strong",
+              "border",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink",
+              "chart1",
+              "chart2",
+              "chart3",
+              "chart4",
+              "chart5",
+              "chart6",
+              "chart7",
+              "chart8",
+              "chart-up",
+              "chart-down",
+              "chart-neutral"
+            ]
           }
         },
         "required": [
@@ -1657,7 +1761,33 @@
             "type": "number"
           },
           "background": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ink",
+              "muted",
+              "faint",
+              "canvas",
+              "surface",
+              "surface-strong",
+              "border",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink",
+              "chart1",
+              "chart2",
+              "chart3",
+              "chart4",
+              "chart5",
+              "chart6",
+              "chart7",
+              "chart8",
+              "chart-up",
+              "chart-down",
+              "chart-neutral"
+            ]
           },
           "radius": {
             "anyOf": [
@@ -2495,7 +2625,33 @@
             ]
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ink",
+              "muted",
+              "faint",
+              "canvas",
+              "surface",
+              "surface-strong",
+              "border",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink",
+              "chart1",
+              "chart2",
+              "chart3",
+              "chart4",
+              "chart5",
+              "chart6",
+              "chart7",
+              "chart8",
+              "chart-up",
+              "chart-down",
+              "chart-neutral"
+            ]
           }
         },
         "required": [

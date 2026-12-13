@@ -2,7 +2,7 @@
 
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { children, color, fg, length, size } from "./style";
+import { children, length, size, svgPaint } from "./style";
 
 // Every attribute is checked here; nothing can load a resource or run code.
 const n = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
@@ -24,13 +24,14 @@ function transform(value: unknown): string | undefined {
 }
 const ok = (value: unknown, pattern: RegExp) => (typeof value === "string" && value.length < 20000 && pattern.test(value) ? value : undefined);
 
+const color = z.string();
 const paint = { fill: color.optional(), stroke: color.optional(), strokeWidth: z.number().optional(), opacity: z.number().optional() };
 type Paint = { fill?: string; stroke?: string; strokeWidth?: number; opacity?: number };
 
 /** Filled shapes default to the text color; with only a stroke they stay unfilled. */
 const paintAttrs = (p: Paint, filled: boolean) => ({
-  fill: p.fill !== undefined ? (fg(p.fill) ?? "none") : filled && p.stroke === undefined ? "currentColor" : "none",
-  stroke: p.stroke !== undefined ? fg(p.stroke) : filled ? undefined : "currentColor",
+  fill: p.fill !== undefined ? (svgPaint(p.fill) ?? "none") : filled && p.stroke === undefined ? "currentColor" : "none",
+  stroke: p.stroke !== undefined ? svgPaint(p.stroke) : filled ? undefined : "currentColor",
   strokeWidth: n(p.strokeWidth) ?? (filled ? undefined : 2),
   opacity: opacity(p.opacity),
   strokeLinecap: "round" as const,
@@ -138,7 +139,7 @@ export const SvgText = defineComponent({
       x={n(props.x)}
       y={n(props.y)}
       fontSize={n(props.size) ?? 12}
-      fill={fg(props.fill) ?? "currentColor"}
+      fill={svgPaint(props.fill) ?? "currentColor"}
       textAnchor={props.anchor ?? "start"}
       fontWeight={props.weight === "semibold" ? 640 : props.weight === "medium" ? 560 : 440}
       fontFamily="var(--iui-font)"

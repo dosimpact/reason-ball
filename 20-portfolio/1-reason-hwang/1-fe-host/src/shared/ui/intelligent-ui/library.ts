@@ -68,7 +68,7 @@ export const library = createLibrary({
       notes: [
         '- gap and padding count 4px steps. Length is px or a CSS length like "50%". Radius is "sm", "md", "lg", "xl", "full" or px.',
         '- For Color, use "ink", "muted", "faint", "canvas", "surface", "surface-strong" or "border" for neutral surfaces and text. Use "info", "success", "warning" and "danger" for status. "purple" and "pink" are decorative accents. Status backgrounds use soft tints.',
-        `- Use "${CHART_COLOR_NAMES[0]}" through "${CHART_COLOR_NAMES.at(-1)}" to distinguish chart series. Use "chart-up", "chart-down" and "chart-neutral" for direction. Prefer these theme-aware tokens in new programs. CSS colors are also supported.`,
+        `- Use "${CHART_COLOR_NAMES[0]}" through "${CHART_COLOR_NAMES.at(-1)}" to distinguish chart series. Use "chart-up", "chart-down" and "chart-neutral" for direction. Box and Pressable backgrounds and Title, Text, Caption and Icon colors only accept the listed Color tokens. CSS colors and @MixColor results are allowed only for SVG paint.`,
       ],
     },
     { name: "Text", components: ["Title", "Text", "Caption", "Label", "Badge", "Link", "List", "ListItem", "Markdown", "Quote", "Code", "Math"] },

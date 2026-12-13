@@ -38,7 +38,7 @@ Divider()
 Spacer() — Fills the free space in a Row.
 - gap and padding count 4px steps. Length is px or a CSS length like "50%". Radius is "sm", "md", "lg", "xl", "full" or px.
 - For Color, use "ink", "muted", "faint", "canvas", "surface", "surface-strong" or "border" for neutral surfaces and text. Use "info", "success", "warning" and "danger" for status. "purple" and "pink" are decorative accents. Status backgrounds use soft tints.
-- Use "chart1" through "chart8" to distinguish chart series. Use "chart-up", "chart-down" and "chart-neutral" for direction. Prefer these theme-aware tokens in new programs. CSS colors are also supported.
+- Use "chart1" through "chart8" to distinguish chart series. Use "chart-up", "chart-down" and "chart-neutral" for direction. Box and Pressable backgrounds and Title, Text, Caption and Icon colors only accept the listed Color tokens. CSS colors and @MixColor results are allowed only for SVG paint.
 
 ### Text
 Title(text: string, size?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl", color?: Color) — Heading; md for a card title, lg for a section, 2xl for a big number.
@@ -113,14 +113,14 @@ Celebration(when: boolean) — Bursts confetti when its condition turns true, e.
 ### Drawing
 Svg(children: Node[], viewBox: string, width?: Length, height?: Length) — A drawing for steps, parts, mechanisms, diagrams and layouts. Scales to its width; its shapes take expressions, so state can move them.
 G(children: Node[], transform?: string, opacity?: number) — Group; transform like "rotate(30 50 50)" or "translate(10 0)".
-Circle(cx: number, cy: number, r: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)
-Ellipse(cx: number, cy: number, rx: number, ry: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)
-Rect(x: number, y: number, width: number, height: number, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number, rx?: number)
-Line(x1: number, y1: number, x2: number, y2: number, stroke?: Color, strokeWidth?: number, opacity?: number)
-Path(d: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)
-Polyline(points: string, stroke?: Color, strokeWidth?: number, fill?: Color, opacity?: number) — points like "0,0 10,5 20,0".
-Polygon(points: string, fill?: Color, stroke?: Color, strokeWidth?: number, opacity?: number)
-SvgText(text: string, x: number, y: number, size?: number, fill?: Color, anchor?: "start" | "middle" | "end", weight?: "normal" | "medium" | "semibold")
+Circle(cx: number, cy: number, r: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)
+Ellipse(cx: number, cy: number, rx: number, ry: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)
+Rect(x: number, y: number, width: number, height: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number, rx?: number)
+Line(x1: number, y1: number, x2: number, y2: number, stroke?: string, strokeWidth?: number, opacity?: number)
+Path(d: string, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)
+Polyline(points: string, stroke?: string, strokeWidth?: number, fill?: string, opacity?: number) — points like "0,0 10,5 20,0".
+Polygon(points: string, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number)
+SvgText(text: string, x: number, y: number, size?: number, fill?: string, anchor?: "start" | "middle" | "end", weight?: "normal" | "medium" | "semibold")
 HtmlView(html: string, height?: number, title?: string) — Sandboxed HTML page with inline JS, for games and canvas. No network except script CDNs. Fits its content unless height is set.
 
 ### Other

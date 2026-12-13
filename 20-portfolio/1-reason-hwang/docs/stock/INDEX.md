@@ -301,6 +301,8 @@ SVG와 Lightweight Charts는 계열에 `chart1`~`chart8`을 쓰며 `openui-palet
 
 `/open-ui/catalog#colors`의 **Colors** 탭에서 현재 테마의 기준색·차트·상태·텍스트·배경을 검색하고 이름 또는 HEX 값을 눌러 복사합니다. `--`로 시작하는 이름은 CSS 변수이며, 나머지는 OpenUI Lang의 색상 인자입니다. 투명도는 HEX 끝 두 자리로 표시합니다.
 
+**OPENUI-COLOR-001**. `Box`·`Pressable`의 배경과 `Title`·`Text`·`Caption`·`Icon`의 전경에는 [Color 열거형](../../1-fe-host/src/shared/ui/intelligent-ui/components/style.ts)의 이름만 사용합니다. 중립색 7개(`ink`, `muted`, `faint`, `canvas`, `surface`, `surface-strong`, `border`), 상태·장식색 6개(`info`, `success`, `warning`, `danger`, `purple`, `pink`), 차트 계열 8개와 방향 3개입니다. 상태·장식색은 배경에서 연하게 표시합니다. 파서는 목록 밖의 리터럴을 오류로 기록하며 렌더러는 저장본이나 동적 식에서 들어온 미등록 색상을 적용하지 않습니다. SVG의 채우기와 선에는 기존처럼 안전한 CSS 색과 `@MixColor` 결과도 쓸 수 있습니다.
+
 ### 통합 대화와 호환 경로 · UNIFIED-CHAT-001~003
 
 `/deep-agent-chat`은 FastAPI의 `unified_chat_agent`에서 `prepare → analyze → present → finalize`로 실행합니다. 같은 턴에서 가격·TA20·TA-Lib·SEC 조사·모델링을 연결할 수 있습니다. 과거 기술적 분석·TA-Lib·SEC 채팅 URL은 통합 경로로 이동합니다. 이전 FastAPI 채팅 그래프의 `source=host-chat` 기록은 원래 ID로 복원합니다. 이전 SEC 브라우저 localStorage와 페이지 메모리 기록은 각자의 저장 범위에 있습니다. `/fastapi-chat`과 `/langgraph-dev-chat`은 각각의 런타임과 그래프를 탐색하고 JSON 실행도 확인하는 개발 도구입니다. 작업본의 편집·저장·발행은 리서치 캔버스에서 엽니다.
@@ -624,6 +626,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-COLOR-001 · 2026-12-13**. §5의 여섯 컴포넌트가 테마 밖 색을 받지 않도록 스키마와 렌더러를 함께 제한하고 갤러리와 생성 명세를 동기화했습니다. Host 테스트 16건, generative-ui 217건, Storybook Vitest Color·Gallery 2건, lint(기존 이미지 경고 1건), openui:check가 통과했습니다. Catalog의 Vitest 브라우저 연결이 끊겨 별도 Storybook(46397)에서 Playwright Chromium으로 Catalog 11건과 Color 1건의 성공을 확인하고 브라우저와 서버를 종료했습니다. 전체 타입 검사는 `llm-e2e/reports/runs/graph-dec13-followup`의 임시 테스트 3개에서 fixture 경로 오류가 남았고 `llm-e2e/reports`를 제외한 검사는 통과했습니다.
 
 **OPENUI-CATALOG-SYNC-001 · 2026-12-13**. §5의 색상 변경이 리서치 캔버스 전체 배경에 영향을 준 문제를 해결하기 위해 Host 테마를 복원하고 OpenUI 전용 색상을 분리했습니다. Playwright Chromium에서 Storybook(46129) Catalog 11건과 ChartPalette 3건을 통과했습니다. 1440px 밝은 화면과 390px 어두운 화면, Playwright MCP의 HEX 복사와 탭 이동을 확인했습니다. Host `pnpm test:e2e --project=chromium generative-ui.spec.ts -g 'Colors keeps|Catalog search' --timeout=60000` 2건과 변경 파일 ESLint가 통과했습니다. 전체 typecheck는 기존 `llm-e2e/reports/runs/graph-dec13-followup`의 오류 19건이 남았고 해당 폴더를 제외한 검사는 통과했습니다.
 

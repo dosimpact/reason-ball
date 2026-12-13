@@ -1,4 +1,4 @@
-import { chartColor, parseChartColorToken } from "@/shared/lib/openui-palette";
+import { CHART_COLOR_NAMES, chartColor, parseChartColorToken } from "@/shared/lib/openui-palette";
 import { tagSchemaId } from "@openuidev/react-lang";
 import type { CSSProperties } from "react";
 import { z } from "zod/v4";
@@ -16,8 +16,11 @@ const node = z.any();
 tagSchemaId(node, "Node");
 export const children = z.array(node);
 
-/** A token or a CSS color. Printed once as `Color` and explained in the prompt notes. */
-export const color = z.string();
+const STATUS = ["info", "success", "warning", "danger", "purple", "pink"] as const;
+export const color = z.enum([
+  "ink", "muted", "faint", "canvas", "surface", "surface-strong", "border",
+  ...STATUS, ...CHART_COLOR_NAMES, "chart-up", "chart-down", "chart-neutral",
+]);
 tagSchemaId(color, "Color");
 
 /** A px number or a CSS length such as "50%". Printed as `Length`. */
@@ -32,7 +35,6 @@ export type Option = z.infer<typeof option>;
 export const toOption = (o: Option) => (typeof o === "string" ? { value: o, label: o } : o);
 
 // Values to CSS
-const STATUS = ["info", "success", "warning", "danger", "purple", "pink"] as const;
 const FOREGROUND: Record<string, string> = {
   ink: "var(--iui-ink)",
   muted: "var(--iui-muted)",
@@ -41,11 +43,13 @@ const FOREGROUND: Record<string, string> = {
   surface: "var(--iui-surface)",
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--iui-${s})`])),
 };
-const BACKGROUND: Record<string, string> = {
+const TEXT_COLORS: Record<string, string> = {
   ...FOREGROUND,
-  surface: "var(--iui-surface)",
   "surface-strong": "var(--iui-surface-strong)",
   border: "var(--iui-border)",
+};
+const BACKGROUND: Record<string, string> = {
+  ...TEXT_COLORS,
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--iui-${s}-soft)`])),
 };
 
@@ -56,42 +60,21 @@ function chartValue(value: string) {
   return token ? chartColor(token) : undefined;
 }
 
-/** Text, icon and stroke colors: a token or a CSS color. */
-export const fg = (value: unknown) => (typeof value === "string" ? (FOREGROUND[value] ?? chartValue(value) ?? cssValue(value)) : undefined);
-/** Backgrounds: status tokens become their soft tints. */
-export const bg = (value: unknown) => (typeof value === "string" ? (BACKGROUND[value] ?? chartValue(value) ?? cssValue(value)) : undefined);
+/** SVG paint also supports safe CSS colors. */
+export const svgPaint = (value: unknown) => (typeof value === "string" ? (FOREGROUND[value] ?? chartValue(value) ?? cssValue(value)) : undefined);
 
-/**
- * Text on a chart swatch uses the chart surface color. Explicit hex and RGB
- * backgrounds use a contrasting ink calculated from their own values.
- */
-function contrastOn(background: unknown): string | undefined {
-  if (typeof background !== "string" || background in BACKGROUND) return undefined;
-  if (parseChartColorToken(background)) return "var(--chart-surface)";
-  let rgb: number[] | null = null;
-  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(background.trim());
-  if (hex) {
-    const h = hex[1].length === 3 ? hex[1].replace(/./g, "$&$&") : hex[1];
-    rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-  } else {
-    const m = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(background.trim());
-    if (m) rgb = [m[1], m[2], m[3]].map(Number);
-  }
-  if (!rgb) return undefined;
-  const [r, g, b] = rgb.map((c) => {
-    const v = c / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const contrastWithWhite = 1.05 / (luminance + 0.05);
-  const contrastWithBlack = (luminance + 0.05) / 0.05;
-  return contrastWithBlack >= contrastWithWhite ? "#000000" : "#ffffff";
+// Dynamic expressions and saved programs can reach the renderer without schema validation.
+const tokens = new Set(color.options);
+function tokenValue(value: unknown, palette: Record<string, string>) {
+  return typeof value === "string" && tokens.has(value) ? palette[value] ?? chartValue(value) : undefined;
 }
 
-/** Style for content on a raw-color background: text tokens switch to the readable color. */
+export const fg = (value: unknown) => tokenValue(value, TEXT_COLORS);
+export const bg = (value: unknown) => tokenValue(value, BACKGROUND);
+
 export function onColor(background: unknown): CSSProperties {
-  const ink = contrastOn(background);
-  if (!ink) return {};
+  if (typeof background !== "string" || !tokens.has(background) || !parseChartColorToken(background)) return {};
+  const ink = "var(--chart-surface)";
   return {
     color: ink,
     "--iui-ink": ink,
