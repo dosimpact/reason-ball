@@ -304,7 +304,7 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 SVG와 Lightweight Charts는 계열에 `chart1`~`chart8`을 쓰며 `openui-palette.ts`가 이를 `chart-1`~`chart-8`로 해석합니다. 상승·하락·보합에는 `chart-up`·`chart-down`·`chart-neutral`, 성공·경고·오류에는 상태 토큰을 사용합니다. OpenUI 기준색 5개와 테마별 계열·방향·상태색은 [palette.css](../../1-fe-host/src/shared/ui/intelligent-ui/components/palette.css)의 `--iui-*` 변수로 조정합니다. 리서치 캔버스와 Host의 배경·사이드바·버튼 및 공용 차트 색은 기존 `globals.css`를 유지합니다. 차트 바탕과 축은 Host 테마를 따릅니다. Storybook의 ChartPalette에서 계열·축·레이블과 배경의 대비를 4.5:1 이상으로 확인합니다.
 
-`/open-ui/catalog#colors`의 **Colors** 탭에서 현재 테마의 기준색·차트·상태·텍스트·배경을 검색하고 이름 또는 HEX 값을 눌러 복사합니다. `--`로 시작하는 이름은 CSS 변수이며, 나머지는 OpenUI Lang의 색상 인자입니다. 투명도는 HEX 끝 두 자리로 표시합니다. 상태색은 **상태 배경** 한 그룹에 모아 배경에 적용되는 파스텔 색과 복사용 OpenUI 이름을 표시합니다. 같은 이름을 글자에 사용하면 테마에 맞는 전경색을 적용합니다.
+`/open-ui/catalog#colors`의 **Colors** 탭에서 현재 테마의 기준색·차트·상태·텍스트·배경을 검색하고 이름 또는 HEX 값을 눌러 복사합니다. **Chart Color Palette** 한 섹션에서 차트 계열 8개, 상승·하락·보합 3개, 배경·텍스트·축·그리드·호버 5개를 함께 확인합니다. 왼쪽 목록은 검색에 일치하는 색상 수를 표시합니다. `--`로 시작하는 이름은 CSS 변수이며, 나머지는 OpenUI Lang의 색상 인자입니다. 투명도는 HEX 끝 두 자리로 표시합니다. 상태색은 **상태 배경** 한 그룹에 모아 배경에 적용되는 파스텔 색과 복사용 OpenUI 이름을 표시합니다. 같은 이름을 글자에 사용하면 테마에 맞는 전경색을 적용합니다.
 
 **OPENUI-COLOR-002**. [Robinhood 종목 화면](https://robinhood.com/us/en/stocks/AAPL/)의 상승·하락색을 어두운 테마에서 그대로 사용하고 밝은 테마에서는 흰 배경 대비를 위해 진하게 조정합니다. 8개 계열은 블루와 라임을 기준으로 확장한 프로젝트 팔레트입니다. 기존 순서를 유지하며 계열과 방향색 모두 차트 바탕과 4.5:1 이상 대비되도록 합니다.
 
@@ -643,6 +643,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-COLOR-002 · 2026-12-13 차트 팔레트**. §5 Colors의 차트 관련 세 그룹을 한 항목으로 통합했습니다. 320·390·1024·1280·1500px에서 16개 이름과 HEX 값의 줄바꿈 및 가로 넘침이 없음을 확인했습니다. Catalog Storybook 9건이 통과했고 일괄 실행 중 브라우저 연결이 끊긴 Drop Containers와 Draggable Blocks는 별도 Storybook에서 Card와 FinancialChartSummary까지 확인했습니다. Playwright 테마 전환 1건 및 Host lint 통과(기존 이미지 경고 1건).
 
 **RC-COPY-001 · 2026-12-13**. §4 캔버스 작업에 전체 코드 복사를 추가했습니다. Storybook 2건, Chromium E2E 3건과 Playwright MCP에서 메뉴 활성화, 단일 블록 선택 후 전체 문서 일치, 권한 거부 시 수동 복사와 헤더 배치를 확인했습니다. 브라우저 클립보드는 테스트 대역으로 검증했습니다. lint와 보고서 제외 타입 검사가 통과했고 전체 타입 검사에는 graph-dec13-followup 임시 테스트 3개의 fixture 오류가 남았습니다.
 

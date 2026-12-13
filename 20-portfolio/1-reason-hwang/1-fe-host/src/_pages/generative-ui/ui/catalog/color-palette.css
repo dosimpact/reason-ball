@@ -71,14 +71,92 @@
   font-size: 0.8125rem;
 }
 
-@container (min-width: 58rem) {
-  .catalog-colors ul:has(> li:nth-child(8)) {
+.palette-groups {
+  display: grid;
+  gap: 1rem;
+}
+
+.palette-group {
+  min-width: 0;
+}
+
+.palette-group h4 {
+  margin-bottom: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+#palette-chart .palette-swatch {
+  height: 3.5rem;
+}
+
+#palette-chart ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+#palette-chart li { position: relative; }
+
+/* Keep the longer CSS variable names on one line in compact columns. */
+#palette-chart button:first-of-type {
+  font-size: 0.75rem;
+  letter-spacing: -0.05em;
+}
+
+#palette-chart button svg {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0.1875rem;
+  border-radius: 0.25rem;
+  color: var(--foreground);
+  background: var(--background);
+  pointer-events: none;
+}
+
+@container (36rem < width < 55rem) {
+  #palette-chart ul:has(> li:nth-child(8)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container (min-width: 55rem) {
+  #palette-chart .palette-groups {
     grid-template-columns: repeat(8, minmax(0, 1fr));
+    column-gap: 0.75rem;
   }
+
+  #palette-chart .palette-group {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  #palette-chart .palette-group:nth-child(2):nth-last-child(2) { grid-column: span 3; }
+  #palette-chart .palette-group:nth-child(3) { grid-column: span 5; }
+
+  #palette-chart :is(h4, ul) { grid-column: 1 / -1; }
+  #palette-chart .palette-group ul { grid-template-columns: subgrid; }
 }
 
 @container (max-width: 36rem) {
-  .catalog-colors ul {
+  .catalog-colors ul, #palette-chart ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  #palette-chart li {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    column-gap: 0.25rem;
+  }
+
+  #palette-chart .palette-swatch {
+    grid-row: span 2;
+    height: auto;
+    margin: 0;
+    border-radius: 0.375rem;
+  }
+
+  #palette-chart button svg { top: 0; left: 0; width: 1rem; height: 1rem; }
 }

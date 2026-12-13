@@ -292,10 +292,23 @@ export const Colors: Story = {
     const base = within(canvas.getByRole("region", { name: "기준색" }));
     await expect(base.getAllByRole("listitem")).toHaveLength(5);
     await waitFor(() => expect(base.getByRole("button", { name: "--iui-steel-blue HEX 복사" })).toHaveTextContent(/^#[A-F0-9]{6}$/));
-    await expect(within(canvas.getByRole("region", { name: "차트 계열" })).getAllByRole("listitem")).toHaveLength(8);
+    const palette = canvas.getByRole("region", { name: "Chart Color Palette" });
+    await userEvent.click(canvas.getByRole("button", { name: /Chart Color Palette.*16/ }));
+    const chart = within(palette);
+    await expect(chart.getAllByRole("listitem")).toHaveLength(16);
+    for (const [name, count] of [["차트 계열", 8], ["상승·하락·보합", 3], ["차트 배경·축", 5]] as const) {
+      await expect(within(chart.getByRole("list", { name })).getAllByRole("listitem")).toHaveLength(count);
+    }
+    await expect(palette.scrollWidth).toBeLessThanOrEqual(palette.clientWidth);
+    if (args.theme === "light") {
+      await waitFor(() => expect(chart.getAllByRole("button", { name: /HEX 복사$/ }).slice(0, 11).map(el => el.textContent))
+        .toEqual(["#006FEC", "#008564", "#843AFF", "#C45100", "#D00082", "#007BA0", "#707C00", "#E01440", "#008703", "#D64100", "#6A7278"]));
+    }
     const search = canvas.getByRole("searchbox", { name: "항목 검색" });
     await userEvent.type(search, "chart3");
     await expect(canvas.getByRole("button", { name: "chart3 이름 복사" })).toBeVisible();
+    await expect(chart.getAllByRole("listitem")).toHaveLength(1);
+    await expect(canvas.getByRole("button", { name: /Chart Color Palette.*1$/ })).toBeVisible();
     await expect(canvas.queryByRole("region", { name: "기준색" })).not.toBeInTheDocument();
     await userEvent.clear(search);
     await waitFor(() => expect(canvas.getAllByRole("button", { name: /HEX 복사$/ }).every(button => /^#[A-F0-9]{6,8}$/.test(button.textContent ?? ""))).toBe(true));

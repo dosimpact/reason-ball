@@ -158,7 +158,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   const selected = stories.find(story => story.id === selectedId) ?? stories[0];
   const searchTerm = query.trim().toLowerCase();
   const showColors = category === "colors";
-  const paletteGroups = showColors ? filterPalettes(searchTerm) : [];
+  const paletteSections = showColors ? filterPalettes(searchTerm) : [];
   function selectCategory(id: string) {
     setQuery("");
     setCategory(id);
@@ -217,9 +217,9 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
         {id === "colors" ? "Colors" : <>{id === "all" ? "전체" : id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{id === "all" ? stories.length : stories.filter(story => story.category === id).length}</small></>}
       </Button>)}</div>
       <nav className="story-index" aria-label="라이브러리 항목">{showColors ? <ul className="story-nav-items">
-        {paletteGroups.map(({ title, colors }) => <li key={title}>
-          <button type="button" onClick={() => document.getElementById(`palette-${title}`)?.scrollIntoView()}>
-            {title}<small>{colors.length}</small>
+        {paletteSections.map(({ id, title, count }) => <li key={id}>
+          <button type="button" onClick={() => document.getElementById(`palette-${id}`)?.scrollIntoView()}>
+            {title}<small>{count}</small>
           </button>
         </li>)}
       </ul> : groups.map(group => <section className="story-nav-group" key={group.key} aria-label={group.label}>
@@ -228,12 +228,12 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
           <span className="story-nav-label"><span>{story.name}</span><CanvasCapabilityBadges name={story.name} iconOnly /></span><small>{story.examples.length}</small>
         </a></li>)}</ul>
       </section>)}</nav>
-      {(showColors ? !paletteGroups.length : !filtered.length) && <div className="story-empty">
+      {(showColors ? !paletteSections.length : !filtered.length) && <div className="story-empty">
         <p role="status">선택한 종류에 일치하는 항목이 없습니다.</p>
         {query && <Button type="button" variant="outline" size="lg" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>검색어 지우기</Button>}
       </div>}
     </aside><main className="story-main" id={showColors ? "colors" : selected.id}>
-      {showColors ? <ColorPalette groups={paletteGroups} theme={effectiveTheme} notify={setNotice} /> : <>
+      {showColors ? <ColorPalette sections={paletteSections} theme={effectiveTheme} notify={setNotice} /> : <>
       <div className="story-heading">
         <div className="story-heading-title"><h2>{selected.name}</h2><CanvasCapabilityBadges name={selected.name} /></div>
         {selected.description && <p>{selected.description}</p>}
