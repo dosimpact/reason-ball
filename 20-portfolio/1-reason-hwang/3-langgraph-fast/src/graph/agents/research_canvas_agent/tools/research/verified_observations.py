@@ -140,10 +140,15 @@ def fred_note(series, snapshot):
                 f"{last['value']:,.6g} {fred_unit(series, snapshot)}.")
     definition = ("월별 세인트루이스 연은 모형 추정치" if series == "STLPPM"
                   else "일별 명목 국채와 물가연동 국채의 수익률 차이")
-    values = " → ".join(f"{row['date']} {row['value']:.2f}%" for row in points[-2:])
+    digits = 3 if series == "STLPPM" else 2
+    if len(points) > 1 and points[-1]["value"] != points[-2]["value"]:
+        while digits < 10 and round(points[-1]["value"], digits) == round(points[-2]["value"], digits):
+            digits += 1
+    values = " → ".join(f"{row['date']} {row['value']:z.{digits}f}%" for row in points[-2:])
     change = ""
     if len(points) > 1:
-        change = f" (직전 대비 {points[-1]['value'] - points[-2]['value']:+.3f}%p)"
+        delta = round(points[-1]["value"], digits) - round(points[-2]["value"], digits)
+        change = f" (직전 대비 {delta:+z.{digits}f}%p)"
     return f"{title}({series}) · {definition} · {coverage} · {values}{change}."
 
 

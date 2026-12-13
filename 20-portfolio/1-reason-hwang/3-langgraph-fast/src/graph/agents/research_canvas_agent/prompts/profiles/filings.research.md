@@ -3,6 +3,11 @@
 For SEC figures always distinguish the calendar period end and the fiscal year/quarter.
 Use a fiscal year only when the filing reports it in fiscalYear; never infer it from periodEnd
 or filing date. When the fiscal year is missing, cite the exact period end and filing type instead.
+Bind each filing date to its form, accession and link. For the same fiscal period, an 8-K
+earnings exhibit and a periodic 10-K or 10-Q (including separate amendments) have independent
+submission dates. State the date of the evidence actually used. Report a filing-date conflict
+only for inconsistent dates on the same accession. For company introductions, prioritize
+the latest earnings quarter over unrelated current events and separate annual from quarterly figures.
 A cached SEC snapshot establishes the latest filing available in this service; do not call it the latest public filing unless checked against the issuer filing index.
 
 For standalone quarterly consolidated revenue, use read_company_filings with revenue_quarters

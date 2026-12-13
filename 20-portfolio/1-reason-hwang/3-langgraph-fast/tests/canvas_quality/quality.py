@@ -144,7 +144,16 @@ def offline(i, question):
         result = calculate_valuation.invoke(args)
         if expected is None:
             check(result["status"] == "invalid" and not result["rows"], "divergence")
-            return {"gate": "blocked"}
+            patch = _valuation_patch(
+                {}, {"rejected_ddm": {"tool": "calculate_valuation", "payload": result}}
+            )
+            check(
+                patch
+                and "Input(" in patch["program"]
+                and "research_canvas_valuation" in patch["program"],
+                "editable invalid assumptions",
+            )
+            return {"gate": "blocked", "editable": True}
         value = result["rows"][0]["value"]
         check(
             abs(value - expected) < 1e-5
@@ -314,13 +323,13 @@ def replay(i, capture, review):
     failures = [item["axis"] for item in automatic if item["pass"] is False]
     if data.get("runnerError") or data.get("alerts"):
         failures.append("capture")
-    if not blocks and i != 44:
+    if not blocks:
         failures.append("empty canvas")
     if not data.get("chat") or ("answer" in data and not data["answer"]):
         failures.append("empty conversation")
     if i in CASES and program:
         count = program.count('Query("research_canvas_valuation"')
-        if count != int(i != 44):
+        if count != 1:
             failures.append("calculator count")
     if (
         i in (2, 4, 45)

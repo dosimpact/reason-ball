@@ -88,11 +88,47 @@ def checks_for(i, document, answer, refs, cases):
                 check("unit", False, ["answer", unit, claims])
             else:
                 check("fulfillment", False, "채팅 첫 줄의 단위 포함 결론 미확인")
+    if i == 25 and program:
+        check(
+            "ux",
+            any(
+                "PCOPPUSDM" in b.get("title", "")
+                and "USD/톤" in b["title"]
+                and "구리" in b["title"]
+                for b in blocks
+            ),
+            "월별 구리 가격 제목과 단위",
+        )
     if i == 44:
+        models = (
+            _existing_valuations(statements(program), document.get("state") or {})
+            if program
+            else []
+        )
+        check(
+            "ux",
+            len(models) == 1
+            and "Input(" in program
+            and '.status == "ready"' in program,
+            "invalid DDM controls",
+        )
+        for inputs in models:
+            result = value_scenario(ValuationRequest.model_validate(inputs))
+            check(
+                "provenance",
+                all(inputs.get(k) == v for k, v in cases[i][0].items()),
+                inputs,
+            )
+            check(
+                "number",
+                result["status"] == "invalid"
+                and not result["rows"]
+                and not result["sensitivity"],
+                "divergent DDM",
+            )
         check(
             "number",
-            "research_canvas_valuation" not in program
-            and not re.search(r"[-\d,.]+\s*(?:USD/주|달러/주)", answer),
+            not re.search(r"[-\d,.]+\s*(?:USD/주|달러/주)", answer),
             "발산 모형 가격 노출 검사",
         )
     if i in (2, 4, 45) and program:
@@ -116,6 +152,13 @@ def checks_for(i, document, answer, refs, cases):
                 row = next((r for r in rows if fact["periodEnd"] in r), None)
                 if not row:
                     continue
+                if i == 4 and "form" in headers and "filed" in headers:
+                    check(
+                        "provenance",
+                        row[headers.index("form")] == fact["form"]
+                        and row[headers.index("filed")] == fact["filed"],
+                        [fact["accession"], fact["form"], fact["filed"]],
+                    )
                 if "value" in headers and "unit" in headers:
                     value = row[headers.index("value")]
                     unit = row[headers.index("unit")]
@@ -371,7 +414,7 @@ def checks_for(i, document, answer, refs, cases):
             )
             latest = rows[-1][1]
             claim = (
-                f"{days[-1]} {latest:.2f}%"
+                f"{days[-1]} {latest:.{3 if code == 'STLPPM' else 2}f}%"
                 if i == 21
                 else f"{days[-1]} {latest:,.6g} {unit}"
             )

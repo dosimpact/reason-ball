@@ -182,7 +182,7 @@ async def test_inflation_expectations_have_separate_rates_and_probability_series
         assert ('99.999999' if series == "STLPPM" else '2.2') in program
     answer = next(event["message"] for event in events if event["type"] == "answer")
     assert "2025-05-01 2.20%" in answer
-    assert "2025-05-01 100.00%" in answer
+    assert "2025-05-01 100.000%" in answer
     assert "향후 12개월" in answer
     assert reads.count("T10YIE") == 1
     assert reads.count("STLPPM") == (2 if first_probability_error else 1)
@@ -310,3 +310,11 @@ async def test_missing_probability_never_draws_empty_chart():
     assert len(patches) == 2
     assert all("Chart(" not in program for program in patches)
     assert "불러오지 못했습니다" in next(x["message"] for x in events if x["type"]=="answer")
+
+
+def test_probability_does_not_hide_a_small_monthly_change():
+    note = verified_observations.fred_note("STLPPM", {"rows": [
+        {"date": "2025-02-01", "value": .99963884},
+        {"date": "2025-03-01", "value": .99957295},
+    ]})
+    assert "99.964% → 2025-03-01 99.957% (직전 대비 -0.007%p)" in note

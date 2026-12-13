@@ -45,10 +45,14 @@ def valuation_panel(name: str, payload: dict) -> list[str]:
         f'{query}.status == "loading" ? Text("가정과 결과를 확인하고 있습니다.") : '
         f'Text({query}.summary ? {query}.summary : {query}.error)'
     )
+    guidance = ""
+    if method == "ddm" and payload.get("status") == "invalid":
+        guidance = ('Caption("초기 가정에서는 배당 현재가치가 수렴하지 않습니다. '
+                    '자기자본비용을 영구성장률보다 높게 조정하세요. 일정 성장 가정은 두 성장률을 동일하게 설정하세요."),')
     lines.append(
         f'{name}_model = Col([Caption({literal("초기 입력 · " + payload["source"])}),'
         f'Caption({literal(units + " · 입력 변경 후 결과는 가상 시나리오입니다.")}),'
-        f'Grid([{",".join(controls)}],2,145,2),Button("재계산",Action([@Run({query})])),'
+        f'{guidance}Grid([{",".join(controls)}],2,145,2),Button("재계산",Action([@Run({query})])),'
         f'{result},Caption({literal(payload["methodology"])})])'
     )
     return lines

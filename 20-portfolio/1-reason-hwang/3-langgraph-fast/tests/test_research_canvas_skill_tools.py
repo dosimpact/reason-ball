@@ -553,3 +553,29 @@ async def test_connected_budget_saves_verified_partial_without_edit(monkeypatch)
     state = await graph.ainvoke({"question": "DFF와 다른 지표 비교", "expectedRevision": 1, "turnId": "budget"}, config)
     answer = project_conversation(state)[-1]["answer"]
     assert "실행 한도" in answer and "2025-01-01 4.5 Percent" in answer
+
+
+@pytest.mark.asyncio
+async def test_earnings_release_and_calendar_keep_separate_filing_dates():
+    calendar = {"periodEnd": "2025-12-31", "form": "10-K", "accession": "0001234567-26-000002",
+                "filed": "2026-02-10"}
+    release = {"metric": "netIncome", "unit": "USD", "value": 320,
+               "periodStart": "2025-10-01", "periodEnd": "2025-12-31", "filed": "2026-02-08",
+               "form": "8-K", "quarterlySource": "secEarningsExhibit",
+               "accession": "0001234567-26-000001", "filingUrl": "https://www.sec.gov/Archives/release"}
+
+    async def read(query):
+        return {"source": "SEC EDGAR", "rows": [release], "quarterlyFilings": [calendar]}
+
+    model = ToolModel(responses=[
+        _tool_call("read_sec_quarters", ticker="XYZ", metric="netIncome", quarters=1),
+        AIMessage(content="분기 실적 요약"),
+    ])
+    result = await research_brief(model, "최근 분기 순이익", "XYZ", read, lambda _: None)
+    observation, = result.observations.values()
+    payload = observation["payload"]
+    assert payload["rows"][0]["filed"] == "2026-02-08"
+    assert payload["rows"][0]["accession"] == release["accession"]
+    assert payload["quarterlyFilings"] == [calendar]
+    assert "distinct submissions" in payload["dateBasis"]
+    assert payload["missingCount"] == 0

@@ -25,6 +25,8 @@ def calculate_valuation(**kwargs) -> dict:
     fcff_dcf: positive annual fcff, net_debt (debt minus cash), shares, growth_pct, WACC as discount.
     reverse_dcf: same as fcff_dcf but price per share instead of growth_pct, solve annual FCFF growth.
     rim: book_per_share, roe_pct, payout_pct (dividends). ddm: dividend_per_share (annual), growth_pct.
+    For constant-growth DDM use the same growth_pct and terminal_growth_pct. Submit the actual
+    assumptions even if divergent. Explain the invalid result without a price or replacement inputs.
     For equity models use cost of equity. Set basis=user for user inputs, mixed for sourced base
     figures with assumptions (source_note must identify the inputs, sources and dates).
     Otherwise use hypothetical. Use the returned observationId for an editable observation panel.

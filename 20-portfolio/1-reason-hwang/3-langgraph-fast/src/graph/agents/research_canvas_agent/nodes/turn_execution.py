@@ -124,6 +124,7 @@ from .openui.panels.relationship_panel import relationship_panel
 from .openui.panels.sec_fiscal_views import (
     fiscal_view,
     observed_ttm_inputs,
+    overview_quarter,
     quarterly_net_income_panel,
     quarterly_revenue_panels,
     requested_fiscal_view,
@@ -388,6 +389,9 @@ def _valuation_patch(document: dict, observations: dict) -> dict | None:
         item["payload"] for item in observations.values()
         if item.get("tool") == "calculate_valuation" and item["payload"].get("status") == "ready"
     ]
+    rejected = observations.get("rejected_ddm", {}).get("payload")
+    if rejected and not any(m["inputs"]["method"] == "ddm" for m in models):
+        models.append(rejected)
     if not models:
         return None
     parts = statements(document["program"]) if document.get("program") else {}
@@ -1711,6 +1715,8 @@ def build_turn_execution(
                     catalog_entry = FRED_CATALOG.get(query.series)
                     if verified_request in {"policy_rate", "global_liquidity", "inflation_expectations"}:
                         panel_title = f"{panel.title} ({query.series})"
+                    elif query.series == "PCOPPUSDM":
+                        panel_title = "월별 구리 가격 · USD/톤 (PCOPPUSDM)"
                     elif catalog_entry:
                         subject = catalog_entry.split("; ", 1)[0]
                         panel_title = f"{subject} ({query.series})"
@@ -1915,7 +1921,7 @@ def build_turn_execution(
                     lines.append(binding)
                 elif panel.type == "prose":
                     instruction, section_brief = request.question, panel.visualization
-                    if overview_ticker:
+                    if overview_ticker and not re.search(r"분기|위험|quarter|risk", panel.title, re.I):
                         instruction = (
                             f"Introduce {overview_ticker}'s main businesses, products and relevant changes in prose. "
                             "Use the supplied SEC filing excerpts and cite their original links. "
@@ -2518,6 +2524,21 @@ def build_turn_execution(
                 except ValueError as error:
                     log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
                     answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
+            issuer = _company_introduction_ticker(request.question)
+            if issuer and not answer_only and not request.program and not request.quote:
+                quarter = overview_quarter(issuer.upper(), result.observations)
+                if quarter and quarter not in (staged.get("program") or ""):
+                    name = "quarter_" + uuid4().hex[:10]
+                    title = f"{issuer} · 확인된 최근 분기 연결 실적"
+                    parts = statements(staged["program"]) if staged.get("program") else {}
+                    patch = {"type": "patch", "blocks": [{"statement": name, "title": title}],
+                             "program": append_children(parts, [name]) + f"\n{name} = Card([Title({_literal(title)}),{quarter}])"}
+                    try:
+                        staged = await stage_draft_edits(staged, [{"kind": "create", "patches": [patch]}], [])
+                        preview.append(patch)
+                    except ValueError as error:
+                        log_failure("overview_quarter_rejected", error_type=type(error).__name__)
+                        answer += "\n\n분기 실적 표를 저장하지 못했습니다."
             if not valuation_chat_only and "cash" in result.observations:
                 report=result.observations["cash"]["payload"]
                 try:

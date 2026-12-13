@@ -168,6 +168,16 @@ def _earnings_quarter(cik: str, filings: list[dict], annual: dict, metric: str) 
     return None
 
 
+def _calendar_filing(cik, report):
+    return {
+        "periodEnd": report["end"].isoformat(),
+        "filed": report["filed"].isoformat(),
+        "form": report["form"],
+        "accession": report["accession"],
+        "filingUrl": _filing_url(cik, report["accession"]),
+    }
+
+
 def _public_quarters(ticker: str, metric: str, count: int, through: date | None) -> dict:
     company = next((company for company in sec_symbols() if company["ticker"] == ticker), None)
     if company is None:
@@ -187,7 +197,7 @@ def _public_quarters(ticker: str, metric: str, count: int, through: date | None)
             **_sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows, []),
             "submissionsUrl": f"{_SEC_DATA}/submissions/CIK{cik}.json",
             "quarterlyFilings": [
-                {"periodEnd": item["end"].isoformat(), "filed": item["filed"].isoformat()}
+                _calendar_filing(cik, item)
                 for item in filings if item["form"].startswith(("10-Q", "10-K")) and item["end"] in ends[:count]
             ],
         }
@@ -208,7 +218,10 @@ def _public_quarters(ticker: str, metric: str, count: int, through: date | None)
     exhibits, filing_periods = [], []
     for end in ends[:count]:
         reports = [f for f in filings if f["end"] == end and f["form"].startswith(("10-K", "10-Q"))]
-        filing_periods.append({"periodEnd": end.isoformat(), "filed": reports[0]["filed"].isoformat()})
+        original = next((f for f in reports if not f["form"].endswith("/A")), reports[0])
+        calendar = _calendar_filing(cik, original)
+        calendar["amendments"] = [_calendar_filing(cik, f) for f in reports if f is not original and f["form"].endswith("/A")]
+        filing_periods.append(calendar)
         # A later 10-K/A may only amend disclosures. Anchor the earnings window to the original filing.
         annual = next((f for f in reversed(reports) if (f["accession"], end.isoformat()) in usd_fiscal_years), None)
         if annual and end.isoformat() not in reported:

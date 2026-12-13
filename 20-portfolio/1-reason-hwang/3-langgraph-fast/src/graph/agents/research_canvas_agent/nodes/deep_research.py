@@ -195,6 +195,7 @@ def _sec_rows(snapshot: dict) -> dict:
                 "fiscalQuarter": _label(row.get("fiscalQuarter"), 8),
                 "fiscalYear": row.get("fiscalYear") if isinstance(row.get("fiscalYear"), int) else None,
                 "filingUrl": _url(row.get("filingUrl")),
+                **({"accession": row["accession"]} if row.get("accession") else {}),
                 **({"quarterlySource": "secEarningsExhibit"} if row.get("quarterlySource") == "secEarningsExhibit" else {}),
             })
     currency = _label(snapshot.get("currency"), 8)
@@ -409,6 +410,12 @@ class _ResearchTools:
         evidence = self._read_tool_result(result)
         if name == "calculate_valuation" and evidence.get("status") in {"invalid", "no_solution"}:
             self.valuation_error = evidence.get("error")
+            inputs = evidence.get("inputs") or {}
+            # Retain editable parameters, never treat a rejected estimate as numerical evidence.
+            if (inputs.get("method") == "ddm" and inputs.get("dividend_per_share")
+                    and inputs.get("growth_pct") is not None and inputs.get("terminal_growth_pct") is not None
+                    and inputs["discount_pct"] <= inputs["terminal_growth_pct"]):
+                self.observations["rejected_ddm"] = {"tool": name, "payload": evidence}
         if editing and evidence.get("status") == "staged":
             self.validated_edit = True
         if editing and (evidence.get("status") == "staged" or (evidence.get("status") == "rejected" and evidence.get("retryable") is False)):
@@ -938,6 +945,11 @@ def prepare_research(
             "through": through.isoformat() if through else None,
             "submissionsUrl": _url(snapshot.get("submissionsUrl")),
             "quarterlyFilings": snapshot.get("quarterlyFilings", [])[:quarters],
+            "dateBasis": (
+                "rows.filed belongs to that row's form and accession. An 8-K Exhibit 99.1 earnings release "
+                "and a quarterlyFilings 10-K or 10-Q covering the same period are distinct submissions. "
+                "Cite each date with its form. Different accessions can have different dates without conflict."
+            ),
             "requestedCount": quarters,
             "observationCount": len(rows),
             "missingCount": len(missing),
@@ -1149,7 +1161,7 @@ def prepare_research(
             )
             return ResearchResult(brief, guard.observations)
         if (connected or guard.has_evidence) and completed:
-            brief = final.text.strip()[:2400]
+            brief = final.text.strip() if "cash" in guard.observations else final.text.strip()[:2400]
             if not connected:
                 status("확인한 관측값과 출처를 바탕으로 조사 결과를 정리했습니다.")
             return ResearchResult(brief, guard.observations)

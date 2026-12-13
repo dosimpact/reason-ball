@@ -151,3 +151,22 @@ def test_quarter_evidence_uses_reported_fiscal_year_distinct_from_period_date():
     assert row["fiscalQuarter"] == "Q2"
     assert row["periodEnd"] == "2026-07-26"
     assert row["filed"] == "2026-08-26"
+
+
+def test_overview_only_uses_same_issuer_standalone_quarter_after_annual():
+    from graph.agents.research_canvas_agent.nodes.openui.panels.sec_fiscal_views import overview_quarter
+
+    filing = {"form":"10-Q", "reportDate":"2026-06-30", "filingDate":"2026-07-21", "sourceUrl":SOURCE}
+    row = {"periodStart":"2026-04-01", "periodEnd":"2026-06-30", "unit":"USD",
+           "revenue": 125e6, "operatingIncome": -7e6, "filingUrl":SOURCE}
+    data = {"ticker":"XYZ", "status":"ready", "filing":filing,
+            "rows":[{**row, "periodStart":"2026-01-01", "revenue":250e6},row]}
+    obs = {"q":{"tool":"read_filing_report","payload":data},
+           "event":{"tool":"read_filing_report","payload":{**data,"filing":{**filing,"form":"8-K"}}}}
+    panel = overview_quarter("XYZ",obs)
+    assert panel and "125.0" in panel and "-7.0" in panel and "250.0" not in panel
+    assert "10-Q" in panel and "2026-07-21" in panel and SOURCE in panel
+    assert overview_quarter("OTHER",obs) is None
+    assert overview_quarter("XYZ",{"event":obs["event"]}) is None
+    obs["annual"]={"tool":"read_filing_report","payload":{**data,"filing":{"form":"10-K","reportDate":"2026-12-31"}}}
+    assert overview_quarter("XYZ",obs) is None

@@ -83,7 +83,7 @@ def bridge(question):
         "표준 FCF를 조정 출발점으로 사용합니다. FCFF에는 세후 순이자와 영업 외 항목 조정, FCFE에는 순차입 검증이 필요해 그대로 할인할 수 없습니다.",
     ]
     if values.get("매출", 0) > 0:
-        notes.append(f"표준 FCF 마진 {100 * fcf / values['매출']:.2f}%.")
+        notes.append(f"표준 FCF 마진 {100 * fcf / values['매출']:z.2f}%.")
     if gap and gap == values.get("주식보상"):
         notes.append(
             "차이가 주식보상과 같습니다. 간접법 영업현금에 이미 가산했다면 재가산은 중복입니다. 금액 일치만으로 원인을 확정할 수 없습니다."
@@ -219,9 +219,13 @@ def cash_tool(read):
                 notes.append(symbol + " · SEC 동일 기간 현금흐름 확인 불가")
                 if auto_peers and not companies:
                     break
+        summary = []
+        gaps = [note for note in notes if "불가" in note or "미확인" in note]
         if valuation and companies and companies[0]["symbol"] == symbols[0]:
-            models, details = scenarios(companies[0], bar)
+            models, details = scenarios(companies[0], bar, highlights=summary)
             notes = details[:1] + notes + details[1:] + quality_notes(companies[0])
+            if not models:
+                summary.insert(0, details[-1] + ".")
             adjustments = []
             if len(companies[0]["rows"]) >= 8:
                 try:
@@ -238,6 +242,7 @@ def cash_tool(read):
                     "회사 발표 기준과의 차이 미확인 · 처분대금 등 조정 항목은 표준 FCF에서 제외했습니다."
                 ]
             )
+            summary.append(adjustments[0] if adjustments else notes[-1])
             try:
                 day, rate, url = await asyncio.wait_for(
                     asyncio.to_thread(treasury, cutoff), 5
@@ -250,7 +255,26 @@ def cash_tool(read):
                 notes.append("미 재무부 금리 미확인")
         if len(companies) < 2:
             notes.append("비교 가능한 동종사 자료 미확보")
-        rows, details = compare(companies, ai=ai) if companies else ([], [])
+        comparison = []
+        rows, details = (
+            compare(companies, ai=ai, highlights=comparison, peer_only=valuation)
+            if companies
+            else ([], [])
+        )
+        if valuation:
+            summary.extend(
+                comparison
+                if len(companies) > 1
+                else ["비교 가능한 동종사 자료를 확보하지 못했습니다."]
+            )
+            summary.append(
+                "다음 실적에서 영업현금 증가가 설비투자를 밑돌거나 희석이 커지면 회복 가설을 재검토하세요."
+            )
+        else:
+            summary = comparison + [
+                "다음 실적에서 운전자본 반전과 투자 이후 마진 회복을 확인하세요."
+            ]
+        summary.extend(note + "." for note in gaps)
         if not valuation and rows:
             notes.insert(
                 0,
@@ -276,6 +300,7 @@ def cash_tool(read):
                 "전년 동기 대비 영업현금 / 마진 변화",
                 "원문",
             ],
+            "summary": summary,
             "notes": notes
             + [
                 "USD 백만 · FCF = 영업현금 − 현금 설비투자. 누적 공시는 같은 회계연도 직전 누적값 차감."
@@ -460,14 +485,19 @@ async def run_plan(question, ticker, model, tool, guard, skills, read=None):
                         ),
                     ]
                 )
-                if response.text.strip() and not re.search(
-                    r"\d|https?://|가상|제공된 자료|시뮬레이션|미래|검증|가정된|확인할 수 없|기준일|아닙니다|날짜",
-                    response.text,
+                interpretation = response.text.strip()
+                if (
+                    interpretation.endswith((".", "!", "?"))
+                    and len(interpretation) <= 600
+                    and not re.search(
+                        r"\d|https?://|가상|제공된 자료|시뮬레이션|미래|검증|가정된|확인할 수 없|기준일|아닙니다|날짜",
+                        interpretation,
+                    )
                 ):
-                    payload["notes"].insert(1, response.text.strip()[:460])
+                    payload["notes"].insert(1, interpretation)
         except Exception:  # noqa: BLE001 - retain verified tool data
             payload["notes"].append("추가 해석 실패 · 검산한 근거만 표시합니다.")
-    return AIMessage(content="\n\n".join(payload["notes"])[:2350])
+    return AIMessage(content="\n\n".join(payload.get("summary") or payload["notes"]))
 
 
 def add_multiples(report, symbol, price, as_of):

@@ -273,3 +273,19 @@ async def test_completed_calculation_without_agent_edit_creates_one_panel(monkey
             "payload": calculate_valuation.invoke({**FCFF, "discount_pct": 5})}})
     else:
         assert draft == document
+
+
+def test_rejected_ddm_remains_editable_but_does_not_compete_with_valid_retry():
+    from graph.agents.research_canvas_agent.nodes.turn_execution import _valuation_patch
+    from graph.agents.research_canvas_agent.tools.research.valuation import calculate_valuation
+
+    rejected = calculate_valuation.invoke(dict(DDM, discount_pct=7, growth_pct=7, terminal_growth_pct=7))
+    observations = {"rejected_ddm": {"tool":"calculate_valuation", "payload": rejected}}
+    patch = _valuation_patch({}, observations)
+    assert patch and patch["program"].count('Query("research_canvas_valuation"') == 1
+    assert "수렴하지 않습니다" in patch["program"] and not rejected["rows"]
+    assert "영구성장률 (%)" in patch["program"] and '입력' in patch["program"]
+    observations["fixed"] = {"tool":"calculate_valuation", "payload":calculate_valuation.invoke(DDM)}
+    valid = _valuation_patch({},observations)
+    assert valid and valid["program"].count('Query("research_canvas_valuation"')==1
+    assert "수렴하지 않습니다" not in valid["program"]

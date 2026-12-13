@@ -433,3 +433,43 @@ def fiscal_view(kind, symbol, snapshot, *, count=3, through=None):
     if kind == "annual_growth":
         return f"{symbol} 회계연도별 매출 성장률과 영업이익률", _growth(annual)
     return f"{symbol} 최근 {count}개 회계연도 매출과 영업이익률", _trend(annual, count)
+
+
+def overview_quarter(ticker, observations):
+    """Use the original 10-Q already read during an introduction, never a YTD or event row."""
+    reports = []
+    annual_end = ""
+    for item in observations.values():
+        data = item.get("payload", {})
+        if data.get("ticker") != ticker:
+            continue
+        filing = data.get("filing") or {}
+        form = filing.get("form", "")
+        if data.get("evidenceKind") == "annual_company_financials":
+            annual_end = max(annual_end, data.get("asOf") or "")
+        if item.get("tool") != "read_filing_report" or data.get("status") != "ready":
+            continue
+        if form.startswith("10-K"):
+            annual_end = max(annual_end, filing.get("reportDate") or "")
+        if not form.startswith("10-Q"):
+            continue
+        for row in data.get("rows", []):
+            try:
+                start, end, filed = (date.fromisoformat(day) for day in
+                                     (row["periodStart"], row["periodEnd"], filing["filingDate"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if (row["periodEnd"] == filing.get("reportDate") and 70 <= (end-start).days <= 110
+                    and end <= filed and row.get("unit") == "USD" and _number(row.get("revenue"))
+                    and row.get("filingUrl") and row["filingUrl"] == filing.get("sourceUrl")):
+                reports.append((row, filing))
+    if not reports:
+        return None
+    row, filing = max(reports, key=lambda pair: (pair[0]["periodEnd"], pair[1]["filingDate"]))
+    if row["periodEnd"] <= annual_end:
+        return None
+    labels = {"revenue": "매출", "operatingIncome": "영업이익", "netIncome": "순이익"}
+    fields = [k for k in labels if _number(row.get(k))]
+    headers = ["분기 시작", "분기 말", "제출일", *(labels[k] + " (백만 USD)" for k in fields)]
+    values = [row["periodStart"], row["periodEnd"], filing["filingDate"], *(row[k] / 1e6 for k in fields)]
+    return _table(headers, [values], [_source(row, filing["form"])])

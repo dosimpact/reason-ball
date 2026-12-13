@@ -273,3 +273,35 @@ def test_rank_prioritizes_same_sic_and_excludes_foreign(monkeypatch):
         "XX",
         "YY",
     ]
+
+
+def test_conclusion_and_year_over_year_changes_are_explicit():
+    c = company()
+    c["rows"][-1].update(cfo=6e6, capex=4e6, margin=-0.00001)
+    c["rows"][-5].update(cfo=5e6, capex=6e6, margin=0)
+    highlights = []
+    rows, notes = cash.compare([c], ai=True, highlights=highlights)
+    assert "AI" in highlights[0] and "반증" in highlights[0]
+    delta = "전년 동기 대비 변화 · Δ영업현금 +1.00 USD 백만, Δ현금 설비투자 -2.00 USD 백만"
+    assert delta in str(highlights) and delta in str(notes)
+    assert "-0.00%" not in str(rows) + str(notes) + str(highlights)
+
+
+def test_scenario_highlights_are_independent_of_detailed_notes():
+    highlights = []
+    models, notes = cash.scenarios(company(), {"close": 30, "time": "2025-01-10"}, highlights=highlights)
+    notes.extend(["상세 근거" * 600])
+    summary = " ".join(highlights)
+    assert "기준 가치" in highlights[0] and "2025-01-10" in highlights[0]
+    assert "정상화" in summary and "내재 CAGR" in summary and "상세 근거" not in summary
+    assert all(f"{model['rows'][0]['value']:.2f}" in summary for model in models)
+
+
+def test_peer_digest_preserves_proxy_scope_without_quarterly_detail():
+    peer = company("PEER")
+    peer["capex_tag"] = "PaymentsToAcquireProductiveAssets"
+    highlights = []
+    cash.compare([company(), peer], highlights=highlights, peer_only=True)
+    summary = " ".join(highlights)
+    assert "PEER" in summary and "대용치" in summary and "사업 구성" in summary
+    assert "TTM FCF 마진" in summary and "Δ영업현금" not in summary

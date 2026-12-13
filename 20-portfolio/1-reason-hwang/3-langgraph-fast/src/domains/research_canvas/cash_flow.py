@@ -314,10 +314,16 @@ def continuous(rows):
 
 
 def millions(value):
-    return "미확인" if value is None else f"{value / 1e6:,.2f}"
+    return "미확인" if value is None else f"{value / 1e6:z,.2f}"
 
 
-def compare(companies, *, ai=False):
+def compare(companies, *, ai=False, highlights=None, peer_only=False):
+    if highlights is None:
+        highlights = []
+    drivers = []
+    margins = []
+    growing = []
+    proxies = []
     periods = set.intersection(
         *({(r["start"], r["end"]) for r in c["rows"]} for c in companies)
     )
@@ -330,6 +336,7 @@ def compare(companies, *, ai=False):
             for key, label in [("cfo", "CFO"), ("capex", "CapEx")]
         )
         if c["capex_tag"] != "PaymentsToAcquirePropertyPlantAndEquipment":
+            proxies.append(c["symbol"])
             lines.append(
                 c["symbol"]
                 + " · 유형자산 단독 지출 대신 생산자산 취득 현금을 사용한 대용치. 범위 차이로 마진 순위 비교 제외."
@@ -359,11 +366,11 @@ def compare(companies, *, ai=False):
             if len(peers) == 1:
                 prior = peers[0]
                 delta_cfo = r["cfo"] - prior["cfo"]
-                change = millions(delta_cfo)
+                change = f"Δ {delta_cfo / 1e6:+z,.2f} USD 백만"
                 links = list(dict.fromkeys(links + prior["links"]))
                 if r["margin"] is not None and prior["margin"] is not None:
                     move = r["margin"] - prior["margin"]
-                    change += f" / {move:+.2f}%p"
+                    change += f" / Δ {move:+z.2f}%p"
                     changes.append(
                         (r["end"], delta_cfo, move, r["capex"] - prior["capex"])
                     )
@@ -373,17 +380,24 @@ def compare(companies, *, ai=False):
                     r["start"] + " ~ " + r["end"],
                     r["filed"],
                     *[millions(r[k]) for k in ("sales", "cfo", "capex", "fcf", "sbc")],
-                    "미확인" if r["margin"] is None else f"{r['margin']:.2f}%",
+                    "미확인" if r["margin"] is None else f"{r['margin']:z.2f}%",
                     change,
                     links,
                 ]
             )
         if changes:
             end, cfo_change, margin_change, investment = changes[-1]
+            if cfo_change > 0:
+                growing.append(c["symbol"])
+            delta_note = (
+                f"{end} 전년 동기 대비 변화 · Δ영업현금 {cfo_change / 1e6:+z,.2f} USD 백만, "
+                f"Δ현금 설비투자 {investment / 1e6:+z,.2f} USD 백만, ΔFCF 마진 {margin_change:+z.2f}%p."
+            )
+            drivers.append(f"{c['symbol']} {delta_note}")
             stronger = sum(cfo > 0 for _, cfo, _, _ in changes)
             improved = sum(margin >= 0 for _, _, margin, _ in changes)
             lines.append(
-                f"{c['symbol']} · 전년 동기 대조 가능 {len(changes)}개 중 영업현금 증가 {stronger}개, 마진 유지·개선 {improved}개. {end} 영업현금 {millions(cfo_change)}, 설비투자 {millions(investment)} (USD 백만), FCF 마진 {margin_change:+.2f}%p. "
+                f"{c['symbol']} · 전년 동기 대조 가능 {len(changes)}개 중 영업현금 증가 {stronger}개, 마진 유지·개선 {improved}개. {delta_note} "
                 + (
                     "영업현금 개선은 영업 자체가 약해졌다는 주장에 반합니다."
                     if cfo_change > 0
@@ -396,8 +410,9 @@ def compare(companies, *, ai=False):
             if all(r["sales"] and r["sales"] > 0 for r in selected):
                 revenue = sum(r["sales"] for r in selected)
                 cash = sum(r["fcf"] for r in selected)
+                margins.append(f"{c['symbol']} {100 * cash / revenue:z.2f}%")
                 lines.append(
-                    f"{c['symbol']} · {selected[0]['start']} ~ {selected[-1]['end']} TTM FCF 마진 {100 * cash / revenue:.2f}% = {millions(cash)} / {millions(revenue)} (USD 백만)."
+                    f"{c['symbol']} · {selected[0]['start']} ~ {selected[-1]['end']} TTM FCF 마진 {100 * cash / revenue:z.2f}% = {millions(cash)} / {millions(revenue)} (USD 백만)."
                 )
 
             def delta(k, selected=selected):
@@ -417,10 +432,44 @@ def compare(companies, *, ai=False):
         lines.append(
             "총 설비투자만으로 AI 투자액을 분리하거나 인과를 단정할 수 없습니다."
         )
+    if ai and not peer_only:
+        highlights.append(
+            "연결 현금흐름만으로 AI 투자가 현금 창출력을 악화시켰다고 단정할 수 없습니다. "
+            + (
+                ", ".join(growing)
+                + "의 전년 동기 대비 영업현금 증가는 영업력 약화 가설의 반증입니다."
+                if growing
+                else "영업현금 자체의 변화와 투자 지출을 분리해 봐야 합니다."
+            )
+        )
+    if len(margins) == len(companies) and all(
+        continuous([r for r in c["rows"] if (r["start"], r["end"]) in common])
+        for c in companies
+    ):
+        highlights.append(
+            f"{common[0][0]}~{common[-1][1]} TTM FCF 마진은 "
+            + ", ".join(margins)
+            + "입니다."
+        )
+    else:
+        highlights.append("공통 기간 또는 매출 미확인으로 직접 비교를 보류합니다.")
+    if not peer_only:
+        highlights.extend(drivers)
+    if proxies:
+        highlights.append(
+            ", ".join(proxies)
+            + " 설비투자는 생산자산 취득 현금 대용치이므로 마진 순위를 매기지 않습니다."
+        )
+    if len(companies) > 1:
+        highlights.append(
+            "사업 구성이 달라 연결 수치를 개별 사업에 귀속할 수 없습니다."
+        )
     return table, lines
 
 
-def scenarios(c, bar):
+def scenarios(c, bar, *, highlights=None):
+    if highlights is None:
+        highlights = []
     from .valuation import ValuationRequest, value_scenario
 
     rows = c["rows"][-4:]
@@ -430,8 +479,9 @@ def scenarios(c, bar):
     total = sum(r["fcf"] for r in rows)
     revenue = sum(r["sales"] for r in rows)
     notes = [
-        f"{c['symbol']} {rows[-1]['end']} TTM FCF {millions(total)}백만 USD · 마진 {100 * total / revenue:.2f}%."
+        f"{c['symbol']} {rows[-1]['end']} TTM FCF {millions(total)}백만 USD · 마진 {100 * total / revenue:z.2f}%."
     ]
+    highlights.append(notes[0])
     if total <= 0:
         notes.append(
             "비양수 FCF에서 성장률 역산은 불가능합니다. 정상화 여부가 핵심이며 현재 저평가로 단정할 수 없습니다."
@@ -459,6 +509,10 @@ def scenarios(c, bar):
             notes.append(
                 "과거 양수 기준 부족 · 매출의 1%를 가상 정상화 출발값으로 사용."
             )
+    if total <= 0:
+        highlights.append(
+            f"현재 FCF로는 역산할 수 없어 {millions(base)}백만 USD로 정상화한 가정입니다."
+        )
     debt = c["debt"] + (c["short"] or 0) - c["cash"]
     notes.append(
         f"순부채(백만 USD) = 장기부채(유동 포함) {millions(c['debt'])} + 단기차입 {millions(c['short'])} − 현금 {millions(c['cash'])} = {millions(debt)}. 분기 희석 가중평균 {millions(c['shares'])}백만 주를 기말 주식 수로 가정."
@@ -498,7 +552,7 @@ def scenarios(c, bar):
         value = payload["rows"][0]["value"]
         notes.append(
             f"초기 {title} · 5년 성장 {growth}% / WACC 10% / 영구 2% → {value:.2f} USD/주"
-            + (f" ({100 * (value / bar['close'] - 1):+.1f}% vs 종가)" if bar else "")
+            + (f" ({100 * (value / bar['close'] - 1):+z.1f}% vs 종가)" if bar else "")
         )
         if bar and title == "기준":
             required = (
@@ -507,8 +561,13 @@ def scenarios(c, bar):
                 / payload["rows"][0]["enterpriseValue"]
             )
             notes.append(
-                f"기준 가정에서 종가를 설명할 출발 FCFF {millions(required)}백만 USD · TTM 매출 대비 요구 마진 {100 * required / revenue:.2f}%."
+                f"기준 가정에서 종가를 설명할 출발 FCFF {millions(required)}백만 USD · TTM 매출 대비 요구 마진 {100 * required / revenue:z.2f}%."
             )
+    if models:
+        prices = " · ".join(
+            f"{m['title'].split()[0]} {m['rows'][0]['value']:.2f}" for m in models
+        )
+        highlights.append(f"가상 주당가치(USD) · {prices} (WACC 10%, 영구성장률 2%).")
     if bar:
         reverse = value_scenario(
             ValuationRequest(method="reverse_dcf", price=bar["close"], **common)
@@ -518,6 +577,7 @@ def scenarios(c, bar):
             + reverse["summary"]
             + " (5년, WACC 10%, 영구 2%)."
         )
+        highlights.append(notes[-1])
         if models:
             mid = models[1]["rows"][0]["value"]
             notes.insert(
@@ -532,6 +592,9 @@ def scenarios(c, bar):
                     if mid > bar["close"]
                     else "같습니다."
                 ),
+            )
+            highlights.insert(
+                0, notes[0] + f" (종가 기준일 {bar.get('time', '미확인')})"
             )
     notes.append(
         "다음 실적에서 영업현금 회복이 설비투자를 못 따라가거나 희석이 커지면 정상화 가설을 재검토하세요."

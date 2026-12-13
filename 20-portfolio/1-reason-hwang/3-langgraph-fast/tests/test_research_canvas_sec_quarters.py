@@ -90,6 +90,12 @@ def test_public_quarters_match_companyfacts_and_issuer_exhibit(monkeypatch):
     assert result["rows"][0]["filingUrl"] == f"{BASE}/{EXHIBIT_NAME}"
     assert result["rows"][0]["periodStart"] == "2026-06-28"
     assert len(result["quarterlyFilings"]) == 4
+    calendar = result["quarterlyFilings"][0]
+    assert calendar["form"] == "10-K" and calendar["filed"] == "2026-11-03"
+    assert calendar["accession"] == annual_accession
+    assert calendar["amendments"][0]["filed"] == "2026-11-26"
+    assert result["rows"][0]["filed"] == "2026-11-02"
+    assert result["rows"][0]["accession"] != calendar["accession"]
     assert result["submissionsUrl"] == "https://data.sec.gov/submissions/CIK0000320193.json"
     assert result["asOf"] == annual_end and result["sourceUrl"] == result["rows"][0]["filingUrl"]
     from domains.research_canvas.data import trailing_eps
