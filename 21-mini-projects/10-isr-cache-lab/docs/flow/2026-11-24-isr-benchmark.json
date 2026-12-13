@@ -1,0 +1,1626 @@
+{
+  "node": "v24.14.0",
+  "platform": "darwin",
+  "arch": "arm64",
+  "repetitions": 3,
+  "concurrency": 8,
+  "trafficMix": {
+    "hot": 300,
+    "regular": 80,
+    "tail": 20
+  },
+  "catalogSize": 60,
+  "mutations": [
+    {
+      "sku": "coffee",
+      "price": 15000
+    },
+    {
+      "sku": "cold-brew",
+      "price": 13200
+    },
+    {
+      "sku": "decaf",
+      "price": 18600
+    },
+    {
+      "sku": "single-origin-01",
+      "price": 11900
+    }
+  ],
+  "results": [
+    {
+      "mode": "ssr",
+      "seed": 20261124,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 8291.614,
+          "ttfbMs": {
+            "p50": 8.386,
+            "p95": 16.821
+          },
+          "completeMs": {
+            "p50": 68.431,
+            "p95": 83.024
+          },
+          "originReads": 600,
+          "originReadsByPart": {
+            "summary": 120,
+            "stock": 120,
+            "reviews": 120,
+            "shipping": 120,
+            "recommendations": 120
+          },
+          "renderIds": 120,
+          "shellFirst": 120,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 120
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 3998.023,
+          "ttfbMs": {
+            "p50": 10.059,
+            "p95": 15.568
+          },
+          "completeMs": {
+            "p50": 64.736,
+            "p95": 81.239
+          },
+          "originReads": 2000,
+          "originReadsByPart": {
+            "summary": 400,
+            "stock": 400,
+            "reviews": 400,
+            "shipping": 400,
+            "recommendations": 400
+          },
+          "renderIds": 400,
+          "shellFirst": 400,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 472.738,
+          "ttfbMs": {
+            "p50": 4.058,
+            "p95": 10.714
+          },
+          "completeMs": {
+            "p50": 59.497,
+            "p95": 69.01
+          },
+          "originReads": 40,
+          "originReadsByPart": {
+            "summary": 8,
+            "stock": 8,
+            "reviews": 8,
+            "shipping": 8,
+            "recommendations": 8
+          },
+          "renderIds": 8,
+          "shellFirst": 8,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 8
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 3979.722,
+          "ttfbMs": {
+            "p50": 9.247,
+            "p95": 16.885
+          },
+          "completeMs": {
+            "p50": 65.033,
+            "p95": 80.439
+          },
+          "originReads": 2000,
+          "originReadsByPart": {
+            "summary": 400,
+            "stock": 400,
+            "reviews": 400,
+            "shipping": 400,
+            "recommendations": 400
+          },
+          "renderIds": 400,
+          "shellFirst": 400,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 15000,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 13200,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 18600,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 11900,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        }
+      ]
+    },
+    {
+      "mode": "local",
+      "seed": 20261124,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 9042.878,
+          "ttfbMs": {
+            "p50": 73.737,
+            "p95": 93.889
+          },
+          "completeMs": {
+            "p50": 73.995,
+            "p95": 93.963
+          },
+          "originReads": 600,
+          "originReadsByPart": {
+            "summary": 120,
+            "stock": 120,
+            "reviews": 120,
+            "shipping": 120,
+            "recommendations": 120
+          },
+          "renderIds": 120,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 120
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 270.74,
+          "ttfbMs": {
+            "p50": 4.414,
+            "p95": 6.373
+          },
+          "completeMs": {
+            "p50": 4.561,
+            "p95": 6.547
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 261.628,
+          "ttfbMs": {
+            "p50": 2.955,
+            "p95": 67.895
+          },
+          "completeMs": {
+            "p50": 3.054,
+            "p95": 67.962
+          },
+          "originReads": 20,
+          "originReadsByPart": {
+            "summary": 4,
+            "stock": 4,
+            "reviews": 4,
+            "shipping": 4,
+            "recommendations": 4
+          },
+          "renderIds": 8,
+          "shellFirst": 0,
+          "stale": 4,
+          "cacheStatuses": {
+            "HIT": 4,
+            "MISS": 4
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 224.397,
+          "ttfbMs": {
+            "p50": 3.409,
+            "p95": 5.148
+          },
+          "completeMs": {
+            "p50": 3.536,
+            "p95": 5.323
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 92,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 12000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 16500,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 15500,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 14000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        }
+      ]
+    },
+    {
+      "mode": "shared",
+      "seed": 20261124,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 4726.562,
+          "ttfbMs": {
+            "p50": 12.188,
+            "p95": 86.688
+          },
+          "completeMs": {
+            "p50": 12.242,
+            "p95": 86.787
+          },
+          "originReads": 300,
+          "originReadsByPart": {
+            "summary": 60,
+            "stock": 60,
+            "reviews": 60,
+            "shipping": 60,
+            "recommendations": 60
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 60,
+            "HIT": 60
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 317.532,
+          "ttfbMs": {
+            "p50": 5.11,
+            "p95": 7.562
+          },
+          "completeMs": {
+            "p50": 5.288,
+            "p95": 7.802
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 40,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 276.225,
+          "ttfbMs": {
+            "p50": 3.609,
+            "p95": 68.086
+          },
+          "completeMs": {
+            "p50": 3.716,
+            "p95": 68.151
+          },
+          "originReads": 20,
+          "originReadsByPart": {
+            "summary": 4,
+            "stock": 4,
+            "reviews": 4,
+            "shipping": 4,
+            "recommendations": 4
+          },
+          "renderIds": 4,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 4,
+            "HIT": 4
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 306.128,
+          "ttfbMs": {
+            "p50": 5.021,
+            "p95": 7.682
+          },
+          "completeMs": {
+            "p50": 5.185,
+            "p95": 8.241
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 40,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 15000,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 13200,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 18600,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 11900,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        }
+      ]
+    },
+    {
+      "mode": "local",
+      "seed": 20261125,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 8949.477,
+          "ttfbMs": {
+            "p50": 72.433,
+            "p95": 93.051
+          },
+          "completeMs": {
+            "p50": 72.496,
+            "p95": 93.148
+          },
+          "originReads": 600,
+          "originReadsByPart": {
+            "summary": 120,
+            "stock": 120,
+            "reviews": 120,
+            "shipping": 120,
+            "recommendations": 120
+          },
+          "renderIds": 120,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 120
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 261.036,
+          "ttfbMs": {
+            "p50": 4.245,
+            "p95": 6.417
+          },
+          "completeMs": {
+            "p50": 4.397,
+            "p95": 6.869
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 255.07,
+          "ttfbMs": {
+            "p50": 2.889,
+            "p95": 66.156
+          },
+          "completeMs": {
+            "p50": 2.985,
+            "p95": 66.237
+          },
+          "originReads": 20,
+          "originReadsByPart": {
+            "summary": 4,
+            "stock": 4,
+            "reviews": 4,
+            "shipping": 4,
+            "recommendations": 4
+          },
+          "renderIds": 8,
+          "shellFirst": 0,
+          "stale": 4,
+          "cacheStatuses": {
+            "HIT": 4,
+            "MISS": 4
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 223.51,
+          "ttfbMs": {
+            "p50": 3.425,
+            "p95": 5.742
+          },
+          "completeMs": {
+            "p50": 3.517,
+            "p95": 6.441
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 92,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 12000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 16500,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 15500,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 14000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        }
+      ]
+    },
+    {
+      "mode": "shared",
+      "seed": 20261125,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 4805.684,
+          "ttfbMs": {
+            "p50": 11.879,
+            "p95": 86.51
+          },
+          "completeMs": {
+            "p50": 11.941,
+            "p95": 86.621
+          },
+          "originReads": 300,
+          "originReadsByPart": {
+            "summary": 60,
+            "stock": 60,
+            "reviews": 60,
+            "shipping": 60,
+            "recommendations": 60
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 60,
+            "HIT": 60
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 326.709,
+          "ttfbMs": {
+            "p50": 5.228,
+            "p95": 8.32
+          },
+          "completeMs": {
+            "p50": 5.39,
+            "p95": 8.362
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 40,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 276.813,
+          "ttfbMs": {
+            "p50": 3.11,
+            "p95": 70.405
+          },
+          "completeMs": {
+            "p50": 3.16,
+            "p95": 70.475
+          },
+          "originReads": 20,
+          "originReadsByPart": {
+            "summary": 4,
+            "stock": 4,
+            "reviews": 4,
+            "shipping": 4,
+            "recommendations": 4
+          },
+          "renderIds": 4,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 4,
+            "HIT": 4
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 293.717,
+          "ttfbMs": {
+            "p50": 4.923,
+            "p95": 6.452
+          },
+          "completeMs": {
+            "p50": 5.164,
+            "p95": 6.557
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 40,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 15000,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 13200,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 18600,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 11900,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        }
+      ]
+    },
+    {
+      "mode": "ssr",
+      "seed": 20261125,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 8234.381,
+          "ttfbMs": {
+            "p50": 7.415,
+            "p95": 16.791
+          },
+          "completeMs": {
+            "p50": 67.844,
+            "p95": 84.067
+          },
+          "originReads": 600,
+          "originReadsByPart": {
+            "summary": 120,
+            "stock": 120,
+            "reviews": 120,
+            "shipping": 120,
+            "recommendations": 120
+          },
+          "renderIds": 120,
+          "shellFirst": 120,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 120
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 3944.911,
+          "ttfbMs": {
+            "p50": 10.114,
+            "p95": 17.196
+          },
+          "completeMs": {
+            "p50": 65.49,
+            "p95": 80.013
+          },
+          "originReads": 2000,
+          "originReadsByPart": {
+            "summary": 400,
+            "stock": 400,
+            "reviews": 400,
+            "shipping": 400,
+            "recommendations": 400
+          },
+          "renderIds": 400,
+          "shellFirst": 400,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 454.948,
+          "ttfbMs": {
+            "p50": 3.857,
+            "p95": 6.041
+          },
+          "completeMs": {
+            "p50": 55.845,
+            "p95": 66.737
+          },
+          "originReads": 40,
+          "originReadsByPart": {
+            "summary": 8,
+            "stock": 8,
+            "reviews": 8,
+            "shipping": 8,
+            "recommendations": 8
+          },
+          "renderIds": 8,
+          "shellFirst": 8,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 8
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 3902.783,
+          "ttfbMs": {
+            "p50": 9.168,
+            "p95": 15.944
+          },
+          "completeMs": {
+            "p50": 64.574,
+            "p95": 80.482
+          },
+          "originReads": 2000,
+          "originReadsByPart": {
+            "summary": 400,
+            "stock": 400,
+            "reviews": 400,
+            "shipping": 400,
+            "recommendations": 400
+          },
+          "renderIds": 400,
+          "shellFirst": 400,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 15000,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 13200,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 18600,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 11900,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        }
+      ]
+    },
+    {
+      "mode": "shared",
+      "seed": 20261126,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 4747.382,
+          "ttfbMs": {
+            "p50": 12.068,
+            "p95": 86.315
+          },
+          "completeMs": {
+            "p50": 12.121,
+            "p95": 86.389
+          },
+          "originReads": 300,
+          "originReadsByPart": {
+            "summary": 60,
+            "stock": 60,
+            "reviews": 60,
+            "shipping": 60,
+            "recommendations": 60
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 60,
+            "HIT": 60
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 346.051,
+          "ttfbMs": {
+            "p50": 5.438,
+            "p95": 8.279
+          },
+          "completeMs": {
+            "p50": 5.626,
+            "p95": 8.429
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 40,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 282.066,
+          "ttfbMs": {
+            "p50": 4.369,
+            "p95": 71.403
+          },
+          "completeMs": {
+            "p50": 4.423,
+            "p95": 71.472
+          },
+          "originReads": 20,
+          "originReadsByPart": {
+            "summary": 4,
+            "stock": 4,
+            "reviews": 4,
+            "shipping": 4,
+            "recommendations": 4
+          },
+          "renderIds": 4,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 4,
+            "HIT": 4
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 322.564,
+          "ttfbMs": {
+            "p50": 5.371,
+            "p95": 7.861
+          },
+          "completeMs": {
+            "p50": 5.523,
+            "p95": 8.106
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 40,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 15000,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 13200,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 18600,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 11900,
+            "cache": "MISS",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "sameRender": true
+        }
+      ]
+    },
+    {
+      "mode": "ssr",
+      "seed": 20261126,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 8179.166,
+          "ttfbMs": {
+            "p50": 5.837,
+            "p95": 16.464
+          },
+          "completeMs": {
+            "p50": 66.935,
+            "p95": 83.584
+          },
+          "originReads": 600,
+          "originReadsByPart": {
+            "summary": 120,
+            "stock": 120,
+            "reviews": 120,
+            "shipping": 120,
+            "recommendations": 120
+          },
+          "renderIds": 120,
+          "shellFirst": 120,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 120
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 3960.437,
+          "ttfbMs": {
+            "p50": 9.926,
+            "p95": 15.83
+          },
+          "completeMs": {
+            "p50": 65.218,
+            "p95": 79.944
+          },
+          "originReads": 2000,
+          "originReadsByPart": {
+            "summary": 400,
+            "stock": 400,
+            "reviews": 400,
+            "shipping": 400,
+            "recommendations": 400
+          },
+          "renderIds": 400,
+          "shellFirst": 400,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 479.408,
+          "ttfbMs": {
+            "p50": 4.108,
+            "p95": 12.826
+          },
+          "completeMs": {
+            "p50": 60.22,
+            "p95": 72.154
+          },
+          "originReads": 40,
+          "originReadsByPart": {
+            "summary": 8,
+            "stock": 8,
+            "reviews": 8,
+            "shipping": 8,
+            "recommendations": 8
+          },
+          "renderIds": 8,
+          "shellFirst": 8,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 8
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 3943.871,
+          "ttfbMs": {
+            "p50": 8.94,
+            "p95": 16.09
+          },
+          "completeMs": {
+            "p50": 65.31,
+            "p95": 79.675
+          },
+          "originReads": 2000,
+          "originReadsByPart": {
+            "summary": 400,
+            "stock": 400,
+            "reviews": 400,
+            "shipping": 400,
+            "recommendations": 400
+          },
+          "renderIds": 400,
+          "shellFirst": 400,
+          "stale": 0,
+          "cacheStatuses": {
+            "NONE": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 15000,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 13200,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 18600,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 11900,
+            "cache": null,
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": null,
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        }
+      ]
+    },
+    {
+      "mode": "local",
+      "seed": 20261126,
+      "phases": {
+        "cold": {
+          "requests": 120,
+          "wallMs": 9007.506,
+          "ttfbMs": {
+            "p50": 72.617,
+            "p95": 93.022
+          },
+          "completeMs": {
+            "p50": 72.679,
+            "p95": 93.09
+          },
+          "originReads": 600,
+          "originReadsByPart": {
+            "summary": 120,
+            "stock": 120,
+            "reviews": 120,
+            "shipping": 120,
+            "recommendations": 120
+          },
+          "renderIds": 120,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "MISS": 120
+          }
+        },
+        "warm": {
+          "requests": 400,
+          "wallMs": 241.339,
+          "ttfbMs": {
+            "p50": 3.815,
+            "p95": 5.538
+          },
+          "completeMs": {
+            "p50": 3.962,
+            "p95": 5.792
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 0,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        },
+        "firstAfterUpdate": {
+          "requests": 8,
+          "wallMs": 258.526,
+          "ttfbMs": {
+            "p50": 2.417,
+            "p95": 67.023
+          },
+          "completeMs": {
+            "p50": 2.473,
+            "p95": 67.084
+          },
+          "originReads": 20,
+          "originReadsByPart": {
+            "summary": 4,
+            "stock": 4,
+            "reviews": 4,
+            "shipping": 4,
+            "recommendations": 4
+          },
+          "renderIds": 8,
+          "shellFirst": 0,
+          "stale": 4,
+          "cacheStatuses": {
+            "HIT": 4,
+            "MISS": 4
+          }
+        },
+        "postUpdate": {
+          "requests": 400,
+          "wallMs": 228.011,
+          "ttfbMs": {
+            "p50": 3.519,
+            "p95": 6.627
+          },
+          "completeMs": {
+            "p50": 3.666,
+            "p95": 7.007
+          },
+          "originReads": 0,
+          "originReadsByPart": {
+            "summary": 0,
+            "stock": 0,
+            "reviews": 0,
+            "shipping": 0,
+            "recommendations": 0
+          },
+          "renderIds": 60,
+          "shellFirst": 0,
+          "stale": 92,
+          "cacheStatuses": {
+            "HIT": 400
+          }
+        }
+      },
+      "updates": [
+        {
+          "sku": "coffee",
+          "oldPrice": 12000,
+          "newPrice": 15000,
+          "firstB": {
+            "price": 12000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 15000,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "cold-brew",
+          "oldPrice": 16500,
+          "newPrice": 13200,
+          "firstB": {
+            "price": 16500,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 13200,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "decaf",
+          "oldPrice": 15500,
+          "newPrice": 18600,
+          "firstB": {
+            "price": 15500,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 18600,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        },
+        {
+          "sku": "single-origin-01",
+          "oldPrice": 14000,
+          "newPrice": 11900,
+          "firstB": {
+            "price": 14000,
+            "cache": "HIT",
+            "renderedBy": "B"
+          },
+          "nextA": {
+            "price": 11900,
+            "cache": "MISS",
+            "renderedBy": "A"
+          },
+          "sameRender": false
+        }
+      ]
+    }
+  ]
+}
