@@ -96,6 +96,19 @@ export const DropContainers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const nav = within(canvas.getByRole("navigation", { name: "라이브러리 항목" }));
+    for (const [label, names] of Object.entries({
+      "레이아웃": ["Col", "Row", "Grid"],
+      "박스·카드": ["Box", "Card"],
+      "캐러셀·팝오버": ["Carousel", "Popover"],
+      "구분선·여백": ["Divider", "Spacer"],
+    })) {
+      const group = within(nav.getByRole("region", { name: label }));
+      const links = group.getAllByRole("link");
+      await expect(links).toHaveLength(names.length);
+      for (const name of names) {
+        await expect(group.getByRole("link", { name: new RegExp(`^${name} `) })).toBeVisible();
+      }
+    }
     const badge = "드롭 컨테이너";
     for (const name of ["Col", "Grid", "Row"]) {
       await expect(within(nav.getByRole("link", { name: new RegExp(`^${name} `) })).getByRole("img", { name: badge })).toBeVisible();

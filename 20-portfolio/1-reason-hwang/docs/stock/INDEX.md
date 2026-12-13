@@ -279,7 +279,7 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 `1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
 
-- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. 목록의 독립 드래그와 드롭 컨테이너 아이콘은 상세 배지와 같은 테마 색을 사용합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
+- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. 레이아웃에는 드롭 컨테이너인 Col, Row, Grid만 표시합니다. Box·Card는 박스·카드, Carousel·Popover는 캐러셀·팝오버, Divider·Spacer는 구분선·여백으로 분류합니다. 목록의 독립 드래그와 드롭 컨테이너 아이콘은 상세 배지와 같은 테마 색을 사용합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
 - Button, Input, Select, ToggleGroup, Table, Popover 등은 Host의 Base UI shadcn 프리미티브에 연결합니다. 공개 DSL의 이름·위치 인자·반응형 바인딩과 Form 계약을 유지합니다. `RichTextEditor($body, "분석 메모")`는 Tiptap JSON을 상태에 저장하고 이전 Markdown 제목·표를 변환합니다. 이전 프로그램의 `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData`는 호환 경로로 읽습니다. `CanvasGrid`는 앱 내부에 두며 `Disclosure`·`QueryPanel`은 공개 및 저장 스키마에서 제거했습니다.
 - `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
 
@@ -621,6 +621,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-CATALOG-SYNC-001 · 2026-12-13**. 드롭 가능한 항목을 분류명으로 식별하도록 §5의 탐색 목록만 나눴습니다. Host Storybook(46129)에서 Playwright Chromium으로 Catalog의 DropContainers, DraggableBlocks, EmptySearchRecovery를 실행해 네 그룹의 구성, 드래그·드롭 표시와 검색 복구를 확인했습니다. 변경 파일 ESLint도 통과했습니다.
 
 **RC-DRAFT-001 / OPENUI-CATALOG-SYNC-001 · 2026-12-13**. 캔버스 상단의 중복을 줄이고 목록에서 블록 기능을 구별하도록 §4 편집 화면과 §5 Library Explorer를 갱신했습니다. Playwright 17건에서 320·390·1440px의 긴 제목과 헤더 높이(52px 이하), 메뉴 이동·저장 충돌·공유·인쇄·재접속 등을 확인했습니다. 홈 Storybook 2건과 변경 파일 ESLint가 통과했습니다. 카탈로그의 드래그 12개와 드롭 3개는 두 테마에서 배지 색과 일치했습니다. 카탈로그 Vitest 7건이 통과했고 브라우저 연결이 끊긴 Drop Containers와 Draggable Blocks는 Storybook에서 직접 실행해 확인했습니다. Host 타입 검사는 기존 llm-e2e/reports의 fixture 참조 오류 등으로 실패했고 해당 출력 폴더를 제외하면 통과했습니다.
 

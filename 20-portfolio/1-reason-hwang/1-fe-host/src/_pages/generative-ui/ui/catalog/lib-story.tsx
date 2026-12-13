@@ -30,11 +30,19 @@ type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
 const categories = ["all", "components", "canvas", "functions", "actions", "builtins"];
 const componentGroupLabels: Record<string, string> = {
-  Layout: "레이아웃", Text: "텍스트·문서", Inputs: "입력·폼",
+  Text: "텍스트·문서", Inputs: "입력·폼",
   "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형·HTML",
 };
 const navigationGroups: Record<string, { label: string; names: string[] }[]> = {
-  components: (library.componentGroups ?? []).map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
+  components: [
+    { label: "레이아웃", names: [...researchCanvasDropContainers] },
+    { label: "박스·카드", names: ["Box", "Card"] },
+    { label: "캐러셀·팝오버", names: ["Carousel", "Popover"] },
+    { label: "구분선·여백", names: ["Divider", "Spacer"] },
+    ...(library.componentGroups ?? [])
+      .filter(group => group.name !== "Layout")
+      .map(group => ({ label: componentGroupLabels[group.name] ?? group.name, names: group.components })),
+  ],
   canvas: [
     { label: "Canvas 컴포넌트", names: ["FinancialSeriesChart", "IndicatorControls", "FinancialChartPlot", ...canvasComponentStories.map(story => story.name)] },
     { label: "기존 저장본 호환", names: legacyCanvasComponentStories.map(story => story.name) },
