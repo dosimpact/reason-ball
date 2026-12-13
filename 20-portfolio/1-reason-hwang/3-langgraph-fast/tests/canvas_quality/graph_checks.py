@@ -303,6 +303,15 @@ def graph_checks(i, document, answer, folder):
                 scope_matches = has_ai == ("AI 표현 확인" in markers) and has_ai != (
                     "AI 문맥 미확인" in markers
                 )
+            excerpt = row["원문 발췌"]
+            if re.search(r"^\s*(?:Ltd|Inc|Corp)\.\)", excerpt, re.IGNORECASE):
+                scope_matches = False
+            if re.search(
+                r"data[ -]?cent(?:er|re)s?[^.;!?]{0,60}\b(?:cooling|power distribution|electrical) (?:systems?|products?|units?|equipment)(?: and [\w-]+ (?:systems?|equipment))? (?:for|supporting) (?:artificial intelligence|AI)\b",
+                excerpt,
+                re.IGNORECASE,
+            ):
+                scope_matches = scope_matches and "같은 문장" in markers
             check("fulfillment", scope_matches, [row["기업"], "AI 문맥 표기 대조"])
         if i == 9 and "개발 협업 명시" in row["근거 범위"]:
             party = row["근거 범위"].partition("개발 협업 명시 · ")[2].split(" · ")[0]

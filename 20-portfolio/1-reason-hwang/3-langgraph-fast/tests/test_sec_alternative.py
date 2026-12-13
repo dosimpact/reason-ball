@@ -273,3 +273,55 @@ def test_chat_cites_each_distinct_attachment_within_one_filing():
         "출처", {"originals": {"tool": "sec_originals", "payload": {"rows": rows}}}
     )
     assert all(row["evidenceUrl"] in answer for row in rows)
+
+
+@pytest.mark.parametrize(
+    ("text", "linked"),
+    [
+        (
+            "BitSink, which we acquired on September 10, 2026, designs, manufactures and services modular data center infrastructure, liquid cooling systems and electrical equipment for artificial intelligence (“AI”) and high-performance computing (“HPC”) workloads.",
+            True,
+        ),
+        (
+            "Our liquid cooling systems and data centre hardware for (AI) workloads are in testing.",
+            True,
+        ),
+        (
+            "We design data center equipment and liquid cooling units for artificial intelligence.",
+            True,
+        ),
+        (
+            "We offer liquid cooling systems for modular data centers and unrelated services for AI.",
+            False,
+        ),
+        (
+            "We offer liquid cooling for data centers, and consulting services for AI.",
+            False,
+        ),
+        ("We offer liquid cooling for data centers and AI software.", False),
+        (
+            "We offer liquid cooling for data centers. We provide tools for AI developers.",
+            False,
+        ),
+        ("We do not produce data center liquid cooling systems for AI.", False),
+    ],
+)
+def test_product_purpose_is_not_a_transaction(text, linked):
+    [(term, ctx)] = alternative._query_terms("AI 데이터센터 냉각")
+    result = alternative._excerpt(f"<p>{text}</p>", term, ctx, ai_requested=True)
+    assert result is not None
+    assert result["explicitAi"] is linked
+    assert result["party"] is None
+
+
+def test_nested_company_suffix_does_not_split():
+    text = "With Example Pte. Ltd. (formerly known as Other Pte. Ltd.), our joint ventures supply liquid cooling systems for AI data centers."
+    assert list(alternative._split_sentences([text])) == [text]
+
+
+def test_own_facility_cooling_constraint_is_not_supply():
+    label, party = alternative._claim(
+        "If water becomes scarce at our data centers, we may need to invest in liquid cooling.",
+        r"cooling",
+    )
+    assert label == "수요·공급능력 위험 언급" and party is None

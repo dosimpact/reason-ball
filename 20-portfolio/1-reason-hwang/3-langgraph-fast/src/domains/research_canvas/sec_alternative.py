@@ -212,7 +212,8 @@ def _split_sentences(parts):
         left = text[max(start, split.start() - 12) : split.start()]
         right = text[split.end() : split.end() + 12]
         if re.search(r"\b(?:U\.S|U\.K|No|Fig|Mr|Ms|Dr)\.$", left) or (
-            left.endswith("Co.") and re.match(r"(?:Ltd|Limited|GmbH|KG)\b", right)
+            re.search(r"\b(?:Co|Pte|Pvt|Pty|Sdn)\.$", left, re.IGNORECASE)
+            and re.match(r"(?:Ltd|Limited|GmbH|KG|Bhd)\b", right)
         ):
             continue
         yield text[start : split.start()]
@@ -265,6 +266,14 @@ def _claim(sentence: str, pattern: str, issuer: str = "") -> tuple[str, str | No
             pattern, match[0], re.IGNORECASE
         ):
             return "고객 관계 명시 · 고객사 익명", None
+    if re.search(
+        r"\bour data cent(?:er|re)s?\b", sentence, re.IGNORECASE
+    ) and re.search(
+        r"\b(?:scarce|shortage|restrictions?|restrict|constraints?)\b",
+        sentence,
+        re.IGNORECASE,
+    ):
+        return "수요·공급능력 위험 언급", None
     if _RISK.search(sentence):
         if _NEGATED.search(sentence):
             return "의존·조달 문맥 · 관계 미확인", None
@@ -286,6 +295,48 @@ def _claim(sentence: str, pattern: str, issuer: str = "") -> tuple[str, str | No
     return "언급 · 거래 미확인", None
 
 
+def _product_ai_use(sentence: str, product: str) -> bool:
+    """Bind the product and data centre to an explicit use in the same clause."""
+    normalized = re.sub(
+        r'\(\s*[“"‘\x27]?AI[”"’\x27]?\s*\)', " AI ", sentence, flags=re.IGNORECASE
+    )
+    for clause in re.split(
+        r"[;.!?]|\b(?:whereas|separately|but|while|unrelated|however)\b|"
+        r",?\s+and\s+(?:our|their|we|it|the company)\b",
+        normalized,
+        flags=re.IGNORECASE,
+    ):
+        if _NEGATED.search(clause) or not re.search(product, clause, re.IGNORECASE):
+            continue
+        if _AI_DATA_CENTER.search(clause):
+            return True
+        # Restrict the intervening list to equipment terms, excluding unrelated
+        # services or a second predicate that only happens to mention AI.
+        for purpose in re.finditer(
+            r"\b(?:for|supporting|dedicated to|designed to support)\s+"
+            r"(?:the\s+)?(?:AI|artificial[ -]+intelligence)\b",
+            clause,
+            re.IGNORECASE,
+        ):
+            prefix = clause[: purpose.start()]
+            dc = re.search(r"\bdata[ -]?cent(?:er|re)s?\b", prefix, re.IGNORECASE)
+            item = re.search(product, prefix, re.IGNORECASE)
+            if not dc or not item:
+                continue
+            tail = prefix[min(dc.start(), item.start()) :]
+            if len(tail) <= 200 and re.fullmatch(
+                r"(?:[\s,&/()-]|\b(?:data|centers?|centres?|datacenters?|infrastructure|"
+                r"and|or|including|liquid|immersion|cooling|cooled|modular|thermal|"
+                r"systems?|solutions?|power|supply|supplies|distribution|electrical|"
+                r"equipment|components?|units?|hardware|products?|racks?|direct|"
+                r"technolog(?:y|ies)|designed|optimized|intended|built|used)\b)+",
+                tail,
+                re.IGNORECASE,
+            ):
+                return True
+    return False
+
+
 def _excerpt(
     html: str,
     term: Vocabulary,
@@ -305,7 +356,7 @@ def _excerpt(
             direct_context = not context or re.search(
                 context.pattern, sentence, re.IGNORECASE
             )
-            ai_rank = 2 if needs_ai and _AI_DATA_CENTER.search(sentence) else 0
+            ai_rank = 2 if needs_ai and _product_ai_use(sentence, term.pattern) else 0
             excerpt = sentence
             if needs_ai and not ai_rank:
                 for neighbor in (index - 1, index + 1):
@@ -482,22 +533,6 @@ def _search(term, context, cutoff, forms, ai_requested, include_exhibits):
                 )
     ranked = sorted(found.values(), key=lambda item: item[0], reverse=True)
     selected = [row for _, row in ranked[:_MAX_ROWS_PER_TERM]]
-    if (
-        ai_requested
-        and context
-        and len(selected) == _MAX_ROWS_PER_TERM
-        and all(row["aiEvidenceScope"] for row in selected)
-    ):
-        general = [row for _, row in ranked if not row["aiEvidenceScope"]]
-        if general:
-            selected[-1] = next(
-                (
-                    row
-                    for row in general
-                    if row["evidenceClass"] == "수요·공급능력 위험 언급"
-                ),
-                general[0],
-            )
     if include_exhibits:
         # Preserve distinct confirmed relation types in the summary sample.
         leaders = {row["evidenceClass"]: row for _, row in reversed(ranked)}
