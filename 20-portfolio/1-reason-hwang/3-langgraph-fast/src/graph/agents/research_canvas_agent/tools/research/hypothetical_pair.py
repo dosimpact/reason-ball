@@ -316,14 +316,14 @@ def _structural_working_capital(cases, estimates):
             f"제외 마진 격차는 {winner} 기준 {_signed(gap)}%p, 실제 운전자본률 격차는 "
             f"{_signed(observed)}%p({_signed(wc_a)}% − ({_signed(wc_b)}%))입니다. "
             f"매출·운전자본 제외 영업현금·설비투자를 고정하면 운전자본률 격차가 {_signed(-gap)}%p일 때 표준 마진 동률, "
-            f"그보다 낮으면 {runner}, 높으면 {winner}가 앞섭니다."
+            f"그보다 낮으면 {runner} 우위, 높으면 {winner} 우위입니다."
         ),
         (
             f"일시 효과라면 · {runner}의 운전자본률을 그대로 두면 {winner}의 당기 운전자본 효과 "
             f"{_signed(need)} {cases[winner].amount_unit}에서 동률입니다"
             f"(현재 {_signed(a.working_capital_ocf_effect)}, 필요한 변화 {_signed(delta)} {cases[winner].amount_unit}). "
-            f"두 효과가 모두 0으로 돌아오고 다른 조건이 같으면 {winner}의 제외 후 마진 {_rate(margins[winner])}와 "
-            f"{runner}의 {_rate(margins[runner])}가 표준 마진이 됩니다. 다음 동일 기간의 매출 대비 재고·채권·매입채무 "
+            f"두 효과가 모두 0으로 돌아오고 다른 조건이 같으면 표준 마진은 {winner} {_rate(margins[winner])}, "
+            f"{runner} {_rate(margins[runner])}입니다. 다음 동일 기간의 매출 대비 재고·채권·매입채무 "
             "현금 증감과 투자 자산의 가동·현금 유입을 확인해야 합니다."
         ),
     ]

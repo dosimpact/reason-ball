@@ -175,6 +175,7 @@ def test_fixed_cash_investment_or_operations_require_opposite_exact_deltas():
     assert simple_rows["조정 FCF 달성 · 설비투자 고정 시 필요한 영업현금"] == "150.00"
     assert simple_rows["조정 FCF 달성 · 영업현금 고정 시 설비투자 한도"] == "20.00"
     assert "일회성 지출의 미재발" in simple["notes"][0]
+    assert "차액 30.00억원만큼" in simple["notes"][0]
 
 
 def test_adjustment_threshold_declines_impossible_negative_capex_and_keeps_signed_deltas():

@@ -21,6 +21,7 @@ def test_chat_reconciles_two_years_and_solves_reversal_with_unequal_sales():
     assert r is not None
     text = "\n\n".join(r["summary"])
     headline = r["summary"][0]
+    assert "낮으면 바다 우위, 높으면 솔빛 우위" in text
     assert "바다 우위" in headline and "솔빛 우위" in headline
     assert "투자 확대가 본업 악화" in headline and "판정할 수 없습니다" in headline
     assert (

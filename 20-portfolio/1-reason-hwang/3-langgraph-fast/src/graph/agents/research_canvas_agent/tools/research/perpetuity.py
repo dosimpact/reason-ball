@@ -25,7 +25,7 @@ def recurrence_bridge(ocf, capex, target, unit):
     if change > 0:
         conclusion = (
             f"두 항목을 고정하면 FCF는 {standard:z,.2f}{unit}입니다. 조정 FCF를 영구화하려면 "
-            f"차이 {change:z,.2f}{unit}가 일회성 지출의 미재발 등으로 반복 현금에 남는지 검증해야 합니다."
+            f"일회성 지출의 미재발 등으로 차액 {change:z,.2f}{unit}만큼 반복 현금이 늘어나는지 검증해야 합니다."
         )
     elif change < 0:
         conclusion = (

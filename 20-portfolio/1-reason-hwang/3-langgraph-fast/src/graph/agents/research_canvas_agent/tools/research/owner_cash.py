@@ -546,7 +546,7 @@ def _render(state, updates, previous):
                     }
                 )
     summary.append(
-        f"현재가를 뒷받침하려면 현재 연간 반복 FCFF {_amount(hurdle, currency)}가 필요합니다."
+        f"현재가를 뒷받침하는 데 필요한 연간 반복 FCFF는 {_amount(hurdle, currency)}입니다."
     )
     if recurring is not None:
         additional = hurdle - recurring
@@ -603,7 +603,7 @@ def _render(state, updates, previous):
                 else "경영진 조정액 전부가 반복돼도 현재가의 필요액에 미치지 못합니다."
             )
         elif shortage > 0:
-            minimum = f"표준 대비 반복 현금 {_amount(shortage, currency)}가 추가로 확인되어야 판단이 바뀝니다."
+            minimum = f"판단을 바꾸려면 표준 대비 추가 반복 현금 {_amount(shortage, currency)}의 근거가 필요합니다."
         else:
             minimum = "표준 FCF가 그대로 반복된다면 현재가 기준을 충족합니다. 반복성을 훼손할 지출을 확인해야 합니다."
         summary.append(minimum)
