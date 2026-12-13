@@ -280,7 +280,7 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 `1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
 
-- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. 모든 예제는 OpenUI 실행 결과를 먼저 보여 줍니다. 예제 제목과 결과 라벨은 접근성 이름으로만 유지합니다. 항목명 아래에 설명·시그니처·참고 사항을 항상 표시합니다. 예제별 OpenUI Lang 코드를 펼쳐 편집·적용·초기화할 수 있습니다. 레이아웃에는 드롭 컨테이너인 Col, Row, Grid만 표시합니다. Box·Card는 박스·카드, Carousel·Popover는 캐러셀·팝오버, Divider·Spacer는 구분선·여백으로 분류합니다. 목록의 독립 드래그와 드롭 컨테이너 아이콘은 상세 배지와 같은 테마 색을 사용합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
+- `/open-ui`는 별도 홈 없이 `/open-ui/catalog`로 연결됩니다. 카탈로그는 Host 공통 테마 버튼을 사용하며 갤러리의 OpenUI 링크도 카탈로그로 연결됩니다. **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. 모든 예제는 OpenUI 실행 결과를 먼저 보여 줍니다. 예제 제목과 결과 라벨은 접근성 이름으로만 유지합니다. 항목명 아래에 설명·시그니처·참고 사항을 항상 표시합니다. 예제별 OpenUI Lang 코드를 펼쳐 편집·적용·초기화할 수 있습니다. 레이아웃에는 드롭 컨테이너인 Col, Row, Grid만 표시합니다. Box·Card는 박스·카드, Carousel·Popover는 캐러셀·팝오버, Divider·Spacer는 구분선·여백으로 분류합니다. 목록의 독립 드래그와 드롭 컨테이너 아이콘은 상세 배지와 같은 테마 색을 사용합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
 - Button, Input, Select, ToggleGroup, Table, Popover 등은 Host의 Base UI shadcn 프리미티브에 연결합니다. 공개 DSL의 이름·위치 인자·반응형 바인딩과 Form 계약을 유지합니다. `RichTextEditor($body, "분석 메모")`는 Tiptap JSON을 상태에 저장하고 이전 Markdown 제목·표를 변환합니다. 이전 프로그램의 `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData`는 호환 경로로 읽습니다. `CanvasGrid`는 앱 내부에 두며 `Disclosure`·`QueryPanel`은 공개 및 저장 스키마에서 제거했습니다.
 - `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
 
@@ -628,6 +628,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-CATALOG-SYNC-001 · 2026-12-13**. §5의 중간 홈과 중복 테마 메뉴를 제거했습니다. Host Storybook(46129)에서 Catalog 11건과 Gallery 1건이 통과했습니다. Playwright MCP로 상단 여백과 탭 이동을 확인했습니다. `pnpm -C 1-fe-host test:e2e --project=chromium generative-ui.spec.ts --timeout=60000` 3건에서 기존 주소 이동, 갤러리 링크, 검색·편집 및 Colors 탭의 Host 테마 전환을 검증했습니다. 변경 파일 ESLint도 통과했습니다.
 
 **OPENUI-COLOR-002 · 2026-12-13**. §5 Colors에서 중복된 상태·장식 그룹을 제거하고 차트 계열과 방향색을 교체했습니다. Storybook Chromium에서 Catalog Colors 및 DarkColors 2건과 ChartPalette 3건을 통과했습니다. 밝은 테마의 파스텔 6색, 검색, 8개 계열과 방향색의 대비를 확인하고 서버와 브라우저를 종료했습니다. lint와 보고서 제외 타입 검사는 통과했습니다. 전체 타입 검사는 기존 graph-dec13-followup 보고서의 테스트 3개에서 fixture 경로 오류가 남았습니다.
 

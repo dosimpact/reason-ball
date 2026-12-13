@@ -8,7 +8,7 @@
 }
 
 .catalog-colors section {
-  scroll-margin-top: calc(var(--catalog-header-height) + 1rem);
+  scroll-margin-top: 1rem;
   margin-top: 1.75rem;
 }
 

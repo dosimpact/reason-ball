@@ -123,7 +123,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
     <div className={`gallery${theme === "dark" ? " dark" : ""}`} data-theme={theme} data-openui-theme={theme}>
       <header className="gallery-top">
         <div>
-          <a href="/open-ui" className="gallery-name">OpenUI</a>
+          <a href="/open-ui/catalog" className="gallery-name">OpenUI</a>
           <span className="gallery-divider" />
           <span className="gallery-sub">Component gallery</span>
         </div>

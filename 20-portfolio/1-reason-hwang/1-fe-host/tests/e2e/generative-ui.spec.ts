@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
 
-test('Retired demos return 404 and the OpenUI landing links to reference pages', async ({ page }) => {
+test('OpenUI opens the catalog directly and retired demos return 404', async ({ page }) => {
   await page.goto('/open-ui');
-  await expect(page.getByRole('link', { name: /SEC 공시 분석/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /전체 컴포넌트 카탈로그/ })).toHaveAttribute('href', '/open-ui/catalog');
-  await expect(page.getByRole('link', { name: /조합·도구 갤러리/ })).toHaveAttribute('href', '/open-ui/gallery');
+  await expect(page).toHaveURL(/\/open-ui\/catalog$/);
+  await expect(page.getByRole('heading', { name: 'Library Explorer' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '페이지와 테마' })).toHaveCount(0);
+  await page.goto('/open-ui/gallery');
+  await expect(page.getByRole('link', { name: 'OpenUI', exact: true })).toHaveAttribute('href', '/open-ui/catalog');
   const retiredRoutes = ['/a2ui/sec', '/open-ui/sec', '/open-ui/dynamic', '/open-ui/fixed'];
   for (const path of retiredRoutes) {
     await expect(page.locator(`a[href="${path}"]`)).toHaveCount(0);
@@ -62,8 +64,9 @@ test('Colors keeps the Research Canvas theme separate from OpenUI series', async
   const light = await series.innerText();
   expect(light.toLowerCase()).not.toBe(initial[3]);
   expect(await host()).toEqual(initial);
-  await page.getByRole('button', { name: '카탈로그 어두운 테마' }).click();
-  await expect(page).toHaveURL(/theme=dark#colors$/);
+  await page.getByRole('button', { name: '다크 모드로 전환' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page).toHaveURL(/catalog#colors$/);
   await expect(series).toHaveText(/^#[0-9A-F]{6}$/);
   await expect(series).not.toHaveText(light);
   await page.getByRole('button', { name: /^components / }).click();

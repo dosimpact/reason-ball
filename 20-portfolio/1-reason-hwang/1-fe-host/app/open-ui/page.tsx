@@ -1,1 +1,5 @@
-export { HomePage as default } from "@/_pages/generative-ui";
+import { redirect } from "next/navigation";
+
+export default function OpenUIPage() {
+  redirect("/open-ui/catalog");
+}

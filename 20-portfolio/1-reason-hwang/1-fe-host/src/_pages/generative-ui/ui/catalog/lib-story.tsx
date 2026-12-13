@@ -1,6 +1,6 @@
 "use client";
 import { createLibrary, Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
-import { ArrowUpRight, GripVertical, Moon, PackageOpen, Search, Sun, X } from "lucide-react";
+import { GripVertical, PackageOpen, Search, X } from "lucide-react";
 import { researchCanvasBlockComponents, researchCanvasDropContainers } from "@/shared/lib/research-canvas-components";
 import { useHostTheme } from "@/shared/lib/theme";
 import { Alert } from "@/shared/ui/alert";
@@ -132,8 +132,6 @@ function StoryExample({ example, item, onAction }: {
 export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   const { mode } = useHostTheme();
   const effectiveTheme = theme ?? mode;
-  const nextTheme = effectiveTheme === "light" ? "dark" : "light";
-  const ThemeIcon = nextTheme === "dark" ? Moon : Sun;
   const [selectedId, setSelectedId] = useState("components-col");
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
@@ -203,15 +201,6 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
     setNotice(`이벤트: ${event.type} · ${event.humanFriendlyMessage || ""} · 맥락 ${JSON.stringify(event.params?.context ?? null)} · 폼 ${JSON.stringify(event.formState ?? {})} (모델 호출 없음)`);
   }, []);
   return <div className={`lib-story ${theme ?? ""}`} data-theme={theme} data-openui-theme={theme}>
-    <header className="story-top">
-      <a className="story-brand" href="/open-ui/catalog">OpenUI</a>
-      <nav aria-label="페이지와 테마">
-        <Button variant="ghost" size="lg" nativeButton={false} render={<a href="/open-ui" />}>Generative UI <ArrowUpRight aria-hidden="true" /></Button>
-        <Button variant="outline" size="icon-lg" nativeButton={false}
-          aria-label={`카탈로그 ${nextTheme === "dark" ? "어두운" : "밝은"} 테마`}
-          render={<a href={`?theme=${nextTheme}#${showColors ? "colors" : selected.id}`} />}><ThemeIcon aria-hidden="true" /></Button>
-      </nav>
-    </header>
     <div className="story-layout"><aside className="story-sidebar">
       <h1>Library Explorer</h1>
       <div className="story-search">
