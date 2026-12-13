@@ -1,0 +1,70 @@
+/* OpenUI only. Host surfaces, controls and navigation keep their own theme. */
+:root {
+  --iui-alabaster-grey: #ebe9e9;
+  --iui-mint-cream: #f3f8f2;
+  --iui-steel-blue: #3581b8;
+  --iui-sandy-brown: #fcb07e;
+  --iui-soft-linen: #dee2d6;
+}
+
+:root,
+.light:not([data-openui-theme], [data-theme]),
+[data-openui-theme="light"],
+[data-theme="light"]:not([data-openui-theme]) {
+  --iui-info: color-mix(in srgb, var(--iui-steel-blue) 75%, black);
+  --iui-info-soft: #e3edf5;
+  --iui-success: #226747;
+  --iui-success-soft: color-mix(in srgb, var(--iui-mint-cream) 65%, var(--iui-soft-linen));
+  --iui-warning: #824711;
+  --iui-warning-soft: color-mix(in srgb, var(--iui-sandy-brown) 28%, var(--iui-mint-cream));
+  --iui-danger: #a03535;
+  --iui-danger-soft: #f8e7e3;
+  --iui-purple: #6a4a89;
+  --iui-purple-soft: #eee8f5;
+  --iui-pink: #8b3c68;
+  --iui-pink-soft: color-mix(in srgb, var(--iui-pink) 6%, var(--iui-alabaster-grey));
+  --iui-on-status: var(--background);
+
+  /* Keep the series order blue, teal, purple, orange, pink, cyan, olive, red. */
+  --iui-chart-1: var(--iui-info);
+  --iui-chart-2: #1e6f61;
+  --iui-chart-3: #6a4a89;
+  --iui-chart-4: #995024;
+  --iui-chart-5: #934166;
+  --iui-chart-6: #216d83;
+  --iui-chart-7: #5b671f;
+  --iui-chart-8: #a6403c;
+  --iui-chart-neutral: #535e6c;
+  --iui-chart-up: var(--iui-success);
+  --iui-chart-down: var(--iui-danger);
+}
+
+.dark:not([data-openui-theme], [data-theme]),
+[data-openui-theme="dark"],
+[data-theme="dark"]:not([data-openui-theme]) {
+  --iui-info: color-mix(in srgb, var(--iui-steel-blue) 56%, white);
+  --iui-info-soft: #233c4e;
+  --iui-success: #82cba4;
+  --iui-success-soft: #214137;
+  --iui-warning: var(--iui-sandy-brown);
+  --iui-warning-soft: color-mix(in srgb, var(--iui-sandy-brown) 16%, var(--background));
+  --iui-danger: #f49a8d;
+  --iui-danger-soft: #492f33;
+  --iui-purple: #c6ade3;
+  --iui-purple-soft: #3b324b;
+  --iui-pink: #eaa7cb;
+  --iui-pink-soft: #462f42;
+  --iui-on-status: var(--background);
+
+  --iui-chart-1: var(--iui-info);
+  --iui-chart-2: #7ac8b8;
+  --iui-chart-3: #c6ade3;
+  --iui-chart-4: var(--iui-sandy-brown);
+  --iui-chart-5: #e4a1c3;
+  --iui-chart-6: #81cadd;
+  --iui-chart-7: #c1ce80;
+  --iui-chart-8: #f49890;
+  --iui-chart-neutral: #adbbc8;
+  --iui-chart-up: var(--iui-success);
+  --iui-chart-down: var(--iui-danger);
+}

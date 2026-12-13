@@ -97,7 +97,9 @@
   gap: 0.125rem;
 }
 
-.story-nav-items a {
+.story-nav-items :is(a, button) {
+  width: 100%;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -110,7 +112,7 @@
   transition: background-color 150ms, color 150ms;
 }
 
-.story-nav-items a:hover,
+.story-nav-items :is(a, button):hover,
 .story-nav-items a[aria-current="page"] {
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
@@ -150,7 +152,7 @@
 }
 
 .story-brand:focus-visible,
-.story-nav-items a:focus-visible,
+.story-nav-items :is(a, button):focus-visible,
 .story-related a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;

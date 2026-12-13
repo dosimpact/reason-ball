@@ -67,7 +67,8 @@ export function observeCanvasChartColors(
   const update = () => {
     const style = getComputedStyle(element);
     const colors = Object.fromEntries(CANVAS_TOKENS.map(token => {
-      const [red, green, blue] = readPixel(context, style.getPropertyValue(`--${token}`).trim());
+      const variable = parseChartColorToken(token) ? `--iui-${token}` : `--${token}`;
+      const [red, green, blue] = readPixel(context, style.getPropertyValue(variable).trim());
       return [token, `rgb(${red}, ${green}, ${blue})`];
     })) as CanvasChartColors;
     if (previous && CANVAS_TOKENS.every(token => previous?.[token] === colors[token])) return;

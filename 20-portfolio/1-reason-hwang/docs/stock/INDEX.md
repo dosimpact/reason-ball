@@ -297,7 +297,9 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 `Query`는 허용된 조회만 실행하고 원본 수치 배열을 생성 DSL에 복제할 필요가 없습니다. 예를 들어 `Button("데이터 새로고침", Action([@Run(priceQuery)]))`는 해당 선언을 다시 조회합니다. 조건 편집이나 재조회는 모델을 호출하지 않으며, 새 해석은 대화의 재분석으로 생성합니다. 작업본의 공통 Query를 여러 블록이 공유할 수 있습니다. 기술 분석 차트는 같은 출처의 HTTP API를 사용하고 요청 인자와 응답 스키마를 검사합니다. 고정본은 발행 당시 Query 결과를 표시하고 공유 대시보드는 Query를 다시 실행합니다.
 
-SVG와 Lightweight Charts는 계열에 `chart1`~`chart8`을 쓰며 `openui-palette.ts`가 이를 `chart-1`~`chart-8`로 해석합니다. 상승·하락·보합에는 `chart-up`·`chart-down`·`chart-neutral`, 성공·경고·오류에는 상태 토큰을 사용합니다. 색 값은 Host의 `globals.css`에서 밝은·어두운 테마별로 정하며, Storybook의 palette 예제가 계열·축·레이블과 배경의 대상 대비를 4.5:1 이상으로 확인합니다.
+SVG와 Lightweight Charts는 계열에 `chart1`~`chart8`을 쓰며 `openui-palette.ts`가 이를 `chart-1`~`chart-8`로 해석합니다. 상승·하락·보합에는 `chart-up`·`chart-down`·`chart-neutral`, 성공·경고·오류에는 상태 토큰을 사용합니다. OpenUI 기준색 5개와 테마별 계열·방향·상태색은 [palette.css](../../1-fe-host/src/shared/ui/intelligent-ui/components/palette.css)의 `--iui-*` 변수로 조정합니다. 리서치 캔버스와 Host의 배경·사이드바·버튼 및 공용 차트 색은 기존 `globals.css`를 유지합니다. 차트 바탕과 축은 Host 테마를 따릅니다. Storybook의 ChartPalette에서 계열·축·레이블과 배경의 대비를 4.5:1 이상으로 확인합니다.
+
+`/open-ui/catalog#colors`의 **Colors** 탭에서 현재 테마의 기준색·차트·상태·텍스트·배경을 검색하고 이름 또는 HEX 값을 눌러 복사합니다. `--`로 시작하는 이름은 CSS 변수이며, 나머지는 OpenUI Lang의 색상 인자입니다. 투명도는 HEX 끝 두 자리로 표시합니다.
 
 ### 통합 대화와 호환 경로 · UNIFIED-CHAT-001~003
 
@@ -622,6 +624,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-CATALOG-SYNC-001 · 2026-12-13**. §5의 색상 변경이 리서치 캔버스 전체 배경에 영향을 준 문제를 해결하기 위해 Host 테마를 복원하고 OpenUI 전용 색상을 분리했습니다. Playwright Chromium에서 Storybook(46129) Catalog 11건과 ChartPalette 3건을 통과했습니다. 1440px 밝은 화면과 390px 어두운 화면, Playwright MCP의 HEX 복사와 탭 이동을 확인했습니다. Host `pnpm test:e2e --project=chromium generative-ui.spec.ts -g 'Colors keeps|Catalog search' --timeout=60000` 2건과 변경 파일 ESLint가 통과했습니다. 전체 typecheck는 기존 `llm-e2e/reports/runs/graph-dec13-followup`의 오류 19건이 남았고 해당 폴더를 제외한 검사는 통과했습니다.
 
 **RC-DRAFT-001 · 2026-12-13 작업 영역**. §4의 캔버스 여백과 대화 최소 폭을 줄여 넓은 화면에서 작업본에 더 많은 공간을 배정할 수 있습니다. Playwright 3건에서 1440px 화면의 좌우 여백 12px, 224px까지 분할선 이동, 입력과 보내기 버튼 노출, 가로 넘침 방지와 더블클릭 초기화, 320·390px 헤더 및 모바일 전환을 확인했습니다. Storybook 입력창·블록 12건과 Host lint가 통과했습니다. 기존 이미지 경고 1건은 남았습니다.
 

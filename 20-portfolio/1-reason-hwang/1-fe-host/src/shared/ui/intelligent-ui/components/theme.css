@@ -1,3 +1,5 @@
+@import "./palette.css";
+
 /* Resolve OpenUI aliases where the Host palette is selected, including nested previews. */
 :where(:root, .light, .dark, [data-openui-theme], [data-theme]) {
   --iui-font: var(--openui-font-body, "Inter", sans-serif);
@@ -28,19 +30,6 @@
   --iui-glass-ring-hover: rgb(255 255 255 / 85%);
   --iui-shadow: 0 4px 20px rgb(0 0 0 / 6%);
   --iui-shadow-sm: 0 1px 3px rgb(0 0 0 / 5%);
-  --iui-info: var(--status-info);
-  --iui-info-soft: var(--status-info-soft);
-  --iui-success: var(--status-success);
-  --iui-success-soft: var(--status-success-soft);
-  --iui-warning: var(--status-warning);
-  --iui-warning-soft: var(--status-warning-soft);
-  --iui-danger: var(--status-danger);
-  --iui-danger-soft: var(--status-danger-soft);
-  --iui-purple: var(--status-purple);
-  --iui-purple-soft: var(--status-purple-soft);
-  --iui-pink: var(--status-pink);
-  --iui-pink-soft: var(--status-pink-soft);
-  --iui-on-status: var(--status-on-fill);
   --iui-badge-neutral-soft: color-mix(in srgb, var(--iui-ink) 6%, transparent);
   /* Selection rings use the page ink, even inside a box that recolors its text. */
   --iui-ring: var(--iui-ink);

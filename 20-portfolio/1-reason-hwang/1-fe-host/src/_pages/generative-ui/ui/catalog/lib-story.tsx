@@ -19,6 +19,7 @@ import { financialSeriesStory } from "./financial-series-stories";
 import builtinStories from "./builtins.json";
 import { createBuiltinDemoTools } from "./builtin-tools";
 import "./lib-story.css";
+import { ColorPalette, filterPalettes } from "./color-palette";
 
 const researchCanvasStories = canvasBlockExamples.map(example => ({
   id: example.id, name: example.title, category: "canvas", signature: example.signature,
@@ -28,7 +29,7 @@ const researchCanvasStories = canvasBlockExamples.map(example => ({
 const stories = [...libraryStories, ...builtinStories, indicatorControlsStory, financialSeriesStory, ...canvasComponentStories, ...legacyCanvasComponentStories, ...researchCanvasStories];
 type Story = (typeof stories)[number];
 const colOnlyLibrary = createLibrary({ root: "Col", components: [Col] });
-const categories = ["all", "components", "canvas", "functions", "actions", "builtins"];
+const categories = ["all", "components", "canvas", "colors", "functions", "actions", "builtins"];
 const componentGroupLabels: Record<string, string> = {
   Text: "텍스트·문서", Inputs: "입력·폼",
   "Media and data": "미디어·데이터", Play: "학습·피드백", Drawing: "도형·HTML",
@@ -140,6 +141,16 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const sync = () => {
+      if (window.location.hash === "#colors") {
+        setCategory("colors");
+        setQuery("");
+        return;
+      }
+      if (!window.location.hash) {
+        setCategory("all");
+        setSelectedId("components-col");
+        return;
+      }
       const story = stories.find(item => `#${item.id}` === window.location.hash || `#${item.name.toLowerCase()}` === window.location.hash);
       if (story) { setSelectedId(story.id); setCategory(story.category); }
     };
@@ -148,6 +159,19 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
   }, []);
   const selected = stories.find(story => story.id === selectedId) ?? stories[0];
   const searchTerm = query.trim().toLowerCase();
+  const showColors = category === "colors";
+  const paletteGroups = showColors ? filterPalettes(searchTerm) : [];
+  function selectCategory(id: string) {
+    setQuery("");
+    setCategory(id);
+    if (id === "colors") {
+      window.location.hash = "colors";
+    } else if (id === "canvas" && selected.category !== "canvas") {
+      window.location.hash = "components-financialchartplot";
+    } else if (showColors) {
+      window.history.replaceState(null, "", `#${selected.id}`);
+    }
+  }
   const filtered = stories.filter(story =>
     (category === "all" || story.category === category)
     && `${story.name} ${story.description} ${story.signature} ${story.id}`.toLowerCase().includes(searchTerm),
@@ -185,7 +209,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
         <Button variant="ghost" size="lg" nativeButton={false} render={<a href="/open-ui" />}>Generative UI <ArrowUpRight aria-hidden="true" /></Button>
         <Button variant="outline" size="icon-lg" nativeButton={false}
           aria-label={`카탈로그 ${nextTheme === "dark" ? "어두운" : "밝은"} 테마`}
-          render={<a href={`?theme=${nextTheme}#${selected.id}`} />}><ThemeIcon aria-hidden="true" /></Button>
+          render={<a href={`?theme=${nextTheme}#${showColors ? "colors" : selected.id}`} />}><ThemeIcon aria-hidden="true" /></Button>
       </nav>
     </header>
     <div className="story-layout"><aside className="story-sidebar">
@@ -200,20 +224,27 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       </div>
       <div className="story-tabs" role="group" aria-label="라이브러리 종류">{categories.map(id => <Button key={id} type="button" size="sm"
         variant={category === id ? "secondary" : "ghost"} aria-pressed={category === id}
-        onClick={() => { setCategory(id); setQuery(""); if (id === "canvas" && selected.category !== "canvas") window.location.hash = "components-financialchartplot"; }}>
-        {id === "all" ? "전체" : id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{id === "all" ? stories.length : stories.filter(story => story.category === id).length}</small>
+        onClick={() => selectCategory(id)}>
+        {id === "colors" ? "Colors" : <>{id === "all" ? "전체" : id === "builtins" ? "builtins · 내장" : id === "canvas" ? "Canvas" : id} <small>{id === "all" ? stories.length : stories.filter(story => story.category === id).length}</small></>}
       </Button>)}</div>
-      <nav className="story-index" aria-label="라이브러리 항목">{groups.map(group => <section className="story-nav-group" key={group.key} aria-label={group.label}>
+      <nav className="story-index" aria-label="라이브러리 항목">{showColors ? <ul className="story-nav-items">
+        {paletteGroups.map(({ title, colors }) => <li key={title}>
+          <button type="button" onClick={() => document.getElementById(`palette-${title}`)?.scrollIntoView()}>
+            {title}<small>{colors.length}</small>
+          </button>
+        </li>)}
+      </ul> : groups.map(group => <section className="story-nav-group" key={group.key} aria-label={group.label}>
         <h2 className="story-nav-heading">{group.label}</h2>
         <ul className="story-nav-items">{group.items.map(story => <li key={story.id}><a href={`#${story.id}`} aria-current={selected.id === story.id ? "page" : undefined}>
           <span className="story-nav-label"><span>{story.name}</span><CanvasCapabilityBadges name={story.name} iconOnly /></span><small>{story.examples.length}</small>
         </a></li>)}</ul>
       </section>)}</nav>
-      {filtered.length === 0 && <div className="story-empty">
+      {(showColors ? !paletteGroups.length : !filtered.length) && <div className="story-empty">
         <p role="status">선택한 종류에 일치하는 항목이 없습니다.</p>
         {query && <Button type="button" variant="outline" size="lg" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>검색어 지우기</Button>}
       </div>}
-    </aside><main className="story-main" id={selected.id}>
+    </aside><main className="story-main" id={showColors ? "colors" : selected.id}>
+      {showColors ? <ColorPalette groups={paletteGroups} theme={effectiveTheme} notify={setNotice} /> : <>
       <div className="story-heading">
         <div className="story-heading-title"><h2>{selected.name}</h2><CanvasCapabilityBadges name={selected.name} /></div>
         {selected.description && <p>{selected.description}</p>}
@@ -223,6 +254,7 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
       {(selected.category === "functions" || selected.category === "builtins") && <nav className="story-related" aria-label="관련 내장 기능">내장 기능 바로가기: <a href="#builtins-set">Set · 상태 변경</a> · <a href="#builtins-reset">Reset · 초기화</a> · <a href="#builtins-action">Action · 순서 실행</a> · <a href="#builtins-each">Each · 반복</a></nav>}
       {"expected" in selected && typeof selected.expected === "string" && <p className="story-note">기대 결과: {selected.expected}</p>}
       <div className="story-examples" key={selected.id}>{selected.examples.map((example, index) => <StoryExample key={index} example={example} item={selected} onAction={onAction} />)}</div>
+      </>}
     </main></div>
     {notice && <Alert role="status" className="story-notice">
       <p>{notice}</p>

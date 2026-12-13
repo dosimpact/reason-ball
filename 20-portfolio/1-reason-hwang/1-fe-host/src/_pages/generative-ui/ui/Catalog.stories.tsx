@@ -270,3 +270,32 @@ export const RichTextDocument: Story = {
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
   },
 };
+
+export const Colors: Story = {
+  beforeEach: () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "#colors");
+    return () => { window.history.replaceState(null, "", previous); };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: "Colors" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Colors" })).toHaveAttribute("aria-pressed", "true");
+    const base = within(canvas.getByRole("region", { name: "기준색" }));
+    await expect(base.getAllByRole("listitem")).toHaveLength(5);
+    await waitFor(() => expect(base.getByRole("button", { name: "--iui-steel-blue HEX 복사" })).toHaveTextContent(/^#[A-F0-9]{6}$/));
+    await expect(within(canvas.getByRole("region", { name: "차트 계열" })).getAllByRole("listitem")).toHaveLength(8);
+    const search = canvas.getByRole("searchbox", { name: "항목 검색" });
+    await userEvent.type(search, "chart3");
+    await expect(canvas.getByRole("button", { name: "chart3 이름 복사" })).toBeVisible();
+    await expect(canvas.queryByRole("region", { name: "기준색" })).not.toBeInTheDocument();
+    await userEvent.clear(search);
+    await waitFor(() => expect(canvas.getAllByRole("button", { name: /HEX 복사$/ }).every(button => /^#[A-F0-9]{6,8}$/.test(button.textContent ?? ""))).toBe(true));
+  },
+};
+
+export const DarkColors: Story = {
+  ...Colors,
+  args: { theme: "dark" },
+  render: args => <div className="w-full max-w-[390px]"><LibStory {...args} /></div>,
+};

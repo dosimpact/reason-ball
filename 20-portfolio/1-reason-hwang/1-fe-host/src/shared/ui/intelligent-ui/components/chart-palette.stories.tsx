@@ -101,16 +101,19 @@ export const ThemedSeries: StoryObj<typeof meta> = {
     const compactLegend = within(canvas.getByTestId("compact-legend-chart"));
     const compactReference = within(canvas.getByTestId("compact-reference-chart"));
     const compactVolume = within(canvas.getByTestId("compact-volume-chart"));
-    const token = (name: string) => getComputedStyle(wrapper).getPropertyValue(`--chart-${name}`).trim();
+    const token = (name: string) => {
+      const style = getComputedStyle(wrapper);
+      return (style.getPropertyValue(`--iui-chart-${name}`) || style.getPropertyValue(`--chart-${name}`)).trim();
+    };
     const fill = (element: Element) => channels(getComputedStyle(element).fill);
     const initialSeries = token("1");
     try {
       for (const theme of ["normal", "light", "dark"]) {
         if (theme === "normal") delete wrapper.dataset.theme;
         else wrapper.dataset.theme = theme;
-        await waitFor(() => expect(canvas.getByRole("img", { name: "bar chart of a, b, c, d, e, f, g, h by date" }).querySelectorAll("rect")).toHaveLength(8));
+        await waitFor(() => expect(canvas.getByRole("img", { name: "bar chart of a, b, c, d, e, f, g, h by 관측일" }).querySelectorAll("rect")).toHaveLength(8));
         await expect(channels(getComputedStyle(wrapper).backgroundColor)).toEqual(channels(token("surface")));
-        const series = [...canvas.getByRole("img", { name: "bar chart of a, b, c, d, e, f, g, h by date" }).querySelectorAll("rect")].map(fill);
+        const series = [...canvas.getByRole("img", { name: "bar chart of a, b, c, d, e, f, g, h by 관측일" }).querySelectorAll("rect")].map(fill);
         await expect(new Set(series.map(color => color.join(","))).size).toBe(8);
         for (let index = 0; index < series.length; index++) {
           const color = token(String(index + 1));

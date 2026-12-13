@@ -29,3 +29,43 @@ test('Catalog search, state, edit and reset', async ({ page }) => {
   await page.getByRole('button', { name: '초기화', exact: true }).first().click();
   await expect(page.getByRole('combobox', { name: '도시', exact: true }).getByText('서울', { exact: true })).toBeVisible();
 });
+
+test('Colors keeps the Research Canvas theme separate from OpenUI series', async ({ page, context }) => {
+  await context.request.post('/api/auth/guest', { maxRedirects: 0 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/research-canvas');
+  await expect(page.getByRole('navigation', { name: '리서치 캔버스 메뉴' })).toBeVisible();
+  const host = () => page.locator('html').evaluate(element => {
+    const style = getComputedStyle(element);
+    return ['--background', '--sidebar', '--primary', '--chart-1'].map(name => style.getPropertyValue(name).trim());
+  });
+  const initial = await host();
+  // Next can serialize OKLCH as Lab. Compare the rendered channels instead.
+  const delta = await page.evaluate(colors => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    function rgb(value: string) {
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      return ctx.getImageData(0, 0, 1, 1).data;
+    }
+    const expected = ['oklch(1 0 0)', 'oklch(0.985 0 0)', 'oklch(0.488 0.243 264.376)', '#1d60ce'];
+    return Math.max(...expected.flatMap((value, index) => {
+      const actual = rgb(colors[index]);
+      return Array.from(rgb(value), (channel, i) => Math.abs(channel - actual[i]));
+    }));
+  }, initial);
+  expect(delta).toBeLessThanOrEqual(1);
+  await page.goto('/open-ui/catalog');
+  await page.getByRole('button', { name: 'Colors', exact: true }).click();
+  const series = page.getByRole('button', { name: 'chart1 HEX 복사' });
+  await expect(series).toHaveText(/^#[0-9A-F]{6}$/);
+  const light = await series.innerText();
+  expect(light.toLowerCase()).not.toBe(initial[3]);
+  expect(await host()).toEqual(initial);
+  await page.getByRole('button', { name: '카탈로그 어두운 테마' }).click();
+  await expect(page).toHaveURL(/theme=dark#colors$/);
+  await expect(series).toHaveText(/^#[0-9A-F]{6}$/);
+  await expect(series).not.toHaveText(light);
+  await page.getByRole('button', { name: /^components / }).click();
+  await expect(page.getByRole('heading', { name: 'Col', exact: true })).toBeVisible();
+});

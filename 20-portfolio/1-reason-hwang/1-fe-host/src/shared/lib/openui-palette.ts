@@ -15,5 +15,5 @@ export function parseChartColorToken(value: string): ChartColorToken | undefined
 }
 
 export const chartSeriesToken = (index: number) => SERIES_TOKENS[index % SERIES_TOKENS.length];
-export const chartColor = (token: ChartColorToken) => `var(--${token})`;
+export const chartColor = (token: ChartColorToken) => `var(--iui-${token})`;
 export const chartDirectionToken = (change: number) => change > 0 ? "chart-up" : change < 0 ? "chart-down" : "chart-neutral";
