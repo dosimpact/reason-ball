@@ -102,19 +102,10 @@ profiles only verify the schema and never execute DDL.
 
 LangGraph application metadata and checkpointer tables live in the schema configured by
 `POSTGRES_SCHEMA` (default: `langgraph`). The SEC collector continues to own tables in `public`.
-On the first local startup after this separation, existing LangGraph-owned tables are moved from
-`public` to `langgraph` under an advisory lock without copying or dropping their data. Non-local
-profiles require the dedicated schema to be prepared out of band.
-
-```sh
-cd ../infra/1-infra-graph-rag
-docker compose --env-file .env up -d postgres
-docker compose --env-file .env exec -T postgres \
-  sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
-
-Copy `.env.example` to `.env`, set the PostgreSQL values, and keep
-`MAX_CONCURRENT_RUNS=10`.
+Startup leaves legacy tables in `public` unless an explicit migration moves them. Non-local
+profiles require the dedicated schema to be prepared out of band. Use the workspace
+[database setup and readiness checks](../docs/stock/INDEX.md#setup) for the three-file Compose project.
+See [release and recovery](../docs/stock/INDEX.md#release) before any legacy data migration.
 
 ## Run (one worker)
 
@@ -150,7 +141,7 @@ pnpm dev:langgraph
 
 The runtime reads `langgraph.json`, loads `main_graph` from
 `src/graph/agents/main_graph/workflow.py`, and uses port 2982 by default
-when launched with `pnpm dev:langgraph`. It runs independently of FastAPI.
+when launched with `pnpm dev:langgraph`. This script requests a public tunnel. See the [local-only command](../docs/stock/INDEX.md#local-services). It runs independently of FastAPI.
 
 ## API and validation
 

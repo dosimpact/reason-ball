@@ -4,37 +4,7 @@ Neo4j, PostgreSQL과 로그·메트릭 관측 스택(Loki, Alloy, Prometheus, Gr
 
 ## 1. 실행 방법
 
-1. 환경 파일 준비
-```bash
-cd 1-infra-graph-rag
-cp .env.example .env
-```
-
-2. 서비스 기동
-```bash
-pnpm run infra:up
-```
-
-3. 상태 확인
-```bash
-pnpm run infra:ps
-pnpm run infra:logs --tail=100 neo4j
-pnpm run infra:logs --tail=100 postgres
-pnpm run infra:logs --tail=100 alloy
-pnpm run infra:logs --tail=100 prometheus
-```
-
-4. 주요 접속 주소
-- Neo4j Browser: `http://localhost:7474`
-- Grafana: `http://localhost:3001`
-- Loki Ready: `http://localhost:3100/ready`
-- Prometheus: `http://localhost:9090`
-- cAdvisor: `http://localhost:8080`
-
-5. 종료
-```bash
-pnpm run infra:down
-```
+프로젝트 루트에서 [환경 준비와 기동 확인](../../docs/stock/INDEX.md#setup)을 따릅니다. 아래 패키지 명령은 `infra/1-infra-graph-rag` 디렉터리에서 실행합니다.
 
 ## INFRA-COMPOSE-003: 역할별 Compose 파일
 
@@ -71,6 +41,4 @@ DB는 `pnpm infra:compose stop postgres`처럼 서비스명을 넘겨 정지한�
 
 ## 3. 운영 복구
 
-프로젝트 전체 bring-up, 포트 계약, PostgreSQL/Neo4j 복구 절차는
-[../docs/05-runbooks/operations.md](../docs/05-runbooks/operations.md)를
-기준으로 확인합니다.
+[인프라와 실제 포트](../../docs/stock/INDEX.md#operations) · [장애 대응](../../docs/stock/INDEX.md#triage) · [배포와 복구](../../docs/stock/INDEX.md#release)

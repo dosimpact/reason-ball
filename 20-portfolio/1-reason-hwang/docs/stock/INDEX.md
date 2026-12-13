@@ -35,17 +35,63 @@
 
 ## 2. 설치와 실행
 
-`20-portfolio/1-reason-hwang`의 `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`이 이 프로젝트의 설치와 작업 범위를 결정합니다. 이 디렉터리에서 Node.js, pnpm 10.33.4, uv, Docker 및 `docker-compose`를 준비합니다. Python 버전은 각 패키지의 `pyproject.toml`을 확인합니다. Antigravity 작업 서버는 Node.js 24 이상이 필요합니다. **WORKSPACE-BOUNDARY-001**. 상위 저장소에서 실행할 때는 `pnpm -C 20-portfolio/1-reason-hwang <명령>`을 사용합니다.
+### 첫 10분 · 이미 실행 중이면 여기서 시작
+
+모든 명령은 독립 워크스페이스 `20-portfolio/1-reason-hwang`에서 실행합니다. 먼저 디스크의 커밋, 돌아가는 프로세스와 데이터 위치를 구분합니다. 실행 중인 서버가 현재 체크아웃으로 기동됐다고 가정하지 마세요.
+
+```sh
+git status --short
+git log -1 --oneline
+node -v && pnpm -v && uv --version && docker-compose version
+lsof -nP -iTCP:2980-2985 -sTCP:LISTEN
+pnpm -C infra/1-infra-graph-rag infra:config
+pnpm -C infra/1-infra-graph-rag infra:ps
+pnpm -C infra/1-infra-graph-rag infra:compose port postgres 5432
+```
+
+- **0~3분**. 리스너가 있으면 `lsof -a -p PID -d cwd,1,2`의 PID를 실제 숫자로 바꿔 실행 위치와 stdout·stderr를 찾습니다. reload 부모·자식은 같은 포트를 공유할 수 있습니다. 다른 작업의 포트를 종료하지 마세요. `infra:config`는 값 출력 없이 구성만 확인합니다. 전체 루트의 `pnpm infra:ps`는 OAuth 프록시에서 실제 모델 요청까지 보내므로 단순 점검에 쓰지 않습니다.
+- **3~6분**. 실행 중인 앱은 그대로 둡니다. DB가 없다면 아래 준비 절차를 먼저 따르고, 빠진 앱만 [개별 명령](#local-services)으로 각각 새 터미널에서 실행합니다. 기동 터미널이 첫 로그입니다. 자신이 시작한 개발 프로세스만 그 터미널에서 Ctrl+C로 종료합니다.
+- **6~10분**. 다음 읽기 전용 요청을 실행합니다. 실패하면 [증상별 분기](#triage)로 갑니다. 모델 키·쿠키·DB 접속 문자열은 출력하거나 티켓에 첨부하지 마세요.
+
+```sh
+curl -fsS --max-time 10 http://127.0.0.1:2981/health
+curl -fsS --max-time 10 http://127.0.0.1:2981/health/postgres
+curl -fsS --max-time 10 http://127.0.0.1:2981/health/runtime
+curl -fsS --max-time 30 http://127.0.0.1:2983/api/fastapi-langgraph/health
+curl -fsS --max-time 30 'http://127.0.0.1:2983/api/remote-proxy/api/sec/companies?page=1&pageSize=10&q=AAPL'
+```
+
+FastAPI와 Host 경유 응답은 모두 `status=ok`, 영속 저장 프로필에서는 `configured=true`와 `ready=true`여야 합니다. `mode=memory`는 단일 프로세스 실행을 뜻하며 PostgreSQL 체크포인트와 함께 쓸 수 있습니다. DB 미설정도 HTTP 200을 반환하므로 본문까지 봅니다. Studio를 켠 경우에만 `curl -fsS http://127.0.0.1:2982/ok`의 `ok=true`를 확인합니다.
+
+**대표 동작**. 로컬 [SEC 수집 관리](http://127.0.0.1:2983/sec-collector) → 기업 및 공시 → 기업 검색에 `AAPL` 입력 → 검색 → 공시 펼치기. 회사가 저장된 DB라면 위 응답의 `items`와 화면에 Apple Inc.·AAPL·CIK `0000320193`이 일치하고 공시 표가 열립니다. 기업이나 공시가 없는 새 DB의 정상 빈 결과와 조회 실패를 구별하세요. 이때는 아래 [격리 검사](#maintain-sec)를 사용합니다. 동기화·수집 버튼은 데이터를 변경하므로 점검에 필요하지 않습니다.
+
+### 새 체크아웃 또는 모두 꺼진 경우
+
+프로젝트 루트의 `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`을 사용합니다. 상위 저장소에서는 `pnpm -C 20-portfolio/1-reason-hwang <명령>`을 사용합니다. **WORKSPACE-BOUNDARY-001**. 리허설 기준은 Node.js 24, pnpm 10.33.4, uv와 Python 3.12(`3-langgraph-fast/.python-version`), 실행 중인 Docker 엔진 및 `docker-compose`입니다. Host는 `node:sqlite`를 사용합니다. Docker CLI 플러그인만 있는 환경은 스크립트가 호출하는 하이픈 명령도 준비합니다.
+
+각 패키지의 `.env.example`을 참고하되 기존 파일을 덮어쓰지 마세요. 비밀값은 해당 컴퓨터의 설정에서만 관리합니다.
+
+| 위치 | 실행 전 확인 |
+| --- | --- |
+| `infra/1-infra-graph-rag/.env` | `VOLUME_PREFIX`가 기존 데이터와 일치하고 쓰기 가능한지 확인합니다. `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_BOLT_PORT`를 앱과 맞춥니다. [공개 포트 차이](#operations)를 참고하세요. |
+| `2-bff-apps/.env` | `PORT=2980`, 같은 컴퓨터에서는 `APP_HOST=127.0.0.1` 권장. `DATABASE_URL`이 있으면 개별 `POSTGRES_*`보다 우선합니다. 없으면 `POSTGRES_HOST`와 위 DB 설정을 사용합니다. BFF 예시 5433과 인프라 예시 55432는 서로 다릅니다. 두 앱 모두 실제 호스트 공개 포트를 사용합니다. **기동 시 TypeORM이 미적용 마이그레이션을 실행**하므로 대상 DB와 백업부터 확인하세요. 로컬에서는 작업 수신 전 `SEC_MODELING_WORKER_ENABLED`, `SEC_DAILY_INDEX_INTERVAL_MINUTES`도 점검합니다. |
+| `3-langgraph-fast/.env` | dev·start에서 파일이 필요합니다. `ENV_PROFILE=local`, `POSTGRES_HOST`와 위 DB 설정, `POSTGRES_SCHEMA`를 지정합니다. 예시의 `POSTGRES_PORT` 자리에는 실제 숫자를 넣습니다. 로컬 일반 부팅은 Neo4j도 초기화하므로 예시에 빠진 `NEO4J_URI`(실제 Bolt 포트), `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`도 확인합니다. iXBRL·모델링은 BFF와 `SEC_MODELING_KEY`를 맞춥니다. |
+| `1-fe-host/.env` · `.env.local` | `REMOTE_BFF_URL`은 2980, `FASTAPI_RUNTIME_API_URL`과 `LANGGRAPH_INTERNAL_API_URL`은 2981, `LANGGRAPH_RUNTIME_API_URL`은 2982의 전체 HTTP 주소로 지정합니다. BFF 프록시와 호환 그래프의 미설정 기본 포트는 각각 2801과 2024입니다. 게스트 작업에는 [Supabase 설정](#rc-auth-001)이 추가로 필요합니다. |
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm -C 3-langgraph-fast sync
 pnpm -C infra/1-infra-graph-rag infra:config
 pnpm -C infra/1-infra-graph-rag infra:up
-pnpm dev
+pnpm -C infra/1-infra-graph-rag infra:ps
+pnpm -C infra/1-infra-graph-rag infra:compose exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-설치 전에 필요한 패키지의 `.env.example`을 읽고 호스트 주소와 비밀값을 로컬 `.env`에 준비합니다. Host의 BFF 주소는 `REMOTE_BFF_URL=http://127.0.0.1:2980`입니다. BFF는 `PORT` → `APP_PORT` → 코드 기본값 `2801` 순으로 선택하므로 로컬 프로필은 `PORT=2980`을 설정합니다. FastAPI와 LangGraph dev는 각각 `SERVER_PORT`·`LANGGRAPH_PORT`를 읽고, Host는 `pnpm -C 1-fe-host dev --port <포트>`로 바꿉니다. Remote는 각자의 `PORT`를 읽고 포트 충돌 시 실패합니다. **LOCAL-PORTS-002**.
+DB가 `accepting connections`이고 Neo4j가 healthy인지 확인합니다. 모델을 사용하는 경우 [모델과 프록시](#model-proxy)를 준비합니다. 세 앱이 모두 꺼져 있을 때만 `pnpm dev`로 함께 시작합니다. Turbo의 대상은 `pnpm dev --dry=json`으로 확인할 수 있습니다. 시작 뒤 위 읽기 검사를 다시 실행합니다.
+
+<a id="local-services"></a>
+
+### 개별 실행 · LOCAL-PORTS-002
 
 | 앱 | 로컬 주소 · 실행 |
 | --- | --- |
@@ -55,7 +101,7 @@ pnpm dev
 | LangGraph dev | `http://127.0.0.1:2982` · `pnpm -C 3-langgraph-fast dev:langgraph` |
 | Template / Todo Remote | `2984` / `2985` · `pnpm -C 2-bff-apps/remotes/template dev` / `pnpm -C 2-bff-apps/remotes/todo dev` |
 
-루트 `pnpm dev`는 Host·BFF·FastAPI를 기동합니다. 전체 서비스 재시작 요청의 기본 범위는 이 세 앱과 LangGraph dev입니다. Remote는 필요할 때 각각 시작합니다. 기존 리스너는 소유권과 역할을 확인한 뒤 다룹니다. Host와 BFF를 먼저 빌드한 뒤 `pnpm start`로 같은 세 앱을 운영 모드로 시작합니다. 루트 `pnpm build`, `pnpm lint`, `pnpm typecheck`는 Turbo를 통해 각 패키지에 선언된 작업을 실행합니다.
+BFF는 `PORT` → `APP_PORT` → 2801, FastAPI와 LangGraph dev는 각각 `SERVER_PORT`·`LANGGRAPH_PORT`를 읽습니다. Host 포트 변경은 `pnpm -C 1-fe-host dev --port <포트>`로 합니다. Remote는 별도의 `PORT`를 사용합니다. LangGraph dev 스크립트는 외부 터널을 요청합니다. 로컬 전용이 필요하면 대신 `(cd 3-langgraph-fast && uv run --env-file .env langgraph dev --no-browser --port 2982)`로 실행합니다. 외부 터널 실패와 로컬 `/ok` 응답을 구분하세요. [배포와 복구](#release)
 
 **WORKSPACE-SCRIPTS-001**. 루트 `pnpm test`는 포트 처리·문서 뷰어의 Node 테스트를 먼저 실행하고 Turbo로 Host, BFF, FastAPI, Codex OAuth 프록시의 기본 테스트를 실행합니다. 브라우저·실서비스·실모델 검증은 별도입니다. 프록시의 `lint`는 Python 컴파일 검사만 수행하며 별도 타입 검사 작업은 없습니다.
 
@@ -163,11 +209,10 @@ SEC 어휘 그래프의 선택적 파일럿은 `SEC_LEXICAL_PILOT_GENERATION`과
 CHAT_LLM_PROVIDER=oauth-proxy
 CHAT_LLM_OAUTH_BASE_URL=http://127.0.0.1:2890/v1
 CHAT_LLM_OAUTH_MODEL=gpt-6.1-terra
-CHAT_LLM_OAUTH_API_KEY=chatgpt-oauth-placeholder
 SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 ```
 
-- OAuth 모드는 프록시에 로그인한 뒤 `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna`를 선택할 수 있습니다. 전용 환경 설정이 비어 있으면 이전 `OPENAI_*` 값을 확인합니다. 직접 OpenAI를 사용하려면 `CHAT_LLM_PROVIDER=openai`와 유효한 `CHAT_LLM_OPENAI_API_KEY`를 사용합니다. 기본 직접 주소·모델은 `https://api.openai.com/v1`, `gpt-4.1-mini`입니다. `OPENAI_API_KEY`도 실제 키라면 대체값이 되며 placeholder는 거부됩니다. SEC 추출·Ollama 임베딩은 각 기능 설정을 따릅니다.
+- 프록시 키 변수는 `3-langgraph-fast/.env`의 `CHAT_LLM_OAUTH_API_KEY`입니다. OAuth 모드는 프록시에 로그인한 뒤 `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna`를 선택할 수 있습니다. 전용 환경 설정이 비어 있으면 이전 `OPENAI_*` 값을 확인합니다. 직접 OpenAI를 사용하려면 `CHAT_LLM_PROVIDER=openai`와 유효한 `CHAT_LLM_OPENAI_API_KEY`를 사용합니다. 기본 직접 주소·모델은 `https://api.openai.com/v1`, `gpt-4.1-mini`입니다. `OPENAI_API_KEY`도 실제 키라면 대체값이 되며 placeholder는 거부됩니다. SEC 추출·Ollama 임베딩은 각 기능 설정을 따릅니다.
 - `RESEARCH_CANVAS_AGENT_RUNTIME`이 비어 있으면 LangGraph 조사 루프를 사용합니다. 서버 실행 계정에서 `codex login status`를 확인하고 `codex-cli`를 설정하면 공식 `codex exec`가 그 턴을 실행합니다. 같은 계정에서 AGY-AUTH-001에 따라 로그인하고 `agy models`를 확인한 뒤 `agy-acp`를 설정하면 공식 `agy acp`가 Gemini 4 Hydrogen의 medium으로 실행합니다. ACP는 질문 전 세션의 두 설정값을 대조합니다. CLI 경로·인증 오류는 해당 턴 오류로 표시합니다.
 - 두 CLI는 한 턴에만 열리는 로컬 MCP의 같은 허용 도구와 관측값을 사용합니다. 질문과 실행 활동에서 경로를 확인하고 결과는 기존 작업본 검증과 저장을 거칩니다. 같은 가격·거래량 검증 문항에서 두 모드가 63일봉의 수정 종가와 RSI를 동일하게 표시·저장했으며, 전체 시작 질문과 편집 유형의 동등성은 별도 검증 범위입니다. 독립적인 AGY 작업 위임은 인프라의 `AGENT_TASK_PROVIDER` 설정을 따릅니다.
 - **AGY-AUTH-001** · 서버 실행 계정에서 `pnpm -C 3-langgraph-fast auth:agy:status`로 로그인 상태만 확인하고 `pnpm -C 3-langgraph-fast auth:agy`로 필요할 때 로그인 후 재확인합니다. `infra/4-agy-oauth-proxy`의 `oauth:status`와 `oauth`도 [같은 검사](../../3-langgraph-fast/src/infrastructure/llm/agy_auth.py)를 사용합니다. 각 AGY ACP 실행 직전에 동일한 환경에서 `agy login --status`를 실행하고 턴 잔여 시간과 10초 중 짧은 제한을 적용합니다. 종료 코드 1이면 재로그인을 안내하고, CLI 누락·시간 초과·기타 오류도 ACP 실행을 중단합니다. 서버는 로그인 절차를 시작하지 않습니다. 자격 증명 관리는 공식 CLI에 맡깁니다.
@@ -178,7 +223,7 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 ### RC-AUTH-001 · 게스트 세션과 작업 소유권
 
 - `/research-canvas`의 **게스트로 시작**은 `POST /api/auth/guest`에서 Supabase 익명 계정을 만들고 기존 가입 트리거가 같은 UUID의 프로필을 생성합니다. 브라우저를 다시 열면 HttpOnly 세션 쿠키를 사용합니다. `POST /api/auth/logout` 또는 쿠키 삭제 후에는 게스트 작업과 발행 관리 권한을 복구할 수 없습니다. 공개 링크는 남으므로 필요하면 먼저 공유를 중지합니다. Google 연결은 제공하지 않습니다.
-- Host는 [환경 예시](../../1-fe-host/.env.example)의 공개 URL과 Publishable Key를 사용합니다. 관리용 DB 암호는 로컬에만 보관하고 앱 쿼리에 사용하지 않습니다. 미들웨어는 세션 갱신과 변경 요청 출처 검사를, Next.js 서버는 검증된 claims의 sub와 스레드 소유권 검사를 담당합니다. 인증 없는 개인 API 요청은 401, 소유권 없는 요청은 404입니다. 운영에서 BFF·그래프 포트는 반드시 외부 접근을 차단하고 Host만 공개합니다. 프록시는 세션 쿠키를 전달하지 않습니다.
+- Host는 [환경 예시](../../1-fe-host/.env.example)의 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 `1-fe-host/.env.local`에 준비하고 빌드 시에도 같은 프로젝트를 지정합니다. 익명 로그인을 켜고 새 프로젝트라면 `public.profiles`와 가입 트리거를 먼저 준비한 뒤 아래 SQL의 적용 여부를 확인합니다. 이미 적용된 SQL을 재실행하지 마세요. 관리용 DB 암호는 로컬에만 보관하고 앱 쿼리에 사용하지 않습니다. 미들웨어는 세션 갱신과 변경 요청 출처 검사를, Next.js 서버는 검증된 claims의 sub와 스레드 소유권 검사를 담당합니다. 인증 없는 개인 API 요청은 401, 소유권 없는 요청은 404입니다. 운영에서 BFF·그래프 포트는 반드시 외부 접근을 차단하고 Host만 공개합니다. 프록시는 세션 쿠키를 전달하지 않습니다.
 - [소유권 SQL](../../supabase/migrations/20261212141045_canvas_ownership.sql)은 profiles 조회를 본인으로 제한합니다. allocate_canvas_thread()가 로그인 사용자와 새 UUID를 연결합니다. public.research_canvas_threads는 본인 행에만 접근할 수 있고 클라이언트는 ID를 직접 등록·변경할 수 없습니다. Host가 이 UUID로 FastAPI에 스레드를 생성합니다. 작업본 GET/PATCH의 최신 리비전에서 목록 정보를 갱신합니다. GET /api/research-canvas/threads는 저장된 본인 문서 요약을 반환합니다. 대화와 문서는 LangGraph에 두므로 재시작 후 보존하려면 영속 체크포인트가 필요합니다.
 - 기존 브라우저 사본과 소유자 없는 스레드는 삭제하거나 자동 연결하지 않습니다. 새 문서와 관리 토큰은 localStorage에 쓰지 않습니다. 스레드 실행·스트리밍·취소·삭제·공유 설정에 같은 소유권을 요구합니다. 범용 그래프 프록시의 일괄 조작·전역 실행은 차단하며 개발용 채팅은 host-chat 메타데이터로 구분합니다.
 
@@ -425,23 +470,119 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm start --workers 2
 - 연결 종료는 `on_disconnect=continue`를 지원합니다. 명시적 취소는 DB에 기록하며 다른 worker에서도 요청할 수 있습니다. SSE는 DB cursor로 재생하고 보존 범위를 벗어나면 `stream_buffer_gap` 후 저장 상태를 읽습니다. 기본 보존량은 8 MiB/256 events, 종료 후 60초입니다. 단일 event 상한은 16 MiB, 최종 결과 상한은 64 MiB입니다.
 - `GET /health/runtime`에서 용량, lease, heartbeat, 차단된 실행 버전, listener 상태를 확인합니다. worker당 기본 pool 최대 8개와 LISTEN 1개에 운영·배포 여유를 더합니다. 여러 worker 보장은 graph assistants/threads/runs와 run SSE 범위에 한정됩니다. 별도 process-local 세션 API·thread 전체 event bus·checkpoint copy 등 미지원 경로는 501을 반환합니다. 현재 사용 범위는 신뢰하는 내부 사용자의 공유 대화입니다.
 
+<a id="model-proxy"></a>
+
 ### 모델과 로컬 프록시
 
 **CHAT-LLM-001**. FastAPI와 LangGraph dev의 공통 모델을 바꿀 때는 [캔버스의 모델 설정](#canvas)을 따릅니다. 프록시 자체의 기본 모델과 앱에서 명시한 모델은 각각 선택할 수 있습니다.
 
-**OAUTH-MODEL-001 · OAUTH-RELOAD-001**. `infra/2-codex-oauth-proxy`에서 `pnpm run install`, `pnpm oauth`, `pnpm infra:up`, `pnpm infra:ps` 순으로 시작합니다. 수동 callback 로그인으로 만든 `.config/chatgpt_auth.json`을 Compose에 마운트합니다. aiohttp가 `/v1/responses`, `/v1/chat/completions`, `/v1/models`, `/health`를 제공합니다. 응답 모델 기본값은 `gpt-6.1-terra`입니다. SSE는 upstream 응답을 전달합니다. 401이 발생하면 같은 로컬 계정에서 `pnpm oauth --force`로 인증을 갱신하고 다음 인증 조회를 확인합니다. 파일 누락·손상은 인증 실패로 처리합니다. Compose 호스트 포트는 `CODEX_OAUTH_PROXY_PORT`로 변경할 수 있습니다. 패키지의 `pnpm start`로 직접 실행하면 기본 18741이므로 클라이언트 주소도 이 포트로 맞춥니다.
+**OAUTH-MODEL-001 · OAUTH-RELOAD-001**. `infra/2-codex-oauth-proxy`에서 `pnpm run install`, `pnpm oauth`, `pnpm infra:up` 순으로 시작합니다. 그 디렉터리에서 `docker-compose ps`와 `docker-compose port codex-oauth-proxy 18741`로 공개 포트를 확인하고 그 포트의 `/health`를 봅니다. Compose 기본값은 2890이지만 `.env.example`의 `CODEX_OAUTH_PROXY_PORT`는 18741입니다. `CHAT_LLM_OAUTH_BASE_URL`도 실제 공개 포트에 맞춥니다. 이 패키지의 `infra:ps`는 모델 호출을 포함합니다. 수동 callback 로그인으로 만든 `.config/chatgpt_auth.json`을 Compose에 마운트합니다. aiohttp가 `/v1/responses`, `/v1/chat/completions`, `/v1/models`, `/health`를 제공합니다. 응답 모델 기본값은 `gpt-6.1-terra`입니다. SSE는 upstream 응답을 전달합니다. 401이 발생하면 같은 로컬 계정에서 `pnpm oauth --force`로 인증을 갱신하고 다음 인증 조회를 확인합니다. 파일 누락·손상은 인증 실패로 처리합니다. Compose 호스트 포트는 `CODEX_OAUTH_PROXY_PORT`로 변경할 수 있습니다. 패키지의 `pnpm start`로 직접 실행하면 기본 18741이므로 클라이언트 주소도 이 포트로 맞춥니다.
 
 **OLLAMA-RUNTIME-001**. Apple Silicon의 `embeddinggemma-2:270m-nvfp4-text`는 네이티브 MLX로 실행합니다. 독립 Linux Compose는 CPU에서 `qwen3-embedding:0.6b`를 사용할 수 있습니다. 루트 인프라 시작과 별도이며, 클라이언트는 Ollama 기본 주소 또는 OpenAI 호환 `/v1`을 사용합니다. 기존 격리 검증에서 네이티브 768차원 배치와 Compose 1,024차원 응답·모델 영속성을 확인했습니다. [Ollama 실행 명령](../../infra/3-ollama/README.md)
 
 **AGY-TASK-001**. 로그인한 동일 OS 계정에서 `pnpm -C infra/4-agy-oauth-proxy start`를 실행합니다. loopback `2891`의 `POST /v1/tasks`에 `task` 문자열을 보내면, 격리 작업 디렉터리에서 공식 CLI가 한 작업을 실행하고 완료된 `result`를 반환합니다. 입력 상한은 32 KiB이며 실행 중에는 429입니다. LangGraph에서 `AGENT_TASK_PROVIDER=agy-oauth-proxy`, `AGY_TASK_BASE_URL`을 설정하고 `agy_task` 그래프 또는 `simple_llm`의 위임 도구를 사용합니다. 기본값은 비활성입니다. `/health`는 CLI 탐색 결과이며 로그인된 실제 작업은 별도로 확인합니다. [작업 호출 예시](../../infra/4-agy-oauth-proxy/README.md#작업-호출)
 
+<a id="service-logs"></a>
+
 ### 로그
 
+리허설 당시 로그는 `~/Library/Logs/reason-hwang/642373a2-refactor/`의 `host`, `bff`, `api`, `dev`였습니다. 이후 실행은 아래 기준으로 위치를 다시 확인합니다. Host는 Next 기동 터미널에서 경로와 HTTP 상태, BFF는 Nest의 DB·요청 오류, FastAPI는 Uvicorn의 첫 traceback을 먼저 봅니다. LangGraph dev는 별도 터미널입니다. 백그라운드 기동 시 [파일 기술자 확인](#setup)으로 실제 경로를 찾습니다. Docker 로그에는 호스트의 pnpm 프로세스 출력이 포함되지 않습니다.
+
 **BFF-LOG-001**. `2-bff-apps/src/shared/logger.ts`가 Nest Logger를 Winston에 연결합니다. 환경 선택은 `APP_ENV` → `NODE_ENV` → local입니다. local은 콘솔/debug, stage·prod는 JSON 파일/info를 기본으로 씁니다. `LOG_DIR`의 기본값은 `./data/logs`이며 `application.log`와 `error.log` 각각 10 MiB·5개로 순환합니다. API와 별도 수집 프로세스에는 서로 다른 로그 경로를 지정합니다. 파일의 Loki 전송과 HTTP 접근 로그는 현재 범위 밖입니다.
+
+<a id="triage"></a>
+
+### 장애 세 가지를 구분하는 순서
+
+발생 시각, URL의 경로, HTTP 상태, 영향 범위와 최근 배포 버전을 적습니다. 브라우저의 Network와 [기동 터미널 또는 로그](#service-logs)를 대조하세요. 응답 원문이나 인증 헤더를 그대로 공유하지 마세요.
+
+#### 1. SEC 검색이 실패하고 이전 기업 행이 사라짐
+
+첫 확인은 같은 검색을 Host와 BFF에 각각 보내는 것입니다.
+
+```sh
+for base in http://127.0.0.1:2983/api/remote-proxy http://127.0.0.1:2980; do
+  curl -sS --max-time 15 -o /dev/null -w "$base %{http_code}\n" "$base/api/sec/companies?page=1&pageSize=10&q=AAPL"
+done
+```
+
+- BFF만 200이면 Host 터미널에서 요청 시각의 연결 오류를 먼저 보고 `REMOTE_BFF_URL`과 실제 리스너를 맞춥니다. Host 자체 연결 실패라면 [개별 실행](#local-services)을 확인합니다. 운영에서 `/sec-collector` 화면 404는 개발 전용 제한입니다.
+- BFF도 연결 실패 또는 5xx라면 Nest 터미널의 최초 DB 연결·마이그레이션 오류와 `pnpm -C infra/1-infra-graph-rag infra:logs --tail=50 postgres`를 확인합니다. [기동 전 설정](#setup)의 DB 주소·포트·우선순위를 확인하고 잘못된 설정을 고친 앱만 다시 시작합니다. 브라우저만 실패하면 요청 차단·프록시 설정과 실제 쿼리를 비교합니다.
+- **복구 판정**. 실패 화면에서 **기업 조회 재시도**를 누릅니다. 두 경로 200, 동일한 검색어로 갱신된 행 또는 정상 빈 결과, 검색 초기화 후 전체 목록 복귀를 확인합니다. [재현 테스트](#maintain-sec)는 첫 요청만 503으로 응답합니다.
+
+#### 2. API는 살아 있지만 저장한 작업본이 보이지 않음
+
+먼저 `curl -fsS http://127.0.0.1:2981/health/postgres`를 실행합니다. 단순 `/health`는 DB를 점검하지 않습니다.
+
+- `configured=false`이면 [설정 로더](../../3-langgraph-fast/src/settings.py)의 프로필과 PostgreSQL 필수 변수 누락을 확인합니다. 실패·연결 거부는 FastAPI 시작 로그에서 PostgreSQL 접속, 스키마 버전, Neo4j 초기화 중 첫 오류를 찾습니다. `pnpm -C infra/1-infra-graph-rag infra:ps`와 DB 준비 검사를 대조합니다. 휘발성 상태가 있으면 재시작 전에 작업을 보존하고, 원래 데이터 경로와 스키마를 확인합니다. 빈 DB로 교체하지 마세요.
+- 일시적인 500이면 FastAPI의 `psycopg.OperationalError` 시각과 `pnpm -C infra/1-infra-graph-rag infra:logs --since=15m postgres`를 대조합니다. DB 준비 검사 후 읽기 전용 상태 요청만 다시 보내세요. 반복되면 DB 재기동 이력·연결 제한·네트워크 유휴 시간과 [커넥션 풀](../../3-langgraph-fast/src/infrastructure/postgres/checkpointer.py)을 점검합니다. 실패한 쓰기를 무조건 재전송하지 마세요.
+- DB가 준비됐다면 로그인한 원래 브라우저의 Network에서 `GET /api/research-canvas/threads`를 확인합니다. 401은 세션 문제로 [3번](#guest-failure)을 봅니다. 200이면 목록과 개별 작업본 조회를 비교합니다. 소유권이 다른 요청도 404가 될 수 있습니다. Supabase의 소유자와 실제 접속한 PostgreSQL DB·스키마가 이전과 같은지 확인합니다. `/health/runtime`의 실행 모드와 대기 작업 버전도 대조하세요.
+- **복구 판정**. 기존 소유자의 브라우저에서 해당 문서와 최신 저장 내용이 새로고침 후에도 일치해야 합니다. 상태가 사라졌다면 추가 쓰기를 멈추고 [복구 절차](#release)에 따릅니다. DB 연결 성공만으로 유실된 메모리 상태가 돌아오지는 않습니다.
+
+<a id="guest-failure"></a>
+
+#### 3. 게스트 시작 후 로그인 화면으로 돌아오거나 저장이 거절됨
+
+첫 확인은 쿠키를 보내지 않는 대조 요청입니다. `curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2983/api/research-canvas/threads`의 정상값은 **401**입니다. 5xx면 Host 터미널부터 확인합니다. 개인 데이터가 인증 없이 반환되면 공개를 중단합니다.
+
+- 기존 브라우저를 보존하고 Network에서 `POST /api/auth/guest`의 303 다음 위치를 확인합니다. [세션 처리](../../1-fe-host/src/_app/api/canvas-session.ts)의 `authError=config`는 Host의 Supabase 설정 누락, `authError=login`은 익명 로그인 실패입니다. 설정 위치와 대상 프로젝트의 익명 가입 허용, 가입 트리거, 인증 로그 순으로 확인합니다.
+- 로그인 뒤에도 401이면 접속 도메인과 세션 쿠키 유지 여부, 쓰기만 403이면 [미들웨어](../../1-fe-host/middleware.ts)의 Origin과 프록시가 전달한 프로토콜·Host를 비교합니다. 로컬은 같은 주소를 사용하고 운영은 TLS 전달 설정을 복원합니다. 프런트 공개 설정 변경 시 다시 빌드합니다. 기존 게스트의 쿠키 삭제·로그아웃은 복구 수단으로 쓰지 마세요.
+- **복구 판정**. 같은 브라우저에서 목록 200과 본인 작업본 재열기, 별도 비로그인 창에서 개인 목록 401을 함께 확인합니다. 권한을 우회해 소유자를 임의 변경하지 마세요.
+
+<a id="maintain-sec"></a>
+
+### 작은 수정 예시 · 기업 검색 재시도 문구 바꾸기
+
+예를 들어 실패 버튼에 마지막 검색어도 표시하려면 `1-fe-host`부터 엽니다. 아래는 변경 예시이며 현재 버튼은 **기업 조회 재시도**입니다.
+
+1. [화면 진입점](../../1-fe-host/app/sec-collector/page.tsx) → [페이지](../../1-fe-host/src/_pages/sec-collector/ui/page.tsx) → [CompanyList](../../1-fe-host/src/_pages/sec-collector/ui/CollectorLists.tsx). 편집 중인 입력창 값과 마지막 제출 조건인 `companyFilters.q`를 구분합니다. 빈 검색어는 기존 문구를 유지합니다.
+2. [useSecCollector](../../1-fe-host/src/_pages/sec-collector/ui/useSecCollector.ts)의 `refresh`가 같은 필터로 다시 읽습니다. [secCollectorApi.ts](../../1-fe-host/src/_pages/sec-collector/api/secCollectorApi.ts) → [Host 프록시](../../1-fe-host/src/_app/api/remote-proxy/[...path]/route.ts) → [Nest controller](../../2-bff-apps/src/us-corporate-filings/us-corporate-filings.controller.ts) → [CompanyService](../../2-bff-apps/src/us-corporate-filings/service/company.service.ts)에서 기업명·티커를 조회합니다. 문구만 수정하면 BFF 변경은 필요 없습니다.
+3. [Storybook](../../1-fe-host/src/_pages/sec-collector/ui/page.stories.tsx)과 [Playwright](../../1-fe-host/tests/e2e/sec-collector.spec.ts)의 버튼 접근성 이름과 기대 문구를 함께 확인합니다. `company search hides stale rows`에서 공백이 있는 소문자 검색, 첫 페이지 503, 이전 결과 숨김, 동일 쿼리 재시도 200, 검색 초기화를 확인합니다. 검색 계약까지 바꾸면 [BFF 요청](../../2-bff-apps/bruno-api-tests/sec/companies/02-list-companies.bru)과 [검증 원칙](#validation)을 추가로 적용합니다.
+
+```sh
+pnpm -C 1-fe-host lint && pnpm -C 1-fe-host typecheck && pnpm -C 1-fe-host test
+pnpm -C 1-fe-host exec vitest run --project=storybook src/_pages/sec-collector/ui/page.stories.tsx
+env -u SEC_LIVE_BASE_URL -u LLM_E2E_BASE_URL pnpm -C 1-fe-host test:e2e --project=chromium --workers=1 sec-collector.spec.ts
+git diff --check
+git status --short
+```
+
+Chromium이 없다면 `pnpm -C 1-fe-host exec playwright install chromium`으로 설치합니다. 먼저 [전용 포트](#validation)가 비어 있는지 확인하세요. 테스트는 실제 수집 서버와 분리합니다. 화면 변경 후에는 [대표 동작](#setup)도 다시 확인하고 [정리 규칙](#val-cleanup-001)을 따릅니다.
+
+<a id="release"></a>
+
+### 배포 전 확인과 복구
+
+**저장소에서 확인한 범위**. 루트 [스크립트](../../package.json)와 [Turbo 설정](../../turbo.json)은 세 앱의 빌드·실행을 제공합니다. 운영 대상, 배포 승인·트래픽 전환, 백업 위치·복원 명령과 자동 롤백 작업은 이 프로젝트에서 확인되지 않았습니다. 배포 기록에 이전 SHA, 산출물 ID, 설정 버전, 백업 ID, 복원 담당자와 확인 시각을 남기세요. 다음은 별도 릴리스 디렉터리의 준비 순서입니다. 기존 서비스 디렉터리에서 덮어쓰지 마세요.
+
+```sh
+git rev-parse HEAD
+pnpm install --frozen-lockfile
+(cd 3-langgraph-fast && uv sync --frozen)
+pnpm -C 2-bff-apps build
+pnpm -C 1-fe-host build
+pnpm start --dry=json
+```
+
+실제 실행 명령은 `pnpm start`입니다. Nest는 `dist/main.js`, Next는 [별도 빌드 출력](#dev-output-001), FastAPI는 `server.server:app`을 사용합니다. BFF는 `NODE_ENV=production`으로 시작하며 운영 설정은 `APP_ENV=prod`를 확인합니다. FastAPI는 `ENV_PROFILE=production`과 외부 서비스 설정을 별도로 지정합니다. Studio와 개발용 Remote는 포함하지 않습니다.
+
+**운영자가 직접 확인할 순서**
+
+1. **전환 전**. 직전 정상 SHA, 배포 산출물과 실행 설정 버전, 배포 도구의 이전 릴리스 선택 방법, 트래픽 전환 권한을 기록합니다. [게스트 설정](#rc-auth-001)과 도메인을 유지합니다. PostgreSQL·Neo4j·Supabase와 [공유 SQLite](../../1-fe-host/src/_app/api/research-canvas-shares/store.ts)의 백업 시각과 복원 가능 여부를 확인합니다. `RESEARCH_CANVAS_SHARES_DB`는 릴리스 밖의 지속 가능한 쓰기 경로를 지정하고 SQLite는 WAL을 고려한 일관된 백업을 사용합니다.
+2. **정지 조건**. [Nest 자동 마이그레이션](../../2-bff-apps/src/app.module.ts), FastAPI 스키마와 이전 앱의 호환성이 불명확하면 새 프로세스 기동 전에 멈춥니다. [다중 worker](#lg-oss-multi-001) 전환 전에는 새 작업 접수를 멈추고 기존 실행을 비웁니다. 이관 옵션 `FASTAPI_ENABLE_LEGACY_MIGRATION`은 기존 스냅샷을 제거할 수 있어 일반 기동·복구에 사용하지 않습니다.
+3. **소량 트래픽에서 검증**. 외부에는 Host의 허용 경로만 공개합니다. [프록시 접근 검사](../../1-fe-host/src/_app/api/graph-access.ts)는 모든 상위 API에 동일한 인증을 적용하지 않습니다. 외부 라우팅과 접근 정책을 별도로 확인합니다. 내부에서 상태·DB·실행 버전을 확인하고 실제 도메인에서는 캔버스 진입, 비로그인 개인 목록 401, 검증 계정의 기존 문서와 공개 링크 읽기를 확인합니다. 개발 전용 화면의 404는 예상 동작입니다.
+4. **실패 시**. 5xx 증가, 권한 이상, 저장 내용 불일치 또는 대기 작업 정체가 나타나면 전환을 멈추고 시간·버전·로그를 보존합니다. DB가 양쪽 버전과 호환되면 배포 도구에서 이전 산출물과 설정을 함께 선택하고 트래픽을 되돌립니다. 비호환이면 쓰기를 중지하고 현재 데이터도 보존합니다. 격리 DB에 백업을 복원해 이전 앱으로 검증하고, 백업 이후 쓰기 손실과 재처리 대상을 확인한 뒤 전환합니다. 코드 복귀가 DB 변경까지 취소하지는 않습니다.
+5. **복구 종료**. 3단계를 반복하고 기존 문서·공유·실행 대기열과 오류율을 이전 정상 상태와 대조합니다. 불명확한 작업은 중복 실행하지 마세요. 복구 도구나 권한이 없으면 전환을 보류하고 담당자와 복원 경로를 먼저 확보합니다.
 
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**인수인계 리허설 · 2026-12-13**. 기존 2980~2983 리스너를 보존하고 Compose 구성·상태, PostgreSQL 준비와 호스트 포트 2972, OAuth 2890의 상태, FastAPI 단일 worker와 DB 준비, Host 경유 응답, 무인증 개인 목록 401을 확인했습니다. 실제 로컬 SEC 데이터로 Playwright 브라우저에서 AAPL 검색 응답을 한 번만 503으로 대체해 이전 행이 사라지는 것을 보았습니다. 차단 해제 후 재시도 200과 공시 표를 확인했습니다. [격리 검사](#maintain-sec)에서 Host 단위 16건, SEC Storybook 16건, Chromium 9건, 린트·타입 검사가 통과했습니다.
+
+**관찰된 장애**. 리허설 종료 점검에서 `/health/postgres`가 한 번 500을 반환했습니다. FastAPI 로그에서 연결이 예상치 않게 종료된 것을 확인했습니다. 컨테이너는 계속 실행 중이었고 재시작 없이 후속 6회가 모두 200·ready였습니다. 최초 연결 종료 원인과 장시간 유휴 후 재발 여부는 미확인입니다.
+
+**확인 범위**. 루트 `node --test scripts/*.test.mjs` 12건과 문서 뷰어의 운영 절 이동을 확인했습니다. 전용 브라우저와 서버를 닫고 기존 리스너를 유지했습니다. `pnpm dev --dry=json`과 `pnpm start --dry=json`으로 대상 세 앱을, `uv sync --frozen --dry-run`으로 기존 환경을 확인했습니다. 새 DB 생성·전체 콜드 부팅, 외부 모델 호출·게스트 신규 가입, 운영 접근 권한·배포·백업 복원은 이번 리허설에서 확인하지 않았습니다. 아래의 다른 검증 결과는 각 기능의 별도 기록입니다.
 
 **OpenUI 모델 비교 실험**. 원본 런북의 ‘실험 실행기’와 ‘액션 워크벤치 문항’ 링크는 과거 파일을 가리킵니다. 프로젝트 루트에서 다음 명령으로 당시 실행기와 입력을 현재 작업본 밖에 복원할 수 있습니다. 정기 회귀 검증은 [리서치 캔버스 LLM 가이드](../../1-fe-host/llm-e2e/README.md)를 따릅니다.
 
@@ -476,7 +617,7 @@ echo "$experiment_dir"
 
 변경에 해당하는 검증을 모두 적용합니다. 실행 전에 요구사항과 예상 결과를 정하고 현재 문서에 재현 명령·실행 범위·남은 제한을 기록합니다. 검증 증거에는 환경, 명령·MCP 도구, 시나리오별 결과와 관련 로그·스크린샷 위치를 남깁니다. 문서에 기록된 이전 검증 결과와 운영 환경의 현재 상태는 구분합니다. fixture·실서비스·실모델 결과를 구분하고 필수 검증이 누락되거나 실패하면 미완료로 보고합니다. 리서치 캔버스의 모델·도구·생성 품질은 실제 입력과 모델 응답을 수집해 미리 확정한 기준으로 판정합니다. [캔버스 LLM 실행 가이드](../../1-fe-host/llm-e2e/README.md)
 
-기본 Host Playwright는 Host 32983과 `.next-e2e`, SEC 응답 및 BFF 미들웨어 32980, 그래프 32982, Remote 32984·32985를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `(cd 2-bff-apps && pnpm build && node scripts/verify-route-modes.cjs)`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
+기본 Host Playwright는 Host 32983과 `.next-e2e`, SEC 응답 및 BFF 미들웨어 32980, 그래프 32982, Remote 32984·32985, 인증 모의 서버 32987를 사용하며 기존 리스너가 있으면 중단합니다. live 검증은 `SEC_LIVE_BASE_URL`·`LLM_E2E_BASE_URL`로 소유한 서버를 지정합니다. `RUN_POSTGRES_TESTS=1 pnpm -C 3-langgraph-fast test`의 DB 통합 검증은 opt-in입니다. `pnpm -C 3-langgraph-fast test:multiworker:api`는 격리 PostgreSQL 16과 독립 OS 프로세스 두 개로 접수·FIFO·중복·취소·lease·fencing·이벤트 복구를 확인합니다. fixture 모델을 사용하며 운영 전환과 기본 10/10 부하 시험은 별도 검증입니다. `(cd 2-bff-apps && pnpm build && node scripts/verify-route-modes.cjs)`는 격리 DB와 실제 Nest에서 로컬·배포의 라우트 노출, Swagger와 CORS를 확인합니다.
 
 **LG-ARCH-001 검증**. `pnpm -C 3-langgraph-fast lint:architecture --graph-layout`는 이전 경로, 디렉터리와 필수 파일, 그래프 간 공개 API 경계, 등록 경로와 심볼을 예외 없이 검사합니다. 위반은 0건입니다. 일반 lint의 첫 단계인 `lint:architecture`는 이 규칙과 계층·구성 요소 의존성을 함께 검사합니다. [기준 목록](../../3-langgraph-fast/scripts/architecture-baseline.txt)에 없는 위반이나 해결 후 남은 예외가 있으면 실패합니다. `--strict`로 확인할 수 있는 138건에는 모델 공급자 이동으로 드러난 직접 인프라 참조, 그래프 내부 의존성과 순환 참조가 포함됩니다. SLAP과 동적 호출은 별도 리뷰 대상입니다.
 

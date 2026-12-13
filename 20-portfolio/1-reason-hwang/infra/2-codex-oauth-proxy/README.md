@@ -71,7 +71,8 @@ curl http://127.0.0.1:18741/v1/models
 
 ```bash
 pnpm infra:up
-pnpm infra:ps
+docker-compose ps
+docker-compose port codex-oauth-proxy 18741
 ```
 
 Compose는 호스트의 `.config`를 컨테이너의 `/app/.config`에 마운트합니다. 따라서 컨테이너가 같은 OAuth 파일을 읽고, 갱신된 토큰도 호스트에 보존됩니다. 인증 파일은 Docker 이미지에 포함되지 않습니다.
@@ -79,15 +80,15 @@ Compose는 호스트의 `.config`를 컨테이너의 `/app/.config`에 마운트
 컨테이너는 내부 `0.0.0.0:18741`에서 수신하고 Compose는 기본적으로 호스트의 `127.0.0.1:2890`에 공개합니다.
 
 ```bash
-curl http://127.0.0.1:2890/health
+curl -fsS http://127.0.0.1:2890/health  # 공개 포트가 2890인 경우
 ```
 
-호스트 포트와 인증 디렉터리는 환경변수로 바꿀 수 있습니다.
+[예시 파일과 기본 포트 차이, 모델 호출 주의사항](../../docs/stock/INDEX.md#model-proxy)을 확인하세요. 호스트 포트와 인증 디렉터리는 환경변수로 바꿀 수 있습니다.
 
 ```bash
 CODEX_OAUTH_PROXY_PORT=18741 \
 CODEX_OAUTH_PROXY_CONFIG_DIR=./.config \
-docker compose up -d --build
+docker-compose up -d --build
 ```
 
 종료할 때는 다음 명령을 사용합니다. 이 명령은 OAuth 파일을 삭제하지 않습니다.
@@ -202,7 +203,7 @@ pnpm health-check:langgraph
 인증 파일 누락·파싱 실패·필수 토큰 누락은 이전 캐시를 사용하지 않고 실패한다.
 refresh HTTP 응답을 기다리는 동안 파일 내용이 바뀌면 새 파일을 우선 사용한다.
 마지막 파일 확인과 저장 사이의 다른 프로세스 쓰기까지 원자적으로 잠그지는 않는다.
-이 기능을 처음 배포할 때는 `docker compose up -d --build`로 새 코드를 적용한다.
+이 기능을 처음 배포할 때는 `docker-compose up -d --build`로 새 코드를 적용한다.
 
 검증: `pnpm test`, `PYTHONPATH=. uv run python api-test/check-auth-reload.py`.
 후자는 Bruno CLI가 필요하며 임시 인증 파일과 소유한 HTTP 서버만 사용한다.

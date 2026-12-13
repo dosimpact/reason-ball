@@ -4,9 +4,7 @@
 
 [통합 설계 문서](docs/stock/INDEX.md) · [문서와 뷰어 안내](docs/INDEX.md)
 
-## 캔버스 로그인 준비
-
-Supabase에서 익명 로그인을 켜고 [Host 환경 예시](1-fe-host/.env.example)를 참고해 `1-fe-host/.env.local`에 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 설정합니다. 새 프로젝트에는 가입 트리거가 있는 `public.profiles`와 [소유권 마이그레이션](supabase/migrations/20261212141045_canvas_ownership.sql)이 필요합니다. 이미 적용한 프로젝트에서는 다시 실행하지 않습니다. 개발 서버를 재시작하고 **게스트로 시작**을 누릅니다. 쿠키를 지우거나 로그아웃하면 해당 게스트의 작업을 다시 열 수 없습니다. [접근 정책 및 배포 조건](docs/stock/INDEX.md#rc-auth-001)
+[운영자 첫 10분](docs/stock/INDEX.md#setup) · [게스트 로그인 준비](docs/stock/INDEX.md#rc-auth-001) · [장애 대응](docs/stock/INDEX.md#triage) · [배포와 복구](docs/stock/INDEX.md#release)
 
 ## 구성
 
@@ -16,85 +14,11 @@ Supabase에서 익명 로그인을 켜고 [Host 환경 예시](1-fe-host/.env.ex
 | `2-bff-apps` | NestJS BFF 및 remote 앱 프록시 | `2980` |
 | `3-langgraph-fast` | FastAPI + LangGraph 서비스 | `2981` (FastAPI), `2982` (LangGraph dev) |
 | `infra/1-infra-graph-rag` | Neo4j, PostgreSQL, Loki, Alloy, Prometheus, exporters, cAdvisor, Grafana | `7474`, `55432`, `3100`, `9090`, `8080`, `3001` |
-| `infra/2-codex-oauth-proxy` | 로컬 OpenAI 호환 OAuth 프록시 | `18741 -> 2890` |
+| `infra/2-codex-oauth-proxy` | 로컬 OpenAI 호환 OAuth 프록시 | 내부 18741 · [호스트 설정](docs/stock/INDEX.md#model-proxy) |
 
-## 사전 준비
+## 실행
 
-이 디렉터리에서 의존성을 설치합니다.
-
-```bash
-pnpm install --frozen-lockfile
-```
-
-Python 기반 프로젝트는 `uv`를 사용합니다.
-
-```bash
-pnpm -C 3-langgraph-fast sync
-```
-
-OAuth 프록시를 사용할 경우 토큰 파일이 로컬에 생성됩니다. `infra/2-codex-oauth-proxy/.config/chatgpt_auth.json`은 커밋하거나 공유하지 마세요.
-
-## 빠른 실행
-
-Reason Hwang workspace root에서 개발 서버를 실행합니다.
-
-```bash
-pnpm dev
-```
-
-인프라가 필요한 기능을 확인할 때는 먼저 Docker Compose 스택을 올립니다.
-
-```bash
-pnpm infra:up
-pnpm infra:ps
-```
-
-종료:
-
-```bash
-pnpm infra:down
-```
-
-## 개별 실행
-
-프론트엔드:
-
-```bash
-pnpm --filter @reason-hwang/fe-host dev
-```
-
-BFF:
-
-```bash
-pnpm --filter @reason-hwang/bff-apps dev
-```
-
-LangGraph/FastAPI:
-
-```bash
-pnpm --filter @reason-hwang/langgraph-fast-api dev
-```
-
-OAuth 프록시:
-
-```bash
-pnpm -C infra/2-codex-oauth-proxy oauth
-pnpm -C infra/2-codex-oauth-proxy infra:up
-```
-
-## 주요 URL
-
-- Frontend: `http://127.0.0.1:2983`
-- BFF Swagger: `http://127.0.0.1:2980/docs/sec`
-- LangGraph health: `http://127.0.0.1:2981/health`
-- LangGraph run: `POST http://127.0.0.1:2981/graph/run`
-- OAuth proxy health: Compose `http://127.0.0.1:2890/health`, 직접 실행 `http://127.0.0.1:18741/health`
-- Neo4j Browser: `http://localhost:7474`
-- PostgreSQL: `localhost:55432`
-- Grafana: `http://localhost:3001`
-- Loki ready: `http://localhost:3100/ready`
-- Prometheus: `http://localhost:9090`
-- cAdvisor: `http://localhost:8080`
+[설치·개별 기동과 정상 응답](docs/stock/INDEX.md#setup)에서 먼저 실행 중인 서비스를 확인합니다. 인프라는 [실제 포트와 Compose 설정](docs/stock/INDEX.md#operations), 선택 모델은 [프록시 기동](docs/stock/INDEX.md#model-proxy)을 참고하세요.
 
 ## 검증
 
@@ -192,11 +116,10 @@ npx -y @usebruno/cli@4.1.0 --version
 패키지의 기존 실행 스크립트를 우선 사용합니다. CLI로 직접 실행할 때는 테스트 서버와 인증·DB를 준비한 뒤 해당 컬렉션 디렉토리에서 실행합니다. 예를 들어 BFF는 다음과 같습니다.
 
 ```bash
-cd 2-bff-apps/bruno-api-tests
-npx -y @usebruno/cli@4.1.0 run --env local
+(cd 2-bff-apps/bruno-api-tests && npx -y @usebruno/cli@4.1.0 run sec/companies/02-list-companies.bru --env local)
 ```
 
-`pnpm bruno`는 Bruno 앱을 열 뿐 E2E 실행·통과를 대신하지 않습니다. 테스트 데이터 변경과 정리는 각 컬렉션의 정책을 따릅니다.
+`pnpm -C 2-bff-apps bruno`는 Bruno 앱을 열 뿐 E2E 실행·통과를 대신하지 않습니다. 테스트 데이터 변경과 정리는 각 컬렉션의 정책을 따릅니다.
 
 ### 5. Codebase Memory MCP 설치 및 코드 탐색
 

@@ -68,6 +68,33 @@ test('company collection coverage distinguishes eligible filings, stored origina
   await expect(empty.getByRole('definition')).toHaveText(['0', '0', '—']);
 });
 
+test('company search hides stale rows after 503 and retries the same query', async ({ page }) => {
+  const table = page.getByRole('table', { name: '기업 및 공시 목록' });
+  const apple = table.getByRole('checkbox', { name: '일괄 수집 대상 AAPL' });
+  const microsoft = table.getByRole('checkbox', { name: '일괄 수집 대상 MSFT' });
+  await expect(apple).toBeVisible();
+  await expect(microsoft).toBeVisible();
+
+  const companySearch = (url: URL) => url.pathname === '/api/remote-proxy/api/sec/companies'
+    && url.searchParams.get('q') === 'aapl' && url.searchParams.get('page') === '1';
+  await page.route(companySearch, route => route.fulfill({
+    status: 503, json: { message: 'Fixture company failure' },
+  }), { times: 1 });
+  await page.getByPlaceholder('티커 또는 기업명').fill('  aapl  ');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
+  await expect(table.getByText('기업 조회에 실패했습니다.')).toBeVisible();
+  await expect(apple).toHaveCount(0);
+  await expect(microsoft).toHaveCount(0);
+
+  const retry = page.waitForResponse(response => companySearch(new URL(response.url())));
+  await page.getByRole('button', { name: '기업 조회 재시도' }).click();
+  expect((await retry).status()).toBe(200);
+  await expect(apple).toBeVisible();
+  await expect(microsoft).toHaveCount(0);
+  await page.getByRole('button', { name: '검색 초기화' }).click();
+  await expect(microsoft).toBeVisible();
+});
+
 test('company paging, selected scope and refresh', async ({ page }) => {
   const companies = page.locator('section').filter({ has: page.getByRole('heading', { name: '기업 및 공시', exact: true }) });
   await companies.getByRole('button', { name: '다음', exact: true }).click();

@@ -1,5 +1,11 @@
 # 리서치 캔버스 문서
 
+**처음 운영할 때는 [첫 10분과 로컬 기동](stock/INDEX.md#setup)부터 시작하세요.**
+
+- 장애가 나면 [로그 위치](stock/INDEX.md#service-logs)와 [증상별 복구](stock/INDEX.md#triage)를 확인합니다.
+- 검색 화면을 고칠 때는 [코드 경로와 회귀 검사](stock/INDEX.md#maintain-sec)를 따라갑니다.
+- 버전 전환 전에는 [배포와 롤백](stock/INDEX.md#release), [리허설 결과와 미확인 범위](stock/INDEX.md#validation)를 확인합니다.
+
 - [통합 설계 문서](stock/INDEX.md)에서 서비스 실행, 기능, 개발·운영과 검증 기준을 확인합니다.
 - [시작 가이드](human-docs/시작가이드.md), [전체 시스템 런북](human-docs/system-runbook.html), [캔버스 실습 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html)은 작성자 참고 자료입니다.
 
