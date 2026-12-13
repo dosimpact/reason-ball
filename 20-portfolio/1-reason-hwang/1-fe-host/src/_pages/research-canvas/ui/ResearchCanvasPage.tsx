@@ -235,6 +235,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
   const shareLinkInput = useRef<HTMLInputElement>(null);
   const homePicker = useRef<HTMLSelectElement>(null);
   const shareTrigger = useRef<HTMLButtonElement>(null);
+  const canvasBodyRef = useRef<HTMLDivElement>(null);
   const canvasPaneRef = useRef<HTMLDivElement>(null);
   const { returnToReading, askAboutSelection, restoreReadingPosition, clearReadingPosition } =
     useCanvasReadingPosition(canvasPaneRef, focusQuestion, () => activatePane("canvas"));
@@ -468,7 +469,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     followChat.current = true;
     clearReadingPosition();
     setActivePane("canvas");
-    if (canvasPaneRef.current) canvasPaneRef.current.scrollTop = 0;
+    if (canvasBodyRef.current) canvasBodyRef.current.scrollTop = 0;
     setSelection({ ids: [] });
     setComposerQuote(undefined);
     setTitleInput(undefined);
@@ -1306,6 +1307,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
             onHistory={moveHistory} onLogout={logout} />
         </div>
       </header>
+      <div ref={canvasBodyRef} className="research-canvas-body" tabIndex={0} role="group" aria-label="캔버스 본문">
       {(outputWait || outputBlockers.length > 0 || readOnly) && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="고정본 발행 및 PDF 준비 상태">
         <p role="status">{outputWait || outputBlockers.length > 0
           ? <>고정본 발행과 PDF를 사용하려면 캔버스가 준비되어야 합니다. {outputWait}</>
@@ -1377,7 +1379,8 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         <LayoutDashboard size={28} aria-hidden="true" /><h2>캔버스</h2>
         <p>대화에서 만든 차트와 표가 여기에 표시됩니다.</p>
       </div>}
-      </div>;
+      </div>
+    </div>;
   const chatPane = <aside ref={chatPaneRef} id="research-canvas-chat" className="research-canvas-chat-pane" aria-label="분석 대화" tabIndex={-1}>
         <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}
           onScroll={({ currentTarget: log }) => {

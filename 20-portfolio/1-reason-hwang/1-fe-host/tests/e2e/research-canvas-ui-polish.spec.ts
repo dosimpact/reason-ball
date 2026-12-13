@@ -140,7 +140,16 @@ test.describe("mobile touch", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/research-canvas?thread=${threadId}`);
     const block = page.getByRole("article", { name: "항목 8", exact: true });
+    const pane = page.getByRole("region", { name: "분석 캔버스", exact: true });
+    const body = pane.getByRole("group", { name: "캔버스 본문", exact: true });
+    const header = pane.locator(".research-canvas-document-header");
+    const headerTop = await header.evaluate(node => node.getBoundingClientRect().top);
     await block.scrollIntoViewIfNeeded();
+    await expect(pane).toHaveCSS("overflow", "clip");
+    await expect(body).toHaveCSS("scrollbar-width", "none");
+    expect(await body.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    expect(await pane.evaluate(node => node.scrollTop)).toBe(0);
+    expect(await header.evaluate(node => node.getBoundingClientRect().top)).toBe(headerTop);
     const firstSelection = block.getByRole("button", { name: "항목 8", exact: true });
     const secondSelection = page.getByRole("button", { name: "항목 9", exact: true });
     await firstSelection.tap();
