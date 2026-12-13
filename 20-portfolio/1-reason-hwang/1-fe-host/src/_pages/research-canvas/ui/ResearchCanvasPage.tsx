@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, Ellipsis, FolderOpen, House, LayoutDashboard, Library, LoaderCircle, LogOut, Pencil, Plus, Redo2, Send, Square, Undo2, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, FolderOpen, House, LayoutDashboard, Library, LoaderCircle, LogOut, Pencil, Plus, Send, Square, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -31,6 +31,7 @@ import { canvasValueKey, describeCanvasSaveConflict, type CanvasConflict } from 
 import { canvasReferenceIds, MAX_CANVAS_REFERENCES, retainCanvasSelection, selectCanvasBlock, type CanvasSelection } from "../model/canvas-selection";
 import { ResearchCanvasPromptInput } from "./ResearchCanvasPromptInput";
 import { ResearchCanvasActivity } from "./ResearchCanvasActivity";
+import { ResearchCanvasActions } from "./ResearchCanvasActions";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import { ResearchCanvasPeriodControls } from "./ResearchCanvasPeriod";
 import { ResearchCanvasInlineAnswer } from "./ResearchCanvasInlineAnswer";
@@ -1297,19 +1298,11 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
           <Button ref={shareTrigger} size="sm" variant="outline" disabled={locked || !allReady}
             aria-describedby={outputWait || outputBlockers.length || readOnly ? "canvas-output-status" : undefined}
             title="고정본 발행" aria-label="고정본 발행" onClick={() => openShareForm(canvas.title)}><Send aria-hidden="true" /><span>고정본 발행</span></Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger disabled={busy} aria-label="캔버스 작업" title="캔버스 작업" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
-              <Ellipsis aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="research-canvas-actions-menu">
-              <DropdownMenuItem disabled={locked || !past.current.length} onClick={() => moveHistory(true)}><Undo2 aria-hidden="true" /> 되돌리기</DropdownMenuItem>
-              <DropdownMenuItem disabled={locked || !future.current.length} onClick={() => moveHistory(false)}><Redo2 aria-hidden="true" /> 다시 실행</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={busy || !allReady} onClick={() => window.print()}><ArrowDownToLine aria-hidden="true" /> PDF / 인쇄</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={running || savingState || sharing} onClick={logout}><LogOut /> 로그아웃</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ResearchCanvasActions key={canvas.id} busy={busy}
+            program={materialized?.blocks.length ? materialized.program : undefined}
+            canUndo={!locked && !!past.current.length} canRedo={!locked && !!future.current.length}
+            canPrint={!busy && allReady} canLogout={!running && !savingState && !sharing}
+            onHistory={moveHistory} onLogout={logout} />
         </div>
       </header>
       {(outputWait || outputBlockers.length > 0 || readOnly) && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="고정본 발행 및 PDF 준비 상태">

@@ -409,3 +409,33 @@ test("uses visible order for Alt and preserves a pinned slot on a root-bottom dr
   expect(stored("third")?.pinned).toBe(true);
   expect(fixture.writes).toHaveLength(4);
 });
+
+test("copies the entire OpenUI Lang program even with one block selected", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async (text: string) => { sessionStorage.setItem("copied-program", text); } },
+  }));
+  const { actions, region } = await openGrid(page);
+  const first = region.getByRole("article", { name: "첫 근거", exact: true });
+  await first.hover();
+  await first.getByRole("button", { name: "첫 근거", exact: true }).click();
+  await expect(first).toHaveAttribute("data-selected", "true");
+  await actions.click();
+  await page.getByRole("menuitem", { name: "전체 OpenUI Lang 복사" }).click();
+  await expect(page.getByText("캔버스 전체 OpenUI Lang을 복사했습니다.")).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied-program"))).toBe(gridProgram);
+});
+
+test("offers manual OpenUI Lang copying when clipboard access fails", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async () => { throw new Error("Permission denied"); } },
+  }));
+  const { actions } = await openGrid(page);
+  await actions.click();
+  await page.getByRole("menuitem", { name: "전체 OpenUI Lang 복사" }).click();
+  const source = page.getByRole("textbox", { name: "캔버스 전체 OpenUI Lang" });
+  await expect(source).toHaveValue(gridProgram);
+  await expect(source).toBeFocused();
+  await expect.poll(() => source.evaluate((node: HTMLTextAreaElement) => node.selectionEnd - node.selectionStart)).toBe(gridProgram.length);
+  await page.keyboard.press("Escape");
+  await expect(source).toHaveCount(0);
+});

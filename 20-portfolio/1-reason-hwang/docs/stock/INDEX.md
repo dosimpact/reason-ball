@@ -185,6 +185,8 @@ checkpoint가 상태 원본이고 repository의 thread values는 검색용 사�
 
 블록은 출처와 기준일 요약을 유지하며 편집·공유·고정본에서 별도의 **데이터 근거** 펼침 영역을 표시하지 않습니다. 조회 조건과 시각 등 원래의 메타데이터는 저장과 발행에 유지합니다.
 
+**RC-COPY-001**. **캔버스 작업 → 전체 OpenUI Lang 복사**는 선택한 블록 수에 관계없이 현재 작업본의 전체 프로그램을 복사합니다. 이전 형식의 블록별 프로그램은 `materializeCanvas`가 합친 문서를 사용합니다. 실행용 그리드, 대화 이력, 별도로 저장된 상태와 조회 결과는 추가하지 않습니다. 빈 캔버스에서는 복사가 비활성화됩니다. 복사 성공 시 알림을 표시하고, 클립보드 접근이 실패하면 읽기 전용 창에서 전체 코드를 선택해 줍니다.
+
 ### 그래프, 조사 스킬과 데이터
 
 **RC-GRAPH-001 / 002.** `3-langgraph-fast/src/graph/agents/research_canvas_agent/`의 `workflow.py`가 턴 준비와 기준 리비전을 확인합니다. 스킬 메타데이터를 준비한 후 `prepare_research → model ↔ tools → finalize_research → commit_turn`을 거칩니다. `nodes/`는 준비·실행·편집·커밋, `tools/research/`는 조회·결정적 계산, `tools/editing/`는 편집 입력, `prompts/`는 조사 지침을 맡습니다. 작업본 없는 직접 호출은 패치와 결과를 반환합니다. 이동·삭제·특정 위치 추가는 저장된 작업본에서 실행합니다. Studio는 `pnpm -C 3-langgraph-fast dev:langgraph`를 사용하고 `research_canvas_agent`를 선택합니다. 기존 `desk_agent` 및 과거 인터럽트 요청 이름은 호환합니다.
@@ -636,6 +638,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**RC-COPY-001 · 2026-12-13**. §4 캔버스 작업에 전체 코드 복사를 추가했습니다. Storybook 2건, Chromium E2E 3건과 Playwright MCP에서 메뉴 활성화, 단일 블록 선택 후 전체 문서 일치, 권한 거부 시 수동 복사와 헤더 배치를 확인했습니다. 브라우저 클립보드는 테스트 대역으로 검증했습니다. lint와 보고서 제외 타입 검사가 통과했고 전체 타입 검사에는 graph-dec13-followup 임시 테스트 3개의 fixture 오류가 남았습니다.
 
 **RC-DRAFT-001 · 2026-12-13**. §4 블록의 중복 근거 상세를 제거했습니다. Grid Storybook 10건과 Chromium E2E 2건에서 출처 링크, 기준일, 발행 데이터 보존을 확인했습니다. 기간 테스트는 폐기된 선택 상자 대신 새로고침으로 복원된 화면을 검사합니다. lint와 보고서 제외 타입 검사는 통과했고 전체 타입 검사에는 graph-dec13-followup 임시 테스트 오류가 남았습니다.
 
