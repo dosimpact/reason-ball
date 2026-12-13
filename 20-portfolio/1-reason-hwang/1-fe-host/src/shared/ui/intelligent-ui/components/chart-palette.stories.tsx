@@ -120,6 +120,9 @@ export const ThemedSeries: StoryObj<typeof meta> = {
           await expect(series[index]).toEqual(channels(color));
           await expect(contrast(color, token("surface"))).toBeGreaterThanOrEqual(4.5);
         }
+        for (const direction of ["up", "down", "neutral"]) {
+          await expect(contrast(token(direction), token("surface"))).toBeGreaterThanOrEqual(4.5);
+        }
         const compactPaths = compactLegend.getByRole("img", { name: /^line chart/ }).querySelectorAll("path");
         await expect([...compactPaths].map(path => channels(getComputedStyle(path).stroke))).toEqual(["2", "7"].map(name => channels(token(name))));
         const compactKeys = [...canvas.getByTestId("compact-legend-chart").querySelectorAll(".iui-chart-legend i")];

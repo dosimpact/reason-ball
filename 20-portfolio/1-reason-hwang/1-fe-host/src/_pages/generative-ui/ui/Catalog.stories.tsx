@@ -277,10 +277,18 @@ export const Colors: Story = {
     window.history.replaceState(null, "", "#colors");
     return () => { window.history.replaceState(null, "", previous); };
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Colors" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Colors" })).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.queryByRole("region", { name: "상태·장식" })).not.toBeInTheDocument();
+    const backgrounds = within(canvas.getByRole("region", { name: "상태 배경" }));
+    await expect(backgrounds.getAllByRole("listitem")).toHaveLength(6);
+    await expect(backgrounds.getByRole("button", { name: "success 이름 복사" })).toBeVisible();
+    if (args.theme === "light") {
+      await waitFor(() => expect(backgrounds.getAllByRole("button", { name: /HEX 복사$/ }).map(el => el.textContent))
+        .toEqual(["#E3EDF5", "#ECF0E8", "#F6E4D2", "#F8E7E3", "#EEE8F5", "#E5DFE1"]));
+    }
     const base = within(canvas.getByRole("region", { name: "기준색" }));
     await expect(base.getAllByRole("listitem")).toHaveLength(5);
     await waitFor(() => expect(base.getByRole("button", { name: "--iui-steel-blue HEX 복사" })).toHaveTextContent(/^#[A-F0-9]{6}$/));

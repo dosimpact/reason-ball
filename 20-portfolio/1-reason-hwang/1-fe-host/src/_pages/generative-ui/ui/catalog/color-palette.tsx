@@ -14,9 +14,8 @@ const palettes = [
     .map(token => ({ name: token.replace("-", ""), variable: `--iui-${token}` })) },
   { title: "상승·하락·보합", colors: CHART_COLOR_TOKENS.filter(token => !/^chart-\d+$/.test(token))
     .map(name => ({ name, variable: `--iui-${name}` })) },
-  { title: "상태·장식", colors: statuses.map(name => ({ name, variable: `--iui-${name}` })) },
   { title: "텍스트·배경", colors: neutrals.map(name => ({ name, variable: `--iui-${name}` })) },
-  { title: "상태 배경", colors: statuses.map(name => ({ name: `--iui-${name}-soft`, variable: `--iui-${name}-soft` })) },
+  { title: "상태 배경", colors: statuses.map(name => ({ name, variable: `--iui-${name}-soft` })) },
   { title: "차트 배경·축", colors: chartParts.map(name => ({ name: `--chart-${name}`, variable: `--chart-${name}` })) },
 ];
 
@@ -83,7 +82,7 @@ export function ColorPalette({ groups, theme, notify }: {
     </section>)}
     {groups.length > 0 && <section aria-label="OpenUI Lang 예제">
       <h3>OpenUI Lang</h3>
-      <pre>root = Col([Text("매출", "md", "chart1"), Text("영업이익", "md", "success")]);</pre>
+      <pre>root = Box([Text("영업이익", "md", "success")], null, null, 3, "success", "lg")</pre>
     </section>}
   </div>;
 }

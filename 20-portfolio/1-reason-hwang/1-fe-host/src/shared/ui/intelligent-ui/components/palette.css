@@ -25,18 +25,19 @@
   --iui-pink-soft: color-mix(in srgb, var(--iui-pink) 6%, var(--iui-alabaster-grey));
   --iui-on-status: var(--background);
 
-  /* Keep the series order blue, teal, purple, orange, pink, cyan, olive, red. */
-  --iui-chart-1: var(--iui-info);
-  --iui-chart-2: #1e6f61;
-  --iui-chart-3: #6a4a89;
-  --iui-chart-4: #995024;
-  --iui-chart-5: #934166;
-  --iui-chart-6: #216d83;
-  --iui-chart-7: #5b671f;
-  --iui-chart-8: #a6403c;
-  --iui-chart-neutral: #535e6c;
-  --iui-chart-up: var(--iui-success);
-  --iui-chart-down: var(--iui-danger);
+  /* Robinhood-inspired blue, teal, purple, orange, pink, cyan, lime, red.
+     Darken the light-theme colors for 4.5:1 contrast on white. */
+  --iui-chart-1: #006fec;
+  --iui-chart-2: #008564;
+  --iui-chart-3: #843aff;
+  --iui-chart-4: #c45100;
+  --iui-chart-5: #d00082;
+  --iui-chart-6: #007ba0;
+  --iui-chart-7: #707c00;
+  --iui-chart-8: #e01440;
+  --iui-chart-neutral: #6a7278;
+  --iui-chart-up: #008703;
+  --iui-chart-down: #d64100;
 }
 
 .dark:not([data-openui-theme], [data-theme]),
@@ -56,15 +57,15 @@
   --iui-pink-soft: #462f42;
   --iui-on-status: var(--background);
 
-  --iui-chart-1: var(--iui-info);
-  --iui-chart-2: #7ac8b8;
-  --iui-chart-3: #c6ade3;
-  --iui-chart-4: var(--iui-sandy-brown);
-  --iui-chart-5: #e4a1c3;
-  --iui-chart-6: #81cadd;
-  --iui-chart-7: #c1ce80;
-  --iui-chart-8: #f49890;
-  --iui-chart-neutral: #adbbc8;
-  --iui-chart-up: var(--iui-success);
-  --iui-chart-down: var(--iui-danger);
+  --iui-chart-1: #399eff;
+  --iui-chart-2: #00e0ae;
+  --iui-chart-3: #ad83ff;
+  --iui-chart-4: #ff9a18;
+  --iui-chart-5: #ff60b2;
+  --iui-chart-6: #00d4ff;
+  --iui-chart-7: #c3f53c;
+  --iui-chart-8: #ff526b;
+  --iui-chart-neutral: #b4bdc2;
+  --iui-chart-up: #00c805;
+  --iui-chart-down: #ff5000;
 }
