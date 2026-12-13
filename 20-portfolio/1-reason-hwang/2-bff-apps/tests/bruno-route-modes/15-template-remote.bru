@@ -1,0 +1,17 @@
+meta {
+  name: template-remote
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{appUrl}}/remotes/template/remoteEntry.js
+  body: none
+  auth: none
+}
+
+tests {
+  test("template-remote follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("remoteStatus")));
+  });
+}

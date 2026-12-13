@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { RESEARCH_CANVAS_BLOCK_LIMIT_MESSAGE } from "@/shared/lib/research-canvas-snapshot";
 import { blockEvidence, blockQueryContext, currentCanvasQueryResults } from "./canvas-query-context";
-import { canvasStatements, extractBlockProgram, renderCanvasProgram, validateCanvasBlockStructure } from "./canvas-program";
+import { canvasStatements, extractBlockProgram, renderCanvasProgram, validateCanvasBlockStructure, visibleCanvasSiblings } from "./canvas-program";
 import { canvasQueryKey, researchCanvasSnapshot } from "./research-canvas";
 import { indexInlineProgram, inlineProgramIncludesAnswer, mergeCanvasPatch, pinInlineBlock, validateCanvasProgram } from "./incremental-editing";
 
 const baseProgram = [
   "root = Col([parent, sibling])",
-  'parent = Card([Title("분석"), notice])',
-  'notice = Disclosure("안내", [Text("오래된 문장")])',
+  'parent = Col([Title("분석"), notice])',
+  'notice = Card([Title("안내"), Text("오래된 문장")])',
   'sibling = Card([Text("유지할 설명")])',
 ].join("\n");
 
@@ -16,7 +16,7 @@ describe("Research Canvas incremental editing", () => {
   it.each([
     ['Row([first], 8, "start", "between", true)', 'Row([first, added], 8, "start", "between", true)'],
     ['Card([first])', 'Card([first, added])'],
-    ['Disclosure("Reference", [first])', 'Disclosure("Reference", [first, added])'],
+    ['Card([Title("Reference"), first])', 'Card([Title("Reference"), first, added])'],
   ])("appends only within the existing child slot of %s", (before, after) => {
     const snapshot = indexInlineProgram(`root = ${before}\nfirst = Card([Text("first")])`);
     const patch = { type: "patch" as const, program: `root = ${after}\nadded = Card([Text("added")])` };
@@ -71,7 +71,7 @@ describe("Research Canvas incremental editing", () => {
     const next = mergeCanvasPatch(base, {
       type: "patch",
       selectedIds: [notice.id],
-      program: 'notice = Disclosure("안내", [Text("새 문장")])',
+      program: 'notice = Card([Title("안내"), Text("새 문장")])',
     }, [notice.id]);
 
     expect(next.blocks.map(block => block.id)).toEqual([parent.id, notice.id, sibling.id]);
@@ -86,9 +86,9 @@ describe("Research Canvas incremental editing", () => {
     const base = indexInlineProgram(baseProgram);
     const [parent, notice] = base.blocks;
     for (const [id, program] of [
-      [notice.id, 'notice = Disclosure("안내", [Text("새 문장")])\nsibling = Card([Text("수정")])'],
+      [notice.id, 'notice = Card([Title("안내"), Text("새 문장")])\nsibling = Card([Text("수정")])'],
       [parent.id, 'parent = Card([Title("제목만")])'],
-      [notice.id, 'notice = Disclosure("안내", [missing])'],
+      [notice.id, 'notice = Card([Title("안내"), missing])'],
     ]) {
       expect(() => mergeCanvasPatch(base, { type: "patch", program }, [id])).toThrow();
     }
@@ -123,6 +123,22 @@ describe("Research Canvas incremental editing", () => {
     expect(() => mergeCanvasPatch(base, { type: "patch", program: program.replace("parent, sibling", "sibling, parent") }, [])).toThrow();
   });
 
+  it.each([4, 10_000])("appends new blocks after the saved visible order at y=%i", y => {
+    const indexed = indexInlineProgram('root = Row([first, second])\nfirst = Card([Text("첫째")])\nsecond = Card([Text("둘째")])');
+    const [first, second] = indexed.blocks;
+    const base = { ...indexed, blocks: [{ ...first, layout: { ...first.layout, x: 12, y } }, second] };
+    const program = 'root = Row([first, second, added])\nadded = Card([Text("셋째")])';
+    const inline = indexInlineProgram('root = Col([added])\nadded = Card([Text("셋째")])');
+    const patched = mergeCanvasPatch(base, { type: "patch", program }, []);
+    const pinned = pinInlineBlock(base, inline, inline.blocks[0].id, {});
+
+    for (const result of [patched, pinned]) {
+      const added = result.blocks.find(block => block.declaration === "added")!;
+      expect(visibleCanvasSiblings(result, added.id)).toEqual([second.id, first.id, added.id]);
+      expect(result.blocks.slice(0, 2)).toEqual(base.blocks);
+    }
+  });
+
   it("pins a dependency closure under the destination, shares ticker, and isolates same-name local state", () => {
     const base = indexInlineProgram(`${baseProgram}
 $ticker = "NVDA"
@@ -149,6 +165,14 @@ $threshold = 4`);
     expect(statements.has("omitted")).toBe(false);
     expect(result.state).toEqual({ $threshold: 7, $period: "60", $ticker: "NVDA", $threshold_2: 14 });
     expect(result).not.toHaveProperty("ticker");
+  });
+
+  it("rejects an explicit Card destination for an inline import", () => {
+    const base = indexInlineProgram(baseProgram);
+    const inline = indexInlineProgram('root = Col([Card([Text("가져올 블록")])])');
+    expect(() => pinInlineBlock(base, inline, inline.blocks[0].id, {}, base.blocks[1].id))
+      .toThrow("이 블록은 다른 블록을 포함할 수 없습니다.");
+    expect(base.program).toBe(baseProgram);
   });
 
   it("recognizes matching inline prose without suppressing unrelated response text", () => {

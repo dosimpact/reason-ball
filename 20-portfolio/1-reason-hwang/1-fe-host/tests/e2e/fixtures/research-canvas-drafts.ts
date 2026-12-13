@@ -32,7 +32,15 @@ export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(
   initial?: ResearchCanvas;
 } = {}) {
   const drafts = new Map<string, Stored>();
-  if (initial?.threadId) drafts.set(initial.threadId, { document: initial, revision: 1 });
+  function seed(document: ResearchCanvas) {
+    const threadId = document.threadId ?? randomUUID();
+    drafts.set(threadId, { document: { ...document, threadId }, revision: 1 });
+  }
+  if (initial) seed(initial);
+  await page.route("**/api/research-canvas/threads", route => route.fulfill({
+    json: { items: Array.from(drafts.values(), ({ document: { id, title, threadId } }) => ({ id, title, threadId })) },
+  }));
+  await page.route("**/api/fastapi-langgraph/threads/*", route => route.fulfill({ json: { status: "idle" } }));
   const reads: string[] = [];
   const writes: { expectedRevision: number; changes: Partial<ResearchCanvas> }[] = [];
   let threadCreations = 0;
@@ -85,5 +93,5 @@ export async function mockCanvasDrafts(page: Page, { firstThreadId = randomUUID(
     drafts.set(threadId, { document, revision: draft.revision + 1 });
   }
 
-  return { drafts, reads, writes, commit, threadCreations: () => threadCreations };
+  return { drafts, reads, writes, commit, seed, threadCreations: () => threadCreations };
 }

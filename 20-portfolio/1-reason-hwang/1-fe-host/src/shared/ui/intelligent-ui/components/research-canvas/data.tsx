@@ -1,11 +1,13 @@
 "use client";
 
+import { fieldLabel } from "../field-label";
 import { defineComponent } from "@openuidev/react-lang";
 import { createContext, useContext } from "react";
 import { z } from "zod/v4";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
-export const ResearchCanvasSourceContext = createContext<readonly string[]>([]);
+type VisibleEvidence = { source?: string; sourceUrl?: string; asOf?: string };
+export const ResearchCanvasSourceContext = createContext<{ urls: readonly string[]; evidence?: readonly VisibleEvidence[] }>({ urls: [] });
 
 const observation = z.object({ date: z.string(), value: z.number().nullable() });
 const filing = z.object({
@@ -33,12 +35,12 @@ const FREQUENCY_LABELS: Readonly<Record<string, string>> = {
   quarterly: "분기",
 };
 
-function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> }) {
-  const visibleSourceUrls = useContext(ResearchCanvasSourceContext);
+function ResearchCanvasDataView({ props, openuiComponent }: { props: z.infer<typeof propsSchema>; openuiComponent: "ResearchCanvasData" | "DeskData" }) {
+  const { urls: visibleSourceUrls, evidence } = useContext(ResearchCanvasSourceContext);
   const parsed = result.safeParse(props.result);
   if (!parsed.success) return null;
   const { source, sourceUrl, unit, frequency, asOf, rows, error } = parsed.data;
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <p data-openui-component={openuiComponent} role="alert">{error}</p>;
   const isSec = props.kind === "sec";
   const filings = isSec ? z.array(filing).safeParse(rows).data : undefined;
   const observations = isSec ? undefined : z.array(observation).safeParse(rows).data;
@@ -58,10 +60,11 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
     visibleSourceUrls.includes(validSourceUrl)
     || filings?.some(row => (row.filingUrl ?? row.url ?? row.sourceUrl) === validSourceUrl)
   );
-  const sourceLabel = sourceAlreadyVisible ? null : source || (validSourceUrl && (isSec ? "SEC EDGAR" : "FRED"));
-  const asOfLabel = asOf && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
+  const sameSource = evidence?.filter(item => sourceUrl ? item.sourceUrl === sourceUrl : !item.sourceUrl && item.source === source);
+  const sourceLabel = sourceAlreadyVisible || sameSource?.length ? null : source || (validSourceUrl && (isSec ? "SEC EDGAR" : "FRED"));
+  const asOfLabel = asOf && !sameSource?.some(item => item.asOf === asOf) && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
 
-  return <div className="min-w-0">
+  return <div data-openui-component={openuiComponent} className="min-w-0">
     {!isSec && frequency && <p className="mb-2 text-xs text-muted-foreground">
       관측 빈도 {FREQUENCY_LABELS[frequency] ?? frequency}
     </p>}
@@ -79,7 +82,7 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
             {row.fiscalQuarter && <><strong>{row.fiscalYear ? `FY${row.fiscalYear} ` : ""}{row.fiscalQuarter}</strong><br /></>}
             {row.periodStart ? `${row.periodStart} ~ ` : ""}{row.periodEnd}
           </TableCell>
-          <TableCell className="whitespace-normal">{row.label}</TableCell>
+          <TableCell className="whitespace-normal">{fieldLabel(row.label)}</TableCell>
           <TableCell className="text-right tabular-nums">{format.format(row.value)}{!sharedUnit && row.unit && ` ${row.unit}`}</TableCell>
           <TableCell>{url && SEC_SOURCE.test(url) ? <a className="underline" href={url} target="_blank" rel="noreferrer">{row.form} · {row.filed}</a> : <span title={row.accession}>{row.form} · {row.filed}</span>}</TableCell>
         </TableRow>;
@@ -108,7 +111,7 @@ export const ResearchCanvasData = defineComponent({
   name: "ResearchCanvasData",
   description: "Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred.",
   props: propsSchema,
-  component: ResearchCanvasDataView,
+  component: ({ props }) => <ResearchCanvasDataView props={props} openuiComponent="ResearchCanvasData" />,
 });
 
 // Retain the DSL used by canvas snapshots saved before the feature rename.
@@ -117,5 +120,5 @@ export const LegacyDeskData = defineComponent({
   description: "Compatibility alias for saved programs. Use ResearchCanvasData in new programs.",
   // The catalog generator needs a separate schema identity to emit both names.
   props: propsSchema.extend({}),
-  component: ResearchCanvasDataView,
+  component: ({ props }) => <ResearchCanvasDataView props={props} openuiComponent="DeskData" />,
 });

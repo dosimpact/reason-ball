@@ -3,22 +3,26 @@ from __future__ import annotations
 
 import importlib
 import json
-from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import HTTPException
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.identifiers import LEGACY_RESEARCH_CANVAS_GRAPH_ID, RESEARCH_CANVAS_GRAPH_ID
-from graph.provider.agy_task import agy_tasks_enabled
+from graph.identifiers import (
+    LEGACY_RESEARCH_CANVAS_GRAPH_ID,
+    RESEARCH_CANVAS_GRAPH_ID,
+    canonical_chat_graph,
+)
+from infrastructure.llm.agy_task import agy_tasks_enabled
 from server.assistants.models import AssistantCreate, GraphSchemaNoId
+from server.distribution import distribution_file
 
 
 class GraphRegistry:
     # Unknown/new graphs fail safe: interruption may require manual review.
     read_only_graphs = frozenset({
         "main_graph", "simple_llm", "technical_analysis_graph", "price_agent",
-        "starter_graph", "technical_analysis_agent", "technical_analysis_canvas_agent",
+        "starter_graph",
         LEGACY_RESEARCH_CANVAS_GRAPH_ID, RESEARCH_CANVAS_GRAPH_ID,
     })
 
@@ -31,7 +35,7 @@ class GraphRegistry:
         if graphs is not None:
             self.graphs = graphs
             return
-        catalog = json.loads((Path(__file__).resolve().parents[2] / "langgraph.json").read_text())
+        catalog = json.loads(distribution_file("langgraph.json").read_text(encoding="utf-8"))
         for graph_id, target in catalog["graphs"].items():
             path, symbol = target.split(":", 1)
             module = path.removeprefix("./src/").removesuffix(".py").replace("/", ".")
@@ -42,6 +46,8 @@ class GraphRegistry:
             ).with_config(exported.config)
 
     def get(self, graph_id):
+        if graph_id not in self.graphs:
+            graph_id = canonical_chat_graph(graph_id)
         if graph_id not in self.graphs:
             raise HTTPException(404, "Graph not found")
         return self.graphs[graph_id]

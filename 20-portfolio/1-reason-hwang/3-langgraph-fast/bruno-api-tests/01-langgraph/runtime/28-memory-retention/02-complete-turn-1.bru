@@ -1,0 +1,26 @@
+meta {
+  name: LG-MEMORY-001 complete-turn-1
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{memoryUrl}}/threads/{{qaThread}}/runs/wait
+  body: json
+  auth: none
+}
+
+body:json {
+  {"assistant_id":"qa_parity_graph","input":{"delay":0},"stream_mode":["custom"]}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("complete-turn-1", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().completed).to.equal(1);
+  });
+}

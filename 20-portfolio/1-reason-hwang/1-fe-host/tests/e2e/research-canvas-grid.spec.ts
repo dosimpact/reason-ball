@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { expect, test, type Locator, type Page } from "./fixtures/canvas-session";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 
 const gridProgram = [
@@ -84,6 +84,28 @@ test("uses one column and natural heights for every group in an older two-column
   }
 
   await expectSingleColumn();
+  const toolbar = second.getByRole("group", { name: "둘째 근거 블록 도구" });
+  const parentToolbar = analysis.getByRole("group", { name: "분석 블록 도구", exact: true });
+  const card = second.locator(":scope > .research-canvas-block-content > [data-slot=card]");
+  const resting = await bounds(card);
+  await expect(toolbar).toHaveCSS("pointer-events", "none");
+  await second.hover();
+  const hoverColor = await second.evaluate(node => getComputedStyle(node).borderTopColor);
+  await expect(second).toHaveCSS("outline-style", "none");
+  await expect(toolbar).toHaveCSS("opacity", "1");
+  await expect(parentToolbar).toHaveCSS("opacity", "0");
+  await toolbar.hover();
+  expect(await bounds(card)).toEqual(resting);
+  await second.getByText("거래량 추이").click();
+  await expect(second).toHaveAttribute("data-selected", "true");
+  await expect(second).toHaveCSS("border-color", "rgb(37, 99, 235)");
+  await expect(second).toHaveCSS("outline-style", "none");
+  await notes.hover();
+  await expect(notes).toHaveCSS("border-top-color", hoverColor);
+  expect(hoverColor).not.toBe("rgb(37, 99, 235)");
+  await expect(second).toHaveCSS("border-color", "rgb(37, 99, 235)");
+  await expect(toolbar).toHaveCSS("opacity", "0");
+  expect(await bounds(card)).toEqual(resting);
   expect((await bounds(second)).height).toBeGreaterThan((await bounds(first)).height);
   await expect(region.getByRole("button", { name: /크기 조절/ })).toHaveCount(0);
   await expect(region.locator(".react-resizable-handle")).toHaveCount(0);
@@ -98,7 +120,7 @@ test("uses one column and natural heights for every group in an older two-column
   expect(endGap).toBeGreaterThanOrEqual(-1);
   expect(endGap).toBeLessThan(32);
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(actions).toBeEnabled();
   await expectSingleColumn();
 });
@@ -168,7 +190,7 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   await expect(actions).toBeEnabled();
   expect(fixture.writes).toHaveLength(beforePinDrag + 1);
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(actions).toBeEnabled();
   await expectOrder(third, first, second);
   await expect(firstHandle).toBeDisabled();
@@ -222,19 +244,22 @@ test("keeps authored OpenUI Grid boundary groups in the same full-width column",
 test("selects sibling references, displays the source link, and freezes controls during a draft save", async ({ page }) => {
   const { region, actions } = await openGrid(page);
   const article = (title: string) => region.getByRole("article", { name: title, exact: true });
-  const select = (title: string) => article(title).getByRole("button", { name: title, exact: true });
-  await select("첫 근거").click();
-  await select("둘째 근거").click({ modifiers: ["Control"] });
+  async function select(title: string, modifiers: ("Control" | "Shift")[] = []) {
+    await article(title).hover();
+    await article(title).getByRole("button", { name: title, exact: true }).click({ modifiers });
+  }
+  await select("첫 근거");
+  await select("둘째 근거", ["Control"]);
   await expect(article("첫 근거")).toHaveAttribute("data-selected", "true");
   await expect(article("둘째 근거")).toHaveAttribute("data-selected", "true");
-  await select("첫 근거").click();
-  await select("셋째 근거").click({ modifiers: ["Shift"] });
+  await select("첫 근거");
+  await select("셋째 근거", ["Shift"]);
   for (const title of ["첫 근거", "둘째 근거", "셋째 근거"]) {
     await expect(article(title)).toHaveAttribute("data-selected", "true");
   }
 
   const first = article("첫 근거");
-  await expect(first.getByText("데이터 근거", { exact: true })).toBeHidden();
+  await expect(first.getByText("데이터 근거", { exact: true })).toHaveCount(0);
   await expect(first.getByRole("link", { name: "공개 데이터" })).toHaveAttribute("href", "https://example.com/data");
 
   const { promise: release, resolve } = Promise.withResolvers<void>();
@@ -299,13 +324,12 @@ test("keeps chart editing controls on hover and updates RSI without rerunning th
   expect(requests).toHaveLength(1);
 });
 
-test("keeps sibling Disclosure and editor undo across Escape and the next drop", async ({ page }) => {
+test("keeps sibling editor state and undo across Escape and the next drop", async ({ page }) => {
   const program = [
-    "root = Col([first, second, third, disclosure, memo])",
+    "root = Col([first, second, third, memo])",
     'first = Card([Title("첫 근거"), Text("첫 값")])',
     'second = Card([Title("둘째 근거"), Text("둘째 값")])',
     'third = Card([Title("셋째 근거"), Text("셋째 값")])',
-    'disclosure = Disclosure("펼침 상태", [Text("펼친 내용")])',
     'memo = RichTextEditor($memo, "편집기 기록")',
     '$memo = {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"초기 메모"}]}]}',
   ].join("\n");
@@ -313,9 +337,6 @@ test("keeps sibling Disclosure and editor undo across Escape and the next drop",
   const article = (name: string) => region.getByRole("article", { name, exact: true });
   const handle = article("첫 근거").getByRole("button", { name: "첫 근거 이동", exact: true });
   const editor = region.getByRole("textbox", { name: "편집기 기록", exact: true });
-  const body = region.getByText("펼친 내용", { exact: true });
-  await article("펼침 상태").locator("summary").click();
-  await expect(body).toBeVisible();
   await editor.fill("수정된 메모");
   await expect.poll(() => fixture.writes.length).toBeGreaterThan(0);
   await expect(actions).toBeEnabled();
@@ -325,7 +346,6 @@ test("keeps sibling Disclosure and editor undo across Escape and the next drop",
     await expect(region.getByRole("status", { name: "드롭 위치", exact: true })).toHaveText("셋째 근거 뒤로 이동");
   } });
   await expect(region.getByRole("status", { name: "드롭 위치", exact: true })).toHaveCount(0);
-  await expect(body).toBeVisible();
   await expect(editor).toHaveText("수정된 메모");
   expect(fixture.writes).toHaveLength(before);
   expect((await bounds(article("첫 근거"))).y).toBeLessThan((await bounds(article("셋째 근거"))).y);
@@ -333,7 +353,6 @@ test("keeps sibling Disclosure and editor undo across Escape and the next drop",
   await drag(page, handle, article("셋째 근거"), "after");
   await expect.poll(() => fixture.writes.length).toBe(before + 1);
   await expect(actions).toBeEnabled();
-  await expect(body).toBeVisible();
   await expect(editor).toHaveText("수정된 메모");
   await expect.poll(async () => (await bounds(article("첫 근거"))).y > (await bounds(article("셋째 근거"))).y).toBe(true);
 
@@ -389,4 +408,34 @@ test("uses visible order for Alt and preserves a pinned slot on a root-bottom dr
   await expect.poll(() => [stored("first")?.layout.y, stored("second")?.layout.y, stored("third")?.layout.y]).toEqual([0, 4, 8]);
   expect(stored("third")?.pinned).toBe(true);
   expect(fixture.writes).toHaveLength(4);
+});
+
+test("copies the entire OpenUI Lang program even with one block selected", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async (text: string) => { sessionStorage.setItem("copied-program", text); } },
+  }));
+  const { actions, region } = await openGrid(page);
+  const first = region.getByRole("article", { name: "첫 근거", exact: true });
+  await first.hover();
+  await first.getByRole("button", { name: "첫 근거", exact: true }).click();
+  await expect(first).toHaveAttribute("data-selected", "true");
+  await actions.click();
+  await page.getByRole("menuitem", { name: "전체 OpenUI Lang 복사" }).click();
+  await expect(page.getByText("캔버스 전체 OpenUI Lang을 복사했습니다.")).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied-program"))).toBe(gridProgram);
+});
+
+test("offers manual OpenUI Lang copying when clipboard access fails", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async () => { throw new Error("Permission denied"); } },
+  }));
+  const { actions } = await openGrid(page);
+  await actions.click();
+  await page.getByRole("menuitem", { name: "전체 OpenUI Lang 복사" }).click();
+  const source = page.getByRole("textbox", { name: "캔버스 전체 OpenUI Lang" });
+  await expect(source).toHaveValue(gridProgram);
+  await expect(source).toBeFocused();
+  await expect.poll(() => source.evaluate((node: HTMLTextAreaElement) => node.selectionEnd - node.selectionStart)).toBe(gridProgram.length);
+  await page.keyboard.press("Escape");
+  await expect(source).toHaveCount(0);
 });

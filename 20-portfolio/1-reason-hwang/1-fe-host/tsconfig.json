@@ -33,18 +33,19 @@
     "**/*.ts",
     "**/*.tsx",
     ".next-chat-activity-validation/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
     ".next-native-tools-validation/types/**/*.ts",
     ".next-openui-build/types/**/*.ts",
     ".next-openui-migration/types/**/*.ts",
     ".next-production/types/**/*.ts",
     ".next-sec-api-testing-validation/types/**/*.ts",
     ".next-sec-collector-validation/types/**/*.ts",
+    ".next-sec-graph-canvas-browser/types/**/*.ts",
     ".next-ta-canvas-validation/types/**/*.ts",
     ".next-ta-refresh-validation/types/**/*.ts",
     ".next-ta-split-validation/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-sec-graph-canvas-browser/types/**/*.ts"
+    "next-env.d.ts"
   ],
   "exclude": [
     "node_modules"

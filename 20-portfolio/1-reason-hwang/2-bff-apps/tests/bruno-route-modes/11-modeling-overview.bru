@@ -1,0 +1,17 @@
+meta {
+  name: modeling-overview
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{appUrl}}/api/sec/modeling/overview
+  body: none
+  auth: none
+}
+
+tests {
+  test("modeling-overview follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("overviewStatus")));
+  });
+}

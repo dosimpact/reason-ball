@@ -15,12 +15,13 @@ from langchain_core.language_models.fake_chat_models import (
     FakeMessagesListChatModel,
     GenericFakeChatModel,
 )
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from server import graph_registry as registry_module
+from server.runs.runtime import Runtime
 from settings import AppSettings
 
 
@@ -76,6 +77,8 @@ async def prepare(state: FixtureState):
 
 
 async def complete(state: FixtureState):
+    if state.get("mode") == "hold":
+        await asyncio.Event().wait()
     await asyncio.sleep(min(max(float(state.get("delay", 0.05)), 0), 60))
     if state.get("mode") == "error":
         raise ValueError("Intentional fixture error")
@@ -97,18 +100,22 @@ async def complete(state: FixtureState):
     return {"messages": [answer], "completed": state.get("completed", 0) + 1}
 
 
-CANVAS_CALLS = []
+COMPOSITION_CALLS = []
 
 
-class CanvasSpy(FakeMessagesListChatModel):
+class CompositionSpy(FakeMessagesListChatModel):
     def bind_tools(self, *args, **kwargs):
         return self
 
-    async def astream(self, messages, config=None, **kwargs):
-        CANVAS_CALLS.append(messages)
-        yield AIMessageChunk(
-            content='taLayout = Col([Markdown("고정 fixture의 검증된 지표 설명"), taPanel, taSignals], 4)'
-        )
+    def with_structured_output(self, schema):
+        return self
+
+    async def ainvoke(self, messages, config=None, **kwargs):
+        from tests.fixtures.openui_composition_model import CompositionModel
+
+        COMPOSITION_CALLS.append(messages)
+        return await CompositionModel().ainvoke(messages)
+
 
 
 class FixtureRegistry(registry_module.GraphRegistry):
@@ -129,23 +136,32 @@ class FixtureRegistry(registry_module.GraphRegistry):
         self.read_only_graphs = set(getattr(self, "read_only_graphs", ())) | {
             "qa_read_graph"
         }
-        from graph.primary_graphs.technical_analysis_canvas_agent.workflow import (
-            build_technical_analysis_canvas_agent,
+        from graph.agents.unified_chat_agent.workflow import (
+            build_unified_chat_agent,
         )
-        from graph.subgraph.openui_output.workflow import validate_program
+        from graph.subgraphs.openui_output.workflow import validate_program
+        from tests.fixtures.talib_http_app import fixed_followups
         from tests.test_technical_analysis_agent import fixture_fetcher
 
-        canvas = build_technical_analysis_canvas_agent(
-            model=CanvasSpy(responses=[]),
+        unified_chat = build_unified_chat_agent(
+            model=CompositionSpy(responses=[]),
             fetcher=fixture_fetcher,
             validator=validate_program,
+            followups=fixed_followups,
         )
-        self.graphs["technical_analysis_canvas_agent"] = canvas.builder.compile(
+        self.graphs["unified_chat_agent"] = unified_chat.builder.compile(
             checkpointer=self.checkpointer
         )
 
 
 registry_module.GraphRegistry = FixtureRegistry
+
+
+async def reject_startup_hydration(self: Runtime) -> None:
+    raise AssertionError("PostgreSQL runtime must not hydrate the full thread/run history")
+
+
+Runtime.hydrate = reject_startup_hydration
 
 from server import server as server_module
 
@@ -165,6 +181,6 @@ async def runtime_identity():
     }
 
 
-@app.get("/qa/canvas-model")
-async def canvas_model_calls():
-    return {"calls": len(CANVAS_CALLS)}
+@app.get("/qa/chat-composition")
+async def chat_composition_calls():
+    return {"calls": len(COMPOSITION_CALLS)}

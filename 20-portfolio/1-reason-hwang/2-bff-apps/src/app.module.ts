@@ -1,15 +1,18 @@
 import { SecModeling1794614400000 } from './us-corporate-filings/migrations/1794614400000-sec-modeling';
 import { SecDailyIndexRuns1795392000000 } from './us-corporate-filings/migrations/1795392000000-sec-daily-index-runs';
 import { Module } from '@nestjs/common';
-import { OpenDartModule } from './open-dart/open-dart.module';
+import { RouterModule } from '@nestjs/core';
+import { openDartRoute, OpenDartModule } from './open-dart/open-dart.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { appConfig, AppConfigService } from './shared/config.service';
-import { UsCorporateFilingsModule } from './us-corporate-filings/us-corporate-filings.module';
+import { usCorporateFilingsRoute, UsCorporateFilingsModule } from './us-corporate-filings/us-corporate-filings.module';
 import { InitialCollectorSchema1730000000000 } from './us-corporate-filings/migrations/1730000000000-initial-collector-schema';
 import { SecTwentyYearBackfill1787589300000 } from './us-corporate-filings/migrations/1787589300000-sec-twenty-year-backfill';
 import { FilingSourceDefault1787589400000 } from './us-corporate-filings/migrations/1787589400000-filing-source-default';
 import { FilingDatabaseContent1790000000000 } from './us-corporate-filings/migrations/1790000000000-filing-database-content';
 
+const localModules = appConfig.localDevToolsEnabled ? [OpenDartModule] : [];
+const localRoutes = appConfig.localDevToolsEnabled ? [openDartRoute] : [];
 
 @Module({
   imports: [TypeOrmModule.forRootAsync({
@@ -38,7 +41,8 @@ import { FilingDatabaseContent1790000000000 } from './us-corporate-filings/migra
         logging: false,
       };
     }
-  }), UsCorporateFilingsModule, OpenDartModule],
+  }), UsCorporateFilingsModule, ...localModules,
+  RouterModule.register([usCorporateFilingsRoute, ...localRoutes])],
   providers: [{ provide: AppConfigService, useValue: appConfig }],
 })
 export class AppModule { }

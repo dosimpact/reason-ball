@@ -1,0 +1,17 @@
+meta {
+  name: swagger-yaml
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{appUrl}}/docs/sec/openapi.yaml
+  body: none
+  auth: none
+}
+
+tests {
+  test("swagger-yaml follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("swaggerStatus")));
+  });
+}

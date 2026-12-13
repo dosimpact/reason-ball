@@ -6,6 +6,7 @@ const { documentFromBytes } = require('../dist/lib/sec/sec.utils');
 const { SecClientService } = require('../dist/lib/sec/sec.client');
 const { FilingService } = require('../dist/us-corporate-filings/service/filing.service');
 const { FilingBackfillService } = require('../dist/us-corporate-filings/service/filing-backfill.service');
+const { SecIxbrlService } = require('../dist/us-corporate-filings/service/sec-ixbrl.service');
 
 test('UTF-8 bytes, BOM, checksum and size are preserved', () => {
   const bytes = Buffer.from('\ufeff<html>보고서</html>');
@@ -38,14 +39,14 @@ function collectorHarness(client, failWrite = false) {
     async findOneByOrFail() { return row; },
     createQueryBuilder() {
       return { update() { return this; }, set(v) { this.values = v; return this; },
-        where() { return this; },
+        where(_condition, parameters) { this.requiredStatus = parameters.status; return this; },
         andWhere() { this.requireEmptyContent = true; return this; },
         async execute() {
           if (this.values.status === 'downloaded') {
             writes.push(this.values);
             if (failWrite) throw new Error('database write failed');
           }
-          if (row.status !== 'pending' || (this.requireEmptyContent && row.documentContent)) return;
+          if ((this.requiredStatus && row.status !== this.requiredStatus) || (this.requireEmptyContent && row.documentContent)) return;
           const values = { ...this.values };
           if (typeof values.retryCount === 'function') values.retryCount = row.retryCount + 1;
           Object.assign(row, values);
@@ -102,6 +103,45 @@ test('late successful worker also preserves the first committed body', async () 
   assert.equal(h.row.documentContent, 'winner');
 });
 
+test('overlapping collection preserves a success after another attempt recorded failure', async () => {
+  const pending = Promise.withResolvers();
+  let attempts = 0;
+  const h = collectorHarness({ downloadDocument: async () => {
+    if (++attempts === 1) return pending.promise;
+    throw new Error('first completed attempt failed');
+  } });
+  const successfulAttempt = h.service.downloadSingleFiling(h.row);
+  assert.equal(await h.service.downloadSingleFiling(h.row), 'failed');
+  pending.resolve(documentFromBytes(Buffer.from('collected body'), 'text/plain'));
+  assert.equal(await successfulAttempt, 'downloaded');
+  assert.equal(h.row.documentContent, 'collected body');
+  assert.equal(h.row.retryCount, 1);
+  assert.equal(h.row.errorMessage, null);
+});
+
+test('legacy stored bodies remain readable and receive a stable iXBRL source hash', async () => {
+  const documentContent = '<html>legacy report</html>';
+  const sourceHash = createHash('sha256').update(documentContent).digest('hex');
+  const row = { status: 'pending', documentContent, checksum: null };
+  const query = { select: () => query, addSelect: () => query, where: () => query, getOne: async () => row };
+  const repository = { createQueryBuilder: () => query };
+  const raw = new FilingService(repository);
+  const calls = [];
+  const xbrl = new SecIxbrlService(repository, { extract: async (...args) => { calls.push(args); return { sourceHash }; } });
+  const accessionNo = 'fixture';
+  assert.deepEqual(await raw.getContent('1', accessionNo), { content: documentContent, contentType: 'text/plain; charset=utf-8' });
+  assert.deepEqual(await xbrl.inspect('1', accessionNo, 'metadata'), { sourceHash });
+  assert.deepEqual(calls[0], ['metadata', { cik: '1', accessionNo, sourceHtml: documentContent, sourceHash }, {}]);
+  assert.deepEqual(await xbrl.inspect('1', accessionNo, 'facts', sourceHash), { sourceHash });
+  await assert.rejects(xbrl.inspect('1', accessionNo, 'facts', 'stale'), error => error.getStatus() === 409);
+  row.checksum = 'mismatch';
+  await assert.rejects(xbrl.inspect('1', accessionNo, 'metadata'), error => error.getStatus() === 409);
+  row.documentContent = null;
+  await assert.rejects(raw.getContent('1', accessionNo), error => error.getStatus() === 409);
+  await assert.rejects(xbrl.inspect('1', accessionNo, 'metadata'), error => error.getStatus() === 409);
+  assert.equal(calls.length, 2);
+});
+
 function metadataQuery(rows) {
   const query = new Proxy({}, { get(_target, key) {
     if (key === 'getCount') return async () => 1;
@@ -121,6 +161,16 @@ test('report page budget rejects oversized responses before loading bodies', asy
   const query = metadataQuery([{cik:'1',accessionNo:'one',formType:'10-K',reportDate:null,documentSizeBytes:String(65*1024*1024)}]);
   const service = new FilingService({ createQueryBuilder: () => query });
   await assert.rejects(service.listFilings({page:1,pageSize:50,includeContent:true,includeAmendments:false}), error => error.getStatus() === 413);
+});
+
+test('report page budget includes JSON escaping when the raw document fits', async () => {
+  const documentContent = '\x01'.repeat(11 * 1024 * 1024);
+  const row = { cik: '1', accessionNo: 'one', formType: '10-K', reportDate: null, documentSizeBytes: String(documentContent.length) };
+  const contentQuery = { where: () => contentQuery, addSelect: () => contentQuery, getMany: async () => [{ ...row, documentContent }] };
+  const queries = [metadataQuery([row]), contentQuery];
+  const service = new FilingService({ createQueryBuilder: () => queries.shift() });
+  await assert.rejects(service.listFilings({ page: 1, pageSize: 1, includeContent: true, includeAmendments: false }), error => error.getStatus() === 413);
+  assert.equal(queries.length, 0);
 });
 
 const { linkAmendments } = require('../dist/us-corporate-filings/service/filing.service');

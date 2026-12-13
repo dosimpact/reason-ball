@@ -195,7 +195,6 @@ class RuntimeEvents:
     async def _stream(
         self, run_id: str, cursor: int, subscription: _Subscription
     ) -> AsyncIterator[str]:
-        yield self._sse("metadata", {"run_id": run_id})
         ended = False
         heartbeat = asyncio.get_running_loop().time()
         while not self._closed:
@@ -203,6 +202,8 @@ class RuntimeEvents:
             page = await self.read(run_id, cursor)
             current = page["run"]
             if current is None:
+                if cursor == 0:
+                    yield self._sse("metadata", {"run_id": run_id})
                 yield self._sse("error", {"message": "Run no longer exists"})
                 yield self._sse("end", {})
                 return
@@ -212,10 +213,13 @@ class RuntimeEvents:
                 and cursor == 0
             ):
                 # Retention expiry must not remove the durable final snapshot.
+                yield self._sse("metadata", {"run_id": run_id})
                 yield self._sse("values", current.get("result"))
                 yield self._sse("end", {})
                 return
             if page["gap"]:
+                if cursor == 0:
+                    yield self._sse("metadata", {"run_id": run_id})
                 yield self._sse(
                     "error",
                     {

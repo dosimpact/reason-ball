@@ -30,10 +30,9 @@ test("only the latest final assistant receives the snapshot presentation", () =>
   ], presentation: { id: "chart-2", program: 'root = Col([price])\nprice = Text("Latest chart")', canvasItems } } };
   const messages = normalizeThreadMessages(state);
   assert.equal(messages[1].program, undefined);
-  assert.equal(messages[1].canvasItems, undefined);
   assert.equal(messages[3].program, state.values.presentation.program);
   assert.equal(messages[3].presentationId, "chart-2");
-  assert.deepEqual(messages[3].canvasItems, canvasItems);
+  assert.equal("canvasItems" in messages[3], false);
   assert.deepEqual(normalizeThreadMessages(state), messages);
   const pending = normalizeThreadMessages({ values: { ...state.values, messages: [...state.values.messages, { type: "human", content: "third" }] } });
   assert.equal(pending.some(message => message.program), false);

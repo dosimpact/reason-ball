@@ -9,11 +9,10 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.primary_graphs.talib_agent.tools import build_tools, invalidate_results
-from graph.primary_graphs.talib_agent.workflow import (
-    build_talib_agent,
-    business_input,
-    business_update,
+from graph.agents.unified_chat_agent.tools.talib import build_tools, invalidate_results
+from graph.agents.unified_chat_agent.workflow import _business_update
+from graph.agents.unified_chat_agent.workflow import (
+    build_unified_chat_agent as build_talib_agent,
 )
 from graph.shared.value_objects import PriceData
 
@@ -136,6 +135,31 @@ def test_invalidation_dependency_closure_preserves_independent_results():
 
 
 @pytest.mark.asyncio
+async def test_duplicate_result_id_keeps_first_result_available_for_chaining():
+    tools = build_tools(fetcher=fetcher)
+    state = await call(tools, "get_price_ohlcv", {}, ticker="AAPL")
+    update = await call(
+        tools,
+        "run_talib_functions",
+        state,
+        requests=[
+            {"id": "source", "function": "SMA"},
+            {"id": "source", "function": "RSI"},
+            {
+                "id": "dependent",
+                "function": "EMA",
+                "inputs": {"price": {"result": "source", "output": "real"}},
+            },
+        ],
+    )
+    rows = json.loads(update["messages"][-1].content)["results"]
+    assert [row["status"] for row in rows] == ["success", "error", "success"]
+    assert update["results"]["source"]["function"] == "SMA"
+    assert update["results"]["dependent"]["status"] == "success"
+    assert update["result_requests"]["source"]["function"] == "SMA"
+
+
+@pytest.mark.asyncio
 async def test_messages_only_public_input_and_private_agent_adapter_multi_turn():
     tools = build_tools(fetcher=fetcher)
 
@@ -187,7 +211,7 @@ async def test_messages_only_public_input_and_private_agent_adapter_multi_turn()
     graph = build_talib_agent(
         model=model, agent=Agent(), validator=validator, followups=follows
     )
-    assert set(graph.get_input_jsonschema()["properties"]) == {"messages"}
+    assert set(graph.get_input_jsonschema()["properties"]) == {"messages", "analysis_request"}
     persisted = graph.builder.compile(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "owned-talib"}}
     first = await persisted.ainvoke(
@@ -220,12 +244,10 @@ def test_message_adapter_keeps_ids_and_excludes_private_fields():
         "messages": [HumanMessage(id="h", content="hi")],
         "datasets": {"A": {"close": [1, 2]}},
     }
-    supplied = business_input(state)
-    assert supplied["messages"][0].id == "h"
-    output = business_update(
+    output = _business_update(
         state,
         {
-            "messages": supplied["messages"] + [AIMessage(id="a", content="hello")],
+            "messages": state["messages"] + [AIMessage(id="a", content="hello")],
             "files": {"x": "y"},
         },
     )
@@ -260,7 +282,7 @@ async def test_validation_failure_does_not_publish_unvalidated_program():
         model=PresentationModel(), agent=Agent(), validator=validator, followups=follows
     ).ainvoke({"messages": [HumanMessage(content="go")]})
     assert result["presentation"] is None
-    assert "검증" in result["messages"][-1].content
+    assert "시각화" in result["messages"][-1].content
 
 
 @pytest.mark.asyncio
@@ -289,7 +311,7 @@ async def test_missing_request_id_uses_engine_assigned_id():
 async def test_oversized_presentation_falls_back_without_discarding_results(
     monkeypatch,
 ):
-    from graph.primary_graphs.talib_agent import workflow
+    from graph.agents.unified_chat_agent import workflow
 
     def oversized(state):
         raise ValueError("too large")
@@ -311,12 +333,12 @@ async def test_oversized_presentation_falls_back_without_discarding_results(
         {"messages": [HumanMessage(content="calculate")]}
     )
     assert result["presentation"] is None and result["results"]["x"]["id"] == "x"
-    assert "검증" in result["messages"][-1].content
+    assert "시각화" in result["messages"][-1].content
 
 
 @pytest.mark.asyncio
 async def test_warmup_provider_failure_is_a_tool_error_not_failed_graph():
-    from graph.subgraph.price_agent.tools.yahoo_finance import PriceProviderError
+    from graph.shared.tools.yahoo_finance import PriceProviderError
 
     def unavailable(*args):
         raise PriceProviderError("provider_error", "Unavailable")
@@ -345,7 +367,9 @@ async def test_warmup_provider_failure_is_a_tool_error_not_failed_graph():
 
 
 def test_presentation_context_selects_current_results_and_preserves_gaps():
-    from graph.primary_graphs.talib_agent.presentation import build_presentation_context
+    from graph.agents.unified_chat_agent.presentation.talib import (
+        build_presentation_context,
+    )
 
     result = {
         "id": "current",

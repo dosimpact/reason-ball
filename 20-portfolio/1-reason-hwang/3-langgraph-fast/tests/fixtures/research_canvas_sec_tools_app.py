@@ -236,11 +236,11 @@ def _source(ticker):
 
 
 def create_app():
-    from graph.primary_graphs.research_canvas_agent import workflow
-    from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+    from graph.agents.research_canvas_agent import workflow
+    from graph.agents.research_canvas_agent.nodes.deep_research import (
         research_brief,
     )
-    from graph.primary_graphs.research_canvas_agent.tools.research import sec_research
+    from graph.agents.research_canvas_agent.tools.research import sec_research
     from server.server import app
 
     trace = []

@@ -1,52 +1,49 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockUnifiedChat } from './unified-chat-fixture';
 
 const answer = '공통 디자인 응답';
 const markdown = `### ${answer}\n\n**업무 결과**가 유지됩니다.`;
-const program = `root = Col([Markdown(${JSON.stringify(markdown)})])`;
-const sse = (events: unknown[]) => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('');
 
 async function mockChat(page: Page, path: string) {
-  if (path === '/langgraph-dev-chat') {
-    await page.route('**/api/langgraph/threads', route => route.fulfill({ json: { thread_id: 'shared-design-thread' } }));
-    await page.route('**/api/langgraph/threads/shared-design-thread/runs/stream', route => route.fulfill({
-      contentType: 'text/event-stream',
-      body: `event: values\ndata: ${JSON.stringify({ messages: [{ type: 'ai', content: markdown }] })}\n\n`,
-    }));
-  } else if (path === '/sec-chat') {
-    await page.route('**/api/sec-chat/resolve', route => route.fulfill({ json: { action: 'reply', reply: markdown, followUps: ['후속 질문'] } }));
-  } else if (path === '/sec-api-agent') {
-    await page.route('**/api/sec-api-agent', route => route.fulfill({ contentType: 'text/event-stream', body: sse([
-      { type: 'RUN_STARTED', threadId: 'shared-design-thread', runId: 'shared-design-run' },
-      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'shared-design-answer', delta: program },
-      { type: 'RUN_FINISHED', threadId: 'shared-design-thread', runId: 'shared-design-run' },
-    ]) }));
-  } else {
-    await page.route('**/api/generative-ui/dynamic', route => route.fulfill({ contentType: 'text/event-stream', body: sse([
-      { type: 'CUSTOM', name: 'ui.output', value: { program, controls: '', revision: 1 } },
-      { type: 'RUN_FINISHED' },
-    ]) }));
-  }
+  await mockUnifiedChat(page, { development: path === '/langgraph-dev-chat', reply: {
+    event: 'values', data: { messages: [{ type: 'ai', id: 'answer', content: markdown }] },
+  } });
 }
 
-for (const path of ['/langgraph-dev-chat', '/sec-chat', '/sec-api-agent', '/open-ui/dynamic']) {
+for (const path of ['/langgraph-dev-chat', '/fastapi-chat', '/deep-agent-chat']) {
   test(`shared chat frame: ${path} preserves its response and reset`, async ({ page }) => {
     await mockChat(page, path);
     await page.goto(path);
     const frame = page.locator('[data-slot="agent-chat-frame"]');
     await expect(frame).toHaveCount(1);
     const input = frame.locator('textarea:visible').first();
+    const actions = page.getByRole('navigation', { name: '대화 탐색' });
+    const newChat = actions.getByRole('button', { name: '새 대화', exact: true });
+    const selector = page.getByRole('combobox', { name: 'LangGraph 에이전트' });
+    if (path === '/deep-agent-chat') await expect(selector).toHaveCount(0);
+    else await expect(selector).toBeVisible();
+    await actions.getByRole('button', { name: '대화 기록 접기' }).click();
+    await expect(actions.getByRole('list', { name: '저장된 대화' })).toBeHidden();
+    await actions.getByRole('button', { name: '대화 기록 펼치기' }).click();
+    await expect(actions.getByRole('list', { name: '저장된 대화' })).toBeVisible();
     await expect(input).toBeVisible();
-    await expect(frame.getByRole('button', { name: '새 대화', exact: true }).first()).toBeVisible();
+    await expect(newChat).toBeVisible();
     await input.fill('공통 UI 확인');
     await input.press('Enter');
     await expect(frame.getByRole('heading', { name: answer, exact: true })).toBeVisible();
     await expect(frame.locator('strong').filter({ hasText: '업무 결과' })).toBeVisible();
     await frame.locator('textarea:visible').first().fill('작성 중 초안');
-    await frame.getByRole('button', { name: '새 대화', exact: true }).first().click();
+    await newChat.click();
     await expect(frame.getByRole('heading', { name: answer, exact: true })).toHaveCount(0);
     await expect(frame.locator('textarea:visible').first()).toHaveValue('');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(frame.locator('textarea:visible').first()).toBeVisible();
+    const historyToggle = page.getByRole('button', { name: '대화 기록 열기' });
+    await historyToggle.click();
+    const history = page.getByRole('dialog', { name: '대화 기록' });
+    await expect(history.getByRole('button', { name: '새 대화', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(historyToggle).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
   });
 }

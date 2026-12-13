@@ -1,0 +1,15 @@
+meta {
+  name: remove draft thread
+  type: http
+  seq: 22
+}
+
+delete {
+  url: {{baseUrl}}/api/fastapi-langgraph/threads/{{liveThread}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}

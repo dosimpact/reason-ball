@@ -1,0 +1,21 @@
+meta {
+  name: find listed live item
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/shares?q=Live%20API&topic=Live&kind=static&sort=popular
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body.items).to.have.length(1);
+  expect(res.body.items[0]).to.include({ id: bru.getVar("liveId"), live: true, imports: 0 });
+  expect(res.body.items[0]).not.to.have.property("threadId");
+}

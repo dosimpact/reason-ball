@@ -19,7 +19,7 @@ export const Icon = defineComponent({
   }),
   description: 'Lucide icon by name, e.g. "map-pin".',
   component: ({ props }) => (
-    <span className="iui-icon" style={{ color: fg(props.color) }}>
+    <span data-openui-component="Icon" className="iui-icon" style={{ color: fg(props.color) }}>
       <Glyph name={props.name} size={ICON_SIZE[props.size ?? "md"] ?? 18} />
     </span>
   ),
@@ -76,7 +76,7 @@ function useImageSearch(query: string | null): string[] | undefined {
   return query && result?.query === query ? result.images : undefined;
 }
 
-type PhotoProps = { query: string; src?: string | null; aspectRatio?: number | null; radius?: unknown; fit?: string | null };
+type PhotoProps = { componentName: "Image" | "SearchImage"; query: string; src?: string | null; aspectRatio?: number | null; radius?: unknown; fit?: string | null };
 
 /** A photo from src, or, without one or when it fails, the best search result for query. */
 function Photo(props: PhotoProps) {
@@ -91,6 +91,7 @@ function Photo(props: PhotoProps) {
   const ratio = typeof props.aspectRatio === "number" && props.aspectRatio > 0.2 && props.aspectRatio < 5 ? props.aspectRatio : 1.5;
   return (
     <div
+      data-openui-component={props.componentName}
       className={cx("iui-image", props.fit === "contain" && "is-contain", loaded === current && "is-loaded")}
       style={{ aspectRatio: ratio, borderRadius: radius(props.radius ?? "lg") }}
       role={current ? undefined : "img"}
@@ -120,12 +121,12 @@ export const SearchImage = defineComponent({
   props: z.object({ query: z.string(), aspectRatio: z.number().optional(), radius: radiusSchema.optional(), fit }),
   description:
     'A real photo the app finds for query; it needs no URL and no tool. Name the exact thing in 2 to 4 words: "Belém Tower Lisbon", "iPhone 17", "pastel de nata". Use one for every place, dish, product or thing with a look.',
-  component: ({ props }) => <Photo {...props} />,
+  component: ({ props }) => <Photo {...props} componentName="SearchImage" />,
 });
 
 export const Image = defineComponent({
   name: "Image",
   props: z.object({ src: z.string(), alt: z.string(), aspectRatio: z.number().optional(), radius: radiusSchema.optional(), fit }),
   description: "Photo from a URL the user or a tool gave; if it fails, a photo is found for alt.",
-  component: ({ props }) => <Photo query={props.alt} src={props.src} aspectRatio={props.aspectRatio} radius={props.radius} fit={props.fit} />,
+  component: ({ props }) => <Photo componentName="Image" query={props.alt} src={props.src} aspectRatio={props.aspectRatio} radius={props.radius} fit={props.fit} />,
 });

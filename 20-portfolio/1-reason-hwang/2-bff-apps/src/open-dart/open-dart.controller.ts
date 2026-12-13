@@ -5,7 +5,7 @@ import { DartClient, type DartEndpoint } from '../lib/dart/dart.client';
 import { validateDartQuery } from './open-dart.dto';
 
 @ApiTags('Open DART')
-@Controller('api/dart')
+@Controller()
 export class OpenDartController {
   constructor(@Inject(DartClient) private readonly client: DartClient) { }
 

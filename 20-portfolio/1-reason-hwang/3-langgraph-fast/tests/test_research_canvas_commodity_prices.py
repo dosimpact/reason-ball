@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from domains.research_canvas import commodity_prices as data
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.commodity_programs import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.commodity_programs import (
     commodity_prices,
     commodity_request,
 )

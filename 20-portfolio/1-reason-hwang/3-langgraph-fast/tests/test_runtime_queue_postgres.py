@@ -9,9 +9,11 @@ import pytest_asyncio
 from fastapi import HTTPException
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.errors import IdleInTransactionSessionTimeout
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
+from infrastructure.postgres.checkpointer import PostgresRuntime
 from infrastructure.postgres.fenced_saver import (
     CheckpointAuthority,
     CheckpointOwnershipLost,
@@ -20,6 +22,7 @@ from infrastructure.postgres.fenced_saver import (
 )
 from infrastructure.postgres.migrations import prepare_schema
 from infrastructure.postgres.runtime_queue import RuntimeQueue, migrate_runtime_queue
+from server.postgres_run_manager import PostgresRunManager
 
 
 @pytest_asyncio.fixture
@@ -212,6 +215,89 @@ async def test_idempotency_key_deduplicates_concurrent_admission(queue):
             request_key="same",
         )
     assert error.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_idempotent_repeat_does_not_resolve_assistant_again(queue):
+    class Registry:
+        available = True
+
+        async def resolve(self, assistant_id):
+            if not self.available:
+                raise HTTPException(404, "Assistant not found")
+            return None, assistant_id, None
+
+    registry = Registry()
+    first_manager = PostgresRunManager(None, registry, queue)
+    second_manager = PostgresRunManager(None, registry, queue)
+    request = {**payload(), "request_id": "replay"}
+    original, _ = await first_manager.create(None, request)
+    registry.available = False
+
+    replay, _ = await second_manager.create(None, request)
+    assert replay["run_id"] == original["run_id"]
+    assert replay["thread_id"] == original["thread_id"]
+    with pytest.raises(HTTPException) as error:
+        await second_manager.create(None, {**request, "assistant_id": "other"})
+    assert error.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_stream_metadata_is_sequenced_once_and_respects_reconnect_cursor(queue):
+    row = await queue.enqueue(None, payload(), "graph", "version")
+    run = await queue.claim(await register(queue), "version")
+    await queue.publish(run, [("custom", {"started": True})])
+    await queue.finish(run, "success", {"done": True})
+    rid = str(row["run_id"])
+
+    original = [frame async for frame in queue.events.stream(rid)]
+    assert original[0].startswith("id: 1\nevent: metadata\n")
+    assert sum("event: metadata\n" in frame for frame in original) == 1
+    replay = [frame async for frame in queue.events.stream(rid, cursor=1)]
+    assert replay == original[1:]
+
+
+@pytest.mark.asyncio
+async def test_durable_pool_releases_idle_transaction_locks_and_replaces_connection(
+    queue, monkeypatch
+):
+    monkeypatch.setenv("LANGGRAPH_DB_POOL_MIN", "1")
+    monkeypatch.setenv("LANGGRAPH_DB_POOL_MAX", "1")
+    async with queue.pool.connection() as conn:
+        row = await (await conn.execute("SELECT current_schema() AS schema")).fetchone()
+    assert row is not None
+    runtime = PostgresRuntime(
+        conninfo=queue.pool.conninfo,
+        profile="production",
+        schema=row["schema"],
+        initialize_schema=False,
+        idle_transaction_timeout_ms=150,
+    )
+    await runtime.open()
+    try:
+        async with runtime.pool.connection() as conn:
+            async with conn.transaction():
+                # An active SQL statement can outlast the idle transaction limit.
+                await conn.execute("SELECT pg_sleep(0.3)")
+            original_pid = conn.info.backend_pid
+            await asyncio.sleep(0.3)
+            await conn.execute("SELECT 1")
+            with pytest.raises(IdleInTransactionSessionTimeout):
+                async with conn.transaction():
+                    await conn.execute("SELECT * FROM runtime_capacity FOR UPDATE")
+                    async with queue.pool.connection() as waiter, waiter.transaction():
+                        await asyncio.wait_for(
+                            waiter.execute("SELECT * FROM runtime_capacity FOR UPDATE"),
+                            timeout=3,
+                        )
+                    await conn.execute("SELECT 1")
+        async with runtime.pool.connection() as replacement:
+            assert replacement.info.backend_pid != original_pid
+            assert await (await replacement.execute("SELECT 1 AS value")).fetchone() == {
+                "value": 1
+            }
+    finally:
+        await runtime.close()
 
 
 @pytest.mark.asyncio

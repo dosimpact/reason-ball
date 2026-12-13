@@ -42,7 +42,7 @@ def prices(ticker, interval, count, adjusted):
 
 class ScriptedAgent:
     async def ainvoke(self, state):
-        from graph.primary_graphs.talib_agent.tools import build_tools
+        from graph.agents.unified_chat_agent.tools.talib import build_tools
 
         if "slow fixture" in str(state["messages"][-1].content):
             await asyncio.sleep(30)
@@ -115,7 +115,7 @@ async def fixed_followups(*args):
 
 @asynccontextmanager
 async def lifespan(app):
-    from graph.primary_graphs.talib_agent.workflow import build_talib_agent
+    from graph.agents.unified_chat_agent.workflow import build_unified_chat_agent as build_talib_agent
 
     runtime.reset()
     repository = InMemoryAssistantRepository()

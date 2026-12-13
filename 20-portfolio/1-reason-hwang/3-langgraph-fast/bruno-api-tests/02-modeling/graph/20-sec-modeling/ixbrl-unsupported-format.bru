@@ -1,0 +1,45 @@
+meta {
+  name: iXBRL preserves unsupported transform status
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-ixbrl/extract?view=facts
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  let sourceHtml = '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:e="urn:example"><body><ix:header><ix:resources><xbrli:context id="c"><xbrli:entity><xbrli:identifier scheme="urn:example">123</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:instant>2026-01-01</xbrli:instant></xbrli:period></xbrli:context></ix:resources></ix:header>' +
+    '<ix:nonNumeric contextRef="c" name="e:Note" format="e:Unregistered">Sample text</ix:nonNumeric>';
+  sourceHtml += "</body></html>";
+  req.setBody({
+    cik: "0000000123",
+    accessionNo: "0000000123-26-000001",
+    sourceHash: "495640a97ad9d33d7a39422a28304372ae7f28a249e391f683b11cc048ebf066",
+    sourceHtml
+  });
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("iXBRL preserves unsupported transform status", function() {
+    const facts = res.getBody().items;
+    expect(facts).to.have.length(1);
+    expect(facts[0].rawValue).to.equal("Sample text");
+    expect(facts[0].normalizationStatus).to.equal("unsupported");
+    expect(facts[0].normalizedValue).to.equal(null);
+  });
+}

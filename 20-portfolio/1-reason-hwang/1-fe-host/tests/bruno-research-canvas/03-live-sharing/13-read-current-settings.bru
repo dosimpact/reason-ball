@@ -1,0 +1,19 @@
+meta {
+  name: read current settings
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body).to.deep.equal({ id: bru.getVar("liveId"), listed: false, topic: "Private link" });
+}

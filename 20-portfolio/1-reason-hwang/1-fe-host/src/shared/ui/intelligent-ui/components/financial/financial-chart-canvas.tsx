@@ -3,7 +3,7 @@
 import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, PriceScaleMode, createChart, type MouseEventParams } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { chartDirectionToken, chartSeriesToken, observeCanvasChartColors, type CanvasChartColors } from "../chart-colors";
-import { candlestickColors, financialChartTheme, translucentChartColor } from "./chart-theme";
+import { candlestickColors, financialChartLayout, financialChartTheme, translucentChartColor } from "./chart-theme";
 import { numberText } from "./financial-format";
 import type { FinancialSnapshot, IndicatorInstance } from "./financial-schema";
 
@@ -23,7 +23,7 @@ export function FinancialChartCanvas({ snapshot, visible, lineView = false, logS
     };
     setHovered(null);
     const panes = ["price", "volume", ...visible.filter(item => item.panel === "oscillator").slice(0, 4).map(item => item.instanceId)];
-    const chart = createChart(element, { autoSize: true, height: 340 + (panes.length - 1) * 120, layout: { attributionLogo: true }, rightPriceScale: { minimumWidth: 72, mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal } });
+    const chart = createChart(element, { autoSize: true, height: 340 + (panes.length - 1) * 120, layout: financialChartLayout(element), rightPriceScale: { minimumWidth: 72, mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal } });
     let stopTheme: (() => void) | undefined;
     setChartError("");
     try {

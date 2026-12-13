@@ -1,56 +1,27 @@
-# Documentation Map
+# 리서치 캔버스 문서
 
-이 프로젝트의 현재 상태는 `docs/stock/`에서 확인한다. 문서는 공용 결정 → 패키지 기술 → 도메인 규칙 순서로 읽는다. 과거 변경 기록은 Git 이력으로 조회하며 현재 설계를 재구성하기 위해 날짜별 기록을 읽을 필요가 없다.
+**처음 운영할 때는 [첫 10분과 로컬 기동](stock/INDEX.md#setup)부터 시작하세요.**
 
-## 읽기 순서
+- 장애가 나면 [로그 위치](stock/INDEX.md#service-logs)와 [증상별 복구](stock/INDEX.md#triage)를 확인합니다.
+- 검색 화면을 고칠 때는 [코드 경로와 회귀 검사](stock/INDEX.md#maintain-sec)를 따라갑니다.
+- 버전 전환 전에는 [배포와 롤백](stock/INDEX.md#release), [리허설 결과와 미확인 범위](stock/INDEX.md#validation)를 확인합니다.
 
-1. [공통 문서 지도](stock/tech-shared/INDEX.md)와 [설계 원칙](stock/tech-shared/design-principles.md).
-2. 대상 패키지의 기술 문서와 관련 도메인 설계.
-3. [검증 원칙](validation/INDEX.md) 및 문서의 현재 제약·검증 범위.
-4. 불명확한 계약은 해당 구현·테스트와 대조한다.
+- [통합 설계 문서](stock/INDEX.md)에서 서비스 실행, 기능, 개발·운영과 검증 기준을 확인합니다.
+- [시작 가이드](human-docs/시작가이드.md), [전체 시스템 런북](human-docs/system-runbook.html), [캔버스 실습 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html)은 작성자 참고 자료입니다.
 
-## 공용·패키지 문서
+워크스페이스 루트에서 `pnpm docs:view`를 실행하고 [로컬 문서 뷰어](http://127.0.0.1:4173/)를 엽니다.
 
-| 범위 | 진입점 |
-| --- | --- |
-| 워크스페이스·명령·포트·기본 서비스 | [Workspace](stock/tech-shared/workspace.md) |
-| 전체 서비스·저장소 경계 | [System design](stock/tech-shared/system-design.md) |
-| 코드 작성 원칙 | [Design principles](stock/tech-shared/design-principles.md) |
-| 프로젝트 공통 용어와 식별자 | [프로젝트 용어사전](stock/tech-shared/glossary.md) |
-| 검증 범위·증거·자원 정리 | [Test design](stock/tech-shared/test-design.md), [검증 절차](validation/INDEX.md) |
-| 프런트엔드 | [Host architecture](stock/tech-shared/1-fe-host/2-frontend-side-architecture.md) |
-| OpenUI 공통 계약 | [OpenUI](stock/tech-shared/openui-migration.md) |
-| BFF | [BFF INDEX](stock/tech-shared/2-bff-apps/INDEX.md) |
-| FastAPI·LangGraph | [LangGraph INDEX](stock/tech-shared/3-langgraph-fast/INDEX.md) |
-| DB·모니터링 | [Infrastructure](stock/tech-shared/infra/1-infra-graph-rag/1-infra-l1-setup.md) |
-| OAuth proxy | [OAuth proxy](stock/tech-shared/infra/2-codex-oauth-proxy/1-infra-l2-codex-proxy.md) |
-| Antigravity CLI 작업 위임 | [로컬 작업 API](stock/tech-shared/infra/4-agy-oauth-proxy/INDEX.md) |
-| Ollama | [Ollama 운영 설계](stock/tech-shared/infra/3-ollama/INDEX.md) |
+왼쪽에서 **현재 설계** 또는 **원본 노트**를 열거나 제목과 본문을 검색합니다. 검색 결과를 선택하면 해당 문서나 절로 이동합니다. 뷰어는 루프백 주소에서 `docs/stock/`과 `docs/human-docs/`의 로컬 Markdown을 읽습니다. 로컬 설정 메모도 표시될 수 있으므로 서버를 외부에 공개하지 마세요.
 
-## 도메인 문서
+본문은 로컬 자산을 사용하며 외부 이미지·스크립트를 자동으로 읽지 않습니다. 저장소의 코드나 패키지 문서 링크는 Markdown 원본에서 열 수 있습니다. 화면 검증 보고서는 인접한 `images/`가 필요하므로 체크아웃의 [보고서 HTML](assets/research-canvas/ux-review/report.html)을 열어 봅니다.
 
-| 기능 | 진입점 |
-| --- | --- |
-| SEC 수집·모델링·분석 | [US corporate filings INDEX](stock/us-corporate-filings/INDEX.md) |
-| 리서치 캔버스 에이전트와 공유 | [리서치 캔버스 설계](stock/research-canvas/INDEX.md) |
-| 기술적 분석·Canvas·TA-Lib | [Technical analysis INDEX](stock/technical-analysis/INDEX.md) |
-| DART 수동 API 검사 | [DART INDEX](stock/dart-api-testing/INDEX.md) |
-| Index DCF | [Index DCF INDEX](stock/index-dcf-visualizer/INDEX.md) |
-| 신규 설계 문서 | [Business template](stock/template/business-design.template.md), [System template](stock/template/system-design.template.md) |
+<a id="doc-stock-001"></a>
 
-## 문서 관리
+## DOC-STOCK-001 · 현재 상태와 변경 이력
 
-### DOC-STOCK-001: 현재 상태 중심 문서
+현재 계약·검증 범위·미해결 사항은 [통합 설계 문서](stock/INDEX.md)에 기록합니다. 이전 설계 문서와 날짜별 기록은 Git에서 확인합니다.
 
-현재 구현·계약·운영 명령·제약·미해결 사항은 관련 stock에 직접 동기화한다. 중간 시도·재시작 PID·과거 커밋별 테스트 개수·폐기된 계획을 현재 설계에 누적하지 않는다. 검증 결과는 재현 명령과 실제 범위·남은 제한을 간결하게 유지한다. 변경 이유와 이전 내용은 Git commit/diff에서 확인한다.
-
-`docs/flow/`의 과거 문서·일시적 증거 파일은 최신 stock 반영 후 정리했다. 스쿼시는 Git commit 하나로 삭제·통합하는 작업이며 브랜치 과거 이력을 rewrite하지 않는다. 이전 문서가 필요하면 현재 정리 커밋의 부모에서 `git show <commit>^:20-portfolio/1-reason-hwang/docs/flow/<파일>`로 읽는다. 보호된 human-docs의 과거 링크는 원문을 유지하므로 Git 이력을 통해 확인한다.
-
-공통 결정은 `stock/tech-shared/` 상위에, 구현은 패키지 아래에, 업무 규칙은 도메인 아래에 둔다. INDEX는 탐색만 담당하고 상세 계약을 복제하지 않는다. `master-docs/`, `stock/shared/`는 현재 진입점이 아니다. 실제 INDEX 경로로 링크한다. human-docs는 별도 사용자 원문이므로 최신 canonical 계약은 stock에서 확인한다.
-
-## 참고 자료
-
-- [Research Canvas 기술 런북](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html)은 LangGraph 실행, 변수 공유, 부분 편집, 인라인 OpenUI와 회차별 검증을 설명한다.
-- [Generative UI 개발 투자 수익률](human-docs/3.dynamic-canvas-openui/runbook/research-canvas.html#executive-roic)은 검증된 UI·액션 재사용에 따른 개발비 구조와 확대 기준을 설명한다.
-- [Dynamic Canvas A–Z 통합 런북](human-docs/3.dynamic-canvas-openui/runbook/index.html): 리서치 캔버스와 기술적 분석 Canvas의 사용자 실습·코드 지도·운영 설명. 현재 계약은 각 도메인 stock에서 확인한다.
-- [프로젝트 README](../README.md): 설치 및 도구 연결.
+```sh
+git show 06379adf:20-portfolio/1-reason-hwang/docs/stock/tech-shared/workspace.md
+git ls-tree -r --name-only 06379adf -- docs/flow
+```

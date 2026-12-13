@@ -1,0 +1,49 @@
+meta {
+  name: iXBRL accepts the complete 128-hop chain
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/internal/sec-ixbrl/extract?view=facts
+  body: json
+  auth: none
+}
+
+headers {
+  X-SEC-Modeling-Key: {{modelingKey}}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  let sourceHtml = '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:e="urn:example"><body><ix:header><ix:resources><xbrli:context id="c"><xbrli:entity><xbrli:identifier scheme="urn:example">123</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:instant>2026-01-01</xbrli:instant></xbrli:period></xbrli:context></ix:resources></ix:header>' +
+    '<ix:nonNumeric contextRef="c" name="e:Note" continuedAt="d1">A</ix:nonNumeric>';
+  for (let step = 1; step <= 128; step += 1) {
+    const next = step < 128 ? ` continuedAt="d${step + 1}"` : "";
+    sourceHtml += `<ix:continuation id="d${step}"${next}>B</ix:continuation>`;
+  }
+  sourceHtml += "</body></html>";
+  req.setBody({
+    cik: "0000000123",
+    accessionNo: "0000000123-26-000001",
+    sourceHash: "b01b12cbdf703b1d74d4de2242ffd270386b097dbe536b2e07a8621f169053b4",
+    sourceHtml
+  });
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("iXBRL accepts the complete 128-hop chain", function() {
+    const facts = res.getBody().items;
+    expect(facts).to.have.length(1);
+    expect(facts[0].rawValue).to.equal("A" + "B".repeat(128));
+    expect(facts[0].normalizationStatus).to.equal("ok");
+    expect(facts[0].normalizedValue).to.equal("A" + "B".repeat(128));
+  });
+}

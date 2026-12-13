@@ -72,7 +72,7 @@ export const HtmlView = defineComponent({
     // A page that is still streaming would reload on every chunk; it runs once complete.
     const height = fixed ?? measured ?? AUTO_START;
     return (
-      <div ref={box} className="iui-html-view" style={{ height }}>
+      <div ref={box} data-openui-component="HtmlView" className="iui-html-view" style={{ height }}>
         {streaming ? (
           <div className="iui-html-view-wait">Preparing the interactive view…</div>
         ) : (

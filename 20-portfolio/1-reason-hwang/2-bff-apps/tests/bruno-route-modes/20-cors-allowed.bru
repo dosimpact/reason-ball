@@ -1,0 +1,29 @@
+meta {
+  name: cors-allowed
+  type: http
+  seq: 20
+}
+
+options {
+  url: {{appUrl}}/api/sec/company-filing-sync-jobs
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: https://host.example.test
+  Access-Control-Request-Method: POST
+  Access-Control-Request-Headers: content-type
+}
+
+assert {
+  res.status: eq 204
+}
+
+tests {
+  test("cors-allowed follows the route policy", function() {
+    expect(res.getStatus()).to.equal(204);
+    expect(res.getHeader("access-control-allow-origin")).to.equal("https://host.example.test");
+    expect(res.getHeader("access-control-allow-methods")).to.include("POST");
+  });
+}

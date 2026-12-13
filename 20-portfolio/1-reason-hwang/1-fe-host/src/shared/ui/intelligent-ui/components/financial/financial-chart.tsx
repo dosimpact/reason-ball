@@ -12,10 +12,10 @@ export { FinancialChartPlot, FinancialChartPlotView } from "./financial-chart-pl
 export { FinancialChartSummary, FinancialChartSummaryView } from "./financial-chart-summary";
 export { FinancialChartMetadata, FinancialChartMetadataView } from "./financial-chart-metadata";
 
-export function FinancialChartView(props: FinancialVisibilityProps) {
+export function FinancialChartView(props: FinancialVisibilityProps & { openuiComponent?: "FinancialChart" }) {
   const { snapshot, indicators, visible, selectionError, toggle } = useFinancialVisibility(props);
   const visibility = Object.fromEntries(indicators.map(item => [item.instanceId, visible.some(shown => shown.instanceId === item.instanceId)]));
-  return <div className="iui-financial-composite" style={{ minWidth: 0 }}>
+  return <div data-openui-component={props.openuiComponent} className="iui-financial-composite" style={{ minWidth: 0 }}>
     <FinancialChartPlotView snapshot={snapshot} visibility={visibility} />
     <FinancialChartSummaryView snapshot={snapshot} visible={visible} selectionError={selectionError} onVisibilityChange={toggle} />
     <FinancialChartMetadataView snapshot={snapshot} />
@@ -27,6 +27,6 @@ export const FinancialChart = defineComponent({
   description: "Verified financial plot with collapsed indicator summary and data provenance. Indicator controls preserve local visibility and up to four oscillator panes. Use FinancialChartPlot, FinancialChartSummary and FinancialChartMetadata for custom composition.",
   component: function FinancialChartComponent({ props, statementId }) {
     const field = useStateField<Record<string, boolean>>(`${statementId ?? "financial-chart"}.visibility`, {});
-    return <FinancialChartView snapshot={props.snapshot} visibility={field.value} onVisibilityChange={value => field.setValue(value)} />;
+    return <FinancialChartView openuiComponent="FinancialChart" snapshot={props.snapshot} visibility={field.value} onVisibilityChange={value => field.setValue(value)} />;
   },
 });

@@ -6,26 +6,31 @@ import { useRendererQuery, useTriggerAction, type ActionStep } from "@openuidev/
 import { GripVertical, Pin, PinOff, Square, SquareCheck, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
-import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView, QueryPanelPresentationContext, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
+import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
-  canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
+  canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
+import { currentValuations } from "../model/canvas-valuation-summary";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
-import { declarationsWithQueries } from "../model/canvas-query-context";
+import { canvasPanelEvidence, compactQueryEvidence, declarationsWithQueries, evaluateCanvasQueries, type canvasQueryBlockers } from "../model/canvas-query-context";
 import type { CanvasSelectionMode } from "../model/canvas-selection";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "../model/canvas-grid";
 import { ResearchCanvasLayout, type CanvasLayouts } from "./ResearchCanvasLayout";
-import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
+import { ResearchCanvasQuerySources } from "./ResearchCanvasQuerySources";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
+import { ResearchCanvasValuationSummary } from "./ResearchCanvasValuationSummary";
 import { useCanvasDrag } from "./use-canvas-drag";
+
+type CanvasMode = "editor" | "shared" | "snapshot";
 
 type Props = {
   snapshot: Snapshot;
   queryResults?: Record<string, unknown>;
   busy?: boolean;
   frozen?: boolean;
+  mode?: CanvasMode;
   savingState?: boolean;
   selected?: string[];
   onSelect?: (id: string, mode: CanvasSelectionMode) => void;
@@ -35,13 +40,20 @@ type Props = {
   onMove?: (id: string, target: string | undefined, position: CanvasDropPosition) => void;
   onStateUpdate?: (state: Record<string, unknown>) => void;
   onData?: (id: string, data: unknown, ready: boolean) => void;
-  onQueryData?: (key: string, data: unknown, ready: boolean) => void;
+  queryBlockers?: ReturnType<typeof canvasQueryBlockers>;
+  queryFailures?: ReadonlySet<string>;
+  onQueryData?: (key: string, data: unknown, ready: boolean, failed?: boolean) => void;
   onQueryReady?: (ready: boolean) => void;
   onQuote?: (quote: { id: string; text: string }) => void;
 };
 
 type Drop = { id?: string; position: CanvasDropPosition };
+const dropLabel: Record<CanvasDropPosition, string> = {
+  before: "앞으로", after: "뒤로", inside: "안으로",
+  left: "왼쪽으로", right: "오른쪽으로", above: "위로", below: "아래로",
+};
 const noResults: Record<string, unknown> = {};
+const noFailures: ReadonlySet<string> = new Set();
 
 function isBlockContent(target: EventTarget) {
   return target instanceof Element && !target.closest("input, select, button, a, summary, textarea, [contenteditable], .iui-rich-text");
@@ -54,14 +66,14 @@ function CanvasQueryStatus({ report }: { report: (ready: boolean) => void }) {
   return null;
 }
 
-function BlockRefresh({ statements, disabled }: { statements: string[]; disabled?: boolean }) {
+function BlockRefresh({ statements, disabled, retry = false }: { statements: string[]; disabled?: boolean; retry?: boolean }) {
   const trigger = useTriggerAction();
   const { isLoading } = useRendererQuery();
-  return <Button size="xs" variant="outline" disabled={disabled || isLoading || !statements.length}
+  return <Button size="xs" variant="outline" disabled={disabled || (!retry && isLoading) || !statements.length}
     onClick={() => {
       const steps = statements.map((statementId): ActionStep => ({ type: "run", statementId, refType: "query" }));
       void trigger("", undefined, { steps });
-    }}>데이터 새로고침</Button>;
+    }}>{retry ? "조회 다시 시도" : "데이터 새로고침"}</Button>;
 }
 
 function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] }) {
@@ -84,32 +96,99 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 }
 
 export function ResearchCanvasGrid({
-  snapshot, queryResults = noResults, busy, frozen = false, savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote,
+  snapshot, queryResults = noResults, busy, frozen: legacyFrozen = false, mode = legacyFrozen ? "snapshot" : "editor", savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote, queryBlockers, queryFailures = noFailures,
 }: Props) {
-  const current = useMemo(() => materializeCanvas(snapshot, frozen), [snapshot, frozen]);
+  const frozen = mode === "snapshot";
+  const shared = mode === "shared";
+  const readOnly = mode !== "editor";
+  const current = useMemo(() => materializeCanvas(snapshot, readOnly), [snapshot, readOnly]);
   const projection = useMemo(() => projectCanvasPeriod({
     ...current, program: pruneCanvasProgram(current.program ?? ""),
   }), [current]);
   const projected = projection.snapshot;
   const program = useMemo(() => renderCanvasProgram(projected), [projected]);
   const evidenceDeclarations = useMemo(() => declarationsWithQueries(projected.program ?? ""), [projected.program]);
-  const results = frozen ? current.queryData ?? noResults : queryResults;
+  const evidencePrograms = useMemo(() => new Map(projected.blocks.flatMap(block =>
+    block.declaration && evidenceDeclarations.has(block.declaration)
+      ? [[block.id, extractBlockProgram(projected, block.id)] as const] : [],
+  )), [evidenceDeclarations, projected]);
+  const [sharedQueries, setSharedQueries] = useState<Record<string, { data: unknown; failed: boolean }>>({});
+  const results = useMemo(() => {
+    if (frozen) return current.queryData ?? noResults;
+    if (!shared) return queryResults;
+    return Object.fromEntries(Object.entries(sharedQueries).flatMap(([key, { data }]) => data === undefined ? [] : [[key, data]]));
+  }, [current.queryData, frozen, queryResults, shared, sharedQueries]);
   const presentation = useMemo(() => canvasBlockPresentation(current), [current]);
   const blocksById = useMemo(() => new Map(current.blocks.map(block => [block.id, block])), [current.blocks]);
-  const initialState = useMemo(() => withCanvasPeriodSettings(canvasInitialState(current, frozen), { compare: false }), [current, frozen]);
+  const initialState = useMemo(() => withCanvasPeriodSettings(canvasInitialState(current, readOnly), { compare: false }), [current, readOnly]);
+  const [activeInputs, setActiveInputs] = useState<{ program: string; state: Record<string, unknown> }>();
+  const valuationSummary = useMemo(() => {
+    const renderedState = activeInputs?.program === program ? { ...initialState, ...activeInputs.state } : initialState;
+    const failures = shared
+      ? new Set(Object.entries(sharedQueries).filter(([, result]) => result.failed).map(([key]) => key))
+      : queryFailures;
+    return currentValuations(projected.program ?? "", renderedState, results, current.blocks, failures);
+  }, [activeInputs, current.blocks, initialState, program, projected.program, queryFailures, results, shared, sharedQueries]);
+  const recordInputs = useCallback((state: Record<string, unknown>) => {
+    setActiveInputs({ program, state });
+    onStateUpdate?.(state);
+  }, [onStateUpdate, program]);
+  const panelEvidence = useMemo(() => {
+    const entries = new Map(Array.from(evidencePrograms, ([id, source]) =>
+      [id, canvasPanelEvidence(source, initialState, results, current.blocks, frozen)] as const));
+    const descendantKeys = new Map<string, Set<string>>();
+    for (const [id, queries] of entries) {
+      for (const ancestor of presentation.get(id)?.ancestors ?? []) {
+        const keys = descendantKeys.get(ancestor.id) ?? new Set<string>();
+        for (const { query } of queries) keys.add(query.key);
+        descendantKeys.set(ancestor.id, keys);
+      }
+    }
+    return new Map(Array.from(entries, ([id, queries]) => [id, queries.filter(({ query }) => !descendantKeys.get(id)?.has(query.key))]));
+  }, [current.blocks, evidencePrograms, frozen, initialState, presentation, results]);
+  const sharedRefresh = useMemo(() => {
+    const panels = new Map<string, { refresh: string[]; retry: string[] }>();
+    if (!shared) return panels;
+    const owners = new Map<string, string>();
+    for (const [id, entries] of panelEvidence) {
+      for (const { query } of entries) {
+        if (owners.has(query.key)) continue;
+        owners.set(query.key, id);
+        const controls = panels.get(id) ?? { refresh: [], retry: [] };
+        controls.refresh.push(query.statementId);
+        if (sharedQueries[query.key]?.failed) controls.retry.push(query.statementId);
+        panels.set(id, controls);
+      }
+    }
+    if (projection.comparisonQuery) {
+      const queries = evaluateCanvasQueries(projected.program ?? "", initialState, results);
+      const primary = queries.find(query => query?.statementId === projection.primaryQuery);
+      const comparison = queries.find(query => query?.statementId === projection.comparisonQuery);
+      const owner = primary && owners.get(primary.key);
+      const controls = owner ? panels.get(owner) : undefined;
+      if (controls && comparison && !owners.has(comparison.key)) {
+        controls.refresh.push(comparison.statementId);
+        if (sharedQueries[comparison.key]?.failed) controls.retry.push(comparison.statementId);
+      }
+    }
+    return panels;
+  }, [initialState, panelEvidence, projected.program, projection, results, shared, sharedQueries]);
   const latest = useRef({ current, onData, onQueryData });
   latest.current = { current, onData, onQueryData };
   const legacyIds = JSON.stringify(current.blocks.filter(block => block.query && isLegacyCanvasBlock(block)).map(block => block.id).sort());
   const tools = useMemo(() => createCanvasTools(
     () => latest.current.current,
-    (...args) => latest.current.onQueryData?.(...args),
-    (...args) => latest.current.onData?.(...args),
+    (key, data, ready, failed) => {
+      if (shared) setSharedQueries(previous => ({ ...previous, [key]: { data, failed: !!failed } }));
+      else latest.current.onQueryData?.(key, data, ready, failed);
+    },
+    shared ? undefined : (id, value, ready) => latest.current.onData?.(id, value, ready),
     frozen,
-  ), [legacyIds, frozen]);
+  ), [legacyIds, frozen, shared]);
 
   const [quote, setQuote] = useState<{ id: string; text: string } | null>(null);
-  const disabled = !!busy || frozen;
-  const inputsLocked = frozen || (!!busy && !savingState);
+  const disabled = !!busy || readOnly;
+  const inputsLocked = readOnly || (!!busy && !savingState);
   const root = useRef<HTMLDivElement>(null);
   const keyboardMoveFocus = useRef<{ id: string; control: "move" } | undefined>(undefined);
   const gridBlocks = useMemo(() => canvasGridBlocks(current), [current]);
@@ -127,8 +206,9 @@ export function ResearchCanvasGrid({
   const drag = useCanvasDrag({ root, snapshot: current, gridBlocks, disabled, onLayouts: saveLayouts, onMove });
   const landing = drag.plan?.marker;
   const landingTitle = current.blocks.find(block => block.id === landing?.id)?.title;
+  const direction = drag.plan?.drop.position;
   const landingText = landing ? landing.id
-    ? `${landingTitle} ${landing.position === "inside" ? "안으로" : landing.position === "before" ? "앞으로" : "뒤로"} 이동`
+    ? `${landingTitle} ${dropLabel[direction === "above" || direction === "below" ? direction : landing.position]} 이동`
     : "캔버스 맨 아래로 이동" : "놓을 위치를 선택하세요. Escape로 취소합니다.";
 
   const report = useRef(onQueryReady);
@@ -137,7 +217,9 @@ export function ResearchCanvasGrid({
 
   function selectBlock(event: MouseEvent, id: string) {
     if (disabled) return;
-    const mode = event.shiftKey ? "range" : event.ctrlKey || event.metaKey || event.detail === 0 ? "toggle" : "single";
+    const touch = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch";
+    const toggle = event.ctrlKey || event.metaKey || event.detail === 0 || touch;
+    const mode = event.shiftKey ? "range" : toggle ? "toggle" : "single";
     onSelect?.(id, mode);
   }
 
@@ -173,7 +255,7 @@ export function ResearchCanvasGrid({
     if (event.key === "ArrowUp" && previous) target = { id: previous.id, position: "before" };
     if (event.key === "ArrowDown" && next) target = { id: next.id, position: "after" };
     if (event.key === "ArrowLeft" && block.parentId) target = { id: block.parentId, position: "after" };
-    if (event.key === "ArrowRight" && previous && canNestCanvasBlock(current, previous.id)) target = { id: previous.id, position: "inside" };
+    if (event.key === "ArrowRight" && previous && drag.nestable.has(previous.id)) target = { id: previous.id, position: "inside" };
     if (!target) return;
     keyboardMoveFocus.current = { id: block.id, control: "move" };
     onMove(block.id, target.id, target.position);
@@ -184,8 +266,10 @@ export function ResearchCanvasGrid({
     const display = presentation.get(id);
     if (!block || !display) return <section aria-label={title}>{children}</section>;
     const { ancestors, compact, card, label } = display;
-    const hasQuery = !!block.declaration && evidenceDeclarations.has(block.declaration);
-    const hasEvidence = hasQuery || !!(block.source || block.sourceUrl || block.asOf || block.fetchedAt || block.analysisAt);
+    const entries = panelEvidence.get(id) ?? [];
+    const hasQuery = evidencePrograms.has(id);
+    const failedQueries = shared ? sharedRefresh.get(id)?.retry : queryBlockers?.get(id)?.failed;
+    const refreshStatements = sharedRefresh.get(id)?.refresh;
     const sourceUrls = [block, ...ancestors].flatMap(item => item.sourceUrl ? [item.sourceUrl] : []);
     const legacy = isLegacyCanvasBlock(block);
     const linked = block.linked !== false;
@@ -194,9 +278,10 @@ export function ResearchCanvasGrid({
       .filter(([, expression]) => /^Query\s*\(/.test(expression)).map(([name]) => name) : [];
 
     const pinLabel = block.pinned ? "고정 해제" : "고정";
-    const isSelected = selected.includes(id);
+    const isSelected = !readOnly && selected.includes(id);
     const SelectionIcon = isSelected ? SquareCheck : Square;
-    return <article className="research-canvas-block" aria-label={label} tabIndex={frozen ? undefined : -1} data-card={card || undefined} data-compact={compact} data-frozen={frozen} data-canvas-block={id} data-parent-id={block.parentId}
+    return <article className="research-canvas-block" aria-label={label} tabIndex={readOnly ? undefined : -1} data-card={card || undefined} data-compact={compact} data-frozen={readOnly} data-canvas-block={id} data-parent-id={block.parentId}
+      data-drop-container={drag.nestable.has(id) || undefined}
       data-canvas-dragging={drag.sourceId === id || undefined}
       data-drop-position={landing?.id === id ? landing.position : undefined}
       data-selected={isSelected}
@@ -217,10 +302,10 @@ export function ResearchCanvasGrid({
         selectBlock(event, id);
       }}>
       {landing?.id === id && <span className="research-canvas-drop-label" aria-hidden="true">{landingText}</span>}
-      {current.blocks[0]?.id === id && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
-      {!frozen && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
+      {current.blocks[0]?.id === id && !shared && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
+      {!readOnly && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
         <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
-          aria-label={`${label} 이동`} title="드래그·방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" draggable={false} disabled={disabled || block.pinned}
+          aria-label={`${label} 이동`} title="가장자리에 놓아 상하좌우 배치 · 방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" draggable={false} disabled={disabled || block.pinned}
           onPointerDown={event => drag.start(block.id, event)} onKeyDown={event => keyboardMove(event, block)}>
           <GripVertical aria-hidden="true" />
         </Button>
@@ -239,15 +324,15 @@ export function ResearchCanvasGrid({
         </Button>}
       </div>}
       {!compact && <div className="research-canvas-block-header">
-        {frozen ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
+        {readOnly ? <h3>{title}</h3> : <button type="button" className="research-canvas-select" disabled={busy}
           title="참조 선택 · Ctrl/⌘로 추가 또는 해제 · Shift로 범위 선택" aria-pressed={isSelected} data-canvas-select onClick={event => selectBlock(event, id)}>
           <SelectionIcon size={16} aria-hidden="true" />{title}
         </button>}
       </div>}
-      {!compact && <BlockSource block={block} ancestors={ancestors} />}
-      {!frozen && quote?.id === id && <div className="research-canvas-quote">
+      {!compact && !hasQuery && <BlockSource block={block} ancestors={ancestors} />}
+      {!readOnly && quote?.id === id && <div className="research-canvas-quote">
         <span>“{quote.text.slice(0, 100)}”</span>
-        <Button disabled={busy} variant="outline" size="xs" onClick={() => { onQuote?.(quote); setQuote(null); }}>인용하여 질문</Button>
+        <Button disabled={busy} variant="outline" size="xs" onClick={() => { onQuote?.(quote); setQuote(null); }}>질문에 인용 추가</Button>
       </div>}
       <div className="research-canvas-block-content" onMouseUp={event => {
         event.stopPropagation();
@@ -258,7 +343,7 @@ export function ResearchCanvasGrid({
           setQuote(text ? { id, text } : null);
         }
       }}>
-        {!frozen && legacy && query && <div className="research-canvas-data-actions">
+        {!readOnly && legacy && query && <div className="research-canvas-data-actions">
           {query.type !== "fred" && <label className="research-canvas-source">
             <span>캔버스 종목과 연결</span><input type="checkbox" checked={linked} disabled={busy} onChange={event => {
               const next = event.target.checked;
@@ -266,14 +351,20 @@ export function ResearchCanvasGrid({
             }} />
           </label>}
           <span>{query.type === "fred" ? query.series : query.ticker}</span>
-          <BlockRefresh disabled={busy} statements={queryStatements} />
+          {!failedQueries?.length && <BlockRefresh disabled={busy} statements={queryStatements} />}
         </div>}
-        <ResearchCanvasSourceContext.Provider value={sourceUrls}>
-          {card ? <QueryPanelPresentationContext.Provider value="embedded">{children}</QueryPanelPresentationContext.Provider> : children}
+        {!!valuationSummary.length && block.declaration?.startsWith("cash") && /초기 가정과 비교|가정 변경/.test(block.title) && (
+          <p className="research-canvas-valuation-history">이 표와 해석은 작성 당시 가정을 기록합니다. 수정한 가정의 판단은 상단 ‘현재 가치평가 비교’에서 확인하세요.</p>
+        )}
+        <ResearchCanvasSourceContext.Provider value={{ urls: sourceUrls, evidence: entries.flatMap(entry => compactQueryEvidence(entry) ?? []) }}>
+          {children}
         </ResearchCanvasSourceContext.Provider>
-        {compact && <BlockSource block={block} ancestors={ancestors} />}
-        {hasEvidence && <ResearchCanvasBlockEvidence block={block} blocks={current.blocks} hasQuery={hasQuery} frozen={frozen}
-          getProgram={() => extractBlockProgram(projected, block.id)} state={initialState} results={results} />}
+        {!frozen && (!!failedQueries?.length || !!refreshStatements?.length) && <div className="research-canvas-data-actions">
+          <BlockRefresh disabled={busy} retry={!!failedQueries?.length}
+            statements={failedQueries?.length ? failedQueries : refreshStatements ?? []} />
+        </div>}
+        {compact && !hasQuery && <BlockSource block={block} ancestors={ancestors} />}
+        {entries.length > 0 && <ResearchCanvasQuerySources entries={entries} />}
       </div>
     </article>;
   }
@@ -284,16 +375,17 @@ export function ResearchCanvasGrid({
       aria-hidden="true" style={{ left: drag.markerRect.left, top: drag.markerRect.top, width: drag.markerRect.width, height: drag.markerRect.height }}>
       <span>{landingText}</span>
     </div>, document.body)}
-    <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={frozen} />
+    <ResearchCanvasValuationSummary rows={valuationSummary} />
+    <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={readOnly} />
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks} layouts={layouts}>
       {ids.map((id, index) => <CanvasBlockBoundary key={id} id={id} title={blocksById.get(id)?.title ?? ""}>
         {children[index]}
       </CanvasBlockBoundary>)}
     </ResearchCanvasLayout>}>
       <CanvasBoundaryContext.Provider value={boundary}>
-        <fieldset className="research-canvas-runtime" data-frozen={frozen} disabled={inputsLocked} inert={(busy && !savingState) || undefined}>
-          <OutputView program={program} tools={tools} readOnly={inputsLocked} initialState={initialState}
-            onStateUpdate={state => { if (!inputsLocked) onStateUpdate?.(state); }} />
+        <fieldset className="research-canvas-runtime" data-frozen={readOnly} disabled={inputsLocked && !shared} inert={(busy && !savingState) || undefined}>
+          <OutputView program={program} tools={tools} readOnly={inputsLocked} disableInputs={shared} initialState={initialState}
+            onStateUpdate={inputsLocked ? undefined : recordInputs} />
         </fieldset>
       </CanvasBoundaryContext.Provider>
     </CanvasGridContext.Provider>}

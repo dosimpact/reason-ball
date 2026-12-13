@@ -1,0 +1,78 @@
+.chat-workspace .agent-conversation {
+  --agent-chat-content-width: 880px;
+  --chat-content-gutter: clamp(18px, 4vw, 40px);
+}
+
+.chat-workspace .openui-agent-container:not(.openui-agent-container--mobile) > .openui-agent-thread-container {
+  margin: 0;
+  border-radius: 0;
+  outline: none;
+  background: var(--background);
+}
+
+.chat-workspace .agent-conversation .openui-agent-thread-messages,
+.chat-workspace .agent-conversation .openui-agent-thread-composer {
+  max-width: var(--agent-chat-content-width);
+  padding-inline: var(--chat-content-gutter);
+}
+
+.chat-workspace .openui-agent-thread-messages {
+  gap: clamp(20px, 3vh, 32px);
+}
+
+.chat-workspace .openui-agent-thread-message-user__content {
+  max-width: min(85%, 620px);
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 5px 18px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.chat-workspace .agent-conversation__prose {
+  color: var(--foreground);
+  line-height: 1.75;
+}
+
+.chat-workspace .openui-agent-thread-composer__input-wrapper {
+  min-height: 54px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.chat-workspace .openui-agent-thread-composer__input-wrapper:focus-within {
+  border-color: color-mix(in srgb, var(--ring) 70%, var(--border));
+}
+
+.chat-workspace .openui-agent-thread-composer__input {
+  min-height: 34px;
+  color: var(--foreground);
+}
+
+.chat-workspace .openui-agent-thread-composer .openui-agent-thread-composer__submit-button.openui-icon-button {
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.chat-workspace .openui-agent-container .openui-agent-thread-container .openui-agent-thread-chat-panel:not(:has(.openui-agent-welcome-screen)) > .openui-agent-composer-slot {
+  position: relative;
+  flex-shrink: 0;
+  background: var(--background);
+}
+
+.chat-workspace .openui-agent-container .openui-agent-thread-container .openui-agent-thread-chat-panel:not(:has(.openui-agent-welcome-screen)) .openui-agent-thread-scroll-area {
+  padding-block: 20px;
+  scroll-padding-block: 20px;
+  mask-image: none;
+}
+
+@media (max-width: 767px) {
+  .chat-workspace .agent-conversation {
+    --chat-content-gutter: 16px;
+  }
+}

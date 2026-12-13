@@ -4,11 +4,11 @@ from types import SimpleNamespace
 import pytest
 
 from domains.research_canvas.data import ResearchCanvasDataError
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
-from graph.primary_graphs.research_canvas_agent.tools.research import (
+from graph.agents.research_canvas_agent.schemas import PanelPlan
+from graph.agents.research_canvas_agent.tools.research import (
     verified_observations,
 )
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
 
@@ -123,26 +123,35 @@ async def test_inflation_monitor_reads_all_series_once_and_builds_one_rate_contr
 
 
 @pytest.mark.asyncio
-async def test_fred_us_policy_rate_uses_observed_monthly_effective_rate():
+async def test_fred_us_policy_rate_pairs_bounds_separately_from_daily_effective():
     reads = []
 
     async def read(query):
         reads.append(query.series)
+        series = {"DFEDTARL": [4.25, 4], "DFEDTARU": [4.5, 4.25], "DFF": [4.33]}
         return {
-            "series": "FEDFUNDS", "frequency": "monthly", "source": "FRED", "unit": "Percent",
-            "rows": [{"date": "2025-04-01", "value": 4.33}],
+            "series": query.series, "frequency": "daily", "source": "FRED", "unit": "Percent",
+            "rows": [{"date": f"2025-04-0{i}", "value": v} for i, v in enumerate(series[query.series], 1)],
         }
 
     graph = build_research_canvas_agent(reader=read, validator=valid)
-    question = "FRED 미국 기준금리 추이를 보여줘"
-    events = [event async for event in graph.astream({"question": question}, stream_mode="custom")]
-    assert reads == ["FEDFUNDS"]
-    program, = [event["program"] for event in events if event["type"] == "patch"]
-    assert 'Query("research_canvas_fred"' in program
-    assert 'Chart("line",' in program
+    events = [event async for event in graph.astream(
+        {"question": "FRED 미국 기준금리 추이를 보여줘"}, stream_mode="custom")]
+    assert set(reads) == {"DFEDTARL", "DFEDTARU", "DFF"}
+    programs = [event["program"] for event in events if event["type"] == "patch"]
+    assert len(programs) == 3 and all('Chart("line",' in p and "ResearchCanvasData" in p for p in programs)
     answer = next(event["message"] for event in events if event["type"] == "answer")
-    assert "2025-04-01 월평균 유효 연방기금금리는 4.33%" in answer
-    assert "정책 목표 범위는 별도로 발표" in answer
+    assert "2025-04-02" in answer and "4.00~4.25%" in answer and "-0.25%p" in answer
+    assert "2025-04-01 실효 연방기금금리(DFF)는 4.33%" in answer
+    assert "같은 날 목표 범위 안" in answer and "https://fred.stlouisfed.org/series/DFEDTARU" in answer
+
+
+def test_policy_rate_does_not_join_mismatched_dates():
+    answer = verified_observations.verified_fred_summary("policy_rate", {
+        "DFEDTARL": {"rows": [{"date": "2025-05-01", "value": 4}]},
+        "DFEDTARU": {"rows": [{"date": "2025-05-02", "value": 5}]},
+    })
+    assert "표시할 수 없습니다" in answer and "4.00~5.00" not in answer
 
 
 @pytest.mark.asyncio
@@ -168,11 +177,17 @@ async def test_inflation_expectations_have_separate_rates_and_probability_series
     programs = [event["program"] for event in events if event["type"] == "patch"]
     assert len(programs) == 2
     for series, program in zip(("T10YIE", "STLPPM"), programs, strict=True):
-        assert 'Query("research_canvas_fred"' in program and series in program
+        assert 'Chart("line",[' in program and series in program
+        assert 'Query(' not in program
+        assert ('99.999999' if series == "STLPPM" else '2.2') in program
     answer = next(event["message"] for event in events if event["type"] == "answer")
     assert "2025-05-01 2.20%" in answer
-    assert "2025-05-01 0.99999999 (0–1)" in answer
+    assert "2025-05-01 100.000%" in answer
     assert "향후 12개월" in answer
+    assert "전체 PCE" in answer and "근원 PCE 설문" in answer
+    assert "확률을 직접 비교할 수 없습니다" in answer
+    assert "10년 CPI 시장 지표" in programs[0]
+    assert "월별 세인트루이스 연은 모형 추정치" in programs[1]
     assert reads.count("T10YIE") == 1
     assert reads.count("STLPPM") == (2 if first_probability_error else 1)
     assert "불러오지 못" not in answer
@@ -270,3 +285,40 @@ def test_cost_pass_through_matches_scope_instead_of_fixed_prompt():
 def test_explicit_fred_chart_requests_route_by_exact_series(question, kind, series):
     assert verified_observations.verified_observation_request(question) == kind
     assert list(verified_observations.FRED_CHART_SERIES[kind]) == [series]
+
+
+def test_fred_probability_validates_dates_scale_and_series():
+    snapshot = {"series": "STLPPM", "rows": [
+        {"date":"2025-03-01","value":1.02},
+        {"date":"2025-02-01","value":0.743},
+        {"date":"2025-01-01","value":0},
+        {"date":"2025-02-01","value":None},
+        {"date":"2025-05-01","value":float("nan")},
+        {"date":"bad","value":1},
+    ]}
+    assert verified_observations.fred_points("T10YIE", snapshot) == []
+    assert verified_observations.fred_points("STLPPM", snapshot) == [
+        {"date":"2025-01-01","value":0}, {"date":"2025-02-01","value":74.3}
+    ]
+
+
+@pytest.mark.asyncio
+async def test_missing_probability_never_draws_empty_chart():
+    async def read(query):
+        return {"series": query.series, "rows": []}
+
+    graph = build_research_canvas_agent(reader=read, validator=valid)
+    events = [event async for event in graph.astream(
+        {"question": "T10YIE 및 STLPPM의 흐름을 알려줘"}, stream_mode="custom")]
+    patches = [event["program"] for event in events if event["type"] == "patch"]
+    assert len(patches) == 2
+    assert all("Chart(" not in program for program in patches)
+    assert "불러오지 못했습니다" in next(x["message"] for x in events if x["type"]=="answer")
+
+
+def test_probability_does_not_hide_a_small_monthly_change():
+    note = verified_observations.fred_note("STLPPM", {"rows": [
+        {"date": "2025-02-01", "value": .99963884},
+        {"date": "2025-03-01", "value": .99957295},
+    ]})
+    assert "99.964% → 2025-03-01 99.957% (직전 대비 -0.007%p)" in note

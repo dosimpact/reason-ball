@@ -1,0 +1,15 @@
+meta {
+  name: original link remains revoked
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/shared/{{liveId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}

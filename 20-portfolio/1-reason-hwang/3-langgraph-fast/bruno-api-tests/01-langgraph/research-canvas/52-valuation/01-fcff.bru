@@ -1,0 +1,23 @@
+meta {
+  name: FCFF enterprise value to equity per share
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/valuation?method=fcff_dcf&discount_pct=10&terminal_growth_pct=0&growth_pct=0&fcff=100&net_debt=100&shares=10
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("FCFF includes the equity bridge and sensitivity", () => {
+    const result = res.getBody();
+    expect(result.status).to.equal("ready");
+    expect(result.rows[0].enterpriseValue).to.be.closeTo(1000, 1e-8);
+    expect(result.rows[0].equityValue).to.be.closeTo(900, 1e-8);
+    expect(result.rows[0].value).to.be.closeTo(90, 1e-8);
+    expect(result.sensitivity).to.have.lengthOf(3);
+  });
+}

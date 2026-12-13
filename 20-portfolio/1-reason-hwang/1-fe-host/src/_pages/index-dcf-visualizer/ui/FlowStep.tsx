@@ -90,7 +90,7 @@ export function Metric({ accent, delta, label, value, warning }: MetricProps) {
       <dt className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
-      <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
+      <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
         {value}
       </dd>
       {delta ? (

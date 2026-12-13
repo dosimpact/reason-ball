@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui import edit_validation
-from graph.primary_graphs.research_canvas_agent.schemas import BLOCK_LIMIT_MESSAGE
+from graph.agents.research_canvas_agent.nodes.openui import edit_validation
+from graph.agents.research_canvas_agent.schemas import BLOCK_LIMIT_MESSAGE
 
 BASE = {
     "root": "root = Col([existing],3)",
@@ -16,7 +16,7 @@ ADDITIONS = {
     "root": "root = Col([existing,quarterly],3)",
     "$issuer": '$issuer = "NVDA"',
     "local": 'local = Query("research_canvas_sec",{ticker:$issuer},{rows:[]})',
-    "quarterly": "quarterly = QueryPanel([table],Action([@Run(local)]))",
+    "quarterly": "quarterly = Col([table,Button(\"조회\",Action([@Run(local)]))])",
     "table": 'table = Table(["Period"],@Each(shared.rows,"r",[r.date,r.매출]))',
 }
 REPAIR = (

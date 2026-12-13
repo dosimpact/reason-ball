@@ -2,7 +2,7 @@
 
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { children, color, fg, length, size } from "./style";
+import { children, length, size, svgPaint } from "./style";
 
 // Every attribute is checked here; nothing can load a resource or run code.
 const n = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
@@ -24,13 +24,14 @@ function transform(value: unknown): string | undefined {
 }
 const ok = (value: unknown, pattern: RegExp) => (typeof value === "string" && value.length < 20000 && pattern.test(value) ? value : undefined);
 
+const color = z.string();
 const paint = { fill: color.optional(), stroke: color.optional(), strokeWidth: z.number().optional(), opacity: z.number().optional() };
 type Paint = { fill?: string; stroke?: string; strokeWidth?: number; opacity?: number };
 
 /** Filled shapes default to the text color; with only a stroke they stay unfilled. */
 const paintAttrs = (p: Paint, filled: boolean) => ({
-  fill: p.fill !== undefined ? (fg(p.fill) ?? "none") : filled && p.stroke === undefined ? "currentColor" : "none",
-  stroke: p.stroke !== undefined ? fg(p.stroke) : filled ? undefined : "currentColor",
+  fill: p.fill !== undefined ? (svgPaint(p.fill) ?? "none") : filled && p.stroke === undefined ? "currentColor" : "none",
+  stroke: p.stroke !== undefined ? svgPaint(p.stroke) : filled ? undefined : "currentColor",
   strokeWidth: n(p.strokeWidth) ?? (filled ? undefined : 2),
   opacity: opacity(p.opacity),
   strokeLinecap: "round" as const,
@@ -52,7 +53,7 @@ export const Svg = defineComponent({
     const natural = Number(viewBox.trim().split(/[\s,]+/)[2]);
     const maxWidth = props.width == null && natural > 0 ? `${Math.max(280, natural * 1.5)}px` : undefined;
     return (
-      <svg className="iui-svg" viewBox={viewBox} style={{ width: size(props.width) ?? "100%", maxWidth, height: size(props.height) }} role="img" preserveAspectRatio="xMidYMid meet">
+      <svg data-openui-component="Svg" className="iui-svg" viewBox={viewBox} style={{ width: size(props.width) ?? "100%", maxWidth, height: size(props.height) }} role="img" preserveAspectRatio="xMidYMid meet">
         {renderNode(props.children)}
       </svg>
     );
@@ -63,14 +64,14 @@ export const Circle = defineComponent({
   name: "Circle",
   props: z.object({ cx: z.number(), cy: z.number(), r: z.number(), ...paint }),
   description: "",
-  component: ({ props }) => <circle cx={n(props.cx)} cy={n(props.cy)} r={Math.max(0, n(props.r) ?? 0)} {...paintAttrs(props, true)} />,
+  component: ({ props }) => <circle data-openui-component="Circle" cx={n(props.cx)} cy={n(props.cy)} r={Math.max(0, n(props.r) ?? 0)} {...paintAttrs(props, true)} />,
 });
 
 export const Ellipse = defineComponent({
   name: "Ellipse",
   props: z.object({ cx: z.number(), cy: z.number(), rx: z.number(), ry: z.number(), ...paint }),
   description: "",
-  component: ({ props }) => <ellipse cx={n(props.cx)} cy={n(props.cy)} rx={Math.max(0, n(props.rx) ?? 0)} ry={Math.max(0, n(props.ry) ?? 0)} {...paintAttrs(props, true)} />,
+  component: ({ props }) => <ellipse data-openui-component="Ellipse" cx={n(props.cx)} cy={n(props.cy)} rx={Math.max(0, n(props.rx) ?? 0)} ry={Math.max(0, n(props.ry) ?? 0)} {...paintAttrs(props, true)} />,
 });
 
 export const Rect = defineComponent({
@@ -78,7 +79,7 @@ export const Rect = defineComponent({
   props: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number(), ...paint, rx: z.number().optional() }),
   description: "",
   component: ({ props }) => (
-    <rect x={n(props.x)} y={n(props.y)} width={Math.max(0, n(props.width) ?? 0)} height={Math.max(0, n(props.height) ?? 0)} rx={n(props.rx)} {...paintAttrs(props, true)} />
+    <rect data-openui-component="Rect" x={n(props.x)} y={n(props.y)} width={Math.max(0, n(props.width) ?? 0)} height={Math.max(0, n(props.height) ?? 0)} rx={n(props.rx)} {...paintAttrs(props, true)} />
   ),
 });
 
@@ -86,28 +87,28 @@ export const Line = defineComponent({
   name: "Line",
   props: z.object({ x1: z.number(), y1: z.number(), x2: z.number(), y2: z.number(), stroke: color.optional(), strokeWidth: z.number().optional(), opacity: z.number().optional() }),
   description: "",
-  component: ({ props }) => <line x1={n(props.x1)} y1={n(props.y1)} x2={n(props.x2)} y2={n(props.y2)} {...paintAttrs(props, false)} />,
+  component: ({ props }) => <line data-openui-component="Line" x1={n(props.x1)} y1={n(props.y1)} x2={n(props.x2)} y2={n(props.y2)} {...paintAttrs(props, false)} />,
 });
 
 export const Path = defineComponent({
   name: "Path",
   props: z.object({ d: z.string(), ...paint }),
   description: "",
-  component: ({ props }) => <path d={ok(props.d, PATH)} {...paintAttrs(props, props.fill !== undefined)} />,
+  component: ({ props }) => <path data-openui-component="Path" d={ok(props.d, PATH)} {...paintAttrs(props, props.fill !== undefined)} />,
 });
 
 export const Polyline = defineComponent({
   name: "Polyline",
   props: z.object({ points: z.string(), stroke: color.optional(), strokeWidth: z.number().optional(), fill: color.optional(), opacity: z.number().optional() }),
   description: 'points like "0,0 10,5 20,0".',
-  component: ({ props }) => <polyline points={ok(props.points, POINTS)} {...paintAttrs(props, false)} />,
+  component: ({ props }) => <polyline data-openui-component="Polyline" points={ok(props.points, POINTS)} {...paintAttrs(props, false)} />,
 });
 
 export const Polygon = defineComponent({
   name: "Polygon",
   props: z.object({ points: z.string(), ...paint }),
   description: "",
-  component: ({ props }) => <polygon points={ok(props.points, POINTS)} {...paintAttrs(props, true)} />,
+  component: ({ props }) => <polygon data-openui-component="Polygon" points={ok(props.points, POINTS)} {...paintAttrs(props, true)} />,
 });
 
 export const G = defineComponent({
@@ -115,7 +116,7 @@ export const G = defineComponent({
   props: z.object({ children, transform: z.string().optional(), opacity: z.number().optional() }),
   description: 'Group; transform like "rotate(30 50 50)" or "translate(10 0)".',
   component: ({ props, renderNode }) => (
-    <g transform={transform(props.transform)} opacity={opacity(props.opacity)}>
+    <g data-openui-component="G" transform={transform(props.transform)} opacity={opacity(props.opacity)}>
       {renderNode(props.children)}
     </g>
   ),
@@ -135,10 +136,11 @@ export const SvgText = defineComponent({
   description: "",
   component: ({ props }) => (
     <text
+      data-openui-component="SvgText"
       x={n(props.x)}
       y={n(props.y)}
       fontSize={n(props.size) ?? 12}
-      fill={fg(props.fill) ?? "currentColor"}
+      fill={svgPaint(props.fill) ?? "currentColor"}
       textAnchor={props.anchor ?? "start"}
       fontWeight={props.weight === "semibold" ? 640 : props.weight === "medium" ? 560 : 440}
       fontFamily="var(--iui-font)"

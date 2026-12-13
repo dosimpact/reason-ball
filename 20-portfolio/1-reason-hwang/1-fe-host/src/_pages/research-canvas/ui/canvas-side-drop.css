@@ -1,0 +1,11 @@
+.research-canvas-drop-preview:is([data-drop-preview="left"], [data-drop-preview="right"])::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  border-radius: var(--canvas-radius-full);
+  background: currentColor;
+}
+.research-canvas-drop-preview[data-drop-preview="left"]::before { left: -3px; }
+.research-canvas-drop-preview[data-drop-preview="right"]::before { right: -3px; }
+.research-canvas-drop-preview[data-drop-preview="right"] > span { left: auto; right: 12px; }

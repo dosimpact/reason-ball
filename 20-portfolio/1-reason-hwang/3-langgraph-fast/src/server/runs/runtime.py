@@ -17,6 +17,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 from langgraph.checkpoint.base.id import uuid6
 
+from server.thread_events import ThreadEvents
+
 Executor = Callable[[str, Any, dict[str, Any]], Any | Awaitable[Any]]
 
 
@@ -40,7 +42,7 @@ class Runtime:
         self.states: dict[str, list[dict[str, Any]]] = {}
         self.runs: dict[str, dict[str, Any]] = {}
         self.run_results: dict[str, Any] = {}
-        self.events: dict[str, list[dict[str, Any]]] = {}
+        self._event_logs: dict[str, ThreadEvents] = {}
         self.active: set[str] = set()
         self.queued: list[str] = []
         self.executor: Executor = _default_executor
@@ -60,15 +62,25 @@ class Runtime:
                 "states": self.states,
                 "runs": self.runs,
                 "run_results": self.run_results,
-                "events": self.events,
+                "events": {
+                    tid: [event for event, _, _ in log.entries]
+                    for tid, log in self._event_logs.items()
+                },
             }
         )
 
     def import_state(self, state: dict[str, Any]) -> None:
-        for name in ("threads", "states", "runs", "run_results", "events"):
+        for name in ("threads", "states", "runs", "run_results"):
             value = state.get(name)
             if isinstance(value, dict):
                 setattr(self, name, deepcopy(value))
+        events = state.get("events")
+        if isinstance(events, dict):
+            self.close_thread_streams()
+            for thread_id, entries in events.items():
+                log = self.thread_events(thread_id)
+                for event in entries:
+                    log.append(deepcopy(event), {"run_modes"}, 8 * 1024 * 1024)
         self.active = set()
         self.queued = []
 
@@ -361,7 +373,7 @@ class Runtime:
         self.states[thread_id].append(state)
         now = utc_now()
         thread.update(values=deepcopy(current), state_updated_at=now, updated_at=now)
-        self.emit(thread_id, "values", current)
+        self.emit(thread_id, "values", current, groups={"state_update"})
         return state
 
     async def read_canvas_draft(
@@ -438,18 +450,26 @@ class Runtime:
         await self.persist_thread(self.threads[thread_id])
         return state
 
-    def emit(self, thread_id: str, method: str, data: Any) -> dict[str, Any]:
-        entries = self.events.setdefault(thread_id, [])
-        seq = len(entries) + 1
-        event = {
-            "type": "event",
-            "event_id": str(seq),
-            "seq": seq,
-            "method": method,
-            "params": {"namespace": [], "timestamp": int(datetime.now(UTC).timestamp() * 1000), "data": data},
-        }
-        entries.append(event)
-        return event
+    def thread_events(self, thread_id: str) -> ThreadEvents:
+        if thread_id not in self._event_logs:
+            self._event_logs[thread_id] = ThreadEvents()
+        return self._event_logs[thread_id]
+
+    def close_thread_events(self, thread_id: str) -> None:
+        log = self._event_logs.pop(thread_id, None)
+        if log is not None:
+            log.close()
+
+    def close_thread_streams(self) -> None:
+        for log in self._event_logs.values():
+            log.close()
+        self._event_logs.clear()
+
+    def emit(self, thread_id: str, method: str, data: Any, *, groups=None, namespace=()) -> dict[str, Any]:
+        return self.thread_events(thread_id).emit(
+            method, data, groups=groups or {"run_modes"}, namespace=namespace,
+            size_limit=getattr(self.manager, "log_bytes", 8 * 1024 * 1024),
+        )
 
     async def create_run(
         self, thread_id: str | None, payload: dict[str, Any], *, wait: bool = False

@@ -164,8 +164,8 @@ function services(options, signal) {
   if (!key) throw new Error('SEC_MODELING_KEY must match the local FastAPI service');
   const fastHeaders = { 'X-SEC-Modeling-Key': key };
   return {
-    local: (path, body) => {
-      const send = () => jsonRequest(bff + path, body, {}, signal);
+    local: (path, body, headers = {}) => {
+      const send = () => jsonRequest(bff + path, body, headers, signal);
       return body === undefined ? retryRead(send, signal) : send();
     },
     publicationKeys: async () => {
@@ -208,7 +208,7 @@ async function auditPageStatuses(api, page, publicationKeys) {
 }
 
 async function settle(api, filing, stage, batchTag, signal) {
-  const { cik, accessionNo } = filing;
+  const { cik, accessionNo, sourceHash } = filing;
   const latest = async () => {
     const { items } = await api.local(`/runs?cik=${cik}&accessionNo=${accessionNo}&limit=50`);
     return items.find(run => run.stage === stage);
@@ -217,7 +217,7 @@ async function settle(api, filing, stage, batchTag, signal) {
   if (!run || !active.includes(run.status)) {
     const previousRunId = run?.runId;
     try {
-      run = await api.local(`/filings/${cik}/${accessionNo}/model-${stage}/runs`, {});
+      run = await api.local(`/filings/${cik}/${accessionNo}/model-${stage}/runs`, {}, { 'X-Expected-Source-Hash': sourceHash });
     } catch (error) {
       if (error.status !== 409 && !isTransientRequestError(error)) throw error;
       run = await latest();
@@ -229,6 +229,7 @@ async function settle(api, filing, stage, batchTag, signal) {
     const current = await latest();
     if (current?.runId !== runId) throw new Error(`Run was superseded: ${runId}`);
     if (current.config?.batchTag !== batchTag) throw new Error(`Run belongs to another queue: ${runId}`);
+    if (current.sourceHash !== sourceHash) throw new Error(`Run source differs from the batch manifest: ${runId}`);
     if (!active.includes(current.status)) return current;
     await delay(stage === 1 ? 500 : 2500, undefined, { signal });
   }
@@ -289,6 +290,7 @@ async function processManifest(mode, options) {
   }
   const limit = options.limit ? Number(options.limit) : filings.length;
   if (!Number.isSafeInteger(limit) || (options.limit && limit < 1)) throw new Error('Invalid filing limit');
+  const selectedFilings = filings.slice(0, limit);
   const stop = new AbortController();
   const api = services(options, stop.signal);
   const stats = { selected: filings.length, visited: 0, published: { 1: 0, 2: 0, 3: 0 }, failed: 0, pending: 0 };
@@ -353,15 +355,16 @@ async function processManifest(mode, options) {
           let event;
           try {
             const run = await settle(api, filing, stage, batchTag, stop.signal);
-            [stages] = await api.status([filing]);
-            const complete = published(stages, filing, stage);
+            const hitQuota = stage !== 1 && run.error?.message === decisionsQuotaExhausted;
+            if (hitQuota) quotaExhausted = true;
+            else [stages] = await api.status([filing]);
+            const complete = !hitQuota && published(stages, filing, stage);
             event = { runId: run.runId, status: complete ? 'published' : run.status,
               observedPublication: complete, error: complete ? undefined : run.error };
           } catch (error) {
             stop.signal.throwIfAborted();
             event = { status: 'request_failed', error: error.message };
           }
-          if (stage !== 1 && event.error?.message === decisionsQuotaExhausted) quotaExhausted = true;
           await appendFile(journal, JSON.stringify({ at: new Date().toISOString(),
             manifest: manifestHash, cik: filing.cik, accessionNo: filing.accessionNo, stage, ...event,
           }) + '\n', { mode: 0o600 });
@@ -403,7 +406,7 @@ async function processManifest(mode, options) {
       }
       return awaitingSource;
     }
-    let awaitingSource = await processPass(filings.slice(0, limit), true);
+    let awaitingSource = await processPass(selectedFilings, true);
     while (!quotaExhausted && awaitingSource.length) {
       await delay(sourceRecheckMs, undefined, { signal: stop.signal });
       awaitingSource = await processPass(awaitingSource, false);
@@ -414,7 +417,7 @@ async function processManifest(mode, options) {
     if (locked) await unlink(journal + '.lock');
   }
   if (quotaExhausted) console.error('Decisions quota exhausted. Stopped submitting modeling 2 and 3 for this run.');
-  if (stats.failed || stats.pending || stats.visited !== stats.selected) process.exitCode = 2;
+  if (stats.failed || stats.pending || stats.visited !== selectedFilings.length) process.exitCode = 2;
 }
 
 async function main() {

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from datetime import UTC, datetime
 
@@ -12,6 +11,7 @@ import httpx
 from domains.tenk.normalizer import html_to_text, normalize_text
 from domains.tenk.sec_client import SecClient, SecReadError
 from domains.tenk.segmenter import ITEM_HEADER_RE
+from settings import sec_chat_bff_url
 
 ITEMS = {"1": "Business", "1A": "Risk Factors", "3": "Legal Proceedings", "7": "Management's Discussion and Analysis", "8": "Financial Statements and Supplementary Data"}
 
@@ -65,7 +65,7 @@ def incorporate_financial_section(selected: dict[str, str], text: str) -> None:
 
 class FilingSourceClient(SecClient):
     def __init__(self, base_url: str | None = None, *, transport=None):
-        super().__init__(base_url or os.getenv("SEC_CHAT_BFF_URL", "http://127.0.0.1:2801"), transport=transport)
+        super().__init__(base_url or sec_chat_bff_url(), transport=transport)
 
     async def companies(self, query: str, page: int = 1) -> dict:
         # Broad name search may fill the first page with "Metals" before META.

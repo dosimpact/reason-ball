@@ -1,0 +1,17 @@
+meta {
+  name: single-document-download
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{appUrl}}/api/sec/filings/bad/bad/download-jobs
+  body: none
+  auth: none
+}
+
+tests {
+  test("Single-document collection follows the local admin policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("documentDownloadStatus")));
+  });
+}

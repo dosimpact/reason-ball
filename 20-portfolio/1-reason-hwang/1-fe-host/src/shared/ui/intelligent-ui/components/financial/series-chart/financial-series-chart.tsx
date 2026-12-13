@@ -5,7 +5,7 @@ import { AreaSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSer
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod/v4";
 import { chartSeriesToken, observeCanvasChartColors, type CanvasChartColors, type ResolveChartColor } from "../../chart-colors";
-import { candlestickColors, financialChartTheme, translucentChartColor } from "../chart-theme";
+import { candlestickColors, financialChartLayout, financialChartTheme, translucentChartColor } from "../chart-theme";
 import { RegularSeriesCharts, usesTradingView } from "../regular-chart";
 import { financialSeriesChartSchema, type FinancialSeries, type FinancialSeriesChartConfig } from "./schema";
 export { financialSeriesChartSchema, type FinancialSeriesChartConfig } from "./schema";
@@ -84,7 +84,7 @@ function SeriesCanvas({ config }: { config: FinancialSeriesChartConfig }) {
     setError("");
     try {
       const createdChart = createChart(element, {
-        width: element.clientWidth, height: config.height ?? 360, layout: { attributionLogo: true },
+        width: element.clientWidth, height: config.height ?? 360, layout: financialChartLayout(element),
         leftPriceScale: { visible: config.series.some(series => series.priceScaleId === "left") },
         rightPriceScale: { visible: config.series.some(series => series.priceScaleId !== "left") },
       });
@@ -106,12 +106,12 @@ function SeriesCanvas({ config }: { config: FinancialSeriesChartConfig }) {
   return <>{error && <p role="alert">{error}</p>}<div ref={ref} data-testid="financial-series-chart-canvas" style={{ width: "100%", minWidth: 0 }} /></>;
 }
 
-export function FinancialSeriesChartView({ config }: { config: unknown }) {
+export function FinancialSeriesChartView({ config, openuiComponent }: { config: unknown; openuiComponent?: "FinancialSeriesChart" }) {
   const parsed = useMemo(() => financialSeriesChartSchema.safeParse(config), [config]);
-  if (!parsed.success) return <p role="alert">Invalid series chart: {parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).slice(0, 5).join("; ")}</p>;
+  if (!parsed.success) return <p data-openui-component={openuiComponent} role="alert">Invalid series chart: {parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).slice(0, 5).join("; ")}</p>;
   const value = parsed.data;
   const hasData = value.series.some(series => series.data.some(point => "value" in point || "open" in point));
-  return <section aria-label={value.title ?? "Time series chart"} style={{ minWidth: 0 }}>
+  return <section data-openui-component={openuiComponent} aria-label={value.title ?? "Time series chart"} style={{ minWidth: 0 }}>
     {value.title && <h3>{value.title}</h3>}
     {!hasData ? <p role="status">No series data to display.</p> : usesTradingView(value)
       ? <SeriesCanvas config={value} /> : <RegularSeriesCharts config={value} />}
@@ -121,5 +121,5 @@ export function FinancialSeriesChartView({ config }: { config: unknown }) {
 export const FinancialSeriesChart = defineComponent({
   name: "FinancialSeriesChart", props: z.object({ config: financialSeriesChartSchema }),
   description: "TradingView for complex series with at least 10 distinct dates that have actual values. Use for OHLC, baselines, mixed chart types, independent scales, events or reference lines. Config accepts sorted ISO dates, optional whitespace, markers and priceLines. For short or simple comparisons use Chart; this component renders them with the ordinary Chart engine.",
-  component: ({ props }) => <FinancialSeriesChartView config={props.config} />,
+  component: ({ props }) => <FinancialSeriesChartView openuiComponent="FinancialSeriesChart" config={props.config} />,
 });

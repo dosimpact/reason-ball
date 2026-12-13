@@ -4,37 +4,7 @@ Neo4j, PostgreSQL과 로그·메트릭 관측 스택(Loki, Alloy, Prometheus, Gr
 
 ## 1. 실행 방법
 
-1. 환경 파일 준비
-```bash
-cd 1-infra-graph-rag
-cp .env.example .env
-```
-
-2. 서비스 기동
-```bash
-pnpm run infra:up
-```
-
-3. 상태 확인
-```bash
-pnpm run infra:ps
-pnpm run infra:logs --tail=100 neo4j
-pnpm run infra:logs --tail=100 postgres
-pnpm run infra:logs --tail=100 alloy
-pnpm run infra:logs --tail=100 prometheus
-```
-
-4. 주요 접속 주소
-- Neo4j Browser: `http://localhost:7474`
-- Grafana: `http://localhost:3001`
-- Loki Ready: `http://localhost:3100/ready`
-- Prometheus: `http://localhost:9090`
-- cAdvisor: `http://localhost:8080`
-
-5. 종료
-```bash
-pnpm run infra:down
-```
+프로젝트 루트에서 [환경 준비와 기동 확인](../../docs/stock/INDEX.md#setup)을 따릅니다. 아래 패키지 명령은 `infra/1-infra-graph-rag` 디렉터리에서 실행합니다.
 
 ## INFRA-COMPOSE-003: 역할별 Compose 파일
 
@@ -49,16 +19,16 @@ pnpm run infra:down
 ```bash
 pnpm run infra:config                # 구성 검증
 pnpm run infra:up                    # 전체 기동
-pnpm run infra:postgres:up           # PostgreSQL 기동
-pnpm run infra:neo4j:up              # Neo4j 기동
+pnpm run infra:up postgres           # PostgreSQL 기동
+pnpm run infra:up neo4j              # Neo4j 기동
 pnpm run infra:monitoring:up         # 모니터링 및 필요한 DB 의존성 기동
 pnpm run infra:monitoring:stop       # 모니터링만 정지
-pnpm run infra:postgres:ps           # PostgreSQL 상태
+pnpm run infra:ps postgres           # PostgreSQL 상태
 pnpm run infra:logs --tail=100 alloy # 서비스 로그
 pnpm run infra:down                  # 전체 컨테이너 및 네트워크 제거, 호스트 데이터 보존
 ```
 
-각 그룹에 `up`, `stop`, `ps` 스크립트가 있다. 그룹별 `stop`은 컨테이너를 정지하고 공유 네트워크를 유지한다. DB 정지 시 해당 exporter의 수집은 DB가 다시 실행될 때까지 실패한다. 모니터링 파일은 DB를 참조하는 조합용 파일이므로 단독 `-f` 실행 대신 스크립트를 사용한다. `infra:monitoring:up`은 기존 `depends_on`에 따라 PostgreSQL을 기동하고 Neo4j가 healthy가 된 뒤 exporter를 기동한다.
+DB는 `pnpm infra:compose stop postgres`처럼 서비스명을 넘겨 정지한다. 그룹별 `stop`은 컨테이너를 정지하고 공유 네트워크를 유지한다. DB 정지 시 해당 exporter의 수집은 DB가 다시 실행될 때까지 실패한다. 모니터링 파일은 DB를 참조하는 조합용 파일이므로 단독 `-f` 실행 대신 스크립트를 사용한다. `infra:monitoring:up`은 기존 `depends_on`에 따라 PostgreSQL을 기동하고 Neo4j가 healthy가 된 뒤 exporter를 기동한다.
 
 ## 2. 핵심 기능들
 
@@ -71,6 +41,4 @@ pnpm run infra:down                  # 전체 컨테이너 및 네트워크 제�
 
 ## 3. 운영 복구
 
-프로젝트 전체 bring-up, 포트 계약, PostgreSQL/Neo4j 복구 절차는
-[../docs/05-runbooks/operations.md](../docs/05-runbooks/operations.md)를
-기준으로 확인합니다.
+[인프라와 실제 포트](../../docs/stock/INDEX.md#operations) · [장애 대응](../../docs/stock/INDEX.md#triage) · [배포와 복구](../../docs/stock/INDEX.md#release)

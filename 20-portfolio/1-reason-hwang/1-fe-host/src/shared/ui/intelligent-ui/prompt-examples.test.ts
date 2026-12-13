@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createParser } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec as spec, savedOpenuiSchema } from "@/shared/config";
+import { svgPaletteExamples } from "./svg-examples";
 import { financialPromptExamples } from "./components/financial/prompt-examples";
 
 describe("shared catalog composition examples", () => {
@@ -13,7 +14,7 @@ describe("shared catalog composition examples", () => {
     ].join("\n");
     expect(createParser(savedOpenuiSchema, spec.root).parse(program).meta.errors).toEqual([]);
     expect(createParser(spec.schema, spec.root).parse(program).meta.errors.map(error => error.component)).toEqual([
-      "FinancialChart", "FinancialChartSummary", "FinancialChartMetadata", "IndicatorControls",
+      "FinancialChart", "FinancialChartSummary", "FinancialChartMetadata",
     ]);
   });
 
@@ -23,7 +24,15 @@ describe("shared catalog composition examples", () => {
     expect(createParser(spec.schema, spec.root).parse(program).meta.errors.map(error => error.component)).toContain("CanvasItem");
   });
 
-  it.each(financialPromptExamples)("parses a complete example %#", program => {
+  it("rejects the removed container constructors in new and saved programs", () => {
+    const program = 'root = Col([Disclosure("근거", []), QueryPanel([], Action([]))])';
+    for (const schema of [spec.schema, savedOpenuiSchema]) {
+      const parsed = createParser(schema, spec.root).parse(program);
+      expect(parsed.meta.errors.map(error => error.component)).toEqual(["Disclosure", "QueryPanel"]);
+    }
+  });
+
+  it.each([...financialPromptExamples, ...svgPaletteExamples.map(example => example.code)])("parses a complete example %#", program => {
     const parsed = createParser(spec.schema, spec.root).parse(program);
     expect(parsed.meta.errors).toEqual([]);
     expect(parsed.meta.unresolved).toEqual([]);

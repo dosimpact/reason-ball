@@ -5,31 +5,32 @@ from typing import Annotated
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
-from graph.primary_graphs.research_canvas_agent.node import commit_turn, turn_execution
-from graph.primary_graphs.research_canvas_agent.node.canvas_templates import (
+from graph.agents.research_canvas_agent.nodes import commit_turn, turn_execution
+from graph.agents.research_canvas_agent.nodes.canvas_templates import (
     STARTER_TEMPLATES,
 )
-from graph.primary_graphs.research_canvas_agent.node.deep_research import research_brief
-from graph.primary_graphs.research_canvas_agent.node.openui.program import statements
-from graph.primary_graphs.research_canvas_agent.node.openui.starter_examples import (
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
+from graph.agents.research_canvas_agent.nodes.deep_research import research_brief
+from graph.agents.research_canvas_agent.nodes.openui.program import statements
+from graph.agents.research_canvas_agent.nodes.openui.starter_examples import (
     STARTER_DEFINITIONS,
 )
-from graph.primary_graphs.research_canvas_agent.node.planning import _plan_turn
-from graph.primary_graphs.research_canvas_agent.schemas import (
+from graph.agents.research_canvas_agent.nodes.planning import _plan_turn
+from graph.agents.research_canvas_agent.schemas import (
     ClosingPriceQuery,
     SecQuarterQuery,
     SecQuery,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research import sec_research
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.tools.research import sec_research
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 
 
 class ToolModel(FakeMessagesListChatModel):
@@ -60,7 +61,7 @@ def host_staging(monkeypatch):
         blocks = []
         for patch in operation["patches"]:
             declarations.update(statements(patch["program"]))
-            for block in patch["blocks"]:
+            for block in patch.get("blocks", []):
                 name = block["statement"]
                 blocks.append({"id": name, "declaration": name, "title": block["title"]})
         candidate = {**source, "program": "\n".join(declarations.values()), "blocks": blocks}
@@ -81,7 +82,7 @@ async def _managed_graph(model, thread_id, **kwargs):
     graph = build_research_canvas_agent(
         model=model, canvas_agent=research_brief, reader=_no_read, **kwargs,
     ).builder.compile(checkpointer=InMemorySaver())
-    config = {"configurable": {"thread_id": thread_id}}
+    config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
     document = {"id": "draft", "title": "Draft", "program": "", "ticker": "", "blocks": [], "conversation": []}
     await graph.aupdate_state(config, {
         "canvasDocument": document, "canvasRevision": 1,
@@ -298,7 +299,7 @@ async def test_revenue_tool_filters_mixed_filing_rows_before_preview_limit():
     annual = {**quarters[0], "periodStart": "2025-10-01", "value": 50e9, "form": "10-K"}
 
     async def read(query):
-        assert type(query) is SecQuery and query.ticker == "AAPL"
+        assert query == SecQuarterQuery(ticker="AAPL", metric="revenue", quarters=8)
         return {
             "source": "SEC EDGAR", "sourceUrl": "https://www.sec.gov/Archives/annual",
             "rows": [*mixed, annual], "annualFinancials": [{"periodEnd": "2026-09-30", "revenue": 50e9}],
@@ -346,13 +347,14 @@ async def test_standard_company_overview_repairs_missing_chart_and_keeps_one_int
     annual = {
         "evidenceKind": "annual_company_financials",
         "ticker": "NVDA",
-        "rows": [{"periodEnd": "2026-01-25", "revenueBillions": 215.938, "filingUrl": "https://www.sec.gov/Archives/source"}],
+        "rows": [{"periodEnd": "2026-01-25", "revenueBillions": 215.938, "operatingIncomeBillions": 130,
+                  "filingUrl": "https://www.sec.gov/Archives/source"}],
     }
     table = {
         "type": "observation", "title": "연간 실적", "plot": "table", "observation_id": "annual",
         "category": "periodEnd", "value_fields": ["revenueBillions", "filingUrl"],
     }
-    chart = {**table, "title": "매출 추이", "plot": "bar", "value_fields": ["revenueBillions"]}
+    chart = {**table, "title": "매출 추이", "plot": "bar", "value_fields": ["revenueBillions", "operatingIncomeBillions"]}
     prose = {"type": "prose", "title": "기업 소개"}
     prompts = []
 
@@ -371,9 +373,29 @@ async def test_standard_company_overview_repairs_missing_chart_and_keeps_one_int
     )
 
     assert "chart of revenueBillions by periodEnd" in prompts[1]
+    assert "operatingIncomeBillions by periodEnd" in prompts[1]
     assert {(panel.observation_id, panel.plot) for panel in result.panels if panel.type == "observation"} == {
         ("annual", "table"), ("annual", "bar"),
     }
+    assert result.synthesize_evidence is False
+
+
+@pytest.mark.asyncio
+async def test_freeform_filing_overview_keeps_only_the_grounded_interpretation():
+    class Model:
+        def with_structured_output(self, *_args, **_kwargs):
+            async def plan(_messages):
+                return {"panels": [{"type": "prose", "title": "사업과 공시 해석"}], "synthesize_evidence": True}
+            return SimpleNamespace(ainvoke=plan)
+
+    result = await _plan_turn(
+        Model(), {"question": "NVIDIA 회사 분석", "turnContext": "NVIDIA의 기본 회사 분석 캔버스를 만들어 줘"},
+        {
+            "filing": {"tool": "read_filing_report", "args": {}, "payload": {}},
+            "annual": {"tool": "read_company_filings", "args": {}, "payload": {"evidenceKind": "annual_company_financials"}},
+        }, panel_destination="canvas",
+    )
+    assert result.panels[0].type == "prose"
     assert result.synthesize_evidence is False
 
 
@@ -384,7 +406,7 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
         return {
             "source": "SEC EDGAR",
             "annualFinancials": [
-                {"periodEnd": "2026-01-25", "revenue": 215.938e9, "operatingMarginPct": 60.4,
+                {"periodEnd": "2026-01-25", "revenue": 215.938e9, "operatingIncome": -1.25e9, "operatingMarginPct": -0.58,
                  "filed": "2026-02-25", "filingUrl": "https://www.sec.gov/Archives/edgar/data/1045810/2026"},
                 {"periodEnd": "2024-01-28", "revenue": 60.922e9, "operatingMarginPct": 54.1},
                 {"periodEnd": "2025-01-26", "revenue": 130.497e9,
@@ -405,5 +427,190 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
     assert payload["evidenceKind"] == "annual_company_financials"
     assert payload["missingCount"] == 1
     assert [row["revenueBillions"] for row in payload["rows"]] == [130.497, 215.938]
+    assert [row["operatingIncomeBillions"] for row in payload["rows"]] == [None, -1.25]
+    assert payload["fieldUnits"]["operatingIncomeBillions"] == "billion USD"
     assert payload["rows"][0]["operatingMarginPct"] is None
     assert payload["fieldUnits"]["revenueBillions"] == "billion USD"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rsi_period", [None, 2, 7, 14, 50])
+async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(host_staging, rsi_period):
+    from graph.agents.research_canvas_agent.nodes.deep_research import ResearchResult
+    from graph.agents.research_canvas_agent.schemas import Plan, PriceQuery
+
+    raw = ClosingPriceQuery(ticker="NVDA", count=3)
+    adjusted = PriceQuery(ticker="NVDA", count=3)
+    reads = []
+
+    async def read(query):
+        reads.append(type(query))
+        first_close = 218.29 if isinstance(query, ClosingPriceQuery) else 217.94
+        return {
+            "source": "Yahoo Finance", "symbol": "NVDA", "currency": "USD",
+            "auto_adjust": not isinstance(query, ClosingPriceQuery),
+            "as_of": "2026-09-15", "warnings": [],
+            "bars": [{"time": "2026-09-11", "close": first_close}, {"time": "2026-09-14", "close": 220},
+                     {"time": "2026-09-15", "close": 217.94}],
+        }
+
+    async def orchestrate(model, question, ticker, lookup, status, *, stage_canvas_edit, **kwargs):
+        assert (await lookup(raw))["bars"][0]["close"] == 218.29
+        result = await stage_canvas_edit([{"kind": "create", "instruction": question}], {})
+        prices, = result["chartPrices"]
+        snapshot = await lookup(adjusted)
+        assert prices.pop("rsi", None) == (None if rsi_period is None else {
+            "period": rsi_period, "asOf": "2026-09-15", "value": 50 if rsi_period == 2 else None,
+            "warmupBarsInDisplayedWindow": rsi_period,
+        })
+        assert prices == {
+            "ticker": "NVDA", "interval": "1d", "count": 3, "currency": "USD", "autoAdjust": True,
+            "firstBar": snapshot["bars"][0], "lastBar": snapshot["bars"][-1],
+        }
+        assert prices["firstBar"]["close"] == 217.94
+        for summarize in (turn_execution._bounded_evidence, turn_execution._synthesis_evidence):
+            assert summarize(snapshot)["autoAdjust"] is True
+            assert summarize(await lookup(raw))["autoAdjust"] is False
+        return ResearchResult("캔버스에 수정주가를 표시했습니다.", {})
+
+    class Model:
+        def with_structured_output(self, schema, **kwargs):
+            assert schema is Plan
+
+            async def invoke(messages):
+                indicators = [{"name": "RSI", "parameters": {"timeperiod": rsi_period}}] if rsi_period else []
+                if rsi_period in (7, 50):
+                    indicators = [{"name": "RSI", "timeperiod": rsi_period, "parameters": {}}]
+                return {"panels": [{"type": "price", "ticker": "NVDA", "count": 3, "title": "종가", "indicators": indicators}]}
+
+            return SimpleNamespace(ainvoke=invoke)
+
+    async def validate(_program):
+        return []
+
+    document = {"id": "draft", "title": "가격", "program": "", "blocks": [], "conversation": []}
+    state = {"question": "NVDA 최근 3거래일 가격을 표시해 줘."}
+    _, run = turn_execution.build_turn_execution(model=Model(), reader=read, canvas_agent=orchestrate, validator=validate)
+    await run(state, turn_execution._draft_request(state, document), document, lambda _: None)
+    assert reads == [ClosingPriceQuery, PriceQuery]
+    if rsi_period:
+        program = host_staging[0][0]["program"]
+        assert f"$rsiPeriod = {rsi_period}" in program
+        assert "Slider($rsiPeriod,2,50,1," in program
+        assert "ResearchCanvasRsi(price,$rsiPeriod)" in program
+        assert "FinancialChartPlot(price)" in program
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("topic", ["전력·냉각", "HBM과 반도체 제조 장비"])
+async def test_no_pilot_generation_commits_scoped_alternative(monkeypatch, host_staging, topic):
+    monkeypatch.delenv("SEC_LEXICAL_PILOT_GENERATION", raising=False)
+    monkeypatch.delenv("SEC_LEXICAL_PILOT_ONLY", raising=False)
+    url = "https://www.sec.gov/Archives/edgar/data/1/123/abc.htm"
+
+    async def originals(question):
+        return {
+            "mode": "edgar_request_graph",
+            "scopeNote": "직접 거래는 확인하지 못했습니다.",
+            "rows": [{"ticker": "Issuer", "form": "10-K", "filingDate": "2025-01-02",
+                      "reportDate": "2024-12-31", "filingId": "123", "sourceUrl": url,
+                      "evidenceUrl": url, "topic": topic, "evidenceClass": "의존·조달 위험 언급",
+                      "excerpt": "Our evidence sentence."}],
+        }
+
+    monkeypatch.setattr(turn_execution, "filing_alternative", originals)
+    graph, config = await _managed_graph(object(), "no-pilot")
+    await graph.ainvoke({"question": f"SEC 어휘 그래프 파일럿에서 {topic} 비교해줘",
+                         "expectedRevision": 1, "turnId": "test-fallback"}, config)
+    turn, = host_staging[1]
+    assert "공시 색인" in turn["answer"] and "직접 거래" in turn["answer"]
+    program = host_staging[0][0]["program"]
+    assert url in turn["answer"] and url in program
+    assert "요청별 EDGAR 어휘 그래프" in program
+    assert "의존·조달 위험 언급" in program and "2024-12-31" in program
+
+
+@pytest.mark.asyncio
+async def test_connected_budget_saves_verified_partial_without_edit(monkeypatch):
+    from graph.agents.research_canvas_agent.nodes import deep_research
+
+    async def read(query):
+        return {"source": "FRED", "unit": "Percent", "series": query.series,
+                "rows": [{"date": "2025-01-01", "value": 4.5}]}
+
+    class PartialModel(ToolModel):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if len(messages) > 3:
+                raise TimeoutError
+            return await super()._agenerate(messages, **kwargs)
+
+    monkeypatch.setattr(deep_research, "_MAX_MODEL_TURNS", 2)
+    model = PartialModel(responses=[_tool_call("read_fred_series", series="DFF")])
+    graph = build_research_canvas_agent(model=model, canvas_agent=research_brief, reader=read).builder.compile(
+        checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": "partial"}}
+    document = {"id": "draft", "title": "Draft", "blocks": [], "conversation": []}
+    await graph.aupdate_state(config, {"canvasDocument": document, "canvasRevision": 1},
+                              as_node=RESEARCH_CANVAS_COMMIT_NODE)
+
+    async def commit(source, patches, selected_ids, turn):
+        assert not patches
+        return {**source, "conversation": [turn]}
+
+    monkeypatch.setattr(commit_turn, "commit_draft_turn", commit)
+    state = await graph.ainvoke({"question": "DFF와 다른 지표 비교", "expectedRevision": 1, "turnId": "budget"}, config)
+    answer = project_conversation(state)[-1]["answer"]
+    assert "실행 한도" in answer and "2025-01-01 4.5 Percent" in answer
+
+
+@pytest.mark.asyncio
+async def test_earnings_release_and_calendar_keep_separate_filing_dates():
+    calendar = {"periodEnd": "2025-12-31", "form": "10-K", "accession": "0001234567-26-000002",
+                "filed": "2026-02-10"}
+    release = {"metric": "netIncome", "unit": "USD", "value": 320,
+               "periodStart": "2025-10-01", "periodEnd": "2025-12-31", "filed": "2026-02-08",
+               "form": "8-K", "quarterlySource": "secEarningsExhibit",
+               "accession": "0001234567-26-000001", "filingUrl": "https://www.sec.gov/Archives/release"}
+
+    async def read(query):
+        return {"source": "SEC EDGAR", "rows": [release], "quarterlyFilings": [calendar]}
+
+    model = ToolModel(responses=[
+        _tool_call("read_sec_quarters", ticker="XYZ", metric="netIncome", quarters=1),
+        AIMessage(content="분기 실적 요약"),
+    ])
+    result = await research_brief(model, "최근 분기 순이익", "XYZ", read, lambda _: None)
+    observation, = result.observations.values()
+    payload = observation["payload"]
+    assert payload["rows"][0]["filed"] == "2026-02-08"
+    assert payload["rows"][0]["accession"] == release["accession"]
+    assert payload["quarterlyFilings"] == [calendar]
+    assert "distinct submissions" in payload["dateBasis"]
+    assert payload["missingCount"] == 0
+
+
+@pytest.mark.asyncio
+async def test_managed_oecd_template_reports_the_same_vintage_as_the_checklist(host_staging, monkeypatch):
+    async def snapshot():
+        return {
+            "oecd": [{"date": "2024-07-01", "value": 101.23}],
+            "fred": [{"date": "2024-06-01", "value": 99.08}],
+            "fetched": "2024-08-08", "fredUpdated": "2024-07-12", "common": [],
+        }
+
+    monkeypatch.setattr(turn_execution, "cli_comparison", snapshot)
+    model = ToolModel(responses=[
+        _tool_call("add_canvas_template", template_id="business-cycle"),
+        AIMessage(content="공식 OECD 6월이 최신입니다."),
+    ])
+    graph, config = await _managed_graph(model, "cli-vintage")
+    await graph.ainvoke({
+        "question": "미국 OECD 경기선행지수와 내 경기 판단을 기록할 체크리스트를 만들어 주세요.",
+        "expectedRevision": 1, "turnId": "cli-vintage",
+    }, config)
+
+    stages, _ = host_staging
+    candidate, = stages
+    turn, = project_conversation((await graph.aget_state(config)).values)
+    assert turn["answer"].startswith("OECD 원자료 2024-07 · 101.23 / FRED 재배포 2024-06 · 99.08.")
+    assert 'cli = {"rows": [{"date": "2024-07-01", "value": 101.23}]}' in candidate["program"]

@@ -1,0 +1,29 @@
+{
+  "runId": "2026-12-11-adjusted-chart-prices-final",
+  "environment": "2026-12-11 00:30 KST · e8743f1f 기준 작업 트리 · Chromium 1580×960 · 검증 전용 Host 32986 및 FastAPI 32181 · OAuth 프록시 gpt-6.1-terra · Yahoo Finance",
+  "findings": [
+    "수정주가 일봉 63개와 RSI(14)를 두 패널에 표시했다. 저장본의 두 패널은 같은 가격 Query를 참조한다.",
+    "2026-09-11과 2026-12-09의 수정 종가 217.94 USD와 132.82 USD가 모델의 답변, 패널 가격 기준 및 동일 조건의 실제 차트 조회와 일치했다. 이전 실행의 미조정 시작 종가는 218.29 USD였다.",
+    "화면의 마지막 RSI 33.81이 동일한 63개 종가로 직접 계산한 Wilder RSI(14)와 일치했다. 첫 14봉은 준비 기간이라는 안내도 확인했다."
+  ],
+  "caseIds": [
+    "price-and-volume-01"
+  ],
+  "assessments": {
+    "price-and-volume-01": {
+      "shared": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "criteria": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "outcome": "PASS",
+      "notes": "화면에서 기간·봉 빈도·통화와 두 패널의 별도 눈금을 확인했다. 차트 응답 auto_adjust=true, 모델 답변, 가격·RSI 패널 제목이 같은 조정 기준을 사용한다. 차트 자료에는 결측을 숨기지 않았고 RSI 준비 기간을 명시했다. 검증 스레드 삭제 후 HTTP 404를 확인했다."
+    }
+  }
+}

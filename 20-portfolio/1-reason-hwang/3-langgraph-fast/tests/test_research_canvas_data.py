@@ -1,6 +1,65 @@
 from copy import deepcopy
+from datetime import date
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from domains.research_canvas.data import _segment_revenue, trailing_eps
+
+
+@pytest.mark.parametrize("annual_published", [False, True])
+def test_dart_overview_uses_latest_available_period(monkeypatch, annual_published):
+    from domains.research_canvas import data
+    from server.research_canvas.router import router
+
+    class FilingSeason(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 3, 15)
+
+    reports = {
+        ("2025", "11014"): ("91,000", "20251114000001"),
+        ("2024", "11011"): ("300,000", "20250314000001"),
+    }
+    if annual_published:
+        reports["2025", "11011"] = ("320,000", "20260314000001")
+
+    def dart_response(request):
+        assert request.url.path == "/api/dart/fnlttSinglAcntAll.json"
+        assert request.url.params["fs_div"] == "CFS"
+        report = reports.get((request.url.params["bsns_year"], request.url.params["reprt_code"]))
+        if report is None:
+            return httpx.Response(200, json={"status": "013"})
+        amount, receipt = report
+        return httpx.Response(200, json={"status": "000", "list": [{
+            "account_id": "ifrs-full_Revenue", "thstrm_amount": amount,
+            "rcept_no": receipt, "sj_div": "IS", "currency": "KRW",
+        }]})
+
+    async_client = httpx.AsyncClient
+    monkeypatch.setattr(data, "date", FilingSeason)
+    monkeypatch.setattr(data.httpx, "AsyncClient", lambda **kwargs: async_client(
+        transport=httpx.MockTransport(dart_response), **kwargs,
+    ))
+    app = FastAPI()
+    app.include_router(router, prefix="/research-canvas/data")
+    with TestClient(app) as client:
+        response = client.get("/research-canvas/data/sec", params={
+            "ticker": "005930.KS", "overview": "true",
+        })
+    assert response.status_code == 200
+    result = response.json()
+    latest = result["latestResults"][0]
+    assert result["asOf"] == latest["periodEnd"] == (
+        "2025-12-31" if annual_published else "2025-09-30"
+    )
+    assert latest["value"] == (320000 if annual_published else 91000)
+    assert latest["form"] == ("연간 실적" if annual_published else "분기 실적")
+    assert [row["periodEnd"] for row in result["annualFinancials"]] == (
+        ["2024-12-31", "2025-12-31"] if annual_published else ["2024-12-31"]
+    )
 
 
 def test_per_requires_matching_contiguous_available_quarters():

@@ -6,15 +6,15 @@ from types import SimpleNamespace
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent import workflow
-from graph.primary_graphs.research_canvas_agent.conversation import project_conversation
-from graph.primary_graphs.research_canvas_agent.node import commit_turn as commit_node
-from graph.primary_graphs.research_canvas_agent.node import turn_execution, turn_nodes
-from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+from graph.agents.research_canvas_agent import workflow
+from graph.agents.research_canvas_agent.nodes import commit_turn as commit_node
+from graph.agents.research_canvas_agent.nodes import turn_execution, turn_nodes
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
+from graph.agents.research_canvas_agent.nodes.deep_research import (
     ResearchResult,
 )
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 
 @pytest.mark.asyncio

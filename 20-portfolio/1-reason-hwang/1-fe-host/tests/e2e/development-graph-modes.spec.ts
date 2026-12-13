@@ -36,5 +36,12 @@ test('development graph IDs and message-based graph chat modes', async ({ page }
   for (const id of ['main_graph', 'tenk_subgraph']) {
     await selector.selectOption(id);
     await expect(page.getByRole('heading', { name: /테스트$/ })).toBeVisible();
+    await expect(page.getByRole('list', { name: '저장된 실행' })).toBeVisible();
   }
+  await page.getByRole('textbox', { name: '그래프 입력 JSON' }).fill('{"query":"JSON fixture"}');
+  await page.getByRole('button', { name: '그래프 실행', exact: true }).click();
+  await expect(page.getByRole('region', { name: '그래프 실행 결과' })).toBeVisible();
+  expect(inputs.at(-1)).toMatchObject({ assistant_id: 'tenk_subgraph', input: { query: 'JSON fixture' } });
+  await page.getByRole('navigation', { name: '대화 탐색' }).getByRole('button', { name: '새 실행' }).click();
+  await expect(page.getByRole('region', { name: '그래프 실행 결과' })).toHaveCount(0);
 });

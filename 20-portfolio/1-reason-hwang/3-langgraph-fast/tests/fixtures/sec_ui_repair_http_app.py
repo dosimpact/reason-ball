@@ -4,8 +4,8 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from langchain_core.exceptions import OutputParserException
 
-from graph.primary_graphs.sec_intelligent_ui.workflow import build_graph
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.agents.sec_intelligent_ui.workflow import build_graph
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 from server.sec_chat import router as routes
 from tests.fixtures.sec_chat_modeling_http_app import Model, client, prepare
 

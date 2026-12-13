@@ -1,9 +1,10 @@
 "use client";
 import { defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
-import { useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { z } from "zod/v4";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { OpenUIInteractionContext } from "../interaction-context";
 import { indicatorCatalogSchema, type IndicatorCatalog } from "./financial-schema";
 
 type InstanceDraft = { instanceId?: string; name: string; parameters?: Record<string, number | string>; showSignal?: boolean };
@@ -13,7 +14,7 @@ const parseInstances = (value: unknown): InstanceDraft[] => {
 };
 const withId = (instance: InstanceDraft): InstanceDraft => ({ ...instance, instanceId: instance.instanceId ?? `ui-${crypto.randomUUID()}` });
 
-export function IndicatorControlsView({ catalog, value, onApply, disabled = false }: { catalog?: IndicatorCatalog | null; value: string; onApply: (value: string) => void; disabled?: boolean }) {
+export function IndicatorControlsView({ catalog, value, onApply, disabled = false, openuiComponent }: { openuiComponent?: "IndicatorControls"; catalog?: IndicatorCatalog | null; value: string; onApply: (value: string) => void; disabled?: boolean }) {
   const [draft, setDraft] = useState<InstanceDraft[]>(() => parseInstances(value));
   const [selected, setSelected] = useState("SMA");
   const [error, setError] = useState("");
@@ -40,7 +41,7 @@ export function IndicatorControlsView({ catalog, value, onApply, disabled = fals
       onApply(JSON.stringify(normalized)); setError("");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "지표 설정을 확인하세요."); }
   }
-  return <section className="iui-indicator-controls" aria-label="지표 설정">
+  return <section data-openui-component={openuiComponent} className="iui-indicator-controls" aria-label="지표 설정">
     <h3>지표 설정 · {draft.length}/{maxInstances}</h3>
     <p>초안을 편집한 뒤 적용하면 차트만 다시 조회합니다. 새로고침은 마지막 적용 설정을 사용하며 분석 본문은 바뀌지 않습니다.</p>
     {!catalog ? <p role="status">지표 카탈로그를 불러오는 중…</p> : <fieldset disabled={disabled}>
@@ -67,10 +68,11 @@ export function IndicatorControlsView({ catalog, value, onApply, disabled = fals
 export const IndicatorControls = defineComponent({
   name: "IndicatorControls",
   props: z.object({ value: reactive(z.string()), catalog: indicatorCatalogSchema.nullable() }),
-  description: "Edit technical indicator instances from the trusted catalog. Bind value to $chart_instances JSON string and pass the catalog Query result. Supports repeated names with independent instanceIds, parameter drafts, optional signal and explicit model-free Apply. Keep inside the chart QueryPanel.",
+  description: "Edit technical indicator instances from the trusted catalog. Bind value to $chart_instances JSON string and pass the catalog Query result. Supports repeated names with independent instanceIds, parameter drafts, optional signal and explicit model-free Apply. Place alongside the chart and its query controls.",
   component: function IndicatorControlsComponent({ props, statementId }) {
     const field = useStateField(statementId ?? "indicator-instances", props.value);
     const streaming = useIsStreaming();
-    return <IndicatorControlsView catalog={props.catalog} value={String(field.value ?? "[]")} onApply={value => field.setValue(value)} disabled={streaming} />;
+    const { disableInputs: locked } = useContext(OpenUIInteractionContext);
+    return <IndicatorControlsView openuiComponent="IndicatorControls" catalog={props.catalog} value={String(field.value ?? "[]")} onApply={value => field.setValue(value)} disabled={streaming || locked} />;
   },
 });

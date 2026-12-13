@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/canvas-session";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -16,9 +16,9 @@ test.beforeEach(async ({ page }) => {
     if (request.method() === "POST" && route) ids.add(route[1]);
   });
 });
-test.afterEach(async ({ page, request }) => {
+test.afterEach(async ({ page }) => {
   for (const id of ownedThreads.get(page) ?? []) {
-    const response = await request.delete("/api/fastapi-langgraph/threads/" + id);
+    const response = await page.request.delete("/api/fastapi-langgraph/threads/" + id);
     expect([200, 204, 404]).toContain(response.status());
   }
 });
@@ -39,6 +39,7 @@ for (const [name, screenshot] of topics) {
     const topic = page.getByRole("region", { name: "주제별 캔버스" });
     const stream = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/runs/stream"));
     await topic.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
 
     const events = await (await stream).text();
     expect(events).not.toContain("event: error");

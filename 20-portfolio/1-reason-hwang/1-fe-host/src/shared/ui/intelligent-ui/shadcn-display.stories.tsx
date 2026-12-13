@@ -93,3 +93,13 @@ export const CopyCode: Story = {
     }
   },
 };
+
+export const FilingColumns: Story = {
+  args: { program: 'root = Table(["fiscalYear","분기 매출 (십억 USD)","quarterlySource"],[[2026,114.477,"secEarningsExhibit"]])' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const label of ["회계연도", "2026", "114.477", "분기 수치 출처", "SEC 8-K 실적 발표 첨부자료 99.1"]) {
+      await expect(canvas.getByText(label)).toBeVisible();
+    }
+  },
+};

@@ -1,0 +1,24 @@
+meta {
+  name: SEC-MODELING-106 reject changed source
+  type: http
+  seq: 32
+}
+post {
+  url: {{baseUrl}}/modeling/filings/0000320193/0000320193-26-000001/model-3/runs
+  body: json
+  auth: none
+}
+headers {
+  X-Expected-Source-Hash: 0000000000000000000000000000000000000000000000000000000000000000
+}
+body:json {
+  {}
+}
+assert {
+  res.status: eq 409
+}
+tests {
+  test("Changed source is rejected at enqueue", function() {
+    expect(res.getBody().message).to.equal("SEC filing source has changed since the batch manifest was created");
+  });
+}

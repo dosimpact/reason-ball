@@ -1,0 +1,72 @@
+meta {
+  name: save private draft
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/fastapi-langgraph/research-canvas/drafts/{{liveThread}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "expectedRevision": 0,
+    "changes": {
+      "id": "private-document-id",
+      "title": "Live API initial",
+      "program": "root = Col([shown])\nshown = Card([Text($public), ResearchCanvasData(\"fred\", visibleQuery)])\nremoved = Text($unreachable)\n$public = \"Visible\"\n$unreachable = \"Unreachable default\"\nvisibleQuery = Query(\"research_canvas_fred\", {series: \"CPIAUCSL\"}, {rows: []})",
+      "blocks": [
+        {
+          "id": "shown",
+          "title": "Shown",
+          "declaration": "shown",
+          "data": {"source": "Stored block result"},
+          "pinned": false,
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 8
+          }
+        }
+      ],
+      "state": {
+        "$public": "Visible setting",
+        "$unreachable": "Unreachable setting"
+      },
+      "queryData": {
+        "research_canvas_fred:{\"series\":\"CPIAUCSL\"}": {"source": "Stored query result"}
+      },
+      "conversation": [
+        {
+          "id": "private-turn-id",
+          "question": "Private question",
+          "answer": "Private answer"
+        }
+      ]
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar("liveRevision", res.body.revision);
+  const owner = bru.getProcessEnv("CANVAS_COOKIE") || bru.getEnvVar("canvasCookie");
+  const other = bru.getProcessEnv("CANVAS_OTHER_COOKIE") || bru.getEnvVar("otherCanvasCookie");
+  if (!other) throw new Error("Set CANVAS_OTHER_COOKIE to a second guest session");
+  const base = bru.getEnvVar("baseUrl") + "/api/";
+  for (const [cookie, status] of [[owner, 200], [other, 404], ["", 401]]) {
+    const headers = { Cookie: cookie };
+    const draft = await bru.sendRequest({ validateStatus: null, method: "GET", url: req.getUrl(), headers });
+    const settings = await bru.sendRequest({ validateStatus: null, method: "GET", url: base + "research-canvas/dashboards/" + bru.getVar("liveThread") + "/share", headers });
+    test("draft and sharing settings both return " + status, function () {
+      expect(draft.status).to.equal(status);
+      expect(settings.status).to.equal(status);
+    });
+  }
+}

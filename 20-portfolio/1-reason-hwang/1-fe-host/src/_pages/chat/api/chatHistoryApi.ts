@@ -1,5 +1,6 @@
 import type { Client } from "@langchain/langgraph-sdk";
 
+import { unifiedChatGraphId, unifiedChatHistoryGraphIds } from "../model/chatGraphs";
 import { extractToolActivity } from "../model/toolActivity";
 import type { ChatMessage, ChatPresentation } from "../model/chatTypes";
 
@@ -17,26 +18,31 @@ export async function listChatHistory(
   signal?: AbortSignal,
   runtimeId?: string,
 ): Promise<ChatHistoryItem[]> {
-  const threads = await client.threads.search({
-    metadata: { source: "host-chat", graph_id: graphId, ...(runtimeId === "fastapi" ? { runtime: runtimeId } : {}) },
-    limit: 50,
-    sortBy: "updated_at",
-    sortOrder: "desc",
-    signal,
-  });
-  if (!Array.isArray(threads)) throw new Error("대화 기록 응답 형식이 올바르지 않습니다.");
-  return threads.flatMap((thread) => {
-    if (!isRecord(thread) || typeof thread.thread_id !== "string") return [];
-    const metadata = isRecord(thread.metadata) ? thread.metadata : {};
-    if (metadata.source !== "host-chat" || metadata.graph_id !== graphId || (runtimeId && metadata.runtime && metadata.runtime !== runtimeId)) return [];
-    return [{
-      threadId: thread.thread_id,
-      title: textValue(metadata.title).trim() || "제목 없는 대화",
-      graphId,
-      updatedAt: textValue(thread.updated_at) || textValue(thread.created_at),
-      status: textValue(thread.status) || "unknown",
-    }];
-  });
+  const historyGraphIds = graphId === unifiedChatGraphId ? unifiedChatHistoryGraphIds : [graphId];
+  const results = await Promise.all(historyGraphIds.map(async sourceGraphId => {
+    const threads = await client.threads.search({
+      metadata: { source: "host-chat", graph_id: sourceGraphId, ...(runtimeId === "fastapi" ? { runtime: runtimeId } : {}) },
+      limit: 50,
+      sortBy: "updated_at",
+      sortOrder: "desc",
+      signal,
+    });
+    if (!Array.isArray(threads)) throw new Error("대화 기록 응답 형식이 올바르지 않습니다.");
+    return threads.flatMap((thread) => {
+      if (!isRecord(thread) || typeof thread.thread_id !== "string") return [];
+      const metadata = isRecord(thread.metadata) ? thread.metadata : {};
+      if (metadata.source !== "host-chat" || metadata.graph_id !== sourceGraphId || (runtimeId && metadata.runtime && metadata.runtime !== runtimeId)) return [];
+      return [{
+        threadId: thread.thread_id,
+        title: textValue(metadata.title).trim() || "제목 없는 대화",
+        graphId,
+        updatedAt: textValue(thread.updated_at) || textValue(thread.created_at),
+        status: textValue(thread.status) || "unknown",
+      }];
+    });
+  }));
+  const unique = new Map(results.flat().map(item => [item.threadId, item]));
+  return [...unique.values()].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)).slice(0, 50);
 }
 
 export async function loadChatHistory(
@@ -90,21 +96,13 @@ export function normalizeThreadMessages(state: unknown, running = false): ChatMe
   if (latest?.role === "assistant" && presentation) {
     latest.program = presentation.program;
     if (presentation.id) latest.presentationId = presentation.id;
-    if (presentation.canvasItems) latest.canvasItems = presentation.canvasItems;
   }
   return messages;
 }
 
 export function normalizeChatPresentation(value: unknown): ChatPresentation | undefined {
   if (!isRecord(value) || typeof value.program !== "string" || !value.program.trim()) return undefined;
-  const canvasItems = Array.isArray(value.canvasItems) ? value.canvasItems.flatMap(item => {
-    if (!isRecord(item) || typeof item.id !== "string" || !item.id.trim()
-      || typeof item.title !== "string" || !item.title.trim()
-      || typeof item.declaration !== "string" || !/^[A-Za-z_][A-Za-z_0-9]*$/.test(item.declaration)
-      || item.declaration === "root") return [];
-    return [{ id: item.id, title: item.title, declaration: item.declaration }];
-  }) : undefined;
-  return { program: value.program, id: typeof value.id === "string" ? value.id : undefined, canvasItems };
+  return { program: value.program, id: typeof value.id === "string" ? value.id : undefined };
 }
 
 function visibleRole(message: Record<string, unknown>): "user" | "assistant" | undefined {

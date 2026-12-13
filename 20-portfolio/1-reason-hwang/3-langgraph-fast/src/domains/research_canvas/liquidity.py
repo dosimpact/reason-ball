@@ -292,7 +292,7 @@ def _erp(through: date) -> Rows:
 
 
 def _etf(ticker: str, through: date, count: int = 110) -> Series:
-    from graph.subgraph.price_agent.tools.yahoo_finance import (
+    from graph.subgraphs.price_agent import (
         PriceProviderError,
         fetch_historical_prices,
     )

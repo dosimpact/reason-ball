@@ -4,14 +4,20 @@ import { defineComponent } from "@openuidev/react-lang";
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { z } from "zod/v4";
 import { chartColor, chartSeriesToken } from "./chart-colors";
+import { fieldLabel } from "./field-label";
 
 type Row = Record<string, unknown>;
 type Format = (value: number, compact?: boolean) => string;
+type BarColor = (rowIndex: number, series: string) => string;
+type ReferenceLine = { label: string; value: number; color: string; lineStyle?: "solid" | "dashed" | "dotted" };
 type Spec = {
   type: "bar" | "line" | "area" | "pie" | "donut" | "scatter";
   rows: Row[];
   x: string;
   series: string[];
+  seriesColors: string[];
+  referenceLines: readonly ReferenceLine[];
+  barColor?: BarColor;
   stacked: boolean;
   lineSeries: string[];
   focusAxis: boolean;
@@ -58,15 +64,18 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-function Legend({ series }: { series: string[] }) {
-  if (series.length < 2) return null;
+function Legend({ series, seriesColors, referenceLines }: Pick<Spec, "series" | "seriesColors" | "referenceLines">) {
+  if (series.length + referenceLines.length < 2) return null;
   return (
     <div className="iui-chart-legend">
       {series.map((s, i) => (
         <span key={s}>
-          <i style={{ background: seriesColor(i) }} />
-          {s}
+          <i style={{ background: seriesColors[i] }} />
+          {fieldLabel(s)}
         </span>
+      ))}
+      {referenceLines.map((line, index) => (
+        <span key={index}><i style={{ background: line.color }} />{line.label}</span>
       ))}
     </div>
   );
@@ -76,7 +85,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
   const gradient = useId().replace(/:/g, "");
   const [pointer, setPointer] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
-  const { rows, series, type, height, format, x, secondaryAxis } = spec;
+  const { rows, series, type, height, format, x, secondaryAxis, seriesColors, referenceLines } = spec;
   const hover = pointer !== null && pointer < rows.length ? pointer
     : focused !== null ? Math.min(focused, rows.length - 1) : null;
   const tooltipId = `${gradient}-tooltip`;
@@ -118,7 +127,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
       ? areaStack ? areaSegments[i][index]?.to : numericValue(row[key])
       : null)),
   ].filter(value => value != null);
-  const primaryValues = values(false);
+  const primaryValues = [...values(false), ...referenceLines.map(line => line.value)];
   const secondaryValues = secondaryAxis ? values(true) : [];
   const focusAxis = spec.focusAxis && type === "line";
   const primary = axis(primaryValues, !focusAxis);
@@ -148,7 +157,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
   const tip = hover === null ? null : rows[hover];
   return (
     <div className="iui-chart-plot" style={{ height }}>
-      <svg width={width} height={height} role="img" aria-label={`${type} chart of ${series.join(", ")} by ${x}`}
+      <svg width={width} height={height} role="img" aria-label={`${type} chart of ${series.map(fieldLabel).join(", ")} by ${fieldLabel(x)}`}
         aria-describedby={tip ? tooltipId : undefined} tabIndex={0}
         onPointerEnter={onMove} onPointerMove={onMove} onPointerDown={onMove}
         onPointerLeave={() => setPointer(null)}
@@ -174,8 +183,8 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
         <defs>
           {series.map((s, si) => (
             <linearGradient key={s} id={`${gradient}-${si}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={seriesColor(si)} stopOpacity={stacked ? 0.5 : 0.24} />
-              <stop offset="100%" stopColor={seriesColor(si)} stopOpacity={stacked ? 0.3 : 0.02} />
+              <stop offset="0%" stopColor={seriesColors[si]} stopOpacity={stacked ? 0.5 : 0.24} />
+              <stop offset="100%" stopColor={seriesColors[si]} stopOpacity={stacked ? 0.3 : 0.02} />
             </linearGradient>
           ))}
         </defs>
@@ -213,7 +222,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
                 y={Math.min(y(from, key), y(to, key))}
                 width={stacked && count === 1 ? each : Math.max(1, each - 2)}
                 height={Math.abs(y(from, key) - y(to, key))}
-                fill={seriesColor(series.indexOf(key))}
+                fill={spec.barColor?.(i, key) ?? seriesColors[series.indexOf(key)]}
                 rx={stacked ? 0 : 4}
               />;
             });
@@ -242,16 +251,20 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
                     : null;
                   return <g key={points[0].i}>
                     {under && <path d={`${path}L${under}Z`} fill={`url(#${gradient}-${si})`} />}
-                    {points.length > 1 && <path d={path} fill="none" stroke={seriesColor(si)} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />}
+                    {points.length > 1 && <path d={path} fill="none" stroke={seriesColors[si]} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />}
                     {points.map(point => rows.length <= 16 || points.length === 1 || point.i === hover ? (
                       <circle key={point.i} cx={point.x} cy={point.y} r={point.i === hover ? 4.5 : 3}
-                        fill={seriesColor(si)} stroke="var(--chart-surface)" strokeWidth={1.5} />
+                        fill={seriesColors[si]} stroke="var(--chart-surface)" strokeWidth={1.5} />
                     ) : null)}
                   </g>;
                 })}
               </g>
             );
           })}
+        {referenceLines.map((line, index) => (
+          <path key={index} d={`M${pad.left},${scale(line.value)}H${pad.left + w}`} fill="none" stroke={line.color}
+            strokeWidth={1.5} strokeDasharray={line.lineStyle === "solid" ? undefined : line.lineStyle === "dotted" ? "2 3" : "5 4"} />
+        ))}
         {hover !== null && type !== "bar" && <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.top} y2={pad.top + h} className="iui-chart-guide" />}
       </svg>
       {tip && (
@@ -260,10 +273,13 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
           <strong>{label(tip, x)}</strong>
           {series.map((s, si) => (
             <span key={s}>
-              <i style={{ background: seriesColor(si) }} />
-              {s}
+              <i style={{ background: hover !== null && bars.includes(s) ? spec.barColor?.(hover, s) ?? seriesColors[si] : seriesColors[si] }} />
+              {fieldLabel(s)}
               <b>{tip[s] == null ? "—" : (isSecondary(s) ? secondaryFormat : format)(num(tip[s]))}</b>
             </span>
+          ))}
+          {referenceLines.map((line, index) => (
+            <span key={index}><i style={{ background: line.color }} />{line.label}<b>{format(line.value)}</b></span>
           ))}
         </div>
       )}
@@ -284,7 +300,7 @@ function axis(values: number[], zero: boolean) {
 /** Points with a numeric x; each series is a color. The first text key names a point in its tooltip. */
 function Scatter({ spec, width }: { spec: Spec; width: number }) {
   const [hover, setHover] = useState<{ i: number; si: number } | null>(null);
-  const { rows, series, height, format, x } = spec;
+  const { rows, series, height, format, x, seriesColors } = spec;
   const name = rows[0] ? Object.keys(rows[0]).find((k) => k !== x && typeof rows[0][k] === "string") : undefined;
   const ya = axis(rows.flatMap(r => series.map(s => numericValue(r[s]))).filter(value => value !== null), false);
   const xa = axis(rows.map(r => numericValue(r[x])).filter(value => value !== null), false);
@@ -298,7 +314,7 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
   const tip = hover && rows[hover.i];
   return (
     <div className="iui-chart-plot" style={{ height }}>
-      <svg width={width} height={height} role="img" aria-label={`scatter chart of ${series.join(", ")} by ${x}`} onPointerLeave={() => setHover(null)}>
+      <svg width={width} height={height} role="img" aria-label={`scatter chart of ${series.map(fieldLabel).join(", ")} by ${fieldLabel(x)}`} onPointerLeave={() => setHover(null)}>
         {ya.ticks.map((t) => (
           <g key={`y${t}`}>
             <line x1={pad.left} x2={pad.left + w} y1={py(t)} y2={py(t)} className="iui-chart-grid" strokeDasharray="3 4" />
@@ -308,15 +324,15 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
         {xa.ticks.map((t, k) => (k % every === 0 ? <text key={`x${t}`} x={px(t)} y={height - 6} textAnchor="middle" className="iui-chart-tick">{Number(t.toFixed(6)).toLocaleString("en-US", { notation: Math.abs(t) >= 1e4 ? "compact" : "standard" })}</text> : null))}
         {series.map((s, si) =>
           rows.map((r, i) => r[x] == null || r[s] == null ? null : (
-            <circle key={`${si}-${i}`} cx={px(num(r[x]))} cy={py(num(r[s]))} r={hover?.i === i && hover.si === si ? 6.5 : 5} fill={seriesColor(si)} fillOpacity={0.78} stroke="var(--chart-surface)" strokeWidth={1.5} onPointerEnter={() => setHover({ i, si })} />
+            <circle key={`${si}-${i}`} cx={px(num(r[x]))} cy={py(num(r[s]))} r={hover?.i === i && hover.si === si ? 6.5 : 5} fill={seriesColors[si]} fillOpacity={0.78} stroke="var(--chart-surface)" strokeWidth={1.5} onPointerEnter={() => setHover({ i, si })} />
           )),
         )}
       </svg>
       {tip && hover && (
         <div className="iui-chart-tooltip" style={{ left: Math.min(Math.max(px(num(tip[x])), 70), width - 70), top: Math.max(0, py(num(tip[series[hover.si]])) - 70) }}>
-          <strong>{name ? String(tip[name]) : series[hover.si]}</strong>
-          <span>{x} <b>{num(tip[x]).toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>
-          <span><i style={{ background: seriesColor(hover.si) }} />{series[hover.si]} <b>{format(num(tip[series[hover.si]]))}</b></span>
+          <strong>{name ? String(tip[name]) : fieldLabel(series[hover.si])}</strong>
+          <span>{fieldLabel(x)} <b>{num(tip[x]).toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>
+          <span><i style={{ background: seriesColors[hover.si] }} />{fieldLabel(series[hover.si])} <b>{format(num(tip[series[hover.si]]))}</b></span>
         </div>
       )}
     </div>
@@ -334,7 +350,7 @@ function Pie({ spec, width }: { spec: Spec; width: number }) {
   const point = (radius: number, a: number) => `${(r + radius * Math.cos(a)).toFixed(2)},${(r + radius * Math.sin(a)).toFixed(2)}`;
   return (
     <div className="iui-pie">
-      <svg width={size} height={size} role="img" aria-label={`${spec.type} chart of ${key ?? "values"} by ${spec.x}`}>
+      <svg width={size} height={size} role="img" aria-label={`${spec.type} chart of ${fieldLabel(key ?? "values")} by ${fieldLabel(spec.x)}`}>
         {items.map((item, i) => {
           const sweep = (item.value / total) * Math.PI * 2;
           const a0 = angle;
@@ -389,7 +405,9 @@ const chartProps = z.object({
 
 export type ChartProps = z.infer<typeof chartProps>;
 
-function toSpec(props: ChartProps): Spec | null {
+type ChartViewProps = ChartProps & { openuiComponent?: "Chart"; seriesColors?: readonly string[]; barColor?: BarColor; referenceLines?: readonly ReferenceLine[] };
+
+function toSpec(props: ChartViewProps): Spec | null {
   const rows = ((Array.isArray(props.data) ? props.data : []) as unknown[]).filter((r): r is Row => !!r && typeof r === "object" && !Array.isArray(r));
   const first = rows[0];
   if (!first) return null;
@@ -403,6 +421,9 @@ function toSpec(props: ChartProps): Spec | null {
     rows,
     x,
     series,
+    barColor: props.barColor,
+    seriesColors: series.map((_, index) => props.seriesColors?.[index] ?? seriesColor(index)),
+    referenceLines: props.referenceLines ?? [],
     stacked: !!props.stacked,
     lineSeries: props.lineSeries ?? [],
     focusAxis: !!props.focusAxis,
@@ -415,14 +436,14 @@ function toSpec(props: ChartProps): Spec | null {
   };
 }
 
-export function ChartView(props: ChartProps) {
+export function ChartView(props: ChartViewProps) {
   const [ref, width] = useWidth();
   const spec = toSpec(props);
   const pie = spec?.type === "pie" || spec?.type === "donut";
   return (
-    <figure className="iui-chart" ref={ref}>
+    <figure data-openui-component={props.openuiComponent} className="iui-chart" ref={ref}>
       {spec && width > 0 ? pie ? <Pie spec={spec} width={width} /> : spec.type === "scatter" ? <Scatter spec={spec} width={width} /> : <Cartesian spec={spec} width={width} /> : <div style={{ height: spec?.height ?? 240 }} />}
-      {spec && !pie && <Legend series={spec.series} />}
+      {spec && !pie && <Legend series={spec.series} seriesColors={spec.seriesColors} referenceLines={spec.referenceLines} />}
     </figure>
   );
 }
@@ -431,5 +452,5 @@ export const Chart = defineComponent({
   name: "Chart",
   props: chartProps,
   description: 'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like "EUR". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values. For bar, line and area charts, secondaryAxis can assign selected series to the right scale and format. Use null for missing values.',
-  component: ({ props }) => <ChartView {...props} />,
+  component: ({ props }) => <ChartView {...props} openuiComponent="Chart" />,
 });

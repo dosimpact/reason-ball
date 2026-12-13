@@ -1,0 +1,21 @@
+meta {
+  name: LG-MEMORY-001 clean-up
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{memoryUrl}}/threads/{{qaThread}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
+
+tests {
+  test("clean-up", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

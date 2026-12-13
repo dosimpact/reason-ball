@@ -1,0 +1,21 @@
+meta {
+  name: filing-content
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{appUrl}}/api/sec/filings/bad/bad/content
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("filing-content follows the route policy", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

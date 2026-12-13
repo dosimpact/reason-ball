@@ -6,29 +6,29 @@ from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from domains.research_canvas.data import ResearchCanvasDataError
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.primary_graphs.research_canvas_agent.conversation import (
+from graph.agents.research_canvas_agent.nodes.conversation import (
     conversation_channels,
     managed_result_receiver,
     project_conversation,
 )
-from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+from graph.agents.research_canvas_agent.nodes.openui.program import (
     append_children,
     reachable_statements,
     scoped_patch,
     statements,
 )
-from graph.primary_graphs.research_canvas_agent.node.openui.rendering import (
+from graph.agents.research_canvas_agent.nodes.openui.rendering import (
     _visual_program,
 )
-from graph.primary_graphs.research_canvas_agent.node.turn_execution import (
+from graph.agents.research_canvas_agent.nodes.turn_execution import (
     _draft_request,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan, Request
-from graph.primary_graphs.research_canvas_agent.workflow import (
+from graph.agents.research_canvas_agent.schemas import PanelPlan, Request
+from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 PROGRAM = (
     "root = Col([left,right],3)\n"
@@ -51,6 +51,21 @@ CANVAS = [
         "x": 12,
     },
 ]
+
+
+def test_duplicate_turn_ids_rejected_on_write_and_recovered_from_historical_documents():
+    history = [
+        {"id": "duplicate", "question": "First"},
+        {"question": "Unnamed"},
+        {"id": "duplicate", "question": "Last"},
+        {"id": "legacy-turn:0", "question": "Named collision"},
+    ]
+    with pytest.raises(ValueError, match="turn IDs must be unique"):
+        conversation_channels(history)
+
+    restored = project_conversation({"canvasDocument": {"conversation": history}})
+    assert restored == [{"question": "First"}, *history[1:]]
+    assert project_conversation(conversation_channels(restored)) == restored
 
 
 @pytest.mark.parametrize("count", [25, 100, 101])
@@ -106,7 +121,7 @@ class ResearchCanvasModel:
 def isolate_research_loop(monkeypatch):
     async def empty_brief(*args):
         return SimpleNamespace(brief="", observations={})
-    monkeypatch.setattr("graph.primary_graphs.research_canvas_agent.node.turn_execution.research_brief", empty_brief)
+    monkeypatch.setattr("graph.agents.research_canvas_agent.nodes.turn_execution.research_brief", empty_brief)
 
 
 async def valid(_program):
@@ -352,7 +367,7 @@ async def test_auto_quote_can_identify_the_requested_edit_target():
 
 def test_scoped_patch_preserves_reactive_dependencies_and_named_children():
     code = """root = Col([parent],3)
-parent = Card([Title("제목"),first,second,QueryPanel([Text("Query()")],Action([@Run(price)]))])
+parent = Card([Title("제목"),first,second,Col([Text("Query()"),Button("조회",Action([@Run(price)]))])])
 first = Card([])
 second = Card([])"""
     parts = statements(code)
@@ -727,7 +742,7 @@ async def test_new_canvas_research_precedes_planning_for_both_entry_points(legac
         return {"rows": [{"date": "2026-01-01", "value": 3}], "source": "FRED"}
 
     async def investigate(model, question, ticker, read, status):
-        from graph.primary_graphs.research_canvas_agent.schemas import FredQuery
+        from graph.agents.research_canvas_agent.schemas import FredQuery
         snapshot = await read(FredQuery(series="FEDFUNDS"))
         return SimpleNamespace(brief=f"FEDFUNDS {snapshot['rows'][0]['value']}%", observations={})
 
@@ -810,6 +825,8 @@ async def test_explicit_market_chart_preserves_symbol_window_and_indicator(
         assert "count:$period" in patches[1]
         if indicator == "ATR":
             assert "가격 변동폭" in patches[1]
+            assert "Wilder" in patches[1] and "산출용 선행 기간" in patches[1]
+            assert "origin.availableHistory - @Count(" in patches[1]
             assert 'Chart("line",' in patches[1]
         else:
             assert "FinancialSeriesChart(" in patches[1]
@@ -851,8 +868,8 @@ async def test_broad_fred_canvas_charts_live_observations_and_synthesizes_reads(
     ]
     assert 'Query("research_canvas_fred",{series:"FEDFUNDS"}' in trend
     assert 'Chart("line",' in trend and '.rows,"date",["value"]' in trend
-    assert 'Disclosure("관측값 표"' in trend
-    assert 'Disclosure("관측값 표"' not in unemployment
+    assert 'Title("관측값 표"' in trend
+    assert 'Title("관측값 표"' not in unemployment
     assert "4.75" not in trend
     assert 'researchSummary = RichTextEditor(' in synthesis
     evidence = model.answers[0]["panels"]
@@ -991,7 +1008,7 @@ async def test_quarterly_revenue_uses_the_same_sec_facts_in_three_cards():
     assert '"date": "2025-03-31", "매출 (십억 USD)": 25.5' in chart
     assert '"date": "2025-06-30", "매출 (십억 USD)": 26.7' in chart
     assert "999" not in table + chart and "888" not in table + chart
-    assert "4개 분기 중 SEC 공시에서 2개 분기 확인" in source
+    assert "8개 분기 중 SEC 공시에서 2개 분기 확인" in source
     assert "가장 최근 표시 분기의 SEC 공시" in source
     assert "/320193/june" in source
     assert "추이 차트" in events[-2]["message"]
@@ -1072,7 +1089,7 @@ async def test_monthly_fred_comparison_generates_a_live_query_without_embedded_o
         assert 'Query("research_canvas_fred_monthly_comparison"' in program
         assert '"series_ids": ["FEDFUNDS", "DGS10"]' in program
         assert '"months": 6, "aggregation": "last", "transform": "levels"' in program
-        assert "QueryPanel(" in program and "Action([@Run(" in program
+        assert 'Button("데이터 새로고침"' in program and "Action([@Run(" in program
         assert ".asOf" in program and ".sources" in program
         assert "2025-08" not in program
     assert 'Chart("line",' in chart and ".rows" in chart and ".fieldUnits" in chart
@@ -1164,7 +1181,7 @@ async def test_saved_draft_turn_uses_checkpoint_and_preserves_revision_on_failur
         return {**source, "conversation": [*source["conversation"], turn]}
 
     monkeypatch.setattr(
-        "graph.primary_graphs.research_canvas_agent.node.commit_turn.commit_draft_turn", commit,
+        "graph.agents.research_canvas_agent.nodes.commit_turn.commit_draft_turn", commit,
     )
     payload = {
         "question": "Explain this panel",

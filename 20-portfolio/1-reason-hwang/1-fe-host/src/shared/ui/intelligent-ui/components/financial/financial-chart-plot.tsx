@@ -8,12 +8,12 @@ import { financialSnapshotSchema } from "./financial-schema";
 import { useFinancialVisibility, type FinancialVisibilityProps } from "./financial-visibility";
 import { MIN_TRADING_VIEW_OBSERVATIONS, ShortFinancialChart } from "./regular-chart";
 
-export function FinancialChartPlotView(props: FinancialVisibilityProps & { style?: "line" | "candle"; scale?: "linear" | "log"; showIndicatorVisibility?: boolean }) {
+export function FinancialChartPlotView(props: FinancialVisibilityProps & { style?: "line" | "candle"; scale?: "linear" | "log"; showIndicatorVisibility?: boolean; openuiComponent?: "FinancialChartPlot" }) {
   const { snapshot, indicators, visible, selectionError, toggle } = useFinancialVisibility(props);
   const tradingView = new Set(snapshot.bars.map(bar => bar.time)).size >= MIN_TRADING_VIEW_OBSERVATIONS;
   const compact = !snapshot.error && snapshot.bars.length > 0 && !tradingView;
   const style = props.style === "line" || compact ? "line" : "candlestick";
-  return <figure className="iui-financial-chart" style={{ margin: 0, minWidth: 0 }} aria-label={`${snapshot.symbol ?? "Financial"} ${style} chart`}>
+  return <figure data-openui-component={props.openuiComponent} className="iui-financial-chart" style={{ margin: 0, minWidth: 0 }} aria-label={`${snapshot.symbol ?? "Financial"} ${style} chart`}>
     <figcaption><strong>{[snapshot.symbol, snapshot.interval, snapshot.currency].filter(Boolean).join(" · ")}</strong></figcaption>
     {compact ? <ShortFinancialChart snapshot={snapshot} indicators={visible} lineView={props.style === "line"} />
       : <FinancialChartCanvas snapshot={snapshot} visible={visible} lineView={props.style === "line"} logScale={props.scale === "log"} />}
@@ -35,6 +35,6 @@ export const FinancialChartPlot = defineComponent({
   description: "Query-backed price, volume and indicator chart using TradingView for at least 10 completed bars. Shorter snapshots use ordinary charts with the same values. Supports up to four oscillator panes. Preserve verified bars and indicators.",
   component: function FinancialChartPlotComponent({ props, statementId }) {
     const field = useStateField<Record<string, boolean>>(`${props.visibilityKey ?? statementId ?? "financial-chart-plot"}.visibility`, {});
-    return <FinancialChartPlotView snapshot={props.snapshot} visibility={field.value} onVisibilityChange={field.setValue} style={props.style} scale={props.scale} showIndicatorVisibility={props.visibilityKey === undefined} />;
+    return <FinancialChartPlotView openuiComponent="FinancialChartPlot" snapshot={props.snapshot} visibility={field.value} onVisibilityChange={field.setValue} style={props.style} scale={props.scale} showIndicatorVisibility={props.visibilityKey === undefined} />;
   },
 });

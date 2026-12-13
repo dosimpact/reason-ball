@@ -15,24 +15,34 @@ class PostgresRuntime:
     pool: Any = None
     checkpointer: Any = None
     initialize_schema: bool = True
+    idle_transaction_timeout_ms: int | None = None
 
     async def open(self) -> PostgresRuntime:
         try:
-            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
             from psycopg.rows import dict_row
             from psycopg_pool import AsyncConnectionPool
+
+            from infrastructure.postgres.checkpoint_retention import (
+                RetainingPostgresSaver,
+            )
         except ImportError as exc:
             raise RuntimeError(
                 "PostgreSQL runtime dependencies are not installed"
             ) from exc
 
+        options = f"-c search_path={self.schema},public"
+        if self.idle_transaction_timeout_ms is not None:
+            options += (
+                " -c idle_in_transaction_session_timeout="
+                f"{self.idle_transaction_timeout_ms}ms"
+            )
         self.pool = AsyncConnectionPool(
             conninfo=self.conninfo,
             kwargs={
                 "autocommit": True,
                 "prepare_threshold": 0,
                 "row_factory": dict_row,
-                "options": f"-c search_path={self.schema},public",
+                "options": options,
             },
             min_size=int(os.getenv("LANGGRAPH_DB_POOL_MIN", "1")),
             max_size=int(os.getenv("LANGGRAPH_DB_POOL_MAX", "8")),
@@ -47,7 +57,7 @@ class PostgresRuntime:
                     profile=self.profile,
                     schema=self.schema,
                 )
-        self.checkpointer = AsyncPostgresSaver(self.pool)
+        self.checkpointer = RetainingPostgresSaver(self.pool)
         if self.profile == "local" and self.initialize_schema:
             await self.checkpointer.setup()
         return self

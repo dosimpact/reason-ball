@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasProgram, researchCanvasQuery } from "@/shared/lib/research-canvas-snapshot";
 import { canvasActivityEvent, canvasReasoningSummaryEvent, legacyReasoningSummaryId } from "./run-activity";
 import { canonicalCanvasSnapshot } from "./canvas-program";
+import { MAX_CANVAS_REFERENCES } from "./canvas-selection";
 export { researchCanvasSnapshot, researchCanvasBlockDraft, researchCanvasQuery };
 
 const researchCanvasTurn = z.preprocess(value => {
@@ -12,7 +13,7 @@ const researchCanvasTurn = z.preprocess(value => {
   id: z.string().optional(), question: z.string(), answer: z.string().optional(),
   reasoningSummary: canvasReasoningSummaryEvent.shape.summary.optional(),
   inlineChatProgram: researchCanvasProgram.optional(), inlineChatState: z.record(z.string(), z.unknown()).optional(),
-  selectedBlocks: z.array(z.object({ id: z.string(), title: z.string() })).max(8).optional(),
+  selectedBlocks: z.array(z.object({ id: z.string(), title: z.string() })).max(MAX_CANVAS_REFERENCES).optional(),
   status: z.enum(["pending", "complete", "failed", "cancelled"]).optional(),
   error: z.string().optional(), activities: z.array(canvasActivityEvent).optional(),
 }).transform(({ reasoningSummary, ...turn }) => {

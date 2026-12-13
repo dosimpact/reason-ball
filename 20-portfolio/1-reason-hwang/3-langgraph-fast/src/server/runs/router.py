@@ -86,13 +86,16 @@ async def get_run(thread_id: str, run_id: str):
 
 @router.delete("/threads/{thread_id}/runs/{run_id}")
 async def delete_run(thread_id: str, run_id: str):
-    await runtime.get_run(thread_id, run_id)
+    run = await runtime.get_run(thread_id, run_id)
     if getattr(runtime.manager,"durable",False):
         await runtime.manager.delete_run(thread_id,run_id)
         return
+    task = runtime.manager.tasks.get(run_id) if runtime.manager is not None else None
+    if run["status"] in {"pending", "running"} or (task is not None and not task.done()):
+        raise HTTPException(409, "Cannot delete a run during active execution")
     if runtime.run_repository is not None:
         await runtime.run_repository.delete(run_id)
-    runtime.runs.pop(run_id)
+    runtime.runs.pop(run_id, None)
     runtime.run_results.pop(run_id, None)
     return
 
@@ -120,10 +123,8 @@ async def resume_run_stream(
         cursor=int(last_event_id)
     del stream_mode, cancel_on_disconnect
     run = await runtime.get_run(thread_id, run_id)
-    if getattr(runtime.manager,"durable",False):
-        return StreamingResponse(runtime.manager.stream(run,cursor=cursor),media_type="text/event-stream")
     if runtime.manager is not None:
-        return StreamingResponse(runtime.manager.stream(run), media_type="text/event-stream")
+        return StreamingResponse(runtime.manager.stream(run, cursor=cursor), media_type="text/event-stream")
     return _sse([("metadata", run), ("values", runtime.run_results.get(run_id)), ("end", {})])
 
 

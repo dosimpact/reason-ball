@@ -465,7 +465,7 @@ LangGraph 공식 예제에서는 그렇다. 서버가 `push_ui_message(..., mess
 
 ## Widget Layer  
 
-[2] 
+[2] ****
 
 
 # [Canvas]

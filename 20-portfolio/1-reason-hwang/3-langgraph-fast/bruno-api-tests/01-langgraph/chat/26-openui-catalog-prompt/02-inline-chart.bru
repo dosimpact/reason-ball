@@ -1,0 +1,37 @@
+meta {
+  name: OPENUI-CATALOG-001 inline chat graph via production manager
+  type: http
+  seq: 2
+}
+post {
+  url: {{baseUrl}}/threads/{{catalogThread}}/runs/stream
+  body: json
+  auth: none
+}
+body:json {
+  {"assistant_id":"unified_chat_agent","input":{"messages":[{"role":"human","content":"선택 지표의 검증된 결과를 설명해 주세요."}],"analysis_request":{"ticker":"TEST","interval":"1d","count":60,"indicators":[{"name":"SMA","parameters":{"timeperiod":5}},{"name":"EMA","parameters":{"timeperiod":20}},{"name":"CMF","parameters":{"timeperiod":14}}]}},"stream_mode":["values","custom"]}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Model-generated inline chart and parser-validated output",function(){
+    const events=res.getBody().split(/\r?\n\r?\n/).flatMap(block=>{const lines=block.split(/\r?\n/);const name=lines.find(l=>l.startsWith("event:"))?.slice(6).trim();try{return[{name,data:JSON.parse(lines.filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trim()).join("\n"))}];}catch{return[];}});
+    expect(events.some(e=>e.name==="error")).to.equal(false);
+    const state=events.filter(e=>e.name==="values").at(-1).data;
+    const presentation=state.presentation;
+    expect(presentation.program).not.to.include('CanvasItem(');expect(presentation).not.to.have.property("canvasItems");expect(presentation.program).to.include('FinancialChartPlot(');expect(presentation.program).to.include('technical_analysis_chart');
+    expect(presentation.program).to.include(',"instances":$chart0_instances}');
+    expect(presentation.program).to.include('IndicatorControls($chart0_instances,catalog)');
+    expect(presentation.program).not.to.match(/\b(?:FinancialChart|FinancialChartSummary|FinancialChartMetadata|Disclosure|QueryPanel)\s*\(/);
+    expect(state.analysis_result.indicators).to.have.lengthOf(3);
+    bru.setVar("catalogProgramJson",JSON.stringify(presentation.program));
+  });
+  const lastSnapshot = await bru.sendRequest({ method: "GET", url: req.getUrl().replace(/\/runs\/stream$/, "/state") });
+  test("Current presentation metadata survives state replay", function() {
+    expect(lastSnapshot.status).to.equal(200);
+    const presentation = lastSnapshot.data.values.presentation;
+    expect(presentation.program).to.equal(JSON.parse(bru.getVar("catalogProgramJson")));
+    expect(presentation).not.to.have.property("canvasItems");
+  });
+}

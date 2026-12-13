@@ -8,11 +8,11 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from graph.primary_graphs.research_canvas_agent import workflow
-from graph.primary_graphs.research_canvas_agent.node.deep_research import (
+from graph.agents.research_canvas_agent import workflow
+from graph.agents.research_canvas_agent.nodes.deep_research import (
     research_brief,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import (
+from graph.agents.research_canvas_agent.schemas import (
     FredQuery,
     PanelPlan,
     SecQuery,
@@ -21,7 +21,7 @@ from server.server import app
 
 TITLE = "미국 10년물 금리 표"
 QUARTERLY_TITLE = "AAPL 분기 매출 (USD)"
-QUARTERLY_SOURCE = "https://www.sec.gov/edgar/browse/?CIK=320193"
+QUARTERLY_SOURCE = "https://www.sec.gov/Archives/edgar/data/320193/000032019325000057/0000320193-25-000057-index.htm"
 
 
 def tool_response(name, arguments, call_id):

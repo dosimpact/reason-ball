@@ -1,0 +1,14 @@
+meta {
+  name: filings-invalid-year-zero
+  type: http
+  seq: 65
+}
+get {
+  url: {{baseUrl}}/filings?since=0000-01-01
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 400
+  res.body.message: eq since is not a valid date.
+}

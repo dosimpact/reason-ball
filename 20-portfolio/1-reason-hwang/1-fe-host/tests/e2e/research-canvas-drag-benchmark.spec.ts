@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/canvas-session";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
@@ -65,7 +65,7 @@ test("measures pointer moves within an unchanged Research Canvas drop target", a
       const cards = Array.from({ length: blockCount }, (_, index) => `card${index}`);
       const program = [
         `root = Col([${cards.join(", ")}])`,
-        ...cards.map((card, index) => `${card} = Card([Title("Panel ${index}"), Text("Fixture data for drag benchmark")])`),
+        ...cards.map((card, index) => `${card} = Col([Title("Panel ${index}"), Text("Fixture data for drag benchmark")])`),
       ].join("\n");
       const draft = {
         ...indexCanvasProgram({ ticker: "NVDA", blocks: [] }, program),

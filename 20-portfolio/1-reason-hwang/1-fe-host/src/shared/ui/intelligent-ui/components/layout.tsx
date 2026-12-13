@@ -43,6 +43,7 @@ export const Box = defineComponent({
     const row = props.direction === "row";
     return (
       <div
+        data-openui-component="Box"
         className={cx("iui-box", row ? "iui-row" : "iui-col", !row && props.gap == null && "iui-flow")}
         style={{
           ...flexStyle(props, !row),
@@ -76,7 +77,7 @@ export const Row = defineComponent({
   }),
   description: "Horizontal layout; items are vertically centered.",
   component: ({ props, renderNode }) => (
-    <div className="iui-row" style={flexStyle(props)}>
+    <div data-openui-component="Row" className="iui-row" style={flexStyle(props)}>
       {renderNode(props.children)}
     </div>
   ),
@@ -87,7 +88,7 @@ export const Col = defineComponent({
   props: z.object({ children, gap: z.number().optional(), align: align.optional() }),
   description: "Vertical layout. Without gap it spaces blocks like an article.",
   component: ({ props, renderNode }) => (
-    <div className={cx("iui-col", props.gap == null && "iui-flow")} style={flexStyle(props, true)}>
+    <div data-openui-component="Col" className={cx("iui-col", props.gap == null && "iui-flow")} style={flexStyle(props, true)}>
       {renderNode(props.children)}
     </div>
   ),
@@ -109,6 +110,7 @@ export const Grid = defineComponent({
     const min = props.minChildWidth ? `max(${Math.max(0, props.minChildWidth)}px, (100% - ${columns - 1} * ${gap}) / ${columns})` : null;
     return (
       <div
+        data-openui-component="Grid"
         className="iui-grid"
         style={{
           gap,
@@ -132,6 +134,7 @@ export const Card = defineComponent({
   description: "Panel with a border; soft is a filled panel for summaries.",
   component: ({ props, renderNode }) => (
     <ShadcnCard
+      data-openui-component="Card"
       className={cx("min-w-0", props.variant === "soft" && "bg-muted/50 ring-0")}
       style={{ "--card-spacing": space(props.padding) ?? "16px" } as CSSProperties}
     >
@@ -146,14 +149,14 @@ export const Divider = defineComponent({
   name: "Divider",
   props: z.object({}),
   description: "",
-  component: () => <Separator className="my-4" />,
+  component: () => <Separator data-openui-component="Divider" className="my-4" />,
 });
 
 export const Spacer = defineComponent({
   name: "Spacer",
   props: z.object({}),
   description: "Fills the free space in a Row.",
-  component: () => <div className="iui-spacer" aria-hidden />,
+  component: () => <div data-openui-component="Spacer" className="iui-spacer" aria-hidden />,
 });
 
 export const Form = defineComponent({
@@ -164,7 +167,7 @@ export const Form = defineComponent({
     const id = useId();
     return (
       <FormNameContext.Provider value={statementId ?? id}>
-        <form className="iui-form" onSubmit={(event) => event.preventDefault()}>
+        <form data-openui-component="Form" className="iui-form" onSubmit={(event) => event.preventDefault()}>
           {renderNode(props.children)}
         </form>
       </FormNameContext.Provider>

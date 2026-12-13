@@ -3,8 +3,8 @@
 import "./gallery.css";
 
 import { Renderer, type ActionEvent, type OpenUIError } from "@openuidev/react-lang";
-import { Fragment, useCallback, useState } from "react";
-import { runLibraryAction, webUrl, library } from "@/shared/ui/intelligent-ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { runLibraryAction, webUrl, library, svgPaletteExamples } from "@/shared/ui/intelligent-ui";
 import { canvasBlockExamples } from "../canvas-block-examples";
 import { financialShowcases } from "../financial-examples";
 import { demoTools } from "./demo-data";
@@ -15,6 +15,7 @@ import { toolPrograms } from "./tool-programs";
 
 // The prompt's worked examples, rendered so they are known to work
 const promptExamples: Program[] = [
+  ...svgPaletteExamples,
   { id: "example-list", title: "Prompt example: shopping list", note: "Example 1 of the working-tool prompt.", code: exampleShoppingList },
   { id: "example-trip", title: "Prompt example: a composed trip", note: "Example 2 of the prompt: composition with photos, rows and a form.", code: exampleTrip },
   { id: "example-steps", title: "Prompt example: steps with drawings", note: "Example 3 of the prompt: a drawing for each step, driven by $step.", code: exampleSteps },
@@ -57,8 +58,53 @@ function Example({ program, onAction }: { program: Program; onAction: (event: Ac
   );
 }
 
+const findProgramById = (id: string) => {
+  for (const section of sections) {
+    const program = section.programs.find((p) => p.id === id);
+    if (program) return { section, program };
+  }
+  return null;
+};
+
+const defaultProgramId = sections[0]?.programs[0]?.id ?? "";
+
+function revealSelectedExample(button: HTMLButtonElement | null) {
+  const list = button?.parentElement;
+  if (!button || !list) return;
+
+  const top = button.offsetTop;
+  const bottom = top + button.offsetHeight;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+}
+
 export function Gallery({ theme }: { theme: "light" | "dark" }) {
+  const [selectedId, setSelectedId] = useState(defaultProgramId);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hashId = window.location.hash.slice(1);
+      if (hashId && findProgramById(hashId)) {
+        setSelectedId(hashId);
+      }
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  const selectProgram = useCallback((id: string) => {
+    setSelectedId(id);
+    window.history.replaceState(null, "", `#${id}`);
+  }, []);
+
+  const selected = useMemo(
+    () => findProgramById(selectedId) ?? (defaultProgramId ? findProgramById(defaultProgramId) : null),
+    [selectedId],
+  );
+  const selectedHash = selected ? `#${selected.program.id}` : "";
+
   const onAction = useCallback((event: ActionEvent) => {
     const custom = runLibraryAction(event);
     if (custom) {
@@ -78,31 +124,51 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
     <div className={`gallery${theme === "dark" ? " dark" : ""}`} data-theme={theme} data-openui-theme={theme}>
       <header className="gallery-top">
         <div>
-          <a href="/open-ui" className="gallery-name">OpenUI</a>
+          <a href="/open-ui/catalog" className="gallery-name">OpenUI</a>
           <span className="gallery-divider" />
           <span className="gallery-sub">Component gallery</span>
         </div>
         <nav className="gallery-theme" aria-label="Theme">
-          <a href="?theme=light" aria-current={theme === "light" ? "page" : undefined}>Light</a>
-          <a href="?theme=dark" aria-current={theme === "dark" ? "page" : undefined}>Dark</a>
+          <a href={`?theme=light${selectedHash}`} aria-current={theme === "light" ? "page" : undefined}>Light</a>
+          <a href={`?theme=dark${selectedHash}`} aria-current={theme === "dark" ? "page" : undefined}>Dark</a>
         </nav>
       </header>
       <main className="gallery-content">
         <div className="gallery-intro">
           <h1>Primitives, composed by the model</h1>
           <p>Hand-written OpenUI Lang 1.0 programs rendered by the 1.0 Renderer with this app&apos;s library. {Object.keys(library.components).length} components and {Object.keys(library.functions).length} functions.</p>
-          {sections.map((section) => (
-            <nav key={section.title} className="gallery-index" aria-label={section.title}>
-              {section.programs.map((p) => <a key={p.id} href={`#${p.id}`}>{p.title}</a>)}
+          <nav className="gallery-groups" aria-label="Example groups">
+            {sections.map((section) => (
+              <button
+                key={section.title}
+                type="button"
+                aria-pressed={selected?.section === section}
+                onClick={() => selectProgram(section.programs[0].id)}
+              >
+                {section.title}
+                <span aria-hidden="true">{section.programs.length}</span>
+              </button>
+            ))}
+          </nav>
+          {selected && (
+            <nav key={selected.section.title} className="gallery-index" aria-label={selected.section.title}>
+              {selected.section.programs.map((p) => (
+                <button
+                  key={p.id}
+                  ref={selected.program.id === p.id ? revealSelectedExample : undefined}
+                  type="button"
+                  aria-pressed={selected.program.id === p.id}
+                  onClick={() => selectProgram(p.id)}
+                >
+                  {p.title}
+                </button>
+              ))}
             </nav>
-          ))}
+          )}
         </div>
-        {sections.map((section) => (
-          <Fragment key={section.title}>
-            <h2 className="gallery-section">{section.title}</h2>
-            {section.programs.map((program) => <Example key={program.id} program={program} onAction={onAction} />)}
-          </Fragment>
-        ))}
+        {selected && (
+          <Example key={selected.program.id} program={selected.program} onAction={onAction} />
+        )}
       </main>
       {notice && (
         <div className="gallery-notice" role="status">

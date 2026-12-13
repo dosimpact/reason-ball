@@ -1,0 +1,26 @@
+meta {
+  name: LG-MEMORY-001 resume-pruned-thread
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{memoryUrl}}/threads/{{qaThread}}/runs/wait
+  body: json
+  auth: none
+}
+
+body:json {
+  {"assistant_id":"qa_parity_graph","input":{"delay":0},"stream_mode":["custom"]}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("resume-pruned-thread", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().completed).to.equal(3);
+  });
+}

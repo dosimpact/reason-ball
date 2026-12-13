@@ -8,7 +8,7 @@ const path = require('node:path');
 const name = `sec-modeling-test-${randomUUID()}`;
 let app, remote, created = false;
 const remoteRuns = new Map();
-let disconnect = false, hold = false;
+let disconnect = false, hold = false, malformedStatus = false, keepalive = false;
 async function cleanup() {
   if (app) await app.close();
   if (remote) await new Promise(resolve => { remote.closeAllConnections(); remote.close(resolve); });
@@ -27,7 +27,18 @@ async function main() {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const body = raw ? JSON.parse(raw) : {};
     res.setHeader('Content-Type', 'application/json');
-    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ stages: {} }));
+    if (req.url === '/internal/sec-modeling/filings/status') {
+      const items = body.filings.map(filing => ({
+        ...filing, stages: malformedStatus ? { 1: { generationId: [], sourceHash: 'invalid' } } : {},
+      }));
+      return res.end(JSON.stringify({ items }));
+    }
+    if (req.url === '/internal/sec-modeling/filings/publications') {
+      return res.end(JSON.stringify(malformedStatus ? { items: [null] } : { items: [] }));
+    }
+    if (req.url.endsWith('/status')) {
+      return res.end(JSON.stringify({ stages: malformedStatus ? { 1: {} } : {} }));
+    }
     if (req.url.match(/model-\d\/runs$/)) {
       assert.ok(body.sourceHtml);
       assert.equal(body.sourceHash, createHash('sha256').update(body.sourceHtml).digest('hex'));
@@ -37,6 +48,11 @@ async function main() {
         res.setHeader('Content-Type', 'application/x-ndjson');
         for (const [id,status] of [['done','SUCCEEDED'],['active','RUNNING'],['waiting','QUEUED']]) {
           res.write(JSON.stringify({ type: 'progress', runId: body.runId, workUnitId: id, status }) + '\n');
+        }
+        if (keepalive) {
+          keepalive = false;
+          const timer = setInterval(() => res.write('\n'), 100);
+          res.once('close', () => clearInterval(timer));
         }
         return;
       }
@@ -48,7 +64,10 @@ async function main() {
         + JSON.stringify({ type: 'completed', runId: body.runId, ...result }) + '\n');
     }
     const id = req.url.split('/')[4];
-    if (req.url.endsWith('/cancel') && remoteRuns.get(id)?.status !== 'SUCCEEDED') remoteRuns.set(id, { status: 'CANCELLED' });
+    if (req.url.endsWith('/cancel')) {
+      if (remoteRuns.get(id)?.status !== 'SUCCEEDED') remoteRuns.set(id, { status: 'CANCELLED' });
+      return res.end(JSON.stringify({ accepted: true }));
+    }
     res.end(JSON.stringify(remoteRuns.get(id) || { status: 'UNKNOWN' }));
   });
   await new Promise(resolve => remote.listen(0, '127.0.0.1', resolve));
@@ -56,6 +75,8 @@ async function main() {
   process.env.SEC_MODELING_URL = `http://127.0.0.1:${remote.address().port}`;
   process.env.SEC_MODELING_KEY = 'test-only-key';
   process.env.SEC_MODELING_WORKER_ENABLED = 'false';
+  process.env.SEC_MODELING_STREAM_INACTIVITY_MS = '1000';
+  process.env.SEC_MODELING_STREAM_PROGRESS_TIMEOUT_MS = '2000';
   require('reflect-metadata');
   const { NestFactory } = require('@nestjs/core');
   const { DataSource } = require('typeorm');
@@ -63,27 +84,37 @@ async function main() {
   const { SecModelingStore } = require('../dist/us-corporate-filings/service/sec-modeling.store');
   const { SecModelingExecutor } = require('../dist/us-corporate-filings/service/sec-modeling.executor');
   app = await NestFactory.create(AppModule, { logger: ['error'] });
-  app.setGlobalPrefix('api/sec');
   await app.listen(0, '127.0.0.1');
   const db = app.get(DataSource), store = app.get(SecModelingStore), worker = app.get(SecModelingExecutor);
   const html = '<html><body><h1>Item 1. Business</h1><p>Fixture</p></body></html>';
   await db.query(`INSERT INTO companies(cik,name,ticker) VALUES('0000320193','Apple fixture','AAPL')`);
   await db.query(`INSERT INTO filings(cik,accession_no,form_type,filing_url,document_content,checksum)
     VALUES('0000320193','0000320193-26-000026','10-K','https://example.invalid/fixture',$1,$2)`, [html, createHash('sha256').update(html).digest('hex')]);
-  const base = `${await app.getUrl()}/api/sec/modeling`;
-  async function request(route, body, status = 200) {
-    const res = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const baseUrl = `${await app.getUrl()}/api/sec`;
+  const base = `${baseUrl}/modeling`;
+  async function request(route, body, status = 200, headers = {}) {
+    const res = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await res.json(); assert.equal(res.status, status, JSON.stringify(data)); return data;
   }
   await db.query(`UPDATE filings SET filing_date='2026-11-03',report_date='2026-09-26' WHERE cik='0000320193'`);
   const route = '/filings/0000320193/0000320193-26-000026';
   await request(`${route}/model-2/runs`, {}, 409);
+  malformedStatus = true;
+  await request(`${route}/status`, undefined, 502);
+  await request(`${route}/model-2/runs`, {}, 502);
+  const unavailable = await request('/filings');
+  assert.equal(unavailable.items[0].stages[1].readiness, 'unavailable');
+  assert.equal(unavailable.items[0].serviceError, 'Modeling service unavailable');
+  await request('/overview?completedStages=1', undefined, 503);
+  malformedStatus = false;
   await db.query(`UPDATE filings SET document_content=NULL WHERE cik='0000320193'`);
   await request(`${route}/model-1/runs`, {}, 409);
   await db.query(`UPDATE filings SET document_content=$1 WHERE cik='0000320193'`, [html]);
   await request(`${route}/model-4/runs`, {}, 400);
   await request(`${route}/model-1/runs`, { extractionModel: 'unsafe-model' }, 400);
-  const run = await request(`${route}/model-1/runs`, {}, 202);
+  const run = await request(`${route}/model-1/runs`, {}, 202, {
+    'X-Expected-Source-Hash': createHash('sha256').update(html).digest('hex'),
+  });
   await request(`${route}/model-1/runs`, {}, 409);
   await worker.tick();
   const finished = await request(`/runs/${run.runId}`);
@@ -152,6 +183,18 @@ async function main() {
   assert.equal(cancelledUnits.length, 3);
   assert.equal(cancelledUnits.find(unit => unit.id === 'done').status, 'SUCCEEDED');
   assert.ok(cancelledUnits.filter(unit => unit.id !== 'done').every(unit => unit.status === 'CANCELLED' && unit.payload.terminalReason.message));
+  hold = true;
+  const stalled = await request(`${route}/model-3/runs`, {}, 202);
+  await worker.tick();
+  assert.equal((await store.run(stalled.runId)).status, 'FAILED', 'Stalled stream is fenced and recovered');
+  assert.equal(remoteRuns.get(stalled.runId).status, 'CANCELLED');
+  assert.equal((await store.run(stalled.runId)).error.message, 'Modeling progress stream was inactive');
+  hold = true;
+  keepalive = true;
+  const stalledWithKeepalives = await request(`${route}/model-3/runs`, {}, 202);
+  await worker.tick();
+  assert.equal(remoteRuns.get(stalledWithKeepalives.runId).status, 'CANCELLED');
+  assert.equal((await store.run(stalledWithKeepalives.runId)).error.message, 'Modeling progress stream stopped reporting events');
   await request('/runs/not-uuid', undefined, 400);
   await request(`/runs/${run.runId}/events?cursor=bad`, undefined, 400);
   const listing = await request('/filings');
@@ -160,6 +203,10 @@ async function main() {
   assert.equal(listing.items[0].filingDate, '2026-11-03');
   assert.equal((await request('/filings?offset=100')).total, 1);
   assert.ok((await request('/runs?offset=100')).total >= 4);
+  const distantPage = await request('/filings?offset=1057400');
+  assert.equal(distantPage.offset, 1057400);
+  assert.deepEqual(distantPage.items, []);
+  await request('/filings?offset=9007199254740992', undefined, 400);
   const ordinary = await request(`${route}/model-1/runs`, {}, 202);
   const batchStore = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch' });
   const filing = await store.filing('0000320193', '0000320193-26-000026');
@@ -193,6 +240,11 @@ async function main() {
   assert.deepEqual(await sourceLane.expired(), [], 'Source worker cannot reconcile an analysis lease');
   assert.deepEqual((await analysisLane.expired()).map(row => row.runId), [analysis.runId]);
   await analysisLane.finish(claimedAnalysis, 'FAILED', { code: 'FIXTURE' }, true);
+  await db.query(`INSERT INTO sec_modeling.work_units(run_id,id,status,payload) VALUES($1,'repair-lane','RUNNING','{}')`, [analysis.runId]);
+  await sourceLane.reconcileTerminalUnits();
+  assert.equal((await store.units(analysis.runId)).items[0].status, 'RUNNING', 'Source worker cannot repair analysis units');
+  await analysisLane.reconcileTerminalUnits();
+  assert.equal((await store.units(analysis.runId)).items[0].status, 'FAILED');
   const statementsLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-2' });
   const factsLane = new SecModelingStore(db, { secModelingWorkerBatchTag: 'fixture-batch', secModelingWorkerLane: 'stage-3' });
   const thirdAccession = '0000320193-26-000028';
@@ -233,10 +285,9 @@ async function main() {
   assert.equal(statementClaims[0].runId, statementCandidates[0].runId);
   assert.equal((await store.run(statementCandidates[1].runId)).status, 'QUEUED');
   await new Promise((resolve, reject) => {
-    const cli = spawn('bru', ['run', '07-modeling', '--env', 'local', '--env-var', `baseUrl=${awaitUrl(base)}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
+    const cli = spawn('bru', ['run', 'modeling/runs', '--env', 'local', '--env-var', `baseUrl=${baseUrl}`], { cwd: path.join(__dirname, '../bruno-api-tests'), stdio: 'inherit' });
     cli.on('error', reject); cli.on('exit', code => code === 0 ? resolve() : reject(new Error(`Bruno exited ${code}`)));
   });
   console.log('PASS: real HTTP/PostgreSQL modeling lifecycle, duplicate claims, retries, lease recovery, lost response, events, validation + Bruno');
 }
-function awaitUrl(base) { return base.replace(/\/modeling$/, ''); }
 main().then(cleanup).catch(async error => { console.error(error); await cleanup(); process.exitCode = 1; });

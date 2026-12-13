@@ -10,9 +10,9 @@ from domains.sec_chat.answer import DraftAnswer, DraftFinding
 from domains.sec_chat.conversation import ConversationIntent
 from domains.sec_chat.follow_ups import FollowUps
 from domains.sec_tools import tools as sec_tools
-from graph.primary_graphs.sec_intelligent_ui.conversation import build_conversation_graph
-from graph.primary_graphs.sec_intelligent_ui.workflow import Intent, build_graph
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.subgraphs.sec_conversation.workflow import build_conversation_graph
+from graph.agents.sec_intelligent_ui.workflow import Intent, build_graph
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 from server.sec_chat import router as routes
 from tests.test_sec_intelligent_ui import HTML
 

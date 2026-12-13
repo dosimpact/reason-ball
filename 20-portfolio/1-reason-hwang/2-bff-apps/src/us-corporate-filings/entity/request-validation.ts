@@ -50,7 +50,7 @@ export function readOptionalDate(raw: unknown, fieldName: string): string | unde
     throw new BadRequestException(`${fieldName} must match YYYY-MM-DD.`);
   }
 
-  if (!hasDateValue(trimmed)) {
+  if (trimmed.startsWith('0000-') || !hasDateValue(trimmed)) {
     throw new BadRequestException(`${fieldName} is not a valid date.`);
   }
 

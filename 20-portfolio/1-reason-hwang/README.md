@@ -1,104 +1,32 @@
-# Reason Hwang Portfolio
+# 리서치 캔버스
 
-Reason Hwang 포트폴리오 워크스페이스입니다. 프론트엔드 호스트, BFF, LangGraph/FastAPI 서비스, 로컬 인프라를 독립 pnpm workspace와 Turborepo로 관리합니다.
+질문을 입력하면 차트·공시·경제지표를 한 작업본에서 조사하고 편집·공유할 수 있습니다. 서비스 첫 주소 `/`는 `/research-canvas`로 연결합니다. 기존 운영·채팅·OpenUI·Remote 화면은 로컬 개발 서버의 **개발 도구**에서 엽니다. 프론트엔드 호스트, BFF, LangGraph/FastAPI 서비스, 로컬 인프라를 독립 pnpm workspace와 Turborepo로 관리합니다.
+
+[통합 설계 문서](docs/stock/INDEX.md) · [문서와 뷰어 안내](docs/INDEX.md)
+
+[운영자 첫 10분](docs/stock/INDEX.md#setup) · [게스트 로그인 준비](docs/stock/INDEX.md#rc-auth-001) · [장애 대응](docs/stock/INDEX.md#triage) · [배포와 복구](docs/stock/INDEX.md#release)
 
 ## 구성
 
 | 경로 | 역할 | 주요 포트 |
 | --- | --- | --- |
-| `1-fe-host` | Next.js 프론트엔드 호스트 | `2800` |
-| `2-bff-apps` | NestJS BFF 및 remote 앱 프록시 | `2801` |
-| `3-langgraph-fast` | FastAPI + LangGraph 서비스 | `8000` |
+| `1-fe-host` | Next.js 프론트엔드 호스트 | `2983` |
+| `2-bff-apps` | NestJS BFF 및 remote 앱 프록시 | `2980` |
+| `3-langgraph-fast` | FastAPI + LangGraph 서비스 | `2981` (FastAPI), `2982` (LangGraph dev) |
 | `infra/1-infra-graph-rag` | Neo4j, PostgreSQL, Loki, Alloy, Prometheus, exporters, cAdvisor, Grafana | `7474`, `55432`, `3100`, `9090`, `8080`, `3001` |
-| `infra/2-codex-oauth-proxy` | 로컬 OpenAI 호환 OAuth 프록시 | `18741 -> 2890` |
+| `infra/2-codex-oauth-proxy` | 로컬 OpenAI 호환 OAuth 프록시 | 내부 18741 · [호스트 설정](docs/stock/INDEX.md#model-proxy) |
 
-## 사전 준비
+## 실행
 
-이 디렉터리에서 의존성을 설치합니다.
-
-```bash
-pnpm install
-```
-
-Python 기반 프로젝트는 `uv`를 사용합니다.
-
-```bash
-cd 3-langgraph-fast
-uv sync
-```
-
-OAuth 프록시를 사용할 경우 토큰 파일이 로컬에 생성됩니다. `infra/2-codex-oauth-proxy/.config/chatgpt_auth.json`은 커밋하거나 공유하지 마세요.
-
-## 빠른 실행
-
-Reason Hwang workspace root에서 개발 서버를 실행합니다.
-
-```bash
-pnpm dev
-```
-
-인프라가 필요한 기능을 확인할 때는 먼저 Docker Compose 스택을 올립니다.
-
-```bash
-pnpm infra:up
-pnpm infra:ps
-```
-
-종료:
-
-```bash
-pnpm infra:down
-```
-
-## 개별 실행
-
-프론트엔드:
-
-```bash
-pnpm --filter @reason-hwang/fe-host dev
-```
-
-BFF:
-
-```bash
-pnpm --filter @reason-hwang/bff-apps dev
-```
-
-LangGraph/FastAPI:
-
-```bash
-pnpm --filter @reason-hwang/langgraph-fast-api dev
-```
-
-OAuth 프록시:
-
-```bash
-cd infra/2-codex-oauth-proxy
-uv sync
-uv run python -m core.oauth_login --manual-callback
-uv run python proxy-server/main.py --serve
-```
-
-## 주요 URL
-
-- Frontend: `http://localhost:2800`
-- BFF Swagger: `http://localhost:2801/docs/sec`
-- LangGraph health: `http://127.0.0.1:8000/health`
-- LangGraph run: `POST http://127.0.0.1:8000/graph/run`
-- OAuth proxy health: `http://127.0.0.1:18741/health`
-- Neo4j Browser: `http://localhost:7474`
-- PostgreSQL: `localhost:55432`
-- Grafana: `http://localhost:3001`
-- Loki ready: `http://localhost:3100/ready`
-- Prometheus: `http://localhost:9090`
-- cAdvisor: `http://localhost:8080`
+[설치·개별 기동과 정상 응답](docs/stock/INDEX.md#setup)에서 먼저 실행 중인 서비스를 확인합니다. 인프라는 [실제 포트와 Compose 설정](docs/stock/INDEX.md#operations), 선택 모델은 [프록시 기동](docs/stock/INDEX.md#model-proxy)을 참고하세요.
 
 ## 검증
 
-전체 Reason Hwang 영역 빌드:
+[워크스페이스 명령과 테스트 범위](docs/stock/INDEX.md#setup)
 
 ```bash
 pnpm build
+pnpm test
 ```
 
 개별 테스트:
@@ -120,7 +48,7 @@ pnpm --filter @reason-hwang/langgraph-fast-api typecheck
 
 ## 검증용 MCP 설치 및 연결
 
-[필수 검증 원칙](docs/validation/INDEX.md)에 따라 API는 Bruno CLI, 순수 View는 Storybook, 비즈니스 동작은 Playwright MCP 또는 Chrome DevTools MCP로 검증합니다.
+[필수 검증 원칙](docs/stock/INDEX.md#validation)에 따라 API는 Bruno CLI, 순수 View는 Storybook, 비즈니스 동작은 Playwright MCP 또는 Chrome DevTools MCP로 검증합니다.
 
 코드 탐색에는 Codebase Memory MCP를 함께 사용합니다. 아래 목록은 검증 도구와 코드 탐색 도구를 구분하며, 코드 그래프 조회는 테스트 실행을 대신하지 않습니다.
 
@@ -141,7 +69,7 @@ node --version
 npx --version
 pnpm --version
 codex --version
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 Chrome은 운영체제의 기본 설치 위치에 설치합니다. Playwright MCP는 아래 설정에서 설치된 Chrome을 사용하므로 별도의 Playwright Chromium 다운로드가 필요하지 않습니다.
@@ -188,11 +116,10 @@ npx -y @usebruno/cli@4.1.0 --version
 패키지의 기존 실행 스크립트를 우선 사용합니다. CLI로 직접 실행할 때는 테스트 서버와 인증·DB를 준비한 뒤 해당 컬렉션 디렉토리에서 실행합니다. 예를 들어 BFF는 다음과 같습니다.
 
 ```bash
-cd 2-bff-apps/bruno-api-tests
-npx -y @usebruno/cli@4.1.0 run --env local
+(cd 2-bff-apps/bruno-api-tests && npx -y @usebruno/cli@4.1.0 run sec/companies/02-list-companies.bru --env local)
 ```
 
-`pnpm bruno`는 Bruno 앱을 열 뿐 E2E 실행·통과를 대신하지 않습니다. 테스트 데이터 변경과 정리는 각 컬렉션의 정책을 따릅니다.
+`pnpm -C 2-bff-apps bruno`는 Bruno 앱을 열 뿐 E2E 실행·통과를 대신하지 않습니다. 테스트 데이터 변경과 정리는 각 컬렉션의 정책을 따릅니다.
 
 ### 5. Codebase Memory MCP 설치 및 코드 탐색
 
@@ -229,7 +156,7 @@ stdio 방식이므로 별도 HTTP 서버나 포트는 필요하지 않습니다.
 
 요청 예시: “이 프로젝트를 인덱싱하고 SEC 보고서 수집 API부터 PostgreSQL 저장까지 호출 경로를 찾아줘. 관련 심볼과 파일 위치를 제시하고 실제 소스로 확인해줘.”
 
-코드 인덱스는 탐색용 파생 데이터입니다. SEC 보고서 원문을 저장하는 PostgreSQL `sec_collector`와 별개이며, [stock 문서](docs/INDEX.md)나 실행 기반 검증을 대체하지 않습니다.
+코드 인덱스는 탐색용 파생 데이터입니다. SEC 보고서 원문을 저장하는 PostgreSQL `sec_collector`와 별개이며, [통합 설계 문서](docs/stock/INDEX.md)나 실행 기반 검증을 대체하지 않습니다.
 
 | 패키지 경로 | 인덱스 프로젝트 이름 |
 | --- | --- |
@@ -272,29 +199,31 @@ codex mcp get reason-hwang-codebase-memory
 - Storybook 연결 거부는 서버 실행 여부와 MCP URL의 포트를 확인합니다. 일반 UI URL이 아닌 `/mcp`를 사용합니다.
 - Chrome 실행 실패는 Chrome 설치 위치를 확인합니다. 기본 위치가 아니면 Playwright의 `--executable-path`, Chrome DevTools의 `--executablePath`를 사용합니다.
 
-2026-09-20 설치 검증에서 두 브라우저 MCP의 초기화·도구 목록·브라우저 실행, 별도로 소유한 16006 포트 Storybook MCP의 초기화·도구 목록, Bruno CLI 버전을 확인했습니다. 이는 설치 점검이며 프로젝트 기능 E2E 결과는 아닙니다. 현재 검증 범위와 제한은 [검증 설계](docs/stock/tech-shared/test-design.md)에 유지합니다.
+2026-09-20 설치 검증에서 두 브라우저 MCP의 초기화·도구 목록·브라우저 실행, 별도로 소유한 16006 포트 Storybook MCP의 초기화·도구 목록, Bruno CLI 버전을 확인했습니다. 이는 설치 점검이며 프로젝트 기능 E2E 결과는 아닙니다. 현재 검증 범위와 제한은 [검증 설계](docs/stock/INDEX.md#validation)에 유지합니다.
 
-Codebase Memory MCP는 2026-09-20 실제 설치·등록 후 7개 패키지를 인덱싱했습니다. 별도 stdio 클라이언트로 MCP 초기화·도구 목록·`list_projects` 호출을 검증했습니다. 현재 Codex 대화의 도구 목록에 반영하려면 새 세션을 열어야 합니다. 상세 결과는 [코드 탐색 도구 운영](docs/stock/tech-shared/workspace.md#code-explore-001-code-exploration-tooling)을 참고하세요.
+Codebase Memory MCP는 2026-09-20 실제 설치·등록 후 7개 패키지를 인덱싱했습니다. 별도 stdio 클라이언트로 MCP 초기화·도구 목록·`list_projects` 호출을 검증했습니다. 현재 Codex 대화의 도구 목록에 반영하려면 새 세션을 열어야 합니다. 상세 결과는 [코드 탐색 도구 운영](docs/stock/INDEX.md#code-explore-001)을 참고하세요.
 
 공식 참고: [Playwright MCP](https://github.com/microsoft/playwright-mcp), [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp), [Storybook MCP](https://storybook.js.org/docs/next/ai/mcp/overview/), [Codebase Memory MCP v0.11.0](https://github.com/DeusData/codebase-memory-mcp/tree/v0.11.0), [Codex MCP 설정](https://developers.openai.com/codex/mcp).
 
 ## LangGraph API 예시
 
+FastAPI 시작 설정에서 OpenAI를 직접 사용하려면 `CHAT_LLM_PROVIDER=openai`와 `CHAT_LLM_OPENAI_API_KEY`를 지정합니다.
+
 ```bash
-curl -X POST http://127.0.0.1:8000/graph/run \
+curl -X POST http://127.0.0.1:2981/graph/run \
   -H 'content-type: application/json' \
   -d '{"message":"Say hello in one sentence","provider":"openai"}'
 ```
 
-로컬 OAuth 프록시를 통해 호출하려면 프록시를 먼저 실행하고 `CHATGPT_OAUTH_PROXY_URL`을 설정한 뒤 `provider`를 `chatgpt-oauth-proxy`로 보냅니다.
+로컬 OAuth 프록시를 통해 호출하려면 프록시를 먼저 실행하고 FastAPI의 공통 모델 설정을 지정합니다. [모델과 프록시 설정](docs/stock/INDEX.md#operations)
 
 ```bash
-CHATGPT_OAUTH_PROXY_URL=http://127.0.0.1:18741 \
+CHAT_LLM_PROVIDER=oauth-proxy CHAT_LLM_OAUTH_BASE_URL=http://127.0.0.1:2890/v1 \
 pnpm --filter @reason-hwang/langgraph-fast-api dev
 ```
 
 ```bash
-curl -X POST http://127.0.0.1:8000/graph/run \
+curl -X POST http://127.0.0.1:2981/graph/run \
   -H 'content-type: application/json' \
   -d '{"message":"한 문장으로 인사해줘","provider":"chatgpt-oauth-proxy"}'
 ```
@@ -302,7 +231,7 @@ curl -X POST http://127.0.0.1:8000/graph/run \
 ## 운영 메모
 
 - 이 디렉터리의 `package.json`과 `pnpm-lock.yaml`이 Reason Hwang 의존성과 작업을 독립적으로 관리합니다.
-- `1-fe-host`는 기본적으로 `REMOTE_BFF_URL=http://localhost:2801`을 바라봅니다.
-- `2-bff-apps`는 `PORT` 미설정 시 `2801`로 실행됩니다.
-- `infra/1-infra-graph-rag`의 PostgreSQL 기본 포트는 `55432`이며 `.env`에서 변경할 수 있습니다.
+- `1-fe-host`는 로컬 프로필에서 `REMOTE_BFF_URL=http://127.0.0.1:2980`을 사용합니다.
+- `2-bff-apps`는 로컬 프로필에서 `PORT=2980`을 사용합니다. `PORT`와 `APP_PORT` 미설정 시 코드 기본 포트는 2801입니다.
+- `infra/1-infra-graph-rag`의 PostgreSQL 포트 예시는 `55432`이며 `.env`에서 변경할 수 있습니다.
 - 빌드 산출물, 캐시, 가상환경, OAuth 토큰은 커밋 대상이 아닙니다.

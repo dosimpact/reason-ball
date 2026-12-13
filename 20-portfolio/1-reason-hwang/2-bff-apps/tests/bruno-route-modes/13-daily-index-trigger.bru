@@ -1,0 +1,21 @@
+meta {
+  name: daily-index-trigger
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{appUrl}}/api/sec/daily-index-sync
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("daily-index-trigger follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("dailyTriggerStatus")));
+  });
+}

@@ -338,6 +338,22 @@ test.describe('validation errors and dependency-aware availability', () => {
     expectUnavailable(result.fairIndex);
   });
 
+  test('blocks Terminal Value when the linked rate equals growth despite floating-point rounding', () => {
+    const rates = { riskFreeRate: '2.10', impliedErp: '2.20' };
+    const equal = calculate(input({ ...rates, perpetualGrowth: '4.30' }));
+    const lower = calculate(input({ ...rates, perpetualGrowth: '4.25' }));
+    const higher = calculate(input({ ...rates, perpetualGrowth: '4.35' }));
+
+    for (const result of [equal, higher]) {
+      expectIssue(result.issues, 'LONG_RUN_DISCOUNT_NOT_ABOVE_GROWTH', 'error');
+      valueOf(result.fiveYearPresentValue);
+      expectUnavailable(result.terminal.terminalValueAtY5);
+      expectUnavailable(result.fairIndex);
+    }
+    expectIssue(lower.issues, 'TERMINAL_SPREAD_SENSITIVE', 'warning');
+    expect(Number.isFinite(valueOf(lower.fairIndex))).toBe(true);
+  });
+
   test('blocks market comparison when an otherwise valid fixture produces non-positive Fair Index', () => {
     const result = calculate(
       input({

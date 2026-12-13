@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from lxml import html
 
-from graph.subgraph.price_agent.tools.yahoo_finance import (
+from graph.subgraphs.price_agent import (
     PriceProviderError,
     fetch_historical_prices,
 )

@@ -1,0 +1,13 @@
+meta {
+  name: SEC-MODELING completion invalid-overview
+  type: http
+  seq: 9
+}
+get {
+  url: {{baseUrl}}/modeling/overview?completedStages=1,,2
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 400
+}

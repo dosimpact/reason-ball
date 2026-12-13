@@ -1,0 +1,28 @@
+meta {
+  name: read pruned public draft
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/shared/{{liveId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.getHeader("cache-control")).to.include("no-store");
+  expect(res.body).to.have.all.keys("id", "title", "listed", "topic", "updatedAt", "revision", "snapshot");
+  expect(res.body.revision).to.equal(bru.getVar("liveRevision"));
+  expect(res.body.title).to.equal("Live API initial");
+  expect(res.body.snapshot.blocks.map(block => block.id)).to.include("shown");
+  expect(res.body.snapshot.blocks.map(block => block.declaration)).not.to.include("removed");
+  expect(res.body.snapshot.program).to.contain("shown");
+  expect(res.body.snapshot.program).not.to.contain("unreachable");
+  expect(res.body.snapshot.state).to.deep.equal({ "$public": "Visible setting" });
+  expect(JSON.stringify(res.body)).not.to.match(/private-document-id|private-turn-id|Private question|Private answer|threadId|conversation|Stored block result|Stored query result|queryData/);
+}

@@ -212,7 +212,7 @@ Exhibit contracts."""
 async def test_graph_repairs_cross_item_ids_with_specific_feedback():
     from domains.sec_chat.answer import DraftAnswer, DraftFinding
     from domains.sec_chat.follow_ups import FollowUps
-    from graph.primary_graphs.sec_intelligent_ui.workflow import Intent, build_graph
+    from graph.agents.sec_intelligent_ui.workflow import Intent, build_graph
 
     class Model:
         calls = 0
@@ -342,7 +342,7 @@ async def test_conversation_after_hook_runs_only_after_visible_answers(action, q
     monkeypatch.setattr("domains.sec_chat.conversation.search_companies", search)
     from domains.sec_chat.conversation import ConversationIntent, ConversationRequest
     from domains.sec_chat.follow_ups import FollowUps
-    from graph.primary_graphs.sec_intelligent_ui.conversation import build_conversation_graph
+    from graph.subgraphs.sec_conversation.workflow import build_conversation_graph
 
     class Model:
         follow_up_calls = 0
@@ -378,7 +378,7 @@ async def test_failed_follow_up_keeps_original_reply_and_cancellation_propagates
 
     from domains.sec_chat.conversation import ConversationIntent, ConversationRequest
     from domains.sec_chat.follow_ups import FollowUps, suggest_follow_ups
-    from graph.primary_graphs.sec_intelligent_ui.conversation import build_conversation_graph
+    from graph.subgraphs.sec_conversation.workflow import build_conversation_graph
 
     class Model:
         def with_structured_output(self, schema):

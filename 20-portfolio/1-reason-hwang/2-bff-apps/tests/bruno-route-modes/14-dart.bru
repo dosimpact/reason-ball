@@ -1,0 +1,17 @@
+meta {
+  name: dart
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{appUrl}}/api/dart/company.json?corp_code=00126380
+  body: none
+  auth: none
+}
+
+tests {
+  test("dart follows the route policy", function() {
+    expect(res.getStatus()).to.equal(Number(bru.getEnvVar("dartStatus")));
+  });
+}

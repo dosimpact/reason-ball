@@ -3,18 +3,31 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.observation_panel import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.observation_panel import (
     observation_catalog,
     observation_panel,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan
-from graph.primary_graphs.research_canvas_agent.tools.research import research_sources
+from graph.agents.research_canvas_agent.schemas import PanelPlan
+from graph.agents.research_canvas_agent.tools.research import research_sources
 
 
 def render_panel(payload, **kwargs):
     observations = {"observation_1": {"payload": payload}}
     model = PanelPlan(title="조사 결과", type="observation", observation_id="observation_1", **kwargs)
     return observation_panel(observations, model)
+
+
+def test_chart_preserves_partial_operating_income_without_inventing_a_zero():
+    result = render_panel(
+        {"rows": [
+            {"periodEnd": "2024-12-31", "revenueBillions": 3},
+            {"periodEnd": "2025-12-31", "revenueBillions": 2, "operatingIncomeBillions": -1},
+        ]},
+        plot="bar", category="periodEnd", value_fields=["revenueBillions", "operatingIncomeBillions"],
+    )
+    args = json.loads("[" + result.split('Chart(', 1)[1].split(')', 1)[0] + "]")
+    assert args[3] == ["revenueBillions", "operatingIncomeBillions"]
+    assert [point["operatingIncomeBillions"] for point in args[1]] == [None, -1]
 
 
 def test_observation_table_links_each_verified_sec_filing():
@@ -143,7 +156,7 @@ def test_changes_chart_keeps_signed_contributions_and_observation_dates():
     ],
 )
 def test_live_kospi_ranking_refresh_keeps_requested_order_and_fields(direction, limit, expression):
-    from graph.primary_graphs.research_canvas_agent.node.openui.panels.kospi_mdd import (
+    from graph.agents.research_canvas_agent.nodes.openui.panels.kospi_mdd import (
         kospi_ranking_panel,
     )
 

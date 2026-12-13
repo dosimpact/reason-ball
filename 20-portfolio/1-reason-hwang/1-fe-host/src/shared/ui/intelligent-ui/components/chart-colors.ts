@@ -1,17 +1,12 @@
-const SERIES_TOKENS = [
-  "chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "chart-7", "chart-8",
-] as const;
-const DATA_TOKENS = [...SERIES_TOKENS, "chart-up", "chart-down", "chart-neutral"] as const;
-const CANVAS_TOKENS = [...DATA_TOKENS, "chart-surface", "chart-axis", "chart-grid"] as const;
+import { CHART_COLOR_TOKENS, parseChartColorToken, type ChartColorToken } from "@/shared/lib/openui-palette";
 
-type DataToken = typeof DATA_TOKENS[number];
+export { chartColor, chartDirectionToken, chartSeriesToken } from "@/shared/lib/openui-palette";
+
+const CANVAS_TOKENS = [...CHART_COLOR_TOKENS, "chart-surface", "chart-axis", "chart-grid"] as const;
+
 type CanvasToken = typeof CANVAS_TOKENS[number];
 export type CanvasChartColors = Record<CanvasToken, string>;
-export type ResolveChartColor = (input: string | undefined, fallback: DataToken) => string;
-
-export const chartSeriesToken = (index: number) => SERIES_TOKENS[index % SERIES_TOKENS.length];
-export const chartColor = (token: DataToken) => `var(--${token})`;
-export const chartDirectionToken = (change: number) => change > 0 ? "chart-up" : change < 0 ? "chart-down" : "chart-neutral";
+export type ResolveChartColor = (input: string | undefined, fallback: ChartColorToken) => string;
 
 function readPixel(context: CanvasRenderingContext2D, color: string) {
   context.clearRect(0, 0, 1, 1);
@@ -22,12 +17,12 @@ function readPixel(context: CanvasRenderingContext2D, color: string) {
 }
 
 // Map saved CSS colors to the nearest palette hue so their meaning survives theme changes.
-const HUE_TOKENS: [number, DataToken][] = [
-  [0, "chart-8"], [28, "chart-4"], [67, "chart-7"], [156, "chart-2"],
-  [189, "chart-6"], [222, "chart-1"], [264, "chart-3"], [322, "chart-5"],
+const HUE_TOKENS: [number, ChartColorToken][] = [
+  [6, "chart-8"], [29, "chart-4"], [70, "chart-7"], [170, "chart-2"],
+  [193, "chart-6"], [217, "chart-1"], [258, "chart-3"], [328, "chart-5"],
 ];
 
-function legacyColorToken(context: CanvasRenderingContext2D, color: string, fallback: DataToken): DataToken {
+function legacyColorToken(context: CanvasRenderingContext2D, color: string, fallback: ChartColorToken): ChartColorToken {
   if (!CSS.supports("color", color) || /var\(|currentcolor|\b(?:inherit|initial|unset|revert(?:-layer)?)\b/i.test(color)) return fallback;
   const [red, green, blue, alpha] = readPixel(context, color);
   if (alpha < 128) return fallback;
@@ -42,11 +37,22 @@ function legacyColorToken(context: CanvasRenderingContext2D, color: string, fall
   return token;
 }
 
-function configuredToken(context: CanvasRenderingContext2D, value: string | undefined, fallback: DataToken) {
-  if (!value) return fallback;
-  const color = value.trim().toLowerCase();
-  const token = color.replace(/^var\(--(?:iui-)?(chart-[\w-]+)\)$/, "$1").replace(/^chart([1-8])$/, "chart-$1");
-  return DATA_TOKENS.find(allowed => allowed === token) ?? legacyColorToken(context, color, fallback);
+function chartColorContext(document: Document) {
+  const pixel = document.createElement("canvas");
+  pixel.width = pixel.height = 1;
+  return pixel.getContext("2d", { willReadFrequently: true });
+}
+
+export function createChartTokenResolver(document: Document) {
+  let context: CanvasRenderingContext2D | null | undefined;
+  return (value: string | undefined, fallback: ChartColorToken): ChartColorToken => {
+    const color = value?.trim();
+    if (!color) return fallback;
+    const token = parseChartColorToken(color);
+    if (token) return token;
+    if (context === undefined) context = chartColorContext(document);
+    return context ? legacyColorToken(context, color, fallback) : fallback;
+  };
 }
 
 /** Lightweight Charts requires sRGB strings. Convert the inherited design tokens in the browser. */
@@ -54,20 +60,20 @@ export function observeCanvasChartColors(
   element: HTMLElement,
   apply: (colors: CanvasChartColors, resolve: ResolveChartColor) => void,
 ) {
-  const pixel = element.ownerDocument.createElement("canvas");
-  pixel.width = pixel.height = 1;
-  const context = pixel.getContext("2d", { willReadFrequently: true });
+  const context = chartColorContext(element.ownerDocument);
   if (!context) throw new Error("Chart colors require a 2D rendering context.");
+  const resolveToken = createChartTokenResolver(element.ownerDocument);
   let previous: CanvasChartColors | undefined;
   const update = () => {
     const style = getComputedStyle(element);
     const colors = Object.fromEntries(CANVAS_TOKENS.map(token => {
-      const [red, green, blue] = readPixel(context, style.getPropertyValue(`--${token}`).trim());
+      const variable = parseChartColorToken(token) ? `--iui-${token}` : `--${token}`;
+      const [red, green, blue] = readPixel(context, style.getPropertyValue(variable).trim());
       return [token, `rgb(${red}, ${green}, ${blue})`];
     })) as CanvasChartColors;
     if (previous && CANVAS_TOKENS.every(token => previous?.[token] === colors[token])) return;
     previous = colors;
-    apply(colors, (input, fallback) => colors[configuredToken(context, input, fallback)]);
+    apply(colors, (input, fallback) => colors[resolveToken(input, fallback)]);
   };
   update();
   const observer = new MutationObserver(update);

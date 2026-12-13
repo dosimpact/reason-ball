@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockUnifiedChat } from './unified-chat-fixture';
 
 test('streams a LangGraph assistant response in chat', async ({ page }) => {
   const langGraphRequests: string[] = [];
@@ -10,23 +11,25 @@ test('streams a LangGraph assistant response in chat', async ({ page }) => {
     }
   });
 
-  await page.route('**/api/langgraph/threads', route => route.fulfill({ json: { thread_id: 'fixture-thread' } }));
-  await page.route('**/api/langgraph/threads/fixture-thread/runs/stream', route => route.fulfill({ contentType: 'text/event-stream', body: 'event: values\ndata: '+JSON.stringify({ messages: [{ type: 'ai', content: 'ok' }] })+'\n\n' }));
+  await mockUnifiedChat(page, {
+    development: true,
+    reply: { event: 'values', data: { messages: [{ type: 'ai', id: 'reply', content: 'ok' }] } },
+  });
   await page.goto('/langgraph-dev-chat');
 
   await page.locator('textarea:visible').first().fill('Say ok');
   await page.getByRole('button', { name: /^(Send|Send message)$/ }).click();
 
-  await expect(page.getByText('Say ok')).toBeVisible();
+  await expect(page.locator('.openui-agent-thread-message-user__content').filter({ hasText: 'Say ok' })).toBeVisible();
   await expect(page.getByText(/^ok$/i)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('An internal error occurred')).toHaveCount(0);
   expect(langGraphRequests).toEqual(
     expect.arrayContaining([
-      expect.stringContaining('/api/langgraph/threads'),
+      expect.stringContaining('/api/langgraph-runtime/threads'),
       expect.stringContaining('/runs/stream'),
     ]),
   );
   expect(langGraphRequests).not.toEqual(
-    expect.arrayContaining([expect.stringContaining('127.0.0.1:2024')]),
+    expect.arrayContaining([expect.stringContaining('127.0.0.1:2982')]),
   );
 });

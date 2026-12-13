@@ -1,0 +1,19 @@
+meta {
+  name: UNIFIED-CHAT Create thread with legacy inline metadata
+  type: http
+  seq: 2
+}
+post {
+  url: {{baseUrl}}/threads
+  body: json
+  auth: none
+}
+body:json {
+  {"metadata":{"validation":"unified-chat","kind":"inline","graph_id":"technical_analysis_agent"}}
+}
+assert {
+  res.status: eq 200
+}
+tests {
+  test("Owned inline thread", function () {bru.setVar("inlineThread",res.getBody().thread_id);expect(res.getBody().thread_id).to.be.a("string");});
+}

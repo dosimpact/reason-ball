@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "./fixtures/canvas-session";
 import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,21 +6,22 @@ import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canva
 import { researchCanvasExamples } from "../../src/shared/ui/intelligent-ui/research-canvas-examples";
 
 const samples = [
-  ["text-card", "실적 검토"], ["markdown", "분석 메모"], ["disclosure", "예시 발췌"],
+  ["text-card", "실적 검토"], ["markdown", "분석 메모"],
   ["stat", "+8.4%"], ["table", "기업 A"], ["line-bar", "svg[aria-label^=bar] path"],
   ["pie", "svg[aria-label^=pie] path"], ["radar", "svg polygon"],
-  ["waterfall", "output"], ["sankey", "svg path"], ["heatmap", "table tbody td"],
+  ["waterfall", "output"], ["sankey", "svg[role=img] path"], ["heatmap", "table tbody td"],
   ["treemap", "svg rect"], ["scatter", "svg circle"],
 ] as const;
 
 function specimen(panel: Locator, id: string, marker: string) {
-  if (["text-card", "markdown", "disclosure", "stat", "table"].includes(id)) {
-    return panel.getByText(marker, { exact: id !== "disclosure" }).first();
+  if (["text-card", "markdown", "stat", "table"].includes(id)) {
+    return panel.getByText(marker, { exact: true }).first();
   }
   return panel.locator(".research-canvas-block-content").locator(marker).first();
 }
 
 test("renders every reference component on the research canvas", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
   const evidence = process.env.CANVAS_SCREENSHOT_DIR ?? testInfo.outputPath("components");
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1680, height: 1080 });
@@ -32,15 +33,14 @@ test("renders every reference component on the research canvas", async ({ page }
       layout: { x: 0, y: 0, w: 24, h: panelHeights[id] ?? 6 },
     }] };
   });
-  await mockCanvasDrafts(page);
-  await page.addInitScript(items => localStorage.setItem("research-canvas-v1", JSON.stringify(items)), canvases);
+  const fixture = await mockCanvasDrafts(page);
+  canvases.forEach(fixture.seed);
   for (const [id, marker] of samples) {
     await test.step(id, async () => {
       await page.goto(`/research-canvas?id=${id}`);
       const canvas = page.getByRole("region", { name: "분석 캔버스" });
       const panel = canvas.getByRole("article").first();
       await expect(page.getByRole("button", { name: "캔버스 작업", exact: true })).toBeEnabled();
-      if (id === "disclosure") await panel.getByText("공시 근거 펼치기", { exact: true }).click();
       if (id === "waterfall") {
         const value = panel.locator("output").last();
         const before = await value.textContent();

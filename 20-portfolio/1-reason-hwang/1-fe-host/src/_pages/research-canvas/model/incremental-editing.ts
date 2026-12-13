@@ -2,7 +2,7 @@ import { createParser, mergeStatements, parseExpression, split, tokenize, walkAS
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import type { CanvasPatch } from "../api/research-canvas";
 import {
-  appendCanvasReferences, canonicalCanvasSnapshot, canvasStatements, childSlots, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
+  appendCanvasReferences, canNestCanvasBlock, canonicalCanvasSnapshot, canvasStatements, childSlots, extractBlockProgram, indexCanvasProgram, richTextEditorBinding,
   materializeCanvas, rewriteCanvasReferences, validateCanvasObjectKeys,
 } from "./canvas-program";
 import { researchCanvasSnapshot, type Snapshot } from "./research-canvas";
@@ -144,6 +144,9 @@ export function indexInlineProgram(program: string): Snapshot {
 
 export function pinInlineBlock(snapshot: Snapshot, inline: Snapshot, id: string, state: Snapshot["state"], parentId?: string): Snapshot {
   const before = materializeCanvas(canonicalCanvasSnapshot(snapshot));
+  if (parentId !== undefined && !canNestCanvasBlock(before, parentId)) {
+    throw new Error("이 블록은 다른 블록을 포함할 수 없습니다.");
+  }
   const selected = inline.blocks.find(block => block.id === id);
   if (!selected?.declaration) throw new Error("추가할 블록을 찾을 수 없습니다.");
   const base = before.program ?? emptyProgram;

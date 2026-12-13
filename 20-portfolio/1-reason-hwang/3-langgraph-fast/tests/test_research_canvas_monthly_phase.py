@@ -1,4 +1,4 @@
-from graph.primary_graphs.research_canvas_agent.tools.research.monthly_phase import (
+from graph.agents.research_canvas_agent.tools.research.monthly_phase import (
     monthly_phase_rows,
 )
 

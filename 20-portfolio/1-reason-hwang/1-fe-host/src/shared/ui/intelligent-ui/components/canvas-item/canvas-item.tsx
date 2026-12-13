@@ -1,11 +1,10 @@
 "use client";
 
-import { createContext, useContext, type ComponentType, type ReactNode } from "react";
+import { cloneElement, createContext, isValidElement, useContext, type ComponentType, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { children } from "../style";
 
-export type CanvasAddHandler = (id: string) => void;
 export const CanvasBoundaryContext = createContext<((id: string, title: string, children: ReactNode) => ReactNode) | null>(null);
 export const CanvasGridContext = createContext<((ids: string[], children: ReactNode[]) => ReactNode) | null>(null);
 
@@ -21,36 +20,30 @@ export const CanvasGrid = defineComponent({
   },
 });
 
-export const CanvasAddContext = createContext<CanvasAddHandler | null>(null);
-
 export interface CanvasItemFrameProps {
   title: string;
   children: ReactNode;
-  onAdd?: () => void;
 }
 
 /** Shared React frame; the OpenUI adapter below only supplies rendered children. */
-export function CanvasItemFrame({ title, children, onAdd }: CanvasItemFrameProps) {
-  if (!onAdd) return <section className="iui-canvas-item" aria-label={title}>{children}</section>;
-
-  return <div className="iui-canvas-item-frame">
-    <section className="iui-canvas-item iui-canvas-item-selectable" aria-label={title}>
-      <button type="button" className="iui-button iui-button-solid iui-button-sm iui-canvas-item-add" onClick={onAdd}>
-        <span aria-hidden="true">+</span> Canvas에 추가
-      </button>
-      {children}
-    </section>
-  </div>;
+function CanvasItemFrame({ title, children }: CanvasItemFrameProps) {
+  return <section data-openui-component="CanvasItem" className="iui-canvas-item" aria-label={title}>{children}</section>;
 }
 
-type CanvasBlockBoundaryProps = Omit<CanvasItemFrameProps, "onAdd"> & { id: string };
+type CanvasBlockBoundaryProps = CanvasItemFrameProps & { id: string; openuiComponent?: "CanvasItem" };
 
 export function withCanvasBoundary(Frame: ComponentType<CanvasItemFrameProps>) {
-  return function CanvasBoundary({ id, title, children }: CanvasBlockBoundaryProps) {
-    const onAdd = useContext(CanvasAddContext);
+  return function CanvasBoundary({ id, title, children, openuiComponent }: CanvasBlockBoundaryProps) {
     const boundary = useContext(CanvasBoundaryContext);
-    if (boundary) return boundary(id, title, children);
-    return <Frame title={title} onAdd={onAdd ? () => onAdd(id) : undefined}>{children}</Frame>;
+    if (boundary) {
+      const element = boundary(id, title, children);
+      // Only legacy DSL calls own the custom frame. Modern block frames surround other components.
+      if (openuiComponent && isValidElement<{ "data-openui-component"?: string }>(element) && typeof element.type === "string") {
+        return cloneElement(element, { "data-openui-component": openuiComponent });
+      }
+      return element;
+    }
+    return <Frame title={title}>{children}</Frame>;
   };
 }
 
@@ -62,7 +55,7 @@ export const LegacyCanvasItem = defineComponent({
   props: z.object({ id: z.string().min(1), title: z.string().min(1), children }),
   description: "Read-only catalog compatibility for saved CanvasItem calls.",
   component: function CanvasItemView({ props, renderNode }) {
-    return <CanvasBlockBoundary id={props.id} title={props.title}>
+    return <CanvasBlockBoundary openuiComponent="CanvasItem" id={props.id} title={props.title}>
       {renderNode(props.children)}
     </CanvasBlockBoundary>;
   },

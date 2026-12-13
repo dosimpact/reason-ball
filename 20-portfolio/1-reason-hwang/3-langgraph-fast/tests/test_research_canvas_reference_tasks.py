@@ -2,15 +2,15 @@ from datetime import date
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.checklist_panel import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.checklist_panel import (
     monthly_checklist,
 )
-from graph.primary_graphs.research_canvas_agent.node.plan_views import (
+from graph.agents.research_canvas_agent.nodes.plan_views import (
     monthly_index_views,
     reconcile_views,
 )
-from graph.primary_graphs.research_canvas_agent.schemas import PanelPlan, Plan
-from graph.primary_graphs.research_canvas_agent.tools.research import macro_evidence
+from graph.agents.research_canvas_agent.schemas import PanelPlan, Plan
+from graph.agents.research_canvas_agent.tools.research import macro_evidence
 
 
 def test_explicit_ranking_keeps_separate_full_history():
@@ -84,7 +84,7 @@ def test_monthly_checklist_only_interprets_normalized_cli():
 
 
 def test_sec_single_requested_metric_reports_available_quarters():
-    from graph.primary_graphs.research_canvas_agent.node.plan_views import (
+    from graph.agents.research_canvas_agent.nodes.plan_views import (
         sec_metric_view,
     )
 

@@ -60,7 +60,7 @@ const v2Showcases = [
   ]);
   return {
     id: `financial-${id}`, title: name, note: `${description} ${syntheticDataNotice}`,
-    code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot),Disclosure("지표 요약",[Table(["지표","상태"],${JSON.stringify(rows)})]),Caption(snapshot.source)]);`,
+    code: `snapshot = ${JSON.stringify(snapshot)};\nroot = Col([FinancialChartPlot(snapshot),Col([Title("지표 요약"),Table(["지표","상태"],${JSON.stringify(rows)})]),Caption(snapshot.source)]);`,
   };
 });
 export const financialShowcases = [...legacyShowcases, ...v2Showcases];
@@ -71,9 +71,9 @@ const demoCatalog: IndicatorCatalog = {
   indicators: [{ name: "SMA", label: "단순 이동평균", defaults: { timeperiod: 20 }, parameters: { timeperiod: { default: 20, min: 2, max: 200, type: "integer" } }, supportsSignal: false, panel: "price", series: [{ key: "sma", label: "SMA", unit: "USD", display: "line" }] }],
 };
 
-export const financialQueryStory = {
-  id: "components-querypanel", name: "QueryPanel", category: "canvas",
-  signature: "QueryPanel(data, refreshAction, controls, $chart_instances, catalog)",
+export const indicatorControlsStory = {
+  id: "components-indicatorcontrols", name: "IndicatorControls", category: "canvas",
+  signature: "IndicatorControls($chart_instances, catalog)",
   description: "차트를 보면서 조회 조건에서 지표 설정을 추가·복제·제거하고 적용합니다.",
   note: "가상 시세와 SMA 카탈로그로 동작을 확인합니다. 조회 횟수는 미리보기에서만 바뀝니다.",
   examples: [{
@@ -83,7 +83,7 @@ export const financialQueryStory = {
       `catalog = ${JSON.stringify(demoCatalog)}`,
       `snapshot = ${JSON.stringify({ symbol: "DEMO", currency: "USD", bars })}`,
       'data = Query("read_demo",{instances:$chart_instances},{calls:0})',
-      'root = QueryPanel([FinancialChartPlot(snapshot),Caption("조회 횟수: " + data.calls)],Action([@Run(data)]),[],$chart_instances,catalog)',
+      'root = Col([IndicatorControls($chart_instances,catalog),Button("데이터 새로고침",Action([@Run(data)])),FinancialChartPlot(snapshot),Caption("조회 횟수: " + data.calls)],2)',
     ].join("\n"),
   }],
 };

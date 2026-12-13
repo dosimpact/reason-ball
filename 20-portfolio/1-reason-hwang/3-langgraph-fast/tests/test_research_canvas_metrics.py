@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.tools.research import (
+from graph.agents.research_canvas_agent.tools.research import (
     research_metrics as metrics,
 )
 
@@ -143,3 +143,17 @@ async def test_volume_profile_follows_workbook_volume_bin_semantics():
     flat = await measure.ainvoke({"ticker": "AAPL", "interval": "1wk", "count": 52})
     assert flat["status"] == "no_data"
     assert flat["rows"] == []
+
+
+@pytest.mark.asyncio
+async def test_thirteen_week_window_includes_baseline_but_excludes_prior_change(monkeypatch):
+    from datetime import timedelta
+    last = date(2025, 4, 9)
+    data = {last - timedelta(weeks=i): 10000 - i for i in range(16)}
+    monkeypatch.setattr(metrics.liquidity, "_fred", lambda *_: data)
+    result = await metrics.calculate_usd_net_liquidity.ainvoke({"through": last.isoformat(), "lookback_weeks": 13})
+    assert len(result["rows"]) == 14
+    assert len(result["changes"]) == 13
+    assert result["rows"][0]["date"] == "2025-01-08"
+    assert result["changes"][0]["date"] == "2025-01-15"
+    assert result["horizons"][1]["시작일"] == result["rows"][0]["date"]

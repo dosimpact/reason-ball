@@ -1,0 +1,23 @@
+meta {
+  name: SEC-COLLECT-002 JSON failure has no success reply
+  type: http
+  seq: 12
+}
+post {
+  url: {{baseUrl}}/api/sec-chat/collect
+  body: json
+  auth: none
+}
+body:json {
+  {"cik":"0001045810","years":4}
+}
+assert {
+  res.status: eq 502
+}
+tests {
+  test("Failed collection has no success reply", function () {
+    expect(res.getBody().detail).to.equal("SEC collection incomplete or documents failed");
+    expect(res.getBody().reply).to.equal(undefined);
+    expect(res.getBody().collection).to.equal(undefined);
+  });
+}

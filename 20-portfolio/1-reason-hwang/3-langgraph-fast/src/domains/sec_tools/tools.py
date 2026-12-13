@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
@@ -14,6 +13,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from domains.tenk.normalizer import html_to_text, normalize_text
 from domains.tenk.sec_client import SecReadError
+from settings import sec_chat_bff_url
 
 
 class CompaniesInput(BaseModel):
@@ -77,7 +77,7 @@ class EmptyInput(BaseModel):
 
 class SecBffClient:
     def __init__(self, base_url=None, transport=None):
-        self.base_url = base_url or os.getenv("SEC_CHAT_BFF_URL", "http://127.0.0.1:2801")
+        self.base_url = base_url or sec_chat_bff_url()
         self.transport = transport
 
     async def request(self, method, path, *, params=None, body=None, stream=False, raw=False):

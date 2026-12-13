@@ -1,0 +1,11 @@
+@import "../../../../1-fe-host/src/_app/styles/typography.css";
+
+:root {
+  color: #16202a;
+  background: #f5f6f8;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}

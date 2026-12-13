@@ -7,17 +7,7 @@ script:post-response {
 }
 
 docs {
-  BFF-DIR-001 / SEC-AMEND-001: Six business endpoints.
-  1. Sync company master, then list companies with pagination. Company/filing lists always exclude blank or missing company tickers.
-  2. Backfill selected companies: metadata first, optional documents second.
-  3. Query filings with original + amendments; includeContent=true includes separate bodies.
-  4. All-company backfill targets only companies with nonblank DB tickers; sync companies first. Run only when required. It may take a long time.
-
-  Backfill POST responses are SSE: started -> progress -> completed/error.
-  HTTP 200 alone is not success. Check final event and failed count.
-  downloadDocuments=false skips documents. Rerun to retry failed documents; completed bodies are preserved.
-  There is no job status GET, runId, separate download/retry or parser-status endpoint.
-  SSE events may appear in Bruno after stream completion depending on client version; curl -N supports live output.
-  Job requests call SEC and change the selected database. Do not run another full backfill just to inspect the current job.
-  See README.md for query variants and commands.
+  SEC 수집·조회는 sec/, 공시 모델링은 modeling/에서 시나리오별로 실행한다.
+  수집·백필 요청은 선택한 DB에 기록한다. SSE의 마지막 이벤트와 실패 건수를 확인한다.
+  Modeling 관리·완료 시나리오는 전용 fixture를 사용한다. 준비 방법은 README.md를 참조한다.
 }

@@ -1,0 +1,14 @@
+script:pre-request {
+  const url = req.getUrl();
+  const publicRead = req.getMethod().toUpperCase() === "GET" && /\/research-canvas\/share[ds]/.test(url);
+  if (!publicRead && req.getName() !== "unauthorized") {
+    const cookie = bru.getProcessEnv("CANVAS_COOKIE") || bru.getEnvVar("canvasCookie");
+    if (!cookie) throw new Error("Set CANVAS_COOKIE to a temporary guest session");
+    req.setHeader("Cookie", cookie);
+  }
+  req.setHeader("Origin", bru.getEnvVar("baseUrl"));
+}
+
+script:post-response {
+  console.log(`[${req.getMethod()}] ${req.getName()} -> ${res.getStatus()} (${res.getResponseTime()}ms)`);
+}

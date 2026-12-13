@@ -1,0 +1,84 @@
+.chat-workspace .agent-conversation .openui-agent-container .openui-agent-thread-chat-panel > .openui-agent-welcome-screen--with-composer {
+  display: flex;
+  gap: 24px;
+  justify-content: safe center;
+  width: 100%;
+  max-width: 720px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px clamp(16px, 4vw, 32px);
+}
+
+.chat-workspace .agent-conversation .openui-agent-container .openui-agent-welcome-screen--with-composer .openui-agent-welcome-screen__header {
+  align-self: center;
+  flex: none;
+  margin: 0;
+}
+
+.chat-workspace .openui-agent-welcome-screen__title {
+  color: var(--foreground);
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.chat-workspace .openui-agent-welcome-screen__description {
+  color: var(--muted-foreground);
+  text-wrap: balance;
+}
+
+.chat-workspace .agent-conversation .openui-agent-container .openui-agent-welcome-screen--with-composer .openui-agent-welcome-screen__composer-starters-container {
+  display: flex;
+  flex: none;
+  width: 100%;
+}
+
+.chat-workspace .agent-conversation .openui-agent-container .openui-agent-welcome-screen--with-composer .openui-agent-welcome-screen__desktop-starters {
+  display: block;
+  margin: 0;
+  overflow: visible;
+}
+
+.chat-workspace .agent-conversation .openui-agent-conversation-starter--card {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px;
+}
+
+.chat-workspace .agent-conversation .openui-agent-conversation-starter-item-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  text-align: start;
+}
+
+.chat-workspace .agent-conversation .openui-agent-conversation-starter-item-card:hover {
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+  background: var(--muted);
+}
+
+.chat-workspace .agent-conversation .openui-agent-conversation-starter-item-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.chat-workspace .agent-conversation .openui-agent-conversation-starter-item-card__icon {
+  color: var(--muted-foreground);
+}
+
+.chat-workspace .openui-agent-conversation-starter-item-card__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.chat-workspace .agent-conversation .openui-agent-conversation-starter-item-card__text {
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+}

@@ -202,5 +202,5 @@ refresh HTTP 응답을 기다리는 동안 파일 내용이 바뀌면 새 파일
 마지막 파일 확인과 저장 사이의 다른 프로세스 쓰기까지 원자적으로 잠그지는 않는다.
 이 기능을 처음 배포할 때는 `docker compose up -d --build`로 새 코드를 적용한다.
 
-검증: `pnpm test:unit`, `PYTHONPATH=. uv run python api-test/check-auth-reload.py`.
+검증: `pnpm test`, `PYTHONPATH=. uv run python api-test/check-auth-reload.py`.
 후자는 Bruno CLI가 필요하며 임시 인증 파일과 소유한 HTTP 서버만 사용한다.

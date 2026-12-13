@@ -2,7 +2,6 @@ import spec from "./system-prompt.spec.json";
 
 const { schema } = spec;
 const plot = schema.$defs.FinancialChartPlot;
-const settings = schema.$defs.QueryPanel.properties;
 const children = schema.$defs.Col.properties.children;
 
 function savedComponent(properties: Record<string, object>, required: string[]) {
@@ -10,13 +9,12 @@ function savedComponent(properties: Record<string, object>, required: string[]) 
 }
 
 // Saved canvas programs may contain these constructors from the former catalog.
-// Reuse the current property schemas shared with FinancialChartPlot and QueryPanel.
+// Reuse the current property schemas shared with FinancialChartPlot.
 const savedComponents = {
   CanvasItem: savedComponent({ id: { type: "string", minLength: 1 }, title: { type: "string", minLength: 1 }, children }, ["id", "title", "children"]),
   FinancialChart: savedComponent({ snapshot: plot.properties.snapshot }, ["snapshot"]),
   FinancialChartSummary: savedComponent({ snapshot: plot.properties.snapshot, visibilityKey: plot.properties.visibilityKey }, ["snapshot"]),
   FinancialChartMetadata: savedComponent({ snapshot: plot.properties.snapshot }, ["snapshot"]),
-  IndicatorControls: savedComponent({ value: settings.instanceValue, catalog: settings.indicatorCatalog }, ["value", "catalog"]),
 };
 
 const savedNames = Object.keys(savedComponents);

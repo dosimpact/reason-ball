@@ -6,6 +6,7 @@ const fieldsByTool = {
   research_canvas_positions: ["source", "sourceUrl", "asOf", "rows", "changes"],
   research_canvas_volume_profile: ["source", "asOf", "currency", "rows"],
   research_canvas_sec: ["source", "sourceUrl", "asOf", "currency", "latestResults", "annualFinancials", "annualSegments"],
+  research_canvas_valuation: ["status", "summary", "unit", "methodology", "rows", "sensitivity", "error"],
   research_canvas_fred: ["source", "sourceUrl", "asOf", "series", "unit", "frequency", "rows"],
   research_canvas_fred_monthly_comparison: ["status", "asOf", "unit", "fieldUnits", "scopeNote", "sources", "rows", "changes"],
   technical_analysis_chart: ["source", "source_url", "as_of", "currency", "symbol", "interval", "bars"],

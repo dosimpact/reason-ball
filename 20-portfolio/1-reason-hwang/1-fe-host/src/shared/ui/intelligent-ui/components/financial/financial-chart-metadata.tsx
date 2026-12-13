@@ -5,9 +5,9 @@ import { z } from "zod/v4";
 import { financialSnapshotSchema, type FinancialSnapshot } from "./financial-schema";
 import { loadingSnapshot } from "./financial-visibility";
 
-export function FinancialChartMetadataView({ snapshot: value }: { snapshot?: FinancialSnapshot | null }) {
+export function FinancialChartMetadataView({ snapshot: value, openuiComponent }: { snapshot?: FinancialSnapshot | null; openuiComponent?: "FinancialChartMetadata" }) {
   const snapshot = value ?? loadingSnapshot;
-  return <details className="iui-financial-metadata">
+  return <details data-openui-component={openuiComponent} className="iui-financial-metadata">
     <summary>데이터 출처와 분석 기준</summary>
     <dl>
       <dt>출처</dt><dd>{snapshot.source_url ? <a href={snapshot.source_url} target="_blank" rel="noreferrer">{snapshot.source ?? "원본 데이터"}</a> : snapshot.source ?? "—"}</dd>
@@ -28,5 +28,5 @@ export function FinancialChartMetadataView({ snapshot: value }: { snapshot?: Fin
 export const FinancialChartMetadata = defineComponent({
   name: "FinancialChartMetadata", props: z.object({ snapshot: financialSnapshotSchema }),
   description: "Collapsed financial data provenance, dates, adjusted-price basis and accumulation policy in readable labels, without raw JSON.",
-  component: ({ props }) => <FinancialChartMetadataView snapshot={props.snapshot} />,
+  component: ({ props }) => <FinancialChartMetadataView openuiComponent="FinancialChartMetadata" snapshot={props.snapshot} />,
 });

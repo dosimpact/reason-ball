@@ -1,6 +1,6 @@
 # Ollama
 
-Apple Silicon에서 EmbeddingGemma 2를 MLX GPU로 실행하려면 macOS 네이티브 Ollama를 사용한다. Docker Compose는 Linux 컨테이너로 별도의 CPU 실행 경로를 제공한다. 포트, 모델 저장소, 검증 범위는 [Ollama 운영 설계](../../docs/stock/tech-shared/infra/3-ollama/INDEX.md)에서 확인한다.
+Apple Silicon에서 EmbeddingGemma 2를 MLX GPU로 실행하려면 macOS 네이티브 Ollama를 사용한다. Docker Compose는 Linux 컨테이너로 별도의 CPU 실행 경로를 제공한다. 포트, 모델 저장소, 검증 범위는 [Ollama 운영 설계](../../docs/stock/INDEX.md#operations)에서 확인한다.
 
 ## Apple Silicon 네이티브
 

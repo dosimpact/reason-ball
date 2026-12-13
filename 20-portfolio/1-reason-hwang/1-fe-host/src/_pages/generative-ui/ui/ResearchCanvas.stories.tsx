@@ -29,16 +29,6 @@ type Story = StoryObj<typeof meta>;
 
 export const TextCard: Story = { args: { id: "research-canvas-text-card" } };
 export const Markdown: Story = { args: { id: "research-canvas-markdown" } };
-export const Disclosure: Story = {
-  args: { id: "research-canvas-disclosure" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const content = canvas.getByText(/예시 발췌/);
-    await expect(content).not.toBeVisible();
-    await userEvent.click(canvas.getByText("공시 근거 펼치기"));
-    await expect(content).toBeVisible();
-  },
-};
 export const Stat: Story = { args: { id: "research-canvas-stat" } };
 export const Table: Story = { args: { id: "research-canvas-table" } };
 export const LineAndBar: Story = {
@@ -85,7 +75,9 @@ export const SymbolSearch: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /NVDA/ }));
     await expect(table.getByText("NVDA")).toBeVisible();
     await expect(table.getByText("115")).toBeVisible();
-    await waitFor(() => expect(canvas.getByRole("img", { name: "line chart of value by period" })).toBeVisible());
+    const chart = await canvas.findByRole("img", { name: "line chart of 값 by period" });
+    await expect(chart).toBeVisible();
+    await expect(chart.closest("figure")).toHaveAttribute("data-openui-component", "Chart");
   },
 };
 export const Sec: Story = {
@@ -118,7 +110,7 @@ export const ScrollableFred: Story = {
       value: 4.32,
     }));
     const result = JSON.stringify({ source: "FRED", sourceUrl, unit: "%", asOf: "2025-02-28", rows });
-    return <ResearchCanvasSourceContext.Provider value={[sourceUrl]}>
+    return <ResearchCanvasSourceContext.Provider value={{ urls: [sourceUrl] }}>
       <a href={sourceUrl}>FRED</a>
       <Renderer library={library} response={`root = ResearchCanvasData("fred", ${result})`} />
     </ResearchCanvasSourceContext.Provider>;

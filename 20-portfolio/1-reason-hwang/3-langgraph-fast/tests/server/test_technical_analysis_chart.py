@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from graph.shared.cache import CachedPriceData
-from graph.subgraph.price_agent.tools.yahoo_finance import PriceProviderError
+from graph.shared.tools.yahoo_finance import PriceProviderError
 from server.technical_analysis.app import app
 from tests.technical_analysis_fixtures import make_prices
 

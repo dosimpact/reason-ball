@@ -15,6 +15,7 @@
 | 5회차 | [그리드 변경 후 실모델·실조회·패널 조작 검증](reports/rounds/05-2026-12-03-round05-grafana.json) |
 | 6회차 | [1·2열 템플릿·자동 정렬과 전체 33문항 검증](reports/rounds/06-2026-12-03-round06-verified.json) |
 | 7회차 | [가격·RSI와 조회 설정 2문항, 실모델 연결 작업본 검증](reports/rounds/07-2026-12-04-round07-final.json) |
+| 8회차 | [NVDA 차트와 답변의 수정주가·RSI 일치 검증](reports/rounds/08-2026-12-11-adjusted-chart-prices.json) |
 
 ## 실행
 
@@ -101,14 +102,13 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=edit-limits-live \
   pnpm -C 1-fe-host test:llm:edit-reliability a b c d-ambiguous d-unavailable d-capacity
 ```
 
-실행 전에 기준을 동결하고, 수집한 화면·SSE·저장본·조회 응답을 직접 대조해 실행 폴더의 `review.json`을 작성한다. 같은 환경 변수로 `test:llm:edit-reliability --verify-review`를 실행하면 누락·미충족을 검출한다. 수집 성공은 품질 통과가 아니다. 실행기는 소유 스레드와 브라우저를 정리하며 별도로 시작한 서버는 호출자가 종료한다. 장애 유형과 현재 계약은 [편집 신뢰성 설계](../../docs/stock/research-canvas/edit-reliability/INDEX.md)에서 확인한다.
+실행 전에 기준을 동결하고, 수집한 화면·SSE·저장본·조회 응답을 직접 대조해 실행 폴더의 `review.json`을 작성한다. 같은 환경 변수로 `test:llm:edit-reliability --verify-review`를 실행하면 누락·미충족을 검출한다. 수집 성공은 품질 통과가 아니다. 실행기는 소유 스레드와 브라우저를 정리하며 별도로 시작한 서버는 호출자가 종료한다. 장애 유형과 현재 계약은 [편집 신뢰성 설계](../../docs/stock/INDEX.md#canvas)에서 확인한다.
 
 ## 기존 검증 참고
 
-- 시작 질문과 자유 입력을 별도로 확인한 검증 4와 표/차트·자료 조회·조작 증거. [Deep Agents 검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-4/deep-agents/INDEX.md)
-- 한 문항의 핵심 조건을 종합점수로 상쇄하지 않는 검증 5 방법과 예제. [평가 방법](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/method.md) · [회귀 판정](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-5/regression.md)
-- 동일 질문 재실행의 개선 비교와 실연동 증거. [검증 2](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-2/INDEX.md) · [검증 3 재검증](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-3/recheck.html)
-- YoY/MoM 전환 전후 실제 수치 및 차트, 최신 관측월과 계산 가능 월의 구분. [물가 검증 19](../../docs/human-docs/3.dynamic-canvas-openui/수정사항/validation-19/INDEX.md)
+- 실제 모델의 응답과 브라우저 화면을 대조한 초기 검증 자료. [실행 기록](../../docs/assets/research-canvas/deep-agent-validation/runs.json) · [캔버스 화면](../../docs/assets/research-canvas/deep-agent-validation/liquidity.png)
+- 문항별 핵심 조건과 판정 근거. [테스트 자산](test-assets/cases.md) · [회차별 판정 결과](reports/rounds/)
+- 질문을 다시 실행해 비교한 실제 데이터와 화면 기록. [화면 개선 검증](../../docs/assets/research-canvas/ux-review/report.html)
 
 ### SEC Graph RAG 회귀
 
@@ -124,3 +124,25 @@ SEC_PILOT_GEMMA_HOLDOUT=1 LLM_E2E_BASE_URL=http://127.0.0.1:32973 LLM_E2E_RUN_ID
 홀드아웃은 화면에 표시된 답변의 주장과 실제로 열어 본 공시 발췌를 평가한다. Playwright의 통과는 증거 수집에 대한 결과다. [Canvas 답변·공시·판정](../../assets/sec-modeling/gemma-graph-canvas-results.json)은 [통제된 검색·답변 비교](../../assets/sec-modeling/gemma-graph-protocol.md)와 별도로 기록한다.
 
 워크스페이스 루트에서 `python3 1-fe-host/llm-e2e/reports/graph-rag/render.py --metrics-only`로 커밋된 자원 측정치만 갱신할 수 있다. 새 회차의 답변과 화면까지 반영할 때는 같은 스크립트를 옵션 없이 실행한다. 이때 해당 실행의 `reports/runs/<runId>/cases`에 실제 캡처 파일이 있어야 한다.
+
+## 고정 문항과 일반화 검증 · RC-QA-003
+
+`CANVAS_SUITE=fixed`는 원문 47개, `CANVAS_SUITE=transfer`는 별도 일반화 3개다. 위 Playwright 명령에서 선택한다. 지정하지 않으면 기존 시나리오를 유지한다. 케이스 파일과 참조값은 테스트에서만 읽는다. 한 워커로 실행한다.
+
+```sh
+# 모델 호출 없이 라우팅, 독립 계산, 시점이 고정된 공개 자료 검산
+pnpm -C 3-langgraph-fast test:canvas:quality
+pnpm -C 3-langgraph-fast test:canvas:quality --suite transfer
+
+# 별도 실행 허가와 기존 로컬 모델 프록시, 검증용 Host가 필요하다.
+# 호출마다 비어 있는 고유 절대 경로를 쓴다. --only 생략 시 전체를 순차 호출한다.
+pnpm -C 3-langgraph-fast test:canvas:capture "$FIRST" --only 21 30 31
+pnpm -C 3-langgraph-fast test:canvas:capture "$RETRY" --only 21
+
+# 저장된 응답만 판정한다. 실제 웹 수집 폴더도 --capture로 전달할 수 있다.
+pnpm -s -C 3-langgraph-fast test:canvas:quality --capture "$FIRST" --rerun "$RETRY" --only 21 30 31
+```
+
+그래프는 메모리 체크포인트와 새 작업본으로 실행한다. 사례별 `evidence.json`에 원문, 응답, 활동, 경과 시간, 블록과 링크를 남기고 `draft.json`에 문서와 OpenUI 프로그램을 보관한다. 웹은 실제 표 본문 행 수와 선 그래프 경로 수도 수집한다. 화면에 관측된 도구 활동은 내부 HTTP 요청 수와 다르다. 토큰과 캐시 토큰은 모델 콜백이 모두 제공할 때만 기록한다. 결정론적 경로에 누락된 토큰은 0으로 환산하지 않는다.
+
+평가자는 실행 전 `quality.py`의 RUBRIC과 문항별 기준을 확인한다. `--review` 파일은 두 캡처 파일을 순서대로 연결한 SHA-256 해시별 객체다. facts·analysis·sources·fulfillment·ux·efficiency는 각 기준 순서대로 `{"pass":true,"evidence":"판정 근거"}` 배열을 사용한다. gates의 number·unit·period·provenance는 각각 같은 형식의 단일 객체다. 관련 근거가 없으면 비워 둔다. 25·25·15·15·15·5점 중 일부만 검증됐을 때 총점과 평균은 null이다. 효율은 관측된 90초·16회 이내와 도구 오류 유무를 확인한다. 자동 검사는 위반한 축을 감점하며 의미 평가는 대체하지 않는다. 실패·미평가·재시도 이력을 보존하고 미완료 시 종료 코드 1을 반환한다. 저장 시점이 다른 자료는 기준일과 참조 자료를 함께 검토한다.

@@ -36,8 +36,11 @@ export class DartClient {
         throw new BadGatewayException({ statusCode: 502, message: 'Open DART 파일을 받지 못했습니다.', dart: { status, message } });
       }
       const data: unknown = JSON.parse(bytes.toString('utf8').split(key).join('[REDACTED]'));
-      if (!data || typeof data !== 'object' || Array.isArray(data) || typeof (data as Record<string, unknown>).status !== 'string') throw new BadGatewayException('Open DART JSON 응답 형식이 올바르지 않습니다.');
-      return data as Record<string, unknown>;
+      if (!data || typeof data !== 'object' || !('status' in data) || typeof data.status !== 'string'
+        || !('message' in data) || typeof data.message !== 'string') {
+        throw new BadGatewayException('Open DART JSON 응답 형식이 올바르지 않습니다.');
+      }
+      return data;
     } catch (error) {
       if (error instanceof HttpException) throw error;
       // Never forward fetch errors, upstream URLs, response bodies or credentials.

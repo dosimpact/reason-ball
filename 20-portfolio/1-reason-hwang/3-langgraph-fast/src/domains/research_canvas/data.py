@@ -55,6 +55,9 @@ FRED_CATALOG = {
     "SOFR": "US secured overnight financing rate; daily; percent",
     "IORB": "US interest on reserve balances; daily; percent",
     "NFCI": "Chicago Fed US financial conditions index; weekly; index",
+    "DFEDTARL": "Federal funds target range lower limit; daily; percent",
+    "DFEDTARU": "Federal funds target range upper limit; daily; percent",
+    "DFF": "Effective federal funds rate; daily; percent",
     "FEDFUNDS": "US effective federal funds rate; monthly; percent",
     "DGS10": "US ten-year Treasury yield; daily; percent",
     "UNRATE": "US unemployment rate; monthly; percent",
@@ -98,6 +101,9 @@ FRED_UNITS = {
     "NFCI": "Index",
     "SOFR": "Percent",
     "IORB": "Percent",
+    "DFEDTARL": "Percent",
+    "DFEDTARU": "Percent",
+    "DFF": "Percent",
     "FEDFUNDS": "Percent",
     "DGS10": "Percent",
     "UNRATE": "Percent",
@@ -465,14 +471,17 @@ async def _read_dart_overview(ticker: str) -> dict:
                 )
             )
             annual = [statement for statement in annual_responses if statement][:3]
+            latest_annual_year = int(annual[0]["periodEnd"][:4]) if annual else today.year - 5
             latest = None
-            for report, period_end in DART_INTERIM_REPORTS:
-                if date.fromisoformat(f"{today.year}{period_end}") <= today:
-                    latest = await _dart_statement(
-                        client, corp_code, today.year, report, period_end
-                    )
+            for year in range(today.year, latest_annual_year, -1):
+                for report, period_end in DART_INTERIM_REPORTS:
+                    if date.fromisoformat(f"{year}{period_end}") > today:
+                        continue
+                    latest = await _dart_statement(client, corp_code, year, report, period_end)
                     if latest:
                         break
+                if latest:
+                    break
         except (httpx.HTTPError, ValueError) as error:
             raise ResearchCanvasDataError(
                 "Open DART 연결 재무제표를 읽을 수 없습니다."

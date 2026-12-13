@@ -1,10 +1,9 @@
 # BFF Apps
 
-NestJS SEC 공시 수집·조회 API와 Vite Remote 전달 서버. 기본 포트 2801.
+NestJS SEC 공시 수집·조회 API와 Vite Remote 전달 서버. 로컬 프로필 포트 2980.
 
-- [디렉터리 정책](../docs/stock/tech-shared/2-bff-apps/directory-policy.md)
-- [BFF 문서 지도](../docs/stock/tech-shared/2-bff-apps/INDEX.md)
-- [업무·저장·수정본 연결 설계](../docs/stock/us-corporate-filings/system-design.md)
+- [BFF 모듈과 공개 범위](../docs/stock/INDEX.md#bff-routes-001)
+- [업무·저장·수정본 연결 설계](../docs/stock/INDEX.md#sec)
 - [API 명세](src/us-corporate-filings/.docs/api-spec.md) / [SEC upstream](src/lib/sec/.docs/api-spec.md)
 - [Bruno 사용법](bruno-api-tests/README.md)
 
@@ -14,9 +13,12 @@ NestJS SEC 공시 수집·조회 API와 Vite Remote 전달 서버. 기본 포트
 pnpm --filter @reason-hwang/bff-apps dev
 pnpm --filter @reason-hwang/bff-apps test
 pnpm --filter @reason-hwang/bff-apps lint
-pnpm --filter @reason-hwang/bff-apps test:companies:e2e
-pnpm --filter @reason-hwang/bff-apps test:filing-routes:e2e
+pnpm --filter @reason-hwang/bff-apps typecheck
+(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs)
+(cd 2-bff-apps && pnpm build && node scripts/verify-company-pagination.cjs --filing-routes)
 ```
+
+여러 검증을 연달아 실행할 때는 BFF 디렉터리에서 한 번 빌드한 뒤 필요한 파일을 선택한다. 실제 DB 검사는 `node scripts/verify-sec-database.cjs`로 실행한다. 실제 모델링은 [API 명세](src/us-corporate-filings/.docs/api-spec.md)의 쓰기 범위를 먼저 확인한다.
 
 실제 수집은 명시적으로 실행한다. `node scripts/run-sec-backfill.cjs 20`은 회사 전체 동기화 후 20년 공시 메타데이터→원문을 수집하며 configured DB를 변경한다. 실행 중이라면 재시작하지 말고 `tail -f data/runs/20-year-backfill.log`로 현재 기록을 확인한다.
 

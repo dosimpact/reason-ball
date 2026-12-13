@@ -87,7 +87,10 @@ def main():
             result = subprocess.run(
                 [
                     "pnpm",
-                    "test:talib-agent:api",
+                    "api:run",
+                    "01-langgraph/technical-analysis/27-talib-agent",
+                    "--env",
+                    "local",
                     "--env-var",
                     "baseUrl=http://127.0.0.1:32984",
                 ],

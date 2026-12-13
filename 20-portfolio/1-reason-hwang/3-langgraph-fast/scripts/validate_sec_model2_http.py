@@ -184,7 +184,10 @@ def main():
             result = subprocess.run(
                 [
                     "pnpm",
-                    "test:model2:http:api",
+                    "api:run",
+                    "02-modeling/graph/22-sec-model2-http",
+                    "--env",
+                    "local",
                     "--env-var",
                     f"baseUrl=http://127.0.0.1:{args.port}",
                 ],

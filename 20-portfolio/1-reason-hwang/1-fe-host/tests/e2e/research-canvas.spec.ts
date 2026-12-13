@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/canvas-session";
 import { reloadAndOpenSavedCanvas, mockCanvasDrafts, type DraftRunInput } from "./fixtures/research-canvas-drafts";
 import { canvasStatements, indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import type { CanvasPatch } from "../../src/_pages/research-canvas/api/research-canvas";
@@ -30,19 +30,16 @@ const initialProgram = [
 
 test("restores legacy inline chat fields and saves edits with the canonical names", async ({ page }) => {
   const draft = await mockCanvasDrafts(page, { firstThreadId: threadId });
-  const storageKey = "research-canvas-v1";
   const program = [
     "root = Col([note])",
     "$period = 14",
     'note = Card([Title("저장된 인라인 답변"), Slider($period, 10, 30, 1, "인라인 기간")])',
   ].join("\n");
-  await page.addInitScript(({ key, inlineProgram }) => {
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, JSON.stringify([{
-      id: "inline-chat-legacy", title: "인라인 채팅 저장본", blocks: [],
-      conversation: [{ id: "legacy-turn", question: "기간을 고를 수 있게 해줘", answerProgram: inlineProgram, answerState: { $period: 19 } }],
-    }]));
-  }, { key: storageKey, inlineProgram: program });
+  const legacy = {
+    id: "inline-chat-legacy", threadId, title: "인라인 채팅 저장본", blocks: [],
+    conversation: [{ id: "legacy-turn", question: "기간을 고를 수 있게 해줘", answerProgram: program, answerState: { $period: 19 } }],
+  };
+  draft.seed(legacy);
   await page.goto("/research-canvas?id=inline-chat-legacy");
 
   const chat = page.getByRole("complementary", { name: "분석 대화" });
@@ -158,17 +155,36 @@ async function installFixture(page: Page, { pauseFirstRun = false, initial }: { 
   return { ...draft, releaseRun, runs, tickerRequests };
 }
 
-test("a topic example submits a research question through the standard graph", async ({ page }) => {
+test("starters and topics fill an editable question before the user submits it", async ({ page }) => {
   const fixture = await installFixture(page);
   await page.goto("/research-canvas");
 
+  const input = page.getByRole("textbox", { name: "어떤 분석을 시작할까요?" });
+  const starterQuestion = "AAPL 분기 매출을 표로 보여줘";
+  const starters = page.getByRole("list", { name: "대표 질문" });
+  await expect(starters.getByRole("button")).toHaveCount(3);
+  const starter = starters.getByRole("button", { name: `${starterQuestion} 질문에 넣기` });
+  await starter.click();
+  await expect(input).toHaveValue(starterQuestion);
+  await expect(input).toBeFocused();
+  expect(fixture.runs).toHaveLength(0);
+  expect(fixture.writes).toHaveLength(0);
+
   const topics = page.getByRole("region", { name: "주제별 캔버스" });
+  await expect(topics).toBeVisible();
+  await expect(page.getByRole("heading", { name: "분류별 질문" })).toBeVisible();
   await topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }).click();
+  await expect(input).toHaveValue(/최근 13주의 연준 순유동성/);
+  await expect(input).toBeFocused();
+  expect(fixture.runs).toHaveLength(0);
+  const editedQuestion = `${await input.inputValue()} 출처도 표시해 줘.`;
+  await input.fill(editedQuestion);
+  await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
 
   await expect.poll(() => fixture.runs.length).toBe(1);
   const request = fixture.runs[0];
   expect(request.assistant_id).toBe("research_canvas_agent");
-  expect(request.input.question).toContain("최근 13주의 연준 순유동성 변화를 항목별로 비교");
+  expect(request.input.question).toBe(editedQuestion);
   expect(request.input).not.toHaveProperty("workbook");
   expect(request.input).not.toHaveProperty("ticker");
   expect(fixture.writes[0].changes).not.toHaveProperty("ticker");
@@ -216,9 +232,16 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   } });
   let input: DraftRunInput | undefined;
   let running = false;
-  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route =>
-    route.fulfill({ json: { status: running ? "busy" : "idle" } }));
+  let runRequests = 0;
+  let statusChecks = 0;
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs/disconnected-run/stream*`, route =>
+    route.fulfill({ status: 404, json: { detail: "No retained stream" } }));
+  await page.route(`**/api/fastapi-langgraph/threads/${threadId}`, route => {
+    if (running && ++statusChecks === 1) return route.fulfill({ status: 503, json: { detail: "잠시 후 다시 확인" } });
+    return route.fulfill({ json: { status: running ? "busy" : "idle" } });
+  });
   await page.route(`**/api/fastapi-langgraph/threads/${threadId}/runs/stream`, route => {
+    runRequests++;
     input = route.request().postDataJSON().input as DraftRunInput;
     running = true;
     return route.fulfill({
@@ -233,7 +256,12 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   const log = chat.getByRole("log", { name: "질문 및 답변" });
   await chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill(recoveryQuestion);
   await chat.getByRole("button", { name: "보내기", exact: true }).click();
-  await expect(log.getByRole("alert")).toContainText("연결이 종료되었습니다.");
+  await expect(log.getByText("연결이 끊겨 서버에서 실행 결과를 확인하고 있습니다.")).toBeVisible();
+  await expect.poll(() => statusChecks).toBeGreaterThanOrEqual(2);
+  const composer = chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
+  await expect(composer).toBeDisabled();
+  await expect(composer).toHaveValue("");
+  await expect(log.getByRole("alert")).toHaveCount(0);
   expect(input).toMatchObject({ question: recoveryQuestion, turnId: expect.any(String), selectedIds: [snapshot.blocks[0].id] });
 
   fixture.commit(threadId, input!, recoveryAnswer, {
@@ -251,6 +279,9 @@ test("reconciles a disconnected stream with the completed server turn", async ({
   running = false;
 
   await expect(log.getByText(recoveryAnswer, { exact: true })).toBeVisible();
+  await expect(composer).toBeEnabled();
+  await expect(composer).toHaveValue("");
+  expect(runRequests).toBe(1);
   await expect(log.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("완료 내용", { exact: true })).toBeVisible();
   await expect(log.getByText(recoveryQuestion)).toHaveCount(1);
@@ -310,7 +341,7 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   await page.getByRole("button", { name: "캔버스 만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(page.getByText("AAPL 매출", { exact: true })).toHaveCount(2);
-  await expect(page.getByText("SEC EDGAR · 기준일 2026-02-21", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".research-canvas-source").filter({ hasText: "SEC EDGAR" }).filter({ hasText: "기준일 2026-02-21" })).toHaveCount(2);
 
   const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
   const saved = page.getByRole("button", { name: "저장된 캔버스", exact: true });
@@ -362,13 +393,12 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   const notice = page.getByRole("region", { name: "분석 캔버스" }).getByText(/AI가 실행 중입니다/);
   try {
     await expect(notice).toBeVisible();
-    const pending = page.getByText("실행을 준비하고 있습니다…");
+    const pending = chat.getByRole("status").filter({ hasText: "실행을 준비하고 있습니다…" });
     await expect(pending).toBeVisible();
-    await expect(pending).toHaveClass(/toggle-label--shimmer/);
     await expect(chat.getByRole("button", { name: "취소", exact: true })).toBeVisible();
     await expect(first).toBeDisabled();
     await expect(actions).toBeDisabled();
-    await expect(saved).toBeDisabled();
+    await expect(saved).toBeEnabled();
     await expect(ticker).toBeDisabled();
     await expect(edited).toHaveCount(0);
     await expect.poll(() => fixture.runs.length).toBe(3);
@@ -401,7 +431,8 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   expect(fetched).toBeGreaterThanOrEqual(1);
 
   const researchCanvasUrl = page.url();
-  await page.getByRole("button", { name: "새 캔버스" }).click();
+  await page.getByRole("button", { name: "저장된 캔버스" }).click();
+  await page.getByRole("menuitem", { name: "새 캔버스" }).click();
   await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
   await page.getByRole("combobox", { name: "저장된 캔버스" }).selectOption({ label: question });
   await expect(page).toHaveURL(researchCanvasUrl);
@@ -425,30 +456,29 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   await expect(steps.locator(":scope > li")).toHaveText([
     "공시를 확인했습니다.",
     reasoningSummary,
+    followUpSummary,
+  ]);
+  await firstTurn.getByText("도구 실행 기록").press("Enter");
+  await expect(firstTurn.getByRole("list", { name: "도구 호출 목록" }).getByRole("listitem")).toHaveText([
     "SEC 공시 조회 완료",
     "가격 조회 실패",
-    followUpSummary,
   ]);
 });
 
 test("saved Research Canvas keeps the Canvas on the left and its conversation and composer on the right", async ({ page }) => {
   const fixture = await installFixture(page);
   await page.setViewportSize({ width: 1440, height: 940 });
-  await page.addInitScript(({ threadId, previousQuestion, previousAnswer }) => {
-    const key = "analysis-desk-v1";
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, JSON.stringify([{
-      id: "legacy-nvda-desk",
-      title: "NVDA 기술적 분석",
-      ticker: "NVDA",
-      threadId,
-      blocks: [
-        { id: "nvda-price", title: "NVDA 주가", program: 'root = Col([Text("NVDA 가격 패널")])', pinned: false, layout: { x: 0, y: 0, w: 12, h: 8 } },
-        { id: "nvda-rsi", title: "NVDA RSI", program: 'root = Col([Text("NVDA RSI 패널")])', pinned: false, layout: { x: 12, y: 0, w: 12, h: 8 } },
-      ],
-      conversation: [{ question: previousQuestion, answer: previousAnswer }],
-    }]));
-  }, { threadId, previousQuestion, previousAnswer });
+  fixture.seed({
+    id: "legacy-nvda-desk",
+    title: "NVDA 기술적 분석",
+    ticker: "NVDA",
+    threadId,
+    blocks: [
+      { id: "nvda-price", title: "NVDA 주가", program: 'root = Col([Text("NVDA 가격 패널")])', pinned: false, layout: { x: 0, y: 0, w: 12, h: 8 } },
+      { id: "nvda-rsi", title: "NVDA RSI", program: 'root = Col([Text("NVDA RSI 패널")])', pinned: false, layout: { x: 12, y: 0, w: 12, h: 8 } },
+    ],
+    conversation: [{ question: previousQuestion, answer: previousAnswer }],
+  });
   await page.goto("/desk?id=legacy-nvda-desk");
   await expect(page).toHaveURL(new RegExp(`/research-canvas\\?id=legacy-nvda-desk&thread=${threadId}$`));
 
@@ -507,6 +537,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   for (const field of ["program", "state", "history"]) {
     expect(fixture.runs[0].input).not.toHaveProperty(field);
   }
+  await canvas.getByRole("article", { name: "NVDA RSI", exact: true }).hover();
   await canvas.getByRole("button", { name: "NVDA RSI", exact: true }).click();
   await composer.fill(selectedQuestion);
   await chat.getByRole("button", { name: "보내기", exact: true }).click();
@@ -520,28 +551,29 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(divider).toHaveCount(0);
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
+  const navigation = page.getByRole("navigation", { name: "작업 영역 전환" });
+  const mobileChat = navigation.getByRole("button", { name: "대화", exact: true });
+  const mobileCanvas = navigation.getByRole("button", { name: "캔버스", exact: true });
+  await expect(chat).toHaveCount(0);
+  const share = canvas.getByRole("button", { name: "공유", exact: true });
+  await expect(share).toBeInViewport();
+  await mobileChat.click();
+  await expect(log).toBeInViewport();
   await expect(log.getByText(followUpAnswer)).toBeVisible();
-  const narrowCanvas = await canvas.boundingBox();
   const narrowChat = await chat.boundingBox();
-  expect(narrowChat!.y).toBeGreaterThan(narrowCanvas!.y);
   expect(narrowChat!.x + narrowChat!.width).toBeLessThanOrEqual(391);
-  const actions = canvas.getByRole("button", { name: "캔버스 작업", exact: true });
-  await actions.click();
-  await expect(page.getByRole("menuitem", { name: "공유", exact: true })).toBeInViewport();
-  await page.keyboard.press("Escape");
-  await expect(actions).toBeFocused();
-  await page.getByRole("link", { name: "대화로 이동" }).click();
-  await expect(chat.getByRole("heading", { name: "분석 대화" })).toBeInViewport();
-  await page.getByRole("link", { name: "캔버스로 이동" }).click();
+  await mobileCanvas.press("Enter");
   await expect(canvas.getByRole("heading", { name: "NVDA 기술적 분석" })).toBeInViewport();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   const inline = chat.getByRole("region", { name: "RSI 해석", exact: true });
   await inline.getByRole("button", { name: "캔버스에 추가", exact: true }).click();
   await expect(canvas.getByText("상대강도지수 기준 설명", { exact: true })).toBeVisible();
   await expect(canvas.getByText("완료 봉 기준", { exact: true })).toHaveCount(0);
   await expect(inline).toBeVisible();
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(canvas.getByText("상대강도지수 기준 설명", { exact: true })).toBeVisible();
   await expect(chat.getByRole("region", { name: "참고 자료", exact: true })).toBeVisible();
 });
@@ -560,13 +592,13 @@ test("reloads the latest draft when a local edit conflicts with a newer revision
   await page.getByRole("dialog", { name: "연결 종목 설정" }).getByLabel("연결 종목", { exact: true }).fill("NVDA");
   await page.getByRole("button", { name: "종목 적용", exact: true }).click();
 
-  await expect(page.getByRole("alert").filter({ hasText: "최신 내용을 불러왔습니다" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "작업본 저장 충돌" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "원래 캔버스", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "편집을 버리고 서버 작업본 불러오기" }).click();
   await expect(page.getByRole("heading", { name: "다른 탭에서 저장한 캔버스" })).toBeVisible();
   await expect(page.getByRole("button", { name: "연결 종목 AAPL" })).toBeEnabled();
   expect(fixture.writes).toEqual([{ expectedRevision: 1, changes: { state: { $ticker: "NVDA" } } }]);
-  const cached = await page.evaluate(() => JSON.parse(localStorage.getItem("research-canvas-v1") ?? "[]")[0]);
-  expect(cached.state.$ticker).toBe("AAPL");
-  expect(cached).not.toHaveProperty("ticker");
+  expect(await page.evaluate(() => localStorage.getItem("research-canvas-v1"))).toBeNull();
 });
 
 test("saves a common ticker through history and reopen while retaining fixed and independent queries", async ({ page }) => {

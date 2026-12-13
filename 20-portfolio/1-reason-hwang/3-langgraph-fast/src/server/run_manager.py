@@ -4,14 +4,20 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from collections import deque
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from copy import deepcopy
 
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
+from langgraph.channels import DeltaChannel
+from langgraph.checkpoint.memory import InMemorySaver
 
 from domains.research_canvas.skill_catalog import skill_ids_adapter, validate_skill_ids
+from graph.agents.research_canvas_agent import (
+    conversation_channels,
+    project_conversation,
+)
 from graph.identifiers import (
     LEGACY_RESEARCH_CANVAS_EXECUTE_NODE,
     LEGACY_RESEARCH_CANVAS_TURN_NODE,
@@ -20,10 +26,7 @@ from graph.identifiers import (
     RESEARCH_CANVAS_PREPARE_NODE,
     same_graph,
 )
-from graph.primary_graphs.research_canvas_agent.conversation import (
-    conversation_channels,
-    project_conversation,
-)
+from server.checkpoints import keep_latest_in_memory
 from server.research_canvas.responses import (
     canvas_run_response,
     capture_canvas_result,
@@ -39,7 +42,7 @@ DRAFT_CHANNELS = {"canvasDocument", "canvasRevision", "messages", "turnMetadata"
 def prepare_canvas_run(graph_id, payload, assistant_config):
     if not same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID):
         return payload
-    from graph.primary_graphs.research_canvas_agent.workflow import ResearchCanvasInput
+    from graph.agents.research_canvas_agent import ResearchCanvasInput
 
     for config in (assistant_config, payload.get("config")):
         if config is not None and not isinstance(config, dict):
@@ -64,7 +67,7 @@ def prepare_canvas_run(graph_id, payload, assistant_config):
     input_with_defaults = dict.fromkeys(ResearchCanvasInput.__annotations__)
     input_with_defaults.update(run_input or {})
     payload = {**payload, "input": input_with_defaults}
-    from graph.primary_graphs.research_canvas_agent.node.turn_nodes import (
+    from graph.agents.research_canvas_agent import (
         FINALIZE_RESEARCH_NODE,
         SKILL_METADATA_NODE,
     )
@@ -105,6 +108,9 @@ class RunManager:
         self.conditions = {}
         self.admission = asyncio.Lock()
         self.reserved = set()
+        self.started = {}
+        self.finalizing = set()
+        self.transient_threads = set()
 
     async def recover(self):
         for run in self.runtime.runs.values():
@@ -180,7 +186,8 @@ class RunManager:
         async with self.admission:
             await self.runtime.ensure_thread(tid)
             if any(
-                r["thread_id"] == tid and r["status"] in {"pending", "running"}
+                r["thread_id"] == tid
+                and (r["status"] in {"pending", "running"} or r["run_id"] in self.tasks)
                 for r in self.runtime.runs.values()
             ):
                 raise HTTPException(409, "Cannot update state during active execution")
@@ -193,6 +200,7 @@ class RunManager:
         now = utc_now()
         thread.update(values=jsonable_encoder(public_graph_values(snapshot.values)), state_updated_at=now, updated_at=now)
         await self.runtime.persist_thread(thread)
+        self.runtime.emit(tid, "values", thread["values"], groups={"state_update"})
 
     async def _write_state(self, graph, tid, values, as_node, checkpoint, conn):
         config = {"configurable": {**(checkpoint or {}), "thread_id": tid}}
@@ -230,20 +238,81 @@ class RunManager:
             )
         return self.snapshot_document(snapshot, tid)
 
+    async def copy_thread(self, tid):
+        from uuid import uuid4
+
+        async with self._state_control(tid):
+            source = self.runtime.require_thread(tid)
+            target_id = str(uuid4())
+            saver = self.registry.checkpointer
+            source_config = {"configurable": {"thread_id": tid}}
+            # Finish the read before opening writes, even with a one-connection pool.
+            checkpoints = [item async for item in saver.alist(source_config)]
+            try:
+                for item in reversed(checkpoints):
+                    config = {**item.config["configurable"], "thread_id": target_id}
+                    parent = {key: value for key, value in config.items() if key != "checkpoint_id"}
+                    if item.parent_config:
+                        parent["checkpoint_id"] = item.parent_config["configurable"]["checkpoint_id"]
+                    metadata = dict(item.metadata)
+                    if "thread_id" in metadata:
+                        metadata["thread_id"] = target_id
+                    await saver.aput(
+                        {"configurable": parent}, item.checkpoint, metadata,
+                        item.checkpoint["channel_versions"],
+                    )
+                    writes_by_task = defaultdict(list)
+                    for task_id, channel, value in item.pending_writes or ():
+                        writes_by_task[task_id].append((channel, value))
+                    for task_id, writes in writes_by_task.items():
+                        await saver.aput_writes({"configurable": config}, writes, task_id)
+                target = self.runtime.create_thread({
+                    "thread_id": target_id, "metadata": source["metadata"],
+                })
+                target["values"] = deepcopy(source["values"])
+                await self.runtime.persist_thread(target)
+            except (Exception, asyncio.CancelledError):
+                self.runtime.threads.pop(target_id, None)
+                self.runtime.states.pop(target_id, None)
+                await saver.adelete_thread(target_id)
+                raise
+        return target
+
+    async def prune_thread(self, tid):
+        async with self._state_control(tid):
+            if not self.runtime.require_thread(tid)["metadata"].get("graph_id"):
+                return
+            graph = self.graph_for_thread(tid)
+            graphs = [graph, *(nested for _, nested in graph.get_subgraphs(recurse=True))]
+            if any(isinstance(channel, DeltaChannel) for compiled in graphs for channel in compiled.channels.values()):
+                raise HTTPException(501, "Cannot prune history required by delta channels")
+            saver = self.registry.checkpointer
+            if isinstance(saver, InMemorySaver):
+                keep_latest_in_memory(saver, tid)
+            else:
+                await saver.keep_latest(tid)
+
+    async def _delete_thread_data(self, tid, *, streaming_run=None):
+        await self.registry.checkpointer.adelete_thread(tid)
+        if self.runtime.run_repository is not None:
+            await self.runtime.run_repository.delete_for_thread(tid)
+        if self.runtime.thread_repository is not None:
+            await self.runtime.thread_repository.delete(tid)
+        self.runtime.threads.pop(tid, None)
+        self.runtime.states.pop(tid, None)
+        self.runtime.close_thread_events(tid)
+        self.locks.pop(tid, None)
+        self.transient_threads.discard(tid)
+        for run_id, run in list(self.runtime.runs.items()):
+            if run["thread_id"] == tid:
+                self.runtime.runs.pop(run_id)
+                self.runtime.run_results.pop(run_id, None)
+                if run_id != streaming_run:
+                    self.expire_log(run_id)
+
     async def delete_thread(self, tid, automatic=False) -> bool:
         async with self._state_control(tid):
-            await self.registry.checkpointer.adelete_thread(tid)
-            if self.runtime.run_repository is not None:
-                await self.runtime.run_repository.delete_for_thread(tid)
-            if self.runtime.thread_repository is not None:
-                await self.runtime.thread_repository.delete(tid)
-            self.runtime.threads.pop(tid, None)
-            self.runtime.states.pop(tid, None)
-            self.runtime.events.pop(tid, None)
-            for run_id, run in list(self.runtime.runs.items()):
-                if run["thread_id"] == tid:
-                    self.runtime.runs.pop(run_id)
-                    self.runtime.run_results.pop(run_id, None)
+            await self._delete_thread_data(tid)
         return True
 
     async def create(self, thread_id, payload, wait=False):
@@ -262,27 +331,34 @@ class RunManager:
         if payload.get("command") is not None:
             raise HTTPException(422, "Resume commands are outside phase 1")
         transient = thread_id is None and payload.get("on_completion", "delete") == "delete"
-        if thread_id is None:
-            thread_id = (await self.runtime.create_thread_persisted({"metadata": {"graph_id": graph_id}}))["thread_id"]
-        else:
-            try:
-                await self.runtime.ensure_thread(thread_id)
-            except HTTPException as error:
-                if error.status_code != 404 or payload.get("if_not_exists") != "create":
-                    raise
-                await self.runtime.create_thread_persisted({"thread_id": thread_id, "metadata": {"graph_id": graph_id}})
         async with self.admission:
-            bound_graph = self.runtime.require_thread(thread_id).get("metadata", {}).get("graph_id")
+            thread = None
+            if thread_id is not None:
+                if thread_id in self.transient_threads:
+                    raise HTTPException(409, "Stateless run owns the temporary thread")
+                try:
+                    thread = await self.runtime.ensure_thread(thread_id)
+                except HTTPException as error:
+                    if error.status_code != 404 or payload.get("if_not_exists") != "create":
+                        raise
+            bound_graph = thread.get("metadata", {}).get("graph_id") if thread else None
             if bound_graph and not same_graph(bound_graph, graph_id):
                 raise HTTPException(409, "Thread belongs to another graph")
             live = [r for r in self.runtime.runs.values() if r["status"] in {"pending", "running"}]
             same_thread = any(r["thread_id"] == thread_id for r in live)
+            if strategy == "reject" and same_thread:
+                raise HTTPException(409, "Thread already has an active run")
             immediate = len(self.reserved) < self.max_active and not same_thread
             queued_count = sum(r["run_id"] not in self.reserved for r in live)
             if not immediate and queued_count >= self.max_queued:
                 raise HTTPException(429, "Run capacity exceeded", headers={"Retry-After": "1"})
-            if strategy == "reject" and any(r["thread_id"] == thread_id for r in live):
-                raise HTTPException(409, "Thread already has an active run")
+            if thread is None:
+                thread = await self.runtime.create_thread_persisted(
+                    {"thread_id": thread_id, "metadata": {"graph_id": graph_id}}
+                )
+                thread_id = thread["thread_id"]
+            if transient:
+                self.transient_threads.add(thread_id)
             now = utc_now()
             run = {"run_id": str(uuid4()), "thread_id": thread_id,
                    "assistant_id": str(payload["assistant_id"]), "created_at": now,
@@ -300,13 +376,16 @@ class RunManager:
             thread["status"] = "busy"
             await self.runtime.persist_run(run)
             await self.runtime.persist_thread(thread)
-            await self.publish(run, "metadata", {"run_id": run["run_id"]})
-            self.tasks[run["run_id"]] = asyncio.create_task(self.execute(run, graph, graph_id, assistant, transient, wait))
+            await self.publish(run, "metadata", {"run_id": run["run_id"]}, thread_event=False)
+            self.started[run["run_id"]] = asyncio.Event()
+            task = asyncio.create_task(self.execute(run, graph, graph_id, assistant, wait))
+            self.tasks[run["run_id"]] = task
         if wait:
-            await self.join(run["run_id"])
-        return run, canvas_run_response(self.runtime.run_results.get(run["run_id"]))
+            _, result = await asyncio.shield(task)
+            return run, canvas_run_response(result)
+        return run, None
 
-    async def publish(self, run, kind, data):
+    async def publish(self, run, kind, data, *, thread_event=True):
         rid = run["run_id"]
         log = self.logs[rid]
         encoded = jsonable_encoder(data)
@@ -318,74 +397,118 @@ class RunManager:
             self.log_sizes[rid] -= log.popleft()[3]
         async with self.conditions[rid]:
             self.conditions[rid].notify_all()
+        if not thread_event:
+            return
+        method, *namespace = kind.split("|")
+        groups = {"run_modes"}
+        if method in {"metadata", "end"}:
+            groups.add("lifecycle")
+            encoded = {**encoded, "run_id": rid}
+        self.runtime.emit(run["thread_id"], method, encoded, groups=groups, namespace=namespace)
 
-    async def execute(self, run, graph, graph_id, assistant, transient, wait=False):
+    async def execute(self, run, graph, graph_id, assistant, wait=False):
         from server.runs.runtime import utc_now
         payload, tid = run["kwargs"], run["thread_id"]
+        self.started[run["run_id"]].set()
+        lock = self.locks.setdefault(tid, asyncio.Lock())
         try:
-            async with self.locks.setdefault(tid, asyncio.Lock()):
-                async with self.slots:
-                    self.reserved.add(run["run_id"])
-                    run["status"] = "running"
-                    await self.runtime.persist_run(run)
-                    config = deepcopy(assistant.config if assistant else {})
-                    incoming = payload.get("config") or {}
-                    config = {**config, **incoming, "configurable": {**config.get("configurable", {}), **incoming.get("configurable", {}), "thread_id": tid}, "metadata": {**config.get("metadata", {}), **incoming.get("metadata", {}), "run_id": run["run_id"], "graph_id": graph_id}}
-                    context = {**(assistant.context if assistant else {}), **(payload.get("context") or {})}
-                    modes = payload.get("stream_mode", ["values"])
-                    modes = [modes] if isinstance(modes, str) else modes
-                    requested = ["messages" if m == "messages-tuple" else m for m in modes]
-                    # Always consume values to persist thread's latest searchable projection.
-                    requested = list(dict.fromkeys([*requested, "values"]))
-                    nested = bool(payload.get("stream_subgraphs", False))
-                    is_canvas_run = same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID)
-                    canvas_compatibility = is_canvas_run and (wait or "values" in modes)
-                    with capture_canvas_result(canvas_compatibility) as canvas_results:
-                        async for chunk in graph.astream(payload.get("input"), config=config,
-                                context=context, stream_mode=requested, subgraphs=nested,
-                                interrupt_before=payload.get("interrupt_before"), interrupt_after=payload.get("interrupt_after")):
-                            namespace, kind, data = chunk if nested else ((), *chunk)
-                            if kind == "values" and not namespace:
-                                data = with_canvas_result(public_graph_values(data), canvas_results)
-                                self.runtime.run_results[run["run_id"]] = jsonable_encoder(data)
-                                data = canvas_run_response(data)
-                            if is_canvas_run and kind in {"updates", "debug", "tasks", "checkpoints"} and not namespace:
-                                data = public_graph_diagnostics(data)
-                            if kind in requested and (kind != "values" or "values" in modes):
-                                name = "messages-tuple" if kind == "messages" else kind
-                                if namespace:
-                                    name += "|" + "|".join(namespace)
-                                await self.publish(run, name, data)
-                    snapshot = await graph.aget_state(config)
-                    output = jsonable_encoder(public_graph_values(snapshot.values))
-                    self.runtime.run_results[run["run_id"]] = with_canvas_result(output, canvas_results)
-                    thread = self.runtime.threads[tid]
-                    thread.update(values=output, state_updated_at=utc_now(), updated_at=utc_now())
-                    run["status"] = "interrupted" if snapshot.next else "success"
+            await lock.acquire()
         except asyncio.CancelledError:
             run["status"] = "interrupted"
-        except Exception as error:
+            return run, await self._finalize(run, None, None)
+
+        projection = error_event = None
+        try:
+            async with self.slots:
+                self.reserved.add(run["run_id"])
+                run["status"] = "running"
+                await self.runtime.persist_run(run)
+                self.runtime.emit(tid, "metadata", {"run_id": run["run_id"]}, groups={"run_modes", "lifecycle"})
+                config = deepcopy(assistant.config if assistant else {})
+                incoming = payload.get("config") or {}
+                config = {**config, **incoming, "configurable": {**config.get("configurable", {}), **incoming.get("configurable", {}), "thread_id": tid}, "metadata": {**config.get("metadata", {}), **incoming.get("metadata", {}), "run_id": run["run_id"], "graph_id": graph_id}}
+                context = {**(assistant.context if assistant else {}), **(payload.get("context") or {})}
+                modes = payload.get("stream_mode", ["values"])
+                modes = [modes] if isinstance(modes, str) else modes
+                requested = ["messages" if m == "messages-tuple" else m for m in modes]
+                # Always consume values to persist thread's latest searchable projection.
+                requested = list(dict.fromkeys([*requested, "values"]))
+                nested = bool(payload.get("stream_subgraphs", False))
+                is_canvas_run = same_graph(graph_id, RESEARCH_CANVAS_GRAPH_ID)
+                canvas_compatibility = is_canvas_run and (wait or "values" in modes)
+                with capture_canvas_result(canvas_compatibility) as canvas_results:
+                    async for chunk in graph.astream(payload.get("input"), config=config,
+                            context=context, stream_mode=requested, subgraphs=nested,
+                            interrupt_before=payload.get("interrupt_before"), interrupt_after=payload.get("interrupt_after")):
+                        namespace, kind, data = chunk if nested else ((), *chunk)
+                        if kind == "values" and not namespace:
+                            data = with_canvas_result(public_graph_values(data), canvas_results)
+                            self.runtime.run_results[run["run_id"]] = jsonable_encoder(data)
+                            data = canvas_run_response(data)
+                        if is_canvas_run and kind in {"updates", "debug", "tasks", "checkpoints"} and not namespace:
+                            data = public_graph_diagnostics(data)
+                        if kind in requested and (kind != "values" or "values" in modes):
+                            name = "messages-tuple" if kind == "messages" else kind
+                            if namespace:
+                                name += "|" + "|".join(namespace)
+                            await self.publish(run, name, data)
+                snapshot = await graph.aget_state(config)
+                output = jsonable_encoder(public_graph_values(snapshot.values))
+                self.runtime.run_results[run["run_id"]] = with_canvas_result(output, canvas_results)
+                thread = self.runtime.threads[tid]
+                thread.update(values=output, state_updated_at=utc_now(), updated_at=utc_now())
+                run["status"] = "interrupted" if snapshot.next else "success"
+                projection = output
+        except asyncio.CancelledError:
+            run["status"] = "interrupted"
+        except Exception as error:  # noqa: BLE001 - execution errors become run events
             run["status"] = "error"
             run["metadata"]["error"] = str(error)
-            await self.publish(run, "error", {"error": type(error).__name__, "message": str(error)})
+            error_event = {"error": type(error).__name__, "message": str(error)}
         finally:
-            self.reserved.discard(run["run_id"])
+            try:
+                result = await self._finalize(run, projection, error_event)
+            finally:
+                lock.release()
+        return run, result
+
+    async def _finalize(self, run, projection, error_event):
+        from server.runs.runtime import utc_now
+
+        rid, tid = run["run_id"], run["thread_id"]
+        self.finalizing.add(rid)
+        self.reserved.discard(rid)
+        result = self.runtime.run_results.get(rid)
+        transient = tid in self.transient_threads
+        try:
+            if error_event:
+                await self.publish(run, "error", error_event)
             run["updated_at"] = utc_now()
             thread = self.runtime.threads.get(tid)
             if thread:
                 others = any(r["run_id"] != run["run_id"] and r["thread_id"] == tid and r["status"] in {"pending", "running"} for r in self.runtime.runs.values())
                 thread["status"] = "busy" if others else ("idle" if run["status"] == "success" else run["status"])
                 await self.runtime.persist_thread(thread)
+            if projection is not None:
+                self.runtime.emit(tid, "values", projection, groups={"state_update"})
+            await self.runtime.persist_run(run, result)
+        finally:
             try:
-                await self.runtime.persist_run(run, self.runtime.run_results.get(run["run_id"]))
+                if transient:
+                    async with self.admission:
+                        await self._delete_thread_data(tid, streaming_run=rid)
             finally:
-                await self.publish(run, "end", {})
-            self.tasks.pop(run["run_id"], None)
-            asyncio.get_running_loop().call_later(60, self.expire_log, run["run_id"])
-            if transient and thread:
-                if self.runtime.thread_repository:
-                    await self.runtime.thread_repository.delete(tid)
-                self.runtime.threads.pop(tid, None)
+                try:
+                    await self.publish(run, "end", {}, thread_event=not transient)
+                finally:
+                    self.tasks.pop(rid, None)
+                    self.started.pop(rid, None)
+                    self.finalizing.discard(rid)
+                    if transient:
+                        self.expire_log(rid)
+                    else:
+                        asyncio.get_running_loop().call_later(60, self.expire_log, rid)
+        return result
 
     def expire_log(self, rid):
         self.logs.pop(rid, None)
@@ -393,43 +516,51 @@ class RunManager:
         self.sequences.pop(rid, None)
         self.log_sizes.pop(rid, None)
 
-    async def join(self, rid):
+    async def join(self, rid) -> object | None:
         task = self.tasks.get(rid)
         if task:
             await asyncio.shield(task)
 
     async def cancel(self, run):
-        task = self.tasks.get(run["run_id"])
-        if task and not task.done():
+        rid = run["run_id"]
+        task = self.tasks.get(rid)
+        if task is None:
+            return self.runtime.runs.get(rid, run)
+        # Let execute enter its cancellation handler before delivering cancel.
+        await self.started[rid].wait()
+        if rid not in self.finalizing and not task.cancelling() and not task.done():
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
-            # Cancellation before coroutine entry has no finally block.
-            if run["status"] in {"pending", "running"}:
-                from server.runs.runtime import utc_now
-                self.reserved.discard(run["run_id"])
-                run.update(status="interrupted", updated_at=utc_now())
-                await self.runtime.persist_run(run)
-                thread = self.runtime.threads.get(run["thread_id"])
-                if thread:
-                    thread["status"] = "interrupted"
-                    await self.runtime.persist_thread(thread)
-                await self.publish(run, "end", {})
+        completed, _ = await asyncio.shield(task)
+        return completed
 
-    async def stream(self, run):
-        rid, index = run["run_id"], 0
-        if rid not in self.logs:
+    def stream(self, run, cursor=0):
+        rid = run["run_id"]
+        return self._stream(run, cursor, self.logs.get(rid), self.conditions.get(rid))
+
+    async def _stream(self, run, cursor, log, condition):
+        rid = run["run_id"]
+        if log is None and not cursor:
             yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
             yield "event: values\ndata: " + json.dumps(canvas_run_response(self.runtime.run_results.get(rid))) + "\n\n"
             yield "event: end\ndata: {}\n\n"
             return
-        if self.logs[rid] and self.logs[rid][0][0] > 1:
-            yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
+        gap = 'event: error\ndata: {"error":"stream_buffer_gap","message":"Fetch thread state to recover latest values"}\n\n'
+        if log is None:
+            yield gap
+            yield "event: end\ndata: {}\n\n"
+            return
+        index = cursor
         while True:
-            async with self.conditions[rid]:
-                await self.conditions[rid].wait_for(lambda: self.sequences[rid] > index)
-                batch = [item for item in self.logs[rid] if item[0] > index]
-            if batch and index and batch[0][0] > index + 1:
-                yield 'event: error\ndata: {"error":"stream_buffer_gap","message":"Fetch thread state to recover latest values"}\n\n'
+            async with condition:
+                await condition.wait_for(lambda after=index: bool(log) and (log[-1][0] > after or log[-1][1] == "end"))
+                batch = [item for item in log if item[0] > index]
+            if not batch:
+                return
+            if batch[0][0] > index + 1:
+                if not index:
+                    yield "event: metadata\ndata: " + json.dumps({"run_id": rid}) + "\n\n"
+                yield gap
+                yield "event: end\ndata: {}\n\n"
                 return
             for sequence, kind, data, _size in batch:
                 index = sequence
@@ -438,8 +569,5 @@ class RunManager:
                     return
 
     async def close(self):
-        tasks = list(self.tasks.values())
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(*(self.cancel(self.runtime.runs[rid]) for rid in list(self.tasks)), return_exceptions=True)
+        self.runtime.close_thread_streams()

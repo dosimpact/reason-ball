@@ -1,0 +1,13 @@
+meta {
+  name: dart-malformed-response
+  type: http
+  seq: 68
+}
+get {
+  url: {{appUrl}}/api/dart/company.json?corp_code=00126381
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 502
+}

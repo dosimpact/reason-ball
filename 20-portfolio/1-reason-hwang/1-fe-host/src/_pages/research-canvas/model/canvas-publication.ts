@@ -47,3 +47,31 @@ export function pruneCanvasPublication(snapshot: Snapshot, historical = false): 
     queryData: Object.fromEntries(Object.entries(snapshot.queryData).filter(([key]) => queryKeys.has(key))),
   };
 }
+
+export function projectLiveCanvas(snapshot: Snapshot): Snapshot {
+  const { queryData: _queryData, ...fields } = normalizeCanvasTicker(snapshot);
+  void _queryData;
+  const withoutResults = {
+    ...fields,
+    blocks: fields.blocks.map(({ data: _data, ...block }) => {
+      void _data;
+      return block;
+    }),
+  };
+  if (withoutResults.program !== undefined) return pruneCanvasPublication(withoutResults);
+
+  const reachableState = new Set(["$ticker"]);
+  const blocks = withoutResults.blocks.map(block => {
+    const program = pruneCanvasProgram(block.program!);
+    const reachable = reachableCanvasReferences(canvasStatements(program));
+    for (const name of reachable) reachableState.add(name);
+    const state = block.state && Object.fromEntries(
+      Object.entries(block.state).filter(([name]) => reachable.has(name)),
+    );
+    return { ...block, program, state };
+  });
+  const state = fields.state && Object.fromEntries(
+    Object.entries(fields.state).filter(([name]) => reachableState.has(name)),
+  );
+  return { ...withoutResults, blocks, state };
+}

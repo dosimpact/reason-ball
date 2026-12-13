@@ -1,7 +1,8 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { indexCanvasProgram } from "../model/canvas-program";
-import type { Block } from "../model/research-canvas";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { indexCanvasProgram, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
+import { canvasQueryKey, type Block } from "../model/research-canvas";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import "./research-canvas.css";
 
@@ -38,7 +39,7 @@ export const Editable: Story = {
     const title = block.getByRole("button", { name: new RegExp(`^${first.title}$`) });
 
     const toolbar = block.getByRole("group", { name: `${first.title} 블록 도구` });
-    await expect(block.getByText("데이터 근거", { exact: true })).not.toBeVisible();
+    await expect(block.queryByText("데이터 근거", { exact: true })).not.toBeInTheDocument();
     await expect(block.getByRole("link", { name: "SEC EDGAR" })).toBeVisible();
     await expect(block.queryByRole("button", { name: /전체화면/ })).not.toBeInTheDocument();
     await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid" });
@@ -46,11 +47,15 @@ export const Editable: Story = {
     await expect(move.getBoundingClientRect().right).toBeLessThan(article.getBoundingClientRect().right);
     await expect(title).toHaveAttribute("aria-pressed", "true");
     await expect(pin).toHaveAttribute("aria-pressed", "false");
+    if (matchMedia("(hover: hover)").matches && !article.matches(":hover")) {
+      await expect(toolbar).toHaveStyle({ opacity: "0", pointerEvents: "none" });
+    }
+    await userEvent.tab();
+    await expect(move).toHaveFocus();
     for (const button of [move, pin, remove]) {
       await expect(button).toBeVisible();
     }
 
-    move.focus();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     await expect(args.onMove).toHaveBeenCalledWith(first.id, second.id, "after");
     await userEvent.click(pin);
@@ -73,11 +78,76 @@ export const ReadOnly: Story = {
     await expect(canvas.getAllByRole("article")).toHaveLength(2);
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
     await expect(canvas.getByText("SEC EDGAR · 기준일 2026-06-27")).toBeVisible();
-    await expect(canvas.getByText("데이터 근거", { exact: true })).not.toBeVisible();
+    await expect(canvas.queryByText("데이터 근거", { exact: true })).not.toBeInTheDocument();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
     for (const article of canvas.getAllByRole("article")) {
       await expect(getComputedStyle(article).borderTopColor).not.toBe("rgb(37, 99, 235)");
     }
+  },
+};
+
+const series = "DGS10";
+const liveResult = {
+  source: "FRED", sourceUrl: `https://fred.stlouisfed.org/series/${series}`, asOf: "2026-12-11",
+  rows: [{ date: "2026-12-11", value: 3 }],
+};
+const shared = {
+  ...indexCanvasProgram({ blocks: [] }, [
+    "$series = \"OLD\"",
+    "root = Col([panel])",
+    'panel = Card([Title("미국 국채 10년물"), Input($series, "계열", "text"), prompt, refresh, table, plot])',
+    'prompt = Button("질문", Action([@Set($series, "OTHER")]))',
+    'refresh = Button("데이터 새로고침", Action([@Run(result)]))',
+    'table = ResearchCanvasData("fred", result)',
+    'plot = Chart("line", result.rows, "date")',
+    'result = Query("research_canvas_fred", {series: $series}, {rows: []})',
+  ].join("\n")),
+  state: { $series: series },
+  queryData: {
+    [canvasQueryKey("research_canvas_fred", { series })]: {
+      ...liveResult, rows: [{ date: "2026-01-15", value: 99 }],
+    },
+  },
+};
+
+export const SharedLive: Story = {
+  args: { snapshot: shared, mode: "shared", onStateUpdate: fn(), onData: fn(), onQueryData: fn(), onSelect: fn() },
+  beforeEach: () => {
+    const fetch = window.fetch;
+    let requests = 0;
+    window.fetch = (input, init) => {
+      if (!String(input).includes(`/research-canvas/data/fred?series=${series}`)) return fetch(input, init);
+      requests += 1;
+      if (requests === 1) return Promise.resolve(Response.json({ error: "조회 실패" }, { status: 503 }));
+      return Promise.resolve(Response.json({ ...liveResult, rows: [{ date: "2026-12-11", value: requests === 2 ? 3 : 4 }] }));
+    };
+    return () => { window.fetch = fetch; };
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("group", { name: /블록 도구/ })).not.toBeInTheDocument();
+    await expect(canvas.getByDisplayValue(series)).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "질문" })).toBeDisabled();
+    await expect(canvas.queryByRole("cell", { name: "99" })).not.toBeInTheDocument();
+
+    await userEvent.click(await canvas.findByRole("button", { name: "조회 다시 시도" }));
+    await expect(await canvas.findByRole("cell", { name: "3" })).toBeVisible();
+    const plot = await canvas.findByRole("img", { name: /line chart/ });
+    await waitFor(() => expect(plot.getBoundingClientRect().width).toBeGreaterThan(200));
+    const rect = plot.getBoundingClientRect();
+    await fireEvent.pointerMove(plot, { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+    await expect(await canvas.findByRole("tooltip")).toHaveTextContent("2026-12-11");
+    const tableBlock = within(canvas.getByRole("table").closest("article")!);
+    await expect(tableBlock.queryByText("데이터 근거", { exact: true })).not.toBeInTheDocument();
+    await expect(tableBlock.getByText("기준일 2026-12-11")).toBeVisible();
+
+    await waitFor(() => expect(canvas.getByRole("button", { name: "데이터 새로고침" })).toBeEnabled());
+    await userEvent.click(canvas.getByRole("button", { name: "데이터 새로고침" }));
+    await expect(await canvas.findByRole("cell", { name: "4" })).toBeVisible();
+    await expect(args.onSelect).not.toHaveBeenCalled();
+    await expect(args.onStateUpdate).not.toHaveBeenCalled();
+    await expect(args.onData).not.toHaveBeenCalled();
+    await expect(args.onQueryData).not.toHaveBeenCalled();
   },
 };
 
@@ -87,7 +157,7 @@ const nested = indexCanvasProgram({ ticker: "", blocks: [] }, [
   'panel = Card([Title("AAPL RSI"), settings, method])',
   'settings = Col([Text("RSI 계산 기간"), plot])',
   'plot = Card([Text("14봉 기준 상대강도지수")])',
-  'method = Disclosure("계산 기준", [Text("완료 봉을 기준으로 계산합니다.")])',
+  'method = Col([Title("계산 기준"), Text("완료 봉을 기준으로 계산합니다.")])',
 ].join("\n"), new Map<string, Partial<Block>>([
   ["panel", inheritedSource],
   ["settings", { ...inheritedSource, title: "AAPL RSI" }],
@@ -125,8 +195,32 @@ export const NestedSelected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const settings = canvas.getByRole("button", { name: /^AAPL RSI · 분석 그룹$/ }).closest("article");
-    await expect(settings).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)", borderTopWidth: "1px" });
+    await expect(settings).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)", borderTopWidth: "1px", outlineStyle: "none" });
     await expect(canvas.getByText("14봉 기준 상대강도지수").closest("article")).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+  },
+};
+
+export const DropContainerHandles: Story = {
+  args: {
+    snapshot: indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([column, row, grid, card, chart, table])",
+      'column = Col([Text("세로")])',
+      'row = Row([Text("가로")])',
+      'grid = Grid([Text("격자")], 2)',
+      'card = Card([Text("카드")])',
+      'chart = Chart("bar", [{month:"1월",value:10}], "month")',
+      'table = Table(["월", "값"], [["1월",10]])',
+    ].join("\n")),
+  },
+  play: async ({ canvasElement }) => {
+    const blocks = within(canvasElement).getAllByRole("article");
+    await expect(blocks).toHaveLength(6);
+    for (const block of blocks) {
+      const toolbar = within(block).getByRole("group", { name: /블록 도구$/ }).getBoundingClientRect();
+      const frame = block.getBoundingClientRect();
+      await expect(toolbar.left - frame.left).toBeCloseTo(5, 0);
+      await expect(toolbar.top).toBeLessThanOrEqual(frame.top + 3);
+    }
   },
 };
 
@@ -170,10 +264,17 @@ export const NaturalHeight: Story = {
     for (const article of [short, tall]) {
       const framedCard = article.querySelector(":scope > .research-canvas-block-content > [data-slot=card]");
       await expect(article).toHaveStyle({ borderTopWidth: "1px", borderBottomWidth: "1px", borderTopStyle: "solid" });
-      await expect(framedCard).toHaveStyle({ borderTopWidth: "0px", borderRadius: "0px", boxShadow: "none" });
+      const innerRadius = parseFloat(getComputedStyle(article).borderTopLeftRadius) - 1;
+      await expect(innerRadius).toBeGreaterThan(0);
+      await expect(framedCard!.parentElement).toHaveStyle({ borderRadius: `${innerRadius}px` });
+      await expect(framedCard).toHaveStyle({ borderTopWidth: "0px", borderRadius: `${innerRadius}px`, boxShadow: "none" });
       const toolbar = within(article).getByRole("group", { name: /블록 도구/ });
-      await expect(toolbar.getBoundingClientRect().top).toBeGreaterThan(article.getBoundingClientRect().top);
-      await expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(framedCard!.getBoundingClientRect().top);
+      if (matchMedia("(hover: hover)").matches) {
+        await expect(toolbar).toHaveStyle({ position: "absolute" });
+        await expect(article).toHaveStyle({ paddingTop: "0px" });
+        await expect(framedCard!.getBoundingClientRect().top).toBe(article.getBoundingClientRect().top + 1);
+        await expect(framedCard!.getBoundingClientRect().width).toBe(article.clientWidth);
+      }
     }
 
     await waitFor(async () => {
@@ -188,8 +289,7 @@ export const NaturalHeight: Story = {
 
 const nestedQuery = indexCanvasProgram({ ticker: "", blocks: [] }, [
   'root = Col([panel])',
-  'panel = Card([Title("중첩 조회"), query])',
-  'query = QueryPanel([contents], Action([]))',
+  'panel = Card([Title("중첩 조회"), contents])',
   'contents = Col([Caption("실제 콘텐츠 높이"), plotPanel, tablePanel])',
   'plotPanel = Card([Title("조회 차트"), plot])',
   'tablePanel = Card([Title("조회 표"), table])',
@@ -201,7 +301,6 @@ export const NestedQueryNaturalHeight: Story = {
   args: { snapshot: nestedQuery },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "데이터 새로고침" })).toBeVisible();
     await waitFor(() => expect(canvasElement.querySelector("svg[role=img]")?.getBoundingClientRect().width ?? 0).toBeGreaterThan(200));
     for (const item of canvasElement.querySelectorAll<HTMLElement>(".react-grid-item.cssTransforms")) {
       await expect(getComputedStyle(item).transitionDuration).toBe("0s");
@@ -242,6 +341,8 @@ export const InlineTableAndChart: Story = {
     }
     await expect(table).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
     await expect(chart).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    const tableFrame = within(table).getByRole("table").parentElement!.parentElement!;
+    await expect(tableFrame).toHaveStyle({ borderTopWidth: "0px", borderRadius: getComputedStyle(tableFrame.parentElement!).borderRadius });
     const tableWidth = table.getBoundingClientRect().width;
     await userEvent.click(within(table).getByRole("table"));
     await expect(table).toHaveFocus();
@@ -263,5 +364,35 @@ export const InlineTableAndChart: Story = {
       const gap = chart.getBoundingClientRect().top - table.getBoundingClientRect().bottom;
       return expect(Math.abs(gap - 12)).toBeLessThanOrEqual(1);
     });
+  },
+};
+
+function DirectionalEditor() {
+  const [current, setCurrent] = useState(snapshot);
+  return <ResearchCanvasGrid snapshot={current}
+    onMove={(id, target, position) => setCurrent(previous => moveCanvasBlock(previous, id, target, position))}
+    onRemove={id => setCurrent(previous => removeCanvasBlock(previous, id))}
+    onLayouts={layouts => setCurrent(previous => ({
+      ...previous, blocks: previous.blocks.map(block => ({ ...block, layout: layouts.get(block.id) ?? block.layout })),
+    }))} />;
+}
+
+export const DirectionalDrop: Story = {
+  render: () => <DirectionalEditor />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const note = (name: string) => canvas.getByRole("article", { name });
+    const target = await canvas.findByRole("article", { name: first.title });
+    const handle = within(note(second.title)).getByRole("button", { name: `${second.title} 이동` });
+    const from = handle.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const pointer = { pointerId: 1, isPrimary: true, button: 0 };
+    const end = { ...pointer, clientX: to.right - 8, clientY: to.top + to.height / 2 };
+    await fireEvent.pointerDown(handle, { ...pointer, clientX: from.left, clientY: from.top });
+    await fireEvent.pointerMove(target, end);
+    await expect(canvas.getByRole("status", { name: "드롭 위치" })).toHaveTextContent("오른쪽으로 이동");
+    await fireEvent.pointerUp(target, end);
+    await waitFor(() => expect(canvas.getAllByRole("article")).toHaveLength(3));
+    await expect(note(first.title).closest(".iui-row")).toContainElement(note(second.title));
   },
 };

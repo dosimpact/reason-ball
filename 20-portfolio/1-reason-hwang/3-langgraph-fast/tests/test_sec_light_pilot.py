@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from domains.sec_modeling import light_store
@@ -51,7 +53,12 @@ def test_sample_has_ten_distinct_issuers_and_all_six_forms():
         )
 
 
-def test_checkpointless_retry_reads_active_graph_and_skips_oauth(tmp_path, monkeypatch):
+@pytest.mark.parametrize("checkpoint", ["active", "stale", "matching"])
+def test_resume_reuses_only_active_publication_or_matching_checkpoint(
+    tmp_path, monkeypatch, checkpoint
+):
+    heads = {"2": {"id": "2", "recordCount": 1}} if checkpoint == "active" else {}
+
     class ExistingGraph:
         def close(self):
             pass
@@ -68,20 +75,35 @@ def test_checkpointless_retry_reads_active_graph_and_skips_oauth(tmp_path, monke
         "chunks": 1,
     }
     chunks = [{"id": "chunk", "itemId": "item", "text": "proof"}]
+    extraction = {
+        "facts": [],
+        "batches": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "rejected": 0,
+    }
+    key = ["filing:1:sample", "hash", "1", pilot.PROFILE, pilot.structured_model()]
+    cache = tmp_path / "sample.extraction.json"
+    if checkpoint != "active":
+        saved_key = [*key]
+        if checkpoint == "stale":
+            saved_key[2] = "old-generation"
+        pilot.save_json(cache, {"key": saved_key, "result": extraction})
     monkeypatch.setattr(pilot, "GraphStore", ExistingGraph)
     monkeypatch.setattr(
         pilot, "inputs", lambda *_: ({"ticker": "S", "filed": "2026-01-01"}, chunks)
     )
-    monkeypatch.setattr(
-        pilot,
-        "extract_facts",
-        lambda *_: pytest.fail("OAuth called for active generation"),
-    )
+    def extract(ticker, input_chunks):
+        assert checkpoint == "stale"
+        assert (ticker, input_chunks) == ("S", chunks)
+        return extraction
+
+    monkeypatch.setattr(pilot, "extract_facts", extract)
     monkeypatch.setattr(pilot, "financial_facts", lambda *_: ([], 0))
     monkeypatch.setattr(
         light_store,
         "active_light",
-        lambda s, f, stage: {"id": str(stage), "recordCount": 1},
+        lambda s, f, stage: heads.get(str(stage)),
     )
     monkeypatch.setattr(light_store, "light_xbrl_facts", lambda *_: [])
     monkeypatch.setattr(
@@ -105,10 +127,18 @@ def test_checkpointless_retry_reads_active_graph_and_skips_oauth(tmp_path, monke
     )
 
     def publish(_store, *, stage, **options):
-        assert stage == 3
-        return "3"
+        assert stage == 3 or checkpoint != "active"
+        heads[str(stage)] = {"id": str(stage)}
+        return str(stage)
 
     monkeypatch.setattr(light_store, "publish_light", publish)
+    if checkpoint != "active":
+        monkeypatch.setattr(pilot, "verify_lexical", lambda *_: (0, 0))
     report = pilot.process_filing(row, "http://localhost", tmp_path)
-    assert report["reusedPublication"] and report["batches"] == 0
-    assert report["lexicalFacts"] == report["verifiedEvidence"] == 1
+    assert report["reusedPublication"] == (checkpoint == "active")
+    assert report["usedCheckpoint"] == (checkpoint == "matching")
+    if checkpoint == "active":
+        assert report["batches"] == 0
+        assert report["lexicalFacts"] == report["verifiedEvidence"] == 1
+    else:
+        assert json.loads(cache.read_text()) == {"key": key, "result": extraction}

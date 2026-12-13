@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SecModelingService, modelingFilters, pageLimit } = require('../dist/us-corporate-filings/service/sec-modeling.service');
+const { SecModelingClient } = require('../dist/lib/sec-modeling/sec-modeling.client');
 const { SecModelingStore } = require('../dist/us-corporate-filings/service/sec-modeling.store');
+const { SecModelingController } = require('../dist/us-corporate-filings/sec-modeling.controller');
 
 const A = { cik:'0000000001', accessionNo:'0000000001-26-000001', ticker:'FIXTURE', formType:'10-K', hasSource:true, sourceHash:'current' };
 const B = { ...A, cik:'0000000002', accessionNo:'0000000002-26-000001', formType:'10-Q' };
@@ -11,7 +13,8 @@ function fixture(items, runs, publications) {
     filings:async (...args)=>{calls.push(['filings',args]); return { items:items.map(x=>({...x})),total:99,limit:20,offset:0 };},
     latestRuns:async rows=>{calls.push(['latestRuns',rows]);return runs;},
   };
-  const client={request:async (path,body)=>{calls.push(['published',path,body]);if(publications instanceof Error)throw publications;return {items:publications};}};
+  const client=new SecModelingClient({});
+  client.request=async (path,body)=>{calls.push(['published',path,body]);if(publications instanceof Error)throw publications;return {items:publications};};
   return {service:new SecModelingService(store,client),calls};
 }
 
@@ -62,6 +65,27 @@ test('filters normalize CIK and preserve literal text; invalid values fail befor
   assert.throws(()=>pageLimit('0',20));assert.equal(pageLimit(undefined,20),20);
 });
 
+test('modeling pagination preserves large offsets and rejects unsafe or malformed values', () => {
+  const controller = new SecModelingController({
+    filings: (_limit, offset) => offset,
+    store: { runs: (_limit, offset) => offset },
+    client: { results: (_cik, _accessionNo, _stage, _limit, offset) => offset },
+  });
+  const endpoints = [
+    offset => controller.filings({ offset }),
+    offset => controller.runs(undefined, offset),
+    offset => controller.results(A.cik, A.accessionNo, '1', undefined, offset),
+  ];
+  for (const read of endpoints) {
+    assert.equal(read(undefined), 0);
+    assert.equal(read('1057400'), 1057400);
+    assert.equal(read(String(Number.MAX_SAFE_INTEGER)), Number.MAX_SAFE_INTEGER);
+    for (const offset of ['-1', '1.5', '1e3', '', ['1'], '9007199254740992']) {
+      assert.throws(() => read(offset), error => error.status === 400);
+    }
+  }
+});
+
 test('invalid action body never reaches source reads or job creation',async()=>{
   const service=new SecModelingService({filing(){throw new Error('must not read');}},{});
   for(const body of [null,[],{unknown:true},{extractionModel:null},{extractionModel:'invalid'}]){
@@ -81,7 +105,7 @@ test('all collected report forms admit each stage while stage 2 still needs a cu
         return { id: String(stage), status: 'QUEUED' };
       },
     };
-    const service = new SecModelingService(store, { request: async () => ({ stages: publication }) });
+    const service = new SecModelingService(store, { status: async () => ({ stages: publication }) });
     await assert.rejects(service.create(A.cik, A.accessionNo, 2), error => error.status === 409);
     await service.create(A.cik, A.accessionNo, 1);
     publication = { '1': { generationId: 'g1', sourceHash: A.sourceHash } };
@@ -111,7 +135,7 @@ test('retry projects existing extraction config without sending historical metad
 test('completion filter validates and normalizes stages; unavailable publication cannot appear as empty success',async()=>{
   assert.deepEqual(modelingFilters({completedStages:'3,1,3'}).completedStages,[1,3]);
   for(const completedStages of ['4','1,,2','1,', ['1','2']]) assert.throws(()=>modelingFilters({completedStages}));
-  const service=new SecModelingService({}, {request:async()=>{throw new Error('offline');}});
+  const service=new SecModelingService({}, {publications:async()=>{throw new Error('offline');}});
   await assert.rejects(service.filings(20,0,undefined,{completedStages:[1]}),error=>error.status===503);
   await assert.rejects(service.overview({completedStages:[2]}),error=>error.status===503);
 });
@@ -119,9 +143,10 @@ test('completion filter validates and normalizes stages; unavailable publication
 test('completion filter rejects changed publication instead of returning nonmatching rows',async()=>{
   for(const stages of [{}, {'1':{generationId:'g1',sourceHash:'old'}}]){
     const store={filings:async()=>({items:[A],total:1}),latestRuns:async()=>[]};
-    const client={request:async(path)=>path.endsWith('/publications')
-      ?{items:[{...A,stages:{'1':{generationId:'g1',sourceHash:'current'}}}]}
-      :{items:[{...A,stages}]}};
+    const client={
+      publications:async()=>[{...A,stages:{'1':{generationId:'g1',sourceHash:'current'}}}],
+      statuses:async()=>[{...A,stages}],
+    };
     await assert.rejects(new SecModelingService(store,client).filings(20,0,undefined,{completedStages:[1]}),error=>error.status===503);
   }
 });

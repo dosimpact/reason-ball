@@ -1,4 +1,10 @@
-# LangGraph + UI 학습 문서
+# LangGraph A–Z 학습 문서
+
+## 상태와 흐름 실습
+
+[01-04~01-06 HTML 실습](learning/state-and-flow.html)을 브라우저에서 열어 Python 코드, 분기 경로, State 변화를 단계별로 확인할 수 있습니다. 서버나 API 키 없이 작동합니다. 실제 LangGraph 실행 명령은 각 예제 화면에 있습니다.
+
+## SDK·UI 협력 학습
 
 이 문서 묶음은 SDK·UI 협력 학습 범위의 현재 설계와 실습을 다룹니다.
 

@@ -1,0 +1,34 @@
+meta {
+  name: batch over limit
+  type: http
+  seq: 4
+}
+post {
+  url: {{publicationFixtureUrl}}/internal/sec-modeling/filings/status
+  body: json
+  auth: none
+}
+headers {
+  X-SEC-Modeling-Key: qa-bulk-only
+}
+script:pre-request {
+  const filings = Array.from({ length: 101 }, (_, index) => ({
+    cik: "0000320193",
+    accessionNo: "0000320193-26-" + String(index).padStart(6, "0")
+  }));
+  bru.setVar("oversizedFilings", JSON.stringify(filings));
+}
+body:json {
+  {"filings": {{oversizedFilings}}}
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("Rejects the 101-item batch at the filing limit", function () {
+    const [issue] = res.getBody().detail;
+    expect(issue.type).to.equal("too_long");
+    expect(issue.ctx.max_length).to.equal(100);
+    expect(issue.ctx.actual_length).to.equal(101);
+  });
+}

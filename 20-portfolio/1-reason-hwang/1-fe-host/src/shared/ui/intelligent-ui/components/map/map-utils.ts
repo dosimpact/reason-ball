@@ -46,6 +46,7 @@ export function pinEmoji(value: unknown): string | null {
 export function createPinElement(onSelect: () => void) {
   const element = document.createElement("div");
   element.className = "iui-map-marker";
+  element.dataset.openuiComponent = "MapMarker";
   element.tabIndex = 0;
   element.setAttribute("role", "button");
   const content = document.createElement("div");

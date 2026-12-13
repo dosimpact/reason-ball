@@ -66,6 +66,8 @@ async function startPostgres() {
 async function startApp(databaseUrl) {
   fixtureDir = mkdtempSync(path.join(tmpdir(), 'sec-daily-index-fixture-'));
   Object.assign(process.env, {
+    APP_ENV: 'local',
+    NODE_ENV: 'test',
     DATABASE_URL: databaseUrl,
     SEC_DAILY_INDEX_START_DATE: firstDate,
     SEC_DAILY_INDEX_INTERVAL_MINUTES: '0',
@@ -79,9 +81,9 @@ async function startApp(databaseUrl) {
   const { SecClientService } = require('../dist/lib/sec/sec.client');
   const { documentFromBytes } = require('../dist/lib/sec/sec.utils');
   const { Company } = require('../dist/us-corporate-filings/entity/company.entity');
+  const { Filing } = require('../dist/us-corporate-filings/entity/filing.entity');
 
   app = await NestFactory.create(AppModule, { logger: ['error'], abortOnError: false });
-  app.setGlobalPrefix('api/sec');
   const sec = app.get(SecClientService);
   const gate = serve ? Promise.resolve() : new Promise(resolve => { releaseFirstIndex = resolve; });
   const indexReads = [];
@@ -95,11 +97,11 @@ async function startApp(databaseUrl) {
     }
     if (url.endsWith(`/CIK${cik}.json`)) {
       return { filings: { recent: {
-        accessionNumber: [first, second, unrelated],
-        form: ['10-K', '10-Q/A', '10-K'],
-        filingDate: [firstDate, secondDate, secondDate],
-        reportDate: ['2024-12-31', '2024-09-30', '2024-12-31'],
-        primaryDocument: ['first.htm', 'second.htm', 'unrelated.htm'],
+        accessionNumber: [first, unrelated],
+        form: ['10-K', '10-K'],
+        filingDate: [firstDate, secondDate],
+        reportDate: ['2024-12-31', '2024-12-31'],
+        primaryDocument: ['first.htm', 'unrelated.htm'],
       }, files: [] } };
     }
     throw new Error(`Unexpected SEC JSON fixture request: ${url}`);
@@ -120,9 +122,9 @@ async function startApp(databaseUrl) {
   };
   sec.downloadDocument = async url => {
     const document = url.split('/').at(-1);
-    assert.ok(['first.htm', 'second.htm'].includes(document), `Unexpected SEC document request: ${url}`);
+    assert.ok(['first.htm', `${second}.txt`].includes(document), `Unexpected SEC document request: ${url}`);
     downloads.push(document);
-    if (!serve && document === 'second.htm' && downloads.filter(name => name === document).length === 1) {
+    if (!serve && document === `${second}.txt` && downloads.filter(name => name === document).length === 1) {
       throw new Error('Fixture transient document failure');
     }
     return documentFromBytes(Buffer.from(body), 'text/html');
@@ -133,6 +135,10 @@ async function startApp(databaseUrl) {
     { cik, ticker: 'AAA', name: 'Fixture Company' },
     { cik: '0000000002', ticker: null, name: 'Former Registrant' },
   ]);
+  await app.get(DataSource).getRepository(Filing).save({
+    cik, accessionNo: second, formType: '10-Q/A', filingDate: secondDate, reportDate: '2024-09-30',
+    filingUrl: `https://www.sec.gov/Archives/edgar/data/1/${second.replaceAll('-', '')}/${second}.txt`,
+  });
   await app.listen(0, '127.0.0.1');
   activeUrl = await app.getUrl();
   console.log(`Owned fixture API PID ${process.pid} at ${activeUrl}/api/sec`);
@@ -192,7 +198,7 @@ async function validate({ indexReads, downloads }) {
   await waitUntilIdle(baseUrl);
   await bruno(baseUrl, '08-recovered', '09-collected-filings');
   assert.deepEqual(indexReads, [firstIndex, secondIndex, secondIndex]);
-  assert.deepEqual(downloads, ['first.htm', 'second.htm', 'second.htm']);
+  assert.deepEqual(downloads, ['first.htm', `${second}.txt`, `${second}.txt`]);
   console.log('PASS only indexed dates attempted and successful earlier date was preserved');
 }
 

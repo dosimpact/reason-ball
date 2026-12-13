@@ -2,7 +2,7 @@
 .iui-map-slot { width: 100%; min-width: 0; }
 .iui-map { --iui-map-control-shadow: 0 1px 3px rgb(0 0 0 / 14%); position: relative; overflow: hidden; border-radius: var(--iui-radius-2xl); background: var(--iui-map-water); isolation: isolate; }
 /* .iui-map > beats maplibre-gl.css, which loads later and sets .maplibregl-map to position: relative. */
-.iui-map > .iui-map-surface { position: absolute; inset: 0; z-index: 0; background: var(--iui-map-water); }
+.iui-map > .iui-map-surface { font-family: var(--iui-font); position: absolute; inset: 0; z-index: 0; background: var(--iui-map-water); }
 .iui-map.is-expanded { position: fixed; inset: 24px; z-index: 1500; height: auto; outline: 24px solid color-mix(in srgb, var(--iui-canvas) 90%, transparent); box-shadow: 0 12px 64px rgb(0 0 0 / 18%); }
 .iui-map-top-left { position: absolute; z-index: 500; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; }
 .iui-map-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--iui-border); border-radius: 999px; background: var(--iui-canvas); color: var(--iui-ink); box-shadow: var(--iui-map-control-shadow); font-size: 12px; line-height: 18px; font-weight: 560; cursor: pointer; }
@@ -25,7 +25,7 @@
 .iui-map-pin.is-numbered { width: 26px; height: 26px; margin: 4px 0; border: 2px solid var(--iui-canvas); background: var(--iui-ink); color: var(--iui-on-ink); font: 640 12px/1 var(--iui-font); font-variant-numeric: tabular-nums; }
 .iui-map-pin.is-selected { outline: 3px solid var(--iui-focus); outline-offset: 1px; }
 /* Labels sit on the map, so they keep a compact sans-serif and a halo in the canvas color. */
-.iui-map-label { display: block; max-width: 160px; margin-top: 3px; color: var(--iui-ink); font: 640 12px/15px Arial, Helvetica, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px var(--iui-canvas), 0 -1px 2px var(--iui-canvas), 1px 0 2px var(--iui-canvas), -1px 0 2px var(--iui-canvas); }
+.iui-map-label { display: block; max-width: 160px; margin-top: 3px; color: var(--iui-ink); font: 640 12px/15px var(--iui-font); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px var(--iui-canvas), 0 -1px 2px var(--iui-canvas), 1px 0 2px var(--iui-canvas), -1px 0 2px var(--iui-canvas); }
 .iui-map-note, .iui-map-error { position: absolute; top: 56px; left: 12px; z-index: 500; max-width: 275px; padding: 12px; border: 1px solid var(--iui-border); border-radius: var(--iui-radius-lg); background: var(--iui-canvas); color: var(--iui-muted); box-shadow: var(--iui-shadow); font-size: 12px; line-height: 18px; }
 .iui-map-error { top: auto; bottom: 28px; }
 .iui-map-overview { position: absolute; bottom: 22px; left: 12px; z-index: 500; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--iui-canvas) 92%, transparent); color: var(--iui-muted); font-size: 10px; line-height: 16px; }

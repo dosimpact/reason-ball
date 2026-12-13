@@ -11,13 +11,13 @@ from pydantic import ValidationError
 
 from domains.technical_analysis.presentation import presentation_input
 from domains.technical_analysis.report import AgentIndicator, crossing, indicator_signal
-from graph.primary_graphs.technical_analysis_agent.state import TechnicalAgentState
-from graph.primary_graphs.technical_analysis_agent.tools import build_tools
-from graph.primary_graphs.technical_analysis_agent.workflow import (
-    build_technical_analysis_agent,
+from graph.agents.unified_chat_agent.state import UnifiedBusinessState
+from graph.agents.unified_chat_agent.tools.technical_analysis import build_tools
+from graph.agents.unified_chat_agent.workflow import (
+    build_unified_chat_agent as build_technical_analysis_agent,
 )
 from graph.shared.cache import CachedPriceData
-from graph.subgraph.price_agent.tools.yahoo_finance import (
+from graph.shared.tools.yahoo_finance import (
     PriceProviderError,
     _is_partial_bar,
     _is_partial_week,
@@ -103,7 +103,7 @@ def test_reject_unsupported_and_invalid_parameters():
         AgentIndicator(name="MACD", fastperiod=30, slowperiod=20)
 
 
-def test_week_finalizes_next_monday():
+def test_week_with_unknown_close_waits_for_local_weekend():
     zone = ZoneInfo("America/New_York")
     monday = datetime(2026, 11, 2, tzinfo=zone).date()
     metadata = {"exchangeTimezoneName": str(zone)}
@@ -167,7 +167,7 @@ async def test_graph_presents_then_clears_stale_result():
             return {"messages": [AIMessage(content="hello")]}
         return {**report_state(), "messages": [AIMessage(content="analysis")]}
 
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -215,7 +215,7 @@ async def test_invalid_openui_has_text_fallback():
     async def business(state):
         return {**report_state(), "messages": [AIMessage(content="analysis")]}
 
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -226,7 +226,7 @@ async def test_invalid_openui_has_text_fallback():
     app = build_technical_analysis_agent(model=PresentationModel(), agent=graph.compile(), validator=reject)
     state = await app.ainvoke({"messages": [HumanMessage(content="analyze")]})
     assert state["presentation"] is None
-    assert "시각화 생성에 실패" in state["messages"][-1].content
+    assert "시각화 생성 실패" in state["messages"][-1].content
     assert state["analysis_result"]["dates"][-1] in state["messages"][-1].content
 
 
@@ -242,14 +242,15 @@ class PresentationModel:
         self.messages.append(list(messages))
         if self.error:
             raise self.error
-        return {"program": 'root = Col([FinancialChartPlot(chart)], 3)\nchart = Query("technical_analysis_chart", {}, {"bars":[],"indicators":[]})'}
+        from tests.fixtures.openui_composition_model import CompositionModel
+        return await CompositionModel().ainvoke(messages)
 
 
 @pytest.mark.asyncio
 async def test_model_receives_actual_question_explanation_and_compact_data():
     async def business(state):
         return {**report_state(), "messages": [AIMessage(content="RSI 근거 설명")]}
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -270,7 +271,7 @@ async def test_model_receives_actual_question_explanation_and_compact_data():
 async def test_provider_failure_preserves_analysis_and_falls_back():
     async def business(state):
         return report_state()
-    graph = StateGraph(TechnicalAgentState)
+    graph = StateGraph(UnifiedBusinessState)
     graph.add_node("business", business)
     graph.add_edge(START, "business")
     graph.add_edge("business", END)
@@ -278,4 +279,63 @@ async def test_provider_failure_preserves_analysis_and_falls_back():
     result = await app.ainvoke({"messages": [HumanMessage(content="TEST 분석")]})
     assert result["analysis_result"]
     assert result["presentation"] is None
-    assert "시각화 생성에 실패" in result["messages"][-1].content
+    assert "시각화 생성 실패" in result["messages"][-1].content
+
+
+def test_legacy_snapshot_uses_requested_indicator_parameters_without_series():
+    state = report_state()
+    state["analysis_result"]["chart_snapshot"] = {
+        "schemaVersion": 1,
+        "indicators": ["RSI", "SMA", "MACD"],
+        "bars": [],
+    }
+    data = presentation_input(state)
+    instances = json.loads(data["presentation_context"]["chartQuery"]["instances"])
+    assert [item["name"] for item in instances] == [
+        item["name"] for item in state["analysis_result"]["indicators"]
+    ]
+    assert all("series" not in item for item in instances)
+
+
+@pytest.mark.parametrize(("timezone", "exchange", "hour", "minute"), [
+    ("America/New_York", "PCX", 16, 0),
+    ("Asia/Seoul", "KSC", 15, 30),
+])
+def test_stock_week_includes_friday_close_and_weekend(timezone, exchange, hour, minute):
+    from datetime import timedelta
+
+    zone = ZoneInfo(timezone)
+    monday = datetime(2026, 12, 7, tzinfo=zone)
+    end = datetime(2026, 12, 11, hour, minute, tzinfo=zone)
+    metadata = {
+        "exchangeTimezoneName": timezone,
+        "exchangeName": exchange,
+        "instrumentType": "EQUITY",
+        "currentTradingPeriod": {"regular": {"end": end.replace(minute=0).timestamp()}},
+    }
+    before = (end - timedelta(seconds=1)).astimezone(ZoneInfo("UTC"))
+    assert _is_partial_week(monday.date(), metadata, now=before)
+    assert _is_partial_bar(end.date(), metadata, now=before)
+    assert not _is_partial_week(monday.date(), metadata, now=end)
+    assert not _is_partial_week(monday.date(), metadata, now=monday + timedelta(days=6))
+    del metadata["currentTradingPeriod"]
+    assert not _is_partial_week(monday.date(), metadata, now=monday + timedelta(days=5))
+    metadata["instrumentType"] = "CRYPTOCURRENCY"
+    assert _is_partial_week(monday.date(), metadata, now=monday + timedelta(days=6))
+
+
+def test_weekly_special_close_and_holiday():
+    zone = ZoneInfo("America/New_York")
+    early_close = datetime(2026, 11, 27, 13, tzinfo=zone)
+    metadata = {
+        "exchangeTimezoneName": str(zone),
+        "currentTradingPeriod": {"regular": {"end": early_close}},
+    }
+    monday = datetime(2026, 11, 23).date()
+    assert _is_partial_week(monday, metadata, now=early_close.replace(hour=12))
+    assert not _is_partial_week(monday, metadata, now=early_close)
+    holiday_week = datetime(2026, 12, 21).date()
+    metadata["currentTradingPeriod"]["regular"]["end"] = datetime(2026, 12, 28, 16, tzinfo=zone)
+    metadata["regularMarketTime"] = datetime(2026, 12, 24, 13, tzinfo=zone)
+    assert not _is_partial_week(holiday_week, metadata, now=datetime(2026, 12, 24, 16, tzinfo=zone))
+    assert _is_partial_week(holiday_week, metadata, now=datetime(2026, 12, 23, 16, tzinfo=zone))

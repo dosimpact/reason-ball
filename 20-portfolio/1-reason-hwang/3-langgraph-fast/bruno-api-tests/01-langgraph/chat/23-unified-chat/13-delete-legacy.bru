@@ -1,0 +1,16 @@
+meta {
+  name: UNIFIED-CHAT Delete owned legacy thread
+  type: http
+  seq: 13
+}
+delete {
+  url: {{baseUrl}}/threads/{{legacyThread}}
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 204
+}
+tests {
+  test("Owned legacy thread deleted", function () {expect(res.getStatus()).to.equal(204);});
+}

@@ -1,0 +1,26 @@
+meta {
+  name: cors-denied
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{appUrl}}/api/sec/companies
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: https://host.example.test.attacker.invalid
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("cors-denied follows the route policy", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("access-control-allow-origin")).to.be.oneOf([undefined, null]);
+  });
+}

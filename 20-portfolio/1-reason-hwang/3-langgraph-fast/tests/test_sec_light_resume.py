@@ -1,9 +1,11 @@
 import fcntl
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from domains.sec_modeling.classification import MalformedStructuredPayload
 from scripts import sec_light_resume as resume
 
 
@@ -57,6 +59,7 @@ def test_preview_run_then_execute_and_reconcile(monkeypatch, tmp_path, reconcile
         "SEC_BENCHMARK_USAGE_DIR",
         "SEC_EXTRACTION_BASE_URL",
     ):
+        monkeypatch.setenv(key, "")
         monkeypatch.delenv(key, raising=False)
     args.append("--execute")
     assert resume.main() == int(not reconciled)
@@ -100,3 +103,36 @@ def test_retry_only_transient_errors(monkeypatch):
     with pytest.raises(ValueError, match="502"):
         resume.process_with_retry({"accessionNo": "a"}, "", None)
     assert delays == [15, 60]
+
+
+@pytest.mark.parametrize("malformed", [True, False])
+def test_only_malformed_filing_failure_leaves_the_queue_running(
+    monkeypatch, capsys, malformed
+):
+    def executor(*, max_workers, mp_context):
+        return ThreadPoolExecutor(max_workers=max_workers)
+
+    handled = []
+
+    def process(row, bff, output):
+        accession = row["accessionNo"]
+        handled.append(accession)
+        if accession == "affected":
+            if malformed:
+                raise MalformedStructuredPayload("Incomplete response")
+            raise ValueError("source changed")
+        return {"elapsedSeconds": 1}
+
+    monkeypatch.setattr(resume, "ProcessPoolExecutor", executor)
+    monkeypatch.setattr(resume, "process_with_retry", process)
+    filings = [{"accessionNo": accession} for accession in ("affected", "next")]
+
+    assert not resume.process_pending(filings, "", None, 1)
+    messages = capsys.readouterr().out
+    if malformed:
+        assert handled == ["affected", "next"]
+        assert "affected DEFERRED Incomplete response" in messages
+        assert "next verified" in messages
+    else:
+        assert handled == ["affected"]
+        assert "affected FAILED source changed" in messages

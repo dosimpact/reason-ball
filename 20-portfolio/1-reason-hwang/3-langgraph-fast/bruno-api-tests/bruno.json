@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "name": "langgraph-fast-tenk-api-tests",
+  "name": "LangGraph and SEC Modeling",
   "type": "collection",
   "ignore": [
     "node_modules",

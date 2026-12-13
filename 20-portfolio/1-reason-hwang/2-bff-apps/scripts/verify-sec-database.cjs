@@ -13,7 +13,6 @@ const { Filing } = require('../dist/us-corporate-filings/entity/filing.entity');
 async function main() {
   const app = await NestFactory.create(AppModule, { logger: ['warn', 'error'] });
   try {
-    app.setGlobalPrefix('api/sec');
     await app.listen(0, '127.0.0.1'); // Own ephemeral port; always closed below.
     const db = app.get(DataSource);
     const [{ database }] = await db.query('SELECT current_database() AS database');

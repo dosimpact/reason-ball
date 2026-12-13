@@ -10,7 +10,7 @@ from lxml import etree
 
 from infrastructure.edgar_transforms import loadSECtransforms
 
-VERSION = "sec-ixbrl-local/1;arelle-transforms/2.47.5"
+VERSION = "sec-ixbrl-local/2;arelle-transforms/2.47.5"
 MAX_SOURCE = 32 * 1024 * 1024
 MAX_ELEMENTS = 250000
 MAX_FACTS = 50000
@@ -235,12 +235,12 @@ def extract(source, source_hash):
             chain.append(candidate)
             current = candidate
         else:
-            problems.append("Continuation chain exceeds supported depth.")
+            if current.get("continuedAt"):
+                problems.append("Continuation chain exceeds supported depth.")
         raw = "".join(lexical(segment, node.get("escape") in {"true", "1"}) for segment in chain)
         display = "".join(lexical(segment) for segment in chain)
         nil = node.get(f"{{{XSI}}}nil") in {"true", "1"}
         normalized, normal_status, value_warnings = normalize(node, raw, qn.localname, nil)
-        problems.extend(value_warnings)
         context = ids.get(node.get("contextRef"))
         period, entity, dimensions, unit = None, None, [], None
         try:
@@ -262,8 +262,9 @@ def extract(source, source_hash):
         except ValueError:
             concept = None
             problems.append("A namespace reference cannot be resolved.")
-        if any("Continuation" in problem or "Context" in problem or "Unit" in problem or "QName" in problem or "namespace" in problem for problem in problems):
+        if problems:
             normalized, normal_status = None, "invalid"
+        problems.extend(value_warnings)
         hidden = any(tag(parent) and tag(parent).namespace in IX and tag(parent).localname in {"hidden", "header", "resources"} for parent in node.iterancestors())
         segments = []
         if not hidden:

@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import { Body, Controller, Get, Headers, HttpCode, HttpException, Param, Res, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpException, Param, Res, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiAcceptedResponse, ApiServiceUnavailableResponse, ApiBadRequestResponse, ApiConflictResponse, ApiNotFoundResponse, ApiParam, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CompanyService } from './service/company.service';
 import { FilingService } from './service/filing.service';
@@ -7,6 +7,8 @@ import { SecDailyIndexService } from './service/sec-daily-index.service';
 import { FilingBackfillService } from './service/filing-backfill.service';
 import { CompaniesQueryPipe, CompaniesQueryInput, CompaniesListResponseDto, CompanySyncJobResponseDto } from './entity/company.dto';
 import { BackfillBodyDto, BackfillBodyPipe, BackfillInput, SelectedBackfillBodyDto, SelectedBackfillPipe, SelectedBackfillInput, FilingsQueryPipe, FilingsQueryInput, ReportProgress, FilingContentParamsPipe, FilingContentParams } from './entity/filing.dto';
+
+import { LocalRouteGuard } from '../shared/local-route.guard';
 
 @ApiTags('SEC Collector')
 @Controller()
@@ -18,6 +20,7 @@ export class UsCorporateFilingsController {
     private readonly dailyIndex: SecDailyIndexService,
   ) { }
 
+  @UseGuards(LocalRouteGuard)
   @Post('daily-index-sync')
   @HttpCode(202)
   @ApiOperation({ summary: 'SEC 일별 인덱스 증분 수집 실행' })
@@ -25,6 +28,7 @@ export class UsCorporateFilingsController {
   @ApiServiceUnavailableResponse({ description: '수집 시작일 설정 필요' })
   startDailyIndexSync() { return this.dailyIndex.trigger(); }
 
+  @UseGuards(LocalRouteGuard)
   @Get('daily-index-sync')
   @ApiOperation({ summary: 'SEC 일별 인덱스 수집 상태와 최근 30개 시도' })
   @ApiOkResponse({ description: 'enabled, startDate, intervalMinutes, running, currentIndexDate, nextIndexDate, lastError, recentRuns' })
@@ -67,6 +71,7 @@ export class UsCorporateFilingsController {
     return this.companies.listCompanies(input);
   }
 
+  @UseGuards(LocalRouteGuard)
   @Get('overview')
   @ApiOperation({ summary: '전체 기업 및 공시 원문 집계' })
   @ApiOkResponse({
@@ -96,7 +101,7 @@ export class UsCorporateFilingsController {
   getOverview() { return this.filings.getOverview(); }
 
   @Get('filings')
-  @ApiOperation({ summary: '기업 공시 조회', description: '기본값은 ticker가 있는 회사. 특정 CIK와 includeFormerRegistrants=true로 이전 법인 공시 포함 가능. 원문은 includeContent=true로 포함. 원문 합계 최대 64 MiB.' })
+  @ApiOperation({ summary: '기업 공시 조회', description: '기본값은 ticker가 있는 회사. 특정 CIK와 includeFormerRegistrants=true로 이전 법인 공시 포함 가능. includeContent=true일 때 직렬화한 JSON 응답은 최대 64 MiB.' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'pageSize', required: false, example: 50, description: '최대 500' })
   @ApiQuery({ name: 'limit', required: false, description: 'pageSize 호환 별칭' })
@@ -134,6 +139,7 @@ export class UsCorporateFilingsController {
     }).send(document.content);
   }
 
+  @UseGuards(LocalRouteGuard)
   @Post('filings/:cik/:accessionNo/download-jobs')
   @HttpCode(200)
   @ApiOperation({ summary: '단일 공시 원문 수집 (SSE)', description: '이미 저장된 공시 메타데이터에서 CIK와 접수번호가 일치하는 원문 하나만 다운로드합니다. 실패 상태는 재시도합니다.' })

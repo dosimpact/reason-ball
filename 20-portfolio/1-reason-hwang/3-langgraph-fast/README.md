@@ -14,6 +14,85 @@ uv sync
 pnpm install
 ```
 
+### Personal Research Canvas runtime
+
+To run the canvas with the signed-in Codex CLI or Antigravity ACP, set
+`RESEARCH_CANVAS_AGENT_RUNTIME=codex-cli` or `RESEARCH_CANVAS_AGENT_RUNTIME=agy-acp`
+in this package's `.env`, then restart the graph server. Leaving it unset preserves
+the existing LangGraph model and tool loop. Both CLI modes call the same turn-local
+research tools over MCP. See [runtime configuration](../docs/stock/INDEX.md#canvas).
+
+### Check Antigravity sign-in
+
+Run `pnpm auth:agy:status` as the graph server user to check without signing in.
+Run `pnpm auth:agy` to start `agy login` only when signed out and verify afterwards.
+Both commands use the same CLI account as ACP. Each ACP turn runs
+`agy login --status` before starting the agent, within the turn deadline and
+a 10-second check timeout. On failure, fix the reported issue and retry the turn.
+The graph never starts an interactive login. Model access and quota can still
+fail after a successful check.
+
+### Debug the canvas MCP server
+
+From this package, run `pnpm dev:mcp` or pass a question to select tools,
+for example `pnpm dev:mcp --question "AAPL 10-K SEC 공시를 조사해 줘."`.
+This starts one independent research turn without FastAPI, a model, or a CLI agent.
+
+1. Copy the full printed loopback URL into an MCP client using Streamable HTTP.
+   Keep the random path private. It changes on every start.
+2. List tools and call `canvas_prompt_catalog` with `{"action":"list"}` for a local check.
+3. Stop with Ctrl+C. Restart to reset observations and tool limits shared by all
+   clients of this process.
+
+The debug turn has no draft editing, template staging or missing filing collection.
+Data tools can contact real providers. Export any required settings before launch.
+Running canvas agents continue to use their own per-turn servers.
+
+## Focused checks
+
+Run these from this package. Pass paths or expressions directly to pytest.
+
+```sh
+pnpm test tests/test_sec_intelligent_ui.py
+pnpm test -k sec_light
+pnpm test tests/domains/talib_agent tests/test_talib_agent_graph.py
+```
+
+The SEC modeling regression group from the system runbook uses these files.
+
+```sh
+pnpm test \
+  tests/test_sec_modeling.py \
+  tests/test_sec_model1_scanned_filing.py \
+  tests/test_sec_evidence_chain.py \
+  tests/test_sec_edgar_transforms.py \
+  tests/test_document_structure.py \
+  tests/test_sec_structural_chunking.py \
+  tests/test_sec_modeling_tools.py \
+  tests/test_sec_retrieval_validation.py \
+  tests/test_sec_fact_unit_filter.py
+```
+
+For HTTP checks, choose a [Bruno folder and environment](bruno-api-tests/README.md).
+Run individual Python tools with `uv run --env-file .env python scripts/<file>.py`.
+Examples include `tenk_model1_sample.py`, `model3_three_samples.py`, `sec_light_pilot.py`
+and the `validate_*.py` tools. Run `validate_sec_starters.py` without the env file.
+Check the target database and external services first. The separate
+`reset_sec_model3.py` tool can delete data. Use `pnpm modeling:light:resume`
+for the read-only status check before resuming a batch.
+
+## Installed wheel
+
+Build with `pnpm build`, then install the wheel in a separate environment. From
+any working directory, start it with `python -m uvicorn server.server:app --port 2981`.
+Supply database and external service settings through the environment or an
+explicit `--env-file`. The graph registry, standard OpenAPI schema, and OpenUI
+catalog are bundled. `LANGGRAPH_STANDARD_OPENAPI` is an optional override.
+
+Run `pnpm test:wheel` to install the wheel with locked dependencies in a
+temporary environment, start Uvicorn outside the checkout in memory mode, and
+verify health, OpenAPI, OpenUI catalog loading, and the execution version hash.
+
 ## PostgreSQL
 
 The database is provided by the shared infrastructure project. PostgreSQL must already contain the
@@ -23,25 +102,16 @@ profiles only verify the schema and never execute DDL.
 
 LangGraph application metadata and checkpointer tables live in the schema configured by
 `POSTGRES_SCHEMA` (default: `langgraph`). The SEC collector continues to own tables in `public`.
-On the first local startup after this separation, existing LangGraph-owned tables are moved from
-`public` to `langgraph` under an advisory lock without copying or dropping their data. Non-local
-profiles require the dedicated schema to be prepared out of band.
-
-```sh
-cd ../infra/1-infra-graph-rag
-docker compose --env-file .env up -d postgres
-docker compose --env-file .env exec -T postgres \
-  sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
-
-Copy `.env.example` to `.env`, set the PostgreSQL values, keep
-`MAX_CONCURRENT_RUNS=10`, and point `LANGGRAPH_STANDARD_OPENAPI` at the SSOT JSON.
+Startup leaves legacy tables in `public` unless an explicit migration moves them. Non-local
+profiles require the dedicated schema to be prepared out of band. Use the workspace
+[database setup and readiness checks](../docs/stock/INDEX.md#setup) for the three-file Compose project.
+See [release and recovery](../docs/stock/INDEX.md#release) before any legacy data migration.
 
 ## Run (one worker)
 
 ```sh
 uv run uvicorn server.server:app --env-file .env \
-  --host 127.0.0.1 --port 8000 --workers 1
+  --host 127.0.0.1 --port 2981 --workers 1
 ```
 
 `ENV_PROFILE=dev`, `staging`, and `production` require a schema prepared out of band. Startup fails
@@ -70,16 +140,16 @@ pnpm dev:langgraph
 ```
 
 The runtime reads `langgraph.json`, loads `main_graph` from
-`src/graph/primary_graphs/main_graph/workflow.py`, and listens on `http://127.0.0.1:2024` by default. It is
-independent of the FastAPI server above and does not replace the FastAPI API implementation.
+`src/graph/agents/main_graph/workflow.py`, and uses port 2982 by default
+when launched with `pnpm dev:langgraph`. This script requests a public tunnel. See the [local-only command](../docs/stock/INDEX.md#local-services). It runs independently of FastAPI.
 
 ## API and validation
 
 ```sh
-curl http://127.0.0.1:8000/ok?check_db=1
-curl http://127.0.0.1:8000/openapi.json
+curl 'http://127.0.0.1:2981/ok?check_db=1'
+curl http://127.0.0.1:2981/openapi.json
 pnpm test
-pnpm test:bruno
+pnpm test:api:smoke
 ```
 
 The standard surface includes Assistants, Threads, Thread Runs, Stateless Runs, Streaming, Crons,
@@ -97,7 +167,7 @@ kept as project extensions.
 ## Legacy graph extension
 
 ```sh
-curl -X POST http://127.0.0.1:8000/graph/run \
+curl -X POST http://127.0.0.1:2981/graph/run \
   -H 'content-type: application/json' \
   -d '{"message":"Say hello in one sentence","provider":"openai"}'
 ```
@@ -115,7 +185,7 @@ The original SEC HTML remains in BFF PostgreSQL. Neo4j contains processed Item H
 lexical evidence and XBRL facts. Existing PoC data remains intact.
 
 The accepted contract and validation status are in
-[SEC modeling](../docs/stock/us-corporate-filings/sec-modeling.md).
+[SEC modeling](../docs/stock/INDEX.md#sec).
 Implementation is complete. Further validation is deferred at the user’s request; NVDA model 2 and the full 30-question retrieval evaluation remain incomplete.
 
 
@@ -134,4 +204,4 @@ LANGGRAPH_RUNTIME_MODE=postgres pnpm run start --workers 2
 
 The shared defaults are10 active reservations/executions and10 queued across all workers, with local Task limits independent. Same-thread execution is serialized. Request idempotency, leases, fenced checkpoint writes, cross-worker cancel and durable SSE use PostgreSQL. Running work is not automatically retried after a crash; never-started compatible queued work survives. Ambiguous external effects require explicit thread review.
 
-See [runtime stock](../docs/stock/tech-shared/3-langgraph-fast/fastapi-runtime.md#lg-oss-multi-001-postgresql-여러-worker) for immutable execution versions, deployment order, environment settings, connection budgets, retention/gaps and supported API boundaries. The guarantee covers graph assistants/threads/runs, not all process-local session APIs mounted in the same app. `GET /health/runtime` exposes operational counts and blocked deployment versions. No production `.env` is changed by this implementation.
+See [runtime stock](../docs/stock/INDEX.md#lg-oss-multi-001) for immutable execution versions, deployment order, environment settings, connection budgets, retention/gaps and supported API boundaries. The guarantee covers graph assistants/threads/runs, not all process-local session APIs mounted in the same app. `GET /health/runtime` exposes operational counts and blocked deployment versions. No production `.env` is changed by this implementation.

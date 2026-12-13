@@ -1,0 +1,61 @@
+meta {
+  name: history pages and isolation
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/threads?id=history-1
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  const cookie = bru.getProcessEnv("CANVAS_COOKIE");
+  if (!cookie) throw new Error("Set CANVAS_COOKIE to the first fixture guest session");
+  req.setHeader("Cookie", cookie);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  // RC-HISTORY-001. Seed 25 entries for the first guest in the isolated auth fixture.
+  const first = res.getBody();
+  const expectedThread = "00000000-0000-4000-8000-000000000001";
+  test("first page has the 20 most recent threads and resolves an older document", function () {
+    expect(first.items.map(item => item.id)).to.deep.equal(
+      Array.from({ length: 20 }, (_, index) => "history-" + (25 - index))
+    );
+    expect(first.nextCursor).to.be.a("string");
+    expect(first.threadId).to.equal(expectedThread);
+  });
+
+  const other = bru.getProcessEnv("CANVAS_OTHER_COOKIE");
+  if (!other) throw new Error("Set CANVAS_OTHER_COOKIE to a separate empty guest session");
+  const base = bru.getEnvVar("baseUrl") + "/api/research-canvas/threads";
+  const owner = bru.getProcessEnv("CANVAS_COOKIE");
+  const cursorQuery = "?cursor=" + encodeURIComponent(first.nextCursor);
+  const get = (query, cookie) => bru.sendRequest({
+    method: "GET", validateStatus: null, url: base + query, headers: { Cookie: cookie },
+  });
+  const [second, foreign, foreignId, malformed] = await Promise.all([
+    get(cursorQuery, owner), get(cursorQuery, other), get("?id=history-1", other), get("?cursor=invalid", owner),
+  ]);
+
+  test("next cursor returns the five remaining entries and ends pagination", function () {
+    expect(second.status).to.equal(200);
+    expect(second.data.items.map(item => item.id)).to.deep.equal(["history-5", "history-4", "history-3", "history-2", "history-1"]);
+    expect(second.data.nextCursor).to.equal(null);
+  });
+  test("a different user cannot resolve someone else's cursor or document ID", function () {
+    expect(foreign.status).to.equal(200);
+    expect(foreign.data.items).to.be.empty;
+    expect(foreignId.status).to.equal(200);
+    expect(foreignId.data).to.deep.equal({ items: [], nextCursor: null });
+  });
+  test("malformed cursors are rejected", function () {
+    expect(malformed.status).to.equal(400);
+  });
+}

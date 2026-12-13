@@ -10,7 +10,7 @@ from test_sec_financial_verification import SOURCE, SOURCE_ID, payload
 
 import server.sec_deep_agent.router as routes
 from domains.sec_tools.financial_verification import FinancialEvidence
-from graph.subgraph.openui_output.workflow import GeneratedUI
+from graph.subgraphs.openui_output.workflow import GeneratedUI
 
 
 class Agent:
@@ -91,7 +91,7 @@ class Model:
         return SimpleNamespace(ainvoke=invoke)
 
 
-routes.build_sec_deep_agent = lambda **kwargs: Agent()
+routes.build_unified_chat_agent = lambda **kwargs: Agent()
 routes.chat_model = Model
 app = FastAPI()
 app.include_router(routes.router)

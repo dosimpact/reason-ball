@@ -6,10 +6,8 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --filter=@reason-hwang/fe-host --filter=@reason-hwang/bff-apps --filter=@reason-hwang/langgraph-fast-api",
-    "dev:fe-host": "turbo run dev --filter=@reason-hwang/fe-host",
-    "dev:bff-apps": "turbo run dev --filter=@reason-hwang/bff-apps",
-    "dev:langgraph-fast-api": "turbo run dev --filter=@reason-hwang/langgraph-fast-api",
-    "test": "turbo run test",
+    "start": "turbo run start --filter=@reason-hwang/fe-host --filter=@reason-hwang/bff-apps --filter=@reason-hwang/langgraph-fast-api",
+    "test": "node --test scripts/*.test.mjs && turbo run test",
     "test:e2e": "turbo run test:e2e --filter=@reason-hwang/fe-host",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
@@ -17,9 +15,16 @@
     "infra:up": "turbo run infra:up --filter='./infra/*'",
     "infra:down": "turbo run infra:down --filter='./infra/*'",
     "infra:ps": "turbo run infra:ps --filter='./infra/*'",
-    "test:dev": "node --test scripts/dev-ports.test.mjs"
+    "docs:view": "node scripts/docs-viewer.mjs"
   },
   "devDependencies": {
-    "turbo": "^2.9.18"
+    "github-slugger": "^2.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "turbo": "^2.9.18",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0"
   }
 }

@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useId, useState } from "react";
 import { z } from "zod/v4";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { OpenUIInteractionContext } from "../interaction-context";
 import { Label } from "@/shared/ui/label";
 
 const symbolSchema = z.object({ ticker: z.string().min(1), name: z.string().min(1) });
@@ -31,7 +32,8 @@ export const SymbolSearch = defineComponent({
     const [lookup, setLookup] = useState<{ query: string; results: SymbolResult[]; failed: boolean } | null>(null);
     const symbol = field.value;
     const search = connection?.search;
-    const locked = connection?.locked ?? false;
+    const { disableInputs } = useContext(OpenUIInteractionContext);
+    const locked = disableInputs || !!connection?.locked;
     const query = draft.trim().toLocaleLowerCase();
     const localMatches = props.symbols.filter(item => `${item.ticker} ${item.name}`.toLocaleLowerCase().includes(query));
     const remoteMatches = lookup?.query === query ? lookup.results : [];
@@ -59,7 +61,7 @@ export const SymbolSearch = defineComponent({
       setLookup(null);
     }
 
-    return <div className="iui-research-canvas-symbol">
+    return <div data-openui-component="SymbolSearch" className="iui-research-canvas-symbol">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} value={draft} placeholder="기업명 또는 티커" autoComplete="off" disabled={locked}
         onChange={event => { setDraft(event.target.value); setLookup(null); }} onKeyDown={event => {

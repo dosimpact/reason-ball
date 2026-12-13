@@ -1,0 +1,24 @@
+meta {
+  name: LG-MEMORY-001 check-thread-events
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{memoryUrl}}/threads/{{qaThread}}/stream?once=true
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("check-thread-events", function () {
+    expect(res.getStatus()).to.equal(200);
+    const events = res.getBody();
+    expect(events).to.include("event: custom");
+    expect(events.match(/^event: end$/gm)).to.have.length(2);
+  });
+}

@@ -113,15 +113,18 @@ def process_with_retry(row, bff, output):
 
 
 def process_pending(pending, bff, output, workers):
-    """Keep at most three in flight; finish current work after a failure."""
+    """Defer malformed filing responses and stop new work on other failures."""
+    from domains.sec_modeling.classification import MalformedStructuredPayload
+
     remaining = iter(pending)
     in_flight = {}
     failed = False
+    stop_submissions = False
     with ProcessPoolExecutor(
         max_workers=workers, mp_context=multiprocessing.get_context("spawn")
     ) as pool:
         while True:
-            while not failed and len(in_flight) < workers:
+            while not stop_submissions and len(in_flight) < workers:
                 row = next(remaining, None)
                 if row is None:
                     break
@@ -134,9 +137,12 @@ def process_pending(pending, bff, output, workers):
             for job in done:
                 accession = in_flight.pop(job)
                 exc = job.exception()
-                if exc is not None:
-                    print(f"{accession} FAILED {exc}", flush=True)
+                if isinstance(exc, MalformedStructuredPayload):
+                    print(f"{accession} DEFERRED {exc}", flush=True)
                     failed = True
+                elif exc is not None:
+                    print(f"{accession} FAILED {exc}", flush=True)
+                    failed = stop_submissions = True
                 else:
                     report = job.result()
                     print(

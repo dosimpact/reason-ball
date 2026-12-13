@@ -6,7 +6,7 @@ import pytest
 
 from domains.sec_tools.tools import SecBffClient
 from domains.tenk.sec_client import SecClient
-from graph.primary_graphs.research_canvas_agent.tools.research import filing_collection
+from graph.agents.research_canvas_agent.tools.research import filing_collection
 
 _CIK = "0001045810"
 _COMPLETED = {"companiesProcessed": 1, "filingsSynced": 2, "downloaded": 2, "failed": 0}

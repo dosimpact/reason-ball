@@ -43,8 +43,9 @@ async def test_stream_preserves_durable_sequence_and_namespace_event():
         }
     )
     frames = [frame async for frame in events.stream("run", cursor=3)]
-    assert len(frames) == 3
-    assert "id: 4\nevent: custom|child" in frames[1]
+    assert len(frames) == 2
+    assert "id: 4\nevent: custom|child" in frames[0]
+    assert "id: 5\nevent: end" in frames[1]
     events.read.assert_awaited_once_with("run", 3)
 
 
@@ -76,8 +77,9 @@ async def test_running_gap_stops_before_partial_canvas_delta():
         }
     )
     frames = [frame async for frame in events.stream("run", cursor=2)]
-    assert "event: error" in frames[1] and "stream_buffer_gap" in frames[1]
-    assert "event: end" in frames[2]
+    assert len(frames) == 2
+    assert "event: error" in frames[0] and "stream_buffer_gap" in frames[0]
+    assert "event: end" in frames[1]
     assert "unsafe suffix" not in "".join(frames)
 
 
@@ -131,8 +133,6 @@ async def test_close_releases_all_shared_run_waiters_and_cleans_subscriptions():
     events = RuntimeEvents(None, "test", poll_seconds=10)
     events.read = AsyncMock(return_value=running_page())
     left, right = events.stream("run"), events.stream("run")
-    await anext(left)
-    await anext(right)
     tasks = [asyncio.create_task(anext(stream)) for stream in (left, right)]
     while events.read.await_count < 2:
         await asyncio.sleep(0)
@@ -152,13 +152,12 @@ async def test_listener_reconnect_wakes_current_subscribers_without_spurious_ent
     events = RuntimeEvents(None, "test", poll_seconds=10)
     events.read = AsyncMock(side_effect=[running_page(), terminal_page()])
     stream = events.stream("run")
-    await anext(stream)
-    pending = asyncio.create_task(anext(stream))
+    pending = asyncio.create_task(_collect(stream))
     while events.read.await_count < 1:
         await asyncio.sleep(0)
     events.notify("unsubscribed-run")
     assert "unsubscribed-run" not in events._subscriptions
     events.notify_all()
-    assert "event: values" in await asyncio.wait_for(pending, 0.2)
-    await stream.aclose()
+    frames = await asyncio.wait_for(pending, 0.2)
+    assert "event: values" in frames[1]
     assert events._subscriptions == {}

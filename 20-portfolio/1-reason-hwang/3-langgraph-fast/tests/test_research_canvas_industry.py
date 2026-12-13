@@ -2,18 +2,18 @@ import json
 
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.panels.industry_programs import (
+from graph.agents.research_canvas_agent.nodes.openui.panels.industry_programs import (
     oil_industry_overview,
     tiger_cub_overview,
 )
-from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+from graph.agents.research_canvas_agent.nodes.openui.program import (
     append_children,
     presentation_errors,
     reachable_statements,
     render,
     statements,
 )
-from graph.primary_graphs.research_canvas_agent.tools.research.fundsmith_holdings import (
+from graph.agents.research_canvas_agent.tools.research.fundsmith_holdings import (
     FUNDSMITH_HOLDINGS,
     FUNDSMITH_INFORMATION_TABLE,
 )
@@ -49,3 +49,12 @@ def test_fundsmith_treemap_and_concentration_reconcile_to_edgar():
     assert "54.5%" in portfolio["fundsmithPortfolio"]
     assert "13F에 수익률 미공시" in portfolio["fundsmithPortfolio"]
     assert FUNDSMITH_INFORMATION_TABLE in portfolio["fundsmithPortfolio"]
+
+
+def test_holdings_answer_preserves_source_dollars_and_ranking_under_changed_values():
+    from graph.agents.research_canvas_agent.nodes.openui.panels.industry_programs import holdings_summary
+
+    rows = [('B', 'B Co', 'id-B', 2_000_000_000), ('A', 'A Co', 'id-A', 8_000_000_000)]
+    text = holdings_summary(rows, '2025-09-30', '2025-11-15', 'https://www.sec.gov/')
+    assert 'USD 10,000,000,000' in text and '| A | 8,000,000,000 | 80.00% |' in text
+    assert text.index('| A |') < text.index('| B |')

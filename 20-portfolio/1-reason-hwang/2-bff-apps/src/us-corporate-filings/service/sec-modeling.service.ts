@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SEC_CORE_REPORT_FORMS } from '../../lib/sec/sec.utils';
 import { SecModelingClient } from '../../lib/sec-modeling/sec-modeling.client';
+import { FilingIdentity, filingKey, ModelingStages } from '../../lib/sec-modeling/sec-modeling.responses';
 import { SecModelingStore, ModelingFilingFilters } from './sec-modeling.store';
 
 export function stageNumber(value: string): number {
@@ -12,10 +13,12 @@ export function filingIdentity(cik: string, accessionNo: string): [string, strin
   if (!/^\d{1,10}$/.test(cik) || !/^\d{10}-\d{2}-\d{6}$/.test(accessionNo)) throw new BadRequestException('Invalid SEC filing identity');
   return [cik.padStart(10, '0'), accessionNo];
 }
-export function pageNumber(value: string | undefined, fallback: number, max: number): number {
+export function pageNumber(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
   if (value === undefined) return fallback;
-  if (!/^\d+$/.test(value) || Number(value) > max) throw new BadRequestException('Invalid pagination');
-  return Number(value);
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) throw new BadRequestException('Invalid pagination');
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number > max) throw new BadRequestException('Invalid pagination');
+  return number;
 }
 
 export function modelingFilters(query: Record<string, unknown>): ModelingFilingFilters {
@@ -47,19 +50,24 @@ export function pageLimit(value: string | undefined, fallback: number): number {
 @Injectable()
 export class SecModelingService {
   constructor(readonly store: SecModelingStore, readonly client: SecModelingClient) {}
-  async create(cik: string, accessionNo: string, stage: number, body: any = {}, retryOf?: string): Promise<any> {
+  async create(cik: string, accessionNo: string, stage: number, body: unknown = {},
+    { retryOf, expectedSourceHash }: { retryOf?: string; expectedSourceHash?: string } = {}): Promise<any> {
     [cik, accessionNo] = filingIdentity(cik, accessionNo);
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => key !== 'extractionModel')) throw new BadRequestException('Body must be an object containing only optional extractionModel');
-    if ('extractionModel' in body && typeof body.extractionModel !== 'string') throw new BadRequestException('extractionModel must be a string');
-    const model = body.extractionModel ?? (stage === 3 ? 'gpt-6-luna' : 'gpt-5.6-sol');
+    const model = 'extractionModel' in body ? body.extractionModel : stage === 3 ? 'gpt-6-luna' : 'gpt-5.6-sol';
+    if (typeof model !== 'string') throw new BadRequestException('extractionModel must be a string');
     if (!(stage === 3 ? ['gpt-6-luna'] : ['gpt-5.6-sol', 'gpt-5.6-luna']).includes(model)) throw new BadRequestException('Unsupported extractionModel');
+    if (expectedSourceHash !== undefined && !/^[a-f0-9]{64}$/.test(expectedSourceHash)) throw new BadRequestException('Invalid X-Expected-Source-Hash');
     const filing = await this.store.filing(cik, accessionNo);
+    if (expectedSourceHash !== undefined && filing.sourceHash !== expectedSourceHash) {
+      throw new ConflictException('SEC filing source has changed since the batch manifest was created');
+    }
     if (!filing.ticker?.trim()) throw new ConflictException('An issuer ticker is required');
     if (!SEC_CORE_REPORT_FORMS.some(form => form === filing.formType)) throw new ConflictException('Unsupported SEC report form');
     if (!filing.hasSource) throw new ConflictException('Source HTML is required');
     let input: string | null = null;
     if (stage === 2) {
-      const status = await this.client.request(`/internal/sec-modeling/filings/${cik}/${accessionNo}/status`);
+      const status = await this.client.status(cik, accessionNo);
       const prior = status.stages?.['1'];
       if (!prior?.generationId || prior.sourceHash !== filing.sourceHash) throw new ConflictException('A current model-1 generation is required');
       input = prior.generationId;
@@ -73,10 +81,7 @@ export class SecModelingService {
   private async publicationFilters(filters: ModelingFilingFilters): Promise<ModelingFilingFilters> {
     if (!filters.completedStages?.length) return filters;
     try {
-      const response = await this.client.request('/internal/sec-modeling/filings/publications');
-      if (!Array.isArray(response.items) || response.items.some((item: any) =>
-        typeof item.cik !== 'string' || typeof item.accessionNo !== 'string' || !item.stages || typeof item.stages !== 'object' || Array.isArray(item.stages))) throw new Error('Invalid publication summary');
-      return { ...filters, publications: response.items };
+      return { ...filters, publications: await this.client.publications() };
     } catch {
       throw new ServiceUnavailableException('Current modeling publications unavailable; completion filter cannot be evaluated');
     }
@@ -84,30 +89,28 @@ export class SecModelingService {
   async retry(id: string): Promise<any> {
     const run = await this.store.run(id);
     if (!['FAILED', 'CANCELLED'].includes(run.status)) throw new ConflictException('Only failed or cancelled runs can be retried');
-    return this.create(run.cik, run.accessionNo, run.stage, run.config?.extractionModel ? { extractionModel: run.config.extractionModel } : {}, run.id);
+    return this.create(run.cik, run.accessionNo, run.stage, run.config?.extractionModel ? { extractionModel: run.config.extractionModel } : {}, { retryOf: run.id });
   }
   async filings(limit: number, offset: number, cik?: string, filters: ModelingFilingFilters = {}): Promise<any> {
     filters = await this.publicationFilters(filters);
     const result = await this.store.filings(limit, offset, cik, filters);
     if (!result.items.length) return result;
     const latestRuns = await this.store.latestRuns(result.items);
-    let publishedByFiling = new Map<string, any>();
+    let publishedByFiling = new Map<string, ModelingStages>();
     let serviceError: string | undefined;
     try {
-      const response = await this.client.request('/internal/sec-modeling/filings/status', {
-        filings: result.items.map((f: any) => ({ cik: f.cik, accessionNo: f.accessionNo })),
-      });
-      if (!Array.isArray(response.items) || response.items.length !== result.items.length || response.items.some((item: any) => !item.stages || typeof item.stages !== 'object' || Array.isArray(item.stages))) throw new Error('Incomplete publication status');
-      publishedByFiling = new Map(response.items.map((f: any) => [`${f.cik}:${f.accessionNo}`, f.stages || {}]));
-      if (result.items.some((f: any) => !publishedByFiling.has(`${f.cik}:${f.accessionNo}`))) throw new Error('Missing publication status');
+      const publications = await this.client.statuses(
+        result.items.map(({ cik, accessionNo }: FilingIdentity) => ({ cik, accessionNo })),
+      );
+      publishedByFiling = new Map(publications.map(filing => [filingKey(filing), filing.stages]));
     } catch { serviceError = 'Modeling service unavailable'; }
     result.items = result.items.map((filing: any) => {
       const runs = latestRuns.filter(run => run.cik === filing.cik && run.accessionNo === filing.accessionNo);
-      const published = serviceError ? {} : publishedByFiling.get(`${filing.cik}:${filing.accessionNo}`) || {};
+      const published = serviceError ? {} : publishedByFiling.get(filingKey(filing)) || {};
       const stages: Record<string, any> = {};
-      for (const stage of [1, 2, 3]) {
+      for (const stage of [1, 2, 3] as const) {
         const latestRun = runs.find((run: any) => run.stage === stage);
-        const generation = published[String(stage)];
+        const generation = published[stage];
         const readiness = !filing.hasSource || (stage === 2 && (!published['1']?.generationId || published['1'].sourceHash !== filing.sourceHash)) ? 'input_required'
           : generation && (generation.sourceHash !== filing.sourceHash || (stage === 2 && generation.inputGenerationId !== published['1']?.generationId)) ? 'stale'
           : generation ? 'ready' : 'unprocessed';

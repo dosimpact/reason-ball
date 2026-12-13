@@ -214,8 +214,10 @@ function validateTerminalValueCheck(
   }
 
   const spread = longRunDiscountRate.value - perpetualGrowth.value;
+  // A linked discount rate adds two floating-point values before comparison.
+  const roundingTolerance = Number.EPSILON * Math.max(longRunDiscountRate.value, perpetualGrowth.value);
 
-  if (spread <= 0) {
+  if (spread <= roundingTolerance) {
     const issue: ValidationIssue = {
       id: "node:terminal-value:long-run-discount-not-above-growth",
       code: "LONG_RUN_DISCOUNT_NOT_ABOVE_GROWTH",

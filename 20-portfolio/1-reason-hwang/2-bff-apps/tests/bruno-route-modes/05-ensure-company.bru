@@ -1,0 +1,21 @@
+meta {
+  name: ensure-company
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{appUrl}}/api/sec/companies/invalid!/ensure
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("ensure-company follows the route policy", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

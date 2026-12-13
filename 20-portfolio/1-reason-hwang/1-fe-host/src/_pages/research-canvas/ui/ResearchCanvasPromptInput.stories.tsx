@@ -46,6 +46,9 @@ export const SelectedSkills: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "근거 브리핑 스킬 제거" }));
     await expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     const input = canvas.getByRole("textbox", { name: "분석 질문" });
+    await expect(input.closest("form")).toHaveStyle({ borderTopWidth: "0px" });
+    await expect(input.parentElement).toHaveStyle({ borderTopWidth: "1px" });
+    await expect(input).toHaveStyle({ borderTopWidth: "0px" });
     await expect(input).toHaveFocus();
     await expect(input).toHaveValue("비용이 가장 낮은 시나리오를 찾아 주세요.");
   },
@@ -68,5 +71,15 @@ export const MobileDark: Story = {
     await expect(fallback.querySelector(".research-canvas-skill-icon svg")).toBeVisible();
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
     await expect(within(fallback).getByRole("button")).toBeDisabled();
+  },
+};
+
+export const NarrowChat: Story = {
+  decorators: [Story => <div className="research-canvas-chat-pane" style={{ width: 224 }}><Story /></div>],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pane = canvasElement.querySelector(".research-canvas-chat-pane")!;
+    await expect(pane.scrollWidth).toBe(pane.clientWidth);
+    await expect(canvas.getByRole("button", { name: "보내기" })).toBeEnabled();
   },
 };

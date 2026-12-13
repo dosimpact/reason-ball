@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "name": "BFF route modes",
+  "type": "collection",
+  "ignore": ["node_modules", ".git"]
+}

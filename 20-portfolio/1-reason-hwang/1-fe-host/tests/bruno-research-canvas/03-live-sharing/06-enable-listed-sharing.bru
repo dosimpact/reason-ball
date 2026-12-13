@@ -1,0 +1,29 @@
+meta {
+  name: enable listed sharing
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "listed": true,
+    "topic": "Live"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body).to.have.all.keys("id", "listed", "topic");
+  expect(res.body.listed).to.equal(true);
+  expect(res.body.topic).to.equal("Live");
+  bru.setVar("liveId", res.body.id);
+}

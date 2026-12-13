@@ -1,0 +1,19 @@
+meta {
+  name: invalid auth
+  type: http
+  seq: 2
+}
+post {
+  url: {{publicationFixtureUrl}}/internal/sec-modeling/filings/status
+  body: json
+  auth: none
+}
+headers {
+  X-SEC-Modeling-Key: wrong-fixture-key
+}
+body:json {
+  {"filings": [{"cik": "0000320193", "accessionNo": "0000320193-26-000001"}]}
+}
+assert {
+  res.status: eq 401
+}

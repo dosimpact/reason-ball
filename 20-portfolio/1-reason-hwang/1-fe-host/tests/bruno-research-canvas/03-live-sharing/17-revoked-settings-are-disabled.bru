@@ -1,0 +1,19 @@
+meta {
+  name: revoked settings are disabled
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/dashboards/{{liveThread}}/share
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  expect(res.body).to.equal(null);
+}

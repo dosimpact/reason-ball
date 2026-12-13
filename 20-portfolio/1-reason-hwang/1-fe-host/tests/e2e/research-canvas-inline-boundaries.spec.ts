@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures/canvas-session";
 import { processResearchCanvasDraft } from "../../src/_pages/research-canvas/model/draft-validation";
-import { mockCanvasDrafts, openSavedCanvas } from "./fixtures/research-canvas-drafts";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const threadId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const draft = {
@@ -102,10 +102,7 @@ test("promotes and independently reorders a legacy Card's inline table and chart
   const readsBeforeReload = fixture.reads.length;
 
   await page.reload();
-  await expect(page).toHaveURL(/\/research-canvas$/);
-  await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서.", exact: true })).toBeVisible();
-  expect(fixture.reads).toHaveLength(readsBeforeReload);
-  await openSavedCanvas(page, draft.id);
+  await expect.poll(() => fixture.reads.length).toBe(readsBeforeReload + 1);
   await expectStack(table, chart);
   await expect(actions).toBeEnabled();
   await expect(table).toHaveAttribute("data-canvas-block", tableId!);

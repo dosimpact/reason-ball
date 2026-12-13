@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from domains.research_canvas.monthly_comparison import aligned_months
-from graph.primary_graphs.research_canvas_agent.tools.research import (
+from graph.agents.research_canvas_agent.tools.research import (
     monthly_comparison as comparison,
 )
 

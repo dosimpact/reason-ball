@@ -1,16 +1,16 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures/canvas-session";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
-import { mockCanvasDrafts, reloadAndOpenSavedCanvas } from "./fixtures/research-canvas-drafts";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const program = [
   "root = Col([moving, source, destination])",
   'moving = Card([Title("이동 카드"), plot])',
   'plot = Chart("line", prices.bars, "time", ["close"])',
   'source = Card([Title("왼쪽 그룹"), left])',
-  'left = Card([Title("왼쪽 내부"), peer])',
+  'left = Col([Title("왼쪽 내부"), Text("왼쪽 그룹의 검토 항목"), peer])',
   'peer = Chart("bar", prices.bars, "time", ["volume"])',
   'destination = Card([Title("오른쪽 그룹"), right])',
-  'right = Card([Title("오른쪽 내부"), note])',
+  'right = Col([Title("오른쪽 내부"), Text("오른쪽 그룹의 검토 항목"), note])',
   'note = Card([Title("기존 메모"), Slider($period, 12, 24, 1, "조회 기간")])',
   "$period = 16",
   'prices = Query("technical_analysis_chart", {ticker:"NVDA",count:$period,interval:"1d"}, {bars:[],status:"loading"})',
@@ -87,6 +87,9 @@ test("moves a live subtree between root and nested groups with visible drop cues
       await expect(status).toHaveText(`${label} 안으로 이동`);
       await expect(preview).toHaveAttribute("data-drop-preview", "inside");
       await expect(preview).toHaveCSS("outline-style", "solid");
+      await expect(article(target)).toHaveCSS("outline-style", "none");
+      await expect(article(target)).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+      await expect(preview).toHaveCSS("border-radius", await article(target).evaluate(node => getComputedStyle(node).borderRadius));
       expect(fixture.writes).toHaveLength(before);
     } finally {
       await page.mouse.up();
@@ -137,13 +140,60 @@ test("moves a live subtree between root and nested groups with visible drop cues
   expect(requests).toEqual(["16", "17"]);
   expect(stored().blocks.map(item => item.id).sort()).toEqual(draft.blocks.map(item => item.id).sort());
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expectParent();
   await expect.poll(rootOrder).toEqual(finalRootOrder);
   await expect(workspace.getByRole("slider", { name: "조회 기간", exact: true })).toHaveAttribute("aria-valuenow", "17");
   await expect(article("plot").getByRole("img", { name: /line chart/ })).toBeVisible();
   await expect(article("peer").getByRole("img", { name: /bar chart/ })).toBeVisible();
   expect(requests).toEqual(["16", "17", "17"]);
+});
+
+test("places a nested block at the visible root insertion when dropping on blank canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 2350 });
+  const fixture = await mockCanvasDrafts(page, { initial: draft });
+  await page.route(`**/api/fastapi-langgraph/threads/${draft.threadId}`, route => route.fulfill({ json: { status: "idle" } }));
+  await page.route("**/api/fastapi-langgraph/technical-analysis/chart?**", route => route.fulfill({ json: { symbol: "NVDA", bars: [] } }));
+  await page.goto(`/research-canvas?thread=${draft.threadId}`);
+  const workspace = page.getByRole("region", { name: "분석 캔버스", exact: true });
+  const actions = workspace.getByRole("button", { name: "캔버스 작업", exact: true });
+  const status = page.getByRole("status", { name: "드롭 위치", exact: true });
+  const rootBlocks = workspace.locator("article[data-canvas-block]:not([data-parent-id])");
+  const block = (name: string) => draft.blocks.find(item => item.declaration === name)!;
+  const article = (name: string) => workspace.locator(`article[data-canvas-block="${block(name).id}"]`);
+  const peer = article("peer");
+  const handle = peer.getByRole("button", { name: / 이동$/ });
+  await expect(actions).toBeEnabled();
+
+  async function drop(x: number, y: number, label: string, order: string[]) {
+    const before = fixture.writes.length;
+    await pickUp(page, handle);
+    try {
+      await page.mouse.move(x, y, { steps: 12 });
+      await expect(status).toHaveText(label);
+      expect(fixture.writes).toHaveLength(before);
+    } finally {
+      await page.mouse.up();
+    }
+    await expect(actions).toBeEnabled();
+    await expect(peer).not.toHaveAttribute("data-parent-id");
+    await expect.poll(() => rootBlocks.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-canvas-block"))))
+      .toEqual(order.map(name => block(name).id));
+    expect(fixture.drafts.get(draft.threadId)!.document.blocks.find(item => item.id === block("peer").id)?.parentId).toBeUndefined();
+    expect(fixture.writes).toHaveLength(before + 1);
+  }
+
+  const first = await box(article("moving"));
+  await drop(first.x + first.width / 2, first.y - 8, "이동 카드 앞으로 이동", ["peer", "moving", "source", "destination"]);
+
+  const moving = await box(article("moving"));
+  const source = await box(article("source"));
+  await drop(moving.x + moving.width / 2, (moving.y + moving.height + source.y) / 2,
+    "왼쪽 그룹 앞으로 이동", ["moving", "peer", "source", "destination"]);
+
+  const destination = await box(article("destination"));
+  await drop(destination.x - 8, destination.y + destination.height * .75,
+    "캔버스 맨 아래로 이동", ["moving", "source", "destination", "peer"]);
 });
 
 test("cancels Escape, outside and descendant drops without changing the draft", async ({ page }) => {
@@ -214,4 +264,57 @@ test("cancels Escape, outside and descendant drops without changing the draft", 
     await page.mouse.up();
   }
   expect(fixture.writes).toHaveLength(before + 1);
+});
+
+test("directional drops persist a row, stack a column and collapse both on removal", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  const initial = { ...draft, ...indexCanvasProgram({ ticker: "", blocks: [] }, [
+    "root = Col([first, second, third])",
+    'first = Card([Title("첫 번째 메모"), Text("첫 번째 분석 메모")])',
+    'second = Card([Title("두 번째 메모"), Text("두 번째 분석 메모")])',
+    'third = Card([Title("세 번째 메모"), Text("세 번째 분석 메모")])',
+  ].join("\n")) };
+  const fixture = await mockCanvasDrafts(page, { initial });
+  await page.goto(`/research-canvas?thread=${initial.threadId}`);
+  const notes = initial.blocks.map(({ id }) => page.locator(`article[data-canvas-block="${id}"]`));
+  const [first, second, third] = notes;
+  const saved = () => fixture.drafts.get(initial.threadId)!.document;
+  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
+  async function drop(index: number, side: "right" | "above") {
+    const before = fixture.writes.length;
+    await notes[index].hover();
+    await pickUp(page, notes[index].getByRole("button", { name: / 이동$/ }));
+    try {
+      const target = await box(first);
+      const right = side === "right";
+      await page.mouse.move(target.x + (right ? target.width - 9 : target.width / 2),
+        target.y + (right ? target.height / 2 : 5), { steps: 12 });
+      await expect(page.locator(".research-canvas-drop-preview")).toHaveText(
+        right ? "첫 번째 메모 오른쪽으로 이동" : "첫 번째 메모 위로 이동");
+      expect(fixture.writes).toHaveLength(before);
+    } finally {
+      await page.mouse.up();
+    }
+    await expect.poll(() => fixture.writes.length).toBe(before + 1);
+    await expect(actions).toBeEnabled();
+  }
+
+  await drop(1, "right");
+  await expect.poll(async () => (await box(second)).x - (await box(first)).x).toBeGreaterThan(200);
+  await drop(2, "above");
+  await page.reload();
+  await expect.poll(async () => (await box(first)).y - (await box(third)).y).toBeGreaterThan(30);
+  expect((await box(second)).x).toBeGreaterThan((await box(first)).x);
+  expect(saved().blocks).toHaveLength(5);
+  for (const [note, count] of [[third, 3], [second, 1]] as const) {
+    await note.hover();
+    await note.getByRole("button", { name: / 삭제$/ }).click();
+    await expect.poll(() => saved().blocks.length).toBe(count);
+    await expect(actions).toBeEnabled();
+  }
+  expect(saved().blocks[0].id).toBe(initial.blocks[0].id);
+  expect(saved().program).not.toContain("_canvas_auto_");
+  await page.reload();
+  await expect(first).toBeVisible();
+  await expect(first).not.toHaveAttribute("data-parent-id");
 });

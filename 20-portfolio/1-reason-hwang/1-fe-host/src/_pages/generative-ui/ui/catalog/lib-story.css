@@ -1,34 +1,8 @@
 .lib-story {
-  --catalog-header-height: 3.5rem;
   container: catalog / inline-size;
   min-height: 100svh;
   background: var(--background);
   color: var(--foreground);
-}
-
-.story-top {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: var(--catalog-header-height);
-  padding-inline: clamp(1rem, 3cqi, 2rem);
-  border-bottom: 1px solid var(--border);
-  background: var(--background);
-}
-
-.story-brand {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.story-top nav {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .story-layout {
@@ -97,7 +71,9 @@
   gap: 0.125rem;
 }
 
-.story-nav-items a {
+.story-nav-items :is(a, button) {
+  width: 100%;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -110,7 +86,7 @@
   transition: background-color 150ms, color 150ms;
 }
 
-.story-nav-items a:hover,
+.story-nav-items :is(a, button):hover,
 .story-nav-items a[aria-current="page"] {
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
@@ -133,7 +109,14 @@
   gap: 0.625rem;
 }
 
+.story-nav-label > svg {
+  color: var(--story-badge-accent);
+}
+
+.story-nav-label > .lucide-package-open,
 .story-container-badge { --story-badge-accent: var(--chart-1); }
+
+.story-nav-label > .lucide-grip-vertical,
 .story-drag-badge { --story-badge-accent: var(--chart-2); }
 
 :is(.story-container-badge, .story-drag-badge) {
@@ -142,8 +125,7 @@
   color: var(--story-badge-accent);
 }
 
-.story-brand:focus-visible,
-.story-nav-items a:focus-visible,
+.story-nav-items :is(a, button):focus-visible,
 .story-related a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
@@ -163,7 +145,6 @@
 
 .story-main {
   min-width: 0;
-  scroll-margin-top: var(--catalog-header-height);
   padding: clamp(1rem, 3cqi, 2.5rem);
   padding-bottom: 3rem;
 }
@@ -175,7 +156,7 @@
 }
 
 .story-heading {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 .story-heading h2 {
@@ -221,7 +202,6 @@
 }
 
 .story-example {
-  container: example / inline-size;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -229,57 +209,35 @@
   color: var(--card-foreground);
 }
 
-.story-example-header {
-  padding: 0.875rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.story-example-header h3 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.story-example-header p {
-  margin-top: 0.25rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-}
-
-.story-example-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.story-render,
-.story-code {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.story-preview {
   min-width: 0;
+  overflow: auto;
   padding: clamp(0.75rem, 2cqi, 1rem);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .story-code {
   border-top: 1px solid var(--border);
+  padding-inline: 1rem;
 }
 
-.story-pane-label {
+.story-code summary {
+  cursor: pointer;
   color: var(--muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding-block: 0.625rem;
 }
 
-.story-preview {
-  min-width: 0;
-  min-height: 4rem;
-  flex: 1;
-  overflow: auto;
-  padding: clamp(0.625rem, 2cqi, 1rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--background);
+.story-code summary:hover {
   color: var(--foreground);
+}
+
+.story-code-actions,
+.story-code .story-note {
+  padding-block: 0.75rem;
 }
 
 .story-code .story-code-editor {
@@ -322,8 +280,8 @@
 
   .story-sidebar {
     position: sticky;
-    top: var(--catalog-header-height);
-    height: calc(100svh - var(--catalog-header-height));
+    top: 0;
+    height: 100svh;
     overflow: auto;
     overscroll-behavior: contain;
     border-bottom: 0;
@@ -337,16 +295,5 @@
 
   .story-nav-items {
     display: grid;
-  }
-}
-
-@container example (min-width: 46rem) {
-  .story-example-grid:not([data-wide-preview]) {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-  }
-
-  .story-example-grid:not([data-wide-preview]) .story-code {
-    border-top: 0;
-    border-inline-start: 1px solid var(--border);
   }
 }

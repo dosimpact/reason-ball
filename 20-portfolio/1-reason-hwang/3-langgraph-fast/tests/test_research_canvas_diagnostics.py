@@ -1,11 +1,12 @@
 import asyncio
+import time
 
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
 from langgraph.errors import GraphRecursionError
 
-from graph.primary_graphs.research_canvas_agent.node import deep_research
+from graph.agents.research_canvas_agent.nodes import deep_research
 
 
 class DiagnosticModel(FakeMessagesListChatModel):
@@ -58,3 +59,19 @@ async def test_repeated_tool_calls_log_the_execution_limit(caplog):
         f"research_limit_reached reason={reason}" in caplog.text
         for reason in ("model_turn_limit", "graph_recursion_limit")
     )
+
+
+@pytest.mark.parametrize(("question", "connected", "seconds"), [
+    ("AAPL 회사 분석 캔버스를 만들어 줘", True, 150),
+    ("AAPL 회사 분석 캔버스를 만들어 줘", False, 90),
+    ("AAPL 10-K에서 매출만 알려줘", True, 90),
+    ("DGS10 금리 조회", True, 90),
+])
+def test_research_deadline_matches_canvas_scope(question, connected, seconds):
+    before = time.monotonic()
+    prepared = deep_research.prepare_research(
+        DiagnosticModel(responses=[]), question, None, unexpected_read, lambda _: None,
+        canvas={} if connected else None,
+    )
+    assert isinstance(prepared, deep_research.PreparedResearch)
+    assert before + seconds <= prepared.deadline <= time.monotonic() + seconds

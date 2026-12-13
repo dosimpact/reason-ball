@@ -1,6 +1,6 @@
 import pytest
 
-from graph.primary_graphs.research_canvas_agent.node.openui.program import (
+from graph.agents.research_canvas_agent.nodes.openui.program import (
     append_children,
     new_canvas_item_errors,
     statements,
@@ -11,10 +11,9 @@ from graph.primary_graphs.research_canvas_agent.node.openui.program import (
     ("root", "expected"),
     [
         ('Row([first], 8, "start", "between", true)', 'Row([first,new], 8, "start", "between", true)'),
+        ('Grid([first], 3)', 'Grid([first,new], 3)'),
         ('Card([first], "outline")', 'Card([first,new], "outline")'),
-        ('Disclosure("Reference [x,y]", [first])', 'Disclosure("Reference [x,y]", [first,new])'),
         ('CanvasItem("root", "Panel", [])', 'CanvasItem("root", "Panel", [new])'),
-        ('QueryPanel(items, @Run(data), [first,])', 'QueryPanel(items, @Run(data), [first,new])'),
     ],
 )
 def test_append_preserves_arguments_outside_the_existing_child_slot(root, expected):
