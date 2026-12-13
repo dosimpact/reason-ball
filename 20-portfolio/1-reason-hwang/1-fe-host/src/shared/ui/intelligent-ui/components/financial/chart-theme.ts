@@ -1,6 +1,11 @@
 import { ColorType } from "lightweight-charts";
 import type { CanvasChartColors } from "../chart-colors";
 
+// Canvas labels do not inherit CSS, so both chart types use the container's resolved font.
+export function financialChartLayout(element: HTMLElement) {
+  return { attributionLogo: true, fontFamily: getComputedStyle(element).fontFamily };
+}
+
 export function financialChartTheme(colors: CanvasChartColors) {
   const borderColor = colors["chart-grid"];
   const guide = { color: colors["chart-neutral"], labelBackgroundColor: colors["chart-neutral"] };

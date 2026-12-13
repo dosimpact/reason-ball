@@ -45,7 +45,7 @@ export default defineConfig({
     },
     ...['template', 'todo'].map((name, index) => ({
       command: `pnpm -C ../2-bff-apps/remotes/${name} dev --host 127.0.0.1`,
-      env: { PORT: String(32984 + index), REMOTE_BFF_URL: 'http://127.0.0.1:32980' },
+      env: { PORT: String(32984 + index) },
       port: 32984 + index,
     })),
     {

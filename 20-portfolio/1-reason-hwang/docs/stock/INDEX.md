@@ -132,7 +132,11 @@ Host의 FastAPI·LangGraph·런타임·Remote 프록시는 응답을 스트리�
 
 **FE-FSD-001**. Next 라우트는 `1-fe-host/app/`의 얇은 진입점입니다. `src/_app`에는 레이아웃·스타일·서버 프록시, `src/_pages`에는 페이지 전용 UI·상태·API, `src/widgets`에는 독립 화면 블록, `src/shared`에는 공용 UI·라이브러리·설정을 둡니다. 상위 레이어에서 하위 레이어의 공개 API를 사용합니다. `pnpm -C 1-fe-host lint`가 ESLint와 Steiger를 함께 실행합니다.
 
-**HOST-NAV-001/002**. 개발 메뉴와 개발 경로는 `NODE_ENV=development`에서만 활성화됩니다. 운영 빌드에서는 개발 페이지가 404를 반환합니다. Host는 사이드바와 테마를 조립하고 페이지가 헤더를 소유합니다. 테마는 `reason-hwang-theme`에 저장하며 미설정 시 OS를 따릅니다. Pretendard Variable은 `src/_app/styles/fonts/`에서 로컬 번들로 제공하고 코드 텍스트에는 고정폭을 씁니다.
+**HOST-NAV-001/002**. 개발 메뉴와 개발 경로는 `NODE_ENV=development`에서만 활성화됩니다. 운영 빌드에서는 개발 페이지가 404를 반환합니다. Host는 사이드바와 테마를 조립하고 페이지가 헤더를 소유합니다. 테마는 `reason-hwang-theme`에 저장하며 미설정 시 OS를 따릅니다. 기본 글꼴은 다음 공통 설정을 따릅니다.
+
+**FE-FONT-001**. [typography.css](../../1-fe-host/src/_app/styles/typography.css)의 `@font-face`와 `--font-sans`가 로컬 Pretendard Variable과 대체 글꼴을 정의합니다. Host의 `globals.css`와 Template·Todo의 독립 실행 HTML이 같은 CSS를 가져옵니다. Host에 마운트한 Remote는 Host 글꼴을 상속합니다. 독립 실행 시 Vite가 자신의 주소에서 글꼴을 제공하므로 Remote별 `server.origin`과 `REMOTE_BFF_URL` 설정은 사용하지 않습니다. Host의 BFF 프록시 설정은 유지합니다.
+
+OpenUI·리서치 캔버스·입력 요소·SVG·지도 핀 라벨은 전역 글꼴을 따릅니다. Lightweight Charts는 생성할 때 `financialChartLayout`이 컨테이너의 계산된 글꼴을 전달합니다. 코드와 수식은 전용 글꼴을 사용합니다. 격리된 HTML·공시 미리보기, 외부 임베드와 배경지도 지명은 자체 스타일을 따릅니다.
 
 Remote는 Vite가 만든 `remoteEntry.js`와 `./mount`를 Host Module Federation 런타임에 등록합니다. `shared: {}`로 앱마다 자체 React를 사용합니다. Host `src/shared/lib/remotes.ts`와 BFF `src/remote-delivery/remotes.config.ts`에 이름을 맞춥니다. 로컬 BFF는 Vite 에셋을 프록시하며 모듈 경로를 같은 출처의 Host URL로 다시 씁니다. 빌드 모드에서는 각 Remote의 `dist/`를 제공합니다.
 
@@ -651,6 +655,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**FE-FONT-001 · 2026-12-13**. §3의 공통 글꼴이 독립 앱과 Canvas 차트에도 적용되도록 글꼴 정의와 로딩 경로를 통합했습니다. Chromium Storybook 12건, `pnpm -C 1-fe-host test:e2e --project=chromium typography.spec.ts remotes.spec.ts --timeout=60000 --workers=1` 4건이 통과했습니다. 리서치 캔버스 제목·입력창, SVG, 두 금융 차트의 실제 그리기 글꼴, Host 내 Remote를 검사했습니다. 독립 실행 두 앱에서 WOFF2 로딩과 각각의 `pnpm build`도 확인했습니다. 변경 파일 ESLint 통과. Host 전체 타입 검사에는 기존 graph-dec13-followup 검증 스크립트 오류 19건이 남고 해당 폴더 제외 시 통과했습니다.
 
 **OPENUI-SVG-001 · 2026-12-13**. §5의 도형 예제를 현재 테마에 맞추고 모델용 팔레트 사용 예제 2개를 추가했습니다. Storybook에서 Explorer와 다크 갤러리 2건을 통과하고 Chromium에서 도형 10종의 20개 예제 모두에 실제 계열·방향색 변수가 적용되는지 확인했습니다. 드래그 배지 검사, Host 16건, 예제·카탈로그 단위 검사 80건, 68개 컴포넌트의 FE·Python 생성물 동기화와 lint 통과(기존 이미지 경고 1건). 실모델의 색상 선택 빈도는 평가하지 않았습니다.
 

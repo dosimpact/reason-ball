@@ -174,7 +174,7 @@ function BridgeValue({
   return (
     <div className="min-w-0 rounded-md bg-background p-2 text-center ring-1 ring-foreground/10">
       <p className="truncate text-[0.625rem] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate font-mono text-xs font-semibold tabular-nums">
+      <p className="mt-1 truncate text-xs font-semibold tabular-nums">
         {value === null ? "Unavailable" : formatter(value)}
       </p>
     </div>

@@ -5,7 +5,7 @@ import { AreaSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSer
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod/v4";
 import { chartSeriesToken, observeCanvasChartColors, type CanvasChartColors, type ResolveChartColor } from "../../chart-colors";
-import { candlestickColors, financialChartTheme, translucentChartColor } from "../chart-theme";
+import { candlestickColors, financialChartLayout, financialChartTheme, translucentChartColor } from "../chart-theme";
 import { RegularSeriesCharts, usesTradingView } from "../regular-chart";
 import { financialSeriesChartSchema, type FinancialSeries, type FinancialSeriesChartConfig } from "./schema";
 export { financialSeriesChartSchema, type FinancialSeriesChartConfig } from "./schema";
@@ -84,7 +84,7 @@ function SeriesCanvas({ config }: { config: FinancialSeriesChartConfig }) {
     setError("");
     try {
       const createdChart = createChart(element, {
-        width: element.clientWidth, height: config.height ?? 360, layout: { attributionLogo: true },
+        width: element.clientWidth, height: config.height ?? 360, layout: financialChartLayout(element),
         leftPriceScale: { visible: config.series.some(series => series.priceScaleId === "left") },
         rightPriceScale: { visible: config.series.some(series => series.priceScaleId !== "left") },
       });

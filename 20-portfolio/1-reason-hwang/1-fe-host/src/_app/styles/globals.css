@@ -1,18 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-
-@font-face {
-  font-family: "Pretendard Variable";
-  src: url("./fonts/PretendardVariable.woff2") format("woff2");
-  font-weight: 45 920;
-  font-style: normal;
-  font-display: swap;
-}
-
-@theme {
-  --font-sans: "Pretendard Variable", Pretendard, ui-sans-serif, system-ui, sans-serif;
-}
+@import "./typography.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -190,15 +179,10 @@
     --openui-font-body: var(--font-sans);
     --openui-font-heading: var(--font-sans);
     --openui-font-label: var(--font-sans);
-    --iui-font: var(--font-sans);
     @apply bg-background text-foreground antialiased;
   }
 
   .theme {
     --font-heading: var(--font-sans);
-  }
-
-  html {
-    @apply font-sans;
   }
 }

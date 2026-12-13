@@ -61,7 +61,7 @@ export function FairValueComposition({ baseline, issues, view }: FairValueCompos
             <div className="mt-4 rounded-md border bg-muted/20 p-3">
               <div className="flex items-center justify-between gap-3 text-xs">
                 <span className="font-medium text-foreground">Terminal Value share of Fair Index</span>
-                <span className="font-mono font-semibold tabular-nums">{formatPercent(terminalShare)}</span>
+                <span className="font-semibold tabular-nums">{formatPercent(terminalShare)}</span>
               </div>
               <div
                 aria-label={`Terminal Value represents ${formatPercent(terminalShare)} of Fair Index`}

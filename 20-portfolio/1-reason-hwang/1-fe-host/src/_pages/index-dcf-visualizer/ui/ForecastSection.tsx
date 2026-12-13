@@ -103,7 +103,7 @@ function SummaryMetric({
   return (
     <div className="rounded-md border bg-muted/20 p-3">
       <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
+      <p className="mt-1 text-sm font-semibold tabular-nums">
         {value === null ? "Calculation unavailable" : formatter(value)}
       </p>
       {value !== null && baseline ? (
@@ -136,7 +136,7 @@ function ForecastRow({
         const hasWarning = warnings && node.status === "available" && (node.warningIds?.length ?? 0) > 0;
 
         return (
-          <td className="px-3 py-2 text-right font-mono tabular-nums" key={index}>
+          <td className="px-3 py-2 text-right tabular-nums" key={index}>
             <span className={hasWarning ? "font-semibold text-amber-700 dark:text-amber-400" : undefined}>
               {value === null ? "—" : formatter(value)}
             </span>
@@ -207,7 +207,7 @@ function YearValue({
   return (
     <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 border-b border-dashed pb-2 last:border-0 last:pb-0">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-mono font-medium tabular-nums">
+      <dd className="text-right font-medium tabular-nums">
         {value === null ? "Unavailable" : formatter(value)}
       </dd>
       {value !== null && baseline ? (

@@ -2,8 +2,8 @@
 
 /* Resolve OpenUI aliases where the Host palette is selected, including nested previews. */
 :where(:root, .light, .dark, [data-openui-theme], [data-theme]) {
-  --iui-font: var(--openui-font-body, "Inter", sans-serif);
-  --iui-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --iui-font: var(--font-sans);
+  --iui-mono: var(--font-mono);
   --iui-canvas: var(--background, #ffffff);
   /* Greys are ink at an alpha, so they stack on any surface (cards, tints, sunk
      areas) and flip with the theme: track 4-6%, hover 5%, pressed or selected 8%,

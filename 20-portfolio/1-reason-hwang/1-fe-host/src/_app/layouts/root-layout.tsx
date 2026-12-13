@@ -16,9 +16,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html suppressHydrationWarning lang="ko" className="font-sans">
+    <html suppressHydrationWarning lang="ko">
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
-      <body className="font-sans" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <HostThemeProvider>
           <HostShell navigation={<>
             <AppSidebar showDevelopmentTools={localDevToolsEnabled()} />

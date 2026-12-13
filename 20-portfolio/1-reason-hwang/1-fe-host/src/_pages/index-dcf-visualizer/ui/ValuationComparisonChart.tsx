@@ -135,7 +135,7 @@ function ComparisonSvg({ comparison }: { comparison: DcfComparisonValue }) {
         x="170"
         y="53"
       />
-      <text fill="currentColor" fontFamily="monospace" fontSize="14" fontWeight="600" x="180" y="76">
+      <text fill="currentColor" className="tabular-nums" fontSize="14" fontWeight="600" x="180" y="76">
         {formatIndexPoints(comparison.currentIndex)}
       </text>
 
@@ -152,7 +152,7 @@ function ComparisonSvg({ comparison }: { comparison: DcfComparisonValue }) {
         x="170"
         y="123"
       />
-      <text fill="var(--primary-foreground)" fontFamily="monospace" fontSize="14" fontWeight="700" x="180" y="146">
+      <text fill="var(--primary-foreground)" className="tabular-nums" fontSize="14" fontWeight="700" x="180" y="146">
         {formatIndexPoints(comparison.fairIndex)}
       </text>
 
@@ -181,7 +181,7 @@ function OutputMetric({
     <div className={accent ? "rounded-md border border-primary/30 bg-primary/5 p-3" : "rounded-md border p-3"}>
       <dt className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-1">
-        <output aria-label={label} className="font-mono text-sm font-semibold tabular-nums">
+        <output aria-label={label} className="text-sm font-semibold tabular-nums">
           {value}
         </output>
       </dd>

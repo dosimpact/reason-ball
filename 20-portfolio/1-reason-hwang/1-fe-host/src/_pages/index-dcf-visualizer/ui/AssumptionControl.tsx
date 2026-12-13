@@ -68,7 +68,7 @@ export function AssumptionControl({
           aria-describedby={describedBy || undefined}
           aria-invalid={Boolean(error)}
           aria-label={label}
-          className="h-8 text-right font-mono text-xs tabular-nums"
+          className="h-8 text-right text-xs tabular-nums"
           disabled={disabled}
           id={`${id}-number`}
           inputMode="decimal"
