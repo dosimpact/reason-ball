@@ -112,6 +112,11 @@ async def capture(folder, i, q, settings):
     )
     if activities:
         evidence["toolCalls"] = len(activities)
+    if usage.calls:
+        evidence["modelResponses"] = len(usage.calls)
+        for key, label in (("input_tokens", "inputTokens"), ("output_tokens", "outputTokens")):
+            if all(x and isinstance(x.get(key), int) for x in usage.calls):
+                evidence[label] = sum(x[key] for x in usage.calls)
     if usage.calls and all(x and "total_tokens" in x for x in usage.calls):
         evidence["tokens"] = sum(x["total_tokens"] for x in usage.calls)
         cached = [

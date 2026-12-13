@@ -435,7 +435,7 @@ def fiscal_view(kind, symbol, snapshot, *, count=3, through=None):
     return f"{symbol} 최근 {count}개 회계연도 매출과 영업이익률", _trend(annual, count)
 
 
-def overview_quarter(ticker, observations):
+def select_overview_quarter(ticker, observations):
     """Use the original 10-Q already read during an introduction, never a YTD or event row."""
     reports = []
     annual_end = ""
@@ -468,6 +468,14 @@ def overview_quarter(ticker, observations):
     row, filing = max(reports, key=lambda pair: (pair[0]["periodEnd"], pair[1]["filingDate"]))
     if row["periodEnd"] <= annual_end:
         return None
+    return row, filing
+
+
+def overview_quarter(ticker, observations):
+    selected = select_overview_quarter(ticker, observations)
+    if not selected:
+        return None
+    row, filing = selected
     labels = {"revenue": "매출", "operatingIncome": "영업이익", "netIncome": "순이익"}
     fields = [k for k in labels if _number(row.get(k))]
     headers = ["분기 시작", "분기 말", "제출일", *(labels[k] + " (백만 USD)" for k in fields)]

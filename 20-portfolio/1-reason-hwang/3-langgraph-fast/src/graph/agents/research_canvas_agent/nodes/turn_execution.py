@@ -85,6 +85,7 @@ from ..tools.research.verified_observations import (
 )
 from . import deep_research
 from .agent_runtime import run_agent_research
+from .basic_overview import basic_issuer
 from .canvas_templates import (
     CANVAS_TEMPLATE_QUESTIONS,
     STARTER_TEMPLATES,
@@ -108,6 +109,7 @@ from .openui.edit_validation import (
     repair_additions,
     validation_failure,
 )
+from .openui.panels.basic_overview import introduction_patch
 from .openui.panels.checklist_panel import monthly_checklist
 from .openui.panels.commodity_programs import commodity_completion, commodity_prices
 from .openui.panels.filing_report import (
@@ -2351,6 +2353,8 @@ def build_turn_execution(
         scenario_bindings = {}
 
         async def generate_edit(operation, candidate, sources, evidence, rendered_prices):
+            if "basic_overview" in evidence:
+                return {"patches": [introduction_patch(evidence)]}
             block_ids = {block["id"] for block in candidate["blocks"]}
             generated = _draft_request({
                 **state, "selectedIds": [block_id for block_id in reference_ids if block_id in block_ids],
@@ -2591,6 +2595,9 @@ def build_turn_execution(
             )
             return await finish_connected_canvas(result)
         if defer:
+            if not (sec_pilot or document.get("blocks") or document.get("program") or document.get("conversation")):
+                if issuer := basic_issuer(request):
+                    kwargs["basic_ticker"] = issuer
             research = deep_research.prepare_research(*args, **kwargs)
             return research, finish_connected_canvas
         result = await canvas_agent(*args, **kwargs)

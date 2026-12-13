@@ -342,7 +342,16 @@ def replay(i, capture, review):
         failures.append("invalid citation")
     metrics = {
         k: data[k]
-        for k in ("elapsedMs", "toolCalls", "tokens", "cacheHits", "cachedTokens")
+        for k in (
+            "elapsedMs",
+            "toolCalls",
+            "modelResponses",
+            "inputTokens",
+            "outputTokens",
+            "tokens",
+            "cacheHits",
+            "cachedTokens",
+        )
         if type(data.get(k)) in (float, int) and data[k] >= 0
     }
     scores = {}

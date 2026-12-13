@@ -642,6 +642,7 @@ def prepare_research(
     skill_messages: tuple[HumanMessage, ...] | list[HumanMessage] = (),
     invalidate_sec: Callable[[str], None] | None = None,
     sec_pilot: bool | None = None,
+    basic_ticker: str | None = None,
     agent_edits: bool = False,
 ) -> PreparedResearch | ResearchResult:
     """Return the final answer and verified observations, with edits staged by the caller."""
@@ -1179,6 +1180,14 @@ def prepare_research(
         return ResearchResult("", {}, completed=completed)
 
     dependencies, state = _research_inputs(model, tools, guard, prompt, context, skill_messages)
+    if (basic_ticker and connected and stage_canvas_edit is not None and filing_research
+            and not (pilot or graph_only or agent_edits)):
+        from .basic_overview import run_overview
+
+        return PreparedResearch(
+            dependencies, state, deadline, finish, fail,
+            lambda: run_overview(basic_ticker, model, read_filing_report, read_company_filings, edit_canvas, guard),
+        )
     if focus and not pilot:
         return PreparedResearch(
             dependencies, state, deadline, finish, fail,
