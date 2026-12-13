@@ -113,6 +113,7 @@ def test_bridge_and_intent():
     result = tool.bridge(
         "가상 매출 300억원 영업현금흐름 33억원 설비투자 13억원 주식보상 4억원 FCF 24억원"
     )
+    assert result is not None
     assert [r[1] for r in result["rows"][-2:]] == ["20", "4"]
     assert "중복" in str(result["notes"])
 
@@ -172,15 +173,20 @@ def test_timeout_retains_dated_evidence_and_marks_pending():
             return self
 
     events = []
+
+    async def read(_):
+        return {}
+
     flow = deep_research.prepare_research(
         Model(responses=[AIMessage(content="test")]),
         "분석",
         None,
-        None,
+        read,
         lambda *_: None,
         canvas={},
         writer=events.append,
     )
+    assert isinstance(flow, deep_research.PreparedResearch)
     flow.dependencies.guard.observations["one"] = {
         "tool": "read",
         "payload": {"unit": "USD", "rows": [{"value": 42, "date": "2025-09-12"}]},
@@ -188,3 +194,82 @@ def test_timeout_retains_dated_evidence_and_marks_pending():
     result = flow.fail(TimeoutError())
     assert result.observations["cash"]["payload"]["rows"][0][2] == "42"
     assert events[-1]["todos"][0]["status"] == "pending"
+
+
+def test_reported_disposals_require_matching_release_and_period():
+    from domains.research_canvas.flow_reconciliation import parse_bridge
+
+    raw = """<table><tr><td>Trailing Twelve Months Ended December 31,</td></tr>
+    <tr><td>(in millions) 2025 2024</td></tr>
+    <tr><td>Net cash provided by operating activities 45 29</td></tr>
+    <tr><td>Total purchases of property and equipment (51) (20)</td></tr>
+    <tr><td>Proceeds from sale of property and equipment 4 1</td></tr>
+    <tr><td>Free cash flow (2) 10</td></tr></table>"""
+    periods = [("2025-12-31", 45, 51), ("2024-12-31", 29, 20)]
+    assert len(parse_bridge(raw, "2025-12-31", periods)) == 2
+    assert not parse_bridge(raw, "2025-09-30", periods)
+    assert not parse_bridge(raw.replace("(2) 10", "(3) 10"), "2025-12-31", periods)
+
+
+def test_yoy_cash_quality_and_optional_ai():
+    c = company()
+    for row in c["rows"]:
+        row.update(inventory=1e6, payables=2e6, receivables=-1e6)
+    notes = " ".join(cash.quality_notes(c))
+    assert "재고 -4.00" in notes and "매입채무 8.00" in notes
+    rows, analysis = cash.compare([c])
+    assert "-24.00%p" in rows[0][-2]
+    assert "AI" not in str(analysis)
+    assert "AI" in str(cash.compare([c], ai=True)[1])
+    _, scenario = cash.scenarios(c, {"close": 30})
+    assert "내재 CAGR" in str(scenario) and "미확인 단기차입" not in str(scenario)
+
+
+def test_common_close_for_both_eps_multiples():
+    report = {
+        "complete": True,
+        "rows": [["", "", "", "2025-01-07", value] for value in [4, 1, 1, 1, 0.5]],
+        "notes": [],
+        "sources": [],
+    }
+    price = {
+        "symbol": "XYZ",
+        "currency": "USD",
+        "auto_adjust": False,
+        "bars": [{"time": "2025-01-10", "close": 70}],
+    }
+    tool.add_multiples(report, "XYZ", price, "2025-01-12")
+    assert (
+        "17.5000배" in str(report)
+        and "20.0000배" in str(report)
+        and "2.5000배 높습니다" in str(report)
+    )
+    with pytest.raises(ValueError):
+        tool.add_multiples(report, "XYZ", {**price, "auto_adjust": True}, "2025-01-12")
+
+
+def test_rank_prioritizes_same_sic_and_excludes_foreign(monkeypatch):
+    monkeypatch.setattr(
+        cash,
+        "sec_symbols",
+        lambda: [
+            {"cik": str(i), "ticker": s} for i, s in enumerate(["ZZ", "YY", "XX"])
+        ],
+    )
+
+    def fetch(fn, url):
+        i = int(url[-6])
+        return {
+            "sic": ("1234", "1244", "1234")[i],
+            "filings": {
+                "recent": {
+                    "form": ["20-F" if i == 0 else "10-Q"],
+                    "filingDate": ["2025-01-01"],
+                }
+            },
+        }
+
+    assert cash.rank_peers(["ZZ", "YY", "XX"], company(), "2025-02-01", fetch) == [
+        "XX",
+        "YY",
+    ]

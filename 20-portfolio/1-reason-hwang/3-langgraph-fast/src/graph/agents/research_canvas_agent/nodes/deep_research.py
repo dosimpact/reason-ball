@@ -307,6 +307,7 @@ class _ResearchTools:
         self.synthesis_at = float("inf")
         self.catalog_reads = 0
         self.edit_attempts = 0
+        self.validated_edit = False
         self.has_evidence = False
         self.sec_rechecks: dict[str, tuple] = {}
         self.attempted_evidence = False
@@ -408,6 +409,8 @@ class _ResearchTools:
         evidence = self._read_tool_result(result)
         if name == "calculate_valuation" and evidence.get("status") in {"invalid", "no_solution"}:
             self.valuation_error = evidence.get("error")
+        if editing and evidence.get("status") == "staged":
+            self.validated_edit = True
         if editing and (evidence.get("status") == "staged" or (evidence.get("status") == "rejected" and evidence.get("retryable") is False)):
             self.finalizing = True
             if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
@@ -1167,7 +1170,7 @@ def prepare_research(
     if focus and not pilot:
         return PreparedResearch(
             dependencies, state, deadline, finish, fail,
-            lambda: run_plan(question, ticker, model, cash, guard, skill_messages),
+            lambda: run_plan(question, ticker, model, cash, guard, skill_messages,read),
         )
     return PreparedResearch(
         dependencies, state, deadline, finish, fail,

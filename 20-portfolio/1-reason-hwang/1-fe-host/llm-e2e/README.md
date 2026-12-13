@@ -124,3 +124,25 @@ SEC_PILOT_GEMMA_HOLDOUT=1 LLM_E2E_BASE_URL=http://127.0.0.1:32973 LLM_E2E_RUN_ID
 홀드아웃은 화면에 표시된 답변의 주장과 실제로 열어 본 공시 발췌를 평가한다. Playwright의 통과는 증거 수집에 대한 결과다. [Canvas 답변·공시·판정](../../assets/sec-modeling/gemma-graph-canvas-results.json)은 [통제된 검색·답변 비교](../../assets/sec-modeling/gemma-graph-protocol.md)와 별도로 기록한다.
 
 워크스페이스 루트에서 `python3 1-fe-host/llm-e2e/reports/graph-rag/render.py --metrics-only`로 커밋된 자원 측정치만 갱신할 수 있다. 새 회차의 답변과 화면까지 반영할 때는 같은 스크립트를 옵션 없이 실행한다. 이때 해당 실행의 `reports/runs/<runId>/cases`에 실제 캡처 파일이 있어야 한다.
+
+## 고정 문항과 일반화 검증 · RC-QA-003
+
+`CANVAS_SUITE=fixed`는 원문 47개, `CANVAS_SUITE=transfer`는 별도 일반화 3개다. 위 Playwright 명령에서 선택한다. 지정하지 않으면 기존 시나리오를 유지한다. 케이스 파일과 참조값은 테스트에서만 읽는다. 한 워커로 실행한다.
+
+```sh
+# 모델 호출 없이 라우팅, 독립 계산, 시점이 고정된 공개 자료 검산
+pnpm -C 3-langgraph-fast test:canvas:quality
+pnpm -C 3-langgraph-fast test:canvas:quality --suite transfer
+
+# 별도 실행 허가와 기존 로컬 모델 프록시, 검증용 Host가 필요하다.
+# 호출마다 비어 있는 고유 절대 경로를 쓴다. --only 생략 시 전체를 순차 호출한다.
+pnpm -C 3-langgraph-fast test:canvas:capture "$FIRST" --only 21 30 31
+pnpm -C 3-langgraph-fast test:canvas:capture "$RETRY" --only 21
+
+# 저장된 응답만 판정한다. 실제 웹 수집 폴더도 --capture로 전달할 수 있다.
+pnpm -s -C 3-langgraph-fast test:canvas:quality --capture "$FIRST" --rerun "$RETRY" --only 21 30 31
+```
+
+그래프는 메모리 체크포인트와 새 작업본으로 실행한다. 사례별 `evidence.json`에 원문, 응답, 활동, 경과 시간, 블록과 링크를 남기고 `draft.json`에 문서와 OpenUI 프로그램을 보관한다. 웹은 실제 표 본문 행 수와 선 그래프 경로 수도 수집한다. 화면에 관측된 도구 활동은 내부 HTTP 요청 수와 다르다. 토큰과 캐시 토큰은 모델 콜백이 모두 제공할 때만 기록한다. 결정론적 경로에 누락된 토큰은 0으로 환산하지 않는다.
+
+평가자는 실행 전 `quality.py`의 RUBRIC과 문항별 기준을 확인한다. `--review` 파일은 두 캡처 파일을 순서대로 연결한 SHA-256 해시별 객체다. facts·analysis·sources·fulfillment·ux·efficiency는 각 기준 순서대로 `{"pass":true,"evidence":"판정 근거"}` 배열을 사용한다. gates의 number·unit·period·provenance는 각각 같은 형식의 단일 객체다. 관련 근거가 없으면 비워 둔다. 25·25·15·15·15·5점 중 일부만 검증됐을 때 총점과 평균은 null이다. 효율은 관측된 90초·16회 이내와 도구 오류 유무를 확인한다. 자동 검사는 위반한 축을 감점하며 의미 평가는 대체하지 않는다. 실패·미평가·재시도 이력을 보존하고 미완료 시 종료 코드 1을 반환한다. 저장 시점이 다른 자료는 기준일과 참조 자료를 함께 검토한다.

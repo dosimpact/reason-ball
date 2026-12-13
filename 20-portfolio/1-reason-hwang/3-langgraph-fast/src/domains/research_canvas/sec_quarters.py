@@ -332,7 +332,7 @@ def eps_comparison(annual, quarters, cik):
     else:
         message += "동일 회계연도의 연속된 독립 4분기 미확인 · 합산 보류."
     return {
-        "title": "연간·분기 희석 EPS 대조",
+        "title": "연간·분기 희석 EPS 대조","complete":complete,
         "headers": ["구분", "시작일", "종료일", "제출일", "USD/주", "공시"],
         "rows": table,
         "notes": [

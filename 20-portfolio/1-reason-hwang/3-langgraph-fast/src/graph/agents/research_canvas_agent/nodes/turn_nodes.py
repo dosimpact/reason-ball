@@ -197,9 +197,10 @@ def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
             if (canvas_agent is research_brief and not pilot and not answer_only
                     and not (request.program or request.canvas or request.blocks or request.reference_ids
                              or request.quote or request.history)
-                    and set(request.skillIds or []) <= {"macro-data"}
+                    and set(request.skillIds or []) <= {"macro-data", "market-data"}
                     and verified_observation_request(request.question) in {
-                        "policy_rate", "global_liquidity", "cost_pass_through", "inflation", "liquidity",
+                        "policy_rate", "global_liquidity", "cost_pass_through", "inflation", "liquidity", "positioning",
+                        "inflation_expectations", "drawdowns", "wti", "vix", "fred_single",
                     }):
                 update = await execute(request, turn.write)
                 turn.stage(update, turn.draft_for_editing(), connected=False)
@@ -279,7 +280,10 @@ async def _research_step(state: ResearchCanvasState, action, *, asynchronous: bo
         partial = research.fail(error)
         guard = research.dependencies.guard
         # Never commit an interrupted edit or a result pending mandatory filing verification.
-        if (partial.observations and not guard.sec_rechecks and not guard.edit_attempts
+        if action is call_model and guard.validated_edit and not guard.sec_rechecks:
+            # Only the post-edit summary timed out. The validated batch already exists.
+            research.state.update(answer=AIMessage(content=partial.brief), route="__end__")
+        elif (partial.observations and not guard.sec_rechecks and not guard.edit_attempts
                 and action in (run_tools, call_model)):
             research.state.update(answer=AIMessage(content=partial.brief), route="__end__")
         else:

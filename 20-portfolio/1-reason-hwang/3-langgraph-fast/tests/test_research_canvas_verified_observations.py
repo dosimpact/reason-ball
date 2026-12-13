@@ -177,10 +177,12 @@ async def test_inflation_expectations_have_separate_rates_and_probability_series
     programs = [event["program"] for event in events if event["type"] == "patch"]
     assert len(programs) == 2
     for series, program in zip(("T10YIE", "STLPPM"), programs, strict=True):
-        assert 'Query("research_canvas_fred"' in program and series in program
+        assert 'Chart("line",[' in program and series in program
+        assert 'Query(' not in program
+        assert ('99.999999' if series == "STLPPM" else '2.2') in program
     answer = next(event["message"] for event in events if event["type"] == "answer")
     assert "2025-05-01 2.20%" in answer
-    assert "2025-05-01 0.99999999 (0–1)" in answer
+    assert "2025-05-01 100.00%" in answer
     assert "향후 12개월" in answer
     assert reads.count("T10YIE") == 1
     assert reads.count("STLPPM") == (2 if first_probability_error else 1)
@@ -279,3 +281,32 @@ def test_cost_pass_through_matches_scope_instead_of_fixed_prompt():
 def test_explicit_fred_chart_requests_route_by_exact_series(question, kind, series):
     assert verified_observations.verified_observation_request(question) == kind
     assert list(verified_observations.FRED_CHART_SERIES[kind]) == [series]
+
+
+def test_fred_probability_validates_dates_scale_and_series():
+    snapshot = {"series": "STLPPM", "rows": [
+        {"date":"2025-03-01","value":1.02},
+        {"date":"2025-02-01","value":0.743},
+        {"date":"2025-01-01","value":0},
+        {"date":"2025-02-01","value":None},
+        {"date":"2025-05-01","value":float("nan")},
+        {"date":"bad","value":1},
+    ]}
+    assert verified_observations.fred_points("T10YIE", snapshot) == []
+    assert verified_observations.fred_points("STLPPM", snapshot) == [
+        {"date":"2025-01-01","value":0}, {"date":"2025-02-01","value":74.3}
+    ]
+
+
+@pytest.mark.asyncio
+async def test_missing_probability_never_draws_empty_chart():
+    async def read(query):
+        return {"series": query.series, "rows": []}
+
+    graph = build_research_canvas_agent(reader=read, validator=valid)
+    events = [event async for event in graph.astream(
+        {"question": "T10YIE 및 STLPPM의 흐름을 알려줘"}, stream_mode="custom")]
+    patches = [event["program"] for event in events if event["type"] == "patch"]
+    assert len(patches) == 2
+    assert all("Chart(" not in program for program in patches)
+    assert "불러오지 못했습니다" in next(x["message"] for x in events if x["type"]=="answer")

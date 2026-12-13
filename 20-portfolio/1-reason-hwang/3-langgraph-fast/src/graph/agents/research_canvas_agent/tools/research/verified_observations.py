@@ -1,6 +1,7 @@
 """Recognize stand-alone evidence requests that already have typed readers and views."""
 
 import asyncio
+import math
 import re
 from collections import defaultdict
 from datetime import date
@@ -37,11 +38,6 @@ _CUSTOM_PASS_THROUGH_SCOPE = re.compile(r"\d+\s*(?:거래일|주|개월|분기|�
 _PATTERNS = {
     "global_liquidity": r"(?:글로벌|세계)\s*유동성\s*대시보드(?:를)?\s*(?:만들어|보여)\s*(?:줘|주세요)",
     "policy_rate": r"(?:(?:FRED|프레드)(?:의|에서)?\s*)?미국(?:의)?\s*(?:기준|정책)\s*금리(?:의)?\s*(?:추이|흐름|변화)(?:를|을)?(?:\s*(?:보여|알려|그려)\s*(?:줘|주세요))?",
-    "wti": r"FRED(?:의)?\s+WTI\s+현물\s+가격\s*\(DCOILWTICO\)(?:을|를)\s+선\s*그래프로\s+보여\s*주고\s+"
-           r"관측일과\s+배럴당\s+달러\s+단위를\s+표시해\s*(?:줘|주세요)",
-    "vix": r"FRED(?:의)?\s+VIX\s+지수\s*\(VIXCLS\)(?:을|를)\s+관측일별\s+선\s*그래프로\s+보여\s*(?:줘|주세요)",
-    "inflation_expectations": r"시장이\s+보는\s+기대\s*인플레이션과\s+앞으로\s+PCE\s+상승률이\s+"
-                              r"2\.5\s*%를\s+넘을\s+확률은\s+최근\s+어떻게\s+움직였어(?:요)?",
     "liquidity": r"최근\s*13주(?:의)?\s+연준\s+순유동성\s+변화를\s+보여\s*주고,?\s+"
                  r"어떤\s+항목이\s+변화에\s+가장\s+크게\s+기여했는지\s+비교해\s*(?:줘|주세요)",
     "inflation": r"미국\s+물가\s+모니터를\s+만들어\s*(?:줘|주세요)[.!]?\s*"
@@ -54,7 +50,26 @@ _PATTERNS = {
 }
 
 
+def single_fred_series(question):
+    """Only standalone chart requests. Keep transformations and custom windows in research."""
+    if not (re.search("FRED", question, re.I) and re.search(r"그래프|차트|추이", question)):
+        return None
+    if re.search(r"비교|상관|전년|전월|변화율|이동평균|분석|최근\s*\d|\d{4}년|\d+개|부터|대비", question):
+        return None
+    codes = re.findall(r"(?<![A-Z0-9_])[A-Z][A-Z0-9_]{1,79}(?![A-Z0-9_])", question)
+    ids = set(codes) - {"FRED", "WTI", "VIX", "USD", "CBOE"}
+    return ids.pop() if len(ids) == 1 else None
+
+
 def verified_observation_request(question):
+    compact = re.sub(r"\s+", "", question.upper())
+    if (re.search(r"T10YIE|기대인플레|10년손익분기", compact)
+            and ("STLPPM" in compact or ("PCE" in compact and re.search(r"2\.5%[를을]?(넘|초과|상회)", compact)
+                                       and "확률" in compact))
+            and not re.search(r"(?<!\d)5년|근원|CPI|상관|회귀|[0-9]년간", compact)):
+        return "inflation_expectations"
+    if code := single_fred_series(question):
+        return {"DCOILWTICO": "wti", "VIXCLS": "vix"}.get(code, "fred_single")
     if (_PASS_THROUGH_INTENT.search(question)
             and not _CUSTOM_PASS_THROUGH_SCOPE.search(question)
             and all(re.search(pattern, question, re.IGNORECASE | re.DOTALL) for pattern in _PASS_THROUGH_SCOPE)):
@@ -83,6 +98,53 @@ FRED_CHART_SERIES = {
         "STLPPM": "향후 12개월 PCE 상승률 2.5% 초과 확률",
     },
 }
+
+
+def fred_points(series, snapshot):
+    """Normalize the FRED fraction once. Keep the actual observation dates."""
+    if snapshot.get("series", series) != series or snapshot.get("error"):
+        return []
+    points = {}
+    for row in snapshot.get("rows") or []:
+        try:
+            day = date.fromisoformat(row["date"]).isoformat()
+            value = row["value"]
+        except (TypeError, ValueError, KeyError):
+            continue
+        if type(value) not in (int, float) or not math.isfinite(value):
+            continue
+        if series == "STLPPM":
+            if not 0 <= value <= 1:
+                continue
+            value = round(value * 100, 10)
+        points[day] = value
+    return [{"date": day, "value": points[day]} for day in sorted(points)]
+
+
+def fred_unit(series, snapshot):
+    return {"STLPPM": "%", "T10YIE": "%", "DGS10": "%", "VIXCLS": "포인트",
+            "DCOILWTICO": "USD/배럴", "PCOPPUSDM": "USD/톤"}.get(series, snapshot.get("unit") or "단위 미확인")
+
+
+def fred_note(series, snapshot):
+    points = fred_points(series, snapshot)
+    title = FRED_CHART_SERIES["inflation_expectations"].get(series, "FRED")
+    if not points:
+        return f"답변 생성 시점에 {title}({series}) 관측값을 불러오지 못했습니다."
+    coverage = f"{points[0]['date']}~{points[-1]['date']} · {len(points)}건"
+    if title == "FRED":
+        last = points[-1]
+        label = {"DCOILWTICO": "WTI 현물", "VIXCLS": "CBOE VIX 지수", "DGS10": "미국 10년물 국채 수익률",
+                 "PCOPPUSDM": "월별 구리 가격"}.get(series, snapshot.get("frequency") or "관측값")
+        return (f"FRED {series} {label} · {coverage}. 마지막 관측일 {last['date']} "
+                f"{last['value']:,.6g} {fred_unit(series, snapshot)}.")
+    definition = ("월별 세인트루이스 연은 모형 추정치" if series == "STLPPM"
+                  else "일별 명목 국채와 물가연동 국채의 수익률 차이")
+    values = " → ".join(f"{row['date']} {row['value']:.2f}%" for row in points[-2:])
+    change = ""
+    if len(points) > 1:
+        change = f" (직전 대비 {points[-1]['value'] - points[-2]['value']:+.3f}%p)"
+    return f"{title}({series}) · {definition} · {coverage} · {values}{change}."
 
 
 def _cost_pass_through_summary(snapshots):
@@ -204,23 +266,7 @@ def verified_fred_summary(kind, snapshots):
         return _policy_rate_summary(snapshots)
     if kind == "cost_pass_through":
         return _cost_pass_through_summary(snapshots)
-    findings = []
-    for series, title in FRED_CHART_SERIES[kind].items():
-        rows = snapshots[series].get("rows") or []
-        if not rows:
-            findings.append(f"답변 생성 시점에 {title}({series}) 관측값을 불러오지 못했습니다.")
-            continue
-        latest = rows[-1]
-        if series == "DCOILWTICO":
-            findings.append(f"FRED DCOILWTICO의 마지막 관측일 {latest['date']} WTI 현물은 배럴당 {latest['value']:,.2f} USD입니다.")
-        elif series == "VIXCLS":
-            findings.append(f"FRED VIXCLS의 마지막 관측일 {latest['date']} CBOE VIX는 {latest['value']:,.2f}포인트입니다.")
-        else:
-            if series == "STLPPM":
-                values = " → ".join(f"{row['date']} {row['value']:.8g} (0–1)" for row in rows[-2:])
-            else:
-                values = " → ".join(f"{row['date']} {row['value']:.2f}%" for row in rows[-2:])
-            findings.append(f"{title}({series})의 최근 두 관측값은 {values}입니다.")
+    findings = [fred_note(series, data) for series, data in snapshots.items()]
     if kind == "inflation_expectations":
         findings.extend([
             "T10YIE는 명목 국채와 물가연동 국채 수익률 차이로, 향후 10년 평균 인플레이션의 시장 지표입니다.",

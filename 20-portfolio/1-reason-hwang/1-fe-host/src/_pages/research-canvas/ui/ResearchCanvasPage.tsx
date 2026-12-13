@@ -290,7 +290,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     setCanvases(canvasesRef.current);
   }, [showCanvas]);
 
-  const loadCanvas = useCallback(async (thread?: string, reload = false) => {
+  const loadCanvas = useCallback(async (thread?: string) => {
     loadRequest.current?.abort();
     threadStatusRef.current = undefined;
     setThreadStatus(undefined);
@@ -308,14 +308,8 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     loadRequest.current = controller;
     setSyncing(true);
     try {
-      // Reload returns to the landing page only when the previous thread is idle.
       const busy = await isCanvasThreadRunning(thread, controller.signal).catch(() => undefined);
       if (controller.signal.aborted) return;
-      if (reload && busy === false) {
-        requestedThread.current = undefined;
-        setCanvasLocation();
-        return;
-      }
       if (busy) observeThread(thread, true);
       let draft = await getDraft(thread, controller.signal);
       if (controller.signal.aborted) return;
@@ -350,8 +344,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         if (share || url.searchParams.get("view") === "library" || window.location.href !== url.href) return;
         const thread = url.searchParams.get("thread")
           ?? items.find(item => item.id === url.searchParams.get("id"))?.threadId;
-        const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-        return loadCanvas(thread, navigation?.type === "reload");
+        return loadCanvas(thread);
       }).catch(error => {
         if (!controller.signal.aborted) setError(errorMessage(error));
       }).finally(() => {

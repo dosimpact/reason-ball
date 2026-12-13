@@ -13,6 +13,8 @@
     "start:sec-analysis": "SEC_CLASSIFICATION_PROVIDER=oauth-responses SEC_EXTRACTION_BASE_URL=\"${SEC_EXTRACTION_BASE_URL:-http://127.0.0.1:2890/v1}\" pnpm run start",
     "build": "uv build",
     "test": "uv run pytest",
+    "test:canvas:quality": "PYTHONPATH=src uv run python tests/canvas_quality/quality.py",
+    "test:canvas:capture": "PYTHONPATH=src uv run python tests/canvas_quality/capture.py",
     "test:wheel": "uv run --no-project python scripts/validate_installed_wheel.py",
     "api:run": "cd bruno-api-tests && sh -c 'case \"$1\" in 01-langgraph/*|02-modeling/*) exec bru run \"$@\" ;; *) echo \"Expected a Bruno path under 01-langgraph/ or 02-modeling/\" >&2; exit 2 ;; esac' --",
     "test:api": "cd bruno-api-tests && ../node_modules/.bin/bru run -r 01-langgraph 02-modeling --env local",

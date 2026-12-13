@@ -10,12 +10,16 @@ from langchain_core.tools import tool
 
 from domains.research_canvas.cash_flow import (
     compare,
+    continuous,
     duration,
     load_company,
+    quality_notes,
+    rank_peers,
     scenarios,
     treasury,
 )
 from domains.research_canvas.data import ResearchCanvasDataError
+from domains.research_canvas.flow_reconciliation import disclosure_bridge
 from domains.research_canvas.sec_quarters import reconcile_eps
 
 from ...schemas import ClosingPriceQuery
@@ -117,10 +121,15 @@ def fetcher():
 
 def cash_tool(read):
     @tool
-    async def research_cash_flows(symbols: list[str], valuation: bool = False) -> dict:
+    async def research_cash_flows(
+        symbols: list[str],
+        valuation: bool = False,
+        auto_peers: bool = False,
+        ai: bool = False,
+    ) -> dict:
         """Compare up to three US SEC issuers by exact common periods and USD cash flows. Optional valuation for the first issuer only."""
         symbols = list(dict.fromkeys(s.upper() for s in symbols))
-        if not 1 <= len(symbols) <= 3 or not all(
+        if not 1 <= len(symbols) <= (4 if auto_peers else 3) or not all(
             re.fullmatch(r"[A-Z][A-Z0-9.-]{0,9}", s) for s in symbols
         ):
             return {"status": "invalid", "error": "미국 상장 티커 1~3개 필요"}
@@ -165,13 +174,40 @@ def cash_tool(read):
             if not bar:
                 notes.append("최근 USD 미조정 종가 미확인 · 가격 기반 역산 생략")
         cutoff = bar["time"] if bar else today
-        for symbol in symbols:
+        fetch = fetcher()
+        pending = list(symbols)
+        while pending:
+            symbol = pending.pop(0)
             try:
                 company = await asyncio.wait_for(
-                    asyncio.to_thread(load_company, symbol, cutoff, fetcher()), 13
+                    asyncio.to_thread(load_company, symbol, cutoff, fetch), 10
                 )
+                if auto_peers and companies:
+                    own = {(r["start"], r["end"]) for r in companies[0]["rows"][-4:]}
+                    aligned = [
+                        r for r in company["rows"] if (r["start"], r["end"]) in own
+                    ]
+                    if (
+                        company["stale"]
+                        or "충돌" in company["audit"].values()
+                        or not continuous(aligned)
+                        or not all(r["sales"] for r in aligned)
+                    ):
+                        continue
                 companies.append(company)
                 sources.append([symbol + " Companyfacts", company["link"]])
+                if auto_peers and len(companies) == 2:
+                    break
+                if auto_peers and pending:
+                    try:
+                        pending = await asyncio.wait_for(
+                            asyncio.to_thread(
+                                rank_peers, pending, company, cutoff, fetch
+                            ),
+                            7,
+                        )
+                    except (TimeoutError, ResearchCanvasDataError):
+                        pending = pending[:1]
             except (
                 TimeoutError,
                 ResearchCanvasDataError,
@@ -181,9 +217,27 @@ def cash_tool(read):
                 IndexError,
             ):
                 notes.append(symbol + " · SEC 동일 기간 현금흐름 확인 불가")
+                if auto_peers and not companies:
+                    break
         if valuation and companies and companies[0]["symbol"] == symbols[0]:
             models, details = scenarios(companies[0], bar)
-            notes.extend(details)
+            notes = details[:1] + notes + details[1:] + quality_notes(companies[0])
+            adjustments = []
+            if len(companies[0]["rows"]) >= 8:
+                try:
+                    adjustments, press = await asyncio.wait_for(
+                        asyncio.to_thread(disclosure_bridge, companies[0]), 6
+                    )
+                    if press:
+                        sources.append(["실적 발표 조정표", press])
+                except (TimeoutError, ResearchCanvasDataError, ValueError, IndexError):
+                    adjustments = []
+            notes.extend(
+                adjustments
+                or [
+                    "회사 발표 기준과의 차이 미확인 · 처분대금 등 조정 항목은 표준 FCF에서 제외했습니다."
+                ]
+            )
             try:
                 day, rate, url = await asyncio.wait_for(
                     asyncio.to_thread(treasury, cutoff), 5
@@ -196,7 +250,14 @@ def cash_tool(read):
                 notes.append("미 재무부 금리 미확인")
         if len(companies) < 2:
             notes.append("비교 가능한 동종사 자료 미확보")
-        rows, details = compare(companies) if companies else ([], [])
+        rows, details = compare(companies, ai=ai) if companies else ([], [])
+        if not valuation and rows:
+            notes.insert(
+                0,
+                " · ".join(item for item in details if "TTM FCF 마진" in item)
+                or "일부 기간만 확인되어 직접 비교를 보류합니다.",
+            )
+            details = [line for line in details if "TTM FCF 마진" not in line]
         return {
             "status": "ready" if rows else "no_data",
             "rows": rows,
@@ -212,6 +273,7 @@ def cash_tool(read):
                 "FCF",
                 "주식보상",
                 "FCF 마진",
+                "전년 동기 대비 영업현금 / 마진 변화",
                 "원문",
             ],
             "notes": notes
@@ -224,7 +286,7 @@ def cash_tool(read):
     return research_cash_flows
 
 
-async def run_plan(question, ticker, model, tool, guard, skills):
+async def run_plan(question, ticker, model, tool, guard, skills, read=None):
     from langchain_core.messages import AIMessage
 
     mode = intent(question)
@@ -265,6 +327,9 @@ async def run_plan(question, ticker, model, tool, guard, skills):
         )
         if not symbols and ticker:
             symbols = [ticker]
+        auto_peers = len(symbols) <= 1 and bool(
+            re.search("동종|유사기업|peer", question, re.IGNORECASE)
+        )
         if not symbols or (
             len(symbols) == 1
             and re.search("동종|유사기업|peer", question, re.IGNORECASE)
@@ -274,7 +339,7 @@ async def run_plan(question, ticker, model, tool, guard, skills):
                     proposal = await model.ainvoke(
                         [
                             SystemMessage(
-                                content="Return only a JSON array of US SEC issuer symbols. Target first, followed by one closest operating peer if requested. No funds. [] if uncertain."
+                                content="Return only a JSON array of US SEC issuer symbols. Target first, followed by three closest operating peers if requested in order of business model similarity. Prefer same SIC domestic US-GAAP 10-Q filers, exclude foreign issuers with only 20-F. No funds. [] if uncertain."
                             ),
                             HumanMessage(content=question),
                         ]
@@ -316,6 +381,23 @@ async def run_plan(question, ticker, model, tool, guard, skills):
                 return AIMessage(
                     content="SEC 연간 희석 EPS 미확인. 분기 차감이나 추정으로 보완하지 않았습니다."
                 )
+            if read and re.search(r"PER|P/E|주가수익", question, re.IGNORECASE):
+                try:
+                    price = await asyncio.wait_for(
+                        read(ClosingPriceQuery(ticker=symbols[0], count=2)), 8
+                    )
+                    add_multiples(report, symbols[0], price, date.today().isoformat())
+                except (
+                    TimeoutError,
+                    ValueError,
+                    KeyError,
+                    IndexError,
+                    TypeError,
+                    ResearchCanvasDataError,
+                ):
+                    report["notes"].append(
+                        "완료 종가·공시 시점 또는 독립 4분기 미확인으로 PER 비교 보류."
+                    )
             guard.observations["cash"] = {"tool": "reconcile_eps", "payload": report}
             guard.has_evidence = True
             guard._emit_activity("annual-eps", "reconcile_eps", "success", "대조 완료")
@@ -328,7 +410,12 @@ async def run_plan(question, ticker, model, tool, guard, skills):
             "cash-comparison", tool.name, "running", "기간·통화·공시 원문 대조 중"
         )
         payload = await tool.ainvoke(
-            {"symbols": symbols[:3], "valuation": mode == "value"}
+            {
+                "symbols": symbols[: 4 if auto_peers else 3],
+                "valuation": mode == "value",
+                "auto_peers": auto_peers,
+                "ai": bool(re.search("AI|인공지능", question, re.IGNORECASE)),
+            }
         )
         guard._emit_activity(
             "cash-comparison",
@@ -358,7 +445,7 @@ async def run_plan(question, ticker, model, tool, guard, skills):
                 response = await model.ainvoke(
                     [
                         SystemMessage(
-                            content="근거 범위에서 핵심 판단, 반대 해석과 다음에 검증할 지표를 한국어 세 문장으로 작성. 숫자·URL·편집 주장 금지. 시나리오는 가상이며 투자 권유 금지."
+                            content=f"실제 기준일 {date.today().isoformat()}. SEC 공시와 대조 결과는 입력에 명시됨. 시점이나 진위를 임의 추측하지 마세요. 근거 범위에서 핵심 판단, 반대 해석과 다음에 검증할 지표를 한국어 세 문장으로 작성. 숫자·URL·편집 주장 금지. 시나리오는 가상이며 투자 권유 금지."
                         ),
                         *skills,
                         HumanMessage(
@@ -374,9 +461,40 @@ async def run_plan(question, ticker, model, tool, guard, skills):
                     ]
                 )
                 if response.text.strip() and not re.search(
-                    r"\d|https?://|가상|제공된 자료|시뮬레이션", response.text
+                    r"\d|https?://|가상|제공된 자료|시뮬레이션|미래|검증|가정된|확인할 수 없|기준일|아닙니다|날짜",
+                    response.text,
                 ):
-                    payload["notes"].insert(0, response.text.strip()[:460])
+                    payload["notes"].insert(1, response.text.strip()[:460])
         except Exception:  # noqa: BLE001 - retain verified tool data
             payload["notes"].append("추가 해석 실패 · 검산한 근거만 표시합니다.")
     return AIMessage(content="\n\n".join(payload["notes"])[:2350])
+
+
+def add_multiples(report, symbol, price, as_of):
+    bar = price["bars"][-1]
+    rows = report["rows"]
+    if not (
+        report["complete"]
+        and price["symbol"].upper() == symbol
+        and price["currency"] == "USD"
+        and price["auto_adjust"] is False
+        and 1 <= duration(bar["time"], as_of) <= 8
+        and bar["close"] > 0
+        and all(r[3] <= bar["time"] for r in rows)
+    ):
+        raise ValueError("inconsistent date or share basis")
+    annual = float(rows[0][4])
+    total = sum(float(r[4]) for r in rows[1:])
+    if min(annual, total) <= 0:
+        report["notes"].append("EPS가 0 이하라 두 PER 비교는 의미가 없습니다.")
+        return
+    a, b = bar["close"] / annual, bar["close"] / total
+    report["notes"].insert(
+        1,
+        f"{symbol} {bar['time']} 미조정 완료 종가 {bar['close']:.2f} USD 적용 · 연간 EPS 기준 {a:.4f}배, 동일 회계연도 분기합 기준 {b:.4f}배. 분기합 기준이 {abs(b - a):.4f}배 "
+        + ("높습니다." if b > a else "낮습니다." if b < a else "차이로 같습니다.")
+        + " 해당 연도 말 TTM 기준이며 이후 분기는 미포함.",
+    )
+    report["sources"].append(
+        ["종가", f"https://finance.yahoo.com/quote/{symbol}/history/"]
+    )

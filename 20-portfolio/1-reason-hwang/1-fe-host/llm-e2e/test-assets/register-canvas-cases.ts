@@ -115,7 +115,13 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
         }));
         const readText = async (region: ReturnType<Page["locator"]>) =>
           await region.count() ? region.innerText({ timeout: 5000 }) : "";
+        const observedTools = log.locator('ol[aria-label="도구 호출 목록"] > li');
         const evidence = {
+          renderedRows: await canvas.locator("table").evaluateAll(tables =>
+            tables.map(table => table.querySelectorAll("tbody tr").length)),
+          lineCharts: await canvas.locator('svg[aria-label^="line chart"] path').count(),
+          toolCalls: (await observedTools.count()) || undefined,
+          answer: await readText(log.locator(".research-canvas-chat-answer, .research-canvas-inline-answer").last()),
           id: scenario.id,
           groupId: scenario.groupId,
           input: scenario.prompt,

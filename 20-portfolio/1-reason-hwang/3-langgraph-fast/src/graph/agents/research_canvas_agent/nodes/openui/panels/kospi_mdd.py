@@ -168,3 +168,18 @@ def kospi_overview() -> list[tuple[list[str], list[str]]]:
             ],
         ),
     ]
+
+
+def drawdown_snapshot(name, payload, panel):
+    ranked = panel.plot == "ranking"
+    rows = payload["top"][:panel.limit] if ranked else payload["rows"]
+    fields = ["period", *panel.value_fields]
+    headers = [_KOSPI_COLUMNS[field] for field in fields]
+    values = [[row.get(field) for field in fields] for row in rows]
+    note = (f"Npay 증권 · {payload['firstDate']}~{payload['asOf']} · {len(rows)}개 연도 · "
+            "선행 장중 고가 대비 이후 거래일 저가의 변동률, 현재 연도는 연중 누적")
+    source = payload.get("sourceUrl") or "https://stock.naver.com/domestic/index/KOSPI/price"
+    return [
+        f"{name}_table = Table({literal(headers)},{literal(values)})",
+        f'{name}_drawdown = Col([Caption({literal(note)}),{name}_table,Link("Npay 증권",{literal(source)})])',
+    ]

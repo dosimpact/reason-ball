@@ -73,6 +73,10 @@ from ..tools.research.market_rsi import describe_rsi, rsi_evidence, rsi_observat
 from ..tools.research.research_metrics import volume_profile_tool
 from ..tools.research.verified_observations import (
     FRED_CHART_SERIES,
+    fred_note,
+    fred_points,
+    fred_unit,
+    single_fred_series,
     read_verified_observations,
     verified_fred_summary,
     verified_observation_request,
@@ -1512,8 +1516,14 @@ def build_turn_execution(
             plan.edit_selected = plan.explain_canvas = False
             plan.inline = prepared_edit == "inline"
             plan.add_to_canvas = not plan.inline
-        elif verified_request in FRED_CHART_SERIES:
-            series = FRED_CHART_SERIES[verified_request]
+        elif verified_request in FRED_CHART_SERIES or verified_request == "fred_single":
+            if verified_request == "fred_single":
+                code = single_fred_series(request.question)
+                if code is None:
+                    raise ValueError("FRED 계열을 확인할 수 없습니다.")
+                series = {code: FRED_CATALOG.get(code, "FRED").split(";")[0]}
+            else:
+                series = FRED_CHART_SERIES[verified_request]
             snapshots = await asyncio.gather(*(read(FredQuery(series=code), verified_fred=True) for code in series))
             brief = verified_fred_summary(verified_request, dict(zip(series, snapshots, strict=True)))
             plan = Plan(
@@ -1694,9 +1704,12 @@ def build_turn_execution(
                             },
                         }
                     )
+                points = None
                 if panel.type == "fred" and isinstance(query, FredQuery):
+                    if verified_request in {"inflation_expectations", "wti", "vix", "fred_single"}:
+                        points = fred_points(query.series, snapshot)
                     catalog_entry = FRED_CATALOG.get(query.series)
-                    if verified_request in {"policy_rate", "global_liquidity"}:
+                    if verified_request in {"policy_rate", "global_liquidity", "inflation_expectations"}:
                         panel_title = f"{panel.title} ({query.series})"
                     elif catalog_entry:
                         subject = catalog_entry.split("; ", 1)[0]
@@ -1752,7 +1765,7 @@ def build_turn_execution(
                                 ),
                             ]
                         )
-                elif not reused and query and not (sec_fiscal or price_detail):
+                elif not reused and query and not (sec_fiscal or price_detail or points):
                     if isinstance(query, PriceQuery):
                         binding = bindings.get(
                             (query.ticker, query.interval, query.count)
@@ -1817,7 +1830,11 @@ def build_turn_execution(
                         if key in observations
                     }) if panel.plot == "table" and graph_context else {}
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if observed.get("tool") == "calculate_valuation":
+                    if verified_request == "drawdowns":
+                        from .openui.panels.kospi_mdd import drawdown_snapshot
+                        lines.extend(drawdown_snapshot(name, payload, panel))
+                        content = f"{name}_drawdown"
+                    elif observed.get("tool") == "calculate_valuation":
                         lines.extend(valuation_panel(name, payload))
                         content = f"{name}_model"
                     elif selected_graph_rows and agent_edit is None:
@@ -2017,6 +2034,24 @@ def build_turn_execution(
                         title = f"Title({_literal(fiscal_title)})"
                         metadata["title"] = fiscal_title
                     content = metric_view
+                elif isinstance(query, FredQuery) and points:
+                    # Freeze the observations used by the answer, including on reopen.
+                    note = fred_note(query.series, snapshot)
+                    unit = fred_unit(query.series, snapshot)
+                    fmt = "percent" if unit in {"%", "Percent"} else "number"
+                    items = [f"Caption({_literal(note)})"]
+                    if len(points) > 1:
+                        lines.append(f'{display} = Chart("line",{_literal(points)},"date",["value"],"{fmt}")')
+                        items.append(display)
+                    table_rows = [[r["date"], r["value"]] for r in points]
+                    headers = ["관측일", f"{query.series} ({unit})"]
+                    lines.append(f"{settings} = Table({_literal(headers)},{_literal(table_rows)})")
+                    items.append(settings)
+                    items.append(f'Link("FRED {query.series}","https://fred.stlouisfed.org/series/{query.series}")')
+                    content = f"Col([{','.join(items)}])"
+                    metadata["analysisAt"] = datetime.now(UTC).isoformat()
+                elif isinstance(query, FredQuery) and points == []:
+                    content = f'ResearchCanvasData("fred",{data_name})'
                 elif isinstance(query, FredQuery) and panel.fred_display != "table":
                     lines.append(f"{display} = {_fred_plot(data_name)}")
                     table = f'ResearchCanvasData("fred",{data_name})'
@@ -2037,7 +2072,7 @@ def build_turn_execution(
                 else:
                     raise ValueError("패널에 조회 조건이 필요합니다.")
 
-                if query and not (sec_fiscal or price_detail):
+                if query and not (sec_fiscal or price_detail or points):
                     metadata["query"] = query.model_dump(exclude_none=True)
                     controls = []
                     if isinstance(query, PriceQuery) and rsi_period is None and not reused:
@@ -2256,7 +2291,7 @@ def build_turn_execution(
         if added_interpretation:
             answer += "\n\n조회 결과를 해석한 내용은 ‘근거 및 해석’에서 볼 수 있어요."
         if brief and plan.panels and not answer_only and not can_edit and not fiscal_only:
-            finding = brief if verified_request in {"cost_pass_through", "global_liquidity"} else research_lead(brief)
+            finding = brief if verified_request in {"cost_pass_through", "global_liquidity", "inflation_expectations", "drawdowns", "vix", "wti", "fred_single"} else research_lead(brief)
             if finding and finding not in answer:
                 answer = f"{finding}\n\n{answer}".strip()
         elif not prepared_edit and current and not patches and not answer_only and not can_edit:

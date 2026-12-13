@@ -7,7 +7,7 @@ const saved = {
 };
 
 for (const privateUrl of ["thread", "id"]) {
-  test(`opens on explicit ${privateUrl} navigation and returns home on reload`, async ({ page }) => {
+  test(`opens on explicit ${privateUrl} navigation and restores the same draft on reload`, async ({ page }) => {
     const fixture = await mockCanvasDrafts(page, { initial: saved });
     await page.addInitScript(canvas => {
       if (!localStorage.getItem("research-canvas-v1")) {
@@ -36,13 +36,7 @@ for (const privateUrl of ["thread", "id"]) {
     // Opening a private canvas normalizes its URL. Reload the original URL form.
     await page.evaluate(url => history.replaceState(null, "", url), entry);
     await page.reload();
-    await expect(page).toHaveURL(/\/research-canvas$/);
-    await expect(home).toBeVisible();
-    await expect(picker.getByRole("option", { name: saved.title, exact: true })).toHaveCount(1);
-    await expect(workspace).toHaveCount(0);
-    expect(fixture.reads).toEqual([saved.threadId]);
-
-    await page.getByRole("button", { name: `이어서 작업하기 ${saved.title}` }).click();
+    await expect(page).toHaveURL(new RegExp("thread=" + saved.threadId));
     await expect(heading).toBeVisible();
     expect(fixture.reads).toEqual([saved.threadId, saved.threadId]);
     expect(fixture.writes).toEqual([]);
