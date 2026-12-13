@@ -110,7 +110,9 @@ export async function graphAccess(
         if (!response.ok) return;
         const result = draft.parse(await response.clone().json());
         if (result.document.threadId !== id) throw new Error("Unexpected draft ID");
-        await recordDraft(user, id, result.document, result.revision);
+        // Draft PATCH already indexes manual edits. A newer revision observed on
+        // GET normally comes from a completed graph turn.
+        await recordDraft(user, id, result.document, result.revision, method === "GET");
       } };
     }
     if (path.length === 2 && method === "DELETE") {

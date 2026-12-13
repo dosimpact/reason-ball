@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { AppSidebar, SidebarSlot, SidebarSlotProvider } from "@/widgets/host-navigation";
-import { CanvasSidebarHistory } from "./CanvasSidebarHistory";
+import { CanvasOpening, CanvasSidebarHistory } from "./CanvasSidebarHistory";
 
 const items = Array.from({ length: 20 }, (_, i) => ({
   id: String(i), threadId: String(i), title: `시장 분석 ${i + 1}`,
@@ -38,5 +38,12 @@ export const Conversations: StoryObj<typeof meta> = {
     await expect(canvas.getByRole("button", { name: "개발 도구" })).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(history.getByRole("button", { name: "시장 분석 2" }));
     await expect(history.getByRole("button", { name: "시장 분석 2" })).toHaveAttribute("aria-current", "true");
+  },
+};
+
+export const Opening: StoryObj<typeof meta> = {
+  render: () => <CanvasOpening />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("status")).toHaveTextContent("대화를 불러오는 중…");
   },
 };

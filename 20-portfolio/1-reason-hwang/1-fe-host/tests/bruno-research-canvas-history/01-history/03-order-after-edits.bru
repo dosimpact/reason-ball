@@ -1,0 +1,64 @@
+meta {
+  name: history order after opening editing and chatting
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/research-canvas/threads
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  req.setHeader("Cookie", bru.getProcessEnv("CANVAS_COOKIE"));
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const baseUrl = bru.getEnvVar("baseUrl");
+  const headers = { Cookie: bru.getProcessEnv("CANVAS_COOKIE"), Origin: baseUrl };
+  const request = (method, path, data) => bru.sendRequest({
+    method, url: baseUrl + "/api/" + path, data, headers, validateStatus: null,
+  });
+  const history = "research-canvas/threads";
+  const threadId = "00000000-0000-4000-8000-000000000001";
+  const draft = "fastapi-langgraph/research-canvas/drafts/" + threadId;
+  const initial = res.getBody();
+  const nextPage = history + "?cursor=" + encodeURIComponent(initial.nextCursor);
+  const opened = await request("GET", draft);
+  const afterOpen = await request("GET", history);
+  test("opening an old draft keeps the first page stable", function () {
+    expect(opened.status).to.equal(200);
+    expect(afterOpen.data).to.deep.equal(initial);
+  });
+
+  const renamed = await request("PATCH", draft, { expectedRevision: 0, changes: { title: "Renamed history" } });
+  const reopened = await request("GET", draft);
+  const afterRename = await request("GET", history);
+  const renamedItem = (await request("GET", nextPage)).data.items.at(-1);
+  test("renaming updates the title but preserves the timestamp and order", function () {
+    expect(renamed.status).to.equal(200);
+    expect(reopened.status).to.equal(200);
+    expect(afterRename.data).to.deep.equal(initial);
+    expect(renamedItem.title).to.equal("Renamed history");
+    expect(renamedItem.updatedAt).to.equal(initial.items[0].updatedAt);
+  });
+
+  const run = await request("POST", "fastapi-langgraph/threads/" + threadId + "/runs/stream",
+    { assistant_id: "research_canvas_agent", input: { question: "Start a new turn" } });
+  const afterTurn = await request("GET", draft);
+  const reordered = await request("GET", history);
+  await request("GET", draft);
+  const reopenedAfterTurn = await request("GET", history);
+  test("the completed turn raises the thread once", function () {
+    expect(run.status).to.equal(200);
+    expect(afterTurn.status).to.equal(200);
+    expect(reordered.data.items[0].threadId).to.equal(threadId);
+    expect(reordered.data.items[0].updatedAt).to.not.equal(renamedItem.updatedAt);
+    expect(reopenedAfterTurn.data).to.deep.equal(reordered.data);
+  });
+}

@@ -1,16 +1,21 @@
 # Research Canvas history API tests
 
-Run these requests against an isolated Host with the [local auth fixture](../e2e/fixtures/canvas-auth.mjs). The fixture gives its first guest 25 saved threads with identical timestamps. The second guest starts with an empty history. No live Supabase project or graph server is needed.
+Run these requests against an isolated Host with the [local auth fixture](../e2e/fixtures/canvas-auth.mjs) and [draft fixture](graph-fixture.mjs). The auth fixture gives its first guest 25 saved threads with identical timestamps. The second guest starts with an empty history. The draft fixture lets the test open, rename, and complete a simulated turn on the oldest thread.
 
-From `1-fe-host`, start the fixture and Host in separate terminals.
+From `1-fe-host`, start each fixture and the Host in separate terminals.
 
 ```sh
 FIXTURE_PORT=46292 FIXTURE_FIRST_GUEST_THREADS=25 node tests/e2e/fixtures/canvas-auth.mjs
 ```
 
 ```sh
+FIXTURE_PORT=46293 node tests/bruno-research-canvas-history/graph-fixture.mjs
+```
+
+```sh
 NEXT_DIST_DIR=.next-bruno-history NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:46292 \
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=test-key pnpm dev --port 46291
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=test-key FASTAPI_RUNTIME_API_URL=http://127.0.0.1:46293 \
+  pnpm dev --port 46291
 ```
 
 From `1-fe-host`, create the two sessions and run Bruno.
@@ -28,4 +33,4 @@ export CANVAS_OTHER_COOKIE=$(create_guest_cookie)
 unset CANVAS_COOKIE CANVAS_OTHER_COOKIE
 ```
 
-Restart the fixture before rerunning so the first guest receives the seeded history again. Stop both owned servers when finished and remove the temporary Next output and its generated TypeScript references.
+Restart both fixtures before rerunning so the first guest receives the seeded history and the draft starts at its original revision. Stop the owned servers when finished and remove the temporary Next output and its generated TypeScript references.

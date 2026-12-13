@@ -8,8 +8,13 @@ export const canvasSummary = z.object({
 });
 export type CanvasSummary = z.infer<typeof canvasSummary>;
 
-export function rememberCanvas(items: CanvasSummary[], document: ResearchCanvas) {
+export function rememberCanvas(items: CanvasSummary[], document: ResearchCanvas, promote = false) {
   if (!document.threadId) return items;
   const summary = canvasSummary.parse(document);
-  return [summary, ...items.filter(item => item.threadId !== summary.threadId)];
+  if (promote) return [summary, ...items.filter(item => item.threadId !== summary.threadId)];
+
+  // Reads and non-chat edits preserve server order, including links outside the loaded pages.
+  const index = items.findIndex(item => item.threadId === summary.threadId);
+  if (index < 0 || (items[index].id === summary.id && items[index].title === summary.title)) return items;
+  return items.with(index, summary);
 }

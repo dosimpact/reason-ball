@@ -42,9 +42,13 @@ export async function allocateThread(userId: string): Promise<string> {
   return data;
 }
 
-export async function recordDraft(userId: string, threadId: string, document: { id: string; title: string }, revision: number) {
+export async function recordDraft(
+  userId: string, threadId: string, document: { id: string; title: string },
+  revision: number, refreshHistory: boolean,
+) {
   const { error } = await (await database()).from(table).update({
-    document_id: document.id, title: document.title, revision, updated_at: new Date().toISOString(),
+    document_id: document.id, title: document.title, revision,
+    ...(refreshHistory ? { updated_at: new Date().toISOString() } : {}),
   }).eq("user_id", userId).eq("thread_id", threadId).lt("revision", revision);
   if (error) throw new Error("Thread index unavailable");
 }

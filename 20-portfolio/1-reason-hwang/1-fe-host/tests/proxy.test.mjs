@@ -101,7 +101,11 @@ test("only a Host-allocated ID can be created and only that draft can update its
   });
   const document = { id: "doc", threadId: id, title: "My title" };
   await draft.after(globalThis.Response.json({ revision: 1, document }));
-  assert.deepEqual(recorded, [["A", id, document, 1]]);
+  const refreshed = await check("research-canvas/drafts/" + id, "GET", "A", undefined, {
+    recordDraft: async (...args) => recorded.push(args),
+  });
+  await refreshed.after(globalThis.Response.json({ revision: 2, document }));
+  assert.deepEqual(recorded, [["A", id, document, 1, false], ["A", id, document, 2, true]]);
   const path = "threads/" + id + "/runs/stream";
   const allowed = { assistant_id: graph, input: { question: "hello" } };
   const stream = await check(path, "POST", "A", { ...allowed, config: { thread_id: "other" } });

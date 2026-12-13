@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/shared/ui/sidebar";
 import type { CanvasSummary } from "../model/storage";
@@ -49,4 +50,13 @@ export function CanvasSidebarHistory({ items, current, disabled, loading, failed
       </SidebarMenuButton>}
     </SidebarGroup>
   </section>;
+}
+
+export function CanvasOpening() {
+  return <div className="grid min-h-svh place-items-center">
+    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+      <LoaderCircle size={18} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+      대화를 불러오는 중…
+    </p>
+  </div>;
 }

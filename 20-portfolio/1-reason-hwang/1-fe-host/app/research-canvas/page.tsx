@@ -6,11 +6,11 @@ import { Button } from "@/shared/ui/button";
 export const metadata: Metadata = { title: "리서치 캔버스" };
 
 export default async function CanvasEntry({ searchParams }: {
-  searchParams: Promise<{ share?: string; authError?: string }>;
+  searchParams: Promise<{ share?: string; authError?: string; thread?: string; id?: string }>;
 }) {
-  const { share, authError } = await searchParams;
+  const { share, authError, thread, id } = await searchParams;
   const user = await canvasUser();
-  if (user || share) return <ResearchCanvasPage key={user ?? "guest"} guest={!user} />;
+  if (user || share) return <ResearchCanvasPage key={user ?? "guest"} guest={!user} openingSavedCanvas={Boolean(thread || id)} />;
   return <main className="grid min-h-svh place-items-center p-6">
     <section className="w-full max-w-sm space-y-5">
       <h1 className="text-2xl font-semibold">리서치 캔버스</h1>

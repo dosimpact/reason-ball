@@ -7,7 +7,7 @@ import type { Client } from "@langchain/langgraph-sdk";
 import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, FolderOpen, House, LayoutDashboard, Library, LoaderCircle, LogOut, Pencil, Plus, Send, Square, X } from "lucide-react";
 
 import { SidebarSlot } from "@/widgets/host-navigation";
-import { CanvasSidebarHistory } from "./CanvasSidebarHistory";
+import { CanvasOpening, CanvasSidebarHistory } from "./CanvasSidebarHistory";
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { Input } from "@/shared/ui/input";
@@ -164,7 +164,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "리서치 캔버스 요청에 실패했습니다.";
 }
 
-export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
+export function ResearchCanvasPage({ guest = false, openingSavedCanvas = false }: { guest?: boolean; openingSavedCanvas?: boolean }) {
   const [ready, setReady] = useState(false);
   const [canvases, setCanvases] = useState<CanvasSummary[]>([]);
   const [canvas, setCanvas] = useState<ResearchCanvas>();
@@ -313,9 +313,12 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     setCanvas(document);
   }, []);
 
-  const acceptDraft = useCallback(({ document, revision }: ServerDraft) => {
+  const acceptDraft = useCallback(({ document, revision }: ServerDraft, created = false) => {
+    const previous = canvasRef.current;
     showCanvas(document, revision);
-    canvasesRef.current = rememberCanvas(canvasesRef.current, document);
+    const newTurn = previous !== undefined && previous.threadId === document.threadId
+      && document.conversation.length > previous.conversation.length;
+    canvasesRef.current = rememberCanvas(canvasesRef.current, document, created || newTurn);
     setCanvases(canvasesRef.current);
   }, [showCanvas]);
 
@@ -1030,7 +1033,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         current = draft.document;
         revision = draft.revision;
         setActivePane("chat");
-        acceptDraft(draft);
+        acceptDraft(draft, true);
         requestedThread.current = current.threadId;
         setCanvasLocation(current);
       }
@@ -1120,7 +1123,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
       setSyncing(false);
     }
     openCanvas();
-    acceptDraft(draft);
+    acceptDraft(draft, true);
     requestedThread.current = draft.document.threadId;
     setCanvasLocation(draft.document);
   }
@@ -1466,14 +1469,15 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         {composer}
         {returnToReading && <button type="button" className="research-canvas-mobile-return" onClick={restoreReadingPosition}>읽던 블록으로 돌아가기</button>}
       </aside>;
-  const viewClass = view === "canvas" ? (canvas ? " research-canvas-shell-active" : " research-canvas-shell-landing") : "";
+  const opening = view === "canvas" && !canvas && (syncing || (!ready && openingSavedCanvas));
+  const viewClass = view === "canvas" && !opening ? (canvas ? " research-canvas-shell-active" : " research-canvas-shell-landing") : "";
   return <div className={`research-canvas-shell${viewClass}`}>
     {!guest && <SidebarSlot>
       <CanvasSidebarHistory items={canvases} current={view === "canvas" ? threadId : undefined}
         disabled={!ready || navigationLocked || !!conflict} loading={historyStatus === "loading"}
         failed={historyStatus === "failed"} hasMore={!!historyCursor} onMore={loadMore} onOpen={openCanvas} />
     </SidebarSlot>}
-    {!guest && !(view === "canvas" && canvas) && <header className="research-canvas-top">
+    {!guest && !opening && !(view === "canvas" && canvas) && <header className="research-canvas-top">
       <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
         <Button aria-current={view === "canvas" ? "page" : undefined} variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
         <Button aria-current={view === "library" ? "page" : undefined} variant={view === "library" ? "secondary" : "ghost"} disabled={navigationLocked} onClick={openLibrary}><Library size={15} /> 라이브러리</Button>
@@ -1519,7 +1523,8 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
       </header>
       <ResearchCanvasGrid snapshot={published.snapshot} frozen />
     </section> : !error && <p role="status" className="research-canvas-feedback">공유 캔버스를 여는 중…</p>)}
-    {view === "canvas" && (canvas ? <ResearchCanvasWorkbench canvas={canvasPane} chat={chatPane}
+    {opening && <CanvasOpening />}
+    {view === "canvas" && !opening && (canvas ? <ResearchCanvasWorkbench canvas={canvasPane} chat={chatPane}
       activePane={activePane} onPaneChange={switchMobilePane}
       selectionActions={selectedBlocks.length > 0 && <div className="research-canvas-selection-actions" role="group" aria-label="블록 선택 작업">
         <span role="status">블록 {selectedBlocks.length}개 선택</span>

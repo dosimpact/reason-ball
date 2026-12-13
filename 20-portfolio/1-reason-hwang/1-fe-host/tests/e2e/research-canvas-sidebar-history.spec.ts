@@ -36,12 +36,12 @@ async function mockHistory(page: Page, { failOnce = false } = {}) {
     }
     return route.fulfill({ json: { items: [olderConversation], nextCursor: null } });
   });
-  return { requestedCursors, reads: drafts.reads };
+  return { requestedCursors, reads: drafts.reads, commit: drafts.commit };
 }
 
 test("loads older conversations when the sidebar reaches the end and opens the selected draft", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
-  const { requestedCursors, reads } = await mockHistory(page);
+  const { requestedCursors, reads, commit } = await mockHistory(page);
   await page.goto("/research-canvas");
 
   const sidebar = page.locator('[data-slot="sidebar-inner"]');
@@ -65,11 +65,36 @@ test("loads older conversations when the sidebar reaches the end and opens the s
   expect(requestedCursors).toEqual([null, secondPageCursor]);
   await expect(history.getByRole("button", { name: "대화 기록 더 보기" })).toHaveCount(0);
 
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(`**/research-canvas/drafts/${olderConversation.threadId}`, async route => {
+    await promise;
+    await route.fallback();
+  });
   await older.click();
+  try {
+    await expect(page.getByRole("status").filter({ hasText: "대화를 불러오는 중" })).toBeVisible();
+    await expect(page.locator(".research-canvas-home, .research-canvas-top")).toHaveCount(0);
+  } finally {
+    resolve();
+  }
   await expect(page.getByRole("heading", { name: olderConversation.title, exact: true })).toBeVisible();
   await expect(page.getByRole("log", { name: "질문 및 답변" })).toContainText("저장된 시장 분석입니다.");
   await expect(older).toHaveAttribute("aria-current", "true");
   expect(reads).toContain(olderConversation.threadId);
+  const entries = history.getByRole("button");
+  await expect(entries.last()).toHaveText(olderConversation.title);
+  await expect(entries.first()).toHaveText(recentHistory[0].title);
+
+  await page.route("**/api/fastapi-langgraph/**/runs/stream", async route => {
+    const answer = "추가 분석을 저장했습니다.";
+    commit(olderConversation.threadId, route.request().postDataJSON().input, answer);
+    await route.fulfill({ contentType: "text/event-stream", body: `event: custom\ndata: ${JSON.stringify({ type: "done", answer })}\n\n` });
+  });
+  await page.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill("추가 분석 부탁해요");
+  await page.getByRole("button", { name: "보내기" }).click();
+  await expect(page.getByRole("log", { name: "질문 및 답변" })).toContainText("추가 분석을 저장했습니다.");
+  await expect(entries.first()).toHaveText(olderConversation.title);
+  await expect(entries).toHaveCount(21);
 });
 
 test("allows retrying a failed page from the mobile sidebar and closes it on selection", async ({ page }) => {
@@ -94,4 +119,22 @@ test("allows retrying a failed page from the mobile sidebar and closes it on sel
   await older.click();
   await expect(sidebar).toHaveCount(0);
   await expect(page.getByRole("heading", { name: olderConversation.title, exact: true })).toBeVisible();
+});
+
+test("a direct link never renders the home screen while waiting for the index or draft", async ({ page }) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await mockHistory(page);
+  await page.route("**/api/research-canvas/threads", async route => {
+    await promise;
+    await route.fallback();
+  });
+  await page.goto(`/research-canvas?thread=${olderConversation.threadId}`);
+  try {
+    await expect(page.getByRole("status").filter({ hasText: "대화를 불러오는 중" })).toBeVisible();
+    await expect(page.locator(".research-canvas-home, .research-canvas-top")).toHaveCount(0);
+  } finally {
+    resolve();
+  }
+  await expect(page.getByRole("heading", { name: olderConversation.title })).toBeVisible();
+  await expect(page.getByRole("region", { name: "대화 기록" }).getByRole("button").first()).toHaveText(recentHistory[0].title);
 });
