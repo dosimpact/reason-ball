@@ -17,7 +17,7 @@ import { canvasPanelEvidence, compactQueryEvidence, declarationsWithQueries, eva
 import type { CanvasSelectionMode } from "../model/canvas-selection";
 import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "../model/canvas-grid";
 import { ResearchCanvasLayout, type CanvasLayouts } from "./ResearchCanvasLayout";
-import { ResearchCanvasBlockEvidence } from "./ResearchCanvasBlockEvidence";
+import { ResearchCanvasQuerySources } from "./ResearchCanvasQuerySources";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
 import { useCanvasDrag } from "./use-canvas-drag";
 
@@ -247,7 +247,6 @@ export function ResearchCanvasGrid({
     const { ancestors, compact, card, label } = display;
     const entries = panelEvidence.get(id) ?? [];
     const hasQuery = evidencePrograms.has(id);
-    const hasEvidence = hasQuery ? entries.length > 0 : !!(block.source || block.sourceUrl || block.asOf || block.fetchedAt || block.analysisAt);
     const failedQueries = shared ? sharedRefresh.get(id)?.retry : queryBlockers?.get(id)?.failed;
     const refreshStatements = sharedRefresh.get(id)?.refresh;
     const sourceUrls = [block, ...ancestors].flatMap(item => item.sourceUrl ? [item.sourceUrl] : []);
@@ -341,7 +340,7 @@ export function ResearchCanvasGrid({
             statements={failedQueries?.length ? failedQueries : refreshStatements ?? []} />
         </div>}
         {compact && !hasQuery && <BlockSource block={block} ancestors={ancestors} />}
-        {hasEvidence && <ResearchCanvasBlockEvidence block={block} entries={entries} hasQuery={hasQuery} />}
+        {entries.length > 0 && <ResearchCanvasQuerySources entries={entries} />}
       </div>
     </article>;
   }

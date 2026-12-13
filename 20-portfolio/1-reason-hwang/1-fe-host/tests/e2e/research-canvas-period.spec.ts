@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/canvas-session";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 import type { Snapshot } from "../../src/_pages/research-canvas/model/research-canvas";
-import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const program = [
   "root = Col([price, rsi, volume, independent])",
@@ -80,10 +80,7 @@ test("shared period, comparable observations, and connector evidence survive reo
   expect(requests.filter(request => request === "AAPL:1d:20")).toHaveLength(1);
 
   await expect(price.getByText(`기준일 ${asOf}`, { exact: true })).toBeVisible();
-  await evidence.click();
-  await expect(price.getByText("ticker = NVDA", { exact: true })).toBeVisible();
-  await expect(price.getByText("interval = 1wk", { exact: true })).toBeVisible();
-  await expect(price.getByText(fetchedAt, { exact: true })).toBeVisible();
+  await expect(evidence).toHaveCount(0);
 
   const localPeriod = page.getByRole("slider", { name: "독립 조회 기간" });
   await expect(localPeriod).toBeEnabled();
@@ -94,7 +91,7 @@ test("shared period, comparable observations, and connector evidence survive reo
   await expect.poll(() => drafts.get(threadId)?.document.state?.$peer_period).toBe(21);
   expect(drafts.get(threadId)?.document.program).toBe(canvas.program);
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(period).toHaveValue("1y");
   await expect(compare).toBeChecked();
   await expect(comparison.getByRole("table")).toBeVisible();
@@ -124,11 +121,8 @@ test("shared period, comparable observations, and connector evidence survive reo
   await expect(comparison.getByRole("table")).toBeVisible();
   await expect(period).toBeHidden();
   await expect(price.getByText(`기준일 ${asOf}`, { exact: true })).toBeVisible();
-  await evidence.click();
-  await expect(price.getByText("ticker = NVDA", { exact: true })).toBeVisible();
-  await expect(price.getByText("interval = 1wk", { exact: true })).toBeVisible();
-  await expect(price.getByText(fetchedAt, { exact: true })).toBeVisible();
-  await expect(price.locator("details").getByRole("link", { name: "Yahoo Finance" }))
+  await expect(evidence).toHaveCount(0);
+  await expect(price.getByRole("link", { name: "Yahoo Finance" }))
     .toHaveAttribute("href", "https://finance.yahoo.com/quote/NVDA/");
   expect(requests).toHaveLength(requestCount);
   expect(runs).toBe(0);

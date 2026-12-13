@@ -38,7 +38,7 @@ export const Editable: Story = {
     const title = block.getByRole("button", { name: new RegExp(`^${first.title}$`) });
 
     const toolbar = block.getByRole("group", { name: `${first.title} 블록 도구` });
-    await expect(block.getByText("데이터 근거", { exact: true })).toBeVisible();
+    await expect(block.queryByText("데이터 근거", { exact: true })).not.toBeInTheDocument();
     await expect(block.getByRole("link", { name: "SEC EDGAR" })).toBeVisible();
     await expect(block.queryByRole("button", { name: /전체화면/ })).not.toBeInTheDocument();
     await expect(article).toHaveStyle({ borderTopWidth: "1px", borderTopStyle: "solid" });
@@ -77,8 +77,7 @@ export const ReadOnly: Story = {
     await expect(canvas.getAllByRole("article")).toHaveLength(2);
     await expect(canvas.getByText("첫 번째 분석 메모")).toBeVisible();
     await expect(canvas.getByText("SEC EDGAR · 기준일 2026-06-27")).toBeVisible();
-    canvas.getByText("데이터 근거", { exact: true }).click();
-    await expect(await canvas.findByText("관측 기준일", { exact: true })).toBeVisible();
+    await expect(canvas.queryByText("데이터 근거", { exact: true })).not.toBeInTheDocument();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
     for (const article of canvas.getAllByRole("article")) {
       await expect(getComputedStyle(article).borderTopColor).not.toBe("rgb(37, 99, 235)");
@@ -138,8 +137,7 @@ export const SharedLive: Story = {
     await fireEvent.pointerMove(plot, { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
     await expect(await canvas.findByRole("tooltip")).toHaveTextContent("2026-12-11");
     const tableBlock = within(canvas.getByRole("table").closest("article")!);
-    await userEvent.click(tableBlock.getByText("데이터 근거", { exact: true }));
-    await expect(await tableBlock.findByText(`series = ${series}`)).toBeVisible();
+    await expect(tableBlock.queryByText("데이터 근거", { exact: true })).not.toBeInTheDocument();
     await expect(tableBlock.getByText("기준일 2026-12-11")).toBeVisible();
 
     await waitFor(() => expect(canvas.getByRole("button", { name: "데이터 새로고침" })).toBeEnabled());
