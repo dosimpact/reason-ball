@@ -7,11 +7,11 @@ import { numberText, parametersText } from "./financial-format";
 import { financialSnapshotSchema, type FinancialSnapshot, type IndicatorInstance } from "./financial-schema";
 import { loadingSnapshot, useFinancialVisibility } from "./financial-visibility";
 
-export function FinancialChartSummaryView({ snapshot: value, visible = [], selectionError, onVisibilityChange }: { snapshot?: FinancialSnapshot | null; visible?: IndicatorInstance[]; selectionError?: string; onVisibilityChange?: (id: string, checked: boolean) => void }) {
+export function FinancialChartSummaryView({ snapshot: value, visible = [], selectionError, onVisibilityChange, openuiComponent }: { openuiComponent?: "FinancialChartSummary"; snapshot?: FinancialSnapshot | null; visible?: IndicatorInstance[]; selectionError?: string; onVisibilityChange?: (id: string, checked: boolean) => void }) {
   const snapshot = value ?? loadingSnapshot;
   const indicators = chartIndicators(snapshot);
   if (!indicators.length) return null;
-  return <details className="iui-indicator-summary">
+  return <details data-openui-component={openuiComponent} className="iui-indicator-summary">
     <summary>지표 요약 · {indicators.length}개</summary>
     <section aria-label="지표 요약과 표시 설정">
       {onVisibilityChange && <p>하위 패널은 최대 4개입니다. 표시 선택은 조회·모델 호출 없이 화면만 바꿉니다. 각 패널은 단위별로 분리됩니다.</p>}
@@ -33,6 +33,6 @@ export const FinancialChartSummary = defineComponent({
   component: function FinancialChartSummaryComponent({ props, statementId }) {
     const field = useStateField<Record<string, boolean>>(`${props.visibilityKey ?? statementId ?? "financial-chart-summary"}.visibility`, {});
     const state = useFinancialVisibility({ snapshot: props.snapshot, visibility: field.value, onVisibilityChange: value => field.setValue(value) });
-    return <FinancialChartSummaryView snapshot={state.snapshot} visible={state.visible} selectionError={state.selectionError} onVisibilityChange={state.toggle} />;
+    return <FinancialChartSummaryView openuiComponent="FinancialChartSummary" snapshot={state.snapshot} visible={state.visible} selectionError={state.selectionError} onVisibilityChange={state.toggle} />;
   },
 });

@@ -61,7 +61,7 @@ export const SymbolSearch = defineComponent({
       setLookup(null);
     }
 
-    return <div className="iui-research-canvas-symbol">
+    return <div data-openui-component="SymbolSearch" className="iui-research-canvas-symbol">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} value={draft} placeholder="기업명 또는 티커" autoComplete="off" disabled={locked}
         onChange={event => { setDraft(event.target.value); setLookup(null); }} onKeyDown={event => {

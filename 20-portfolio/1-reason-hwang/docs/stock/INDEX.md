@@ -281,6 +281,8 @@ LLM_E2E_BASE_URL=http://127.0.0.1:32996 LLM_E2E_RUN_ID=canvas-live \
 
 ### 화면 프로그램과 렌더링 · OPENUI-MIG-001 / OPENUI-CATALOG-SYNC-001
 
+**OPENUI-DOM-001**. `defineComponent`로 등록한 컴포넌트는 자신이 렌더링하는 최상위 HTML·SVG 요소에 등록 이름을 표시합니다. 예를 들어 `[data-openui-component="Chart"]`로 차트를 찾습니다. 같은 뷰를 여러 이름으로 등록하면 호출한 이름을 사용합니다. 지도 핀과 팝오버의 포털도 실제 요소에 표시합니다. DOM을 만들지 않는 상태나 Fragment에는 식별용 래퍼를 추가하지 않습니다.
+
 OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포넌트로 렌더링합니다. LangGraph는 업무 도구와 근거를 확보하고 `3-langgraph-fast/src/graph/subgraphs/openui_output/`의 공통 composer가 답변·근거·표시 조건을 `program`으로 만듭니다. 모델 응답은 `GeneratedUI`의 `program` 문자열이며 `root`를 첫 선언으로 둡니다. Host의 실제 카탈로그 파서가 구조·참조·인자를 검사합니다. 구조화 응답이나 DSL 오류는 전체 두 번의 호출 내에서 한 번 수정하고, 통신·취소 오류는 별도로 처리합니다. 차트 필드는 원본 행의 키에 맞추고 한글·공백이 있는 객체 키는 큰따옴표로 표현합니다. 숫자와 맥락의 일치는 실제 근거와 대조해 확인합니다. TA와 TA-Lib의 UI가 실패하면 기존 계산 상태와 설명을 보존합니다.
 
 `1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
@@ -643,6 +645,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-DOM-001 · 2026-12-13**. §5의 컴포넌트를 개발자 도구에서 식별하도록 등록 이름을 추가했습니다. Host Storybook(46129)에서 Chromium 40건이 통과했습니다. 종목 검색 검사의 차트 이름을 현재 번역에 맞추고 루트 속성도 확인했습니다. Playwright MCP에서 중첩된 HTML·SVG 요소 12개의 태그와 등록 이름을 대조했습니다. 변경 파일 ESLint 오류는 없으며 기존 media.tsx의 img 경고 1건과 Host typecheck의 graph-dec13-followup 보고서 오류 19건이 남았습니다. 해당 보고서 폴더를 제외한 타입 검사는 통과했습니다.
 
 **OPENUI-COLOR-002 · 2026-12-13 차트 팔레트**. §5 Colors의 차트 관련 세 그룹을 한 항목으로 통합했습니다. 320·390·1024·1280·1500px에서 16개 이름과 HEX 값의 줄바꿈 및 가로 넘침이 없음을 확인했습니다. Catalog Storybook 9건이 통과했고 일괄 실행 중 브라우저 연결이 끊긴 Drop Containers와 Draggable Blocks는 별도 Storybook에서 Card와 FinancialChartSummary까지 확인했습니다. Playwright 테마 전환 1건 및 Host lint 통과(기존 이미지 경고 1건).
 

@@ -17,7 +17,8 @@ export const LegacyInlineItem: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const region = await canvas.findByRole("region", { name: "저장된 차트" });
-    await expect(within(region).getByText("차트 설명")).toBeVisible();
+    await expect(region).toHaveAttribute("data-openui-component", "CanvasItem");
+    await expect(within(region).getByText("차트 설명")).toHaveAttribute("data-openui-component", "Text");
     await expect(canvas.queryByRole("button", { name: "Canvas에 추가" })).not.toBeInTheDocument();
   },
 };
@@ -32,6 +33,7 @@ export const CustomBoundary: Story = {
   ),
   play: async ({ canvasElement }) => {
     const region = await within(canvasElement).findByRole("region", { name: "저장된 차트" });
+    await expect(region).toHaveAttribute("data-openui-component", "CanvasItem");
     await expect(region).toHaveAttribute("data-block-id", "demo:chart");
     await expect(within(region).getByText("차트 설명")).toBeVisible();
   },

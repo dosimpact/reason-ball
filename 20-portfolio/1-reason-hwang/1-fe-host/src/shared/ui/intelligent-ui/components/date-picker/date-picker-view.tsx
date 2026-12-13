@@ -14,6 +14,7 @@ export interface OpenUIDatePickerViewProps {
   min?: string;
   max?: string;
   disabled?: boolean;
+  "data-openui-component"?: string;
   onChange: (value: string) => void;
 }
 
@@ -24,7 +25,7 @@ function parseDate(value?: string): Date | undefined {
   return isValid(date) && format(date, "yyyy-MM-dd") === value ? date : undefined;
 }
 
-export function OpenUIDatePickerView({ value, label, min, max, disabled = false, onChange }: OpenUIDatePickerViewProps) {
+export function OpenUIDatePickerView({ value, label, min, max, disabled = false, onChange, "data-openui-component": componentName }: OpenUIDatePickerViewProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -38,7 +39,7 @@ export function OpenUIDatePickerView({ value, label, min, max, disabled = false,
   if (maximum && defaultMonth > maximum) defaultMonth = maximum;
 
   return (
-    <div data-slot="date-picker" className="flex min-w-0 flex-col gap-1.5">
+    <div data-openui-component={componentName} data-slot="date-picker" className="flex min-w-0 flex-col gap-1.5">
       {label && <Label htmlFor={id}>{label}</Label>}
       <Popover open={open && !disabled} onOpenChange={(nextOpen) => {
         if (nextOpen) {

@@ -9,8 +9,8 @@ const datum = z.object({ label: z.string(), value: z.number() });
 const format = (value: number, unit = "") => [value.toLocaleString("ko-KR", { maximumFractionDigits: 4 }), unit].filter(Boolean).join(" ");
 const seriesColor = (index: number) => chartColor(chartSeriesToken(index));
 
-function Figure({ title, plot, children }: { title: string; plot?: ReactNode; children?: ReactNode }) {
-  return <figure className="iui-research-canvas-figure" aria-label={title}>
+function Figure({ openuiComponent, title, plot, children }: { openuiComponent: string; title: string; plot?: ReactNode; children?: ReactNode }) {
+  return <figure data-openui-component={openuiComponent} className="iui-research-canvas-figure" aria-label={title}>
     <figcaption>{title}</figcaption>
     {plot ?? <p>표시할 데이터가 없습니다.</p>}
     {children}
@@ -42,8 +42,8 @@ export const RadarChart = defineComponent({
     const angle = (index: number) => index / axes.length * 2 * Math.PI - Math.PI / 2;
     const point = (index: number, ratio: number) => [180 + Math.cos(angle(index)) * 88 * ratio, 123 + Math.sin(angle(index)) * 88 * ratio];
     const valid = series.filter(item => item.values.length === axes.length && item.values.every(value => value <= maximum));
-    if (!valid.length) return <Figure title={title} />;
-    return <Figure title={title} plot={<svg viewBox="0 0 360 246" role="img" aria-label={title}>
+    if (!valid.length) return <Figure openuiComponent="RadarChart" title={title} />;
+    return <Figure openuiComponent="RadarChart" title={title} plot={<svg viewBox="0 0 360 246" role="img" aria-label={title}>
       {[0.25, 0.5, 0.75, 1].map(ratio => <polygon key={ratio} points={axes.map((_, index) => point(index, ratio).join(",")).join(" ")} className="iui-research-canvas-grid" />)}
       {axes.map((axis, index) => {
         const [x, y] = point(index, 1);
@@ -68,7 +68,7 @@ export const WaterfallChart = defineComponent({
   description: "Show the cumulative contributions from a starting value to a computed total; changes may contain reactive expressions. Pair with Slider in the same panel for scenarios.",
   component: function WaterfallView({ props: { title, base, changes, unit } }) {
     if (!Number.isFinite(base) || !Array.isArray(changes) || changes.some(item => !item || !Number.isFinite(item.value))) {
-      return <Figure title={title}><p role="status">계산에 필요한 값을 기다리고 있습니다.</p></Figure>;
+      return <Figure openuiComponent="WaterfallChart" title={title}><p role="status">계산에 필요한 값을 기다리고 있습니다.</p></Figure>;
     }
     let total = base;
     const steps = changes.map(({ label, value }) => {
@@ -84,7 +84,7 @@ export const WaterfallChart = defineComponent({
     const band = width / bars.length;
     const barWidth = band * 0.55;
     const x = (index: number) => band * (index + 0.5);
-    return <Figure title={title} plot={<div className="iui-research-canvas-table-wrap">
+    return <Figure openuiComponent="WaterfallChart" title={title} plot={<div className="iui-research-canvas-table-wrap">
       <svg viewBox={`0 0 ${width} 190`} style={{ minWidth: Math.min(width, bars.length * 54) }} role="img" aria-label={title}>
         <line x1={0} x2={width} y1={y(0)} y2={y(0)} className="iui-research-canvas-grid" />
         {bars.map((bar, index) => <g key={index}>
@@ -114,7 +114,7 @@ export const Heatmap = defineComponent({
   description: "Diverging heatmap with text values and a shared symmetric color scale. Use null for missing values.",
   component: function HeatmapView({ props: { title, columns, rows, unit } }) {
     const max = Math.max(1e-12, ...rows.flatMap(row => row.values.slice(0, columns.length).map(value => Math.abs(value ?? 0))));
-    return <Figure title={title} plot={rows.length ? <div className="iui-research-canvas-table-wrap iui-heatmap"><table>
+    return <Figure openuiComponent="Heatmap" title={title} plot={rows.length ? <div className="iui-research-canvas-table-wrap iui-heatmap"><table>
       <thead><tr><th scope="col">구분</th>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}><th scope="row">{row.label}</th>
         {columns.map((_, column) => {
@@ -158,8 +158,8 @@ export const Treemap = defineComponent({
   description: "Compare composition using the area of rectangles; areas are proportional to positive values.",
   component: function TreemapView({ props: { title, items, unit } }) {
     const positive = items.filter(item => item.value > 0).sort((a, b) => b.value - a.value);
-    if (!positive.length) return <Figure title={title} />;
-    return <Figure title={title} plot={<div className="iui-research-canvas-table-wrap iui-treemap"><svg viewBox="0 0 500 260" role="img" aria-label={title}>
+    if (!positive.length) return <Figure openuiComponent="Treemap" title={title} />;
+    return <Figure openuiComponent="Treemap" title={title} plot={<div className="iui-research-canvas-table-wrap iui-treemap"><svg viewBox="0 0 500 260" role="img" aria-label={title}>
       {tiles(positive, { x: 0, y: 0, w: 500, h: 260 }).map(({ x, y, w, h, label, value }, index) => <g key={index}>
         <rect x={x} y={y} width={w} height={h} fill={`color-mix(in srgb, ${seriesColor(index)} 32%, var(--chart-surface))`} className="iui-research-canvas-tile"><title>{label} {format(value, unit)}</title></rect>
         {w > 64 && h > 29 && <text x={x + 7} y={y + 18}>{label.length * 11 > w - 12 ? `${label.slice(0, Math.floor((w - 22) / 11))}…` : label}</text>}
@@ -232,9 +232,9 @@ export const SankeyDiagram = defineComponent({
   props: z.object({ title: z.string(), links: z.array(flow).max(48), unit: z.string().optional() }),
   description: "Show positive flows from source to target. Use directed acyclic links and a common unit; line width is proportional to the flow.",
   component: function SankeyView({ props: { title, links, unit } }) {
-    if (!links.length) return <Figure title={title} />;
+    if (!links.length) return <Figure openuiComponent="SankeyDiagram" title={title} />;
     const layout = sankeyLayout(links);
-    return <Figure title={title} plot={layout ? <div className="iui-research-canvas-table-wrap iui-sankey"><svg role="img" aria-label={title}
+    return <Figure openuiComponent="SankeyDiagram" title={title} plot={layout ? <div className="iui-research-canvas-table-wrap iui-sankey"><svg role="img" aria-label={title}
       viewBox={`0 0 ${layout.width} ${layout.height}`} style={{ minWidth: Math.max(310, layout.width * 0.84) }}>
       {layout.ribbons.map((link, index) => <path key={index} d={link.path} strokeWidth={link.thickness} stroke={seriesColor(link.color)} strokeOpacity={0.58} fill="none">
         <title>{link.source} → {link.target} {format(link.value, unit)}</title>

@@ -75,7 +75,9 @@ export const SymbolSearch: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /NVDA/ }));
     await expect(table.getByText("NVDA")).toBeVisible();
     await expect(table.getByText("115")).toBeVisible();
-    await waitFor(() => expect(canvas.getByRole("img", { name: "line chart of value by period" })).toBeVisible());
+    const chart = await canvas.findByRole("img", { name: "line chart of 값 by period" });
+    await expect(chart).toBeVisible();
+    await expect(chart.closest("figure")).toHaveAttribute("data-openui-component", "Chart");
   },
 };
 export const Sec: Story = {

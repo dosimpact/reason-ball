@@ -25,7 +25,7 @@ export const Title = defineComponent({
   component: ({ props }) => {
     const sizeName = props.size ?? "md";
     return (
-      <div role="heading" aria-level={HEADING_LEVEL[sizeName] ?? 3} className={`iui-title iui-title-${sizeName}`} style={{ color: fg(props.color) }}>
+      <div data-openui-component="Title" role="heading" aria-level={HEADING_LEVEL[sizeName] ?? 3} className={`iui-title iui-title-${sizeName}`} style={{ color: fg(props.color) }}>
         {inline(str(props.text))}
       </div>
     );
@@ -52,11 +52,12 @@ export const Text = defineComponent({
   component: ({ props, renderNode }) => {
     // Keep block-formatted prose readable even when the model chooses Text.
     if (typeof props.text === "string" && /^(?:#{1,6}\s|\s*[-*+]\s|\s*\d+[.)]\s|>\s|```|\|.*\|)/m.test(props.text)) {
-      return <div className={cx("iui-text", "iui-markdown", props.size && `iui-text-${props.size}`)} style={{ color: fg(props.color) }}><MarkdownBlocks text={props.text} /></div>;
+      return <div data-openui-component="Text" className={cx("iui-text", "iui-markdown", props.size && `iui-text-${props.size}`)} style={{ color: fg(props.color) }}><MarkdownBlocks text={props.text} /></div>;
     }
     const lines = props.maxLines && props.maxLines > 0 ? Math.round(props.maxLines) : undefined;
     return (
       <p
+        data-openui-component="Text"
         className={cx("iui-text", props.size && `iui-text-${props.size}`, props.weight && `iui-weight-${props.weight}`, lines ? "iui-clamp" : undefined)}
         style={{
           color: fg(props.color),
@@ -81,7 +82,7 @@ export const Caption = defineComponent({
   props: z.object({ text: z.string(), color: color.optional() }),
   description: "Small secondary text.",
   component: ({ props }) => (
-    <p className="iui-caption" style={{ color: fg(props.color) }}>
+    <p data-openui-component="Caption" className="iui-caption" style={{ color: fg(props.color) }}>
       {inline(str(props.text))}
     </p>
   ),
@@ -91,7 +92,7 @@ export const Label = defineComponent({
   name: "Label",
   props: z.object({ text: z.string() }),
   description: "Field or group label.",
-  component: ({ props }) => <ShadcnLabel className="inline-flex">{str(props.text)}</ShadcnLabel>,
+  component: ({ props }) => <ShadcnLabel data-openui-component="Label" className="inline-flex">{str(props.text)}</ShadcnLabel>,
 });
 
 export const Badge = defineComponent({
@@ -111,6 +112,7 @@ export const Badge = defineComponent({
     } : undefined;
     return (
       <ShadcnBadge
+        data-openui-component="Badge"
         variant={props.variant ?? (props.color === "danger" ? "destructive" : props.color ? "secondary" : "default")}
         className="max-w-full self-start align-middle"
         style={semanticStyle}
@@ -128,9 +130,9 @@ export const Link = defineComponent({
   description: "Opens an http(s) URL in a new tab.",
   component: ({ props }) => {
     const href = documentLinkUrl(props.url);
-    if (!href) return <span>{str(props.text)}</span>;
+    if (!href) return <span data-openui-component="Link">{str(props.text)}</span>;
     return (
-      <a className="iui-link" href={href} target="_blank" rel="noopener noreferrer">
+      <a data-openui-component="Link" className="iui-link" href={href} target="_blank" rel="noopener noreferrer">
         {str(props.text) || (href.startsWith("/") ? "공시 근거" : new URL(href).hostname)}
         <ArrowUpRight aria-hidden className="iui-link-arrow" />
       </a>
@@ -153,7 +155,7 @@ export const ListItem = defineComponent({
   description: "marker replaces the bullet or number, e.g. a time or an emoji.",
   // Rendered by List; on its own it shows its content.
   component: ({ props, renderNode }) => (
-    <div className="iui-list-body">
+    <div data-openui-component="ListItem" className="iui-list-body">
       <div className="iui-list-title">{inline(str(props.title))}</div>
       {props.description ? <div className="iui-list-description">{inline(str(props.description))}</div> : null}
       {props.children ? <div className="iui-list-children">{renderNode(props.children)}</div> : null}
@@ -175,7 +177,7 @@ export const List = defineComponent({
     const textMarkers = items.some((item) => isItem(item) && typeof item.props.marker === "string" && item.props.marker.length > 2);
     const Tag = marker === "number" ? "ol" : "ul";
     return (
-      <Tag className={cx("iui-list", `iui-list-${marker}`, props.timeline && "iui-timeline", textMarkers && "iui-list-wide")}>
+      <Tag data-openui-component="List" className={cx("iui-list", `iui-list-${marker}`, props.timeline && "iui-timeline", textMarkers && "iui-list-wide")}>
         {items.map((item, i) => {
           if (item == null) return null;
           const custom = isItem(item) && typeof item.props.marker === "string" && item.props.marker ? item.props.marker : null;
@@ -200,7 +202,7 @@ export const Markdown = defineComponent({
   props: z.object({ text: z.string() }),
   description: "Prose with headings, lists, quotes, code and tables.",
   component: ({ props }) => (
-    <div className="iui-markdown">
+    <div data-openui-component="Markdown" className="iui-markdown">
       <MarkdownBlocks text={str(props.text)} />
     </div>
   ),

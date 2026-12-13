@@ -259,7 +259,7 @@ export const MapView = defineComponent({
     const routeStatus = { street: "Street route loaded.", overview: "Street routing unavailable. Showing direct connections.", loading: "Street route loading.", none: "" }[routeKind];
 
     return (
-      <div className="iui-map-slot" style={{ minHeight: height }}>
+      <div data-openui-component="Map" className="iui-map-slot" style={{ minHeight: height }}>
         <div
           ref={container}
           className={`iui-map${expanded ? " is-expanded" : ""}`}

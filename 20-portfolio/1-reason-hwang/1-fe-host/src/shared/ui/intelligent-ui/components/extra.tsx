@@ -45,7 +45,7 @@ export const Carousel = defineComponent({
     }, [items.length]);
     const page = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: "smooth" });
     return (
-      <div className="iui-carousel">
+      <div data-openui-component="Carousel" className="iui-carousel">
         <div ref={ref} className="iui-carousel-track" style={{ gap: props.gap != null ? Math.max(0, props.gap) * 4 : undefined }}>
           {items.map((item, i) => (
             <div key={i} className="iui-carousel-item" style={{ width }}>
@@ -86,6 +86,7 @@ export const Popover = defineComponent({
     return (
       <ShadcnPopover onOpenChange={(nextOpen) => { if (nextOpen) readTheme(); }}>
         <PopoverTrigger
+          data-openui-component="Popover"
           ref={(element) => { trigger.current = element; }}
           nativeButton={!componentTrigger}
           role={interactiveTrigger ? "presentation" : undefined}
@@ -94,7 +95,7 @@ export const Popover = defineComponent({
         >
           {renderSlot(props.trigger, renderNode)}
         </PopoverTrigger>
-        <PopoverContent finalFocus={() => trigger.current?.querySelector<HTMLElement>("button, a[href], [tabindex='0']") ?? trigger.current} align="start" sideOffset={8} data-theme={theme} className={cx("max-w-[calc(100vw-24px)]", theme === "dark" && "dark")}>
+        <PopoverContent data-openui-component="Popover" finalFocus={() => trigger.current?.querySelector<HTMLElement>("button, a[href], [tabindex='0']") ?? trigger.current} align="start" sideOffset={8} data-theme={theme} className={cx("max-w-[calc(100vw-24px)]", theme === "dark" && "dark")}>
           {renderSlot(props.content, renderNode)}
         </PopoverContent>
       </ShadcnPopover>
@@ -110,7 +111,7 @@ export const Code = defineComponent({
   component: ({ props }) => {
     const code = str(props.code);
     return (
-      <CodeBlock>
+      <CodeBlock data-openui-component="Code">
         <CodeBlockHeader>
           <CodeBlockTitle>{str(props.language) || "code"}</CodeBlockTitle>
           <CodeBlockActions>
@@ -128,7 +129,7 @@ export const Quote = defineComponent({
   props: z.object({ text: z.string(), cite: z.string().optional() }),
   description: "A quotation or a callout with a side rule; cite names the source.",
   component: ({ props }) => (
-    <blockquote className="iui-quote">
+    <blockquote data-openui-component="Quote" className="iui-quote">
       <p>{inline(str(props.text))}</p>
       {props.cite ? <cite>{inline(str(props.cite))}</cite> : null}
     </blockquote>
@@ -142,7 +143,7 @@ export const MathBlock = defineComponent({
   component: ({ props }) => {
     const html = katex.renderToString(str(props.tex), { displayMode: !props.inline, throwOnError: false, trust: false, strict: "ignore", output: "htmlAndMathml" });
     // KaTeX escapes its input and is configured without \href or \includegraphics.
-    return props.inline ? <span className="iui-math" dangerouslySetInnerHTML={{ __html: html }} /> : <div className="iui-math is-block" dangerouslySetInnerHTML={{ __html: html }} />;
+    return props.inline ? <span data-openui-component="Math" className="iui-math" dangerouslySetInnerHTML={{ __html: html }} /> : <div data-openui-component="Math" className="iui-math is-block" dangerouslySetInnerHTML={{ __html: html }} />;
   },
 });
 
@@ -158,7 +159,7 @@ export const YouTube = defineComponent({
     const id = m?.[1] ?? m?.[2];
     if (!id) return null;
     return (
-      <div className="iui-video">
+      <div data-openui-component="YouTube" className="iui-video">
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${id}`}
           title={str(props.title) || "YouTube video"}
@@ -181,7 +182,7 @@ export const Flashcard = defineComponent({
     const [flipped, setFlipped] = useState(false);
     const face = (value: unknown) => (typeof value === "string" ? <span className="iui-flashcard-word">{inline(value)}</span> : renderSlot(value, renderNode));
     return (
-      <button type="button" className={cx("iui-flashcard", flipped && "is-flipped")} aria-pressed={flipped} onClick={() => setFlipped(!flipped)}>
+      <button data-openui-component="Flashcard" type="button" className={cx("iui-flashcard", flipped && "is-flipped")} aria-pressed={flipped} onClick={() => setFlipped(!flipped)}>
         <span className="iui-flashcard-inner">
           <span className="iui-flashcard-face is-front" aria-hidden={flipped}>
             {face(props.front)}
@@ -219,7 +220,7 @@ export const Celebration = defineComponent({
     }, [burst]);
     if (!burst || typeof document === "undefined") return null;
     return createPortal(
-      <div className="iui-confetti" aria-hidden key={burst}>
+      <div data-openui-component="Celebration" className="iui-confetti" aria-hidden key={burst}>
         {Array.from({ length: 70 }, (_, i) => (
           <i
             key={i}

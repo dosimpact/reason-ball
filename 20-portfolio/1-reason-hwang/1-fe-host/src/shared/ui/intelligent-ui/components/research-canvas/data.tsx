@@ -35,12 +35,12 @@ const FREQUENCY_LABELS: Readonly<Record<string, string>> = {
   quarterly: "분기",
 };
 
-function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> }) {
+function ResearchCanvasDataView({ props, openuiComponent }: { props: z.infer<typeof propsSchema>; openuiComponent: "ResearchCanvasData" | "DeskData" }) {
   const { urls: visibleSourceUrls, evidence } = useContext(ResearchCanvasSourceContext);
   const parsed = result.safeParse(props.result);
   if (!parsed.success) return null;
   const { source, sourceUrl, unit, frequency, asOf, rows, error } = parsed.data;
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <p data-openui-component={openuiComponent} role="alert">{error}</p>;
   const isSec = props.kind === "sec";
   const filings = isSec ? z.array(filing).safeParse(rows).data : undefined;
   const observations = isSec ? undefined : z.array(observation).safeParse(rows).data;
@@ -64,7 +64,7 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
   const sourceLabel = sourceAlreadyVisible || sameSource?.length ? null : source || (validSourceUrl && (isSec ? "SEC EDGAR" : "FRED"));
   const asOfLabel = asOf && !sameSource?.some(item => item.asOf === asOf) && (scrollable || !visibleDate) ? `기준일 ${asOf}` : null;
 
-  return <div className="min-w-0">
+  return <div data-openui-component={openuiComponent} className="min-w-0">
     {!isSec && frequency && <p className="mb-2 text-xs text-muted-foreground">
       관측 빈도 {FREQUENCY_LABELS[frequency] ?? frequency}
     </p>}
@@ -111,7 +111,7 @@ export const ResearchCanvasData = defineComponent({
   name: "ResearchCanvasData",
   description: "Render verified SEC financial or FRED economic observations returned by Query. Use kind sec or fred.",
   props: propsSchema,
-  component: ResearchCanvasDataView,
+  component: ({ props }) => <ResearchCanvasDataView props={props} openuiComponent="ResearchCanvasData" />,
 });
 
 // Retain the DSL used by canvas snapshots saved before the feature rename.
@@ -120,5 +120,5 @@ export const LegacyDeskData = defineComponent({
   description: "Compatibility alias for saved programs. Use ResearchCanvasData in new programs.",
   // The catalog generator needs a separate schema identity to emit both names.
   props: propsSchema.extend({}),
-  component: ResearchCanvasDataView,
+  component: ({ props }) => <ResearchCanvasDataView props={props} openuiComponent="DeskData" />,
 });

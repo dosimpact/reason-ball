@@ -55,13 +55,21 @@ const numberText = (value: unknown) => {
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 };
 
-function Field({ label, children: content }: { label?: string; children: ReactNode }) {
+function Field({ label, children: content, "data-openui-component": componentName }: {
+  label?: string;
+  children: ReactNode;
+  "data-openui-component": "Input" | "TextArea";
+}) {
   const id = useId();
-  if (!label) return <>{content}</>;
+  const input = isValidElement(content)
+    ? cloneElement(content as ReactElement<{ id?: string; "data-openui-component"?: string }>,
+        label ? { id } : { "data-openui-component": componentName })
+    : content;
+  if (!label) return <>{input}</>;
   return (
-    <ShadcnField>
+    <ShadcnField data-openui-component={componentName}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      {isValidElement(content) ? cloneElement(content as ReactElement<{ id?: string }>, { id }) : content}
+      {input}
     </ShadcnField>
   );
 }
@@ -90,6 +98,7 @@ export const Button = defineComponent({
     const tone = variant === "destructive" ? "danger" : props.color === "primary" ? undefined : props.color;
     return (
       <ShadcnButton
+        data-openui-component="Button"
         type="button"
         variant={variant}
         size={props.size === "md" ? "default" : props.size ?? "default"}
@@ -124,6 +133,7 @@ export const IconButton = defineComponent({
     const label = props.label || String(props.icon ?? "");
     return (
       <ShadcnButton
+        data-openui-component="IconButton"
         type="button"
         size={props.size ?? "icon"}
         variant={props.variant === "solid" ? "default" : props.variant === "soft" ? "secondary" : props.variant ?? "outline"}
@@ -169,6 +179,7 @@ export const Pressable = defineComponent({
     };
     return (
       <div
+        data-openui-component="Pressable"
         ref={ref}
         role="button"
         tabIndex={locked ? -1 : 0}
@@ -216,7 +227,7 @@ export const Input = defineComponent({
     const raw = String(field.value ?? "");
     const shown = numeric && draft && Object.is(draft.value, field.value) ? draft.text : numeric ? displayNumber(field.value) : raw;
     return (
-      <Field label={props.label}>
+      <Field data-openui-component="Input" label={props.label}>
         <ShadcnInput
           type="text"
           disabled={locked}
@@ -256,7 +267,7 @@ export const TextArea = defineComponent({
     const { disableInputs: locked } = useContext(OpenUIInteractionContext);
     const field = useStateField(useFieldName(props.label, statementId), props.value);
     return (
-      <Field label={props.label}>
+      <Field data-openui-component="TextArea" label={props.label}>
         <ShadcnTextarea
           disabled={locked}
           rows={Math.min(20, Math.max(2, Math.round(props.rows ?? 3)))}
@@ -291,7 +302,7 @@ export const Select = defineComponent({
     const trigger = useRef<HTMLButtonElement>(null);
     const [theme, setTheme] = useState<string>();
     return (
-      <ShadcnField>
+      <ShadcnField data-openui-component="Select">
         {props.label && <ShadcnLabel htmlFor={id}>{props.label}</ShadcnLabel>}
         <ShadcnSelect
           disabled={locked}
@@ -326,6 +337,7 @@ export const SegmentedControl = defineComponent({
     const value = field.value == null ? "" : String(field.value);
     return (
       <ToggleGroup
+        data-openui-component="SegmentedControl"
         disabled={locked}
         value={value ? [value] : []}
         onValueChange={(next) => { if (next.length) field.setValue(String(next[0])); }}
@@ -368,7 +380,7 @@ export const Slider = defineComponent({
     const marks = (props.marks ?? []).filter((m) => m && Number.isFinite(m.value) && m.value >= min && m.value <= max);
     const id = useId();
     return (
-      <ShadcnField>
+      <ShadcnField data-openui-component="Slider">
         {(props.label || props.unit) && (
           <div className="flex items-center justify-between gap-2">
             <ShadcnLabel htmlFor={id}>{props.label}</ShadcnLabel>
@@ -411,7 +423,7 @@ export const Checkbox = defineComponent({
     const field = useStateField(useFieldName(props.label, statementId), props.checked);
     const checked = field.value === true;
     return (
-      <FieldLabel className="cursor-pointer">
+      <FieldLabel data-openui-component="Checkbox" className="cursor-pointer">
         <ShadcnCheckbox disabled={locked} checked={checked} onCheckedChange={(next) => field.setValue(next)} />
         <span className={cx(checked && props.lineThrough && "text-muted-foreground line-through")}>{String(props.label ?? "")}</span>
       </FieldLabel>
@@ -440,7 +452,7 @@ export const RadioGroup = defineComponent({
     const value = field.value == null ? "" : String(field.value);
     const variant = props.variant ?? "list";
     return (
-      <FieldSet>
+      <FieldSet data-openui-component="RadioGroup">
         {props.label ? <FieldLegend variant="label">{props.label}</FieldLegend> : null}
         <ShadcnRadioGroup disabled={locked} name={name} value={value} onValueChange={(next) => field.setValue(String(next))} className={cx(variant === "pills" ? "flex flex-wrap gap-2" : "grid gap-2")} aria-label={props.label || "Choices"}>
           {choiceList(props.options).map((o, i) => (
@@ -470,7 +482,7 @@ export const DatePicker = defineComponent({
   component: ({ props, statementId }) => {
     const { disableInputs: locked } = useContext(OpenUIInteractionContext);
     const field = useStateField(useFieldName(props.label, statementId), props.value);
-    return <OpenUIDatePickerView disabled={locked} value={String(field.value ?? "")} label={props.label} min={props.min} max={props.max} onChange={value => field.setValue(value)} />;
+    return <OpenUIDatePickerView data-openui-component="DatePicker" disabled={locked} value={String(field.value ?? "")} label={props.label} min={props.min} max={props.max} onChange={value => field.setValue(value)} />;
   },
 });
 
@@ -524,7 +536,7 @@ export const Timer = defineComponent({
     };
     const done = left === 0 && startedAt !== null;
     return (
-      <div className={cx("iui-timer", running && "is-running", done && "is-done")} role="timer" aria-label={props.label || "Timer"}>
+      <div data-openui-component="Timer" className={cx("iui-timer", running && "is-running", done && "is-done")} role="timer" aria-label={props.label || "Timer"}>
         <div className="iui-timer-read">
           {props.label && <span className="iui-label">{props.label}</span>}
           <span className="iui-timer-time">{clock(left)}</span>

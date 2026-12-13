@@ -50,7 +50,7 @@ export function ResearchCanvasLayout({ ids, children, blocks, layouts }: Props) 
     setHeights(previous => previous[id] === height ? previous : { ...previous, [id]: height });
   }, []);
 
-  return <div ref={containerRef} className="research-canvas-layout" data-grid-owner={owner}>
+  return <div ref={containerRef} data-openui-component="CanvasGrid" className="research-canvas-layout" data-grid-owner={owner}>
     {mounted && <ReactGridLayout width={width} layout={layout} compactor={noCompactor}
       autoSize={false} style={{ height: Math.max(0, bottom * (rowHeight + panelGap) - panelGap) }}
       gridConfig={{ cols: 1, rowHeight, margin: [panelGap, panelGap], containerPadding: [0, 0] }}

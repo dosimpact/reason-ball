@@ -405,7 +405,7 @@ const chartProps = z.object({
 
 export type ChartProps = z.infer<typeof chartProps>;
 
-type ChartViewProps = ChartProps & { seriesColors?: readonly string[]; barColor?: BarColor; referenceLines?: readonly ReferenceLine[] };
+type ChartViewProps = ChartProps & { openuiComponent?: "Chart"; seriesColors?: readonly string[]; barColor?: BarColor; referenceLines?: readonly ReferenceLine[] };
 
 function toSpec(props: ChartViewProps): Spec | null {
   const rows = ((Array.isArray(props.data) ? props.data : []) as unknown[]).filter((r): r is Row => !!r && typeof r === "object" && !Array.isArray(r));
@@ -441,7 +441,7 @@ export function ChartView(props: ChartViewProps) {
   const spec = toSpec(props);
   const pie = spec?.type === "pie" || spec?.type === "donut";
   return (
-    <figure className="iui-chart" ref={ref}>
+    <figure data-openui-component={props.openuiComponent} className="iui-chart" ref={ref}>
       {spec && width > 0 ? pie ? <Pie spec={spec} width={width} /> : spec.type === "scatter" ? <Scatter spec={spec} width={width} /> : <Cartesian spec={spec} width={width} /> : <div style={{ height: spec?.height ?? 240 }} />}
       {spec && !pie && <Legend series={spec.series} seriesColors={spec.seriesColors} referenceLines={spec.referenceLines} />}
     </figure>
@@ -452,5 +452,5 @@ export const Chart = defineComponent({
   name: "Chart",
   props: chartProps,
   description: 'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). percent values are like 45; currency is a code like "EUR". Set lineSeries on a bar chart to overlay the named series as lines. Set focusAxis on a line chart to scale to observed values. For bar, line and area charts, secondaryAxis can assign selected series to the right scale and format. Use null for missing values.',
-  component: ({ props }) => <ChartView {...props} />,
+  component: ({ props }) => <ChartView {...props} openuiComponent="Chart" />,
 });

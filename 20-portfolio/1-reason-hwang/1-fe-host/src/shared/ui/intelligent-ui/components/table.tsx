@@ -31,7 +31,7 @@ export const Table = defineComponent({
       typeof value === "number" && Number.isInteger(value) && yearColumn.test(column.trim()) ? String(value) :
       isElement(value) ? renderNode(value) : typeof value === "number" ? value.toLocaleString("en-US", { maximumFractionDigits: /십억|billion/i.test(column) ? 3 : 2 }) : inline(String(value ?? ""));
     return (
-      <div className="min-w-0 rounded-lg border">
+      <div data-openui-component="Table" className="min-w-0 rounded-lg border">
         <ShadcnTable>
           <TableHeader>
             <TableRow>

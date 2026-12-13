@@ -89,7 +89,7 @@ export const RichTextEditor = defineComponent({
         .run();
     }, [editor, serializedContent]);
 
-    return <div className="iui-rich-text">
+    return <div data-openui-component="RichTextEditor" className="iui-rich-text">
       <EditorContent className="iui-rich-text-content" editor={editor} />
     </div>;
   },
