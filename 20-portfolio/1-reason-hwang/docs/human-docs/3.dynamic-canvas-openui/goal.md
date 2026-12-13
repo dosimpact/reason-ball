@@ -226,3 +226,27 @@ API 검증과 Playwright 사용자 흐름 검증을 함께 진행하고, 스크�
 | 로그인 없이 발행·검색·가져오기·공유 중지 | 다른 브라우저에서 읽기 링크로 열고 사본을 만든다. 라이브러리 공개만 끄면 검색에서 사라지고 링크는 열린다. 전체 공유를 중지하면 링크는 닫히고 사본은 열린다. 관리 작업은 발행자만 수행한다. |
 
 블록별 렌더링·입력 동작은 Storybook에서, 가격·SEC·FRED 조회 결과는 API 테스트에서, 위 사용자 흐름은 Playwright에서 확인한다.
+
+
+
+## Dynamic canvas dashboard 기능  
+
+아래 기능이 가능한지 체크한다. 
+- 리서치 데스크 dynamic canvas에서 만든 대시보드는 챗팅으로 canvas를 완성해 나갈 수 있다.  
+- 이를 공유하기 버턴을 클릭하면 해당 대시보드만 read only로 공유가능하도록 확장이 될 수 있도록 한다.  
+- 그럼 해당 share link만 가지고 대시보드를 read only로 볼 수 있다.  
+- 1 thread id 하나당 캔버스는 지금 1개 만들 수 있는 구조니까. 아마 공유 링크에 아이디는 thread id가 되어야 할 듯하다.  
+
+
+## Login 기능 
+
+현재 '1-fe-host'에서는 로그인 없이 기능을 제공하고 있다. 
+- supabase를 이용해서 fe host단에 로그인 기능을 제공하려고 한다. 
+- 그리고 fe host에서 인증을 하고난 다음에 bff-apps, langgraph 를 호출할때는 별도의 인증없이 fe host의 next.js 인증 미들웨어?만 통과하면 호출을 할 수 있다. 즉, 복잡하게 bff-apps, langgraph단은 supabase의 존재를 몰라도 된다. 
+- 지금 로그인 기능은 익명 로그인만 지원한다.
+- google login까지 지원 예정이다. 이는 바로 다음 작업으로 예정이다.  
+- 아래 database connection을 만들면서 볼 수 있다.
+- public/profiles 테이블을 이미 만들어 두었다. 이를 바탕으로 로그인 기능을 지원하다.  
+- 지원할 범위 : 리서치 캔버스 사용에 각 사용자마다 thread 소유권 분리 필요.  
+
+'postgresql://postgres:[YOUR-DATABASE-PASSWORD]@db.omcrdbngonylxcmdounv.supabase.co:5432/postgres'
