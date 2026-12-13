@@ -130,6 +130,10 @@ test("opening a busy thread locks the canvas until its completed draft loads", a
   const content = canvas.getByText("기존 본문", { exact: true });
   const block = canvas.getByRole("button", { name: "분석 메모", exact: true });
   await expect(notice).toBeVisible();
+  await expect(canvas.getByRole("region", { name: "고정본 발행 및 PDF 준비 상태" })).toHaveCount(0);
+  const publish = canvas.getByRole("button", { name: "고정본 발행", exact: true });
+  await expect(publish).toBeDisabled();
+  await expect(publish).not.toHaveAttribute("aria-describedby", "canvas-output-status");
   await expect(content).toBeVisible();
   await content.click({ force: true });
   await expect(canvas.getByRole("button", { name: "캔버스 작업" })).toBeDisabled();
@@ -148,6 +152,7 @@ test("opening a busy thread locks the canvas until its completed draft loads", a
   }
   await expect(canvas.getByRole("heading", { name: "실행 완료" })).toBeVisible();
   await expect(notice).toHaveCount(0);
+  await canvas.getByRole("article", { name: "분석 메모", exact: true }).hover();
   await block.click();
   await expect(block).toHaveAttribute("aria-pressed", "true");
 });

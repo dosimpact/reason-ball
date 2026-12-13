@@ -1114,12 +1114,13 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     ? canvasQueryBlockers(projection, canvasInitialState(projection.snapshot, false), nativeData, queryFailures)
     : undefined, [projection, publication, nativeData, queryFailures]);
   const outputBlockers = Array.from(queryBlockers?.values() ?? []);
-  const outputWait = canvasRunning ? "AI 작업이 끝날 때까지 기다려 주세요."
-    : canvasStateFailure || retryEdit ? "작업본 저장 문제를 해결해 주세요."
+  const outputWait = canvasStateFailure || retryEdit ? "작업본 저장 문제를 해결해 주세요."
     : busy ? "작업본을 불러오거나 저장하는 중입니다."
     : !materialized?.blocks.length ? "캔버스에 블록을 추가해 주세요."
     : !allReady && !outputBlockers.length ? "현재 조회 조건의 데이터가 준비되기를 기다리고 있습니다."
     : undefined;
+
+  const showOutputStatus = !canvasRunning && !!(outputWait || outputBlockers.length || readOnly);
 
   function focusOutputBlock(id: string) {
     const block = canvasPaneRef.current?.querySelector<HTMLElement>(`[data-canvas-block="${CSS.escape(id)}"]`);
@@ -1298,7 +1299,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
           </Popover>}
           <ResearchCanvasShareSettings key={threadId} threadId={readOnly ? undefined : threadId} title={canvas.title} />
           <Button ref={shareTrigger} size="sm" variant="outline" disabled={locked || !allReady}
-            aria-describedby={outputWait || outputBlockers.length || readOnly ? "canvas-output-status" : undefined}
+            aria-describedby={showOutputStatus ? "canvas-output-status" : undefined}
             title="고정본 발행" aria-label="고정본 발행" onClick={() => openShareForm(canvas.title)}><Send aria-hidden="true" /><span>고정본 발행</span></Button>
           <ResearchCanvasActions key={canvas.id} busy={busy}
             program={materialized?.blocks.length ? materialized.program : undefined}
@@ -1308,7 +1309,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         </div>
       </header>
       <div ref={canvasBodyRef} className="research-canvas-body" tabIndex={0} role="group" aria-label="캔버스 본문">
-      {(outputWait || outputBlockers.length > 0 || readOnly) && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="고정본 발행 및 PDF 준비 상태">
+      {showOutputStatus && <div id="canvas-output-status" className="research-canvas-output-status" role="region" aria-label="고정본 발행 및 PDF 준비 상태">
         <p role="status">{outputWait || outputBlockers.length > 0
           ? <>고정본 발행과 PDF를 사용하려면 캔버스가 준비되어야 합니다. {outputWait}</>
           : "작업본을 불러오는 동안에는 고정본을 발행할 수 없습니다."}</p>
