@@ -203,21 +203,23 @@ export const NestedSelected: Story = {
 export const DropContainerHandles: Story = {
   args: {
     snapshot: indexCanvasProgram({ ticker: "", blocks: [] }, [
-      "root = Col([column, row, grid, card])",
+      "root = Col([column, row, grid, card, chart, table])",
       'column = Col([Text("세로")])',
       'row = Row([Text("가로")])',
       'grid = Grid([Text("격자")], 2)',
       'card = Card([Text("카드")])',
+      'chart = Chart("bar", [{month:"1월",value:10}], "month")',
+      'table = Table(["월", "값"], [["1월",10]])',
     ].join("\n")),
   },
   play: async ({ canvasElement }) => {
     const blocks = within(canvasElement).getAllByRole("article");
-    await expect(blocks).toHaveLength(4);
-    for (const [index, block] of blocks.entries()) {
+    await expect(blocks).toHaveLength(6);
+    for (const block of blocks) {
       const toolbar = within(block).getByRole("group", { name: /블록 도구$/ }).getBoundingClientRect();
       const frame = block.getBoundingClientRect();
-      const inset = index < 3 ? toolbar.left - frame.left : frame.right - toolbar.right;
-      await expect(inset).toBeCloseTo(5, 0);
+      await expect(toolbar.left - frame.left).toBeCloseTo(5, 0);
+      await expect(toolbar.top).toBeLessThanOrEqual(frame.top + 3);
     }
   },
 };
