@@ -170,3 +170,106 @@ def test_published_source_unavailable_preserves_fallback(monkeypatch):
     with pytest.raises(lexical_pilot.PilotUnavailable):
         lexical_pilot.search_published(request)
     assert opened == ["open", "closed"]
+
+
+def test_ai_data_center_scope_separates_same_sentence_same_paragraph_and_generic():
+    [(term, context)] = alternative._query_terms("AI 데이터센터 냉각")
+    generic = "Our Data Centers business offers efficient cooling solutions."
+    ai = "This equipment targets AI data centers."
+    liquid_cooling = "The equipment provides direct liquid cooling."
+    separate = alternative._excerpt(
+        f"<p>{ai}</p><p>{generic}</p>", term, context, ai_requested=True
+    )
+    paragraph = alternative._excerpt(
+        f"<p>{ai} {liquid_cooling}</p><p>{generic}</p>",
+        term,
+        context,
+        ai_requested=True,
+    )
+    sentence = alternative._excerpt(
+        "<p>We provide direct liquid cooling for AI data centers.</p>",
+        term,
+        context,
+        ai_requested=True,
+    )
+    assert separate is not None and paragraph is not None and sentence is not None
+    assert separate["aiEvidenceScope"] is None
+    assert paragraph["aiEvidenceScope"] == "paragraph"
+    assert paragraph["excerpt"] == f"{ai} {liquid_cooling}"
+    assert sentence["aiEvidenceScope"] == "sentence"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "party"),
+    [
+        (
+            "A joint development agreement between Example and Beta Systems to accelerate advanced battery production.",
+            "Beta Systems",
+        ),
+        (
+            "A proposed joint development agreement between Example and Beta Systems to accelerate advanced battery production.",
+            None,
+        ),
+        (
+            "A joint development agreement between Other Vendor and Beta Systems to accelerate advanced battery production.",
+            None,
+        ),
+        (
+            "A joint development agreement between Example and Beta Systems to accelerate new charging products.",
+            None,
+        ),
+    ],
+)
+def test_named_collaboration_requires_issuer_product_and_explicit_agreement(
+    sentence, party
+):
+    label, actual = alternative._claim(sentence, r"\bbattery\b", "Example Inc.  (EXAM)")
+    assert actual == party
+    assert (label == "개발 협업 명시") == (party is not None)
+
+
+def test_exhibit_must_be_the_right_filing_form_and_document_type():
+    hit = _hit(1)
+    hit["_source"].update({"form": "8-K", "file_type": "EX-99.1", "sequence": "2"})
+    row = alternative._filing(hit, date(2024, 12, 31), ["8-K"])
+    assert row["form"] == "8-K" and row["exhibit"] == "EX-99.1"
+    for form in ("EX-10.1", "EX-99.1.example", "8-K"):
+        hit["_source"]["file_type"] = form
+        assert alternative._filing(hit, date(2024, 12, 31), ["8-K"]) is None
+
+
+def test_excerpt_preserves_company_abbreviation_in_original_sentence():
+    [(term, context)] = alternative._query_terms("AI 데이터센터 냉각")
+    original = (
+        "Through a project with Example Co. Ltd., we are developing liquid cooling "
+        "for AI data centers."
+    )
+    quote = alternative._excerpt(
+        f"<p>{original} Current plans may change.</p>", term, context, ai_requested=True
+    )
+    assert quote is not None
+    assert quote["excerpt"] == original
+    assert quote["evidenceClass"] == "개발 계획·검증 단계"
+
+
+def test_chat_cites_each_distinct_attachment_within_one_filing():
+    from graph.agents.research_canvas_agent.nodes.turn_execution import (
+        _append_sec_pilot_evidence_links,
+    )
+
+    archive = "https://www.sec.gov/Archives/edgar/data/1/000000000124000001"
+    base = {
+        "filingId": "0000000001-24-000001",
+        "ticker": "Example Inc.",
+        "form": "8-K",
+        "filingDate": "2024-12-24",
+        "topic": "battery",
+    }
+    rows = [
+        {**base, "exhibit": exhibit, "evidenceUrl": f"{archive}/{exhibit}.htm"}
+        for exhibit in ("EX-99.1", "EX-99.2")
+    ]
+    answer = _append_sec_pilot_evidence_links(
+        "출처", {"originals": {"tool": "sec_originals", "payload": {"rows": rows}}}
+    )
+    assert all(row["evidenceUrl"] in answer for row in rows)

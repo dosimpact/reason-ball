@@ -558,7 +558,47 @@ def main():
         and all(r.get("score") is not None for r in runs)
     )
     mean = sum(r["score"] for r in runs) / len(runs) if complete else None
+    scopes = {
+        "qualitative": {5, 8, 9, 23},
+        "assumptions": {26, 29, 34, 35, 38},
+        "liveTutorial": {36, 37},
+    }
+    groups = {}
+    for row in results:
+        label = next(
+            (key for key, ids in scopes.items() if row["id"] in ids),
+            "numeric" if args.suite == "fixed" else "variant",
+        )
+        row["scope"] = label
+        bucket = groups.setdefault(
+            label, {"failed": [], "partial": [], "verified": [], "unassessed": []}
+        )
+        attempt = row.get("runs", [])
+        state = "unassessed"
+        if row.get("error") or any(r["failures"] for r in attempt):
+            state = "failed"
+        elif len(attempt) == 1:
+            a = attempt[0]
+            if label == "numeric":
+                state = "verified" if a.get("critical") is False else "partial"
+            else:
+                state = "partial" if a.get("checks") else "unassessed"
+                judgment = review.get(a.get("hash"), {})
+                criterion = judgment.get("scopeReview", {})
+                if (
+                    criterion.get("evidence")
+                    and judgment.get("referenceHash") == a.get("referenceHash")
+                    and a.get("checks")
+                    and all(v["pass"] is True for v in a["checks"])
+                ):
+                    row["scopeReview"] = criterion
+                    if criterion.get("pass") is True:
+                        state = "verified"
+                    elif criterion.get("pass") is False:
+                        state = "failed"
+        bucket[state].append(row["id"])
     summary = {
+        "scopes": groups,
         "mode": "replay" if args.capture else "offline",
         "cases": len(results),
         "errors": sum("error" in r for r in results),

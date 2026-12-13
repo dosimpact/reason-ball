@@ -208,3 +208,38 @@ def test_fixed_origin_still_validates_older_history(monkeypatch):
         yahoo_finance._fetch_historical_prices_uncached(
             "000660.KS", "1wk", 10, True, fixed_origin=True
         )
+
+
+def test_last_completed_week_drops_only_confirmed_duplicate_volume(monkeypatch):
+    zone = ZoneInfo("Asia/Seoul")
+    monday = datetime(2024, 3, 4, tzinfo=zone)
+    friday_trade = monday.replace(day=8, hour=15, minute=30)
+    period = {"open": 10, "high": 13, "low": 9, "close": 12, "volume": 100}
+    detached = {"open": 11, "high": 13, "low": 10, "close": 12, "volume": 35}
+    intended = {
+        "1wk": {monday: period, friday_trade: detached},
+        "1d": {
+            monday.replace(hour=9): {"open": 10, "high": 12, "low": 9, "close": 11, "volume": 65},
+            friday_trade.replace(hour=9, minute=0): detached,
+        },
+    }
+
+    def quotes(symbol, timezone):
+        assert symbol == "ABC.KS"
+        assert timezone == zone
+        return intended["1wk"], intended["1d"]
+
+    monkeypatch.setattr(yahoo_finance, "read_week_check_quotes", quotes)
+    meta = {
+        "exchangeTimezoneName": zone.key, "instrumentType": "EQUITY",
+        "lastTrade": {"Time": friday_trade.replace(hour=0, minute=0)},
+        "regularMarketTime": friday_trade,
+    }
+    assert yahoo_finance._confirmed_weekly_volume("ABC.KS", meta, monday.date(), 135) == 100
+    # Broker feed mismatches, a difference that isn't the detached row, and missing
+    # duplicate metadata cannot trigger the correction.
+    assert yahoo_finance._confirmed_weekly_volume("ABC.KS", meta, monday.date(), 140) == 140
+    intended["1d"][monday.replace(hour=9)]["volume"] = 61
+    assert yahoo_finance._confirmed_weekly_volume("ABC.KS", meta, monday.date(), 135) == 135
+    del meta["lastTrade"]
+    assert yahoo_finance._confirmed_weekly_volume("ABC.KS", meta, monday.date(), 135) == 135

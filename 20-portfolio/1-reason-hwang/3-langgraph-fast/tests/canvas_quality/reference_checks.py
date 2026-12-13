@@ -9,7 +9,10 @@ from statistics import mean, pstdev
 
 from cli_checks import cli_checks
 from evidence_checks import tables
+from example_checks import example_checks
 from graph_checks import graph_checks
+from profile_checks import profile_checks
+from transport_checks import transport
 
 
 def near(x, y):
@@ -332,7 +335,19 @@ def filings(i, p, text, read, check):
             "Companyfacts + Exhibit 99.1 + unadjusted price",
         )
         return
-    _, rows = next(tables(p))
+    headers, rows = next(tables(p))
+    if i == 5:
+        check(
+            "ux",
+            headers
+            == ["회사", "보고기간 종료일", "위험 요약", "확인된 영문 원문", "SEC 공시"],
+            headers,
+        )
+        check(
+            "provenance",
+            {r[0] for r in rows} == {"Apple (AAPL)", "NVIDIA (NVDA)"},
+            [r[0] for r in rows],
+        )
     if i == 6:
         src = read("NVDA-annual")
         match = re.search(
@@ -364,7 +379,17 @@ def filings(i, p, text, read, check):
             quote = " ".join(row[3].strip('“”"').split())
             check(
                 "provenance",
-                bool(quote) and quote in ref["data"]["text"],
+                bool(quote)
+                and quote in ref["data"]["text"]
+                and ref["data"]["filed"] in p
+                and bool(
+                    re.search(
+                        r"single or limited sources|third.party suppliers",
+                        quote,
+                        re.IGNORECASE,
+                    )
+                )
+                and bool(row[2].strip()),
                 "exact SEC passage",
             )
         else:
@@ -721,6 +746,10 @@ def independent(i, doc, answer, folder):
 
     try:
         structural(i, p, answer, check)
+        if i in (26, 29, 34, 35, 36, 37, 38):
+            checks.extend(example_checks(i, doc, answer))
+        if i == 12:
+            checks.extend(profile_checks(doc, answer, folder))
         if i == 55:
             explicit_recovery(p, answer, check)
         if folder:
@@ -736,6 +765,8 @@ def independent(i, doc, answer, folder):
                 filings(i, p, answer, read, check)
             elif i in (14, 15, 16, 19, 20):
                 macro(i, p, answer, read, check)
+            elif i == 23:
+                transport(p, read, check)
             elif i == 28:
                 holdings(p, answer, folder, check)
             elif i == 21:

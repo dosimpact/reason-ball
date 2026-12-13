@@ -1,4 +1,6 @@
 const headerLabels: Record<string, string> = {
+  RevenueFromContractWithCustomerExcludingAssessedTax: "매출", Revenues: "매출",
+  OperatingIncomeLoss: "영업이익", NetIncomeLoss: "순이익", EarningsPerShareDiluted: "희석 주당순이익",
   quarterlySource: "분기 수치 출처", netIncome: "순이익", dilutedEps: "희석 주당순이익",
   fiscalYear: "회계연도", fiscalQuarter: "회계분기", periodStart: "기간 시작일", periodEnd: "기간 종료일",
   year: "연도", quarter: "분기", filingUrl: "공시 원문", filed: "제출일", form: "공시 유형",

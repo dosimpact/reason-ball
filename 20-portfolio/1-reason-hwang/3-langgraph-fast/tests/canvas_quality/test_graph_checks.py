@@ -132,3 +132,74 @@ def test_collector_does_not_request_noncanonical_archive_or_wrong_primary_docume
     ]
     assert list(reference["links"]) == [URL] and list(wrong_primary["links"]) == [URL]
     assert another_form in wrong_primary["errors"]
+
+
+def test_sec_declared_exhibit_is_independently_verified(tmp_path):
+    index = URL.replace("sample.htm", "0000000012-24-000001-index.htm")
+    doc = _document()
+    doc["program"] = doc["program"].replace("10-Q ·", "8-K / EX-99.1 ·")
+    requests = []
+
+    def handler(request):
+        target = str(request.url)
+        requests.append(target)
+        if target == index:
+            prefix, filename = URL.split("https://www.sec.gov", 1)[1].rsplit("/", 1)
+            return httpx.Response(
+                200,
+                text=f'''
+                <table summary="Document Format Files"><tr><td>2</td><td>Earnings Release</td>
+                <td><a href="{prefix}/{filename}">{filename}</a></td><td>EX-99.1</td></tr></table>
+            ''',
+            )
+        if target == URL:
+            return httpx.Response(
+                200,
+                text=f"<p>{QUOTE}</p><p>Power consumption is increasing in data centers.</p>",
+            )
+        assert target == "https://data.sec.gov/submissions/CIK0000000012.json"
+        return httpx.Response(
+            200,
+            json={
+                "name": "Sample Inc.",
+                "tickers": ["SMPL"],
+                "filings": {
+                    "recent": {
+                        "accessionNumber": ["0000000012-24-000001"],
+                        "filingDate": ["2024-05-01"],
+                        "reportDate": ["2024-03-31"],
+                        "form": ["8-K"],
+                        "primaryDocument": ["filing.htm"],
+                    }
+                },
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        ref = collect_graph_references(8, doc, client)
+    assert index in requests and URL in requests
+    assert ref["links"][URL]["exhibit"] == "EX-99.1"
+    (tmp_path / "sec-graph-8.json").write_text(json.dumps(ref))
+    answer = "요청별 EDGAR 어휘 그래프 " + URL
+    assert all(check["pass"] for check in graph_checks(8, doc, answer, tmp_path))
+    doc["program"] = doc["program"].replace("EX-99.1", "EX-99.2")
+    assert any(
+        check["axis"] == "period" and not check["pass"]
+        for check in graph_checks(8, doc, answer, tmp_path)
+    )
+
+
+@pytest.mark.parametrize("replacement", ["Wrong Corp.  (SMPL)", "Sample Inc.  (FAKE)"])
+def test_issuer_and_symbol_must_both_match(reference, replacement):
+    changed = json.loads(
+        json.dumps(_document()).replace("Sample Inc.  (SMPL)", replacement)
+    )
+    for case in (8, 9):
+        if case == 9:
+            (reference / "sec-graph-9.json").write_bytes(
+                (reference / "sec-graph-8.json").read_bytes()
+            )
+        checks = graph_checks(
+            case, changed, "요청별 EDGAR 어휘 그래프 " + URL, reference
+        )
+        assert any(c["axis"] == "provenance" and c["pass"] is False for c in checks)

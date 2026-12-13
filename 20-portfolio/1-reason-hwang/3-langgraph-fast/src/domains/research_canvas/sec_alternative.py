@@ -16,9 +16,44 @@ _SEARCH = "https://efts.sec.gov/LATEST/search-index"
 _MAX_TERMS = 3
 _MAX_DOCUMENTS_PER_QUERY = 6
 _MAX_ROWS_PER_TERM = 3
+_AI_CANDIDATES = 6
+_EXHIBIT_CANDIDATES = 5
+_EXHIBIT = re.compile(r"EX-99(?:\.\d{1,2})?")
+_CROSS_ISSUER = re.compile(
+    r"협업|공동\s*개발|실명|거래|공급망|\b(?:collaborat\w*|joint development|counterpart\w*|supply chain)\b",
+    re.IGNORECASE,
+)
 _DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-_FORM = re.compile(r"(?<![A-Z0-9-])(?:10-K|10-Q|20-F)(?![A-Z0-9-])")
+_FORM = re.compile(r"(?<![A-Z0-9-])(?:10-K|10-Q|20-F|8-K)(?![A-Z0-9-])")
 _AI = re.compile(r"\b(?:AI|artificial intelligence|machine learning)\b", re.IGNORECASE)
+_AI_REQUEST = re.compile(r"인공지능|\bAI\b|artificial intelligence", re.IGNORECASE)
+_AI_DATA_CENTER = re.compile(
+    r"\b(?:AI(?:[ -](?:driven|enabled|focused|ready|optimized|powered))?|artificial intelligence)"
+    r"(?:[ -](?:computing|infrastructure|high-density))?[ -]+data[ -]?cent(?:er|re)s?\b|"
+    r"\bdata[ -]?cent(?:er|re)s?(?:\s+[\w-]+){0,4}\s+"
+    r"(?:for|supporting|dedicated to)\s+(?:AI|artificial intelligence)\b",
+    re.IGNORECASE,
+)
+_FACETS = {
+    "전력": (
+        '"power distribution"',
+        r"\b(?:power (?:supply|distribution)|electrical distribution|HVDC|circuit breaker)",
+    ),
+    "냉각": (
+        '"liquid cooling"',
+        r"\b(?:liquid[ -]cooling|liquid[ -]cooled|immersion cooling)",
+    ),
+}
+_NAMED_COLLABORATION = re.compile(
+    r"\b(?:collaboration|joint development|development collaboration|co-development|partnership) "
+    r"agreement between (?P<left>[A-Z][\w&. -]{2,59}?) and "
+    r"(?P<right>[A-Z][\w&. -]{1,59}?)(?= to | for | in order to |[,;.]|$)"
+)
+_STAGE = re.compile(
+    r"\b(?:letter of intent|prototype|intends? to|are developing|is developing|"
+    r"targeting|evaluation by|has not yet generated revenue|have not yet generated revenue)\b",
+    re.IGNORECASE,
+)
 _NEGATED = re.compile(r"\b(?:not|never|no longer|without)\b", re.IGNORECASE)
 _NEGATED_OR_UNCERTAIN = re.compile(
     r"\b(?:not|never|no longer|may|might|could|would|potential\w*|plan\w*|expect\w*|"
@@ -33,7 +68,7 @@ _RISK = re.compile(
 )
 _DEMAND = re.compile(r"\b(?:demand|adoption|growth in spending)\b", re.IGNORECASE)
 _ISSUER_SUPPLY = re.compile(
-    r"^We (?:develop|manufacture|sell|supply|provide|deliver|offer|produce)\b|"
+    r"^We (?:manufacture|sell|supply|provide|deliver|offer|produce)\b|"
     r"^We generate revenue (?:primarily )?(?:from|through) (?:sales? of|the sale (?:and service )?of)\b|"
     r"^Our [^.;:]{1,110} (?:provides?|offers?|suppl(?:y|ies)|produces?|manufactures?)\b",
     re.IGNORECASE,
@@ -72,6 +107,7 @@ class Vocabulary:
     search: str
     pattern: str
     trigger: str
+    comparison: str = ""
 
 
 # A composable Korean/English search vocabulary. Explicit quoted English phrases
@@ -86,8 +122,8 @@ _VOCABULARY = (
     Vocabulary(
         "전력",
         '"power" OR "electricity"',
-        r"\b(?:power|electricity)\b",
-        r"전력|\b(?:power|electricity)\b",
+        r"\b(?:power|electricity|electrical distribution)\b",
+        r"전력|배전|\b(?:power|electricity)\b",
     ),
     Vocabulary(
         "냉각",
@@ -100,12 +136,14 @@ _VOCABULARY = (
         '"high bandwidth memory" OR "HBM"',
         r"\bHBM\d?\w*\b|\bhigh[ -]bandwidth memory\b",
         r"고대역폭|\bHBM\d?\w*\b|\bhigh[ -]bandwidth memory\b",
+        "메모리·패키징 수요와 공정 개발·고객 적용 여부",
     ),
     Vocabulary(
         "반도체 제조 장비",
         '"semiconductor manufacturing equipment" OR "wafer fabrication equipment"',
         r"\b(?:semiconductor manufacturing equipment|wafer fabrication equipment)\b",
         r"반도체.{0,10}장비|\b(?:semiconductor manufacturing equipment|wafer fabrication equipment)\b",
+        "호환 장비 공급·도입 지연의 위험",
     ),
     Vocabulary(
         "배터리",
@@ -143,7 +181,7 @@ def _query_terms(question: str) -> list[tuple[Vocabulary, Vocabulary | None]]:
     ]
 
 
-def _sentences(html: str):
+def _paragraphs(html: str):
     soup = BeautifulSoup(re.sub(r"^\s*<\?xml[^>]+>", "", html), "lxml")
     for tag in soup.find_all(["script", "style", "ix:hidden", "ix:header"]):
         tag.decompose()
@@ -157,27 +195,67 @@ def _sentences(html: str):
             continue
         parent = node.find_parent(containers)
         if parent is not block and parts:
-            yield from _split_sentences(parts)
+            yield list(_split_sentences(parts))
             parts = []
         block = parent
         parts.append(str(node))
     if parts:
-        yield from _split_sentences(parts)
+        yield list(_split_sentences(parts))
 
 
 def _split_sentences(parts):
     text = " ".join(" ".join(parts).split())
     # Preserve punctuation attached to inline markup. Omit fragmentary matches.
     text = re.sub(r" +([.,;!?])", r"\1", text)
-    yield from (
-        sentence
-        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text)
-        if 30 <= len(sentence) <= 660 and sentence.endswith((".", "!", "?"))
+    start = 0
+    for split in re.finditer(r"(?<=[.!?])\s+(?=[A-Z0-9])", text):
+        left = text[max(start, split.start() - 12) : split.start()]
+        right = text[split.end() : split.end() + 12]
+        if re.search(r"\b(?:U\.S|U\.K|No|Fig|Mr|Ms|Dr)\.$", left) or (
+            left.endswith("Co.") and re.match(r"(?:Ltd|Limited|GmbH|KG)\b", right)
+        ):
+            continue
+        yield text[start : split.start()]
+        start = split.end()
+    if text.endswith((".", "!", "?")):
+        yield text[start:]
+
+
+def _same_issuer(name: str, issuer: str) -> bool:
+    label = issuer.split("  (", 1)[0].casefold()
+    normalized = re.sub(r"[^\w]+", " ", name.casefold()).strip()
+    return len(normalized) >= 4 and (
+        label == normalized or label.startswith(normalized + " ")
     )
 
 
-def _claim(sentence: str, pattern: str) -> tuple[str, str | None]:
+def _collaboration(sentence: str, pattern: str, issuer: str) -> str | None:
+    if not issuer or _NEGATED_OR_UNCERTAIN.search(sentence):
+        return None
+    match = _NAMED_COLLABORATION.search(sentence)
+    if not match or not re.search(pattern, sentence[match.end() :], re.IGNORECASE):
+        return None
+    for source, party in (
+        (match["left"], match["right"]),
+        (match["right"], match["left"]),
+    ):
+        if (
+            _same_issuer(source, issuer)
+            and not _same_issuer(party, issuer)
+            and not re.search(
+                r"\b(?:anonymous|unidentified|industry partner|a (?:customer|supplier|company)|and its)\b",
+                party,
+                re.IGNORECASE,
+            )
+        ):
+            return party
+    return None
+
+
+def _claim(sentence: str, pattern: str, issuer: str = "") -> tuple[str, str | None]:
     clause = re.split(r",\s+and\s+we\b|;", sentence, maxsplit=1, flags=re.IGNORECASE)[0]
+    if party := _collaboration(clause, pattern, issuer):
+        return "개발 협업 명시", party
     if not _NEGATED_OR_UNCERTAIN.search(clause):
         for label, expression in _TRADE_PATTERNS:
             match = expression.search(clause)
@@ -197,6 +275,8 @@ def _claim(sentence: str, pattern: str) -> tuple[str, str | None]:
         ), None
     if _DEMAND.search(sentence):
         return "수요·시장 동향 언급", None
+    if _STAGE.search(sentence):
+        return "개발 계획·검증 단계", None
     if _NEGATED_OR_UNCERTAIN.search(clause):
         return "언급 · 거래 미확인", None
     if _ISSUER_SUPPLY.search(clause) and re.search(pattern, clause, re.IGNORECASE):
@@ -206,40 +286,72 @@ def _claim(sentence: str, pattern: str) -> tuple[str, str | None]:
     return "언급 · 거래 미확인", None
 
 
-def _excerpt(html: str, term: Vocabulary, context: Vocabulary | None):
+def _excerpt(
+    html: str,
+    term: Vocabulary,
+    context: Vocabulary | None,
+    issuer="",
+    ai_requested=False,
+):
     ranked = []
-    for sentence in _sentences(html):
-        if not re.search(term.pattern, sentence, re.IGNORECASE):
-            continue
-        if context and not re.search(context.pattern, sentence, re.IGNORECASE):
-            continue
-        label, party = _claim(sentence, term.pattern)
-        tier = {
-            "고객 관계 명시 · 고객사 익명": 5,
-            "수요·공급능력 위험 언급": 4,
-            "의존·조달 위험 언급": 4,
-            "발행사 공급 사업 언급": 4,
-            "수요·시장 동향 언급": 3,
-            "발행사 사업·제품 언급": 2,
-        }.get(label, 1)
-        ranked.append(
-            (
-                6 if party else tier,
-                bool(_AI.search(sentence)),
-                -len(sentence),
-                sentence,
-                label,
-                party,
+    needs_ai = ai_requested and context is not None
+    preferred = _FACETS.get(term.label, ("", ""))[1]
+    for paragraph in _paragraphs(html):
+        for index, sentence in enumerate(paragraph):
+            if not 30 <= len(sentence) <= 660:
+                continue
+            if not re.search(term.pattern, sentence, re.IGNORECASE):
+                continue
+            direct_context = not context or re.search(
+                context.pattern, sentence, re.IGNORECASE
             )
-        )
+            ai_rank = 2 if needs_ai and _AI_DATA_CENTER.search(sentence) else 0
+            excerpt = sentence
+            if needs_ai and not ai_rank:
+                for neighbor in (index - 1, index + 1):
+                    if not 0 <= neighbor < len(paragraph):
+                        continue
+                    nearby = paragraph[neighbor]
+                    window = " ".join(
+                        paragraph[min(index, neighbor) : max(index, neighbor) + 1]
+                    )
+                    if len(window) <= 900 and _AI_DATA_CENTER.search(nearby):
+                        ai_rank, excerpt = 1, window
+                        break
+            if not direct_context and not ai_rank:
+                continue
+            label, party = _claim(sentence, term.pattern, issuer)
+            tier = {
+                "고객 관계 명시 · 고객사 익명": 5,
+                "수요·공급능력 위험 언급": 4,
+                "의존·조달 위험 언급": 4,
+                "발행사 공급 사업 언급": 4,
+                "개발 계획·검증 단계": 3,
+                "수요·시장 동향 언급": 3,
+                "발행사 사업·제품 언급": 2,
+            }.get(label, 1)
+            rank = (
+                ai_rank,
+                bool(preferred and re.search(preferred, sentence, re.IGNORECASE)),
+                6 if party else tier,
+            )
+            ranked.append((rank, -len(excerpt), excerpt, label, party))
     if not ranked:
         return None
-    _, explicit_ai, _, sentence, label, party = max(ranked, key=lambda item: item[:3])
+    rank, _, excerpt, label, party = max(ranked, key=lambda item: item[:2])
+    ai_rank = rank[0]
     return {
-        "excerpt": sentence,
+        "excerpt": excerpt,
         "evidenceClass": label,
         "party": party,
-        "explicitAi": explicit_ai,
+        "explicitAi": bool(ai_rank) if needs_ai else bool(_AI.search(excerpt)),
+        "aiEvidenceScope": "sentence"
+        if ai_rank == 2
+        else "paragraph"
+        if ai_rank
+        else None,
+        "aiContextRequested": needs_ai,
+        "_rank": rank,
     }
 
 
@@ -250,9 +362,15 @@ def _filing(hit, cutoff, forms):
         ciks = source["ciks"]
         filed = date.fromisoformat(source["file_date"])
         ticker = source["display_names"][0].split("  (CIK")[0][:110]
+        form = source.get("form")
+        exhibit = source.get("file_type", "") if form == "8-K" else ""
         if (
-            source.get("sequence") != 1
-            or source.get("form") not in forms
+            (
+                not _EXHIBIT.fullmatch(exhibit)
+                if form == "8-K"
+                else source.get("sequence") != 1
+            )
+            or form not in forms
             or accession != source.get("adsh")
             or not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession)
             or not re.fullmatch(r"[\w.-]+\.html?", document, re.IGNORECASE)
@@ -269,7 +387,8 @@ def _filing(hit, cutoff, forms):
         return {
             "issuerId": f"cik:{cik:010}",
             "ticker": ticker,
-            "form": source["form"],
+            "form": form,
+            "exhibit": exhibit or None,
             "filingDate": filed.isoformat(),
             "reportDate": period.isoformat() if period and period <= filed else None,
             "filingId": accession,
@@ -280,56 +399,128 @@ def _filing(hit, cutoff, forms):
         return None
 
 
-def _search(term, context, cutoff, forms):
-    # EFTS applies AND between adjacent quoted phrases, but its endpoint did
-    # not return hits for grouped OR clauses. Synonyms still match in the document.
+def _read_candidates(query, cutoff, forms):
+    response = json.loads(
+        read_source(
+            _SEARCH,
+            sec=True,
+            max_bytes=2_000_000,
+            params={
+                "q": query,
+                "forms": ",".join(forms),
+                "dateRange": "custom",
+                "startdt": (cutoff - timedelta(days=365)).isoformat(),
+                "enddt": cutoff.isoformat(),
+            },
+        )
+    )
+    hits = response["hits"]["hits"]
+    if not isinstance(hits, list):
+        raise TypeError("EFTS result does not contain a hit list")
+    return hits
+
+
+def _search(term, context, cutoff, forms, ai_requested, include_exhibits):
+    primary = [form for form in forms if form != "8-K"]
     query = (
         f"{context.search.split(' OR ')[0]} {term.search.split(' OR ')[0]}"
         if context
         else term.search
     )
-    try:
-        response = json.loads(
-            read_source(
-                _SEARCH,
-                sec=True,
-                max_bytes=2_000_000,
-                params={
-                    "q": query,
-                    "forms": ",".join(forms),
-                    "dateRange": "custom",
-                    "startdt": (cutoff - timedelta(days=365)).isoformat(),
-                    "enddt": cutoff.isoformat(),
-                },
-            )
+    queries = [(query, primary, _MAX_DOCUMENTS_PER_QUERY)] if primary else []
+    if primary and context and ai_requested and term.label in _FACETS:
+        specific, _ = _FACETS[term.label]
+        queries.insert(0, (f'"AI data center" {specific}', primary, _AI_CANDIDATES))
+    if include_exhibits or "8-K" in forms:
+        exhibit_query = (
+            f'{term.search.split(" OR ")[0]} "collaboration"'
+            if include_exhibits
+            else query
         )
-        hits = response["hits"]["hits"]
-        if not isinstance(hits, list):
-            return [], "search_unavailable"
-    except (ResearchCanvasDataError, AttributeError, ValueError, KeyError, TypeError):
-        return [], "search_unavailable"
+        queries.append((exhibit_query, ["8-K"], _EXHIBIT_CANDIDATES))
+
     found = {}
+    scanned = set()
+    search_failures = 0
     unavailable = False
-    for hit in hits[:_MAX_DOCUMENTS_PER_QUERY]:
-        if not (filing := _filing(hit, cutoff, forms)) or filing["issuerId"] in found:
-            continue
+    for text, candidate_forms, limit in queries:
         try:
-            html = read_source(filing["sourceUrl"], sec=True, max_bytes=8_000_000)
-        except ResearchCanvasDataError:
-            unavailable = True
+            hits = _read_candidates(text, cutoff, candidate_forms)
+        except (
+            ResearchCanvasDataError,
+            AttributeError,
+            ValueError,
+            KeyError,
+            TypeError,
+        ):
+            search_failures += 1
             continue
-        details = _excerpt(html, term, context)
-        if details:
-            found[filing["issuerId"]] = {
-                **filing,
-                **details,
-                "aiContextRequested": bool(context),
-                "topic": term.label,
-                "topicId": f"product:{term.pattern.casefold()}",
-            }
-        if len(found) >= _MAX_ROWS_PER_TERM:
-            break
-    return list(found.values()), "partial_documents" if unavailable else "searched"
+        for hit in hits[:limit]:
+            filing = _filing(hit, cutoff, candidate_forms)
+            if not filing or filing["sourceUrl"] in scanned:
+                continue
+            scanned.add(filing["sourceUrl"])
+            try:
+                html = read_source(filing["sourceUrl"], sec=True, max_bytes=8_000_000)
+            except ResearchCanvasDataError:
+                unavailable = True
+                continue
+            details = _excerpt(html, term, context, filing["ticker"], ai_requested)
+            if not details:
+                continue
+            rank = (details["_rank"], filing["filingDate"])
+            issuer = filing["issuerId"]
+            if issuer not in found or rank > found[issuer][0]:
+                found[issuer] = (
+                    rank,
+                    {
+                        **filing,
+                        **details,
+                        "topic": term.label,
+                        "topicId": f"product:{term.pattern.casefold()}",
+                    },
+                )
+    ranked = sorted(found.values(), key=lambda item: item[0], reverse=True)
+    selected = [row for _, row in ranked[:_MAX_ROWS_PER_TERM]]
+    if (
+        ai_requested
+        and context
+        and len(selected) == _MAX_ROWS_PER_TERM
+        and all(row["aiEvidenceScope"] for row in selected)
+    ):
+        general = [row for _, row in ranked if not row["aiEvidenceScope"]]
+        if general:
+            selected[-1] = next(
+                (
+                    row
+                    for row in general
+                    if row["evidenceClass"] == "수요·공급능력 위험 언급"
+                ),
+                general[0],
+            )
+    if include_exhibits:
+        # Preserve distinct confirmed relation types in the summary sample.
+        leaders = {row["evidenceClass"]: row for _, row in reversed(ranked)}
+        top = [
+            leaders[k]
+            for k in (
+                "개발 협업 명시",
+                "고객 관계 명시 · 고객사 익명",
+                "의존·조달 위험 언급",
+            )
+            if k in leaders
+        ]
+        selected = (top + [row for row in selected if row not in top])[
+            :_MAX_ROWS_PER_TERM
+        ]
+    for row in selected:
+        row.pop("_rank", None)
+    status = "searched"
+    if queries and search_failures == len(queries):
+        status = "search_unavailable"
+    elif search_failures or unavailable:
+        status = "partial_documents"
+    return selected, status
 
 
 def _graph(rows):
@@ -364,6 +555,71 @@ def _graph(rows):
     return [list(edge) for edge in sorted(edges)]
 
 
+def ai_evidence_label(row) -> str:
+    if row.get("aiEvidenceScope") == "paragraph":
+        return "같은 단락의 AI 데이터센터 문맥"
+    if row.get("aiEvidenceScope") == "sentence":
+        return "같은 문장의 AI 데이터센터 문맥"
+    return (
+        "AI 표현 확인"
+        if row.get("explicitAi")
+        else ("AI 데이터센터 문맥 미확인" if row.get("aiContextRequested") else "")
+    )
+
+
+def _findings(rows, topics, ai_requested):
+    if not rows:
+        return ""
+    if ai_requested and any(context for _, context in topics):
+        direct = []
+        for term, context in topics:
+            matches = [
+                row
+                for row in rows
+                if row["topic"] == term.label and row.get("aiEvidenceScope")
+            ]
+            if context and matches:
+                example = matches[0]
+                direct.append(
+                    f"{term.label} {len(matches)}건(대표 {example['ticker']} · {example['evidenceClass']})"
+                )
+        if direct:
+            return (
+                f"AI 데이터센터와 연결되는 공시 근거를 확인했습니다. {' / '.join(direct)}입니다. "
+                "배전·액체냉각 관련 공시에는 개발·검증 단계와 운영 요구도 포함되며, 실제 공급 계약은 당사자와 거래 문구가 명시된 경우에만 확인할 수 있습니다."
+            )
+        return "공시에서 전력·냉각 관련 사업과 위험을 확인했지만, 이 표본에서는 AI 데이터센터와 연결되는 문장이나 단락을 찾지 못했습니다."
+
+    contrasts = []
+    for term, _ in topics:
+        group = [row for row in rows if row["topic"] == term.label]
+        named = next(
+            (row for row in group if row["evidenceClass"] == "개발 협업 명시"), None
+        )
+        anonymous = next(
+            (row for row in group if "고객사 익명" in row["evidenceClass"]), None
+        )
+        dependency = next(
+            (row for row in group if row["evidenceClass"] == "의존·조달 위험 언급"),
+            None,
+        )
+        evidence = []
+        if named:
+            evidence.append(f"{named['ticker']}와 {named['party']}의 개발 협업")
+        if anonymous:
+            evidence.append(f"{anonymous['ticker']}의 익명 고객 관계")
+        if dependency:
+            evidence.append(f"{dependency['ticker']}의 공시에 명시된 조달·공급 의존")
+        if evidence:
+            theme = f"{term.comparison} 판단의 근거로 " if term.comparison else ""
+            contrasts.append(
+                f"{term.label} 표본에서는 {theme}{', '.join(evidence)} 등을 확인했습니다."
+            )
+    if not contrasts:
+        return ""
+    return " ".join(contrasts[:2])
+
+
 async def filing_alternative(question: str) -> dict:
     """Return directly citable passages and paths. No DB, vectors or model calls."""
     dates = _DAY.findall(question)
@@ -377,11 +633,10 @@ async def filing_alternative(question: str) -> dict:
             "scopeNote": "요청 기준일을 확인하지 못했습니다.",
             "mode": "edgar_request_graph",
         }
-    forms = list(dict.fromkeys(_FORM.findall(question.upper()))) or [
-        "10-K",
-        "10-Q",
-        "20-F",
-    ]
+    requested_forms = list(dict.fromkeys(_FORM.findall(question.upper())))
+    forms = requested_forms or ["10-K", "10-Q", "20-F"]
+    ai_requested = bool(_AI_REQUEST.search(question))
+    include_exhibits = not requested_forms and bool(_CROSS_ISSUER.search(question))
     topics = _query_terms(question)
     if not topics:
         return {
@@ -393,7 +648,15 @@ async def filing_alternative(question: str) -> dict:
     async def lookup(term, context):
         try:
             async with asyncio.timeout(30):
-                return await asyncio.to_thread(_search, term, context, cutoff, forms)
+                return await asyncio.to_thread(
+                    _search,
+                    term,
+                    context,
+                    cutoff,
+                    forms,
+                    ai_requested,
+                    include_exhibits,
+                )
         except TimeoutError:
             return [], "timed_out"
 
@@ -401,20 +664,22 @@ async def filing_alternative(question: str) -> dict:
     rows = [row for group, _ in groups for row in group]
     start = cutoff - timedelta(days=365)
     notes = [
-        f"요청별 EDGAR 어휘 그래프 · {start}~{cutoff} 제출 · {', '.join(forms)} · 검색어별 상위 {_MAX_DOCUMENTS_PER_QUERY}개 결과 내 확인된 본문 표본입니다."
+        f"요청별 EDGAR 어휘 그래프 · {start}~{cutoff} 제출 · {', '.join(forms)} · 주제별 기본 상위 {_MAX_DOCUMENTS_PER_QUERY}개 결과를 확인한 표본입니다."
     ]
+    if ai_requested and any(context for _, context in topics):
+        notes.append(
+            f"AI 데이터센터와 배전·액체냉각을 함께 찾는 검색은 주제별 추가 {_AI_CANDIDATES}개 결과 이내로 제한했습니다."
+        )
+    if include_exhibits or "8-K" in forms:
+        notes.append(
+            f"8-K는 HTML 형식의 EX-99 부속서만 주제별 상위 {_EXHIBIT_CANDIDATES}개 결과에서 확인했습니다. 부속서의 기간 열은 연결된 8-K의 사건일입니다."
+        )
     for (term, context), (group, status) in zip(topics, groups, strict=True):
         label = (f"{context.label} " if context else "") + term.label
         findings = " / ".join(
             f"{row['ticker']} ({row['evidenceClass']}"
             + (f" · {row['party']}" if row["party"] else "")
-            + (
-                " · AI 표현 확인"
-                if row["explicitAi"]
-                else " · AI 문맥 미확인"
-                if context
-                else ""
-            )
+            + (f" · {ai_label}" if (ai_label := ai_evidence_label(row)) else "")
             + ")"
             for row in group
         )
@@ -427,19 +692,26 @@ async def filing_alternative(question: str) -> dict:
             f"{label} · {findings or '해당 표본에서 확인한 문장 없음'}. {result}".rstrip()
         )
     if rows:
-        if not any(row["party"] for row in rows):
-            notes.append("확인 문장 안의 명시된 거래 당사자는 미확인입니다.")
+        if not any(
+            row["party"]
+            and row["evidenceClass"] in {"부품·장비 공급", "부품·장비 조달"}
+            for row in rows
+        ):
+            notes.append(
+                "확인 문장 안에서 공급·조달 거래의 실명 당사자는 미확인입니다."
+            )
         notes.append(
             "공통 제품 언급은 여러 발행사의 별도 공시에 같은 용어가 나온 경우입니다. 거래·의존 여부는 발췌별로 표시합니다."
         )
-        if any(context for _, context in topics):
+        if ai_requested and any(context for _, context in topics):
             notes.append(
-                "AI 문맥은 해당 문장에 AI 관련 표현이 있을 때만 표시하며 AI 계약 여부는 별도로 확인해야 합니다."
+                "AI 데이터센터 표현은 동일 문장과 같은 단락의 인접 문장을 구분해 표시합니다."
             )
     return {
         "rows": rows,
         "edges": _graph(rows),
         "scopeNote": "\n\n".join(notes),
+        "analysis": _findings(rows, topics, ai_requested),
         "mode": "edgar_request_graph",
         "forms": forms,
         "asOf": cutoff.isoformat(),

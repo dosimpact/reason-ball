@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import yfinance as yf
 from langchain_core.tools import tool
 
+from domains.technical_analysis.yahoo_quotes import read_week_check_quotes
 from graph.shared.cache import InMemoryPriceCache, cached_price_data
 from graph.shared.value_objects import PriceData
 
@@ -187,6 +188,68 @@ def _provider_error(exc: Exception) -> PriceProviderError:
     )
 
 
+def _week_volume_without_duplicate(
+    weekly, daily, stamp: datetime, week_start: date, reported_volume: int,
+) -> int:
+    anchor = datetime.combine(week_start, datetime.min.time(), stamp.tzinfo)
+    week, detached = weekly.get(anchor), weekly.get(stamp)
+    sessions = sorted(
+        (t, quote) for t, quote in daily.items()
+        if week_start <= t.date() < week_start + timedelta(days=7)
+    )
+    if not week or not detached or len(sessions) < 2 or sessions[-1][0].date() != stamp.date():
+        return reported_volume
+    if len({t.date() for t, _ in sessions}) != len(sessions):
+        return reported_volume
+    expected, extra = week["volume"], detached["volume"]
+    if (
+        type(expected) is not int or type(extra) is not int
+        or expected <= 0 or extra <= 0 or reported_volume != expected + extra
+    ):
+        return reported_volume
+    records = [row for _, row in sessions]
+    if any(type(row["volume"]) is not int or row["volume"] < 0 for row in records):
+        return reported_volume
+    if any(row[k] is None for row in records for k in ("open", "high", "low", "close")):
+        return reported_volume
+    chart_values = (
+        records[0]["open"], max(row["high"] for row in records),
+        min(row["low"] for row in records), records[-1]["close"],
+    )
+    # yfinance occasionally adds a detached final session to a complete weekly
+    # aggregate. Require the weekly OHLC and volume to match the daily rollup.
+    if (
+        chart_values == tuple(week[key] for key in ("open", "high", "low", "close"))
+        and detached["close"] == week["close"]
+        and sum(row["volume"] for row in records) == expected
+    ):
+        return expected
+    return reported_volume
+
+
+def _confirmed_weekly_volume(symbol, metadata, trading_date, reported_volume):
+    last_trade = metadata.get("lastTrade") or {}
+    timestamp = _metadata_datetime(last_trade.get("Time"))
+    if timestamp is None:
+        return reported_volume
+    zone = ZoneInfo(str(metadata.get("exchangeTimezoneName") or "UTC"))
+    stamp = _local_time(timestamp, zone)
+    market_time = _metadata_datetime(metadata.get("regularMarketTime"))
+    market_stamp = _local_time(market_time, zone) if market_time else None
+    if market_stamp and market_stamp.date() == stamp.date():
+        stamp = market_stamp  # yfinance normalizes lastTrade.Time to local midnight.
+    if (
+        stamp.date() <= trading_date or stamp.date() >= trading_date + timedelta(days=7)
+        or metadata.get("instrumentType") not in {"EQUITY", "ETF"}
+    ):
+        return reported_volume
+    source_data = read_week_check_quotes(symbol, zone)
+    if source_data is None:
+        return reported_volume
+    weekly, daily = source_data
+    return _week_volume_without_duplicate(weekly, daily, stamp, trading_date, reported_volume)
+
+
 def _fetch_historical_prices_uncached(
     symbol: str,
     interval: str,
@@ -266,6 +329,12 @@ def _fetch_historical_prices_uncached(
             continue
         trading_date = index_datetime.date()
         is_last = position == len(rows) - 1
+        is_partial = is_last and (
+            _is_partial_week(trading_date, metadata) if interval == "1wk"
+            else _is_partial_bar(trading_date, metadata)
+        )
+        if is_last and not is_partial and interval == "1wk":
+            volume = _confirmed_weekly_volume(normalized_symbol, metadata, trading_date, volume)
         try:
             record = PriceData(
                 symbol=normalized_symbol,
@@ -280,10 +349,7 @@ def _fetch_historical_prices_uncached(
                 currency=currency,
                 exchange=exchange_name,
                 fetched_at=fetched_at,
-                is_partial=is_last and (
-                    _is_partial_week(trading_date, metadata) if interval == "1wk"
-                    else _is_partial_bar(trading_date, metadata)
-                ),
+                is_partial=is_partial,
             )
         except ValueError as exc:
             raise PriceProviderError(

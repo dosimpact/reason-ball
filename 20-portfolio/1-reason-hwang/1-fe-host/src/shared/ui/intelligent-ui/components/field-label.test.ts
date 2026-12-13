@@ -31,3 +31,14 @@ it("uses SEC labels as supplied unless a field key is the label", () => {
   for (const label of ["영업이익", "연결 영업이익", "공시 값 (EUR)"]) expect(html).toContain(`>${label}<`);
   expect(html).not.toMatch(/operatingIncome|USD/);
 });
+
+it("translates SEC concept identifiers in a query result and keeps fiscal units", () => {
+  const rows = ["RevenueFromContractWithCustomerExcludingAssessedTax", "OperatingIncomeLoss", "NetIncomeLoss", "EarningsPerShareDiluted"]
+    .map((metric, index) => ({ metric, label: metric, value: index + 1, unit: index === 3 ? "USD/shares" : "USD",
+      form: "10-Q", periodEnd: "2025-12-31", filed: "2026-02-01", accession: metric }));
+  const props = { kind: "sec" as const, result: { rows } };
+  const View = ResearchCanvasData.component as ComponentType<{ props: typeof props }>;
+  const html = renderToStaticMarkup(createElement(View, { props }));
+  for (const label of ["매출", "영업이익", "순이익", "희석 주당순이익", "USD/shares"]) expect(html).toContain(label);
+  for (const row of rows) expect(html).not.toContain(`>${row.metric}<`);
+});

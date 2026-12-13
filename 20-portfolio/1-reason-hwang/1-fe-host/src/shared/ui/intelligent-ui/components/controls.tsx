@@ -186,6 +186,18 @@ export const Pressable = defineComponent({
 });
 
 // Inputs
+// Only shorten a binary32 quote if the shorter decimal round-trips to exactly
+// the same binary32. Never write presentation text back on focus or blur.
+function displayNumber(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value) && Math.fround(value) === value && String(value).split(".")[1]?.length > 8) {
+    for (let digits = 0; digits <= 6; digits++) {
+      const candidate = value.toFixed(digits);
+      if (Math.fround(Number(candidate)) === value) return candidate;
+    }
+  }
+  return String(value ?? "");
+}
+
 export const Input = defineComponent({
   name: "Input",
   props: z.object({
@@ -201,7 +213,8 @@ export const Input = defineComponent({
     const numeric = props.type === "number";
     // Keep intermediate input such as "1." or "-" while its binding is unchanged.
     const [draft, setDraft] = useState<{ text: string; value: unknown } | null>(null);
-    const shown = numeric && draft && Object.is(draft.value, field.value) ? draft.text : String(field.value ?? "");
+    const raw = String(field.value ?? "");
+    const shown = numeric && draft && Object.is(draft.value, field.value) ? draft.text : numeric ? displayNumber(field.value) : raw;
     return (
       <Field label={props.label}>
         <ShadcnInput
@@ -209,6 +222,7 @@ export const Input = defineComponent({
           disabled={locked}
           inputMode={numeric ? "decimal" : undefined}
           value={shown}
+          title={numeric && !draft && shown !== raw ? raw : undefined}
           placeholder={props.placeholder}
           aria-label={props.label ? undefined : props.placeholder}
           onChange={(event) => {

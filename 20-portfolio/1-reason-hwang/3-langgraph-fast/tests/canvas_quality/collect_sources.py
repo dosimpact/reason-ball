@@ -155,7 +155,9 @@ def collect(folder):
             raw = read_source(url, params=params, sec=url.startswith(archive))
             path.write_text(raw)
     from filing_sources import filing_sources
+    from transport_checks import FLEET, collect_fleet
 
+    save("fleet", FLEET, collect_fleet)
     filing_sources(save)
 
 

@@ -56,3 +56,28 @@ test("a successful retry removes the draft loading error without navigating away
   await expect(page.locator(".research-canvas-feedback[role=alert]")).toHaveCount(0);
   expect(fixture.writes).toEqual([]);
 });
+
+test("shortens binary32 noise without changing the valuation binding", async ({ page }) => {
+  const program = [
+    'root = Col([scenario],3)',
+    'scenario = Card([editor, raw, precise])',
+    '$price = 17.34000015258789',
+    '$custom = 0.123456789',
+    'editor = Input($price,"현재 주가","number")',
+    'raw = Text("원본 " + $price)',
+    'precise = Input($custom,"직접 입력","number")',
+  ].join("\n");
+  await mockCanvasDrafts(page, { initial: { ...saved, program, blocks: [{ id: "editor-test", title: "시세", declaration: "scenario", pinned: false, layout: { x: 0, y: 0, w: 24, h: 10 } }] } });
+  await page.goto(`/research-canvas?thread=${saved.threadId}`);
+  const editor = page.getByLabel("현재 주가", { exact: true });
+  await expect(editor).toHaveValue("17.34");
+  await editor.focus();
+  await editor.blur();
+  await expect(page.getByText("원본 17.34000015258789", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("직접 입력", { exact: true })).toHaveValue("0.123456789");
+  await editor.click();
+  await editor.fill("19.1256789");
+  await expect(editor).toHaveValue("19.1256789");
+  await editor.blur();
+  await expect(page.getByText("원본 19.1256789", { exact: true })).toBeVisible();
+});

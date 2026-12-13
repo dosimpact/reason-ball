@@ -26,10 +26,11 @@ _HEADERS = (
     "원문 발췌",
     "출처",
 )
+_PERIOD_HEADER = "보고기간 말·사건일"
 _AI = re.compile(r"\b(?:AI|artificial intelligence|machine learning)\b", re.IGNORECASE)
 _SAMPLE_TERMS = {
     8: {
-        "전력": r"\b(?:power|electricity)\b",
+        "전력": r"\b(?:power|electricity|electrical distribution)\b",
         "냉각": r"\b(?:cooling|thermal management)\b",
     },
     9: {
@@ -41,11 +42,16 @@ _SAMPLE_TERMS = {
 
 def _audit_rows(document):
     for headers, rows in tables(document.get("program") or ""):
-        if all(header in headers for header in _HEADERS):
+        # Preserve archived captures from before 8-K exhibits were introduced.
+        normalized = [
+            "회계 기간 종료일" if header == _PERIOD_HEADER else header
+            for header in headers
+        ]
+        if all(header in normalized for header in _HEADERS):
             for row in rows:
-                if all(headers.index(header) < len(row) for header in _HEADERS):
+                if all(normalized.index(header) < len(row) for header in _HEADERS):
                     selected = {
-                        header: row[headers.index(header)] for header in _HEADERS
+                        header: row[normalized.index(header)] for header in _HEADERS
                     }
                     yield {
                         header: field if isinstance(field, str) else ""
@@ -94,6 +100,27 @@ def _find_source_excerpt(quote, body):
     return match.group()
 
 
+def _exhibit_type(client, cik, accession, number, filename):
+    index = client.get(
+        f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{number}-index.htm"
+    )
+    index.raise_for_status()
+    if len(index.content) > 2_000_000:
+        return None
+    node = html.fromstring(index.content)
+    for row in node.xpath("//table[contains(@summary,'Document Format Files')]//tr"):
+        cells = row.xpath("./td")
+        if len(cells) < 4:
+            continue
+        doc_link = cells[2].xpath("./a/@href")
+        kind = cells[3].text_content().strip()
+        if doc_link == [
+            f"/Archives/edgar/data/{cik}/{accession}/{filename}"
+        ] and re.fullmatch(r"EX-99(?:\.\d{1,2})?", kind):
+            return kind
+    return None
+
+
 def collect_graph_references(i, document, client, *, retrieved_at=None):
     records = {}
     submissions = {}
@@ -119,9 +146,17 @@ def collect_graph_references(i, document, client, *, retrieved_at=None):
                 details = submissions[cik]
                 recent = details["filings"]["recent"]
                 index = recent["accessionNumber"].index(number)
+                exhibit = None
                 if recent["primaryDocument"][index] != filename:
-                    errors[link] = "SEC submissions lists a different primary document"
-                    continue
+                    if recent["form"][index] == "8-K":
+                        exhibit = _exhibit_type(
+                            client, cik, accession, number, filename
+                        )
+                    if not exhibit:
+                        errors[link] = (
+                            "SEC submissions and filing index do not identify this as the primary document or an EX-99 attachment"
+                        )
+                        continue
                 response = client.get(link)
                 response.raise_for_status()
                 if len(response.content) > 15_000_000:
@@ -142,6 +177,7 @@ def collect_graph_references(i, document, client, *, retrieved_at=None):
                     "filingDate": recent["filingDate"][index],
                     "reportDate": recent["reportDate"][index],
                     "form": recent["form"][index],
+                    "exhibit": exhibit,
                     "accession": number,
                     "archiveSHA256": hashlib.sha256(response.content).hexdigest(),
                     "excerpts": [],
@@ -234,18 +270,54 @@ def graph_checks(i, document, answer, folder):
         )
         check(
             "period",
-            row["공시"] == f"{ref['form']} · {ref['filingDate']} 제출"
+            row["공시"]
+            == (
+                ref["form"]
+                + (f" / {ref['exhibit']}" if ref.get("exhibit") else "")
+                + f" · {ref['filingDate']} 제출"
+            )
             and row["회계 기간 종료일"] == ref["reportDate"]
             and _ordered_dates(ref["reportDate"], ref["filingDate"]),
             [url, ref["form"], ref["filingDate"], ref["reportDate"]],
         )
         if i == 8:
             has_ai = bool(_AI.search(row["원문 발췌"]))
+            markers = row["근거 범위"]
+            if any(
+                scope in markers
+                for scope in ("같은 문장", "같은 단락", "AI 데이터센터 문맥 미확인")
+            ):
+                # An archive paragraph can support context even when the two
+                # concepts are described in adjacent sentences.
+                has_dc = bool(
+                    re.search(
+                        r"\bdata[ -]?cent(?:er|re)s?\b", row["원문 발췌"], re.IGNORECASE
+                    )
+                )
+                scope_matches = (
+                    has_ai and has_dc
+                    if "같은 문장" in markers or "같은 단락" in markers
+                    else "AI 데이터센터 문맥 미확인" in markers
+                )
+            else:
+                scope_matches = has_ai == ("AI 표현 확인" in markers) and has_ai != (
+                    "AI 문맥 미확인" in markers
+                )
+            check("fulfillment", scope_matches, [row["기업"], "AI 문맥 표기 대조"])
+        if i == 9 and "개발 협업 명시" in row["근거 범위"]:
+            party = row["근거 범위"].partition("개발 협업 명시 · ")[2].split(" · ")[0]
             check(
-                "fulfillment",
-                has_ai == ("AI 표현 확인" in row["근거 범위"])
-                and has_ai != ("AI 문맥 미확인" in row["근거 범위"]),
-                [row["기업"], "AI 문맥 표기 대조"],
+                "provenance",
+                bool(party)
+                and bool(
+                    re.search(
+                        r"\b(?:collaboration|joint development|co-development|partnership) agreement\b",
+                        row["원문 발췌"],
+                        re.IGNORECASE,
+                    )
+                )
+                and party.casefold() in row["원문 발췌"].casefold(),
+                [url, party, "원문 내 개발 협업과 당사자"],
             )
     return checks
 

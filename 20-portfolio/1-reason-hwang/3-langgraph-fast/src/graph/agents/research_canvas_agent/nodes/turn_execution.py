@@ -25,7 +25,7 @@ from domains.research_canvas.data import (
     trailing_eps,
 )
 from domains.research_canvas.oecd_cli import cli_comparison
-from domains.research_canvas.sec_alternative import filing_alternative
+from domains.research_canvas.sec_alternative import ai_evidence_label, filing_alternative
 from domains.research_canvas.sec_quarters import read_sec_quarters
 from domains.research_canvas.valuation import ValuationRequest
 from domains.technical_analysis.chart_v2 import build_v2
@@ -933,8 +933,10 @@ def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
         for row in observation["payload"]["rows"]:
             evidence_url = row["evidenceUrl"]
             section = row.get("topic") or f"Item {row['itemCode']}"
-            label = f"{row['ticker']} · {row['form']} · {row['filingDate']} · {section}"
-            links.setdefault(row["filingId"], (evidence_url, label))
+            source_form = f"{row['form']} / {row['exhibit']}" if row.get("exhibit") else row["form"]
+            label = f"{row['ticker']} · {source_form} · {row['filingDate']} · {section}"
+            key = evidence_url if observation["tool"] == "sec_originals" else row["filingId"]
+            links.setdefault(key, (evidence_url, label))
     missing = [f"- [{label}]({url})" for url, label in links.values() if f"]({url})" not in answer]
     if not missing:
         return answer
@@ -966,12 +968,11 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
                 relation += f" · {row['party']}"
             if row.get("sharedMention"):
                 relation += " · 여러 발행사에서 같은 제품·기술 언급"
-            if row.get("explicitAi"):
-                relation += " · AI 표현 확인"
-            elif row.get("aiContextRequested"):
-                relation += " · AI 문맥 미확인"
+            if ai_scope := ai_evidence_label(row):
+                relation += f" · {ai_scope}"
+            source_form = f"{row['form']} / {row['exhibit']}" if row.get("exhibit") else row["form"]
             cells = [
-                row["ticker"], row["topic"], f"{row['form']} · {row['filingDate']} 제출",
+                row["ticker"], row["topic"], f"{source_form} · {row['filingDate']} 제출",
                 row.get("reportDate") or "미확인", relation, row["excerpt"],
             ]
             link = f'Link("SEC 원문",{_literal(row["sourceUrl"])})'
@@ -992,7 +993,7 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     headers = _literal(["기업", "공시", "공시 발췌", "관계 근거", "발췌문", "SEC 원문"])
     title = "SEC 공시 조회 근거"
     if alternative:
-        headers = _literal(["기업", "언급 주제", "공시", "회계 기간 종료일", "근거 범위", "원문 발췌", "출처"])
+        headers = _literal(["기업", "언급 주제", "공시", "보고기간 말·사건일", "근거 범위", "원문 발췌", "출처"])
         title = "요청별 EDGAR 어휘 그래프 · 원문 근거"
     caption = f"Caption({_literal(scope_note)})," if scope_note else ""
     program = append_children(parts, [name]) + (
@@ -2548,7 +2549,9 @@ def build_turn_execution(
                 writer({"type": "status", "message": "파일럿 근거가 없어 SEC 원문에서 관련 문장을 확인합니다."})
                 alternative = await filing_alternative(request.question)
                 result = deep_research.ResearchResult(
-                    f"{result.brief}\n\n{alternative['scopeNote']}",
+                    "\n\n".join(part for part in (
+                        alternative.get("analysis"), result.brief, alternative["scopeNote"],
+                    ) if part),
                     {"originals": {"tool": "sec_originals", "payload": alternative}},
                 )
             answer = (
