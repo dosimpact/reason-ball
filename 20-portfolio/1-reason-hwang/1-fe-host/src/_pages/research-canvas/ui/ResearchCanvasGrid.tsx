@@ -9,7 +9,7 @@ import { canvasCommonTicker } from "@/shared/lib/research-canvas-snapshot";
 import { CanvasBlockBoundary, CanvasBoundaryContext, CanvasGridContext, OutputView, ResearchCanvasSourceContext } from "@/shared/ui/intelligent-ui";
 import { linkedQuery, type Block, type Snapshot } from "../model/research-canvas";
 import {
-  canNestCanvasBlock, canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
+  canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
@@ -234,7 +234,7 @@ export function ResearchCanvasGrid({
     if (event.key === "ArrowUp" && previous) target = { id: previous.id, position: "before" };
     if (event.key === "ArrowDown" && next) target = { id: next.id, position: "after" };
     if (event.key === "ArrowLeft" && block.parentId) target = { id: block.parentId, position: "after" };
-    if (event.key === "ArrowRight" && previous && canNestCanvasBlock(current, previous.id)) target = { id: previous.id, position: "inside" };
+    if (event.key === "ArrowRight" && previous && drag.nestable.has(previous.id)) target = { id: previous.id, position: "inside" };
     if (!target) return;
     keyboardMoveFocus.current = { id: block.id, control: "move" };
     onMove(block.id, target.id, target.position);
@@ -261,6 +261,7 @@ export function ResearchCanvasGrid({
     const isSelected = !readOnly && selected.includes(id);
     const SelectionIcon = isSelected ? SquareCheck : Square;
     return <article className="research-canvas-block" aria-label={label} tabIndex={readOnly ? undefined : -1} data-card={card || undefined} data-compact={compact} data-frozen={readOnly} data-canvas-block={id} data-parent-id={block.parentId}
+      data-drop-container={drag.nestable.has(id) || undefined}
       data-canvas-dragging={drag.sourceId === id || undefined}
       data-drop-position={landing?.id === id ? landing.position : undefined}
       data-selected={isSelected}

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "./fixtures/canvas-session";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
-import { mockCanvasDrafts, reloadAndOpenSavedCanvas } from "./fixtures/research-canvas-drafts";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const program = [
   "root = Col([moving, source, destination])",
@@ -87,6 +87,9 @@ test("moves a live subtree between root and nested groups with visible drop cues
       await expect(status).toHaveText(`${label} 안으로 이동`);
       await expect(preview).toHaveAttribute("data-drop-preview", "inside");
       await expect(preview).toHaveCSS("outline-style", "solid");
+      await expect(article(target)).toHaveCSS("outline-style", "none");
+      await expect(article(target)).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+      await expect(preview).toHaveCSS("border-radius", await article(target).evaluate(node => getComputedStyle(node).borderRadius));
       expect(fixture.writes).toHaveLength(before);
     } finally {
       await page.mouse.up();
@@ -137,7 +140,7 @@ test("moves a live subtree between root and nested groups with visible drop cues
   expect(requests).toEqual(["16", "17"]);
   expect(stored().blocks.map(item => item.id).sort()).toEqual(draft.blocks.map(item => item.id).sort());
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expectParent();
   await expect.poll(rootOrder).toEqual(finalRootOrder);
   await expect(workspace.getByRole("slider", { name: "조회 기간", exact: true })).toHaveAttribute("aria-valuenow", "17");

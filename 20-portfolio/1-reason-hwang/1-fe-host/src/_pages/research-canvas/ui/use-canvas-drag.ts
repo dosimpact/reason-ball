@@ -198,5 +198,5 @@ export function useCanvasDrag({ root, snapshot, gridBlocks, disabled, onLayouts,
     };
   }, [cancel, landing, update]);
 
-  return { sourceId, plan: preview?.plan, markerRect: preview?.rect, start };
+  return { sourceId, nestable, plan: preview?.plan, markerRect: preview?.rect, start };
 }

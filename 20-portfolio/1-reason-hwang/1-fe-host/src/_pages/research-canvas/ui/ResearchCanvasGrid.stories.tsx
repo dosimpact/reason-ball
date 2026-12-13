@@ -196,8 +196,30 @@ export const NestedSelected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const settings = canvas.getByRole("button", { name: /^AAPL RSI · 분석 그룹$/ }).closest("article");
-    await expect(settings).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)", borderTopWidth: "1px" });
+    await expect(settings).toHaveStyle({ borderTopColor: "rgb(37, 99, 235)", borderTopWidth: "1px", outlineStyle: "none" });
     await expect(canvas.getByText("14봉 기준 상대강도지수").closest("article")).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+  },
+};
+
+export const DropContainerHandles: Story = {
+  args: {
+    snapshot: indexCanvasProgram({ ticker: "", blocks: [] }, [
+      "root = Col([column, row, grid, card])",
+      'column = Col([Text("세로")])',
+      'row = Row([Text("가로")])',
+      'grid = Grid([Text("격자")], 2)',
+      'card = Card([Text("카드")])',
+    ].join("\n")),
+  },
+  play: async ({ canvasElement }) => {
+    const blocks = within(canvasElement).getAllByRole("article");
+    await expect(blocks).toHaveLength(4);
+    for (const [index, block] of blocks.entries()) {
+      const toolbar = within(block).getByRole("group", { name: /블록 도구$/ }).getBoundingClientRect();
+      const frame = block.getBoundingClientRect();
+      const inset = index < 3 ? toolbar.left - frame.left : frame.right - toolbar.right;
+      await expect(inset).toBeCloseTo(5, 0);
+    }
   },
 };
 
@@ -241,7 +263,10 @@ export const NaturalHeight: Story = {
     for (const article of [short, tall]) {
       const framedCard = article.querySelector(":scope > .research-canvas-block-content > [data-slot=card]");
       await expect(article).toHaveStyle({ borderTopWidth: "1px", borderBottomWidth: "1px", borderTopStyle: "solid" });
-      await expect(framedCard).toHaveStyle({ borderTopWidth: "0px", borderRadius: "0px", boxShadow: "none" });
+      const innerRadius = parseFloat(getComputedStyle(article).borderTopLeftRadius) - 1;
+      await expect(innerRadius).toBeGreaterThan(0);
+      await expect(framedCard!.parentElement).toHaveStyle({ borderRadius: `${innerRadius}px` });
+      await expect(framedCard).toHaveStyle({ borderTopWidth: "0px", borderRadius: `${innerRadius}px`, boxShadow: "none" });
       const toolbar = within(article).getByRole("group", { name: /블록 도구/ });
       if (matchMedia("(hover: hover)").matches) {
         await expect(toolbar).toHaveStyle({ position: "absolute" });
@@ -315,6 +340,8 @@ export const InlineTableAndChart: Story = {
     }
     await expect(table).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
     await expect(chart).toHaveStyle({ borderTopColor: "rgba(0, 0, 0, 0)" });
+    const tableFrame = within(table).getByRole("table").parentElement!.parentElement!;
+    await expect(tableFrame).toHaveStyle({ borderTopWidth: "0px", borderRadius: getComputedStyle(tableFrame.parentElement!).borderRadius });
     const tableWidth = table.getBoundingClientRect().width;
     await userEvent.click(within(table).getByRole("table"));
     await expect(table).toHaveFocus();

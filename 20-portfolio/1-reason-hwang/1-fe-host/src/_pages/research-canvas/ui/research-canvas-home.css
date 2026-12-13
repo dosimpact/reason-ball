@@ -30,7 +30,7 @@
   isolation: isolate;
   overflow: hidden;
   padding: clamp(1rem, 2.5cqw, 2rem);
-  border-radius: 1.375rem;
+  border-radius: var(--canvas-radius-panel);
   background: #080e20;
   color: #f8f9ff;
 }
@@ -71,7 +71,7 @@
 .research-canvas-home .research-canvas-composer {
   margin-top: 0.875rem;
   padding: 0.75rem;
-  border-radius: 0.875rem;
+  border-radius: var(--canvas-radius-panel);
 }
 
 .research-canvas-home .research-canvas-composer label {
@@ -104,7 +104,7 @@
   margin-top: 1rem;
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--canvas-radius-panel);
   background: var(--card);
 }
 
@@ -177,7 +177,7 @@
 .research-canvas-starter-groups,
 .research-canvas-workbooks ul {
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--canvas-radius-panel);
   background: var(--card);
   color: var(--card-foreground);
   list-style: none;
@@ -195,7 +195,7 @@
   gap: 0.625rem;
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
-  border-radius: 0.625rem;
+  border-radius: var(--canvas-radius-control);
   list-style: none;
   font-size: 0.9rem;
   font-weight: 650;
@@ -226,7 +226,7 @@
 
 .research-canvas-starters button {
   width: 100%;
-  border-radius: 0.625rem;
+  border-radius: var(--canvas-radius-control);
   text-align: start;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -258,7 +258,7 @@
   width: 2.25rem;
   height: 2.25rem;
   place-items: center;
-  border-radius: 0.625rem;
+  border-radius: var(--canvas-radius-control);
   background: var(--landing-accent-surface);
   color: var(--landing-accent);
 }
