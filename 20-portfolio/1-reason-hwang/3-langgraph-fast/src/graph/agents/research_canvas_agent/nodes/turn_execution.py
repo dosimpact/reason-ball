@@ -473,7 +473,9 @@ def _validated_edit_summary(before, after, operations, inline):
     return "\n\n".join(lines)
 
 
-def _cash_patch(document, report):
+def _cash_patch(document, report, selected=()):
+    from .openui.owner_revision import owner_revision
+
     parts = statements(document["program"]) if document.get("program") else {}
     name = "cash" + uuid4().hex[:10]
     title = report.get("title", "현금흐름 검증 · 초기 가정과 비교")
@@ -502,7 +504,10 @@ def _cash_patch(document, report):
     items.extend(
         f"Link({_literal(label)},{_literal(url)})" for label, url in report["sources"]
     )
-    program = append_children(parts, [name]) + f"\n{name} = Card([{','.join(items)}])"
+    card = f"Card([{','.join(items)}])"
+    if patch := owner_revision(document, parts, report, card, items[2], selected):
+        return patch
+    program = append_children(parts, [name]) + f"\n{name} = {card}"
     return {
         "type": "patch",
         "program": program,
@@ -2662,6 +2667,13 @@ def build_turn_execution(
             **({"answerOnly": True} if agent_runtime and answer_only else {}),
         }
 
+        if request.program and re.search(r"순부채|순현금|설비투자|유입|반복|WACC|할인율", request.question, re.I):
+            canvas["_inputTurns"] = [
+                turn["question"][:4000]
+                for turn in project_conversation({**state, "canvasDocument": document})[-12:]
+                if turn.get("status") in (None, "complete") and turn.get("question")
+            ]
+
         if declarations and re.search(r"(?:할인율|WACC|성장률|마진).{0,30}%", request.question, re.I):
             canvas["_savedModels"] = _existing_valuations(declarations, request.state or {}, named=True)
 
@@ -2727,8 +2739,9 @@ def build_turn_execution(
             if not valuation_chat_only and "cash" in result.observations:
                 report=result.observations["cash"]["payload"]
                 try:
-                    snapshot=_cash_patch(staged,report)
-                    staged=await stage_draft_edits(staged,[{"kind":"create","patches":[snapshot]}],[])
+                    snapshot = _cash_patch(staged, report, request.selectedIds or [])
+                    kind = "update" if snapshot.get("selectedIds") else "create"
+                    staged = await stage_draft_edits(staged, [{"kind": kind, "patches": [snapshot]}], [])
                     preview.append(snapshot)
                 except ValueError as error:
                     log_failure("cash_panel_rejected",error_type=type(error).__name__)

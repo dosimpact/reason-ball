@@ -2,20 +2,14 @@
 
 import asyncio
 import json
-from pathlib import Path
-from graph.shared.prompt_loader import read_prompt
-from domains.research_canvas.cash_comparison import windows
-from domains.research_canvas.filing_events import filing_events
-from .perpetuity import enrich
-from .thesis import audit, revise
-from .hypothetical_pair import assess_pair
-from .hypothetical_thesis import assess_hypothesis, _parse_case, assess_inputs
 import re
 from datetime import date
+from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 
+from domains.research_canvas.cash_comparison import windows
 from domains.research_canvas.cash_flow import (
     compare,
     continuous,
@@ -27,12 +21,22 @@ from domains.research_canvas.cash_flow import (
     treasury,
 )
 from domains.research_canvas.data import ResearchCanvasDataError
+from domains.research_canvas.event_digest import digest
+from domains.research_canvas.filing_events import filing_events
 from domains.research_canvas.flow_reconciliation import disclosure_bridge
 from domains.research_canvas.sec_quarters import reconcile_eps
+from graph.shared.prompt_loader import read_prompt
 
 from ...schemas import ClosingPriceQuery
+from .hypothetical_pair import assess_pair, multiple_subjects
 from .hypothetical_recovery import applies as recovery_requested
 from .hypothetical_recovery import compare_recovery
+from .hypothetical_thesis import _parse_case, assess_hypothesis, assess_inputs
+from .owner_cash import assess_owner_cash
+from .peer_multiples import peer_multiples
+from .perpetuity import enrich
+from .thesis import audit, revise
+from .thesis_coverage import recover
 
 
 def _local(question):
@@ -40,14 +44,59 @@ def _local(question):
         re.search(
             r"가상|예제|hypothetical|외부.{0,6}(?:금지|없이)|(?:주어진|제공한|이|아래|다음)\s*(?:수치|숫자|정보|자료|데이터)만|^가정\s*[:：]",
             question,
-            re.I,
+            re.IGNORECASE,
         )
     )
 
 
 def plan_context(question, canvas, saved):
+    local_history = canvas.pop("_inputTurns", []) if canvas else []
     if not canvas or canvas.get("quote"):
         return None, None, None
+    history = [
+        m["text"]
+        for m in canvas.get("history", [])
+        if m.get("role") == "user" and m["text"] != question
+    ]
+    if not multiple_subjects(question):
+        if (
+            history
+            and not canvas.get("newCanvas")
+            and (not _local(question) or re.search("이전|기존|직전|유지", question))
+        ):
+            prior = None
+            history = [q for q in local_history if q != question] or history
+            for previous_input in history:
+                revised = assess_owner_cash(
+                    previous_input, None if _local(previous_input) else prior
+                )
+                if revised and revised.get("ownerCashInputs"):
+                    prior = revised
+                elif _local(previous_input) or not re.search(
+                    "유지|기존|수정|변경|직전|바꿔", previous_input
+                ):
+                    prior = None
+            if prior and (report := assess_owner_cash(question, prior)):
+                return "revision", None, report
+            if (
+                any(_local(text) for text in history)
+                and re.search("유지|기존|이전|직전|정정|수정|바꿔|바꾸|갱신", question)
+                and re.search("순부채|유입|반복|WACC|설비투자", question, re.IGNORECASE)
+                and not re.search("공시|SEC|실제 기업", question, re.IGNORECASE)
+            ):
+                return (
+                    "revision",
+                    None,
+                    {
+                        "error": "가상 가정의 변경 전 수치를 확인할 수 없습니다. 기존 영업현금·설비투자·일시 유입과 주식 수, 순부채, 주가, 할인율·성장률을 확인해 주세요."
+                    },
+                )
+        if (
+            _local(question)
+            and not recovery_requested(question)
+            and (report := assess_owner_cash(question))
+        ):
+            return "revision", None, report
     if not canvas.get("newCanvas"):
         if saved and not _local(question):
             updated = revise(question, saved)
@@ -85,7 +134,9 @@ def test_financial_thesis(question: str, previous: str | None = None) -> dict:
         result = assess_followup(previous, question)
     else:
         text = "가상 가정 · " + question
-        result = assess_pair(text) or assess_hypothesis(text)
+        if multiple_subjects(text):
+            return assess_pair(text) or {"error": "회사별 입력 확인 필요"}
+        result = assess_hypothesis(text)
         if not result and (case := _parse_case(text, require_scope=False)):
             result = assess_inputs(case)
     return result or {
@@ -97,29 +148,29 @@ def intent(question):
     if recovery_requested(question):
         return "hypothetical_recovery"
     if _local(question):
-        if re.search("영업현금|OCF|순이익|ROE", question, re.I) and assess_pair(
-            "가상 가정 · " + question
+        if multiple_subjects(question) and re.search(
+            "ROE|순이익|OCF|영업현금|설비투자|CapEx", question, re.IGNORECASE
         ):
             return "hypothesis"
         if re.search(
-            "영구|할인율|저평가|고평가|WACC|시총|시가총액", question, re.I
+            "영구|할인율|저평가|고평가|WACC|시총|시가총액", question, re.IGNORECASE
         ) and bridge(question):
             return "bridge"
         if (
             re.search(
-                r"영업현금|OCF|CFO|자사주|희석주|평균자본|순이익|배당총액|주식보상|매입액",
+                r"영업현금|OCF|CFO|자사주|희석주|평균자본|순이익|배당총액|주식보상|매입액|평균 총자산|가중평균 주식",
                 question,
-                re.I,
+                re.IGNORECASE,
             )
             and (
                 re.search(
                     r"자사주|ROE|환원|반증|가설|일회|전년|전기|직전|현금.{0,6}질|운전자본",
                     question,
-                    re.I,
+                    re.IGNORECASE,
                 )
                 or not bridge(question)
             )
-            and not re.search("DDM|잔여이익|RIM|EPS.{0,10}PER", question, re.I)
+            and not re.search("DDM|잔여이익|RIM|EPS.{0,10}PER", question, re.IGNORECASE)
         ):
             return "hypothesis"
         if (
@@ -221,6 +272,17 @@ def fetcher():
     return fetch
 
 
+async def _cash_explanation(company, cutoff):
+    try:
+        evidence, links = await asyncio.wait_for(
+            asyncio.to_thread(filing_events, company, cutoff, operating_cash_only=True),
+            5,
+        )
+        return digest(evidence), evidence, links
+    except Exception:  # noqa: BLE001 - optional source must not discard validated periods
+        return [], [], []
+
+
 def cash_tool(read):
     @tool
     async def research_cash_flows(
@@ -228,6 +290,7 @@ def cash_tool(read):
         valuation: bool = False,
         auto_peers: bool = False,
         ai: bool = False,
+        exact_share_date: bool = False,
     ) -> dict:
         """Compare up to three US SEC issuers by exact common periods and USD cash flows. Optional valuation for the first issuer only."""
         symbols = list(dict.fromkeys(s.upper() for s in symbols))
@@ -323,6 +386,7 @@ def cash_tool(read):
                 notes.append(symbol + " · SEC 동일 기간 현금흐름 확인 불가")
                 if auto_peers and not companies:
                     break
+        events = []
         summary = []
         gaps = [note for note in notes if "불가" in note or "미확인" in note]
         if valuation and companies and companies[0]["symbol"] == symbols[0]:
@@ -343,7 +407,9 @@ def cash_tool(read):
             sources.extend(links)
             if events:
                 notes.extend(events)
-                summary.append(events[0])
+                context_notes = digest(events)
+                notes[:0] = context_notes
+                summary[2:2] = [note.split(" [")[0] for note in context_notes]
             else:
                 notes.append(
                     "분기·연간 보고서와 실적발표 부속서에서 손익 요인 원문을 확인하지 못했습니다. 일회성 비용을 임의 조정하지 않습니다."
@@ -411,6 +477,48 @@ def cash_tool(read):
             summary = comparison + [
                 "다음 실적에서 운전자본 반전과 투자 이후 마진 회복을 확인하세요."
             ]
+        if valuation and (auto_peers or len(symbols) > 1):
+            try:
+                if not companies or companies[0]["symbol"] != symbols[0]:
+                    raise ValueError("primary unavailable")
+                multiples, links = await asyncio.wait_for(
+                    peer_multiples(
+                        companies, bar, read, exact_share_date=exact_share_date
+                    ),
+                    5,
+                )
+            except Exception:  # noqa: BLE001 - optional relative valuation
+                multiples, links = (
+                    [
+                        "동종사 P/S 보류 · 기준 기업 또는 동일 종가일 자료를 검증하지 못했습니다."
+                    ],
+                    [],
+                )
+            sources.extend(links)
+            notes.extend(multiples)
+            summary.extend(multiples)
+        elif not valuation and rows:
+            peers = companies[:3]
+            drivers = await asyncio.gather(
+                *(_cash_explanation(c, cutoff) for c in peers)
+            )
+            for company, (highlights, quotes, links) in zip(
+                peers, drivers, strict=True
+            ):
+                prefix = company["symbol"] + " · "
+                sources.extend(links)
+                if quotes:
+                    notes.extend(prefix + q for q in [*highlights, *quotes])
+                    summary.extend(prefix + q.split(" [")[0] for q in highlights[:1])
+                else:
+                    notes.append(
+                        prefix
+                        + "최신 정기공시에서 영업현금 변동 원인 문장을 확인하지 못했습니다."
+                    )
+            if any(q for _, q, _ in drivers):
+                notes.append(
+                    "공시 설명은 해당 분기 또는 누적 기간에 한정합니다. TTM 변화 전체나 특정 투자 효과로 확대하지 않습니다."
+                )
         summary.extend(note + "." for note in gaps)
         if not valuation and rows:
             notes.insert(
@@ -422,13 +530,24 @@ def cash_tool(read):
         aligned_notes = windows(companies)
         details.extend(aligned_notes)
         if not valuation:
-            summary.extend(n for n in aligned_notes if "TTM 변화" in n)
+            summary.extend(
+                n for n in aligned_notes if "TTM 변화" in n or "자체 회복 기준" in n
+            )
         if rows and summary:
             lead = "잠정 판단 · " + summary[0]
             if not valuation and len(summary) > 1 and "TTM" not in lead:
                 lead += " " + summary[1]
             lead += " 공시 범위의 조건부 해석이며 개별 투자 효과는 분리되지 않습니다."
             notes = [lead] + [note for note in notes if note not in lead]
+            if (
+                valuation
+                and companies
+                and companies[0]["symbol"] == symbols[0]
+                and events
+            ):
+                summary_note = digest(events)
+                if summary_note:
+                    notes[0] += " " + summary_note[0]
         return {
             "status": "ready" if rows else "no_data",
             "rows": rows,
@@ -472,7 +591,7 @@ async def run_plan(
     from langchain_core.messages import AIMessage
 
     mode = "revision" if revision else "hypothesis" if previous else intent(question)
-    payload = revision or (bridge(question) if mode == "bridge" else None)
+    payload: dict | None = revision or (bridge(question) if mode == "bridge" else None)
     if mode == "hypothesis":
         guard._emit_activity(
             "local-thesis",
@@ -480,15 +599,28 @@ async def run_plan(
             "running",
             "입력 가정과 반증 조건 검산",
         )
-        payload = await test_financial_thesis.ainvoke(
-            {"question": question, "previous": previous}
-        )
+        try:
+            payload = await test_financial_thesis.ainvoke(
+                {"question": question, "previous": previous}
+            )
+        except (TypeError, ValueError, ArithmeticError):
+            payload = {"error": "금액·주식 수·비교 기간을 구분해 주세요."}
+        if not isinstance(payload, dict):
+            return AIMessage(content="가정 입력을 검증할 수 없어 계산을 보류합니다.")
+        if not previous:
+            payload = await recover(question, payload, model, skills)
+        if not isinstance(payload, dict):
+            return AIMessage(content="기간·주체별 수치가 부족합니다.")
         guard._emit_activity(
             "local-thesis",
             test_financial_thesis.name,
             "success" if payload.get("rows") else "error",
             "가정 검산 종료",
         )
+    if payload and payload.get("ownerCashInputs"):
+        payload["local"] = True
+        payload["summary"] = list(dict.fromkeys(payload["summary"] + payload["notes"]))
+        payload["notes"] = payload["summary"]
     if payload and payload.get("error"):
         return AIMessage(content=payload["error"])
     if mode == "bridge" and not payload:
@@ -533,6 +665,8 @@ async def run_plan(
                     "GAAP",
                     "XBRL",
                     "YOY",
+                    "MD",
+                    "PSR",
                 }
             )
         )
@@ -625,9 +759,17 @@ async def run_plan(
                 "symbols": symbols[: 4 if auto_peers else 3],
                 "valuation": mode == "value",
                 "auto_peers": auto_peers,
+                "exact_share_date": bool(
+                    re.search(
+                        r"(?:종가|거래|가격)\s*(?:당일|기준일|일)의?\s*(?:발행|유통|주식)",
+                        question,
+                    )
+                ),
                 "ai": bool(re.search("AI|인공지능", question, re.IGNORECASE)),
             }
         )
+        if not isinstance(payload, dict):
+            return AIMessage(content="공시 원문과 대조할 수 없어 판단을 보류합니다.")
         guard._emit_activity(
             "cash-comparison",
             tool.name,
@@ -687,10 +829,18 @@ async def run_plan(
                         *[n for n in evidence if n not in chosen],
                     ]
                     for n in chosen:
-                        if n not in payload["summary"] and len(n) <= 240 and "Δ" in n:
+                        if (
+                            n not in payload["summary"]
+                            and len(n) <= 240
+                            and "Δ" in n
+                            and "https:" not in n
+                            and "“" not in n
+                        ):
                             payload["summary"].append(n)
         except Exception:  # noqa: BLE001 - retain verified tool data
             payload["notes"].append("추가 해석 실패 · 검산한 근거만 표시합니다.")
+    if payload.get("brief"):
+        return AIMessage(content="\n".join(payload["brief"]))
     return AIMessage(content="\n\n".join(payload.get("summary") or payload["notes"]))
 
 

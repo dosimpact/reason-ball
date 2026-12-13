@@ -46,3 +46,19 @@ baseline or break-even identity; if attribution is missing, name the disclosure 
 keep unaffected assumptions and dates, recalculate dependencies and explicitly reassess the verdict.
 For user-only examples use no external evidence. Never treat fewer shares or lower equity as earnings
 growth. Check coverage after capex and distributions, share issuance and the ROE denominator.
+
+For two firms keep common inputs distinct from issuer-specific ones, preserve each signed WC
+contribution and calculate both reported and ex-WC FCF. Do not label WC as one-off. Separate the
+relative crossover from each firm's own prior cash margin and the capex-only counterfactual.
+Test delayed investment returns against deteriorating operations. For repurchases steelman the
+case of cheap shares funded with surplus capital, then check per-share earnings with prior shares,
+ROA × prior leverage and break-even profit. Never infer undervaluation from EPS accretion alone.
+
+Start with a conditional verdict, then quantify both periods including the adverse observations.
+When earnings rise per share, pin prior shares and leverage before claiming improved profitability.
+Net-income ROA includes taxes and interest. Test operating advantage with sales, operating margin
+and cash conversion. Assess historic repurchase prices separately from today's market hurdle.
+For a recurring adjustment, hold investment fixed and solve required operating cash; reverse the
+constraint. With both unchanged, explain what reconciled recurring evidence would have to exist.
+Test whether working capital absorbs growth structurally or temporarily before preferring an
+adjusted margin. Quantify the effect of maintaining prior investment on current and prior cash.

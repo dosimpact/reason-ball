@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from urllib.parse import urlsplit
 
-import lxml.etree as etree
-import lxml.html as html
+import lxml.etree as etree  # noqa: PLR0402 - explicit module import for the type checker
+from lxml import html
 
 from domains.tenk.segmenter import ITEM_HEADER_RE
 
@@ -88,6 +88,35 @@ _PERIOD_CONTEXT = re.compile(
 )
 
 
+_CFO_DISCUSSION = re.compile(
+    r"\b(?:operating cash flows?|cash flows? from operat(?:ions|ing activities)|"
+    r"cash from operations|(?:net )?cash (?:provided by|used in)(?: \(used in\))? operating activities)\b",
+    re.IGNORECASE,
+)
+_CFO_DRIVER = re.compile(
+    r"\b(?:primary|primarily|mainly|principally|because|due to|driven by|contributed|"
+    r"affected|impacted|offset by|attributable|reflec(?:t|ted|ting)|result(?:ed|ing) from)\b",
+    re.IGNORECASE,
+)
+_CFO_CHANGE = re.compile(
+    r"\b(?:increase\w*|decrease\w*|change\w*|improv\w*|declin\w*|rose|fell|"
+    r"year-over-year|prior year|also impacted|also affected)\b",
+    re.IGNORECASE,
+)
+_CFO_CONTINUATION = re.compile(
+    r"^(?:in addition,?\s+)?(?:this|the) (?:increase|decrease|change)\b|"
+    r"^(?:in addition,?\s+)?changes in working capital\b",
+    re.IGNORECASE,
+)
+_LIQUIDITY = re.compile(r"^liquidity and capital resources$", re.IGNORECASE)
+_CASH_HEADING_STOP = re.compile(
+    r"^(?:critical accounting|off.balance.sheet|recent accounting|results of operations|part ii|"
+    r"quantitative and qualitative disclosures|controls and procedures)\b",
+    re.IGNORECASE,
+)
+_CASH_LABEL = "영업현금 변동 요인"
+
+
 def _blocks(raw):
     try:
         root = html.fromstring(raw.encode(), parser=html.HTMLParser(encoding="utf-8"))
@@ -117,14 +146,14 @@ def _management_blocks(blocks, form):
         if re.match(
             r"the following discussion and analysis of (?:our |the )?financial condition and results of operations",
             line,
-            re.I,
+            re.IGNORECASE,
         ):
             active, awaiting_heading = True, False
             continue
         if active and re.match(
             r"(?:quantitative and qualitative disclosures about market risk|controls and procedures|part ii\b)",
             line,
-            re.I,
+            re.IGNORECASE,
         ):
             break
         heading = ITEM_HEADER_RE.match(line) if len(line) < 160 else None
@@ -133,6 +162,9 @@ def _management_blocks(blocks, form):
         )
         if heading:
             item = heading["code"].upper()
+            if active and item == code and not heading["title"].strip():
+                # EDGAR inline filings repeat "Item 2" as a page header.
+                continue
             active = item == code and management_title
             awaiting_heading = item == code and not management_title
             continue
@@ -188,7 +220,7 @@ def _classify(sentence):
         ):
             return None
         score = 3 if amount else 1
-    if re.search(r"operating cash flow|unpaid", sentence, re.I):
+    if re.search(r"operating cash flow|unpaid", sentence, re.IGNORECASE):
         score += 4
     if _ATTRIBUTION.search(sentence):
         score += 1
@@ -211,7 +243,57 @@ def _filing_url(cik, record):
     return f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/{primary}"
 
 
-def _source_evidence(cik, record, period):
+def _liquidity_blocks(blocks):
+    """Bound the liquidity discussion when an HTML running title hides the MD&A heading."""
+    for index, line in enumerate(blocks):
+        if not _LIQUIDITY.fullmatch(line.rstrip(":")):
+            continue
+        current = []
+        for paragraph in blocks[index + 1 : index + 31]:
+            if _CASH_HEADING_STOP.match(paragraph) or (
+                (heading := ITEM_HEADER_RE.match(paragraph))
+                and heading["title"].strip()
+            ):
+                break
+            current.append(paragraph)
+        if any(_CFO_DISCUSSION.search(line) for line in current):
+            yield from current
+
+
+def _cash_driver_excerpts(blocks):
+    found = []
+    for paragraph in blocks:
+        anchored = False
+        for sentence in _sentences([paragraph]):
+            if _CONDITIONAL.search(sentence) or _NEGATIVE.search(sentence):
+                continue
+            realizes_change = _CFO_CHANGE.search(sentence)
+            direct = bool(_CFO_DISCUSSION.search(sentence) and realizes_change)
+            related = bool(anchored and _CFO_CONTINUATION.search(sentence))
+            if not (direct or related) or not (
+                _CFO_DRIVER.search(sentence) or related and _AMOUNT.search(sentence)
+            ):
+                continue
+            anchored |= direct
+            weight = (4 if direct else 1) + (2 if _AMOUNT.search(sentence) else 0)
+            if _PERIOD_CONTEXT.search(sentence):
+                weight += 1
+            found.append((weight, sentence))
+    return [sentence for _, sentence in sorted(found, key=lambda item: -item[0])[:3]]
+
+
+def _cash_evidence(raw_blocks, visible_blocks, source, url):
+    candidates = _cash_driver_excerpts(visible_blocks)
+    if not candidates:
+        candidates = _cash_driver_excerpts(_liquidity_blocks(raw_blocks))
+        source = source.replace("MD&A", "유동성·자본재원")
+    return [
+        (100, _CASH_LABEL, "회사 공시 설명", sentence, source, url)
+        for sentence in candidates
+    ]
+
+
+def _source_evidence(cik, record, period, *, operating_cash_only=False):
     url = _filing_url(cik, record)
     if not url:
         return []
@@ -222,6 +304,7 @@ def _source_evidence(cik, record, period):
             return []
     raw = read_source(url, sec=True, max_bytes=8 * 1024 * 1024)
     blocks = _blocks(raw)
+    raw_blocks = blocks
     source_part = "Exhibit 99.1" if form.startswith("8-K") else "MD&A"
     source = f"{form} {source_part} · 제출 {record['filed']}"
     if form.startswith("8-K"):
@@ -229,24 +312,35 @@ def _source_evidence(cik, record, period):
             return []
     else:
         blocks = _management_blocks(blocks, form)
+    drivers = (
+        _cash_evidence(raw_blocks, blocks, source, url)
+        if form in {"10-Q", "10-K"}
+        else []
+    )
+    if operating_cash_only:
+        return drivers
     snippets = [
         (score, label, qualifier, sentence, source, url)
         for sentence in _sentences(blocks)
         if (match := _classify(sentence)) is not None
         for score, label, qualifier in [match]
     ]
-    return sorted(snippets, key=lambda item: -item[0])[:8]
+    return drivers + sorted(snippets, key=lambda item: -item[0])[:8]
 
 
-def _read_evidence(cik, record, period):
+def _read_evidence(cik, record, period, *, operating_cash_only=False):
     try:
-        return _source_evidence(cik, record, period)
+        return _source_evidence(
+            cik, record, period, operating_cash_only=operating_cash_only
+        )
     except ResearchCanvasDataError:
         return []
 
 
-def filing_events(company, cutoff) -> tuple[list[str], list[list[str]]]:
-    """Find claims as filed. Preserve each amount's original scope and labels."""
+def filing_events(
+    company, cutoff, *, operating_cash_only=False
+) -> tuple[list[str], list[list[str]]]:
+    """Preserve original scopes. Cash-only comparisons read one period-matched report per issuer."""
     link = urlsplit(company.get("link") or "")
     match = _COMPANYFACTS.fullmatch(link.path)
     if (
@@ -279,31 +373,46 @@ def filing_events(company, cutoff) -> tuple[list[str], list[list[str]]]:
         ),
         None,
     )
-    chosen = [record for record in (periodic, release) if record]
+    chosen = (
+        [record for record in (periodic,) if record]
+        if operating_cash_only
+        else [record for record in (periodic, release) if record]
+    )
     if not chosen:
         return [], []
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        grouped = executor.map(
-            lambda record: _read_evidence(cik, record, period), chosen
-        )
-        evidence = sorted(
-            (item for group in grouped for item in group), key=lambda item: -item[0]
-        )
+    if operating_cash_only:
+        evidence = _read_evidence(cik, chosen[0], period, operating_cash_only=True)
+    else:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            grouped = executor.map(
+                lambda record: _read_evidence(cik, record, period), chosen
+            )
+            evidence = sorted(
+                (item for group in grouped for item in group), key=lambda item: -item[0]
+            )
     notes, sources = [], {}
     seen = set()
     per_category: dict[str, int] = {}
+    other_count = 0
     for _, label, qualifier, sentence, source, url in evidence:
+        if label != _CASH_LABEL and other_count >= 5:
+            continue
         key = re.sub(r"\W+", "", sentence.casefold())
-        if key in seen or per_category.get(label, 0) >= 2:
+        if key in seen or per_category.get(label, 0) >= (
+            3 if label == _CASH_LABEL else 2
+        ):
             continue
         seen.add(key)
         per_category[label] = per_category.get(label, 0) + 1
+        other_count += label != _CASH_LABEL
         sources.setdefault(url, source)
         notes.append(
             f"{label} · {qualifier} · {period} 기준 · [{source}]({url}) · “{sentence}”"
         )
-        if len(notes) >= 5:
+        if len(notes) >= (3 if operating_cash_only else 8):
             break
+    if operating_cash_only:
+        return notes, [[label, url] for url, label in sources.items()]
     if notes:
         if any("unpaid" in n.lower() for n in notes):
             notes.append(

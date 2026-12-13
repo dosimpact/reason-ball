@@ -842,7 +842,7 @@ def compare(companies, *, ai=False, highlights=None, peer_only=False):
             highlights.append(crossover)
     if len(companies) > 1:
         lines.append(
-            "연결 기준 · SIC 일치도 사업부 동질성을 보장하지 않습니다. 부문별 현금흐름이 없어 전사 수치를 특정 사업에 귀속하거나 배수에 대입하지 않습니다."
+            "연결 기준 · SIC 일치도 사업부 동질성을 보장하지 않습니다. 부문별 현금흐름이 없어 연결 현금흐름을 특정 사업에 귀속하거나 사업별 배수에 대입하지 않습니다."
         )
     lines.append(
         "반증 점검 · 설비투자가 늘어도 영업현금 증가가 더 크면 FCF는 개선됩니다. 계절성·운전자본과 리스 전환도 확인하세요."

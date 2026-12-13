@@ -1,6 +1,6 @@
 """Aligned trailing-window counterfactuals, using only reported intervals."""
 
-from .cash_flow import continuous, millions, _prior_period, _filing_refs
+from .cash_flow import _filing_refs, _prior_period, continuous, millions
 
 
 def windows(companies):
@@ -62,6 +62,17 @@ def windows(companies):
                 "영업현금 변화가 투자 변화를 웃돕니다."
                 if d_cash > 0
                 else "영업현금 변화가 투자 변화에 못 미칩니다."
+            )
+        then, now = totals
+        if then[0] and now[0]:
+            floor = then[1] * now[0] / then[0]
+            required = then[3] * now[0] / then[0] + now[2]
+            counter = now[1] - then[2]
+            notes.append(
+                f"{c['symbol']} 자체 회복 기준 · 현재 매출 고정 시 전년 영업현금 마진에 필요한 영업현금 {millions(floor)}백만 USD, "
+                f"현재 투자를 유지하며 전년 FCF 마진을 회복하려면 {millions(required)}백만 USD입니다. "
+                f"투자만 직전 TTM 수준으로 고정하면 FCF {millions(counter)}백만 USD, 마진 {100 * counter / now[0]:z.2f}%입니다. "
+                "선투자 뒤 회수될 수도 있습니다. 다음 실적에서 매출에 맞춰 두 기준을 다시 계산하고, 가동률과 영업현금 마진이 함께 개선되는지 확인하세요. 투자 축소가 미래 매출에 미칠 영향은 반영하지 않았습니다."
             )
         notes.extend(
             [

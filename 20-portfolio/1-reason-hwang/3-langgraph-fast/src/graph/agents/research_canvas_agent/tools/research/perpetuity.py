@@ -3,6 +3,53 @@
 import re
 
 
+def sbc_hypotheses(gap, sbc, unit):
+    if sbc is None or sbc < 0:
+        return (
+            "주식보상액 또는 부호가 확인되지 않아 조정 방향과 잔차를 추정하지 않습니다."
+        )
+    plus, minus = gap - sbc, gap + sbc
+    return (
+        f"조정 차이 {gap:+,.2f}{unit} · SBC를 가산했다면 잔차 {plus:g}{unit}, 경제적 비용으로 차감했다면 잔차 {minus:g}{unit}입니다. "
+        "잔차가 0이어도 실제 조정표 없이는 원인을 단정할 수 없습니다. 간접법 영업현금에서 이미 더한 주식보상을 다시 더하면 이중 계상입니다. "
+        "같은 보상비를 비용으로 차감하면서 동일한 미래 희석을 또 반영하지 않습니다."
+    )
+
+
+def recurrence_bridge(ocf, capex, target, unit):
+    """Isolate each operating cash assumption required to reproduce adjusted FCF."""
+    standard = ocf - capex
+    change = target - standard
+    needed_ocf = target + capex
+    allowed_capex = ocf - target
+    if change > 0:
+        conclusion = (
+            f"두 항목을 고정하면 FCF는 {standard:z,.2f}{unit}입니다. 조정 FCF를 영구화하려면 "
+            f"차이 {change:z,.2f}{unit}가 일회성 지출의 미재발 등으로 반복 현금에 남는지 검증해야 합니다."
+        )
+    elif change < 0:
+        conclusion = (
+            f"두 항목을 고정하면 FCF는 {standard:z,.2f}{unit}입니다. 더 낮은 조정 FCF를 적용하려면 "
+            f"반복되는 현금 감소 또는 비용 {abs(change):,.2f}{unit}의 근거가 필요합니다."
+        )
+    else:
+        conclusion = f"두 항목을 유지하면 표준 FCF와 조정 FCF가 {standard:z,.2f}{unit}로 일치합니다."
+    paths = (
+        f"현금 설비투자 고정 → 필요한 영업현금 {needed_ocf:z,.2f}{unit} "
+        f"(현재 대비 {change:+z,.2f}{unit}). 영업현금 고정 → 설비투자 한도 {allowed_capex:z,.2f}{unit} "
+        f"(현재 대비 {-change:+z,.2f}{unit})."
+    )
+    if allowed_capex < 0:
+        paths += " 음수 설비투자는 불가능해 영업현금 고정만으로는 목표에 도달할 수 없습니다."
+    table = {
+        "조정 FCF 달성 · 설비투자 고정 시 필요한 영업현금": needed_ocf,
+        "조정 FCF 달성 · 고정 설비투자에서 영업현금 증감": change,
+        "조정 FCF 달성 · 영업현금 고정 시 설비투자 한도": allowed_capex,
+        "조정 FCF 달성 · 고정 영업현금에서 설비투자 증감": -change,
+    }
+    return conclusion, paths, table
+
+
 def enrich(question, values, notes):
     cash, reported = values["표준 FCF"], values["제시 FCF"]
     gap = reported - cash
@@ -11,22 +58,43 @@ def enrich(question, values, notes):
         notes.append(f"표준 대비 조정률 {100 * gap / cash:+.2f}% = 차이 / 표준 FCF.")
     else:
         notes.append("표준 FCF가 비양수여서 조정률로 개선 폭을 판단하지 않습니다.")
-    if sbc is not None:
-        notes.append(
-            f"SBC 전액이 조정이라고 가정해도 잔차 {gap - sbc:g}억원 = {gap:g} − {sbc:g}. 간접법에서 이미 더한 주식보상을 다시 더하면 이중 계상입니다. 대안은 대체 현금보상 비용을 한 번 반영하거나 미래 희석 주식 수로 나누는 방식입니다. 두 비용을 중복 반영하지 마세요."
-        )
-    if not re.search(
+    notes.append(sbc_hypotheses(gap, sbc, "억원"))
+    valuation_requested = re.search(
         "영구|할인율|WACC|저평가|고평가|기업가치|시가총액|적정가|요구수익",
-        question,
-        re.I,
-    ):
+        question, re.IGNORECASE,
+    )
+    recurrence_requested = re.search(
+        r"반복|고정|필요.{0,9}(?:영업현금|설비투자)|유지.{0,9}(?:영업현금|설비투자)",
+        question, re.IGNORECASE,
+    )
+    if "영업현금" in values and "설비투자" in values:
+        conclusion, paths, rows = recurrence_bridge(
+            values["영업현금"], values["설비투자"], reported, "억원"
+        )
+        if recurrence_requested or valuation_requested:
+            notes[:0] = [conclusion, paths]
+            values.update({label: f"{amount:z,.2f}" for label, amount in rows.items()})
+        elif gap:
+            notes.append(paths)
+    if not valuation_requested:
         return
+
+    if values.get("매출", 0) > 0:
+        notes.append(
+            f"경영진 조정 FCF 마진 {100 * reported / values['매출']:.2f}% · 표준 대비 {100 * gap / values['매출']:+.2f}%p."
+        )
+    notes.append(
+        "조정액 전액의 영구 할인은 안전하다고 볼 수 없습니다. 일회성 지출이라면 지급명세와 재발 여부를, 성장투자라면 유지 투자와의 구분 및 후속 매출·현금 회수를 확인하세요. 유지비라면 차감해야 하며 성장투자를 빼면서 성장 효과만 남기면 과대평가됩니다."
+    )
+    notes.append(
+        "판단 전환에는 공시 조정표에서 차이 전액을 설명하고 다음 실적에서도 같은 기준의 반복 현금이 가격 요구액을 넘는 증거가 필요합니다. 현재 시총 또는 주가와 희석 주식 수, 순부채가 없으면 주당 저평가 판단은 보류합니다."
+    )
 
     def single(pattern, unit):
         found = re.findall(
             rf"(?:{pattern})(?:은|는|을|를|이|가)?\s*[:=]?\s*([+-]?[\d,]+(?:\.\d+)?)\s*({unit})",
             question,
-            re.I,
+            re.IGNORECASE,
         )
         if len(found) == 1:
             n, u = found[0]
@@ -77,10 +145,10 @@ def enrich(question, values, notes):
         ev is None
         and equity is not None
         and debt is not None
-        and re.search("WACC|FCFF", question, re.I)
+        and re.search("WACC|FCFF", question, re.IGNORECASE)
     ):
         ev = equity + debt
-    if ev is not None and ev > 0 and re.search("WACC|FCFF", question, re.I):
+    if ev is not None and ev > 0 and re.search("WACC|FCFF", question, re.IGNORECASE):
         hurdle = ev / k
         decision = lambda x: (
             "저평가" if x > hurdle else "고평가" if x < hurdle else "동률"

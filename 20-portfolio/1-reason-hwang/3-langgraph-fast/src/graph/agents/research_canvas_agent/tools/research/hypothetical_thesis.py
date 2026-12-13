@@ -14,22 +14,31 @@ _FIELDS = {
     "capex": r"(?:현금\s*)?(?:설비\s*투자(?:액|비)?|자본적\s*지출)|CapEx",
     "reported_fcf": r"(?:(?:회사가\s*발표한|공시|경영진|회사\s*발표|제시|보고)\s*)?(?:잉여현금흐름|FCF)",
     "recurring_ocf_adjustment": r"(?:영업현금(?:흐름)?에\s*)?포함된\s*(?:일회성|비반복)\s*(?:순현금|현금|유입|유출)|(?:일회성|비반복)\s*(?:순현금|현금(?:\s*(?:유입|유출))?|유입|유출)",
+    "working_capital_ocf_effect": r"(?:(?:영업활동\s*현금흐름|영업현금(?:흐름)?|OCF|CFO)에\s*(?:포함된|반영된)\s*)?운전\s*자본(?:\s*변동)?\s*(?:순\s*)?(?:현금(?:\s*(?:효과|영향|유입|유출))?|현금흐름|효과|영향|기여)(?:\s*\((?:OCF|CFO|영업현금(?:흐름)?)에?\s*(?:이미\s*)?포함\))?",
     "sbc": r"주식(?:기준)?\s*보상(?:액|비용)?|SBC",
     "buyback": r"(?:자사주|자기주식)\s*(?:매입|취득)(?:액|금액|에\s*쓴\s*금액)?|buyback",
     "dividends": r"현금\s*배당(?:금|액)?|배당액",
     "net_income": r"(?:당기\s*)?순이익|net\s*income",
+    "avg_assets": r"평균\s*(?:총\s*)?자산(?:총계)?|(?:총\s*)?자산\s*평균",
+    "roa_pct": r"(?:총)?자산(?:수익률|이익률)|ROA",
+    "equity_multiplier": r"자기\s*자본\s*승수|(?:총)?자산\s*(?:/|대비)\s*(?:평균\s*)?자기\s*자본|(?:재무\s*)?레버리지",
     "avg_equity": r"평균\s*(?:자기\s*)?자본(?:총계)?|(?:자기\s*)?자본\s*평균",
     "opening_equity": r"기초\s*(?:자기\s*)?자본(?:총계)?",
     "closing_equity": r"기말\s*(?:자기\s*)?자본(?:총계)?",
     "roe_pct": r"자기자본이익률|ROE",
+    "net_debt": r"순부채|순차입금|net debt",
+    "avg_shares": r"(?:(?:가중\s*)?평균)\s*(?:발행|유통)?\s*주식\s*수",
     "avg_diluted_shares": r"(?:희석\s*가중\s*평균|가중\s*평균\s*희석)\s*(?:발행)?\s*주식\s*수",
     "ending_shares": r"(?:기말|기말\s*발행|기말\s*유통)\s*주식\s*수",
     "repurchased_shares": r"(?:자사주\s*)?매입\s*(?:한\s*)?주식\s*수|자사주\s*매입량",
     "issued_shares": r"(?:신규\s*)?발행\s*(?:한\s*)?주식\s*수|(?:신주|주식)\s*발행량",
+    "share_count": r"(?:유통\s*)?주식\s*수",
 }
 _ORDER = (
+    "working_capital_ocf_effect",
     "recurring_ocf_adjustment",
     "avg_diluted_shares",
+    "avg_shares",
     "ending_shares",
     "repurchased_shares",
     "issued_shares",
@@ -38,8 +47,10 @@ _ORDER = (
         for key in _FIELDS
         if key
         not in {
+            "working_capital_ocf_effect",
             "recurring_ocf_adjustment",
             "avg_diluted_shares",
+            "avg_shares",
             "ending_shares",
             "repurchased_shares",
             "issued_shares",
@@ -61,13 +72,13 @@ _PERIOD = re.compile(
 _NUMBER = r"[+\-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 _MAGNITUDE = r"조|십억|억|백만|만|천"
 _CURRENCY = r"달러|미\s*달러|USD|원|KRW|유로|EUR|엔|JPY|파운드|GBP"
-_UNIT = rf"(?:{_MAGNITUDE})?\s*(?:{_CURRENCY}|주|%)"
+_UNIT = rf"(?:{_MAGNITUDE})?\s*(?:{_CURRENCY}|주|%|배)"
 _VALUE = re.compile(
     rf"^\s*(?:은|는|이|가|을|를|만|도|:|=)?\s*(?P<value>{_NUMBER})(?![\d,.]\d|\d)\s*(?P<unit>{_UNIT})?",
     re.IGNORECASE,
 )
 _PAIR = re.compile(
-    rf"^\s*(?:은|는|이|가|만|도|:|=)?\s*(?P<left>{_NUMBER})\s*(?P<left_unit>{_UNIT})?\s*(?:→|->|에서)\s*(?P<right>{_NUMBER})(?![\d,.]\d|\d)\s*(?P<right_unit>{_UNIT})?",
+    rf"^\s*(?:은|는|이|가|만|도|:|=)?\s*(?P<left>{_NUMBER})\s*(?P<left_unit>{_UNIT})?\s*(?:→|->|에서)\s*(?:(?:{_NEW})\s*)?(?P<right>{_NUMBER})(?![\d,.]\d|\d)\s*(?P<right_unit>{_UNIT})?",
     re.IGNORECASE,
 )
 _SCALES = {"": 1, "천": 1e3, "만": 1e4, "백만": 1e6, "억": 1e8, "십억": 1e9, "조": 1e12}
@@ -85,9 +96,18 @@ _CODES = {
     "GBP": "GBP",
     "주": "shares",
     "%": "percent",
+    "배": "multiple",
 }
-_SHARES = {"avg_diluted_shares", "ending_shares", "repurchased_shares", "issued_shares"}
-_UNITS = re.compile(rf"({_MAGNITUDE})?\s*({_CURRENCY}|주|%)", re.IGNORECASE)
+_SHARES = {
+    "avg_diluted_shares",
+    "ending_shares",
+    "repurchased_shares",
+    "issued_shares",
+    "share_count",
+    "avg_shares",
+}
+_PERCENT = {"roe_pct", "roa_pct"}
+_UNITS = re.compile(rf"({_MAGNITUDE})?\s*({_CURRENCY}|주|%|배)", re.IGNORECASE)
 
 
 def _unit(value):
@@ -109,7 +129,9 @@ def _value(raw, unit, key, money, shares):
         if unit
         else (
             ("percent", 1, "%")
-            if key == "roe_pct"
+            if key in _PERCENT
+            else ("multiple", 1, "배")
+            if key == "equity_multiplier"
             else shares
             if key in _SHARES
             else money
@@ -120,12 +142,14 @@ def _value(raw, unit, key, money, shares):
     currency, factor, _ = resolved
     allowed = (
         {"percent"}
-        if key == "roe_pct"
+        if key in _PERCENT
+        else {"multiple"}
+        if key == "equity_multiplier"
         else {"shares"}
         if key in _SHARES
         else {"KRW", "USD", "EUR", "JPY", "GBP"}
     )
-    if currency not in allowed or (key == "roe_pct" and factor != 1):
+    if currency not in allowed or (currency in {"percent", "multiple"} and factor != 1):
         return None
     value = float(raw.replace(",", "")) * factor
     return value, currency, resolved
@@ -176,6 +200,22 @@ def _adjustment_is_explicit(question, position, label):
     )
 
 
+def _working_capital_is_explicit(question, start, label):
+    if re.search(r"(?:포함된|반영된|포함\))", label) and re.search(
+        r"영업현금|OCF|CFO", label, re.IGNORECASE
+    ):
+        return True
+    segment = re.split(r"[.;\n]", question[:start])[-1][-140:]
+    return bool(
+        re.search(
+            r"(?:영업활동\s*현금흐름|영업현금(?:흐름)?|OCF|CFO)[^.;\n]{0,55}"
+            r"(?:포함된|포함돼|포함되어|안에|에\s*포함|에\s*반영)",
+            segment,
+            re.IGNORECASE,
+        )
+    ) and not bool(re.search(r"제외|미포함|포함하지", segment))
+
+
 def _scenario_scope(question):
     hypothetical = re.search(
         r"가상|hypothetical|예제", question, re.IGNORECASE
@@ -189,12 +229,17 @@ def _scenario_scope(question):
         dimensions
         & {
             "recurring_ocf_adjustment",
+            "working_capital_ocf_effect",
             "buyback",
             "repurchased_shares",
             "ending_shares",
             "avg_diluted_shares",
             "avg_equity",
             "roe_pct",
+            "avg_assets",
+            "roa_pct",
+            "share_count",
+            "equity_multiplier",
         }
     )
     contextual = bool(
@@ -205,7 +250,12 @@ def _scenario_scope(question):
 
 
 def _raw_inputs(
-    question, *, money_default=None, shares_default=None, known_adjustment=False
+    question,
+    *,
+    money_default=None,
+    shares_default=None,
+    known_adjustment=False,
+    shared_wc_definition=False,
 ):
     question = question.replace("−", "-").replace("–", "-")
     global_money = re.search(
@@ -231,6 +281,13 @@ def _raw_inputs(
         context = _context(before[-1], years) if before else "current"
         end = metrics[i + 1].start() if i + 1 < len(metrics) else len(question)
         fragment = question[metric.end() : end]
+        fragment = re.sub(
+            r"^\s*(?:은|는|이|가)?\s*(?:(?:\(?\s*(?:두\s*(?:회사|기업)\s*)?(?:둘\s*다|모두|공통(?:으로)?)\s*\)?\s*[:：]?)|"
+            r"(?:(?:전년|작년)\s*(?:→|->)\s*(?:올해|당기|최근)\s*[:：]?))\s*",
+            "",
+            fragment,
+            count=2,
+        )
         context, fragment = _context_ahead(context, fragment, years)
         if (
             key == "recurring_ocf_adjustment"
@@ -241,6 +298,22 @@ def _raw_inputs(
                 "일회성 항목이 영업현금에 포함됐는지 불명확하여 반복 현금 계산에서 제외했습니다."
             )
             continue
+
+        if key == "working_capital_ocf_effect" and not _working_capital_is_explicit(
+            question, metric.start(), metric[0]
+        ):
+            scoped = question[max(0, metric.start() - 50) : metric.end() + 45]
+            if shared_wc_definition and not re.search(
+                r"미포함|포함하지|포함되지|별도|제외한", scoped
+            ):
+                notes.append(
+                    "같은 비교에서 운전자본 현금효과가 양쪽 OCF에 포함됐다는 공통 정의를 가정했습니다."
+                )
+            else:
+                notes.append(
+                    "운전자본 효과가 영업현금에 포함됐는지 확인되지 않아 별도로 차감하지 않았습니다."
+                )
+                continue
 
         def add(raw, unit, scope, key=key, label=metric[0]):
             if scope is None:
@@ -271,14 +344,17 @@ def _raw_inputs(
 
 
 def _parse_case(
-    question: str, *, require_scope: bool = True
+    question: str, *, require_scope: bool = True, shared_wc_definition: bool = False
 ) -> HypothesisInputs | None:
     if require_scope and not _scenario_scope(question):
         return None
-    entries, notes, years, money, shares = _raw_inputs(question)
+    entries, notes, years, money, shares = _raw_inputs(
+        question, shared_wc_definition=shared_wc_definition
+    )
     currencies = {currency for _, _, (_, currency, _) in entries} - {
         "shares",
         "percent",
+        "multiple",
     }
     if len(currencies) > 1:
         return None
@@ -334,6 +410,8 @@ def _parse_case(
                 "currency": next(iter(currencies), None),
                 "amount_unit": money[2] if money else "공통 금액 단위",
                 "shares_unit": shares[2] if shares else "주",
+                "amount_scale": money[1] if money else None,
+                "shares_scale": shares[1] if shares else None,
                 "comparison_basis": basis,
                 "source_notes": list(dict.fromkeys(notes))[:10],
             }
@@ -344,7 +422,7 @@ def _parse_case(
 
 def assess_hypothesis(question: str) -> dict | None:
     if case := _parse_case(question):
-        return assess_inputs(case)
+        return assess_inputs(case, question)
     return None
 
 
@@ -376,7 +454,7 @@ def assess_followup(previous: str, question: str) -> dict | None:
         return None
     updates, from_values = {}, {}
     for period, key, (value, currency, _) in entries:
-        if currency not in {"shares", "percent", case.currency}:
+        if currency not in {"shares", "percent", "multiple", case.currency}:
             return None
         scale = (
             shares[1]
@@ -417,7 +495,7 @@ def assess_followup(previous: str, question: str) -> dict | None:
         )
     except ValidationError:
         return None
-    report = assess_inputs(revised)
+    report = assess_inputs(revised, previous + " " + question)
     update_note = "후속 계산은 최근 기간에 명시한 수치만 교체했습니다. 비교 기간과 적용 단위는 앞서 명시한 기준을 유지합니다."
     report["notes"].insert(0, update_note)
     report["summary"].insert(0, update_note)

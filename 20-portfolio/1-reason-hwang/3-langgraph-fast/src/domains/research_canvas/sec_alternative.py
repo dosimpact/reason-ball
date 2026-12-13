@@ -688,7 +688,7 @@ async def filing_alternative(
             "mode": "edgar_request_graph",
         }
 
-    async def fetch(term, context):
+    async def fetch(term, context) -> tuple[list[dict], str]:
         try:
             async with asyncio.timeout(30):
                 return await asyncio.to_thread(
@@ -703,13 +703,12 @@ async def filing_alternative(
         except TimeoutError:
             return [], "timed_out"
 
-    async def lookup(term, context):
+    async def lookup(term, context) -> tuple[list[dict], str, str, str]:
         if not store or term not in _VOCABULARY or dates or requested_forms:
-            return (
-                (*await fetch(term, context), "request", "")
-                if not offline
-                else ([], "search_unavailable", "miss", "")
-            )
+            if offline:
+                return [], "search_unavailable", "miss", ""
+            group, status = await fetch(term, context)
+            return group, status, "request", ""
         scope = store.key(term, context, forms, ai_requested, include_exhibits)
         try:
             saved = await asyncio.to_thread(store.read, scope, cutoff)
