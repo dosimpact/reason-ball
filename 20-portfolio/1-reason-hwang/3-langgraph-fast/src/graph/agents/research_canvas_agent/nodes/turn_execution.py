@@ -346,6 +346,38 @@ def _existing_valuations(parts: dict[str, str], state: dict) -> list[dict]:
     return existing
 
 
+def _cash_patch(document, report):
+    parts = statements(document["program"]) if document.get("program") else {}
+    name = "cash" + uuid4().hex[:10]
+    title = report.get("title", "현금흐름 검증 · 초기 가정과 비교")
+    rows = []
+    for row in report["rows"]:
+        links = [
+            f'Link("공시 {i + 1}",{_literal(url)})' for i, url in enumerate(row[-1])
+        ]
+        cell = (
+            "Col([" + ",".join(links) + "])"
+            if links
+            else _literal("출처 미확인" if report.get("title") else "사용자 입력·계산")
+        )
+        rows.append("[" + ",".join([*map(_literal, row[:-1]), cell]) + "]")
+    items = [
+        f"Title({_literal(title)})",
+        f"Text({_literal(report['notes'][0])})",
+        f"Table({_literal(report['headers'])},[{','.join(rows)}])",
+    ]
+    items.extend(f"Text({_literal(note)})" for note in report["notes"][1:])
+    items.extend(
+        f"Link({_literal(label)},{_literal(url)})" for label, url in report["sources"]
+    )
+    program = append_children(parts, [name]) + f"\n{name} = Card([{','.join(items)}])"
+    return {
+        "type": "patch",
+        "program": program,
+        "blocks": [{"statement": name, "title": title}],
+    }
+
+
 def _valuation_patch(document: dict, observations: dict) -> dict | None:
     """Supply missing interactive models even when the agent only returned prose."""
     models = [
@@ -2253,6 +2285,7 @@ def build_turn_execution(
         reference_ids = request.reference_ids
         lock = asyncio.Lock()
         responses: dict[tuple[type, str], dict] = {}
+        locks: dict[tuple[type,str],asyncio.Lock] = {}
         sec_response_keys: dict[str, set[tuple[type, str]]] = {}
 
         def invalidate_sec(ticker: str) -> None:
@@ -2264,14 +2297,15 @@ def build_turn_execution(
             if isinstance(query, SecQuery):
                 ticker = sec_collection_ticker(query.ticker)
                 sec_response_keys.setdefault(ticker, set()).add(key)
-            if key not in responses:
-                try:
-                    responses[key] = await reader(query)
-                except (ResearchCanvasDataError, PriceProviderError) as error:
-                    responses[key] = {"error": str(error)}
-                    if isinstance(error, SecLocalDataMissing):
-                        responses[key]["localMissing"] = True
-            return responses[key]
+            async with locks.setdefault(key,asyncio.Lock()):
+                if key not in responses:
+                    try:
+                        responses[key] = await reader(query)
+                    except (ResearchCanvasDataError, PriceProviderError) as error:
+                        responses[key] = {"error": str(error)}
+                        if isinstance(error, SecLocalDataMissing):
+                            responses[key]["localMissing"] = True
+                return responses[key]
 
         scenario_bindings = {}
 
@@ -2449,6 +2483,15 @@ def build_turn_execution(
                 except ValueError as error:
                     log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
                     answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
+            if not valuation_chat_only and "cash" in result.observations:
+                report=result.observations["cash"]["payload"]
+                try:
+                    snapshot=_cash_patch(staged,report)
+                    staged=await stage_draft_edits(staged,[{"kind":"create","patches":[snapshot]}],[])
+                    preview.append(snapshot)
+                except ValueError as error:
+                    log_failure("cash_panel_rejected",error_type=type(error).__name__)
+                    answer+="\n\n현금흐름 표 저장 실패."
             if not valuation_chat_only:
                 try:
                     patch = _valuation_patch(staged, result.observations)

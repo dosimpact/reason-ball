@@ -34,3 +34,5 @@ plot=table, title=method name. The panel supplies controls, recalculation and se
 For one hypothetical EPS × target P/E calculator, use a single create operation with one
 earnings_scenario sensitivity panel. Both editable inputs and the resulting price are
 already included, so do not duplicate them in another panel or freeze the value in prose.
+
+For mixed evidence, show the cash-flow bridge and distinguish operating cash less cash capex from FCFF. Require a completed unadjusted close, filing dates and comparable business scope. Label normalization, required margin and falsifiers. Do not infer AI capex from total PP&E.

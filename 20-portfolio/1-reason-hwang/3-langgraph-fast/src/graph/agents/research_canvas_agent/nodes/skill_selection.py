@@ -3,6 +3,7 @@
 from domains.research_canvas.skill_catalog import validate_skill_ids
 
 from ..schemas import Request
+from ..tools.research.cash_flow import intent
 from ..tools.research.sec_research import is_sec_pilot_turn
 from ..tools.research.verified_observations import verified_observation_request
 from .canvas_templates import CANVAS_TEMPLATE_QUESTIONS
@@ -30,6 +31,8 @@ def automatic_skill_ids(request: Request) -> list[str]:
         or request.contextMode == "answer"
     ):
         return []
+    if intent(question):
+        return ["review-assumptions","compare-scenarios"]
     if not request.history and question in CANVAS_TEMPLATE_QUESTIONS:
         return ["canvas-templates"]
     if (

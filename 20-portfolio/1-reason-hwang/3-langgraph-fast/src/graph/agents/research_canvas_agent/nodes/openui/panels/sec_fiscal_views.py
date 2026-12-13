@@ -68,6 +68,7 @@ def _requested_quarterly_metric(question, ticker, metric, other_scope):
 def requested_quarterly_revenue(question, ticker=None):
     """Identify a standalone consolidated quarterly revenue display."""
     if re.search(r"표|차트|그래프|\b(?:show|table|chart|plot)\b", question, re.I):
+        question = re.sub(r"전년\s*동기\s*대비\s*(?:증가|증감|성장)률|(?<![A-Za-z])YoY(?![A-Za-z])", "", question, flags=re.I)
         return _requested_quarterly_metric(question, ticker, _REVENUE, _OTHER_SCOPE)
     return None
 

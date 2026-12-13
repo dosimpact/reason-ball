@@ -73,6 +73,8 @@ _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
     "compare_conditional_monthly_returns": "거시 조건별 월간 상대성과",
     "compare_liquidity_stocks": "유동성 잔액 공통 기간 비교",
+    "reconcile_eps": "희석 EPS 검증",
+    "research_cash_flows": "현금흐름·비교 평가",
     "calculate_valuation": "가치평가 계산",
     "compare_monthly_series": "월별 시계열 공통기간 비교",
     "calculate_monthly_index_changes": "월별 물가지수 전년·전월 대비 변화",
@@ -961,9 +963,15 @@ def prepare_research(
             evidence["rsi"] = rsi_evidence(snapshot, rsi_period)
         return {"ticker": ticker, "interval": interval, "requestedCount": count, **evidence}
 
+    from ..tools.research.cash_flow import bridge, cash_tool, intent, run_plan
     from ..tools.research.valuation import calculate_valuation
 
+    focus = intent(question) if canvas and canvas.get("newCanvas") else None
+    if focus=="bridge" and not bridge(question):
+        focus=None
+    cash=cash_tool(read)
     specialist_tools = [
+        *([cash] if focus else []),
         calculate_valuation,
         compare_conditional_monthly_returns,
         compare_liquidity_stocks,
@@ -1083,6 +1091,28 @@ def prepare_research(
             timeout_seconds=timeout_seconds, reads=guard.reads, catalog_reads=guard.catalog_reads,
             edit_attempts=guard.edit_attempts,
         )
+        if not guard.sec_rechecks and not guard.edit_attempts:
+            rescued=[]
+            for obs in guard.observations.values():
+                payload=obs["payload"]
+                rows=payload.get("rows") or []
+                if not rows or not isinstance(rows[-1],dict):
+                    continue
+                last=rows[-1]
+                day=last.get("date") or last.get("periodEnd") or last.get("time")
+                unit=last.get("unit") or payload.get("unit") or payload.get("currency")
+                value=last.get("value",last.get("close"))
+                source=last.get("filingUrl") or payload.get("sourceUrl")
+                if _iso_day(day) and _number(value) and _label(unit):
+                    label=payload.get("series") or payload.get("ticker") or _TOOL_ACTIVITY.get(obs["tool"],"관측값")
+                    rescued.append([str(label),day,str(value),unit,[source] if _url(source) else []])
+            if rescued:
+                guard.observations["cash"]={"tool":"partial_evidence","payload":{
+                    "headers":["항목","기준일","관측값","단위","출처"],"rows":rescued[:12],
+                    "notes":["실행 한도 도달 · 확인된 마지막 관측값만 표시합니다. 추가 분석은 미완료입니다."],
+                    "sources":[],"title":"부분 결과 · 확인한 근거"}}
+        if writer and guard.observations:
+            writer({"type":"todos","todos":[{"content":"남은 근거와 분석 확인 (실행 한도 도달)","status":"pending"}]})
         message = "조사 실행 한도에 도달해 일부 조회와 해석을 마치지 못했습니다."
         status(message)
         notes = list(dict.fromkeys(note for item in guard.observations.values()
@@ -1134,6 +1164,11 @@ def prepare_research(
         return ResearchResult("", {}, completed=completed)
 
     dependencies, state = _research_inputs(model, tools, guard, prompt, context, skill_messages)
+    if focus and not pilot:
+        return PreparedResearch(
+            dependencies, state, deadline, finish, fail,
+            lambda: run_plan(question, ticker, model, cash, guard, skill_messages),
+        )
     return PreparedResearch(
         dependencies, state, deadline, finish, fail,
         (lambda: _run_pilot_research(model, pilot_tool, guard, context, skill_messages)) if pilot else None,
