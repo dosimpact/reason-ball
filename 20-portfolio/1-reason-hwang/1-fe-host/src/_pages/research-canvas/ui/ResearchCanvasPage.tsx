@@ -6,6 +6,8 @@ import { flushSync } from "react-dom";
 import type { Client } from "@langchain/langgraph-sdk";
 import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, FolderOpen, House, LayoutDashboard, Library, LoaderCircle, LogOut, Pencil, Plus, Send, Square, X } from "lucide-react";
 
+import { SidebarSlot } from "@/widgets/host-navigation";
+import { CanvasSidebarHistory } from "./CanvasSidebarHistory";
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { Input } from "@/shared/ui/input";
@@ -187,6 +189,29 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
   const [writingEdit, setWritingEdit] = useState(false);
   const [rendererVersion, setRendererVersion] = useState(0);
   const canvasesRef = useRef(canvases);
+  const [historyCursor, setHistoryCursor] = useState<string | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<"loading" | "failed" | "idle">("loading");
+  const historyRequest = useRef<AbortController | null>(null);
+
+  const loadMore = useCallback(async () => {
+    if (historyRequest.current || (!historyCursor && historyStatus !== "failed")) return;
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    setHistoryStatus("loading");
+    try {
+      const page = await listCanvases(controller.signal, historyCursor ? { cursor: historyCursor } : undefined);
+      if (controller.signal.aborted) return;
+      const known = new Set(canvasesRef.current.map(item => item.threadId));
+      canvasesRef.current = [...canvasesRef.current, ...page.items.filter(item => !known.has(item.threadId))];
+      setCanvases(canvasesRef.current);
+      setHistoryCursor(page.nextCursor ?? null);
+      setHistoryStatus("idle");
+    } catch {
+      if (!controller.signal.aborted) setHistoryStatus("failed");
+    } finally {
+      if (historyRequest.current === controller) historyRequest.current = null;
+    }
+  }, [historyCursor, historyStatus]);
   const [owners, setOwners] = useState<Owned[]>([]);
   const [view, setView] = useState<View>(guest ? "published" : "canvas");
   const [published, setPublished] = useState<Published>();
@@ -340,16 +365,24 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     const share = url.searchParams.get("share");
     const controller = new AbortController();
     if (!guest) {
-      void listCanvases(controller.signal).then(items => {
+      void listCanvases(controller.signal).then(async ({ items, nextCursor }) => {
         if (controller.signal.aborted) return;
+        setHistoryCursor(nextCursor ?? null);
+        setHistoryStatus("idle");
         canvasesRef.current = items;
         setCanvases(items);
         if (share || url.searchParams.get("view") === "library" || window.location.href !== url.href) return;
-        const thread = url.searchParams.get("thread")
-          ?? items.find(item => item.id === url.searchParams.get("id"))?.threadId;
+        const id = url.searchParams.get("id");
+        let thread = url.searchParams.get("thread") ?? items.find(item => item.id === id)?.threadId;
+        if (!thread && id && nextCursor) {
+          thread = (await listCanvases(controller.signal, { id })).threadId;
+          if (controller.signal.aborted || window.location.href !== url.href) return;
+        }
         return loadCanvas(thread);
       }).catch(error => {
-        if (!controller.signal.aborted) setError(errorMessage(error));
+        if (controller.signal.aborted) return;
+        setHistoryStatus("failed");
+        setError(errorMessage(error));
       }).finally(() => {
         if (!controller.signal.aborted) setReady(true);
       });
@@ -367,7 +400,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     } else if (url.searchParams.get("view") === "library") {
       setView("library");
     }
-    return () => { controller.abort(); loadRequest.current?.abort(); execution.current?.controller.abort(); };
+    return () => { controller.abort(); historyRequest.current?.abort(); loadRequest.current?.abort(); execution.current?.controller.abort(); };
   }, [loadCanvas, guest]);
 
   useEffect(() => {
@@ -1233,12 +1266,14 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
                 {canvas ? <ArrowUp aria-hidden="true" /> : <>캔버스 만들기 <ArrowRight aria-hidden="true" /></>}
               </Button>} />
       </form>;
+  const moreLabel = historyStatus === "failed" ? "다시 시도" : historyStatus === "loading" ? "불러오는 중…" : "더 보기";
   const savedPicker = !canvas && canvases.length > 0 ? (
     <div className="research-canvas-saved">
       <label htmlFor="research-canvas-saved"><FolderOpen aria-hidden="true" />저장된 캔버스</label>
       <NativeSelect ref={homePicker} id="research-canvas-saved" className="min-w-0 max-w-full" value="" disabled={busy} onChange={event => openCanvas(canvases.find(item => item.id === event.target.value))}>
         <NativeSelectOption value="">선택</NativeSelectOption>{canvases.map(item => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
       </NativeSelect>
+      {historyCursor && <Button variant="ghost" disabled={historyStatus === "loading"} onClick={loadMore}>{moreLabel}</Button>}
       <Button variant="outline" disabled={busy} onClick={() => openCanvas(canvases[0])}>
         이어서 작업하기<span className="truncate">{canvases[0].title}</span>
       </Button>
@@ -1259,6 +1294,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
               <DropdownMenuRadioGroup value={canvas.id} onValueChange={id => openCanvas(canvases.find(item => item.id === id))}>
                 {canvases.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.title}</DropdownMenuRadioItem>)}
               </DropdownMenuRadioGroup>
+              {historyCursor && <DropdownMenuItem disabled={historyStatus === "loading"} closeOnClick={false} onClick={loadMore}>{moreLabel}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </nav>
@@ -1432,6 +1468,11 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
       </aside>;
   const viewClass = view === "canvas" ? (canvas ? " research-canvas-shell-active" : " research-canvas-shell-landing") : "";
   return <div className={`research-canvas-shell${viewClass}`}>
+    {!guest && <SidebarSlot>
+      <CanvasSidebarHistory items={canvases} current={view === "canvas" ? threadId : undefined}
+        disabled={!ready || navigationLocked || !!conflict} loading={historyStatus === "loading"}
+        failed={historyStatus === "failed"} hasMore={!!historyCursor} onMore={loadMore} onOpen={openCanvas} />
+    </SidebarSlot>}
     {!guest && !(view === "canvas" && canvas) && <header className="research-canvas-top">
       <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
         <Button aria-current={view === "canvas" ? "page" : undefined} variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>

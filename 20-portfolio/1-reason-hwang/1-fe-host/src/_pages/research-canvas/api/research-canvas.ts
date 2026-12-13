@@ -295,10 +295,13 @@ export type Listing = z.infer<typeof listing>;
 export type Published = z.infer<typeof published>;
 export type Owned = Listing;
 
-export async function listCanvases(signal: AbortSignal) {
-  return z.object({ items: canvasSummary.array() }).parse(
-    await request("/api/research-canvas/threads", { signal }),
-  ).items;
+export async function listCanvases(signal: AbortSignal, params?: { cursor: string } | { id: string }) {
+  const query = params ? `?${new URLSearchParams(params)}` : "";
+  return z.object({
+    items: canvasSummary.array(),
+    nextCursor: z.string().nullish(),
+    threadId: z.string().optional(),
+  }).parse(await request(`/api/research-canvas/threads${query}`, { signal }));
 }
 export async function listOwnedShares(signal: AbortSignal) {
   return z.object({ items: listing.array() }).parse(

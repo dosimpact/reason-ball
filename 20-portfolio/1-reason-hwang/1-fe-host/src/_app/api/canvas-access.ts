@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { z } from "zod/v4";
 import { canvasAuth } from "@/shared/config";
 
 export async function canvasClient(writable = false) {
@@ -53,12 +54,59 @@ export async function removeThread(userId: string, threadId: string) {
   if (error) throw new Error("Thread removal failed");
 }
 
-export async function listThreads() {
+const threadPageSize = 20;
+const threadCursor = z.object({
+  updatedAt: z.iso.datetime({ offset: true }),
+  threadId: z.uuid(),
+});
+
+function decodeThreadCursor(encoded: string | null) {
+  if (encoded === null) return undefined;
+  if (!/^[a-zA-Z0-9_-]{1,256}$/.test(encoded)) return null;
+  try {
+    const parsed = threadCursor.safeParse(JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function listThreads(request: Request) {
   const user = await canvasUser();
   if (!user) return Response.json({ error: "Sign in required" }, { status: 401 });
-  const { data, error } = await (await database()).from(table)
-    .select("threadId:thread_id,id:document_id,title,updatedAt:updated_at")
-    .eq("user_id", user).gte("revision", 0).order("updated_at", { ascending: false });
-  return error ? Response.json({ error: "Thread index unavailable" }, { status: 503 })
-    : Response.json({ items: data }, { headers: { "Cache-Control": "private, no-store" } });
+  const params = new URL(request.url).searchParams;
+  const cursor = decodeThreadCursor(params.get("cursor"));
+  const id = params.get("id");
+  if (cursor === null || (id !== null && (id.length === 0 || id.length > 512))) {
+    return Response.json({ error: "Invalid thread index parameters" }, { status: 400 });
+  }
+
+  const client = await database();
+  const savedThreads = () => client.from(table).select("threadId:thread_id,id:document_id,title,updatedAt:updated_at")
+    .eq("user_id", user).gte("revision", 0);
+  let page = savedThreads()
+    .order("updated_at", { ascending: false })
+    .order("thread_id", { ascending: false })
+    .limit(threadPageSize + 1);
+  if (cursor) {
+    const { updatedAt, threadId } = cursor;
+    page = page.or(`updated_at.lt.${updatedAt},and(updated_at.eq.${updatedAt},thread_id.lt.${threadId})`);
+  }
+
+  const [{ data, error }, match] = await Promise.all([
+    page,
+    id && !cursor ? savedThreads().eq("document_id", id)
+      .order("updated_at", { ascending: false }).order("thread_id", { ascending: false })
+      .limit(1).maybeSingle() : null,
+  ]);
+  if (error || match?.error) return Response.json({ error: "Thread index unavailable" }, { status: 503 });
+
+  const items = data.slice(0, threadPageSize);
+  const last = items.at(-1);
+  const nextCursor = last && data.length > threadPageSize
+    ? Buffer.from(JSON.stringify({ updatedAt: last.updatedAt, threadId: last.threadId })).toString("base64url")
+    : null;
+  return Response.json({ items, nextCursor, threadId: match?.data?.threadId }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }

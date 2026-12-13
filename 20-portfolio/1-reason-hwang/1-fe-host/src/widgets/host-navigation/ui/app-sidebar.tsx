@@ -3,6 +3,7 @@
 import { canvasHomeRequest } from "@/shared/lib/research-canvas-navigation";
 import { Boxes, CheckSquare, ChevronDown, Images, LayoutTemplate, MessagesSquare, PanelsTopLeft, Wrench } from "lucide-react";
 import Link from "next/link";
+import { SidebarOutlet } from "./sidebar-slot";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -128,6 +129,7 @@ export function AppSidebar({ showDevelopmentTools = false, ...props }: React.Com
             </SidebarGroup>)}
           </div>
         </>}
+        <SidebarOutlet />
       </SidebarContent>
 
       <SidebarFooter>
