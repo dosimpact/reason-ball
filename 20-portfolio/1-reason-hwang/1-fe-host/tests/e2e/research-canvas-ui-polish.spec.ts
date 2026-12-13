@@ -49,6 +49,11 @@ test("gives the canvas more room while keeping narrow chat usable", async ({ pag
   const chat = page.getByRole("complementary", { name: "분석 대화" });
   const divider = page.getByRole("separator", { name: "캔버스와 분석 대화 너비 조절" });
   await expect(canvas).toHaveCSS("padding-inline-start", "12px");
+  await expect(chat.getByRole("heading", { name: "분석 대화" })).toHaveCount(0);
+  const log = chat.getByRole("log", { name: "질문 및 답변" });
+  await expect.poll(async () => (await log.boundingBox())!.y - (await chat.boundingBox())!.y).toBeLessThanOrEqual(1);
+  await expect(chat.locator("form.research-canvas-composer")).toHaveCSS("border-top-width", "0px");
+  await expect(chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" })).toHaveCSS("border-top-width", "1px");
   const width = () => chat.evaluate(node => node.clientWidth);
   const initial = await width();
   const handle = (await divider.boundingBox())!;
@@ -88,6 +93,12 @@ test("moves focus between panes on mobile and follows the latest chat after resi
   await expect.poll(() => paneFillsWorkbench(canvas)).toBe(true);
   await chatButton.press("Enter");
   await expect(chat).toBeFocused();
+  const trigger = await page.locator('[data-slot="sidebar-trigger"]:visible').boundingBox();
+  const leftButton = await canvasButton.boundingBox();
+  const rightButton = await chatButton.boundingBox();
+  expect(trigger!.x).toBeGreaterThanOrEqual(leftButton!.x + leftButton!.width);
+  expect(trigger!.x + trigger!.width).toBeLessThanOrEqual(rightButton!.x);
+  expect(trigger!.y).toBeGreaterThanOrEqual((await navigation.boundingBox())!.y);
   await expect.poll(() => paneFillsWorkbench(chat)).toBe(true);
   await expect(canvas).toHaveCount(0);
   await expect(chatButton).toHaveAttribute("aria-pressed", "true");

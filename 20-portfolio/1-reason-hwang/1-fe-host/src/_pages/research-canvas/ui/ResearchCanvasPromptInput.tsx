@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { ClipboardCheck, FileSearch, GitCompareArrows, ScrollText, X, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, FileSearch, GitCompareArrows, ScrollText, Sparkles, X, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
@@ -34,7 +34,7 @@ function slashAtCursor(input: HTMLTextAreaElement): SkillPicker | null {
 }
 
 export function ResearchCanvasPromptInput({
-  disabled, selected, onSelect, onRemove, inputRef, prompt, onPromptChange, rows, placeholder, footerAction,
+  disabled, selected, onSelect, onRemove, inputRef, prompt, onPromptChange, rows, placeholder, referenceStatus, footerAction,
 }: {
   disabled: boolean;
   selected: ResearchCanvasSkill[];
@@ -45,6 +45,7 @@ export function ResearchCanvasPromptInput({
   onPromptChange: (value: string) => void;
   rows: number;
   placeholder?: string;
+  referenceStatus?: string;
   footerAction: ReactNode;
 }) {
   const pickerId = useId();
@@ -173,7 +174,10 @@ export function ResearchCanvasPromptInput({
         onKeyDown={handleInputKey} />
     </div>
     <div className="research-canvas-composer-footer">
-      <PopoverTrigger disabled={pickerDisabled} render={<Button variant="outline" size="sm" />}>스킬</PopoverTrigger>
+      <PopoverTrigger disabled={pickerDisabled} render={<Button variant="ghost" size="sm" />}>
+        <Sparkles aria-hidden="true" />스킬
+      </PopoverTrigger>
+      <span className="research-canvas-reference-count" aria-live="polite">{referenceStatus}</span>
       {footerAction}
     </div>
     <PopoverContent id={pickerId} aria-label="리서치 스킬" anchor={inputRef} side="top" align="start" sideOffset={8}

@@ -48,6 +48,7 @@ test("removing the active chat reference sends inline additions to the canvas ro
   const composer = chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" });
   const removeReference = chat.getByRole("button", { name: `${parentTitle} 선택 해제`, exact: true });
 
+  await canvas.getByRole("article", { name: parentTitle, exact: true }).hover();
   await block.click();
   await expect(block).toHaveAttribute("aria-pressed", "true");
   await expect(chat.getByText(`추가 위치 · ${parentTitle}`, { exact: true })).toBeVisible();
@@ -58,7 +59,7 @@ test("removing the active chat reference sends inline additions to the canvas ro
   await expect(block).toHaveAttribute("aria-pressed", "false");
   await expect(composer).toBeFocused();
   await expect(composer).toHaveValue("작성 중인 질문");
-  await expect(chat.getByText("전체 캔버스 · 참조 최대 8개", { exact: true })).toBeVisible();
+  await expect(chat.getByText(/^참조 \d+ \/ 8개$/)).toHaveCount(0);
   await expect(historyReference).toHaveText(parentTitle);
   await expect(chat.getByText("추가 위치 · 캔버스 최상위", { exact: true })).toBeVisible();
 
@@ -168,20 +169,24 @@ test("rejects over-limit toggles and ranges without changing the current selecti
   const chat = page.getByRole("complementary", { name: "분석 대화" });
   const block = (number: number) => canvas.getByRole("button", { name: `블록 ${number}`, exact: true });
   const guidance = chat.getByText("참조는 최대 8개입니다. 범위를 좁히거나 참조를 해제하세요.");
-  await block(1).click();
-  await block(9).click({ modifiers: ["Shift"] });
+  async function select(number: number, modifier?: "Shift" | "Control") {
+    await canvas.getByRole("article", { name: `블록 ${number}`, exact: true }).hover();
+    await block(number).click({ modifiers: modifier ? [modifier] : [] });
+  }
+  await select(1);
+  await select(9, "Shift");
   await expect(guidance).toBeVisible();
   await expect(chat.getByText("참조 1 / 8개")).toBeVisible();
-  await block(8).click({ modifiers: ["Shift"] });
+  await select(8, "Shift");
   await expect(chat.getByText("참조 8 / 8개")).toBeVisible();
   await expect(guidance).toHaveCount(0);
-  await block(9).click({ modifiers: ["Control"] });
+  await select(9, "Control");
   await expect(block(9)).toHaveAttribute("aria-pressed", "false");
   await expect(guidance).toBeVisible();
   await expect(chat.getByRole("list", { name: "참조 블록" }).getByRole("listitem")).toHaveCount(8);
-  await block(8).click({ modifiers: ["Control"] });
+  await select(8, "Control");
   await expect(guidance).toHaveCount(0);
-  await block(9).click({ modifiers: ["Control"] });
+  await select(9, "Control");
   await expect(block(9)).toHaveAttribute("aria-pressed", "true");
 });
 

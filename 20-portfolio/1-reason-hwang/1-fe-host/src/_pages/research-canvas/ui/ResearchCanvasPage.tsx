@@ -1204,6 +1204,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
           onRemove={id => setSelectedSkills(previous => previous.filter(skill => skill.id !== id))}
           onSelect={skill => setSelectedSkills(previous => [...previous, skill])}
           placeholder={canvas ? "캔버스에 대해 질문하거나 변경을 요청하세요." : researchCanvasStarterGroups[0]?.questions[0]}
+          referenceStatus={referenceCount ? `참조 ${referenceCount} / ${MAX_CANVAS_REFERENCES}개` : undefined}
           footerAction={!canvas && running
             ? <span role="status" className="inline-flex items-center gap-2 text-sm"><LoaderCircle className="animate-spin motion-reduce:animate-none" size={16} aria-hidden="true" />캔버스를 준비하고 있습니다…</span>
             : running
@@ -1377,11 +1378,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
         <p>대화에서 만든 차트와 표가 여기에 표시됩니다.</p>
       </div>}
       </div>;
-  const chatPane = <aside ref={chatPaneRef} id="research-canvas-chat" className="research-canvas-chat-pane" aria-labelledby="research-canvas-chat-heading" tabIndex={-1}>
-        <header className="research-canvas-chat-heading">
-          <h2 id="research-canvas-chat-heading">분석 대화</h2>
-          <span aria-live="polite">{referenceCount ? `참조 ${referenceCount} / ${MAX_CANVAS_REFERENCES}개` : `전체 캔버스 · 참조 최대 ${MAX_CANVAS_REFERENCES}개`}</span>
-        </header>
+  const chatPane = <aside ref={chatPaneRef} id="research-canvas-chat" className="research-canvas-chat-pane" aria-label="분석 대화" tabIndex={-1}>
         <div className="research-canvas-chat-log" role="log" aria-label="질문 및 답변" ref={chatLog}
           onScroll={({ currentTarget: log }) => {
             const previous = chatSize.current;

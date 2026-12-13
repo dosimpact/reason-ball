@@ -46,6 +46,9 @@ export const SelectedSkills: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "근거 브리핑 스킬 제거" }));
     await expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     const input = canvas.getByRole("textbox", { name: "분석 질문" });
+    await expect(input.closest("form")).toHaveStyle({ borderTopWidth: "0px" });
+    await expect(input.parentElement).toHaveStyle({ borderTopWidth: "1px" });
+    await expect(input).toHaveStyle({ borderTopWidth: "0px" });
     await expect(input).toHaveFocus();
     await expect(input).toHaveValue("비용이 가장 낮은 시나리오를 찾아 주세요.");
   },

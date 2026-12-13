@@ -537,6 +537,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   for (const field of ["program", "state", "history"]) {
     expect(fixture.runs[0].input).not.toHaveProperty(field);
   }
+  await canvas.getByRole("article", { name: "NVDA RSI", exact: true }).hover();
   await canvas.getByRole("button", { name: "NVDA RSI", exact: true }).click();
   await composer.fill(selectedQuestion);
   await chat.getByRole("button", { name: "보내기", exact: true }).click();
@@ -550,7 +551,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(divider).toHaveCount(0);
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   const navigation = page.getByRole("navigation", { name: "작업 영역 전환" });
   const mobileChat = navigation.getByRole("button", { name: "대화", exact: true });
   const mobileCanvas = navigation.getByRole("button", { name: "캔버스", exact: true });
@@ -558,11 +559,11 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   const share = canvas.getByRole("button", { name: "공유", exact: true });
   await expect(share).toBeInViewport();
   await mobileChat.click();
-  await expect(chat.getByRole("heading", { name: "분석 대화" })).toBeInViewport();
+  await expect(log).toBeInViewport();
   await expect(log.getByText(followUpAnswer)).toBeVisible();
   const narrowChat = await chat.boundingBox();
   expect(narrowChat!.x + narrowChat!.width).toBeLessThanOrEqual(391);
-  await mobileCanvas.click();
+  await mobileCanvas.press("Enter");
   await expect(canvas.getByRole("heading", { name: "NVDA 기술적 분석" })).toBeInViewport();
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -572,7 +573,7 @@ test("saved Research Canvas keeps the Canvas on the left and its conversation an
   await expect(canvas.getByText("상대강도지수 기준 설명", { exact: true })).toBeVisible();
   await expect(canvas.getByText("완료 봉 기준", { exact: true })).toHaveCount(0);
   await expect(inline).toBeVisible();
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(canvas.getByText("상대강도지수 기준 설명", { exact: true })).toBeVisible();
   await expect(chat.getByRole("region", { name: "참고 자료", exact: true })).toBeVisible();
 });

@@ -70,8 +70,6 @@
 
 .research-canvas-home .research-canvas-composer {
   margin-top: 0.875rem;
-  padding: 0.75rem;
-  border-radius: var(--canvas-radius-panel);
 }
 
 .research-canvas-home .research-canvas-composer label {
