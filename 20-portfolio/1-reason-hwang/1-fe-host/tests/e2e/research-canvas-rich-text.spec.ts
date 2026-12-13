@@ -295,8 +295,7 @@ memo = RichTextEditor($memo, "편집 메모")`);
       const copied = await page.evaluate(() => sessionStorage.getItem("copied-local-edit"));
       expect(copied).toContain("편집 메모\n로컬의 최신 메모");
       expect(JSON.parse(copied!.split("편집 데이터 (JSON)\n")[1]).state.$memo).toEqual(documentWithText("로컬의 최신 메모"));
-      await expect(page.getByRole("button", { name: "라이브러리", exact: true })).toBeDisabled();
-      await expect(page.getByRole("button", { name: "새 캔버스", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "저장된 캔버스", exact: true })).toBeDisabled();
       expect(await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(false);
       await expect(editor).toHaveText("로컬의 최신 메모");
       const runs: string[] = [];
@@ -340,7 +339,7 @@ memo = RichTextEditor($memo, "편집 메모")`);
   await page.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill("이 메모를 요약해 줘");
   const send = page.getByRole("button", { name: "보내기" });
   await expect(send).toBeDisabled();
-  await expect(page.getByRole("button", { name: "라이브러리", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "저장된 캔버스", exact: true })).toBeDisabled();
 
   fail = false;
   await retry.click();

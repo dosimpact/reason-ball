@@ -19,6 +19,29 @@ async function openDraft(page: Page, title = "캔버스 UI 점검") {
   return fixture;
 }
 
+test("keeps the editor header on one line and groups navigation in the folder menu", async ({ page }) => {
+  await openDraft(page, "장기 시장 전망과 시나리오별 실적 비교 ".repeat(6).trim());
+  const header = page.locator(".research-canvas-document-header");
+  await expect(page.locator(".research-canvas-top")).toHaveCount(0);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => header.evaluate(node => node.getBoundingClientRect().height)).toBeLessThanOrEqual(52);
+    expect(await header.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await expect(header.getByRole("button", { name: "공유", exact: true })).toBeInViewport();
+  }
+  const folder = header.getByRole("button", { name: "저장된 캔버스" });
+  await folder.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "라이브러리" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(folder).toBeFocused();
+  await header.getByRole("button", { name: "캔버스 작업" }).click();
+  await expect(page.getByRole("menuitem", { name: "로그아웃" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await folder.click();
+  await page.getByRole("menuitem", { name: "새 캔버스" }).click();
+  await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
+});
+
 test("moves focus between panes on mobile and follows the latest chat after resizing", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDraft(page);

@@ -71,8 +71,8 @@ export function ResearchCanvasShareSettings({ threadId, title }: { threadId?: st
   }
 
   return <Dialog open={open} onOpenChange={changeOpen}>
-    <DialogTrigger render={<Button size="sm" variant="outline" disabled={!threadId} />}>
-      <Share2 aria-hidden="true" /> 공유
+    <DialogTrigger render={<Button size="sm" title="공유" aria-label="공유" disabled={!threadId} />}>
+      <Share2 aria-hidden="true" /><span>공유</span>
     </DialogTrigger>
     <DialogContent showCloseButton={false} className="research-canvas-share-dialog">
       <DialogTitle className="text-base">대시보드 공유</DialogTitle>

@@ -113,7 +113,8 @@ test("return and reload join a single running turn, replay progress and load the
     await composer(page).fill(question);
     await page.getByRole("button", { name: "보내기", exact: true }).click();
     await expect(log(page).getByText(replay)).toBeVisible();
-    await page.getByRole("button", { name: "새 캔버스" }).click();
+    await page.getByRole("button", { name: "저장된 캔버스" }).click();
+    await page.getByRole("menuitem", { name: "새 캔버스" }).click();
     await openSavedCanvas(page, "resume");
     await expect(log(page).getByText(replay)).toBeVisible();
     await expect(composer(page)).toBeDisabled();

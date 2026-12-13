@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Client } from "@langchain/langgraph-sdk";
-import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, Ellipsis, FolderOpen, LayoutDashboard, Library, LoaderCircle, Pencil, Plus, Redo2, Share2, Square, Undo2, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUp, ChevronDown, Ellipsis, FolderOpen, House, LayoutDashboard, Library, LoaderCircle, LogOut, Pencil, Plus, Redo2, Send, Square, Undo2, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -486,6 +486,11 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     past.current = [];
     future.current = [];
     void loadCanvas(next?.threadId);
+  }
+
+  function startCanvas() {
+    openCanvas();
+    setPrompt("");
   }
 
   function backToCanvas() {
@@ -1079,11 +1084,10 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
     channel.close();
   }
 
-  async function logout(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function logout() {
     if (!window.confirm("로그아웃하면 이 게스트 계정의 캔버스에 다시 접근할 수 없습니다. 로그아웃할까요?")) return;
     try {
-      const response = await fetch(event.currentTarget.action, { method: "POST" });
+      const response = await fetch(withBase("/api/auth/logout"), { method: "POST" });
       if (!response.ok && response.status !== 401) throw new Error("로그아웃할 수 없습니다.");
       broadcast("logout");
       window.location.replace(withBase("/research-canvas"));
@@ -1221,6 +1225,25 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
   ) : null;
   const canvasPane = canvas && <div ref={canvasPaneRef} className="research-canvas-pane" id="research-canvas-workspace-pane" role="region" aria-label="분석 캔버스" tabIndex={-1}>
       <header className="research-canvas-document-header">
+        <nav aria-label="리서치 캔버스 메뉴">
+          <DropdownMenu>
+            <DropdownMenuTrigger disabled={navigationLocked} aria-label="저장된 캔버스" title="저장된 캔버스 · 새 캔버스 · 라이브러리" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
+              <FolderOpen aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="research-canvas-saved-menu">
+              <DropdownMenuItem disabled={!ready} onClick={startCanvas}><Plus /> 새 캔버스</DropdownMenuItem>
+              <DropdownMenuItem onClick={openLibrary}><Library /> 라이브러리</DropdownMenuItem>
+              <DropdownMenuItem disabled={navigationLocked} onClick={() => {
+                openCanvas();
+                requestAnimationFrame(() => homePicker.current?.focus());
+              }}><House /> 캔버스 홈으로</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup value={canvas.id} onValueChange={id => openCanvas(canvases.find(item => item.id === id))}>
+                {canvases.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.title}</DropdownMenuRadioItem>)}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </nav>
         <div className="research-canvas-document-identity">
           <div className="research-canvas-title">
             <Popover open={titleInput !== undefined} onOpenChange={open => setTitleInput(open ? canvas.title : undefined)}>
@@ -1243,7 +1266,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
               </PopoverContent>
             </Popover>
           </div>
-          <div className="research-canvas-save-status">
+          <div className="research-canvas-save-status" data-error={!!canvasStateFailure || !!retryEdit || loadFailed}>
             <span role="status">{writingEdit || savingState ? "저장 중…" : canvasStateFailure === "conflict" ? "저장 충돌"
               : canvasStateFailure === "retry" || retryEdit ? "저장 실패" : loadFailed ? "불러오기 실패" : readOnly ? "불러오는 중…" : "저장됨"}</span>
             {(canvasStateFailure === "retry" || retryEdit) && <button type="button" disabled={savingState || syncing || canvasRunning}
@@ -1270,25 +1293,10 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
               </form>
             </PopoverContent>
           </Popover>}
-          <DropdownMenu>
-            <DropdownMenuTrigger disabled={navigationLocked} aria-label="저장된 캔버스" title="저장된 캔버스" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
-              <FolderOpen aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="research-canvas-saved-menu">
-              <DropdownMenuRadioGroup value={canvas.id} onValueChange={id => openCanvas(canvases.find(item => item.id === id))}>
-                {canvases.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.title}</DropdownMenuRadioItem>)}
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={navigationLocked} onClick={() => {
-                openCanvas();
-                requestAnimationFrame(() => homePicker.current?.focus());
-              }}>캔버스 홈으로</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
           <ResearchCanvasShareSettings key={threadId} threadId={readOnly ? undefined : threadId} title={canvas.title} />
           <Button ref={shareTrigger} size="sm" variant="outline" disabled={locked || !allReady}
             aria-describedby={outputWait || outputBlockers.length || readOnly ? "canvas-output-status" : undefined}
-            onClick={() => openShareForm(canvas.title)}><Share2 aria-hidden="true" /> 고정본 발행</Button>
+            title="고정본 발행" aria-label="고정본 발행" onClick={() => openShareForm(canvas.title)}><Send aria-hidden="true" /><span>고정본 발행</span></Button>
           <DropdownMenu>
             <DropdownMenuTrigger disabled={busy} aria-label="캔버스 작업" title="캔버스 작업" render={<Button variant="ghost" size="icon-lg" className="research-canvas-document-button" />}>
               <Ellipsis aria-hidden="true" />
@@ -1298,6 +1306,8 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
               <DropdownMenuItem disabled={locked || !future.current.length} onClick={() => moveHistory(false)}><Redo2 aria-hidden="true" /> 다시 실행</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={busy || !allReady} onClick={() => window.print()}><ArrowDownToLine aria-hidden="true" /> PDF / 인쇄</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={running || savingState || sharing} onClick={logout}><LogOut /> 로그아웃</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -1414,15 +1424,12 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
       </aside>;
   const viewClass = view === "canvas" ? (canvas ? " research-canvas-shell-active" : " research-canvas-shell-landing") : "";
   return <div className={`research-canvas-shell${viewClass}`}>
-    {!guest && <header className="research-canvas-top">
-      <button type="button" className="research-canvas-brand" disabled={busy} onClick={backToCanvas}><LayoutDashboard size={18} /> 리서치 캔버스</button>
+    {!guest && !(view === "canvas" && canvas) && <header className="research-canvas-top">
       <nav className="research-canvas-view-tabs" aria-label="리서치 캔버스 메뉴">
         <Button aria-current={view === "canvas" ? "page" : undefined} variant={view === "canvas" ? "secondary" : "ghost"} disabled={busy} onClick={backToCanvas}>내 캔버스</Button>
         <Button aria-current={view === "library" ? "page" : undefined} variant={view === "library" ? "secondary" : "ghost"} disabled={navigationLocked} onClick={openLibrary}><Library size={15} /> 라이브러리</Button>
-        <Button variant="outline" disabled={navigationLocked || !ready} onClick={() => { openCanvas(); setPrompt(""); }}><Plus size={15} /> 새 캔버스</Button>
-        <form method="post" action={withBase("/api/auth/logout")} onSubmit={logout}>
-          <Button type="submit" variant="ghost" disabled={running || savingState || sharing}>로그아웃</Button>
-        </form>
+        <Button className="research-canvas-new" variant="outline" aria-label="새 캔버스" title="새 캔버스" disabled={navigationLocked || !ready} onClick={startCanvas}><Plus size={15} /><span>새 캔버스</span></Button>
+        <Button variant="ghost" size="icon" title="로그아웃" aria-label="로그아웃" disabled={running || savingState || sharing} onClick={logout}><LogOut /></Button>
       </nav>
     </header>}
     {view === "canvas" && loadError && <p role="alert" className="research-canvas-feedback research-canvas-error">{loadError}</p>}

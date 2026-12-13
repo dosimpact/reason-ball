@@ -134,10 +134,13 @@
 }
 
 .story-nav-label > svg {
-  color: var(--sidebar-foreground);
+  color: var(--story-badge-accent);
 }
 
+.story-nav-label > .lucide-package-open,
 .story-container-badge { --story-badge-accent: var(--chart-1); }
+
+.story-nav-label > .lucide-grip-vertical,
 .story-drag-badge { --story-badge-accent: var(--chart-2); }
 
 :is(.story-container-badge, .story-drag-badge) {

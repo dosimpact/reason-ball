@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures/canvas-session";
-import { openSavedCanvas, reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { openSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 
 const publications = new Set<string>();
 
@@ -68,7 +68,8 @@ test("prints and reopens valid saved canvases through the document header", asyn
   await menu.getByRole("menuitemradio", { name: "Panels 100", exact: true }).click();
   await expect(page).toHaveURL(/id=cap-100&thread=/);
   await expect(blocks).toHaveCount(100);
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Panels 100", exact: true })).toBeVisible();
   await expect(blocks).toHaveCount(100);
   await saved.click();
   await menu.getByRole("menuitem", { name: "캔버스 홈으로", exact: true }).click();
@@ -124,10 +125,8 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
     await copy.getByRole("button", { name: "내 캔버스로 가져오기" }).click();
     await expect(copy.getByRole("button", { name: "고정본 발행", exact: true })).toBeEnabled();
 
-    await page
-      .getByRole("navigation", { name: "리서치 캔버스 메뉴" })
-      .getByRole("button", { name: "라이브러리" })
-      .click();
+    await page.getByRole("button", { name: "저장된 캔버스" }).click();
+    await page.getByRole("menuitem", { name: "라이브러리" }).click();
     await page.getByRole("button", { name: "내가 공유한 캔버스", exact: true }).click();
     await page.getByRole("button", { name: "관리", exact: true }).click();
     await page.getByLabel("라이브러리에 공개").uncheck();
@@ -152,7 +151,7 @@ test("anonymous Research Canvas publishing, independent import and revocation", 
         (await copy.request.get("/api/research-canvas/shares/" + shareId)).status(),
       )
       .toBe(404);
-    await reloadAndOpenSavedCanvas(copy);
+    await copy.reload();
     await expect(
       copy.getByText("발행 시점 실적", { exact: true }),
     ).toBeVisible();

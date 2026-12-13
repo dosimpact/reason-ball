@@ -235,6 +235,7 @@ SEC_CHAT_UI_VALIDATOR_URL=http://127.0.0.1:2983/api/sec-ui/validate
 
 카드 편집 인덱스는 OpenUI 주석 다음의 첫 선언도 포함합니다. 주석과 문자열 안의 선언처럼 보이는 텍스트를 카드로 취급하지 않습니다.
 
+- **편집 화면 상단.** 별도 브랜드 바 없이 문서 제목, 종목, 공유와 고정본 발행을 한 줄에 배치합니다. 왼쪽 폴더 메뉴에서 새 캔버스, 라이브러리, 홈과 저장본을 열고 오른쪽 더보기 메뉴에서 되돌리기, 다시 실행, 인쇄와 로그아웃을 선택합니다. 캔버스 폭이 좁으면 공유와 발행은 아이콘으로 표시하고 저장 오류와 재시도는 계속 노출합니다.
 - **편집 경계.** 작업본은 하나의 `root`와 Renderer를 쓰고 최대 100개 편집 블록 및 256,000 UTF-16 코드 단위를 허용합니다. `CanvasGrid`는 Host가 한 열에 콘텐츠 높이로 배치하는 내부 어댑터입니다. 중첩된 표·차트에도 안정적인 ID와 부모를 부여하므로 개별 또는 부모 단위로 이동할 수 있습니다. 예전 열 설정은 1열로 표시합니다. 명시적으로 연 예전 작업본은 필요할 때만 ID·부모·프로그램을 함께 정규화합니다.
 - **편집 원자성.** `edit_canvas`의 `create`·`update`·`move`·`delete`는 순서 있는 작업 목록입니다. 임시 미리보기를 보내더라도 전체 목록과 합성 프로그램을 검사한 뒤 저장합니다. 복합 편집에서 뒤 작업이 실패하면 앞 작업도 적용하지 않습니다. 파서 오류는 신규 표시 선언만 한 번 수정하고 같은 전체 작업본을 다시 검증합니다. 용량·실행 예산 초과는 기존 작업본을 보존한 채 종료합니다. 한 턴의 성공한 작업은 한 번에 되돌릴 수 있습니다.
 - **리비전.** `GET /research-canvas/drafts/{thread_id}`로 `{document, revision}`을 읽고, `PATCH`에는 `{expectedRevision: 7, changes: {title: "분기 실적 비교"}}`처럼 변경할 최상위 필드만 전달합니다. 최초 저장은 0에서 시작합니다. 오래된 버전과 AI 실행 중의 변경은 409입니다. 최신 상태를 읽고 내용을 비교한 뒤 다시 적용합니다. PostgreSQL 체크포인터는 재시작 후 복원하고 메모리 모드는 프로세스 종료까지 유지합니다. 브라우저에서 서버 작업본으로 접근할 때 `/api/fastapi-langgraph`를 거칩니다.
@@ -278,7 +279,7 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 `1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
 
-- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
+- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. 목록의 독립 드래그와 드롭 컨테이너 아이콘은 상세 배지와 같은 테마 색을 사용합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
 - Button, Input, Select, ToggleGroup, Table, Popover 등은 Host의 Base UI shadcn 프리미티브에 연결합니다. 공개 DSL의 이름·위치 인자·반응형 바인딩과 Form 계약을 유지합니다. `RichTextEditor($body, "분석 메모")`는 Tiptap JSON을 상태에 저장하고 이전 Markdown 제목·표를 변환합니다. 이전 프로그램의 `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData`는 호환 경로로 읽습니다. `CanvasGrid`는 앱 내부에 두며 `Disclosure`·`QueryPanel`은 공개 및 저장 스키마에서 제거했습니다.
 - `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
 
@@ -620,6 +621,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**RC-DRAFT-001 / OPENUI-CATALOG-SYNC-001 · 2026-12-13**. 캔버스 상단의 중복을 줄이고 목록에서 블록 기능을 구별하도록 §4 편집 화면과 §5 Library Explorer를 갱신했습니다. Playwright 17건에서 320·390·1440px의 긴 제목과 헤더 높이(52px 이하), 메뉴 이동·저장 충돌·공유·인쇄·재접속 등을 확인했습니다. 홈 Storybook 2건과 변경 파일 ESLint가 통과했습니다. 카탈로그의 드래그 12개와 드롭 3개는 두 테마에서 배지 색과 일치했습니다. 카탈로그 Vitest 7건이 통과했고 브라우저 연결이 끊긴 Drop Containers와 Draggable Blocks는 Storybook에서 직접 실행해 확인했습니다. Host 타입 검사는 기존 llm-e2e/reports의 fixture 참조 오류 등으로 실패했고 해당 출력 폴더를 제외하면 통과했습니다.
 
 **OPENUI-GALLERY-001 · 2026-12-13**. Storybook에서 금융 예제 8개와 그룹 전환을 확인했습니다. Playwright로 375px·1280px에서 다섯 그룹과 마지막 예제 선택, 모바일 다크 테마에서 선택 항목 복원을 확인했습니다. Host lint 통과. 전체 타입 검사는 기존 llm-e2e/reports 내 테스트의 모듈·타입 오류로 실패했고 해당 폴더만 제외하면 통과합니다.
 

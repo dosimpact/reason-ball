@@ -431,7 +431,8 @@ test("Research Canvas answers about two selected blocks, edits them atomically, 
   expect(fetched).toBeGreaterThanOrEqual(1);
 
   const researchCanvasUrl = page.url();
-  await page.getByRole("button", { name: "새 캔버스" }).click();
+  await page.getByRole("button", { name: "저장된 캔버스" }).click();
+  await page.getByRole("menuitem", { name: "새 캔버스" }).click();
   await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
   await page.getByRole("combobox", { name: "저장된 캔버스" }).selectOption({ label: question });
   await expect(page).toHaveURL(researchCanvasUrl);
