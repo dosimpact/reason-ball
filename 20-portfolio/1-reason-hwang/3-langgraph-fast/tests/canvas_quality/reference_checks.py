@@ -536,24 +536,81 @@ def macro(i, p, text, read, check):
                 and all("measure" in x for x in p.splitlines() if "관측월" in x),
                 "two growth modes",
             )
+            last = max(max(series) for series in monthly.values())
+            calendar = [shifted(last, n) for n in reversed(range(36))]
+            grids = list(tables(p))
+            check(
+                "ux",
+                len(grids) == 2
+                and "Checkbox(" in p
+                and "공표 시차" in p
+                and "관측 공백" in p,
+                "monthly detail toggle and gap explanation",
+            )
             for k in codes:
                 m = max(monthly[k])
-                yoy, mom = growth(k, m, 12), growth(k, m, 1)
                 check("period", f"{k} {m}" in text, [k, m])
+                labels = []
+                for lag, label in ((12, "전년동월비"), (1, "전월비")):
+                    base = monthly[k].get(shifted(m, lag))
+                    labels.append(
+                        f"{growth(k, m, lag):+.2f}%" if base else f"{label} 자료 없음"
+                    )
                 check(
                     "unit",
-                    f"{k} {m} {yoy:+.2f}% · 전월비 {mom:+.2f}%" in text,
-                    [k, yoy, mom],
+                    f"{k} {m} {labels[0]} · 전월비 {labels[1].removeprefix('전월비 ')}"
+                    in text,
+                    [k, *labels],
                 )
-                for plot, lag in zip(plots, (12, 1), strict=True):
-                    days = [r["date"] for r in plot]
+            for plot, (header, grid), lag in zip(plots, grids, (12, 1), strict=True):
+                check(
+                    "period",
+                    [r["date"] for r in plot] == calendar == [r[0] for r in grid],
+                    [lag, calendar[0], calendar[-1]],
+                )
+                check(
+                    "ux",
+                    header == ["월", *codes]
+                    and all(len(row) == len(header) for row in grid),
+                    header,
+                )
+                complete = set(calendar)
+                for j, k in enumerate(codes, 1):
+                    expected = []
+                    for month in calendar:
+                        if monthly[k].get(month) and monthly[k].get(
+                            shifted(month, lag)
+                        ):
+                            expected.append(round(growth(k, month, lag), 5))
+                        else:
+                            expected.append(None)
+                            complete.discard(month)
                     check(
                         "number",
-                        len(days) >= 30
-                        and days == sorted(set(days))
-                        and all(near(r[k], growth(k, r["date"], lag)) for r in plot),
-                        [k, lag, len(days)],
+                        [row[k] for row in plot] == expected,
+                        [k, lag, len(expected), expected.count(None)],
                     )
+                    check(
+                        "ux",
+                        [row[j] for row in grid]
+                        == ["—" if x is None else f"{x:.2f}%" for x in expected],
+                        [k, lag, "rounded cells and gaps"],
+                    )
+                common = []
+                for valid, months in itertools.groupby(
+                    calendar, key=complete.__contains__
+                ):
+                    if valid:
+                        span = list(months)
+                        common.append("~".join(dict.fromkeys([span[0], span[-1]])))
+                label = "전년동월비" if lag == 12 else "전월비"
+                check(
+                    "period",
+                    f"{label} · 전체 계열 공통 비교 기간 "
+                    + (", ".join(common) or "없음")
+                    in p,
+                    [label, common],
+                )
         else:
             m = max(set.intersection(*(set(t) for t in monthly.values())))
             check("period", m + " 공통 관측월" in text and m in p, m)

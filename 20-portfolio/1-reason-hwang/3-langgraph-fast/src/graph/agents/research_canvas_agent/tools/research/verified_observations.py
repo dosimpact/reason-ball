@@ -399,7 +399,13 @@ def verified_observation_summary(kind, observations):
         ]
         missing = set(_INFLATION_SERIES) - {item["seriesId"] for item in payload["latest"]}
         gap = " 조회 불가 " + ", ".join(sorted(missing)) if missing else ""
-        return "FRED 지표별 관측월과 전년동월비, 전월비(비연율)입니다. " + " · ".join(rates) + gap
+        months = payload.get("calendarMonths")
+        window = (
+            f" 차트와 표는 {months[0]}~{months[-1]}의 {len(months)}개월입니다. "
+            "공표 시차나 관측 공백이 있으면 해당 계열의 비교 불가 값만 비워 둡니다."
+            if months else ""
+        )
+        return "FRED 지표별 관측월과 전년동월비, 전월비(비연율)입니다. " + " · ".join(rates) + gap + window
     deepest = payload["top"][0]
     coverage = (
         f"Npay 증권의 {payload['firstDate']}~{payload['asOf']} 일봉에서 최대낙폭을 계산할 수 있는 "

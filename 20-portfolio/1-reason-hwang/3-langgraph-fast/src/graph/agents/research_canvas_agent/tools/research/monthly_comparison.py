@@ -123,6 +123,10 @@ async def calculate_monthly_index_changes(
             "seasonalAdjustment": metadata.get("seasonalAdjustment"),
         })
 
+    calendar = [
+        _month_start(month).isoformat()[:7]
+        for month in range(last - months + 1, last + 1)
+    ] if last is not None else []
     scope = (
         "FRED 월별 지수의 전년 동월·전월 대비 변화율입니다. 각 지표의 최신 관측월은 "
         "발표 일정에 따라 다를 수 있습니다. 전월비는 비연율이며 기준월이 비어 있으면 "
@@ -136,6 +140,7 @@ async def calculate_monthly_index_changes(
         "unit": "%",
         "fieldUnits": dict.fromkeys(codes, "%"),
         "asOf": _month_start(last).isoformat()[:7] if last is not None else None,
+        "calendarMonths": calendar,
         "rows": [year_rows[month] for month in sorted(year_rows)],
         "changes": [month_rows[month] for month in sorted(month_rows)],
         "latest": latest,

@@ -289,7 +289,7 @@ def checks_for(i, document, answer, refs, cases):
     if i == 19 and program:
         metrics = {}
         for line in program.splitlines():
-            # The card uses the latest observation per series. The chart uses common months.
+            # The card uses the latest observation per series. A later tick is valid only as an explicit gap for that series.
             item = re.search(r"관측월 (\d{4}-\d\d) · ([A-Z]+)", line)
             pair = re.search(
                 r'Title\([^?]+\?\s*"([-+\d.]+)%"\s*:\s*"([-+\d.]+)%"', line
@@ -324,7 +324,7 @@ def checks_for(i, document, answer, refs, cases):
                     "period",
                     all(
                         all(
-                            row.get(k) is not None and row["date"] <= month
+                            k in row and (row[k] is None or row["date"] <= month)
                             for k, month in metrics.items()
                         )
                         for row in rows
