@@ -21,6 +21,7 @@ from .data import (
     read_source,
     sec_symbols,
 )
+from .sec_revenue import reported_revenue
 
 _SEC_DATA = "https://data.sec.gov"
 _FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"}
@@ -173,35 +174,58 @@ def _public_quarters(ticker: str, metric: str, count: int, through: date | None)
         raise ResearchCanvasDataError("SEC에 등록된 종목을 찾을 수 없습니다.", 404)
     cik = company["cik"]
     facts = read_sec_json(f"{_SEC_DATA}/api/xbrl/companyfacts/CIK{cik}.json").get("facts", {}).get("us-gaap", {})
-    rows = _period_facts(facts, through=through, quarter_limit=max(8, count))
-    filing_periods = []
-    usd_fiscal_years = {
-        (fact.get("accn"), fact.get("end"))
-        for fact in facts.get("NetIncomeLoss", {}).get("units", {}).get("USD", [])
-        if fact.get("form") in {"10-K", "10-K/A"}
-    }
     try:
         filings = _filings(cik, through)
     except ResearchCanvasDataError:
         filings = []
     ends = sorted({filing["end"] for filing in filings if filing["form"].startswith(("10-K", "10-Q"))}, reverse=True)
+    if metric == "revenue":
+        rows = reported_revenue(cik, facts, filings, through)[:count + 4]
+        if not rows:
+            raise ResearchCanvasDataError("SEC 제출 이력과 일치하는 분기 매출을 찾지 못했습니다.", 404)
+        return {
+            **_sec_payload(ticker, cik, "SEC EDGAR Company Facts", rows, []),
+            "submissionsUrl": f"{_SEC_DATA}/submissions/CIK{cik}.json",
+            "quarterlyFilings": [
+                {"periodEnd": item["end"].isoformat(), "filed": item["filed"].isoformat()}
+                for item in filings if item["form"].startswith(("10-Q", "10-K")) and item["end"] in ends[:count]
+            ],
+        }
+    rows = _period_facts(facts, through=through, quarter_limit=max(8, count))
+    submitted = {(f["accession"], f["form"], f["filed"].isoformat()) for f in filings}
+    rows = [
+        row for row in rows if _filing_url(cik, row["accession"])
+        and row["filed"] >= row["periodEnd"]
+        and (not submitted or (row["accession"], row["form"], row["filed"]) in submitted)
+    ]
     reported = {row["periodEnd"] for row in rows if row["metric"] == metric}
-    exhibits = []
+    usd_fiscal_years = {
+        (fact.get("accn"), fact.get("end"))
+        for tag, unit in (("NetIncomeLoss", "USD"), ("EarningsPerShareDiluted", "USD/shares"))
+        for fact in facts.get(tag, {}).get("units", {}).get(unit, [])
+        if fact.get("form") in {"10-K", "10-K/A"}
+    }
+    exhibits, filing_periods = [], []
     for end in ends[:count]:
-        filing = next(filing for filing in filings if filing["end"] == end and filing["form"].startswith(("10-K", "10-Q")))
-        filing_periods.append({"periodEnd": end.isoformat(), "filed": filing["filed"].isoformat()})
-        if (filing["accession"], end.isoformat()) in usd_fiscal_years and end.isoformat() not in reported:
-            if (row := _earnings_quarter(cik, filings, filing, metric)) is not None:
+        reports = [f for f in filings if f["end"] == end and f["form"].startswith(("10-K", "10-Q"))]
+        filing_periods.append({"periodEnd": end.isoformat(), "filed": reports[0]["filed"].isoformat()})
+        # A later 10-K/A may only amend disclosures. Anchor the earnings window to the original filing.
+        annual = next((f for f in reversed(reports) if (f["accession"], end.isoformat()) in usd_fiscal_years), None)
+        if annual and end.isoformat() not in reported:
+            if (row := _earnings_quarter(cik, filings, annual, metric)) is not None:
                 exhibits.append(row)
-    rows = [row for row in rows if _filing_url(cik, row["accession"])]
     if not rows and not exhibits:
         raise ResearchCanvasDataError("비교할 US GAAP 분기 실적 데이터가 없습니다.", 404)
     # The filing calendar identifies gaps independently of the requested financial concept.
     payload = _sec_payload(ticker, cik, "SEC EDGAR", rows, []) if rows else {
         "ticker": ticker, "source": "SEC EDGAR", "status": "ready", "rows": [],
     }
+    if filing_periods:
+        payload["submissionsUrl"] = f"{_SEC_DATA}/submissions/CIK{cik}.json"
     payload["quarterlyFilings"] = filing_periods
     payload["rows"] = sorted([*payload["rows"], *exhibits], key=lambda row: row["periodEnd"], reverse=True)
+    latest = payload["rows"][0]
+    payload.update(asOf=latest["periodEnd"], sourceUrl=latest["filingUrl"])
     return payload
 
 
@@ -212,4 +236,7 @@ async def read_sec_quarters(ticker: str, metric: str, count: int, through: date 
             return await asyncio.to_thread(_public_quarters, ticker, metric, count, through)
         except ResearchCanvasDataError:
             pass
-    return await read_sec(ticker)
+    snapshot = await read_sec(ticker)
+    if metric == "revenue":
+        return {**snapshot, "freshnessNote": "SEC 제출 이력 대조에 실패해 최신 공개 분기 여부를 확인하지 못했습니다."}
+    return snapshot

@@ -5,16 +5,16 @@ from typing import Annotated
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
-from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
-from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
 from graph.agents.research_canvas_agent.nodes import commit_turn, turn_execution
 from graph.agents.research_canvas_agent.nodes.canvas_templates import (
     STARTER_TEMPLATES,
 )
+from graph.agents.research_canvas_agent.nodes.conversation import project_conversation
 from graph.agents.research_canvas_agent.nodes.deep_research import research_brief
 from graph.agents.research_canvas_agent.nodes.openui.program import statements
 from graph.agents.research_canvas_agent.nodes.openui.starter_examples import (
@@ -30,6 +30,7 @@ from graph.agents.research_canvas_agent.tools.research import sec_research
 from graph.agents.research_canvas_agent.workflow import (
     build_research_canvas_agent,
 )
+from graph.identifiers import RESEARCH_CANVAS_COMMIT_NODE
 
 
 class ToolModel(FakeMessagesListChatModel):
@@ -81,7 +82,7 @@ async def _managed_graph(model, thread_id, **kwargs):
     graph = build_research_canvas_agent(
         model=model, canvas_agent=research_brief, reader=_no_read, **kwargs,
     ).builder.compile(checkpointer=InMemorySaver())
-    config = {"configurable": {"thread_id": thread_id}}
+    config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
     document = {"id": "draft", "title": "Draft", "program": "", "ticker": "", "blocks": [], "conversation": []}
     await graph.aupdate_state(config, {
         "canvasDocument": document, "canvasRevision": 1,
@@ -298,7 +299,7 @@ async def test_revenue_tool_filters_mixed_filing_rows_before_preview_limit():
     annual = {**quarters[0], "periodStart": "2025-10-01", "value": 50e9, "form": "10-K"}
 
     async def read(query):
-        assert type(query) is SecQuery and query.ticker == "AAPL"
+        assert query == SecQuarterQuery(ticker="AAPL", metric="revenue", quarters=8)
         return {
             "source": "SEC EDGAR", "sourceUrl": "https://www.sec.gov/Archives/annual",
             "rows": [*mixed, annual], "annualFinancials": [{"periodEnd": "2026-09-30", "revenue": 50e9}],
@@ -433,7 +434,7 @@ async def test_company_overview_uses_a_comparable_fiscal_year_series():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("rsi_period", [None, 2, 14])
+@pytest.mark.parametrize("rsi_period", [None, 2, 7, 14, 50])
 async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(host_staging, rsi_period):
     from graph.agents.research_canvas_agent.nodes.deep_research import ResearchResult
     from graph.agents.research_canvas_agent.schemas import Plan, PriceQuery
@@ -478,6 +479,8 @@ async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(
 
             async def invoke(messages):
                 indicators = [{"name": "RSI", "parameters": {"timeperiod": rsi_period}}] if rsi_period else []
+                if rsi_period in (7, 50):
+                    indicators = [{"name": "RSI", "timeperiod": rsi_period, "parameters": {}}]
                 return {"panels": [{"type": "price", "ticker": "NVDA", "count": 3, "title": "종가", "indicators": indicators}]}
 
             return SimpleNamespace(ainvoke=invoke)
@@ -490,3 +493,63 @@ async def test_chart_edit_returns_displayed_adjusted_window_even_after_raw_read(
     _, run = turn_execution.build_turn_execution(model=Model(), reader=read, canvas_agent=orchestrate, validator=validate)
     await run(state, turn_execution._draft_request(state, document), document, lambda _: None)
     assert reads == [ClosingPriceQuery, PriceQuery]
+    if rsi_period:
+        program = host_staging[0][0]["program"]
+        assert f"$rsiPeriod = {rsi_period}" in program
+        assert "Slider($rsiPeriod,2,50,1," in program
+        assert "ResearchCanvasRsi(price,$rsiPeriod)" in program
+        assert "FinancialChartPlot(price)" in program
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("topic", ["전력·냉각", "HBM과 반도체 제조 장비"])
+async def test_no_pilot_generation_commits_scoped_alternative(monkeypatch, host_staging, topic):
+    monkeypatch.delenv("SEC_LEXICAL_PILOT_GENERATION", raising=False)
+    monkeypatch.delenv("SEC_LEXICAL_PILOT_ONLY", raising=False)
+    url = "https://www.sec.gov/Archives/edgar/data/1/123/abc.htm"
+
+    async def originals(question):
+        return [{"ticker": "Issuer", "form": "10-K", "filingDate": "2025-01-02",
+                 "filingId": "123", "sourceUrl": url, "evidenceUrl": url, "topic": topic,
+                 "excerpt": "Our evidence sentence."}], "직접 거래는 확인하지 못했습니다."
+
+    monkeypatch.setattr(turn_execution, "filing_alternative", originals)
+    graph, config = await _managed_graph(object(), "no-pilot")
+    await graph.ainvoke({"question": f"SEC 어휘 그래프 파일럿에서 {topic} 비교해줘",
+                         "expectedRevision": 1, "turnId": "test-fallback"}, config)
+    turn, = host_staging[1]
+    assert "공시 색인" in turn["answer"] and "직접 거래" in turn["answer"]
+    assert url in turn["answer"] and url in host_staging[0][0]["program"]
+
+
+@pytest.mark.asyncio
+async def test_connected_budget_saves_verified_partial_without_edit(monkeypatch):
+    from graph.agents.research_canvas_agent.nodes import deep_research
+
+    async def read(query):
+        return {"source": "FRED", "unit": "Percent", "series": query.series,
+                "rows": [{"date": "2025-01-01", "value": 4.5}]}
+
+    class PartialModel(ToolModel):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if len(messages) > 3:
+                raise TimeoutError
+            return await super()._agenerate(messages, **kwargs)
+
+    monkeypatch.setattr(deep_research, "_MAX_MODEL_TURNS", 2)
+    model = PartialModel(responses=[_tool_call("read_fred_series", series="DFF")])
+    graph = build_research_canvas_agent(model=model, canvas_agent=research_brief, reader=read).builder.compile(
+        checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": "partial"}}
+    document = {"id": "draft", "title": "Draft", "blocks": [], "conversation": []}
+    await graph.aupdate_state(config, {"canvasDocument": document, "canvasRevision": 1},
+                              as_node=RESEARCH_CANVAS_COMMIT_NODE)
+
+    async def commit(source, patches, selected_ids, turn):
+        assert not patches
+        return {**source, "conversation": [turn]}
+
+    monkeypatch.setattr(commit_turn, "commit_draft_turn", commit)
+    state = await graph.ainvoke({"question": "DFF와 다른 지표 비교", "expectedRevision": 1, "turnId": "budget"}, config)
+    answer = project_conversation(state)[-1]["answer"]
+    assert "실행 한도" in answer and "2025-01-01 4.5 Percent" in answer

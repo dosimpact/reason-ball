@@ -3,26 +3,7 @@ import { z } from "zod/v4";
 import { financialSnapshotSchema, type FinancialSnapshot } from "../financial/financial-schema";
 import { FinancialSeriesChartView } from "../financial/series-chart/financial-series-chart";
 
-export function wilderRsi(bars: FinancialSnapshot["bars"], period: number) {
-  let averageGain = 0;
-  let averageLoss = 0;
-  return bars.flatMap((bar, index) => {
-    if (index === 0) return [];
-    const change = bar.close - bars[index - 1].close;
-    const gain = Math.max(0, change);
-    const loss = Math.max(0, -change);
-    if (index <= period) {
-      averageGain += gain / period;
-      averageLoss += loss / period;
-    } else {
-      averageGain = (averageGain * (period - 1) + gain) / period;
-      averageLoss = (averageLoss * (period - 1) + loss) / period;
-    }
-    if (index < period) return [];
-    const magnitude = averageGain + averageLoss;
-    return [{ time: bar.time, value: magnitude ? 100 * averageGain / magnitude : 0 }];
-  });
-}
+import { rsiWarmup, wilderRsi } from "@/shared/lib/canvas-rsi";
 
 export const ResearchCanvasRsi = defineComponent({
   name: "ResearchCanvasRsi",
@@ -32,11 +13,21 @@ export const ResearchCanvasRsi = defineComponent({
 });
 
 export function ResearchCanvasRsiView({ snapshot, period }: { snapshot: FinancialSnapshot; period: number }) {
+  if (snapshot?.error) return <p role="alert">{snapshot.error}</p>;
   if (!snapshot?.bars || snapshot.status === "loading") return <p role="status">RSI 조회 중…</p>;
-  if (snapshot.bars.length <= period) return <p>RSI 계산에는 {period + 1}개 이상의 완료 봉이 필요합니다.</p>;
-  const warmup = snapshot.bars.slice(0, period).map(({ time }) => ({ time }));
+  const prior = rsiWarmup(snapshot);
+  const points = wilderRsi(snapshot.bars, period, prior);
+  const latest = points.at(-1);
+  if (!latest) return <p>RSI 계산에는 {period + 1}개 이상의 완료 봉이 필요합니다.</p>;
+  const band = Number(latest.value.toFixed(2));
+  const interpretation = band <= 30 ? "과매도 구간" : band >= 70 ? "과매수 구간" : "중립 구간";
+  const warmup = snapshot.bars.slice(0, snapshot.bars.length - points.length).map(({ time }) => ({ time }));
   return <div>
-    <p className="text-sm text-muted-foreground">가격과 같은 기간을 표시합니다. 처음 {period}개 완료 봉은 계산 준비 구간으로 RSI 값이 비어 있습니다.</p>
+    <p className="text-sm"><strong>{latest.time} · RSI({period}) {latest.value.toFixed(2)}</strong> · {interpretation} (기준 30 / 70)</p>
+    <p className="text-sm text-muted-foreground">
+      {snapshot.source} {snapshot.auto_adjust ? "수정 종가" : "종가"} · 선행 완료 봉 {prior.length}개 사용
+      {warmup.length > 0 && <> · 처음 {warmup.length}개 완료 봉은 계산 준비 구간입니다.</>}
+    </p>
     <FinancialSeriesChartView config={{
       title: `${snapshot.symbol ?? ""} RSI (${period}봉)`.trim(),
       height: 240,
@@ -44,7 +35,7 @@ export function ResearchCanvasRsiView({ snapshot, period }: { snapshot: Financia
         id: "rsi",
         title: "RSI",
         type: "line",
-        data: [...warmup, ...wilderRsi(snapshot.bars, period)],
+        data: [...warmup, ...points],
         priceLines: [
           { price: 30, title: "30", color: "chart-neutral", lineStyle: "dashed" },
           { price: 70, title: "70", color: "chart-neutral", lineStyle: "dashed" },

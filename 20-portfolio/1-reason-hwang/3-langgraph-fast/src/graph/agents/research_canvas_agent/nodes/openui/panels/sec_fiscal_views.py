@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from math import isfinite
 
 from domains.research_canvas.data import trailing_eps
+from domains.research_canvas.sec_revenue import revenue_window
 
 _QUARTER = re.compile(r"분기|\bquarter(?:s|ly)?\b", re.I)
 _ANNUAL = re.compile(r"회계연도|연간|연도별|\b(?:annual|fiscal year)", re.I)
@@ -59,7 +60,7 @@ def _requested_quarterly_metric(question, ticker, metric, other_scope):
     if not count:
         if re.search(r"\d+\s*(?:개\s*)?(?:분기|quarters?)", question, re.I):
             return None
-        return symbol, 4
+        return symbol, 8 if metric is _REVENUE else 4
     limit = _KOREAN_COUNTS.get(count[1]) or int(count[1])
     return (symbol, limit) if 1 <= limit <= 8 else None
 
@@ -170,19 +171,18 @@ def _quarterly_rows(snapshot, metric=None, unit=None, through=None):
     return periods
 
 
-def quarterly_revenue_panels(symbol, count, snapshot):
-    """Build a table, trend chart and source notes from the same verified quarterly facts."""
-    periods = _quarterly_rows(snapshot, "revenue", "USD")
-    quarters = [periods[end] for end in sorted(periods)[-count:]]
-    coverage = f"표시 범위 {count}개 분기 중 SEC 공시에서 {len(quarters)}개 분기 확인."
-    if not quarters:
-        title = f"{symbol} 분기 매출 · 공시 확인"
-        notes = [coverage]
-        if isinstance(snapshot.get("error"), str):
-            notes.append(snapshot["error"])
-        return [(title, [f'Text({_literal(note)})' for note in notes])], coverage
+def _revenue_links(row):
+    labels = [("filingUrl", row["form"]), ("nineMonthUrl", "9개월")]
+    links = [f'Link({_literal(label)}, {_literal(row[key])})' for key, label in labels if row.get(key)]
+    return links[0] if len(links) == 1 else f'Col([{",".join(links)}])'
 
+
+def revenue_observation(quarters, plot):
+    """Keep labels, amounts and dates identical in shortcut and Deep Agent views."""
     unit = "매출 (십억 USD)"
+    if plot in ("line", "bar"):
+        chart = [{"date": row["periodEnd"], unit: row["revenueUsdBillions"]} for row in quarters]
+        return f'Chart("{plot}",{_literal(chart)},"date",{_literal([unit])})'
     table_rows = []
     for row in quarters:
         year, quarter = row.get("fiscalYear"), row.get("fiscalQuarter")
@@ -191,30 +191,56 @@ def quarterly_revenue_panels(symbol, count, snapshot):
             if type(year) is int and 1900 <= year <= 2199 and quarter in ("Q1", "Q2", "Q3", "Q4")
             else "미확인"
         )
-        table_rows.append([fiscal, row["periodStart"], row["periodEnd"], row["value"] / 1e9, row["form"], row["filed"]])
-    table = _table(
-        ["회계 분기", "기간 시작일", "기간 종료일", unit, "공시 유형", "제출일"],
-        table_rows, [_source(row) for row in quarters],
+        growth = f"{row['yoyPct']:+.2f}%" if _number(row.get("yoyPct")) else "—"
+        method = "연간 − 9개월" if row.get("nineMonthUrl") else "단독 공시"
+        table_rows.append([fiscal, row["periodStart"], row["periodEnd"], row["revenueUsdBillions"],
+                           growth, method, row["filed"]])
+    return _table(
+        ["회계 분기", "기간 시작일", "기간 종료일", unit, "전년 동기 대비", "산출 기준", "제출일"],
+        table_rows, [_revenue_links(row) for row in quarters],
     )
-    chart_rows = [{"date": row[2], unit: row[3]} for row in table_rows]
+
+
+def quarterly_revenue_panels(symbol, count, snapshot):
+    """Build a table, trend chart and source notes from the same verified quarterly facts."""
+    if snapshot.get("evidenceKind") == "quarterly_revenue":
+        quarters, missing = snapshot["rows"][-count:], snapshot.get("missingPeriods", [])
+    else:
+        quarters, missing = revenue_window(snapshot, count)
+    coverage = f"표시 범위 {count}개 분기 중 SEC 공시에서 {len(quarters)}개 분기 확인."
+    if not quarters:
+        title = f"{symbol} 분기 매출 · 공시 확인"
+        notes = [coverage]
+        if isinstance(snapshot.get("error"), str):
+            notes.append(snapshot["error"])
+        return [(title, [f'Text({_literal(note)})' for note in notes])], coverage
+
+    latest = quarters[-1]
+    summary = f"{latest['periodEnd']} 종료 분기 매출 {latest['revenueUsdBillions']:,.3f}십억 USD."
+    if latest["yoyPct"] is not None:
+        summary += f" 전년 동기 대비 {latest['yoyPct']:+.2f}%."
     notes = [
         coverage,
         f"{snapshot.get('source') or 'SEC EDGAR'} · 미국 공시의 연결 매출(USD)을 십억 USD로 환산했습니다.",
-        "연간 및 누적 실적은 제외했습니다. 공시에 분기 단독 매출이 없으면 해당 기간은 표시하지 않습니다.",
+        "전년 동기 대비는 같은 회계 분기와 비교하며 기준 매출을 확인할 수 없으면 —로 표시합니다.",
     ]
-    if any(row[0] == "미확인" for row in table_rows):
-        notes.append("회계 연도와 분기를 확인할 수 없는 행은 기간 시작일·종료일로 구분했습니다.")
+    if missing:
+        notes.append("미확인 기간 · " + ", ".join(missing))
+    if snapshot.get("freshnessNote"):
+        notes.append(snapshot["freshnessNote"])
+    if any(row.get("nineMonthUrl") for row in quarters):
+        notes.append("산출 Q4는 같은 회계연도의 연간 매출에서 9개월 누적 매출을 차감했습니다.")
     return [
-        (f"{symbol} 분기 매출 표", [table]),
+        (f"{symbol} 분기 매출 표", [revenue_observation(quarters, "table")]),
         (f"{symbol} 분기 매출 추이", [
-            f'Caption({_literal(f"가로축: 분기 종료일 · 세로축: {unit}")})',
-            f'Chart("bar",{_literal(chart_rows)},"date",{_literal([unit])})',
+            'Caption("가로축: 분기 종료일 · 세로축: 매출 (십억 USD)")',
+            revenue_observation(quarters, "bar"),
         ]),
         (f"{symbol} 분기 매출 · 출처 및 제한", [
             *(f'Text({_literal(note)})' for note in notes),
-            _source(quarters[-1], "가장 최근 표시 분기의 SEC 공시"),
+            _source(latest, "가장 최근 표시 분기의 SEC 공시"),
         ]),
-    ], coverage
+    ], f"{summary} {coverage} {snapshot.get('freshnessNote', '')}".strip()
 
 
 def _quarter_slots(snapshot, count, metric, unit, through=None):
@@ -267,6 +293,28 @@ def quarterly_net_income_panel(snapshot, count):
     ], coverage
 
 
+def observed_ttm_inputs(symbol, observations):
+    """Use only the two matching snapshots selected by the agent for this edit."""
+    if not symbol or len(observations) != 2:
+        return None
+    by_tool = {item["tool"]: item["payload"] for item in observations.values()}
+    close = by_tool.get("read_market_closes", {})
+    eps = by_tool.get("read_sec_quarters", {})
+    if (
+        close.get("ticker") != symbol or eps.get("ticker") != symbol
+        or close.get("autoAdjust") is not False or close.get("interval") != "1d"
+        or not close.get("rows") or close.get("asOf") != close["rows"][-1].get("date")
+        or eps.get("metric") != "dilutedEps" or eps.get("through") != close.get("asOf")
+        or eps.get("requestedCount") != 4
+    ):
+        return None
+    price = {
+        "symbol": symbol, "currency": close.get("currency"), "auto_adjust": False,
+        "bars": close["rows"], "as_of": close["asOf"], "source_url": close.get("sourceUrl"),
+    }
+    return price, eps
+
+
 def ttm_per_panel(price, snapshot):
     bars = price.get("bars") or []
     latest = bars[-1] if bars else {}
@@ -289,7 +337,9 @@ def ttm_per_panel(price, snapshot):
     slots = _quarter_slots(snapshot, 4, "dilutedEps", "USD/shares", through=day)
     items.append(_metric_table(slots, "희석 EPS (USD/주)", 1))
     confirmed = [row for _, row in slots if row is not None]
-    matched = trailing_eps(price, {**snapshot, "rows": confirmed, "asOf": slots[0][0]}) if day and price_link else None
+    matched = None
+    if day and price_link and not price.get("auto_adjust") and not snapshot.get("missingCount"):
+        matched = trailing_eps(price, {**snapshot, "rows": confirmed, "asOf": slots[0][0]})
     if matched is None:
         result = f"확인된 희석 EPS {len(confirmed)}/4개 · TTM PER 산출 불가. 같은 종목의 USD 종가와 해당 거래일까지 공시된 연속 4개 분기의 희석 EPS 합계(양수)가 필요합니다."
     else:

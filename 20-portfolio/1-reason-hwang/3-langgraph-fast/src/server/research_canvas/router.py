@@ -24,6 +24,7 @@ from domains.research_canvas.monthly_comparison import (
 )
 from domains.research_canvas.positioning import read_positions
 from domains.research_canvas.skill_catalog import SkillSummary, list_skills
+from graph.agents.research_canvas_agent import ValuationRequest, value_scenario
 
 router = APIRouter(tags=["research-canvas"])
 
@@ -34,6 +35,12 @@ async def _query(response: Response, read, value: str):
         return await read(value)
     except ResearchCanvasDataError as error:
         raise HTTPException(error.status, str(error)) from error
+
+
+@router.get("/valuation")
+def valuation(response: Response, request: Annotated[ValuationRequest, Query()]):
+    response.headers["Cache-Control"] = "no-store"
+    return value_scenario(request)
 
 
 @router.get("/skills")

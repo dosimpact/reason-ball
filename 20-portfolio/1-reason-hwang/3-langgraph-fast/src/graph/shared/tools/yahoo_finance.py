@@ -81,11 +81,29 @@ def _decimal_or_none(value: object) -> Decimal | None:
 def _metadata_datetime(value: object) -> datetime | None:
     if isinstance(value, datetime):
         return value
+    if isinstance(value, (float, int)) and not isinstance(value, bool) and 0 <= value < 253402300800:
+        return datetime.fromtimestamp(value, UTC)
     to_python = getattr(value, "to_pydatetime", None)
     if callable(to_python):
         result = to_python()
         return result if isinstance(result, datetime) else None
     return None
+
+
+def _local_time(value: datetime, zone: ZoneInfo) -> datetime:
+    return value.astimezone(zone) if value.tzinfo else value.replace(tzinfo=zone)
+
+
+def _regular_close(metadata: dict[str, Any], zone: ZoneInfo) -> datetime | None:
+    regular = metadata.get("currentTradingPeriod", {}).get("regular", {})
+    end = _metadata_datetime(regular.get("end"))
+    if end is None:
+        return None
+    close = _local_time(end, zone)
+    # Yahoo sometimes reports the old KRX 15:00 cutoff even on ordinary 15:30 sessions.
+    if zone.key == "Asia/Seoul" and metadata.get("exchangeName") in {"KSC", "KOE"}:
+        return max(close, close.replace(hour=15, minute=30, second=0, microsecond=0))
+    return close
 
 
 def _is_partial_bar(
@@ -94,27 +112,42 @@ def _is_partial_bar(
     *,
     now: datetime | None = None,
 ) -> bool:
-    timezone_name = str(metadata.get("exchangeTimezoneName") or "UTC")
-    exchange_now = now or datetime.now(ZoneInfo(timezone_name))
-    if exchange_now.tzinfo is None:
-        exchange_now = exchange_now.replace(tzinfo=ZoneInfo(timezone_name))
-    exchange_now = exchange_now.astimezone(ZoneInfo(timezone_name))
-    if trading_date != exchange_now.date():
-        return False
-    regular = metadata.get("currentTradingPeriod", {}).get("regular", {})
-    regular_start = _metadata_datetime(regular.get("start"))
-    regular_end = _metadata_datetime(regular.get("end"))
-    if regular_start is None or regular_end is None:
-        return True
-    return exchange_now < regular_end
+    zone = ZoneInfo(str(metadata.get("exchangeTimezoneName") or "UTC"))
+    current = _local_time(now or datetime.now(zone), zone)
+    if trading_date != current.date():
+        return trading_date > current.date()
+    close = _regular_close(metadata, zone)
+    return close is None or close.date() != trading_date or current < close
 
 
 def _is_partial_week(trading_date: date, metadata: dict[str, Any], *, now: datetime | None = None) -> bool:
-    # Conservatively finalize a Yahoo weekly bucket at the next local Monday.
+    """Yahoo labels a weekly bar by its start, not its final trading session."""
     zone = ZoneInfo(str(metadata.get("exchangeTimezoneName") or "UTC"))
-    current = (now or datetime.now(zone)).astimezone(zone).date()
+    current = _local_time(now or datetime.now(zone), zone)
     monday = trading_date - timedelta(days=trading_date.weekday())
-    return current < monday + timedelta(days=7)
+    next_week = monday + timedelta(days=7)
+    if current.date() >= next_week:
+        return False
+    if current.date() < monday:
+        return True
+    # Do not use stock-market weekends for crypto, futures or unknown calendars.
+    if zone.key not in {"America/New_York", "Asia/Seoul"} or metadata.get("instrumentType") not in (
+        None, "EQUITY", "ETF", "INDEX", "MUTUALFUND",
+    ):
+        return True
+    friday = monday + timedelta(days=4)
+    if current.date() > friday:
+        return False
+    close = _regular_close(metadata, zone)
+    if close and close.date() == friday:
+        return current < close
+    # A holiday-shortened week can end before Friday. Only use a later
+    # scheduled session when the previous trading timestamp confirms this week.
+    if close and close.date() >= next_week:
+        last_trade = _metadata_datetime(metadata.get("regularMarketTime"))
+        if last_trade and monday <= _local_time(last_trade, zone).date() <= current.date():
+            return False
+    return True
 
 
 def _history_period(count: int, interval: str = "1d") -> str:
@@ -199,6 +232,7 @@ def _fetch_historical_prices_uncached(
     timezone_name = str(
         metadata.get("exchangeTimezoneName") or index_timezone or "UTC"
     )
+    metadata["exchangeTimezoneName"] = timezone_name
     fetched_at = datetime.now(UTC)
     records: list[PriceData] = []
     rows = list(frame.sort_index().iterrows())

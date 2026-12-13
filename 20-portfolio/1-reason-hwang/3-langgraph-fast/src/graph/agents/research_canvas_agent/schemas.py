@@ -52,7 +52,7 @@ class SecQuery(BaseModel):
 
 
 class SecQuarterQuery(SecQuery):
-    metric: Literal["netIncome", "dilutedEps"]
+    metric: Literal["revenue", "netIncome", "dilutedEps"]
     quarters: int
     through: date | None = None
 

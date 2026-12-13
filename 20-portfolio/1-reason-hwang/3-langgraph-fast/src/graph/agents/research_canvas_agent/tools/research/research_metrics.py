@@ -265,14 +265,14 @@ async def calculate_usd_net_liquidity(
     last = levels[-1]
     latest = date.fromisoformat(last["date"])
     indexed = {row["date"]: row for row in levels}
-    dates = {row["date"] for row in levels if row["date"] > (latest - timedelta(weeks=lookback_weeks)).isoformat()}
-    selected_changes = [row for row in changes if row["date"] in dates]
+    baseline = (latest - timedelta(weeks=lookback_weeks)).isoformat()
+    selected_changes = [row for row in changes if row["date"] > baseline]
     # Give raw balance changes explicit names; TGA and RRP enter the proxy with the opposite sign.
     for row in selected_changes:
         row["Fed 자산 증감"] = row["Fed"]
         row["TGA 잔액 증감"] = -row["TGA"]
         row["RRP 잔액 증감"] = -row["RRP"]
-    result = _evidence(**metadata, rows=[row for row in levels if row["date"] in dates], changes=selected_changes)
+    result = _evidence(**metadata, rows=[row for row in levels if str(row["date"]) >= baseline], changes=selected_changes)
     result["contributionFields"] = {"changes": {"components": ["Fed", "TGA", "RRP"], "total": "순유동성 변화"}}
     result["sourceDates"] = {code: max(values).isoformat() for code, values in zip(series, data, strict=True) if values}
     result["balanceExtremes"] = [

@@ -2,8 +2,8 @@
 
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { financialSnapshotSchema, wilderRsi } from "@/shared/ui/intelligent-ui";
-import { canvasPeriods, comparablePriceWindows, matchingRsiPeriods, summarizePriceWindow, type CanvasPeriod, type projectCanvasPeriod } from "../model/canvas-period";
-import { evaluateCanvasQueries } from "../model/canvas-query-context";
+import { canvasPeriods, comparablePriceWindows, summarizePriceWindow, type CanvasPeriod, type projectCanvasPeriod } from "../model/canvas-period";
+import { evaluateCanvasQueries, matchingRsiPeriods } from "../model/canvas-query-context";
 import { canvasInitialState } from "../model/canvas-program";
 
 type Projection = ReturnType<typeof projectCanvasPeriod>;
@@ -45,8 +45,8 @@ function ComparisonTable({ windows, rsiPeriods }: {
       <tr><th scope="row">관측 구간</th>{summary.map(item => <td key={item.first}>{item.first} ~ {item.last}</td>)}</tr>
       <tr><th scope="row">종가 등락률</th>{summary.map(item => <td key={item.first}>{item.percent === undefined ? "미집계" : `${signed.format(item.percent)}%`}</td>)}</tr>
       <tr><th scope="row">봉당 평균 거래량</th>{summary.map(item => <td key={item.first}>{decimal.format(item.averageVolume)}</td>)}</tr>
-      {rsiPeriods.map(length => <tr key={length}><th scope="row">기간 말 RSI ({length}봉)</th>{columns.map(bars => {
-        const value = wilderRsi(bars, length).at(-1)?.value;
+      {rsiPeriods.map(length => <tr key={length}><th scope="row">기간 말 RSI ({length}봉)</th>{columns.map((bars, index) => {
+        const value = wilderRsi(bars, length, windows.prior[index]).at(-1)?.value;
         return <td key={bars[0].time}>{value === undefined ? "미집계" : decimal.format(value)}</td>;
       })}</tr>)}
     </tbody>

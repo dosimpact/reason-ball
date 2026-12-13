@@ -62,7 +62,7 @@ def test_segment_growth_requires_both_period_totals_to_reconcile():
 
 
 def test_quarterly_revenue_route_preserves_the_requested_scope():
-    assert requested_quarterly_revenue("AAPL 분기 매출을 표로 보여줘") == ("AAPL", 4)
+    assert requested_quarterly_revenue("AAPL 분기 매출을 표로 보여줘") == ("AAPL", 8)
     assert requested_quarterly_revenue("Apple(AAPL)의 최근 세 분기 매출을 표로 보여줘") == ("AAPL", 3)
     assert requested_quarterly_revenue("Show NVDA revenue for the last 6 quarters") == ("NVDA", 6)
     assert requested_quarterly_revenue("AAPL과 MSFT의 분기 매출 비교 표") is None

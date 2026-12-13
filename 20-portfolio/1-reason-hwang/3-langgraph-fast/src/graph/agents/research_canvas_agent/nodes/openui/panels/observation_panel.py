@@ -6,6 +6,7 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from ..program import literal
+from .sec_fiscal_views import revenue_observation
 
 _TREEMAP_MAX_ITEMS = 80
 _BUSINESS_SEGMENT_AXIS = "StatementBusinessSegmentsAxis"
@@ -235,6 +236,9 @@ def observation_panel(observations, panel, *, extended_charts=False):
         return 'Text("요청한 조사 자료를 확인할 수 없습니다.")'
     payload = observation["payload"]
     rows = payload.get(panel.dataset) or []
+    if payload.get("evidenceKind") == "quarterly_revenue" and rows:
+        note = literal(payload.get("scopeNote", "SEC 연결 분기 매출"))
+        return f'Col([Caption({note}),{revenue_observation(rows, panel.plot)}])'
     if panel.dataset == "quarterlySegments":
         return _quarterly_segment_view(rows, panel.plot)
     fields = list(dict.fromkeys(

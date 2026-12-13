@@ -23,6 +23,8 @@ def build_v2(prices,metadata,settings,count,result):
         'bars':bars,'indicators':items,'warnings':list(result.warnings),
         'requested_count':count,'available_count':len(prices),
         'origin':{'date':prices[0].trading_date.isoformat(),'availableHistory':len(prices),
+          # Price-only queries feed a reactive RSI slider. Keep the seed outside the visible range.
+          **({'rsiWarmupCloses': [float(p.close) for p in prices[:-count]]} if not settings else {}),
           'policy':'calendar-2000-01-01-first-available-v1' if cumulative else 'warmup-history-v1',
           'requestedDate':'2000-01-01' if cumulative else None,
           'baseline':{'OBV':'first-volume','PVT':'zero','AD':'first-money-flow-volume'} if cumulative else None}}

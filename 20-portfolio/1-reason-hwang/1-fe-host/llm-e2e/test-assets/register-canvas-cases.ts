@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import type { Request } from "@playwright/test";
+import { expect, test, type Page } from "../../tests/e2e/fixtures/canvas-session";
 import { writeFile } from "node:fs/promises";
 import { captureCanvas } from "./capture-canvas";
 
@@ -13,7 +14,8 @@ test.setTimeout(generationTimeout + 90_000);
 type Scenario = { id: string; groupId: string; prompt: string; starterGroup?: string; criteria: readonly string[] };
 export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: readonly string[], collectCitations = false) {
   for (const scenario of cases) {
-    test(`${scenario.id} ${scenario.prompt}`, async ({ page, request }, info) => {
+    test(`${scenario.id} ${scenario.prompt}`, async ({ page }, info) => {
+      const request = page.request;
       const ownedThreads = new Set<string>();
       const requests: { method: string; path: string; status: number }[] = [];
       const threadResponses: Promise<void>[] = [];
@@ -74,6 +76,10 @@ export function registerCanvasCases(cases: readonly Scenario[], commonCriteria: 
             await expect(chat.getByText(scenario.prompt)).toBeVisible({ timeout: 15000 });
           }
         }
+        // A streaming response can race the first render. Never capture an empty draft as a completed case.
+        await expect(chat.getByText(scenario.prompt)).toBeVisible({ timeout: 15_000 });
+        await expect(chat.locator(".research-canvas-chat-answer, .research-canvas-inline-answer").first())
+          .toBeVisible({ timeout: 15_000 });
         const canvas = main.getByRole("region", { name: "분석 캔버스" });
         const loading = canvas.getByRole("status").filter({ hasText: /조회 중|불러오는 중/ });
         lastQueryActivity = Date.now();

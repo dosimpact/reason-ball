@@ -45,3 +45,8 @@ Verify that the latest and baseline
 observations match the same calendar period one year apart. A nearby date returned by a
 tolerance is only approximate. Do not label it year-over-year or reuse its difference
 for another baseline.
+
+- US policy rates: fetch both daily FRED DFEDTARL and DFEDTARU. Pair by exact
+  observation day, report bounds in percent, changes in percentage points.
+  DFF is the daily effective rate. FEDFUNDS is its monthly average and cannot
+  establish today's target. Link each FRED series and label its own latest day.

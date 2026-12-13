@@ -31,7 +31,10 @@ def _explicit_rsi(query: ResearchCanvasQuery | None) -> int | None:
     if isinstance(query, PriceQuery):
         indicators = json.loads(query.instances)
         if len(indicators) == 1 and indicators[0]["name"].upper() == "RSI":
-            period = int(indicators[0].get("parameters", {}).get("timeperiod", 14))
+            # The planner may emit either top-level timeperiod or parameters.timeperiod.
+            # Resolve both with the same defaults and precedence as the TA engine.
+            setting = AgentIndicator.model_validate(indicators[0])
+            period = int(setting.request().parameters["timeperiod"])
             return period if 2 <= period <= 50 else None
     return None
 

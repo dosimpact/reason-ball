@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING
 
+from domains.research_canvas.valuation import ValuationRequest, value_scenario
+
 from .nodes.conversation import (
     conversation_channels,
     managed_result_receiver,
@@ -18,12 +20,14 @@ __all__ = [
     "FINALIZE_RESEARCH_NODE",
     "SKILL_METADATA_NODE",
     "ResearchCanvasInput",
+    "ValuationRequest",
     "conversation_channels",
     "managed_result_receiver",
     "normalize_draft_ticker",
     "project_conversation",
     "validate_draft_document",
     "validate_turn_ids",
+    "value_scenario",
 ]
 
 

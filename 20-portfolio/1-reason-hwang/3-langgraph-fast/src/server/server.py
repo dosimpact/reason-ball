@@ -64,6 +64,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     postgres: PostgresRuntime | None = None
     app.state.postgres = None
     try:
+        # Uvicorn's reloader keeps its startup environment across child restarts.
+        if os.getenv("ENV_PROFILE") == "local" and not os.getenv("SEC_USER_AGENT"):
+            from dotenv import dotenv_values
+
+            user_agent = dotenv_values(".env", interpolate=False).get("SEC_USER_AGENT")
+            if user_agent:
+                os.environ["SEC_USER_AGENT"] = user_agent
         settings = get_settings()
         runtime_mode = os.getenv("LANGGRAPH_RUNTIME_MODE", "memory")
         if runtime_mode not in {"memory", "postgres"}:

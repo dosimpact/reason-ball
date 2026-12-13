@@ -123,26 +123,35 @@ async def test_inflation_monitor_reads_all_series_once_and_builds_one_rate_contr
 
 
 @pytest.mark.asyncio
-async def test_fred_us_policy_rate_uses_observed_monthly_effective_rate():
+async def test_fred_us_policy_rate_pairs_bounds_separately_from_daily_effective():
     reads = []
 
     async def read(query):
         reads.append(query.series)
+        series = {"DFEDTARL": [4.25, 4], "DFEDTARU": [4.5, 4.25], "DFF": [4.33]}
         return {
-            "series": "FEDFUNDS", "frequency": "monthly", "source": "FRED", "unit": "Percent",
-            "rows": [{"date": "2025-04-01", "value": 4.33}],
+            "series": query.series, "frequency": "daily", "source": "FRED", "unit": "Percent",
+            "rows": [{"date": f"2025-04-0{i}", "value": v} for i, v in enumerate(series[query.series], 1)],
         }
 
     graph = build_research_canvas_agent(reader=read, validator=valid)
-    question = "FRED 미국 기준금리 추이를 보여줘"
-    events = [event async for event in graph.astream({"question": question}, stream_mode="custom")]
-    assert reads == ["FEDFUNDS"]
-    program, = [event["program"] for event in events if event["type"] == "patch"]
-    assert 'Query("research_canvas_fred"' in program
-    assert 'Chart("line",' in program
+    events = [event async for event in graph.astream(
+        {"question": "FRED 미국 기준금리 추이를 보여줘"}, stream_mode="custom")]
+    assert set(reads) == {"DFEDTARL", "DFEDTARU", "DFF"}
+    programs = [event["program"] for event in events if event["type"] == "patch"]
+    assert len(programs) == 3 and all('Chart("line",' in p and "ResearchCanvasData" in p for p in programs)
     answer = next(event["message"] for event in events if event["type"] == "answer")
-    assert "2025-04-01 월평균 유효 연방기금금리는 4.33%" in answer
-    assert "정책 목표 범위는 별도로 발표" in answer
+    assert "2025-04-02" in answer and "4.00~4.25%" in answer and "-0.25%p" in answer
+    assert "2025-04-01 실효 연방기금금리(DFF)는 4.33%" in answer
+    assert "같은 날 목표 범위 안" in answer and "https://fred.stlouisfed.org/series/DFEDTARU" in answer
+
+
+def test_policy_rate_does_not_join_mismatched_dates():
+    answer = verified_observations.verified_fred_summary("policy_rate", {
+        "DFEDTARL": {"rows": [{"date": "2025-05-01", "value": 4}]},
+        "DFEDTARU": {"rows": [{"date": "2025-05-02", "value": 5}]},
+    })
+    assert "표시할 수 없습니다" in answer and "4.00~5.00" not in answer
 
 
 @pytest.mark.asyncio

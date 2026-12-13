@@ -21,7 +21,7 @@ from server.server import app
 
 TITLE = "미국 10년물 금리 표"
 QUARTERLY_TITLE = "AAPL 분기 매출 (USD)"
-QUARTERLY_SOURCE = "https://www.sec.gov/edgar/browse/?CIK=320193"
+QUARTERLY_SOURCE = "https://www.sec.gov/Archives/edgar/data/320193/000032019325000057/0000320193-25-000057-index.htm"
 
 
 def tool_response(name, arguments, call_id):

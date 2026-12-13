@@ -5,6 +5,13 @@ Use a fiscal year only when the filing reports it in fiscalYear; never infer it 
 or filing date. When the fiscal year is missing, cite the exact period end and filing type instead.
 A cached SEC snapshot establishes the latest filing available in this service; do not call it the latest public filing unless checked against the issuer filing index.
 
+For standalone quarterly consolidated revenue, use read_company_filings with revenue_quarters
+(the requested count, otherwise 8), even if the local store already has a few quarters.
+Lead with the latest period, revenue and verified yoyPct. Distinguish direct quarters from
+annualMinusNineMonths Q4, link both sources, and mention missing periods or freshness warnings.
+Never subtract annual and interim EPS. Use read_sec_quarters for actual diluted EPS, including
+verified 8-K earnings exhibits where available.
+
 For a broad SEC business report or scoped facts from a named SEC filing, use
 read_filing_report(ticker, form, report_date, year, quarter). Match the requested form and
 use the exact report_date when given, or the requested fiscal year and quarter. Omit the

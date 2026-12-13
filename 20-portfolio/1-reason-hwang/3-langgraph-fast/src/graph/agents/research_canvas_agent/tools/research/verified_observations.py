@@ -35,7 +35,8 @@ _PASS_THROUGH_SCOPE = (
 )
 _CUSTOM_PASS_THROUGH_SCOPE = re.compile(r"\d+\s*(?:거래일|주|개월|분기|년)|\b\d{4}[-/]\d{1,2}|채팅에만")
 _PATTERNS = {
-    "policy_rate": r"FRED(?:의)?\s+미국(?:의)?\s+(?:기준금리|정책금리)\s+추이를\s+보여\s*(?:줘|주세요)",
+    "global_liquidity": r"(?:글로벌|세계)\s*유동성\s*대시보드(?:를)?\s*(?:만들어|보여)\s*(?:줘|주세요)",
+    "policy_rate": r"(?:(?:FRED|프레드)(?:의|에서)?\s*)?미국(?:의)?\s*(?:기준|정책)\s*금리(?:의)?\s*(?:추이|흐름|변화)(?:를|을)?(?:\s*(?:보여|알려|그려)\s*(?:줘|주세요))?",
     "wti": r"FRED(?:의)?\s+WTI\s+현물\s+가격\s*\(DCOILWTICO\)(?:을|를)\s+선\s*그래프로\s+보여\s*주고\s+"
            r"관측일과\s+배럴당\s+달러\s+단위를\s+표시해\s*(?:줘|주세요)",
     "vix": r"FRED(?:의)?\s+VIX\s+지수\s*\(VIXCLS\)(?:을|를)\s+관측일별\s+선\s*그래프로\s+보여\s*(?:줘|주세요)",
@@ -66,7 +67,14 @@ def verified_observation_request(question):
 
 
 FRED_CHART_SERIES = {
-    "policy_rate": {"FEDFUNDS": "미국 유효 연방기금금리 월평균"},
+    "global_liquidity": {
+        "WALCL": "미국 연준 총자산", "ECBASSETSW": "유로시스템 총자산", "JPNASSETS": "일본은행 총자산",
+    },
+    "policy_rate": {
+        "DFEDTARL": "연준 목표 금리 하한",
+        "DFEDTARU": "연준 목표 금리 상한",
+        "DFF": "실효 연방기금금리",
+    },
     "wti": {"DCOILWTICO": "WTI 현물 가격"},
     "vix": {"VIXCLS": "CBOE VIX 지수"},
     "cost_pass_through": _PASS_THROUGH_SERIES,
@@ -117,7 +125,8 @@ def _cost_pass_through_summary(snapshots):
                 if change is not None:
                     direction = "확대" if change > 0 else "둔화" if change < 0 else "보합"
                     trend = f" (전월 대비 {change:+.2f}%p, {direction})"
-                findings.append(f"{title} 전년동월비 {rate:+.2f}%{trend}")
+                mom = f"전월비 {(value / prior_value - 1) * 100:+.2f}%" if prior_value else "전월비 자료 없음"
+                findings.append(f"{title} 전년동월비 {rate:+.2f}%{trend}, {mom}")
             elif values.get(prior):
                 change = (value / values[prior] - 1) * 100
                 findings.append(f"{title} 전월비 {change:+.2f}% (전년 동월 자료 없음)")
@@ -128,19 +137,71 @@ def _cost_pass_through_summary(snapshots):
         lead += " 답변 생성 시점에 조회하지 못한 계열: " + ", ".join(missing) + "."
     lead += (
         " 일별 WTI는 월 관측일 평균, 지역 제조업 설문은 0 기준 확산지수입니다. "
-        "월별 물가·임금의 전년동월비와 결측 시 표시한 전월비는 기준 기간이 달라 크기를 직접 비교할 수 없습니다."
+        "월별 물가·임금의 전년동월비와 비연율 전월비는 기준 기간이 달라 크기를 직접 비교할 수 없습니다."
     )
     lead += " 동행이나 시차만으로 가격·임금 전가의 인과나 전가율을 판단할 수 없습니다."
     return (
         lead + "\n\n일별 WTI는 완료된 월의 관측일 평균 USD/배럴로 맞췄고, PPI·CPI·임금은 월별 원자료에서 "
-        "전년동월비를 계산했습니다. 전년 동월 관측값이 비어 있으면 전월비를 표시했습니다. 임금은 민간 근로자 평균 "
+        "전년동월비와 달력상 직전 월 대비 변화율(MoM)을 계산했습니다. 임금은 민간 근로자 평균 "
         "시간당 명목 임금입니다. 필라델피아 연은의 지역 제조업 "
         "설문은 가격 상승 응답 비중에서 하락 응답 비중을 뺀 확산지수입니다. 0보다 크면 상승 응답이 더 많았다는 뜻입니다. "
         "설문을 전국 기업의 가격 상승률로 읽을 수 없고, 지표별 단위와 비교 기간이 달라 변화 폭을 그대로 대조할 수 없습니다."
     )
 
 
+def _policy_rate_summary(snapshots):
+    def observations(code):
+        snapshot = snapshots.get(code, {})
+        if snapshot.get("series", code) != code or snapshot.get("frequency", "daily") != "daily":
+            return {}
+        return {row["date"]: row["value"] for row in snapshot.get("rows", [])
+                if row.get("value") is not None and row["date"] <= date.today().isoformat()}
+
+    lower, upper, effective = map(observations, ("DFEDTARL", "DFEDTARU", "DFF"))
+    days = sorted(lower.keys() & upper.keys())
+    notes = []
+    if days and lower[days[-1]] <= upper[days[-1]]:
+        day = days[-1]
+        notes.append(f"{day} 연준 기준금리 목표 범위는 {lower[day]:.2f}~{upper[day]:.2f}%입니다.")
+        if day != max(lower) or day != max(upper):
+            notes.append("상·하한의 최신일이 달라 마지막 공통 관측일을 사용했습니다.")
+        if len(days) > 1:
+            first = days[0]
+            notes.append(f"{first} 대비 하한 {lower[day]-lower[first]:+.2f}%p, 상한 {upper[day]-upper[first]:+.2f}%p입니다.")
+    else:
+        notes.append("동일 관측일의 유효한 상·하한을 확인하지 못해 목표 범위를 표시할 수 없습니다.")
+    if effective:
+        day = max(effective)
+        rate = effective[day]
+        notes.append(f"{day} 실효 연방기금금리(DFF)는 {rate:.2f}%입니다.")
+        if day in lower and day in upper and lower[day] <= upper[day]:
+            location = "안" if lower[day] <= rate <= upper[day] else "밖"
+            notes.append(f"같은 날 목표 범위 {location}에 있습니다.")
+    else:
+        notes.append("일별 실효금리 관측값은 확인하지 못했습니다.")
+    notes.append("목표 범위는 정책 기준이고 실효금리는 실제 거래를 반영합니다. 일별 관측일은 서로 다를 수 있으며 FEDFUNDS는 월평균입니다.")
+    notes.append(" · ".join(f"[FRED {code}](https://fred.stlouisfed.org/series/{code})"
+                            for code in FRED_CHART_SERIES["policy_rate"]))
+    return " ".join(notes)
+
+
 def verified_fred_summary(kind, snapshots):
+    if kind == "global_liquidity":
+        notes = ["주요 중앙은행 총자산을 유동성 대용 지표로 비교합니다. 각국 통화별 독립 축이며 환산·합산하지 않았습니다."]
+        for code, title in FRED_CHART_SERIES[kind].items():
+            data = snapshots.get(code, {})
+            rows = [r for r in data.get("rows", []) if r.get("value") is not None]
+            if not rows:
+                notes.append(f"{title}({code}) 조회 불가.")
+                continue
+            last = rows[-1]
+            change = ""
+            if len(rows) >= 2 and rows[-2]["value"]:
+                change = f" (직전 관측 대비 {(last['value']/rows[-2]['value']-1)*100:+.2f}%)"
+            notes.append(f"{title} {last['date']} {last['value']:,.1f} {data.get('unit') or ''}{change}.")
+        return " ".join(notes) + " 주간·월간 관측 주기가 달라 변동률은 같은 기간의 순위가 아닙니다."
+    if kind == "policy_rate":
+        return _policy_rate_summary(snapshots)
     if kind == "cost_pass_through":
         return _cost_pass_through_summary(snapshots)
     findings = []
@@ -150,12 +211,7 @@ def verified_fred_summary(kind, snapshots):
             findings.append(f"답변 생성 시점에 {title}({series}) 관측값을 불러오지 못했습니다.")
             continue
         latest = rows[-1]
-        if series == "FEDFUNDS":
-            findings.append(
-                f"FRED FEDFUNDS의 {latest['date']} 월평균 유효 연방기금금리는 {latest['value']:g}%입니다. "
-                "유효금리는 실제 거래를 집계한 금리이며 연준의 정책 목표 범위는 별도로 발표됩니다."
-            )
-        elif series == "DCOILWTICO":
+        if series == "DCOILWTICO":
             findings.append(f"FRED DCOILWTICO의 마지막 관측일 {latest['date']} WTI 현물은 배럴당 {latest['value']:,.2f} USD입니다.")
         elif series == "VIXCLS":
             findings.append(f"FRED VIXCLS의 마지막 관측일 {latest['date']} CBOE VIX는 {latest['value']:,.2f}포인트입니다.")
@@ -208,7 +264,7 @@ def verified_observation_views(kind, observations, make_panel):
         panels = []
         if payload.get("changes"):
             panels.append(panel("연준 순유동성 주간 변화와 기여", dataset="changes", plot="contribution", category="date"))
-        elif payload.get("rows"):
+        if payload.get("rows"):
             panels.append(panel("연준 순유동성 관측값", plot="line", category="date", value_fields=["순유동성"]))
         if any(row["기간"] == "13주" for row in payload.get("horizons", [])):
             panels.append(panel("연준 순유동성 누적 기여", dataset="horizons", category="기간", value_fields=[
@@ -282,9 +338,12 @@ def verified_observation_summary(kind, observations):
         rates = [
             f"{item['seriesId']} {item['date'][:7]} "
             + (f"{item['yearOverYear']:+.2f}%" if item.get("yearOverYear") is not None else "전년동월비 자료 없음")
+            + (f" · 전월비 {item['monthOverMonth']:+.2f}%" if item.get("monthOverMonth") is not None else " · 전월비 자료 없음")
             for item in payload["latest"] if item.get("date")
         ]
-        return "FRED 지표별 최근 관측월과 전년동월비입니다. " + " · ".join(rates)
+        missing = set(_INFLATION_SERIES) - {item["seriesId"] for item in payload["latest"]}
+        gap = " 조회 불가 " + ", ".join(sorted(missing)) if missing else ""
+        return "FRED 지표별 관측월과 전년동월비, 전월비(비연율)입니다. " + " · ".join(rates) + gap
     deepest = payload["top"][0]
     coverage = (
         f"Npay 증권의 {payload['firstDate']}~{payload['asOf']} 일봉에서 최대낙폭을 계산할 수 있는 "

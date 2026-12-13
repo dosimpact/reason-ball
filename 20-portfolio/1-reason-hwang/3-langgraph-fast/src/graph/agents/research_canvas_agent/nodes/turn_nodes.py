@@ -7,7 +7,7 @@ import time
 from collections.abc import Awaitable, Callable
 
 from deepagents.middleware.skills import SkillsState
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.config import get_stream_writer
 from langgraph.graph import END
 from langgraph.runtime import Runtime
@@ -22,6 +22,7 @@ from infrastructure.llm.reasoning_summary import capture_reasoning_summaries
 from ..schemas import CanvasBlockLimitError, Request
 from ..state import PendingCanvasTurn, ResearchCanvasState
 from ..tools.editing.layout_operations import LayoutRequest, requested_canvas_operation
+from ..tools.research.verified_observations import verified_observation_request
 from .agent_runtime import selected_agent_runtime
 from .deep_research import PreparedResearch, ResearchResult, research_brief
 from .diagnostics import log_failure
@@ -192,6 +193,17 @@ def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
             if layout:
                 turn.stage(_turn_result([], layout.answer), turn.draft_for_editing(), connected=False, layout=layout)
                 return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
+            # Automatic macro guidance must not bypass the verified multi-series renderer.
+            if (canvas_agent is research_brief and not pilot and not answer_only
+                    and not (request.program or request.canvas or request.blocks or request.reference_ids
+                             or request.quote or request.history)
+                    and set(request.skillIds or []) <= {"macro-data"}
+                    and verified_observation_request(request.question) in {
+                        "policy_rate", "global_liquidity", "cost_pass_through", "inflation", "liquidity",
+                    }):
+                update = await execute(request, turn.write)
+                turn.stage(update, turn.draft_for_editing(), connected=False)
+                return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
             runtime = selected_agent_runtime() if canvas_agent is research_brief else None
             if runtime:
                 draft = turn.draft_for_editing() or _stateless_draft(request)
@@ -215,6 +227,10 @@ def build_turn_nodes(*, canvas_agent, execute, run_connected_canvas):
                     skill_messages=turn.skill_messages, defer=True, sec_pilot=pilot,
                 )
                 match prepared:
+                    case ResearchResult(completed=True):
+                        update, staged = await complete(prepared)
+                        turn.stage(update, staged, connected=True)
+                        return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
                     case ResearchResult(brief=message):
                         raise RuntimeError(message)
             turn.research = prepared
@@ -260,8 +276,14 @@ async def _research_step(state: ResearchCanvasState, action, *, asynchronous: bo
                     updates = action(research.state, runtime)
                 research.state.update(updates)
     except TimeoutError as error:
-        research.fail(error)
-        _execution_error(state.get("turnId"), error)
+        partial = research.fail(error)
+        guard = research.dependencies.guard
+        # Never commit an interrupted edit or a result pending mandatory filing verification.
+        if (partial.observations and not guard.sec_rechecks and not guard.edit_attempts
+                and action in (run_tools, call_model)):
+            research.state.update(answer=AIMessage(content=partial.brief), route="__end__")
+        else:
+            _execution_error(state.get("turnId"), error)
     except Exception as error:  # noqa: BLE001 - public execution boundary
         _execution_error(state.get("turnId"), error)
     finally:
@@ -285,7 +307,9 @@ async def canvas_tools(state: ResearchCanvasState):
         turn = await _research_step(state, search_and_write_answer)
         return Command(update={"canvasTurnRuntime": turn}, goto=FINALIZE_RESEARCH_NODE)
     turn = await _research_step(state, run_tools)
-    return Command(update={"canvasTurnRuntime": turn}, goto="model")
+    assert turn.research is not None
+    goto = FINALIZE_RESEARCH_NODE if turn.research.state.get("route") == END else "model"
+    return Command(update={"canvasTurnRuntime": turn}, goto=goto)
 
 
 async def finalize_research(state: ResearchCanvasState):

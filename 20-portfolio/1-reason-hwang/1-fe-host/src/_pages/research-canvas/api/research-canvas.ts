@@ -225,6 +225,24 @@ const monthlyComparisonRequest = z.strictObject({
   transform: z.enum(["levels", "index_100", "year_over_year", "month_over_month"]).default("levels"),
 });
 
+export async function fetchCanvasValuation(args: Record<string, unknown>) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(args)) {
+    if ((typeof value !== "string" && typeof value !== "number") || !String(value).trim()) {
+      throw new Error("비어 있는 가정을 입력한 뒤 다시 계산하세요.");
+    }
+    params.set(name, String(value));
+  }
+  try {
+    return await request(`${runtime}/research-canvas/data/valuation?${params}`);
+  } catch (error) {
+    if (error instanceof CanvasRequestError && error.status === 422) {
+      throw new Error("가정의 입력 범위를 확인하세요. 예측 기간은 1~30년이며 할인율은 양수여야 합니다.");
+    }
+    throw error;
+  }
+}
+
 export function fetchFredMonthlyComparison(args: Record<string, unknown>) {
   const { series_ids, months, aggregation, transform } = monthlyComparisonRequest.parse(args);
   const params = new URLSearchParams({ months: String(months), aggregation, transform });

@@ -41,10 +41,10 @@ _MACRO_TERMS = re.compile(
     re.IGNORECASE,
 )
 _VALUATION_TERMS = re.compile(
-    r"\b(?:valuation|dcf|discounted cash flow|wacc|ev/ebitda|p/e|"
+    r"\b(?:valuation|dcf|fcff|rim(?![a-z])|ddm|residual income|dividend discount|discounted cash flow|wacc|ev/ebitda|p/e|"
     r"target (?:price|multiple)|implied eps|(?:ttm|ntm)\s+per|"
     r"per\s*(?:을|를|은|이|가|과|와|의|[0-9]))|"
-    r"밸류에이션|가치\s*평가|내재\s*가치|적정\s*(?:주가|가치)|목표\s*(?:주가|per)|"
+    r"잔여이익|초과이익모형|배당할인|밸류에이션|가치\s*평가|내재\s*가치|적정\s*(?:주가|가치)|목표\s*(?:주가|per)|"
     r"역산\s*(?:eps|주당\s*순이익)|민감도\s*분석",
     re.IGNORECASE,
 )

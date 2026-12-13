@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import math
+import os
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
@@ -24,7 +24,9 @@ from domains.research_canvas.data import (
     read_sec,
     trailing_eps,
 )
+from domains.research_canvas.sec_alternative import filing_alternative
 from domains.research_canvas.sec_quarters import read_sec_quarters
+from domains.research_canvas.valuation import ValuationRequest
 from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
 from graph.shared.tools.yahoo_finance import (
@@ -38,7 +40,7 @@ from graph.subgraphs.openui_output import (
     validate_program,
 )
 from infrastructure.llm.ui_model import ModelSettings
-from infrastructure.technical_analysis.talib import TaLibAnalysisEngine, rsi_for_closes
+from infrastructure.technical_analysis.talib import TaLibAnalysisEngine
 
 from ..prompts.compose import select_prompt_profiles
 from ..prompts.turn import (
@@ -66,6 +68,8 @@ from ..schemas import (
 from ..state import ResearchCanvasState
 from ..tools.editing.agent_edit_input import AgentPanel
 from ..tools.research.filing_collection import sec_collection_ticker
+from ..tools.research.market_indicators import indicator_notes, latest_indicators
+from ..tools.research.market_rsi import describe_rsi, rsi_evidence, rsi_observations
 from ..tools.research.research_metrics import volume_profile_tool
 from ..tools.research.verified_observations import (
     FRED_CHART_SERIES,
@@ -115,6 +119,7 @@ from .openui.panels.price_evidence import price_evidence_view, price_provenance
 from .openui.panels.relationship_panel import relationship_panel
 from .openui.panels.sec_fiscal_views import (
     fiscal_view,
+    observed_ttm_inputs,
     quarterly_net_income_panel,
     quarterly_revenue_panels,
     requested_fiscal_view,
@@ -124,7 +129,9 @@ from .openui.panels.sec_fiscal_views import (
     ttm_per_panel,
 )
 from .openui.panels.switchable_observation import switchable_observation
+from .openui.panels.valuation_model import valuation_panel
 from .openui.panels.valuation_scenario import (
+    combine_scenarios,
     eps_coverage,
     implied_eps_view,
     scenario_title,
@@ -319,6 +326,50 @@ def _resolved_query(
         return model.model_validate(args)
     except ValueError:
         return None
+
+
+def _existing_valuations(parts: dict[str, str], state: dict) -> list[dict]:
+    """Compare effective assumptions, including edited string values and defaults."""
+    existing = []
+    for line in reachable_statements(parts, "root").values():
+        parsed = _query_fields(line)
+        if not parsed or parsed[0] != "research_canvas_valuation":
+            continue
+        try:
+            args = {}
+            for key, value in parsed[1].items():
+                current = _query_value(value, parts, state)
+                args[key] = current.get("value") if isinstance(current, dict) else current
+            existing.append(ValuationRequest.model_validate(args).model_dump(exclude_none=True))
+        except ValueError:
+            continue
+    return existing
+
+
+def _valuation_patch(document: dict, observations: dict) -> dict | None:
+    """Supply missing interactive models even when the agent only returned prose."""
+    models = [
+        item["payload"] for item in observations.values()
+        if item.get("tool") == "calculate_valuation" and item["payload"].get("status") == "ready"
+    ]
+    if not models:
+        return None
+    parts = statements(document["program"]) if document.get("program") else {}
+    existing = _existing_valuations(parts, document.get("state") or {})
+    names, lines, blocks = [], [], []
+    for payload in models:
+        if payload["inputs"] in existing:
+            continue
+        existing.append(payload["inputs"])
+        name = f"valuation_{uuid4().hex[:10]}"
+        names.append(name)
+        lines.extend(valuation_panel(name, payload))
+        title = payload["title"]
+        lines.append(f"{name} = Card([Title({_literal(title)}),{name}_model])")
+        blocks.append({"statement": name, "title": title})
+    if not names:
+        return None
+    return {"type": "patch", "program": "\n".join([append_children(parts, names), *lines]), "blocks": blocks}
 
 
 def _existing_queries(parts: dict[str, str], state: dict) -> dict[str, ResearchCanvasQuery]:
@@ -666,7 +717,12 @@ def _panel_completion(
         return message + " 현재 자료를 불러오지 못했어요. 해당 패널에서 다시 조회할 수 있어요."
     if isinstance(query, PriceQuery) and snapshot.get("bars"):
         unit = "주봉" if query.interval == "1wk" else "일봉"
-        return message + f" {query.ticker}의 {unit} {len(snapshot['bars'])}개를 기준으로 구성했어요."
+        if period := _explicit_rsi(query):
+            return message + " " + describe_rsi(rsi_evidence(snapshot, period))
+        notes = indicator_notes({
+            "ticker": query.ticker, "currency": snapshot.get("currency"), "indicators": latest_indicators(snapshot),
+        })
+        return " ".join([message, f"{query.ticker}의 {unit} {len(snapshot['bars'])}개를 기준으로 구성했어요.", *notes])
     if isinstance(query, SecQuery) and (
         snapshot.get("rows") or snapshot.get("annualFinancials")
     ):
@@ -721,6 +777,10 @@ def _synthesis_observation(observation: dict, dataset: str) -> dict:
         for item in (payload.get("sources") or [])[:16] if isinstance(item, dict)
     ]
     report_context = {}
+    if observation.get("tool") == "read_market_closes":
+        report_context = {
+            key: payload[key] for key in ("ticker", "interval", "autoAdjust", "rsi") if key in payload
+        }
     if observation.get("tool") == "kospi_drawdowns" and dataset == "rows":
         top_fields = ("period", "peakDate", "peakHigh", "troughDate", "troughLow", "drawdownPct")
         missing_dates = payload.get("missingDates", [])
@@ -820,11 +880,12 @@ def _sec_graph_render_context(observations: dict) -> dict:
 def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
     links = {}
     for observation in observations.values():
-        if observation["tool"] != "search_sec_lexical_pilot":
+        if observation["tool"] not in {"search_sec_lexical_pilot", "sec_originals"}:
             continue
         for row in observation["payload"]["rows"]:
             evidence_url = row["evidenceUrl"]
-            label = f"{row['ticker']} · {row['form']} · {row['filingDate']} · Item {row['itemCode']}"
+            section = row.get("topic") or f"Item {row['itemCode']}"
+            label = f"{row['ticker']} · {row['form']} · {row['filingDate']} · {section}"
             links.setdefault(row["filingId"], (evidence_url, label))
     missing = [f"- [{label}]({url})" for url, label in links.values() if f"]({url})" not in answer]
     if not missing:
@@ -836,9 +897,9 @@ def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
 def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     rows = {}
     for observation in observations.values():
-        if observation["tool"] == "search_sec_lexical_pilot":
+        if observation["tool"] in {"search_sec_lexical_pilot", "sec_originals"}:
             for row in observation["payload"]["rows"]:
-                rows.setdefault(row["evidenceUrl"], row)
+                rows.setdefault((row["evidenceUrl"], row.get("topic")), row)
     if not rows:
         return None
     current = document.get("program")
@@ -846,7 +907,13 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     stem = "secPilotEvidence"
     name = next(f"{stem}{ordinal}" for ordinal in range(1, len(parts) + 2) if f"{stem}{ordinal}" not in parts)
     table = []
+    alternative = all("topic" in row for row in rows.values())
     for row in list(rows.values())[:10]:
+        if alternative:
+            cells = [row["ticker"], row["topic"], f"{row['form']} · {row['filingDate']}", row["excerpt"]]
+            link = f'Link("SEC 원문",{_literal(row["sourceUrl"])})'
+            table.append("[" + ",".join([*map(_literal, cells), link]) + "]")
+            continue
         directions = "; ".join(
             f"{path['source']} → {path['target']} ({path['relation']}): {path['quote']}"
             if path["direction"] == "directed" else f"공통 개체 언급: {path['entity']}"
@@ -861,6 +928,9 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
         ]) + "]")
     headers = _literal(["기업", "공시", "공시 발췌", "관계 근거", "발췌문", "SEC 원문"])
     title = "SEC 공시 조회 근거"
+    if alternative:
+        headers = _literal(["기업", "언급 주제", "공시", "원문 발췌", "출처"])
+        title = "SEC 원문 대체 검색 · 제품 언급과 거래 관계 구분"
     program = append_children(parts, [name]) + (
         f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),Table({headers},[{','.join(table)}])])"
     )
@@ -883,7 +953,7 @@ def build_turn_execution(
     async def execute(
         request: Request, writer, *, prepared_edit=None, observed=None,
         connected_model=None, cached_reader=None, original_question=None, edit_target_ids=None,
-        reference_context=None, skill_messages=(), rendered_prices=None, agent_edit=None,
+        reference_context=None, skill_messages=(), rendered_prices=None, agent_edit=None, scenario_bindings=None,
     ):
         def status(message: str) -> None:
             writer({"type": "status", "message": message})
@@ -1005,7 +1075,7 @@ def build_turn_execution(
                 query = block.query
                 if query and not block.queryIsCurrent:
                     query = _visible_query(query, relevant, state)
-                if query and (not observed or targets_rsi):
+                if query and not observed:
                     try:
                         target["activeQuery"] = _context_summary(
                             CanvasBlock(id=block.id, title=block.title, query=query)
@@ -1024,24 +1094,9 @@ def build_turn_execution(
                                 query.model_copy(update={"instances": "[]"})
                             )
                             if result.get("bars"):
-                                values = rsi_for_closes(
-                                    [bar["close"] for bar in result["bars"]], period
-                                )
                                 target["displayedRsi"] = {
                                     "period": period,
-                                    "latest": [
-                                        {
-                                            "time": bar["time"],
-                                            "value": None
-                                            if math.isnan(value)
-                                            else float(value),
-                                        }
-                                        for bar, value in zip(
-                                            result["bars"][-12:],
-                                            values[-12:],
-                                            strict=True,
-                                        )
-                                    ],
+                                    "latest": rsi_observations(result, period)[-12:],
                                 }
                         else:
                             result = await read(query)
@@ -1263,31 +1318,44 @@ def build_turn_execution(
                 return _turn_result(patches, answer, inline)
             return complete(answer)
 
+        # Reuse the exact verified snapshot selected by edit_canvas, without another model/data read.
+        revenue_snapshot = None
+        if prepared_edit == "create" and new_canvas and observed and len(observed) == 1:
+            payload = next(iter(observed.values()))["payload"]
+            if payload.get("evidenceKind") == "quarterly_revenue" and payload.get("rows"):
+                revenue_snapshot = payload
         quarterly_revenue = (
-            requested_quarterly_revenue(request.question, request.ticker)
-            if use_shortcuts and prepared_edit is None and not request.quote
+            requested_quarterly_revenue(original_question or request.question, request.ticker)
+            if ((use_shortcuts and prepared_edit is None) or revenue_snapshot) and not request.quote
             else None
         )
+        if quarterly_revenue and revenue_snapshot and revenue_snapshot.get("ticker") != quarterly_revenue[0]:
+            quarterly_revenue = None
         if quarterly_revenue:
             ticker, count = quarterly_revenue
-            snapshot = await read(SecQuery(ticker=ticker))
+            snapshot = revenue_snapshot or await read(SecQuarterQuery(ticker=ticker, metric="revenue", quarters=count))
             panels, coverage = quarterly_revenue_panels(ticker, count, snapshot)
             metadata = _source_metadata(snapshot)
-            # The general SEC snapshot can be newer than the latest revenue quarter.
-            metadata.pop("asOf", None)
-            metadata.pop("sourceUrl", None)
-            for panel_title, items in panels:
+            # A fallback snapshot can contain another metric with a later filing date.
+            if snapshot.get("freshnessNote"):
+                metadata.pop("asOf", None)
+                metadata.pop("sourceUrl", None)
+            table_only = re.search(r"표만|\btable only\b", original_question or request.question, re.IGNORECASE)
+            for panel_title, items in panels[:1] if table_only else panels:
                 name = f"panel_{uuid4().hex[:10]}"
                 card = f"{name} = Card([Title({_literal(panel_title)}),{','.join(items)}])"
                 delta = await stage(current, [name], [card])
                 emit_patch(delta, blocks=[{**metadata, "statement": name, "title": panel_title}])
             if len(panels) == 1:
                 return complete(f"{ticker} 분기 매출 자료를 확인하지 못했어요. {coverage}")
+            if table_only:
+                return complete(f"{ticker} 분기 매출 표를 캔버스에 정리했어요. {coverage}")
             return complete(f"{ticker} 분기 매출 표와 추이 차트, 공시 출처를 캔버스에 정리했어요. {coverage}")
 
-        if use_shortcuts and prepared_edit is None and not request.quote:
-            net_income = requested_quarterly_net_income(request.question, request.ticker)
-            ttm_symbol = requested_ttm_per(request.question)
+        ttm_symbol = requested_ttm_per(original_question or request.question)
+        ttm_inputs = observed_ttm_inputs(ttm_symbol, observed or {}) if prepared_edit == "create" else None
+        if ((use_shortcuts and prepared_edit is None) or ttm_inputs) and not request.quote:
+            net_income = None if ttm_inputs else requested_quarterly_net_income(request.question, request.ticker)
             if net_income or ttm_symbol:
                 if net_income:
                     ticker, count = net_income
@@ -1295,14 +1363,17 @@ def build_turn_execution(
                     items, summary = quarterly_net_income_panel(snapshot, count)
                     title = f"{ticker} 분기 연결 순이익"
                 else:
-                    price = await read(ClosingPriceQuery(ticker=ttm_symbol, count=2))
-                    try:
-                        through = date.fromisoformat(price["as_of"])
-                    except (KeyError, TypeError, ValueError):
-                        through = None
-                    snapshot = await read(SecQuarterQuery(
-                        ticker=ttm_symbol, metric="dilutedEps", quarters=4, through=through,
-                    ))
+                    if ttm_inputs:
+                        price, snapshot = ttm_inputs
+                    else:
+                        price = await read(ClosingPriceQuery(ticker=ttm_symbol, count=2))
+                        try:
+                            through = date.fromisoformat(price["as_of"])
+                        except (KeyError, TypeError, ValueError):
+                            through = None
+                        snapshot = await read(SecQuarterQuery(
+                            ticker=ttm_symbol, metric="dilutedEps", quarters=4, through=through,
+                        ))
                     items, summary = ttm_per_panel(price, snapshot)
                     title = f"{ttm_symbol} TTM PER · 종가와 분기 희석 EPS"
                 name = f"panel_{uuid4().hex[:10]}"
@@ -1316,6 +1387,9 @@ def build_turn_execution(
             if use_shortcuts and prepared_edit is None and request.contextMode != "answer"
             and not request.quote else None
         )
+        if verified_request == "global_liquidity" and researcher is not None:
+            # An explicitly supplied comparative study can include more sources and transformations.
+            verified_request = None
         active_model = None if verified_request or agent_edit is not None else connected_model or model or ModelSettings.from_env().build()
         if request.quote and request.contextMode != "auto":
             return complete(await answer_from_canvas([request.quote.id]))
@@ -1415,7 +1489,7 @@ def build_turn_execution(
                     PanelPlan(type="fred", title=title, series=code, fred_display="chart_and_table")
                     for code, title in series.items()
                 ],
-                synthesize_evidence=verified_request == "cost_pass_through",
+                synthesize_evidence=verified_request in {"cost_pass_through", "global_liquidity"},
             )
         elif verified_request:
             observations = await read_verified_observations(verified_request, read_tool)
@@ -1488,6 +1562,7 @@ def build_turn_execution(
                         if len(plan.panels) == 8:
                             break
 
+        plan.panels = combine_scenarios(plan.panels)
         reference_ids = request.reference_ids
         edit_ids = plan.edit_ids
         can_edit = (
@@ -1573,6 +1648,7 @@ def build_turn_execution(
                     else query
                 )
                 snapshot = await read(observed_query) if observed_query else {}
+                displayed_rsi = rsi_evidence(snapshot, rsi_period) if rsi_period and snapshot.get("bars") else None
                 if observed_query and plan.synthesize_evidence:
                     evidence.append(
                         {
@@ -1580,12 +1656,17 @@ def build_turn_execution(
                             "query": observed_query.model_dump(
                                 exclude={"instances"}, exclude_none=True
                             ),
-                            "observationSample": _synthesis_evidence(snapshot),
+                            "observationSample": {
+                                **_synthesis_evidence(snapshot),
+                                **({"rsi": displayed_rsi} if displayed_rsi else {}),
+                            },
                         }
                     )
                 if panel.type == "fred" and isinstance(query, FredQuery):
                     catalog_entry = FRED_CATALOG.get(query.series)
-                    if catalog_entry:
+                    if verified_request in {"policy_rate", "global_liquidity"}:
+                        panel_title = f"{panel.title} ({query.series})"
+                    elif catalog_entry:
                         subject = catalog_entry.split("; ", 1)[0]
                         panel_title = f"{subject} ({query.series})"
                 metadata = {
@@ -1704,7 +1785,10 @@ def build_turn_execution(
                         if key in observations
                     }) if panel.plot == "table" and graph_context else {}
                     ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if selected_graph_rows and agent_edit is None:
+                    if observed.get("tool") == "calculate_valuation":
+                        lines.extend(valuation_panel(name, payload))
+                        content = f"{name}_model"
+                    elif selected_graph_rows and agent_edit is None:
                         lines.extend(await _visual_program(
                             name, panel, request.question, None, "", [], selected_graph_rows,
                             model=active_model, check=check,
@@ -1727,7 +1811,7 @@ def build_turn_execution(
                     ticker_ref = _ticker_binding(parts, state, ticker, name, lines)
                     content = f'SymbolSearch({ticker_ref},[],"종목 검색")'
                 elif panel.type == "earnings_scenario":
-                    lines.extend(scenario_view(name, panel))
+                    lines.extend(scenario_view(name, panel, scenario_bindings, parts))
                     content = f"{name}_scenario"
                 elif panel.type == "valuation":
                     ticker = (panel.ticker or default_ticker or "").upper()
@@ -1858,6 +1942,15 @@ def build_turn_execution(
                         f'{settings} = Col([Slider({period_ref},2,50,1,"RSI 계산 기간","봉"),{display}])'
                     )
                     content = settings
+                    # The planner can put both price and RSI in one panel. Preserve
+                    # both views without duplicating a separate price chart.
+                    if not panel.indicator_only and not any(
+                        sibling is not panel and sibling.type == "price" and not sibling.indicator_only
+                        and (sibling.ticker or default_ticker) == (panel.ticker or default_ticker)
+                        and sibling.interval == panel.interval and sibling.count == panel.count
+                        for sibling in plan.panels
+                    ) and not any(f"FinancialChartPlot({data_name})" in line for line in parts.values()):
+                        content = f"Col([FinancialChartPlot({data_name}),{settings},{price_provenance(data_name)}])"
                 elif isinstance(query, PriceQuery):
                     if (
                         panel.indicator_only
@@ -1957,13 +2050,10 @@ def build_turn_execution(
                         "autoAdjust": snapshot.get("auto_adjust"),
                         "firstBar": bars[0], "lastBar": bars[-1],
                     }
-                    if rsi_period is not None:
-                        latest = rsi_for_closes([bar["close"] for bar in bars], rsi_period)[-1]
-                        price_evidence["rsi"] = {
-                            "period": rsi_period, "asOf": bars[-1]["time"],
-                            "value": round(float(latest), 2) if math.isfinite(latest) else None,
-                            "warmupBarsInDisplayedWindow": rsi_period,
-                        }
+                    if displayed_rsi:
+                        price_evidence["rsi"] = displayed_rsi
+                    if readings := latest_indicators(snapshot):
+                        price_evidence["indicators"] = readings
                     rendered_prices[query.model_dump_json()] = price_evidence
                 if emit:
                     names = [name]
@@ -1992,6 +2082,16 @@ def build_turn_execution(
         async def synthesize(evidence: list[dict]) -> bool:
             if not evidence:
                 return False
+            # A short price + RSI request has no other sources to reconcile.
+            if all(item.get("query", {}).get("type") == "price" for item in evidence):
+                summaries = [
+                    f"{item['query']['ticker']} · {describe_rsi(sample['rsi'])}"
+                    for item in evidence
+                    if (sample := item["observationSample"]).get("rsi")
+                ]
+                if summaries and all(not item["observationSample"].get("indicators") for item in evidence):
+                    await append_summary("\n\n".join(summaries))
+                    return True
             status("조회한 자료를 비교하고 해석하고 있습니다.")
             try:
                 response = await active_model.ainvoke(
@@ -2031,8 +2131,8 @@ def build_turn_execution(
                 }],
             )
 
-        if plan.panels and all(p.type == "observation" and (p.plot == "contribution" or observations.get(p.observation_id, {}).get("tool") in ("read_offshore_usd_credit", "compare_monthly_series")) for p in plan.panels):
-            notes = [observations.get(p.observation_id, {}).get("payload", {}).get("scopeNote") for p in plan.panels]
+        if plan.panels and all(p.type == "observation" and (p.plot == "contribution" or observations.get(p.observation_id or "", {}).get("tool") in ("read_offshore_usd_credit", "compare_monthly_series")) for p in plan.panels):
+            notes = [observations.get(p.observation_id or "", {}).get("payload", {}).get("scopeNote") for p in plan.panels]
             if all(notes):
                 brief = "\n\n".join(dict.fromkeys(notes))
         fiscal_only = bool(plan.panels) and all(
@@ -2124,7 +2224,7 @@ def build_turn_execution(
         if added_interpretation:
             answer += "\n\n조회 결과를 해석한 내용은 ‘근거 및 해석’에서 볼 수 있어요."
         if brief and plan.panels and not answer_only and not can_edit and not fiscal_only:
-            finding = research_lead(brief)
+            finding = brief if verified_request in {"cost_pass_through", "global_liquidity"} else research_lead(brief)
             if finding and finding not in answer:
                 answer = f"{finding}\n\n{answer}".strip()
         elif not prepared_edit and current and not patches and not answer_only and not can_edit:
@@ -2147,6 +2247,7 @@ def build_turn_execution(
         preview: list[dict] = []
         last_rejection = None
         staged_operations = None
+        staged_prices: dict[str, dict] = {}
         staged_template = None
         preserved_rejection = False
         reference_ids = request.reference_ids
@@ -2172,6 +2273,8 @@ def build_turn_execution(
                         responses[key]["localMissing"] = True
             return responses[key]
 
+        scenario_bindings = {}
+
         async def generate_edit(operation, candidate, sources, evidence, rendered_prices):
             block_ids = {block["id"] for block in candidate["blocks"]}
             generated = _draft_request({
@@ -2184,15 +2287,25 @@ def build_turn_execution(
                 prepared_edit=destination, observed=evidence, connected_model=active_model,
                 cached_reader=lookup, original_question=request.question, edit_target_ids=sources,
                 reference_context=references, skill_messages=skill_messages, rendered_prices=rendered_prices,
-                agent_edit=operation if agent_runtime else None,
+                agent_edit=operation if agent_runtime else None, scenario_bindings=scenario_bindings,
             )
             return update["result"]
 
         answer_only = request.contextMode == "answer" or (request.quote and request.contextMode != "auto")
 
+        valuation_chat_only = answer_only or bool(re.search(
+            r"(?:채팅|대화|답변|텍스트)(?:으로|에서|에|로)?만|캔버스(?:에|는)?\s*(?:없이|만들지|추가하지)|"
+            r"\b(?:chat only|only in chat|without (?:a |the )?canvas)\b", request.question, re.IGNORECASE,
+        ))
+
         async def edit_canvas(operations: list[dict], observations: dict) -> dict:
             nonlocal staged, inline_program, applied, preview, last_rejection, staged_operations, preserved_rejection
             async with lock:
+                if valuation_chat_only and any(o.get("tool") == "calculate_valuation" for o in observations.values()) and any(
+                    op.get("destination") != "inline" for op in operations
+                ):
+                    return {"status": "rejected", "code": "answer_only", "retryable": True,
+                            "message": "요청에 따라 계산 결과를 채팅에만 표시하세요."}
                 if agent_runtime and answer_only and not (
                     len(operations) == 1 and operations[0].get("destination") == "inline"
                 ):
@@ -2205,6 +2318,7 @@ def build_turn_execution(
                     return {"status": "rejected", "code": "edit_already_staged", "retryable": False,
                             "preservedStaged": True, "message": "먼저 검증한 편집을 유지했습니다. 이후의 별도 편집은 적용하지 않았습니다."}
                 try:
+                    scenario_bindings.clear()
                     batch = await stage_edit_batch(
                         document, operations, observations, generate=generate_edit,
                         validate=stage_draft_edits, turn_id=state.get("turnId"),
@@ -2221,6 +2335,7 @@ def build_turn_execution(
                             "retryable": False}
 
                 staged_operations = operations
+                staged_prices.update(batch.rendered_prices)
                 if batch.inline_program:
                     inline_program = batch.inline_program
                     return {"status": "staged", "destination": "inline", **batch.price_details()}
@@ -2310,6 +2425,13 @@ def build_turn_execution(
             nonlocal staged
             if not result.completed:
                 raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
+            if sec_pilot and not result.observations and os.getenv("SEC_LEXICAL_PILOT_ONLY") != "1":
+                writer({"type": "status", "message": "파일럿 근거가 없어 SEC 원문에서 관련 문장을 확인합니다."})
+                rows, note = await filing_alternative(request.question)
+                result = deep_research.ResearchResult(
+                    f"{result.brief}\n\n{note}",
+                    {"originals": {"tool": "sec_originals", "payload": {"rows": rows}}},
+                )
             answer = result.brief or "요청을 완료했습니다."
             if last_rejection and not applied and not inline_program:
                 answer = f"캔버스 변경을 적용하지 못했습니다. {last_rejection}"
@@ -2327,7 +2449,19 @@ def build_turn_execution(
                 except ValueError as error:
                     log_failure("sec_pilot_table_rejected", error_type=type(error).__name__)
                     answer += "\n\n공시 표를 작업판에 추가하지 못했습니다. 아래 발췌문은 열 수 있습니다."
+            if not valuation_chat_only:
+                try:
+                    patch = _valuation_patch(staged, result.observations)
+                    if patch:
+                        staged = await stage_draft_edits(staged, [{"kind": "create", "patches": [patch]}], [])
+                        preview.append(patch)
+                except ValueError as error:
+                    log_failure("valuation_panel_rejected", error_type=type(error).__name__)
+                    answer += "\n\n가치평가 계산기를 작업본에 추가하지 못했습니다."
             answer = _append_sec_pilot_evidence_links(answer, result.observations)
+            notes = [note for price in staged_prices.values() for note in indicator_notes(price, answer)]
+            if notes:
+                answer += "\n\n" + "\n".join(f"- {note}" for note in dict.fromkeys(notes))
             for patch in preview:
                 writer(patch)
             event = {"type": "answer", "message": answer}

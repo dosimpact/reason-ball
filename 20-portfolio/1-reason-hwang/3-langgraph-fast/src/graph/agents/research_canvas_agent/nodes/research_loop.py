@@ -1,6 +1,7 @@
 """Inspectable LangGraph nodes for the bounded Research Canvas tool loop."""
 
 import json
+import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -56,6 +57,14 @@ async def call_model(state: ResearchLoopState, runtime: Runtime[ResearchLoopCont
         raise ResearchModelTurnLimit
     messages = state["messages"]
     available = context.guard.available_tools(context.tools, messages, state.get("todos", []))
+    # Keep one text-only response for synthesis rather than starting another expensive read.
+    if (context.guard.observations and not context.guard.sec_rechecks
+            and (turns + 1 >= context.max_model_turns or time.monotonic() >= context.guard.synthesis_at)):
+        available = []
+        messages = [*messages, HumanMessage(content=(
+            "Finish now with verified partial results, observation dates, units, sources and explicit gaps. "
+            "Mention only edits already confirmed staged. No further tools."
+        ))]
     required_reads = {read[0] for read in context.guard.sec_rechecks.values()}
     try:
         answer = await context.model.ainvoke(messages, available, context.guard.evidence_names - required_reads)

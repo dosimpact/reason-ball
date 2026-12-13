@@ -14,6 +14,7 @@ EvidenceTool = Literal[
     "research_canvas_commodity_prices",
     "research_canvas_positions",
     "research_canvas_volume_profile",
+    "research_canvas_valuation",
     "research_canvas_sec",
     "research_canvas_fred",
     "research_canvas_fred_monthly_comparison",

@@ -34,6 +34,7 @@ from domains.research_canvas.data import (
     ResearchCanvasDataError,
     SecLocalDataMissing,
 )
+from domains.research_canvas.sec_revenue import revenue_window
 from domains.sec_modeling.pilot_filing_context import synthesis_rows
 
 from ..prompts.compose import (
@@ -46,10 +47,11 @@ from ..prompts.research import _CANVAS_PROMPT, _PROMPT, _TODO_PROMPT
 from ..prompts.turn import SEC_PILOT_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from ..tools.prompt_catalog import MAX_CATALOG_CALLS, canvas_prompt_catalog
+from ..tools.research.market_rsi import rsi_evidence
 from .canvas_templates import CanvasTemplateId
 from .diagnostics import log_failure, tool_call_id
 from .openui.edit_validation import edit_deadline
-from .openui.panels.sec_fiscal_views import _quarter_slots, _quarterly_rows
+from .openui.panels.sec_fiscal_views import _quarter_slots
 from .provider_tool_search import ResearchToolSearch
 from .research_loop import (
     ResearchLoopContext,
@@ -71,6 +73,7 @@ _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
     "compare_conditional_monthly_returns": "거시 조건별 월간 상대성과",
     "compare_liquidity_stocks": "유동성 잔액 공통 기간 비교",
+    "calculate_valuation": "가치평가 계산",
     "compare_monthly_series": "월별 시계열 공통기간 비교",
     "calculate_monthly_index_changes": "월별 물가지수 전년·전월 대비 변화",
     "analyze_monthly_threshold": "월별 기준선과 전월 방향 분석",
@@ -190,6 +193,7 @@ def _sec_rows(snapshot: dict) -> dict:
                 "fiscalQuarter": _label(row.get("fiscalQuarter"), 8),
                 "fiscalYear": row.get("fiscalYear") if isinstance(row.get("fiscalYear"), int) else None,
                 "filingUrl": _url(row.get("filingUrl")),
+                **({"quarterlySource": "secEarningsExhibit"} if row.get("quarterlySource") == "secEarningsExhibit" else {}),
             })
     currency = _label(snapshot.get("currency"), 8)
     if not currency and str(snapshot.get("source", "")).startswith("SEC EDGAR"):
@@ -298,11 +302,13 @@ class _ResearchTools:
         self._observation_ids: dict[str, str] = {}
         self._next_observation_id = 1
         self.reads = 0
+        self.synthesis_at = float("inf")
         self.catalog_reads = 0
         self.edit_attempts = 0
         self.has_evidence = False
         self.sec_rechecks: dict[str, tuple] = {}
         self.attempted_evidence = False
+        self.valuation_error: str | None = None
         self.finalizing = False
         self.finalization_tools: set[str] = set()
 
@@ -398,6 +404,8 @@ class _ResearchTools:
         if editing and isinstance(result, ToolMessage) and result.status == "error":
             log_failure(f"{name}_failed", stage="tool_execution", reason="tool_error", tool_call_id=call_id)
         evidence = self._read_tool_result(result)
+        if name == "calculate_valuation" and evidence.get("status") in {"invalid", "no_solution"}:
+            self.valuation_error = evidence.get("error")
         if editing and (evidence.get("status") == "staged" or (evidence.get("status") == "rejected" and evidence.get("retryable") is False)):
             self.finalizing = True
             if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
@@ -410,7 +418,7 @@ class _ResearchTools:
             result.status == "error"
             or evidence.get("status") in (
                 "error", "rejected", "invalid", "no_data", "source_unavailable", "unavailable",
-                "not_collected",
+                "not_collected", "no_solution",
             )
         ):
             self._emit_activity(call_id, name, "error", "실행 결과를 확인해 주세요", pilot_trace)
@@ -737,14 +745,17 @@ def prepare_research(
         revenue_quarters: Annotated[int | None, Field(ge=1, le=24)] = None,
         annual_years: Annotated[int | None, Field(ge=1, le=3)] = None,
     ) -> dict:
-        """Read reported corporate financials. Set revenue_quarters for standalone quarterly USD revenue,
+        """Read reported corporate financials. Set revenue_quarters for standalone quarterly USD revenue and YoY (default 8 when count omitted by user),
         or annual_years for fiscal-year revenue, operating income and operating margin. Use one scope at a time.
         """
         ticker = sec_collection_ticker(ticker)
         if revenue_quarters is not None and annual_years is not None:
             return {"status": "invalid_request", "reason": "Choose annual_years or revenue_quarters."}
         async with sec_locks.setdefault(ticker, asyncio.Lock()):
-            query = SecQuery(ticker=ticker)
+            query = (
+                SecQuarterQuery(ticker=ticker, metric="revenue", quarters=revenue_quarters)
+                if revenue_quarters else SecQuery(ticker=ticker)
+            )
             try:
                 snapshot = await read(query)
             except ResearchCanvasDataError as error:
@@ -762,34 +773,31 @@ def prepare_research(
             if local_missing:
                 incomplete_filings[ticker] = read_args
             if revenue_quarters is not None and evidence.get("status") == "ready":
-                periods = {
-                    end: row for end, row in _quarterly_rows(snapshot, "revenue", "USD").items()
-                    if _url(row.get("filingUrl"))
-                }
-                recent = [periods[end] for end in sorted(periods)[-revenue_quarters:]]
-                evidence = observation(query, {
+                recent, missing = revenue_window(snapshot, revenue_quarters)
+                note = f"최근 {revenue_quarters}개 분기 중 연결 매출 {len(recent)}개 확인."
+                if snapshot.get("freshnessNote"):
+                    note += " " + snapshot["freshnessNote"]
+                if any(row.get("nineMonthUrl") for row in recent):
+                    note += " 산출 Q4는 같은 회계연도의 연간 매출에서 9개월 누적 매출을 차감했습니다."
+                evidence = {
+                    "status": "ready" if recent else "no_data",
                     "source": snapshot.get("source"),
                     "sourceUrl": recent[-1]["filingUrl"] if recent else None,
-                    "frequency": "quarterly",
+                    "frequency": "quarterly", "evidenceKind": "quarterly_revenue",
+                    "asOf": recent[-1]["periodEnd"] if recent else None,
                     "rows": recent,
-                })
-                evidence.update({
                     "unit": "USD",
-                    "fieldUnits": {"value": "USD", "revenueUsdBillions": "billion USD"},
-                    "requestedCount": revenue_quarters,
-                    "observationCount": len(recent),
-                    "missingCount": revenue_quarters - len(recent),
-                    "scopeNote": "Standalone consolidated quarterly revenue. Annual and year-to-date figures are excluded.",
-                })
-                if recent:
-                    evidence["rows"] = [
-                        {**row, "revenueUsdBillions": row["value"] / 1e9}
-                        for row in reversed(evidence["rows"])
-                    ]
-                    evidence["sources"] = [
-                        {"id": row["periodEnd"], "url": row["filingUrl"]} for row in recent
-                    ]
-                    evidence.pop("coverage", None)
+                    "fieldUnits": {"value": "USD", "revenueUsdBillions": "billion USD", "yoyPct": "%"},
+                    "requestedCount": revenue_quarters, "observationCount": len(recent),
+                    "missingCount": len(missing), "missingPeriods": missing, "scopeNote": note,
+                    "freshnessNote": snapshot.get("freshnessNote"),
+                    "submissionsUrl": _url(snapshot.get("submissionsUrl")),
+                    "sources": [
+                        {"id": row["periodEnd"] + suffix, "url": row[field]}
+                        for row in recent for field, suffix in (("filingUrl", ""), ("nineMonthUrl", " 9M"))
+                        if row.get(field)
+                    ],
+                }
             if local_missing:
                 evidence["localMissing"] = True
             return {"ticker": ticker, **evidence}
@@ -923,6 +931,8 @@ def prepare_research(
             "metric": metric,
             "unit": unit,
             "through": through.isoformat() if through else None,
+            "submissionsUrl": _url(snapshot.get("submissionsUrl")),
+            "quarterlyFilings": snapshot.get("quarterlyFilings", [])[:quarters],
             "requestedCount": quarters,
             "observationCount": len(rows),
             "missingCount": len(missing),
@@ -939,14 +949,22 @@ def prepare_research(
             "Use true for price and technical-indicator charts. False is a separate unadjusted "
             "dataset for explicit raw-close observations or valuation calculations."
         ))] = True,
+        rsi_period: Annotated[int, Field(ge=2, le=50)] = 14,
     ) -> dict:
-        """Read completed closes and the highest-volume session. Defaults to the technical chart’s adjusted prices."""
+        """Read completed closes, highest volume and Wilder RSI on adjusted prices with prior history."""
         ticker = ticker.upper()
         query_type = PriceQuery if auto_adjust else ClosingPriceQuery
-        evidence = await observe(query_type(ticker=ticker, interval=interval, count=count))
+        query = query_type(ticker=ticker, interval=interval, count=count)
+        snapshot = await read(query)
+        evidence = observation(query, snapshot)
+        if auto_adjust and snapshot and snapshot.get("bars") and not snapshot.get("error"):
+            evidence["rsi"] = rsi_evidence(snapshot, rsi_period)
         return {"ticker": ticker, "interval": interval, "requestedCount": count, **evidence}
 
+    from ..tools.research.valuation import calculate_valuation
+
     specialist_tools = [
+        calculate_valuation,
         compare_conditional_monthly_returns,
         compare_liquidity_stocks,
         compare_monthly_series,
@@ -1010,7 +1028,7 @@ def prepare_research(
     mode = os.getenv("SEC_LEXICAL_PILOT_MODE", "B")
     pilot_available = bool(generation) and mode in {"A", "B", "C"}
     if pilot and not pilot_available:
-        return ResearchResult("SEC 어휘 그래프 파일럿 자료가 아직 준비되지 않았습니다.", {}, completed=False)
+        return ResearchResult("SEC 어휘 그래프 파일럿에 사용할 공시 색인이 설정되지 않아 그래프 관계를 조회할 수 없습니다.", {})
     if pilot_available and (pilot or filing_research):
         pilot_tool = build_canvas_sec_pilot_tool(generation, mode)
         if pilot:
@@ -1037,6 +1055,7 @@ def prepare_research(
         else _RESEARCH_TIMEOUT_SECONDS
     )
     deadline = time.monotonic() + timeout_seconds
+    guard.synthesis_at = deadline - min(18, timeout_seconds / 4)
     base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT
     prompt = compose_prompt(base, phase="research", selection=selection)
     if pilot_available and filing_research and not pilot:
@@ -1068,8 +1087,17 @@ def prepare_research(
         status(message)
         notes = list(dict.fromkeys(note for item in guard.observations.values()
                                    if (note := item["payload"].get("scopeNote"))))
+        for item in guard.observations.values():
+            data = item["payload"]
+            series = data.get("series")
+            if series and data.get("rows") and _label(data.get("unit")):
+                last = data["rows"][-1]
+                if _iso_day(last.get("date")) and _number(last.get("value")):
+                    notes.append(f"{series} · {last['date']} {last['value']:g} {data['unit']}")
+            elif data.get("summary"):
+                notes.append(str(data["summary"]))
         return ResearchResult(
-            "\n\n".join([*notes[:3], message])[:2400], guard.observations, completed=False
+            "\n\n".join([message, *notes[:8]])[:2400], guard.observations, completed=False
         )
 
     def finish(final: BaseMessage) -> ResearchResult:
@@ -1096,6 +1124,8 @@ def prepare_research(
             return ResearchResult("", guard.observations, completed=False)
         if guard.has_evidence:
             return ResearchResult("", guard.observations, completed=completed)
+        if guard.valuation_error:
+            return ResearchResult(guard.valuation_error, {}, completed=completed)
         if guard.attempted_evidence:
             return ResearchResult(
                 "조회한 자료에서 날짜와 단위를 확인할 수 있는 관측값을 확보하지 못했습니다.", {},

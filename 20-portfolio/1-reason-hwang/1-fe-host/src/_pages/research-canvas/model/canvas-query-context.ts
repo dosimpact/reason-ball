@@ -1,4 +1,5 @@
-import { createParser, evaluate, parseExpression, tokenize, type EvaluationContext } from "@openuidev/lang-core";
+import { rsiReadings } from "@/shared/lib/canvas-rsi";
+import { createParser, evaluate, parseExpression, tokenize, walkAST, type EvaluationContext } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec, savedOpenuiSchema } from "@/shared/config";
 import { functions as openuiFunctions } from "@/shared/lib/openui-functions";
 import { queryEvidence, queryResultMetadata } from "./canvas-evidence";
@@ -184,6 +185,24 @@ export function canvasQueryBlockers(
   return panels;
 }
 
+export function matchingRsiPeriods(program: string, queryId: string, state: Record<string, unknown>) {
+  const statements = canvasStatements(program);
+  const periods = new Set<number>();
+  for (const source of statements.values()) {
+    if (!source.includes("ResearchCanvasRsi")) continue;
+    walkAST(parseExpression(tokenize(source)), node => {
+      if (node.k !== "Comp" || node.name !== "ResearchCanvasRsi") return;
+      const [data, input] = node.args;
+      if (data?.k !== "Ref" || data.n !== queryId) return;
+      const value = input?.k === "StateRef"
+        ? bindingValue(state[input.n] ?? Number(statements.get(input.n)))
+        : input?.k === "Num" ? input.v : undefined;
+      if (typeof value === "number" && Number.isInteger(value) && value >= 2 && value <= 50) periods.add(value);
+    });
+  }
+  return [...periods];
+}
+
 /** Read only trusted connector results currently referenced by this block's program. */
 export function blockEvidence(program: string, state: Record<string, unknown>, results: Record<string, unknown>, functions?: Functions) {
   if (!program) return [];
@@ -193,6 +212,10 @@ export function blockEvidence(program: string, state: Record<string, unknown>, r
     if (!query || seen.has(query.key) || !Object.hasOwn(results, query.key)) continue;
     seen.add(query.key);
     const item = queryEvidence(query.tool, results[query.key]);
+    if (item?.tool === "technical_analysis_chart") {
+      const periods = matchingRsiPeriods(program, query.statementId, state);
+      if (periods.length) item.data.rsi = rsiReadings(results[query.key], periods.slice(0, 8));
+    }
     if (item) evidence.push(item);
     if (evidence.length === 3) break;
   }

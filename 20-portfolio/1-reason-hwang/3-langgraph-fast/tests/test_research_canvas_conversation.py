@@ -1006,7 +1006,7 @@ async def test_quarterly_revenue_uses_the_same_sec_facts_in_three_cards():
     assert '"date": "2025-03-31", "매출 (십억 USD)": 25.5' in chart
     assert '"date": "2025-06-30", "매출 (십억 USD)": 26.7' in chart
     assert "999" not in table + chart and "888" not in table + chart
-    assert "4개 분기 중 SEC 공시에서 2개 분기 확인" in source
+    assert "8개 분기 중 SEC 공시에서 2개 분기 확인" in source
     assert "가장 최근 표시 분기의 SEC 공시" in source
     assert "/320193/june" in source
     assert "추이 차트" in events[-2]["message"]

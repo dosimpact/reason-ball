@@ -63,9 +63,9 @@ tests {
     expect(document.conversation).to.have.length(1);
     expect(document.conversation[0].question).to.equal(question);
     expect(document.conversation[0].answer).to.equal(streamAnswer.message);
-    expect(document.blocks.map(block => block.title)).to.include.members(["AAPL 분기 매출 (USD)", "AAPL 매출 추이"]);
-    expect(document.program).to.include("Table(").and.include("Chart(").and.include("95359000000")
-      .and.include("https://www.sec.gov/edgar/browse/?CIK=320193");
+    expect(document.blocks.map(block => block.title)).to.include.members(["AAPL 분기 매출 표", "AAPL 분기 매출 추이", "AAPL 분기 매출 · 출처 및 제한"]);
+    expect(document.program).to.include("Table(").and.match(/(?:Chart|FinancialSeriesChart)\(/).and.include("95.359").and.include("매출 (십억 USD)")
+      .and.include("https://www.sec.gov/Archives/edgar/data/320193/000032019325000057/0000320193-25-000057-index.htm");
     expect(document.program).not.to.include("391035000000");
     expect(document.program).not.to.include("24780000000");
   }

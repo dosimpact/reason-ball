@@ -103,7 +103,7 @@ def test_reject_unsupported_and_invalid_parameters():
         AgentIndicator(name="MACD", fastperiod=30, slowperiod=20)
 
 
-def test_week_finalizes_next_monday():
+def test_week_with_unknown_close_waits_for_local_weekend():
     zone = ZoneInfo("America/New_York")
     monday = datetime(2026, 11, 2, tzinfo=zone).date()
     metadata = {"exchangeTimezoneName": str(zone)}
@@ -295,3 +295,47 @@ def test_legacy_snapshot_uses_requested_indicator_parameters_without_series():
         item["name"] for item in state["analysis_result"]["indicators"]
     ]
     assert all("series" not in item for item in instances)
+
+
+@pytest.mark.parametrize(("timezone", "exchange", "hour", "minute"), [
+    ("America/New_York", "PCX", 16, 0),
+    ("Asia/Seoul", "KSC", 15, 30),
+])
+def test_stock_week_includes_friday_close_and_weekend(timezone, exchange, hour, minute):
+    from datetime import timedelta
+
+    zone = ZoneInfo(timezone)
+    monday = datetime(2026, 12, 7, tzinfo=zone)
+    end = datetime(2026, 12, 11, hour, minute, tzinfo=zone)
+    metadata = {
+        "exchangeTimezoneName": timezone,
+        "exchangeName": exchange,
+        "instrumentType": "EQUITY",
+        "currentTradingPeriod": {"regular": {"end": end.replace(minute=0).timestamp()}},
+    }
+    before = (end - timedelta(seconds=1)).astimezone(ZoneInfo("UTC"))
+    assert _is_partial_week(monday.date(), metadata, now=before)
+    assert _is_partial_bar(end.date(), metadata, now=before)
+    assert not _is_partial_week(monday.date(), metadata, now=end)
+    assert not _is_partial_week(monday.date(), metadata, now=monday + timedelta(days=6))
+    del metadata["currentTradingPeriod"]
+    assert not _is_partial_week(monday.date(), metadata, now=monday + timedelta(days=5))
+    metadata["instrumentType"] = "CRYPTOCURRENCY"
+    assert _is_partial_week(monday.date(), metadata, now=monday + timedelta(days=6))
+
+
+def test_weekly_special_close_and_holiday():
+    zone = ZoneInfo("America/New_York")
+    early_close = datetime(2026, 11, 27, 13, tzinfo=zone)
+    metadata = {
+        "exchangeTimezoneName": str(zone),
+        "currentTradingPeriod": {"regular": {"end": early_close}},
+    }
+    monday = datetime(2026, 11, 23).date()
+    assert _is_partial_week(monday, metadata, now=early_close.replace(hour=12))
+    assert not _is_partial_week(monday, metadata, now=early_close)
+    holiday_week = datetime(2026, 12, 21).date()
+    metadata["currentTradingPeriod"]["regular"]["end"] = datetime(2026, 12, 28, 16, tzinfo=zone)
+    metadata["regularMarketTime"] = datetime(2026, 12, 24, 13, tzinfo=zone)
+    assert not _is_partial_week(holiday_week, metadata, now=datetime(2026, 12, 24, 16, tzinfo=zone))
+    assert _is_partial_week(holiday_week, metadata, now=datetime(2026, 12, 23, 16, tzinfo=zone))

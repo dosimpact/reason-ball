@@ -1,4 +1,5 @@
-import { parseExpression, tokenize, walkAST } from "@openuidev/lang-core";
+import { rsiWarmup } from "@/shared/lib/canvas-rsi";
+import { parseExpression, tokenize } from "@openuidev/lang-core";
 import type { FinancialSnapshot } from "@/shared/ui/intelligent-ui";
 import { bindingValue } from "./canvas-query-context";
 import { canvasStatements, reachableCanvasReferences, splitSource } from "./canvas-program";
@@ -92,24 +93,6 @@ export function projectCanvasPeriod(snapshot: Snapshot) {
   };
 }
 
-export function matchingRsiPeriods(program: string, queryId: string, state: Record<string, unknown>) {
-  const statements = canvasStatements(program);
-  const periods = new Set<number>();
-  for (const source of statements.values()) {
-    if (!source.includes("ResearchCanvasRsi")) continue;
-    walkAST(parseExpression(tokenize(source)), node => {
-      if (node.k !== "Comp" || node.name !== "ResearchCanvasRsi") return;
-      const [data, input] = node.args;
-      if (data?.k !== "Ref" || data.n !== queryId) return;
-      const value = input?.k === "StateRef"
-        ? bindingValue(state[input.n] ?? Number(statements.get(input.n)))
-        : input?.k === "Num" ? input.v : undefined;
-      if (typeof value === "number" && Number.isInteger(value) && value >= 2 && value <= 50) periods.add(value);
-    });
-  }
-  return [...periods];
-}
-
 type Bars = FinancialSnapshot["bars"];
 
 export function comparablePriceWindows(current: FinancialSnapshot, history: FinancialSnapshot, count: number) {
@@ -118,7 +101,7 @@ export function comparablePriceWindows(current: FinancialSnapshot, history: Fina
   const dates = history.bars.map(bar => bar.time);
   if (!dates.every((date, index) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && (!index || dates[index - 1] < date))
     || !current.bars.every((bar, index) => bar.time === dates[index + count])) return undefined;
-  return { current: current.bars, previous: history.bars.slice(0, count) };
+  return { current: current.bars, previous: history.bars.slice(0, count), prior: [rsiWarmup(current), rsiWarmup(history)] };
 }
 
 export function summarizePriceWindow(bars: Bars) {
