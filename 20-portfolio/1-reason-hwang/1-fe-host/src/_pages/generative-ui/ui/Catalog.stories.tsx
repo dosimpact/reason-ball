@@ -22,6 +22,12 @@ export const TradingViewChart: Story = {
       await waitFor(() => expect(chart.querySelectorAll("canvas").length).toBeGreaterThan(1));
     }
     await expect(canvas.getByText("표시할 가격 데이터가 없습니다.")).toBeVisible();
+    const example = within(canvas.getByRole("region", { name: "캔들·거래량·SMA·RSI·MACD" }));
+    await expect(example.queryByText("캔들·거래량·SMA·RSI·MACD")).not.toBeInTheDocument();
+    await expect(example.queryByText("렌더링 결과")).not.toBeInTheDocument();
+    const emptyExample = within(canvas.getByRole("region", { name: "빈 데이터 안내" }));
+    await expect(emptyExample.getByText("OpenUI Lang 코드").closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(emptyExample.getByText("OpenUI Lang 코드"));
     const editor = canvas.getByRole("textbox", { name: "FinancialChartPlot 빈 데이터 안내 코드" });
     const panel = within(editor.closest("section")!);
     await userEvent.clear(editor);
@@ -211,6 +217,7 @@ export const ResearchCanvas: Story = {
     await expect(canvas.getByRole("button", { name: /^Canvas \d+$/ })).toHaveAttribute("aria-pressed", "true");
     const blocks = within(canvas.getByRole("region", { name: "리서치 캔버스 블록" }));
     await expect(blocks.getByRole("link", { name: /^표 / })).toHaveAttribute("href", "#research-canvas-table");
+    await userEvent.click(canvas.getByText("OpenUI Lang 코드"));
     const editor = canvas.getByRole("textbox", { name: "표 표 코드" }) as HTMLTextAreaElement;
     await expect(editor.value).toContain("Table");
     const preview = canvas.getByRole("group", { name: "렌더링 결과" });

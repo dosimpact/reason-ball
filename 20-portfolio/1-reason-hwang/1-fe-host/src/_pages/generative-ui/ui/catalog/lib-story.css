@@ -182,7 +182,7 @@
 }
 
 .story-heading {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 .story-heading h2 {
@@ -228,7 +228,6 @@
 }
 
 .story-example {
-  container: example / inline-size;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -236,57 +235,45 @@
   color: var(--card-foreground);
 }
 
-.story-example-header {
-  padding: 0.875rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.story-example-header h3 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.story-example-header p {
-  margin-top: 0.25rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-}
-
-.story-example-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.story-render,
-.story-code {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.story-preview {
   min-width: 0;
+  overflow: auto;
   padding: clamp(0.75rem, 2cqi, 1rem);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .story-code {
   border-top: 1px solid var(--border);
+  padding-inline: 1rem;
 }
 
-.story-pane-label {
+.story-code summary,
+.story-reference summary {
+  cursor: pointer;
   color: var(--muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
-.story-preview {
-  min-width: 0;
-  min-height: 4rem;
-  flex: 1;
-  overflow: auto;
-  padding: clamp(0.625rem, 2cqi, 1rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--background);
+.story-code summary {
+  padding-block: 0.625rem;
+}
+
+.story-code summary:hover,
+.story-reference summary:hover {
   color: var(--foreground);
+}
+
+.story-reference p,
+.story-reference code {
+  margin-top: 0.5rem;
+}
+
+.story-code-actions,
+.story-code .story-note {
+  padding-block: 0.75rem;
 }
 
 .story-code .story-code-editor {
@@ -344,16 +331,5 @@
 
   .story-nav-items {
     display: grid;
-  }
-}
-
-@container example (min-width: 46rem) {
-  .story-example-grid:not([data-wide-preview]) {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-  }
-
-  .story-example-grid:not([data-wide-preview]) .story-code {
-    border-top: 0;
-    border-inline-start: 1px solid var(--border);
   }
 }

@@ -22,6 +22,7 @@ test('Catalog search, state, edit and reset', async ({ page }) => {
   await page.getByRole('combobox', { name: '도시', exact: true }).click();
   await page.getByRole('option', { name: '부산', exact: true }).click();
   await expect(page.getByText('선택: 부산', { exact: true })).toBeVisible();
+  await page.getByRole('region', { name: '문자열 옵션' }).getByText('OpenUI Lang 코드').click();
   await page.getByRole('textbox', { name: 'Select 문자열 옵션 코드', exact: true }).fill('root = Col([Text("카탈로그 편집 확인")]);');
   await page.getByRole('button', { name: '코드 적용', exact: true }).first().click();
   await expect(page.getByText('카탈로그 편집 확인', { exact: true })).toBeVisible();
