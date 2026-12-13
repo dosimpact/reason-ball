@@ -3,15 +3,9 @@
 import { Table as ShadcnTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
+import { fieldLabel } from "./field-label";
 import { inline } from "./markdown";
 
-const headerLabels: Record<string, string> = {
-  quarterlySource: "분기 수치 출처", netIncome: "순이익", dilutedEps: "희석 주당순이익",
-  fiscalYear: "회계연도", fiscalQuarter: "회계분기", periodStart: "기간 시작일", periodEnd: "기간 종료일",
-  year: "연도", quarter: "분기", filingUrl: "공시 원문", filed: "제출일", form: "공시 유형",
-  revenue: "매출", value: "값", yoy: "전년 동기 대비", yoyPct: "전년 동기 대비 (%)",
-  date: "관측일", unit: "단위", sourceUrl: "출처", accession: "접수번호",
-};
 const yearColumn = /^(?:(?:fiscal\s*)?year|fy|(?:회계|결산|기준)?\s*[연년]도?)$/i;
 const NUMERIC = /^[-+−]?[$€£¥₹]?\s?\d[\d,]*(\.\d+)?\s?(%|[kKmMbB]|bn)?$/;
 const isElement = (value: unknown) => !!value && typeof value === "object" && (value as { type?: unknown }).type === "element";
@@ -43,7 +37,7 @@ export const Table = defineComponent({
             <TableRow>
               {columns.map((c, i) => (
                 <TableHead key={i} className={numeric[i] ? "text-right tabular-nums" : undefined}>
-                  {Object.hasOwn(headerLabels, c) ? headerLabels[c] : c}
+                  {fieldLabel(c)}
                 </TableHead>
               ))}
             </TableRow>

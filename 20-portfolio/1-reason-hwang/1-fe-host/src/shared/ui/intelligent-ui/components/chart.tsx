@@ -4,6 +4,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { z } from "zod/v4";
 import { chartColor, chartSeriesToken } from "./chart-colors";
+import { fieldLabel } from "./field-label";
 
 type Row = Record<string, unknown>;
 type Format = (value: number, compact?: boolean) => string;
@@ -70,7 +71,7 @@ function Legend({ series, seriesColors, referenceLines }: Pick<Spec, "series" | 
       {series.map((s, i) => (
         <span key={s}>
           <i style={{ background: seriesColors[i] }} />
-          {s}
+          {fieldLabel(s)}
         </span>
       ))}
       {referenceLines.map((line, index) => (
@@ -156,7 +157,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
   const tip = hover === null ? null : rows[hover];
   return (
     <div className="iui-chart-plot" style={{ height }}>
-      <svg width={width} height={height} role="img" aria-label={`${type} chart of ${series.join(", ")} by ${x}`}
+      <svg width={width} height={height} role="img" aria-label={`${type} chart of ${series.map(fieldLabel).join(", ")} by ${fieldLabel(x)}`}
         aria-describedby={tip ? tooltipId : undefined} tabIndex={0}
         onPointerEnter={onMove} onPointerMove={onMove} onPointerDown={onMove}
         onPointerLeave={() => setPointer(null)}
@@ -273,7 +274,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
           {series.map((s, si) => (
             <span key={s}>
               <i style={{ background: hover !== null && bars.includes(s) ? spec.barColor?.(hover, s) ?? seriesColors[si] : seriesColors[si] }} />
-              {s}
+              {fieldLabel(s)}
               <b>{tip[s] == null ? "—" : (isSecondary(s) ? secondaryFormat : format)(num(tip[s]))}</b>
             </span>
           ))}
@@ -313,7 +314,7 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
   const tip = hover && rows[hover.i];
   return (
     <div className="iui-chart-plot" style={{ height }}>
-      <svg width={width} height={height} role="img" aria-label={`scatter chart of ${series.join(", ")} by ${x}`} onPointerLeave={() => setHover(null)}>
+      <svg width={width} height={height} role="img" aria-label={`scatter chart of ${series.map(fieldLabel).join(", ")} by ${fieldLabel(x)}`} onPointerLeave={() => setHover(null)}>
         {ya.ticks.map((t) => (
           <g key={`y${t}`}>
             <line x1={pad.left} x2={pad.left + w} y1={py(t)} y2={py(t)} className="iui-chart-grid" strokeDasharray="3 4" />
@@ -329,9 +330,9 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
       </svg>
       {tip && hover && (
         <div className="iui-chart-tooltip" style={{ left: Math.min(Math.max(px(num(tip[x])), 70), width - 70), top: Math.max(0, py(num(tip[series[hover.si]])) - 70) }}>
-          <strong>{name ? String(tip[name]) : series[hover.si]}</strong>
-          <span>{x} <b>{num(tip[x]).toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>
-          <span><i style={{ background: seriesColors[hover.si] }} />{series[hover.si]} <b>{format(num(tip[series[hover.si]]))}</b></span>
+          <strong>{name ? String(tip[name]) : fieldLabel(series[hover.si])}</strong>
+          <span>{fieldLabel(x)} <b>{num(tip[x]).toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></span>
+          <span><i style={{ background: seriesColors[hover.si] }} />{fieldLabel(series[hover.si])} <b>{format(num(tip[series[hover.si]]))}</b></span>
         </div>
       )}
     </div>
@@ -349,7 +350,7 @@ function Pie({ spec, width }: { spec: Spec; width: number }) {
   const point = (radius: number, a: number) => `${(r + radius * Math.cos(a)).toFixed(2)},${(r + radius * Math.sin(a)).toFixed(2)}`;
   return (
     <div className="iui-pie">
-      <svg width={size} height={size} role="img" aria-label={`${spec.type} chart of ${key ?? "values"} by ${spec.x}`}>
+      <svg width={size} height={size} role="img" aria-label={`${spec.type} chart of ${fieldLabel(key ?? "values")} by ${fieldLabel(spec.x)}`}>
         {items.map((item, i) => {
           const sweep = (item.value / total) * Math.PI * 2;
           const a0 = angle;

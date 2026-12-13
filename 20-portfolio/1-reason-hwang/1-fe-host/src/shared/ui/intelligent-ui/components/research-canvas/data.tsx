@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldLabel } from "../field-label";
 import { defineComponent } from "@openuidev/react-lang";
 import { createContext, useContext } from "react";
 import { z } from "zod/v4";
@@ -81,7 +82,7 @@ function ResearchCanvasDataView({ props }: { props: z.infer<typeof propsSchema> 
             {row.fiscalQuarter && <><strong>{row.fiscalYear ? `FY${row.fiscalYear} ` : ""}{row.fiscalQuarter}</strong><br /></>}
             {row.periodStart ? `${row.periodStart} ~ ` : ""}{row.periodEnd}
           </TableCell>
-          <TableCell className="whitespace-normal">{row.label}</TableCell>
+          <TableCell className="whitespace-normal">{fieldLabel(row.label)}</TableCell>
           <TableCell className="text-right tabular-nums">{format.format(row.value)}{!sharedUnit && row.unit && ` ${row.unit}`}</TableCell>
           <TableCell>{url && SEC_SOURCE.test(url) ? <a className="underline" href={url} target="_blank" rel="noreferrer">{row.form} · {row.filed}</a> : <span title={row.accession}>{row.form} · {row.filed}</span>}</TableCell>
         </TableRow>;
