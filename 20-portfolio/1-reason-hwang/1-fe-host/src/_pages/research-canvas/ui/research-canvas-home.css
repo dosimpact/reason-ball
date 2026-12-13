@@ -144,7 +144,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 1rem;
-  margin-top: 0.625rem;
+  margin-top: 1.25rem;
 }
 
 .research-canvas-home-resources:has(> :nth-child(2)) {
@@ -274,13 +274,10 @@
   white-space: nowrap;
 }
 
-.research-canvas-more-examples[open] > summary {
+.research-canvas-home-resources h3 {
   margin-bottom: 0.5rem;
-}
-
-.research-canvas-more-examples > summary {
-  background: var(--card);
-  border: 1px solid var(--border);
+  font-size: 0.9375rem;
+  font-weight: 650;
 }
 
 .research-canvas-workbook-copy {

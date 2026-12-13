@@ -171,8 +171,8 @@ test("starters and topics fill an editable question before the user submits it",
   expect(fixture.writes).toHaveLength(0);
 
   const topics = page.getByRole("region", { name: "주제별 캔버스" });
-  await expect(topics).toBeHidden();
-  await page.locator("summary").filter({ hasText: /^주제별 캔버스$/ }).click();
+  await expect(topics).toBeVisible();
+  await expect(page.getByRole("heading", { name: "분류별 질문" })).toBeVisible();
   await topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제/ }).click();
   await expect(input).toHaveValue(/최근 13주의 연준 순유동성/);
   await expect(input).toBeFocused();

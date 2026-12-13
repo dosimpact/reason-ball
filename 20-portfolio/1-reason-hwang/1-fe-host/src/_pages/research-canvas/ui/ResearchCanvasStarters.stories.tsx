@@ -23,17 +23,16 @@ export const BrowseAndRun: Story = {
   args: { secPilotAvailable: true },
   play: async ({ canvasElement, args }) => {
     const starters = within(within(canvasElement).getByRole("region", { name: "시작 질문" }));
-    const more = starters.getByText("시작 질문 더 보기", { selector: "summary" });
-    await expect(more.closest("details")!.open).toBe(false);
+    await expect(starters.getByRole("heading", { name: "분류별 질문" })).toBeVisible();
     const representative = within(starters.getByRole("list", { name: "대표 질문" }));
     await expect(representative.getAllByRole("button")).toHaveLength(representativeQuestions.length);
     for (const question of representativeQuestions) {
       await expect(starters.getByRole("button", { name: `${question} 질문에 넣기` })).toBeVisible();
     }
-    await userEvent.click(more);
     for (const group of researchCanvasStarterGroups) {
       const summary = starters.getByText(group.label, { selector: "summary", exact: true });
       const details = summary.closest("details")!;
+      await expect(summary).toBeVisible();
       await expect(details.open).toBe(false);
       await userEvent.click(summary);
       for (const question of group.questions.filter(question => !representativeQuestions.includes(question))) {
@@ -60,7 +59,6 @@ export const Disabled: Story = {
   args: { disabled: true, onFillQuestion: fn() },
   play: async ({ canvasElement, args }) => {
     const starters = within(within(canvasElement).getByRole("region", { name: "시작 질문" }));
-    await userEvent.click(starters.getByText("시작 질문 더 보기", { selector: "summary" }));
     const group = researchCanvasStarterGroups[1];
     const summary = starters.getByText(group.label, { selector: "summary", exact: true });
     await userEvent.click(summary);
@@ -77,7 +75,6 @@ export const Disabled: Story = {
 export const PilotUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const starters = within(canvasElement);
-    await userEvent.click(starters.getByText("시작 질문 더 보기", { selector: "summary" }));
     await userEvent.click(starters.getByText("SEC 그래프로 보는 기업 관계", { selector: "summary", exact: true }));
     for (const question of secPilotStarterQuestions) {
       await expect(starters.queryByRole("button", { name: `${question} 질문에 넣기` })).not.toBeInTheDocument();

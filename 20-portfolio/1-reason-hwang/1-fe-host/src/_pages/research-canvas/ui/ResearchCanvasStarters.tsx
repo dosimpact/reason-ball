@@ -29,8 +29,8 @@ export function ResearchCanvasStarters({ disabled, onFillQuestion, secPilotAvail
         {representativeQuestions.map(renderQuestion)}
       </ul>
       <div className="research-canvas-home-resources">
-        <details className="research-canvas-more-examples">
-          <summary>시작 질문 더 보기<ChevronDown aria-hidden="true" /></summary>
+        <div>
+          <h3>분류별 질문</h3>
           <div className="research-canvas-starter-groups">
             {researchCanvasStarterGroups.map(group => (
               <details key={group.id}>
@@ -42,12 +42,12 @@ export function ResearchCanvasStarters({ disabled, onFillQuestion, secPilotAvail
               </details>
             ))}
           </div>
-        </details>
+        </div>
         {topicExamples && (
-          <details className="research-canvas-more-examples">
-            <summary id="research-canvas-workbooks-title">주제별 캔버스<ChevronDown aria-hidden="true" /></summary>
+          <div>
+            <h3 id="research-canvas-workbooks-title">주제별 캔버스</h3>
             {topicExamples}
-          </details>
+          </div>
         )}
       </div>
     </section>

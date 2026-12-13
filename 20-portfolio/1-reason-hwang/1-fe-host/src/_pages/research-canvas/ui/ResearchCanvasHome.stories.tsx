@@ -42,12 +42,9 @@ export const Workspace: Story = {
     const representative = within(starters.getByRole("list", { name: "대표 질문" }));
     await expect(representative.getAllByRole("button")).toHaveLength(3);
     const topicSection = canvas.getByRole("region", { name: "주제별 캔버스" });
-    await expect(topicSection).not.toBeVisible();
-    const moreQuestions = starters.getByText("시작 질문 더 보기", { selector: "summary" });
-    const topicToggle = starters.getByText("주제별 캔버스", { selector: "summary" });
-    topicToggle.focus();
-    await userEvent.keyboard("{Enter}");
-    await expect(moreQuestions.closest("details")!.open).toBe(false);
+    await expect(topicSection).toBeVisible();
+    await expect(starters.getByRole("heading", { name: "분류별 질문" })).toBeVisible();
+    await expect(starters.getByRole("heading", { name: "주제별 캔버스" })).toBeVisible();
     const topics = within(topicSection);
     await expect(topics.getAllByRole("button")).toHaveLength(7);
     await userEvent.click(topics.getByRole("button", { name: /^글로벌 유동성 대시보드 예제.*질문에 넣기$/ }));
@@ -73,8 +70,8 @@ export const MobileDark: Story = {
     const home = canvas.getByRole("region", { name: "분석을 한 캔버스에서." });
     await expect(home.scrollWidth).toBeLessThanOrEqual(home.clientWidth);
     await expect(canvas.getByRole("combobox", { name: "저장된 캔버스" })).toBeVisible();
-    await expect(canvas.getByText("시작 질문 더 보기", { selector: "summary" })).toBeVisible();
-    await expect(canvas.getByText("주제별 캔버스", { selector: "summary" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "분류별 질문" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "주제별 캔버스" })).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "분석을 한 캔버스에서." })).toHaveStyle({ fontSize: "26px" });
   },
 };
