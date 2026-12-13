@@ -12,6 +12,7 @@ import {
   canvasGridBlocks, canvasBlockPresentation, canvasInitialState, canvasStatements, extractBlockProgram, isLegacyCanvasBlock, materializeCanvas, pruneCanvasProgram, renderCanvasProgram, visibleCanvasSiblings, type CanvasDropPosition,
 } from "../model/canvas-program";
 import { createCanvasTools } from "../model/canvas-tools";
+import { currentValuations } from "../model/canvas-valuation-summary";
 import { projectCanvasPeriod, withCanvasPeriodSettings } from "../model/canvas-period";
 import { canvasPanelEvidence, compactQueryEvidence, declarationsWithQueries, evaluateCanvasQueries, type canvasQueryBlockers } from "../model/canvas-query-context";
 import type { CanvasSelectionMode } from "../model/canvas-selection";
@@ -19,6 +20,7 @@ import { orderedCanvasGridIds, packCanvasGrid, reorderCanvasGrid } from "../mode
 import { ResearchCanvasLayout, type CanvasLayouts } from "./ResearchCanvasLayout";
 import { ResearchCanvasQuerySources } from "./ResearchCanvasQuerySources";
 import { ResearchCanvasPeriodComparison } from "./ResearchCanvasPeriod";
+import { ResearchCanvasValuationSummary } from "./ResearchCanvasValuationSummary";
 import { useCanvasDrag } from "./use-canvas-drag";
 
 type CanvasMode = "editor" | "shared" | "snapshot";
@@ -39,6 +41,7 @@ type Props = {
   onStateUpdate?: (state: Record<string, unknown>) => void;
   onData?: (id: string, data: unknown, ready: boolean) => void;
   queryBlockers?: ReturnType<typeof canvasQueryBlockers>;
+  queryFailures?: ReadonlySet<string>;
   onQueryData?: (key: string, data: unknown, ready: boolean, failed?: boolean) => void;
   onQueryReady?: (ready: boolean) => void;
   onQuote?: (quote: { id: string; text: string }) => void;
@@ -46,6 +49,7 @@ type Props = {
 
 type Drop = { id?: string; position: CanvasDropPosition };
 const noResults: Record<string, unknown> = {};
+const noFailures: ReadonlySet<string> = new Set();
 
 function isBlockContent(target: EventTarget) {
   return target instanceof Element && !target.closest("input, select, button, a, summary, textarea, [contenteditable], .iui-rich-text");
@@ -88,7 +92,7 @@ function BlockSource({ block, ancestors }: { block: Block; ancestors: Block[] })
 }
 
 export function ResearchCanvasGrid({
-  snapshot, queryResults = noResults, busy, frozen: legacyFrozen = false, mode = legacyFrozen ? "snapshot" : "editor", savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote, queryBlockers,
+  snapshot, queryResults = noResults, busy, frozen: legacyFrozen = false, mode = legacyFrozen ? "snapshot" : "editor", savingState = false, selected = [], onSelect, onPatch, onLayouts, onRemove, onMove, onStateUpdate, onData, onQueryData, onQueryReady, onQuote, queryBlockers, queryFailures = noFailures,
 }: Props) {
   const frozen = mode === "snapshot";
   const shared = mode === "shared";
@@ -113,6 +117,18 @@ export function ResearchCanvasGrid({
   const presentation = useMemo(() => canvasBlockPresentation(current), [current]);
   const blocksById = useMemo(() => new Map(current.blocks.map(block => [block.id, block])), [current.blocks]);
   const initialState = useMemo(() => withCanvasPeriodSettings(canvasInitialState(current, readOnly), { compare: false }), [current, readOnly]);
+  const [activeInputs, setActiveInputs] = useState<{ program: string; state: Record<string, unknown> }>();
+  const valuationSummary = useMemo(() => {
+    const renderedState = activeInputs?.program === program ? { ...initialState, ...activeInputs.state } : initialState;
+    const failures = shared
+      ? new Set(Object.entries(sharedQueries).filter(([, result]) => result.failed).map(([key]) => key))
+      : queryFailures;
+    return currentValuations(projected.program ?? "", renderedState, results, current.blocks, failures);
+  }, [activeInputs, current.blocks, initialState, program, projected.program, queryFailures, results, shared, sharedQueries]);
+  const recordInputs = useCallback((state: Record<string, unknown>) => {
+    setActiveInputs({ program, state });
+    onStateUpdate?.(state);
+  }, [onStateUpdate, program]);
   const panelEvidence = useMemo(() => {
     const entries = new Map(Array.from(evidencePrograms, ([id, source]) =>
       [id, canvasPanelEvidence(source, initialState, results, current.blocks, frozen)] as const));
@@ -332,6 +348,9 @@ export function ResearchCanvasGrid({
           <span>{query.type === "fred" ? query.series : query.ticker}</span>
           {!failedQueries?.length && <BlockRefresh disabled={busy} statements={queryStatements} />}
         </div>}
+        {!!valuationSummary.length && block.declaration?.startsWith("cash") && /초기 가정과 비교|가정 변경/.test(block.title) && (
+          <p className="research-canvas-valuation-history">이 표와 해석은 작성 당시 가정을 기록합니다. 수정한 가정의 판단은 상단 ‘현재 가치평가 비교’에서 확인하세요.</p>
+        )}
         <ResearchCanvasSourceContext.Provider value={{ urls: sourceUrls, evidence: entries.flatMap(entry => compactQueryEvidence(entry) ?? []) }}>
           {children}
         </ResearchCanvasSourceContext.Provider>
@@ -351,6 +370,7 @@ export function ResearchCanvasGrid({
       aria-hidden="true" style={{ left: drag.markerRect.left, top: drag.markerRect.top, width: drag.markerRect.width, height: drag.markerRect.height }}>
       <span>{landingText}</span>
     </div>, document.body)}
+    <ResearchCanvasValuationSummary rows={valuationSummary} />
     <ResearchCanvasPeriodComparison projection={projection} results={results} frozen={readOnly} />
     {current.blocks.length > 0 && <CanvasGridContext.Provider value={(ids, children) => <ResearchCanvasLayout ids={ids} blocks={current.blocks} layouts={layouts}>
       {ids.map((id, index) => <CanvasBlockBoundary key={id} id={id} title={blocksById.get(id)?.title ?? ""}>
@@ -360,7 +380,7 @@ export function ResearchCanvasGrid({
       <CanvasBoundaryContext.Provider value={boundary}>
         <fieldset className="research-canvas-runtime" data-frozen={readOnly} disabled={inputsLocked && !shared} inert={(busy && !savingState) || undefined}>
           <OutputView program={program} tools={tools} readOnly={inputsLocked} disableInputs={shared} initialState={initialState}
-            onStateUpdate={inputsLocked ? undefined : onStateUpdate} />
+            onStateUpdate={inputsLocked ? undefined : recordInputs} />
         </fieldset>
       </CanvasBoundaryContext.Provider>
     </CanvasGridContext.Provider>}

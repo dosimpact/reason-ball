@@ -1344,7 +1344,7 @@ export function ResearchCanvasPage({ guest = false }: { guest?: boolean }) {
             edit(current => removeCanvasBlock(snapshotResearchCanvas(current), id));
           }}
           onMove={(id, targetId, position) => edit(current => moveCanvasBlock(snapshotResearchCanvas(current), id, targetId, position))}
-          queryBlockers={queryBlockers}
+          queryBlockers={queryBlockers} queryFailures={queryFailures}
           onStateUpdate={recordCanvasState} onQueryReady={setQueriesReady} onQueryData={(key, value, ready, failed) => {
             setQueryFailures(previous => {
               if (previous.has(key) === !!failed) return previous;
