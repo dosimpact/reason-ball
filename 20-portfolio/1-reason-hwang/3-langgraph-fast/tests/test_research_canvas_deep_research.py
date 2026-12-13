@@ -442,3 +442,58 @@ async def test_research_loop_verifies_proposed_fred_series_before_lookup(monkeyp
     assert queries == ["HOUST"]
     assert result.brief == "HOUST reported 1,366 thousand units in January 2025."
     assert not result.observations
+
+
+@pytest.mark.asyncio
+async def test_saved_canvas_staged_edit_has_separate_bounded_summary(monkeypatch):
+    import asyncio
+    import time
+
+    from graph.agents.research_canvas_agent.nodes import deep_research
+
+    class SlowSummary(FakeMessagesListChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if any(isinstance(message, ToolMessage) for message in messages):
+                await asyncio.sleep(30)
+            return await super()._agenerate(messages, stop, run_manager, **kwargs)
+
+    async def stage(operations, observations):
+        return {"status": "staged", "operations": operations}
+
+    async def read(query):
+        pytest.fail("Follow-up edit does not need a connector")
+
+    monkeypatch.setattr(deep_research, "_POST_EDIT_SUMMARY_SECONDS", 0.04)
+    model = SlowSummary(responses=[_call(
+        "edit_canvas", {"operations": [{"kind": "move", "blockId": "a", "direction": "down"}]}, "move",
+    )])
+    start = time.monotonic()
+    result = await deep_research.research_brief(
+        model, "선택한 카드를 아래로 이동해 주세요.", None, read, lambda _: None,
+        canvas={"newCanvas": False}, stage_canvas_edit=stage,
+    )
+    assert time.monotonic() - start < 4
+    assert result.completed and result.summary_pending
+    assert "최종 요약을 마치지" in result.brief
+
+
+@pytest.mark.asyncio
+async def test_saved_canvas_timeout_before_edit_does_not_recover():
+    class FailBeforeEdit(FakeMessagesListChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            raise TimeoutError
+
+    async def not_used(*_args):
+        pytest.fail("Timed out before a validated edit")
+
+    result = await research_brief(
+        FailBeforeEdit(responses=[]), "선택한 카드를 수정해 주세요.", None, not_used, lambda _: None,
+        canvas={"newCanvas": False}, stage_canvas_edit=not_used,
+    )
+    assert not result.completed and not result.summary_pending

@@ -280,8 +280,8 @@ async def _research_step(state: ResearchCanvasState, action, *, asynchronous: bo
         partial = research.fail(error)
         guard = research.dependencies.guard
         # Never commit an interrupted edit or a result pending mandatory filing verification.
-        if action is call_model and guard.validated_edit and not guard.sec_rechecks:
-            # Only the post-edit summary timed out. The validated batch already exists.
+        if (partial.summary_pending or action is call_model) and guard.validated_edit and not guard.sec_rechecks:
+            # A validated batch already exists. No incomplete sibling edit is committed.
             research.state.update(answer=AIMessage(content=partial.brief), route="__end__")
         elif (partial.observations and not guard.sec_rechecks and not guard.edit_attempts
                 and action in (run_tools, call_model)):

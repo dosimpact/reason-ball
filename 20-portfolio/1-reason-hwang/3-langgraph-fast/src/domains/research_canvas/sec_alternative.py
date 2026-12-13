@@ -1,6 +1,8 @@
 """Build a bounded vocabulary graph from public SEC documents for a single request."""
 
 import asyncio
+import sqlite3
+from .lexical_store import LexicalStore
 import json
 import re
 from collections import defaultdict
@@ -655,8 +657,14 @@ def _findings(rows, topics, ai_requested):
     return " ".join(contrasts[:2])
 
 
-async def filing_alternative(question: str) -> dict:
-    """Return directly citable passages and paths. No DB, vectors or model calls."""
+async def indexed_filings(question: str) -> dict:
+    return await filing_alternative(question, store=LexicalStore())
+
+
+async def filing_alternative(
+    question: str, *, store=None, refresh=False, offline=False
+) -> dict:
+    """Use a daily topic index for approved vocabulary. Do not persist free text."""
     dates = _DAY.findall(question)
     try:
         cutoff = (
@@ -680,7 +688,7 @@ async def filing_alternative(question: str) -> dict:
             "mode": "edgar_request_graph",
         }
 
-    async def lookup(term, context):
+    async def fetch(term, context):
         try:
             async with asyncio.timeout(30):
                 return await asyncio.to_thread(
@@ -695,11 +703,68 @@ async def filing_alternative(question: str) -> dict:
         except TimeoutError:
             return [], "timed_out"
 
-    groups = await asyncio.gather(*(lookup(*topic) for topic in topics))
+    async def lookup(term, context):
+        if not store or term not in _VOCABULARY or dates or requested_forms:
+            return (
+                (*await fetch(term, context), "request", "")
+                if not offline
+                else ([], "search_unavailable", "miss", "")
+            )
+        scope = store.key(term, context, forms, ai_requested, include_exhibits)
+        try:
+            saved = await asyncio.to_thread(store.read, scope, cutoff)
+        except (sqlite3.Error, OSError, ValueError, KeyError):
+            saved = None
+        if saved and (offline or (not refresh and saved[1][0] == cutoff.isoformat())):
+            group, meta = saved
+            return (
+                group,
+                meta[2],
+                "stored",
+                f"{term.label} · 색인 기준 {meta[0]} · 수집 {meta[1]}"
+                + (f" · 최근 갱신 실패 {meta[3]}" if meta[3] else ""),
+            )
+        if offline:
+            return [], "search_unavailable", "miss", ""
+        group, status = await fetch(term, context)
+        try:
+            updated = await asyncio.to_thread(
+                store.update, scope, cutoff, group, status, _graph(group)
+            )
+        except (sqlite3.Error, OSError):
+            updated = False
+        if updated:
+            return (
+                group,
+                status,
+                "refreshed",
+                f"{term.label} · EDGAR 수집 후 로컬 색인 저장",
+            )
+        if saved:
+            return (
+                saved[0],
+                saved[1][2],
+                "stale",
+                f"{term.label} · 갱신 실패({status}), {saved[1][0]}까지의 이전 색인만 표시합니다. 최신 여부 미확인.",
+            )
+        return (
+            group,
+            status,
+            "request",
+            f"{term.label} · 저장 실패 또는 자료 부족, 요청별 원문 조회 범위",
+        )
+
+    results = await asyncio.gather(*(lookup(*topic) for topic in topics))
+    groups = [(group, status) for group, status, _, _ in results]
+    modes = {mode for _, _, mode, _ in results}
+    indexed = modes <= {"stored", "stale", "refreshed"}
+    label = "로컬 저장형 EDGAR 어휘 그래프" if indexed else "요청별 EDGAR 어휘 그래프"
+    if not indexed and modes.intersection({"stored", "stale", "refreshed"}):
+        label = "로컬 색인과 요청별 EDGAR 어휘 그래프 혼합"
     rows = [row for group, _ in groups for row in group]
     start = cutoff - timedelta(days=365)
     notes = [
-        f"요청별 EDGAR 어휘 그래프 · {start}~{cutoff} 제출 · {', '.join(forms)} · 주제별 기본 상위 {_MAX_DOCUMENTS_PER_QUERY}개 결과를 확인한 표본입니다."
+        f"{label} · {start}~{cutoff} 제출 · {', '.join(forms)} · 주제별 기본 상위 {_MAX_DOCUMENTS_PER_QUERY}개 결과를 확인한 표본입니다."
     ]
     if ai_requested and any(context for _, context in topics):
         notes.append(
@@ -709,6 +774,7 @@ async def filing_alternative(question: str) -> dict:
         notes.append(
             f"8-K는 HTML 형식의 EX-99 부속서만 주제별 상위 {_EXHIBIT_CANDIDATES}개 결과에서 확인했습니다. 부속서의 기간 열은 연결된 8-K의 사건일입니다."
         )
+    notes.extend(note for _, _, _, note in results if note)
     for (term, context), (group, status) in zip(topics, groups, strict=True):
         label = (f"{context.label} " if context else "") + term.label
         findings = " / ".join(
@@ -747,7 +813,8 @@ async def filing_alternative(question: str) -> dict:
         "edges": _graph(rows),
         "scopeNote": "\n\n".join(notes),
         "analysis": _findings(rows, topics, ai_requested),
-        "mode": "edgar_request_graph",
+        "mode": "edgar_local_graph" if indexed else "edgar_request_graph",
+        "indexModes": sorted(modes),
         "forms": forms,
         "asOf": cutoff.isoformat(),
         "startDate": start.isoformat(),

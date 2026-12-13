@@ -25,9 +25,9 @@ from domains.research_canvas.data import (
     trailing_eps,
 )
 from domains.research_canvas.oecd_cli import cli_comparison
-from domains.research_canvas.sec_alternative import ai_evidence_label, filing_alternative
+from domains.research_canvas.sec_alternative import ai_evidence_label, indexed_filings as filing_alternative
 from domains.research_canvas.sec_quarters import read_sec_quarters
-from domains.research_canvas.valuation import ValuationRequest
+from domains.research_canvas.valuation import LABELS, ValuationRequest, value_scenario
 from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
 from graph.shared.tools.yahoo_finance import (
@@ -363,6 +363,114 @@ def _existing_valuations(parts: dict[str, str], state: dict, *, named=False) -> 
         except ValueError:
             continue
     return existing
+
+
+def _validated_edit_summary(before, after, operations, inline):
+    if inline:
+        return "검증한 인라인 결과를 표시했습니다. 최종 해석은 완료하지 못했습니다."
+    operations_by_kind = {
+        "create": "추가",
+        "update": "수정",
+        "move": "이동",
+        "delete": "삭제",
+    }
+    changes = [
+        f"{operations_by_kind[kind]} {sum(op['kind'] == kind for op in operations)}건"
+        for kind in operations_by_kind
+        if any(op["kind"] == kind for op in operations)
+    ]
+    if not changes:
+        raise ValueError("검증된 캔버스 편집을 확인할 수 없습니다.")
+    if all(before.get(key) == after.get(key) for key in ("program", "state", "blocks")):
+        return "검증한 배치에서 실제 캔버스 변경은 없었습니다. 최종 해석은 완료하지 못했습니다."
+    lines = ["검증한 캔버스 변경을 반영했습니다. " + ", ".join(changes) + "."]
+    old = (
+        _existing_valuations(
+            statements(before["program"]), before.get("state") or {}, named=True
+        )
+        if before.get("program")
+        else []
+    )
+    new = (
+        _existing_valuations(
+            statements(after["program"]), after.get("state") or {}, named=True
+        )
+        if after.get("program")
+        else []
+    )
+    affected = [model for model in new if model not in old]
+    comparisons, required_values = False, False
+    for model in affected[:3]:
+        payload = {key: value for key, value in model.items() if key != "title"}
+        prior = [
+            candidate
+            for candidate in old
+            if candidate.get("title") == model.get("title")
+            and candidate.get("method") == model.get("method")
+            and candidate.get("currency") == model.get("currency")
+        ]
+        if len(prior) == 1:
+            fields = []
+            for key, value in payload.items():
+                if key in LABELS and key in prior[0] and prior[0][key] != value:
+                    label = LABELS[key].removesuffix(" (%)").removesuffix(" (년)")
+                    unit = (
+                        "%"
+                        if key.endswith("_pct")
+                        else (
+                            model["currency"]
+                            if key in ("net_debt", "fcff", "revenue")
+                            else (
+                                f"{model['currency']}/주"
+                                if key == "price"
+                                else "년"
+                                if key == "years"
+                                else "주"
+                                if key == "shares"
+                                else ""
+                            )
+                        )
+                    )
+                    suffix = ("" if unit == "%" else " ") + unit if unit else ""
+                    fields.append(
+                        f"{label} {prior[0][key]:,.6g} → {value:,.6g}{suffix}"
+                    )
+            if fields:
+                lines.append("변경한 계산 입력 · " + " / ".join(fields) + ".")
+        outcome = value_scenario(ValuationRequest.model_validate(payload))
+        label = model.get("title") or outcome.get("methodology", "").split(".")[0]
+        lines.append(f"{label} · {outcome['summary']}")
+        if outcome["status"] != "ready":
+            continue
+        if comparison := outcome.get("comparison"):
+            lines.append(comparison)
+            comparisons = True
+        for name, value, unit in outcome["table"]:
+            if name.startswith("입력 비교 가격을 설명할"):
+                numerical = re.fullmatch(r"-?[\d,.]+", value)
+                suffix = ("" if unit == "%" else " ") + unit if numerical else ""
+                lines.append(f"{name} · {value}{suffix}.")
+                required_values = True
+                break
+    if not affected:
+        lines.append(
+            "검증된 계산 입력 변경을 확인할 수 없어 새 적정가나 비교 판단은 제시하지 않습니다."
+        )
+    elif not comparisons or not required_values:
+        missing = []
+        if not comparisons:
+            missing.append("기준가 대비 판단")
+        if not required_values:
+            missing.append("필요 현금흐름 또는 목표 마진 역산")
+        lines.append(
+            "저장한 계산 입력에서 " + "·".join(missing) + "을 확인하지 못했습니다."
+        )
+    if len(affected) > 3:
+        lines.append(
+            f"그 밖의 변경 모형 {len(affected) - 3}건은 저장된 계산기에서 확인할 수 있습니다."
+        )
+    lines.append("최종 해석은 완료하지 못했습니다.")
+    return "\n\n".join(lines)
 
 
 def _cash_patch(document, report):
@@ -958,9 +1066,11 @@ def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
 def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     rows = {}
     scope_note = ""
+    local_index = False
     for observation in observations.values():
         if observation["tool"] in {"search_sec_lexical_pilot", "sec_originals"}:
-            if observation["payload"].get("mode") == "edgar_request_graph":
+            if observation["payload"].get("mode") in ("edgar_request_graph","edgar_local_graph"):
+                local_index = observation["payload"]["mode"]=="edgar_local_graph"
                 scope_note = observation["payload"].get("scopeNote", "")
             for row in observation["payload"]["rows"]:
                 rows.setdefault((row["evidenceUrl"], row.get("topic")), row)
@@ -1005,7 +1115,7 @@ def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
     title = "SEC 공시 조회 근거"
     if alternative:
         headers = _literal(["기업", "언급 주제", "공시", "보고기간 말·사건일", "근거 범위", "원문 발췌", "출처"])
-        title = "요청별 EDGAR 어휘 그래프 · 원문 근거"
+        title = ("로컬 저장형" if local_index else "요청별") + " EDGAR 어휘 그래프 · 원문 근거"
     caption = f"Caption({_literal(scope_note)})," if scope_note else ""
     program = append_children(parts, [name]) + (
         f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),{caption}Table({headers},[{','.join(table)}])])"
@@ -2559,12 +2669,23 @@ def build_turn_execution(
             nonlocal staged
             if not result.completed:
                 raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
+            if result.summary_pending:
+                answer = _validated_edit_summary(document, staged, applied, inline_program)
+                if preserved_rejection:
+                    answer += "\n\n먼저 검증한 편집만 반영했으며 이후의 별도 편집은 적용하지 않았습니다."
+                for patch in preview:
+                    writer(patch)
+                event = {"type": "answer", "message": answer}
+                if inline_program:
+                    event["program"] = inline_program
+                writer(event)
+                return _turn_result(preview, answer, inline_program), staged
             if sec_pilot and not result.observations and os.getenv("SEC_LEXICAL_PILOT_ONLY") != "1":
-                writer({"type": "status", "message": "파일럿 근거가 없어 SEC 원문에서 관련 문장을 확인합니다."})
+                writer({"type": "status", "message": "기본 파일럿 근거가 없어 로컬 색인과 SEC 원문을 확인합니다."})
                 alternative = await filing_alternative(request.question)
                 result = deep_research.ResearchResult(
                     "\n\n".join(part for part in (
-                        alternative.get("analysis"), result.brief, alternative["scopeNote"],
+                        alternative.get("analysis"), ("기본 원격 파일럿에서 근거를 확보하지 못해 로컬 색인을 사용했습니다." if alternative.get("mode")=="edgar_local_graph" else result.brief), alternative["scopeNote"],
                     ) if part),
                     {"originals": {"tool": "sec_originals", "payload": alternative}},
                 )

@@ -9,14 +9,14 @@ from bs4 import BeautifulSoup
 def classified_debt(raw, end, current, total):
     doc = BeautifulSoup(re.sub(r"^\s*<\?xml.*?\?>", "", raw), "lxml")
     contexts = {
-        node.get("id")
+        str(node.get("id"))
         for node in doc.find_all("xbrli:context")
         if not node.find(["xbrldi:explicitmember", "xbrldi:typedmember"])
         and (day := node.find("xbrli:instant"))
         and day.get_text(strip=True) == end
     }
     units = {
-        u.get("id")
+        str(u.get("id"))
         for u in doc.find_all("xbrli:unit")
         if u.get_text(strip=True).split(":")[-1] == "USD"
     }
@@ -32,7 +32,7 @@ def classified_debt(raw, end, current, total):
                     or cell.get("unitref") not in units
                 ):
                     continue
-                tag = cell.get("name", "").removeprefix("us-gaap:")
+                tag = str(cell.get("name", "")).removeprefix("us-gaap:")
                 if tag not in (
                     "LongTermDebtCurrent",
                     "LongTermDebt",
@@ -43,7 +43,7 @@ def classified_debt(raw, end, current, total):
                 try:
                     value = Decimal(
                         cell.get_text(strip=True).replace(",", "")
-                    ) * 10 ** int(cell.get("scale", "0"))
+                    ) * 10 ** int(str(cell.get("scale", "0")))
                 except (InvalidOperation, ValueError):
                     continue
                 if tag not in tags:

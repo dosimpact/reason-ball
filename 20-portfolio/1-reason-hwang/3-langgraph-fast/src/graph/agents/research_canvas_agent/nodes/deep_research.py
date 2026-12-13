@@ -67,6 +67,7 @@ _MAX_READS = 16
 _MAX_EDIT_ATTEMPTS = 3
 _MAX_MODEL_TURNS = 12
 _RESEARCH_TIMEOUT_SECONDS = 90
+_POST_EDIT_SUMMARY_SECONDS = 8
 _BROAD_FILING_CANVAS_TIMEOUT_SECONDS = 150
 _MAX_TOOL_RESULT = 24_000
 _SPECIALIST_ACTIVITY = {
@@ -120,6 +121,7 @@ class ResearchResult:
     brief: str
     observations: dict[str, dict]
     completed: bool = True
+    summary_pending: bool = False
 
 
 def _iso_day(value: object) -> bool:
@@ -309,6 +311,10 @@ class _ResearchTools:
         self.catalog_reads = 0
         self.edit_attempts = 0
         self.validated_edit = False
+        self.followup_edit = False
+        self.edit_validated_at: float | None = None
+        self.on_edit_validated: Callable[[], None] | None = None
+        self.recovered_edit: ResearchResult | None = None
         self.has_evidence = False
         self.sec_rechecks: dict[str, tuple] = {}
         self.attempted_evidence = False
@@ -418,6 +424,10 @@ class _ResearchTools:
                 self.observations["rejected_ddm"] = {"tool": name, "payload": evidence}
         if editing and evidence.get("status") == "staged":
             self.validated_edit = True
+            if self.edit_validated_at is None:
+                self.edit_validated_at = time.monotonic()
+                if self.followup_edit and self.on_edit_validated is not None:
+                    self.on_edit_validated()
         if editing and (evidence.get("status") == "staged" or (evidence.get("status") == "rejected" and evidence.get("retryable") is False)):
             self.finalizing = True
             if any(todo["status"] != "completed" for todo in request.state.get("todos", [])):
@@ -439,6 +449,11 @@ class _ResearchTools:
         if name not in self.evidence_names or not evidence:
             return result
         return self._record_evidence(request, result, evidence)
+
+    def summary_timeout(self) -> float | None:
+        if not self.followup_edit or self.edit_validated_at is None or self.sec_rechecks:
+            return None
+        return max(0.0, self.edit_validated_at + _POST_EDIT_SUMMARY_SECONDS - time.monotonic())
 
     def _emit_activity(self, call_id: str, name: str, status: str, message: str, pilot_trace=None) -> None:
         if self.writer is not None:
@@ -1071,6 +1086,7 @@ def prepare_research(
         {"write_todos", *(item.name for item in tools)}, evidence_names, recorded_names, status, writer,
         lambda: not pilot and (filing_research or any(issuer_in_scope(issuer) for issuer in incomplete_filings)),
     )
+    guard.followup_edit = connected and canvas.get("newCanvas") is False
     status("조사 질문에 필요한 데이터와 계산을 확인하고 있습니다.")
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
     if connected:
@@ -1099,6 +1115,12 @@ def prepare_research(
             "or unpublished modeling alone never justifies collecting a filing."
         )
 
+    def recover_edit() -> ResearchResult:
+        message = "검증된 편집을 반영합니다. 최종 요약을 마치지 못해 확인된 변경과 계산만 표시합니다."
+        status(message)
+        guard.recovered_edit = ResearchResult(message, guard.observations, summary_pending=True)
+        return guard.recovered_edit
+
     def fail(error: Exception) -> ResearchResult:
         if isinstance(error, ResearchModelTurnLimit):
             reason = "model_turn_limit"
@@ -1111,6 +1133,8 @@ def prepare_research(
             timeout_seconds=timeout_seconds, reads=guard.reads, catalog_reads=guard.catalog_reads,
             edit_attempts=guard.edit_attempts,
         )
+        if guard.followup_edit and guard.validated_edit and not guard.sec_rechecks:
+            return recover_edit()
         if not guard.sec_rechecks and not guard.edit_attempts:
             rescued=[]
             for obs in guard.observations.values():
@@ -1151,7 +1175,11 @@ def prepare_research(
         )
 
     def finish(final: BaseMessage) -> ResearchResult:
+        if guard.recovered_edit is not None:
+            return guard.recovered_edit
         completed = isinstance(final, AIMessage) and not final.tool_calls and bool(final.text.strip())
+        if not completed and guard.followup_edit and guard.validated_edit and not guard.sec_rechecks:
+            return recover_edit()
         if collection_outcomes and not guard.has_evidence and completed:
             reasons = {
                 "issuer_not_found": "SEC에 등록된 발행사 티커를 확인하지 못했습니다.",

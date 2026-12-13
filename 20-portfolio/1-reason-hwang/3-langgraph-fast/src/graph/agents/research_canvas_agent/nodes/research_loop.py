@@ -1,5 +1,6 @@
 """Inspectable LangGraph nodes for the bounded Research Canvas tool loop."""
 
+import asyncio
 import json
 import time
 from dataclasses import dataclass
@@ -66,10 +67,24 @@ async def call_model(state: ResearchLoopState, runtime: Runtime[ResearchLoopCont
             "Mention only edits already confirmed staged. No further tools."
         ))]
     required_reads = {read[0] for read in context.guard.sec_rechecks.values()}
+    summary_timeout = context.guard.summary_timeout()
+    if summary_timeout is not None:
+        if summary_timeout <= 0:
+            raise ResearchModelTurnLimit
+        available = []
+        messages = [*messages, HumanMessage(content=(
+            "The canvas edit is validated. Reply briefly with its actual changes, verified values "
+            "and explicit gaps. Do not call tools or claim additional edits."
+        ))]
     try:
-        answer = await context.model.ainvoke(messages, available, context.guard.evidence_names - required_reads)
+        async with asyncio.timeout(summary_timeout):
+            answer = await context.model.ainvoke(messages, available, context.guard.evidence_names - required_reads)
     except ToolSearchRejected:
+        if summary_timeout is not None:
+            raise ResearchModelTurnLimit from None
         return {"model_turns": turns + 1, "route": "model"}
+    if summary_timeout is not None and (search_only_response(answer) or getattr(answer, "tool_calls", None)):
+        raise ResearchModelTurnLimit
     if search_only_response(answer):
         return {"model_turns": turns + 1, "route": "model", "messages": [*messages, answer]}
     if not isinstance(answer, AIMessage) or not answer.tool_calls:

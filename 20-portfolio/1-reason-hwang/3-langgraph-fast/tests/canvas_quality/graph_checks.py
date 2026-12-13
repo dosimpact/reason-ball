@@ -232,8 +232,8 @@ def graph_checks(i, document, answer, folder):
         "ux",
         bool(rows)
         and all(row["출처"] in answer for row in rows)
-        and "요청별 EDGAR 어휘 그래프" in answer,
-        "답변과 표의 원문 링크 일치 및 요청별 조회 범위 표시",
+        and ("요청별 EDGAR 어휘 그래프" in answer or ("로컬 저장형 EDGAR 어휘 그래프" in answer and "로컬 저장형 EDGAR 어휘 그래프" in document["program"])),
+        "답변과 표의 원문 링크 일치 및 저장 또는 요청별 조회 범위 표시",
     )
     for row in rows:
         url = row["출처"]

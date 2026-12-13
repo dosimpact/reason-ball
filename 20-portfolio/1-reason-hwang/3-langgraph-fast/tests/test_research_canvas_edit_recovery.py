@@ -623,3 +623,47 @@ async def test_rich_text_edit_uses_saved_document_and_stages_only_the_target_bin
     assert commits[0]["program"] == document["program"]
     assert commits[0]["state"] == {"$notes_document": revised, "$annual_document": other}
     assert (await graph.aget_state(config)).values["canvasRevision"] == 2
+
+
+@pytest.mark.asyncio
+async def test_summary_timeout_after_validated_candidate_returns_recomputed_values_and_commits_once(monkeypatch):
+    from typing import cast
+
+    from langchain_core.runnables import RunnableConfig
+
+    from graph.agents.research_canvas_agent.state import ResearchCanvasInput
+
+    document = _document()
+    document["program"] = (
+        'root = Col([annual, notes])\n'
+        'annual = Card([Title("연간 근거"), model_valuationData])\n'
+        'notes = Card([Title("비교 메모")])\n'
+        'model_valuationData = Query("research_canvas_valuation",{method:"fcff_dcf",currency:"USD",'
+        'fcff:100,net_debt:20,shares:10,discount_pct:10,growth_pct:0,terminal_growth_pct:0,price:90},{})'
+    )
+    revised = {
+        **document,
+        "program": document["program"].replace("fcff:100,net_debt:20","fcff:120,net_debt:40"),
+    }
+    operations = [{"kind": "move", "blockId": "annual", "direction": "down"}]
+    stages = []
+
+    async def stage(source, updates, *_):
+        assert source == document and updates == operations
+        stages.append(updates)
+        return revised
+
+    async def orchestrate(*_args, stage_canvas_edit, **_kwargs):
+        assert (await stage_canvas_edit(operations, {}))["status"] == "staged"
+        # The generic loop result renders from the staged document, not leaked tool prose.
+        return ResearchResult("일반 실행 한도", {}, summary_pending=True)
+
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    graph, config, payload, commits = await _connected_graph(monkeypatch, orchestrate, document)
+    result = await graph.ainvoke(cast(ResearchCanvasInput, payload), cast(RunnableConfig, config))
+    answer = project_conversation(result)[-1]["answer"]
+    assert result["canvasRevision"] == 2 and stages == [operations] and commits == [revised]
+    assert "검증한 캔버스 변경" in answer and "일반 실행 한도" not in answer
+    assert "순부채 20 → 40 USD" in answer and "기준 연간 FCFF 100 → 120 USD" in answer
+    assert "116.00 USD/주" in answer and "94.00 USD" in answer
+    assert "최종 해석은 완료하지 못했습니다" in answer
