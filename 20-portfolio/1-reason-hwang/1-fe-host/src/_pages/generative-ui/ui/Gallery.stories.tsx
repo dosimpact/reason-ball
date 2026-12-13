@@ -26,9 +26,7 @@ export const FinancialShowcases: Story = {
       ["FinancialChartPlot · 준비 구간·부분 오류", "partial-error", "표시 확인용 계산 오류"],
     ];
     await expect(index.getAllByText(/.+/)).toHaveLength(showcases.length);
-    const canvasIndex = within(canvas.getByRole("navigation", { name: "Research Canvas" }));
-    await expect(canvasIndex.queryByText(/SEC 분기 재무|FRED 경제지표/)).not.toBeInTheDocument();
-    await expect(canvasIndex.queryByText("접이식 섹션", { exact: true })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("navigation", { name: "Research Canvas" })).not.toBeInTheDocument();
     for (const [title, id, label] of showcases) {
       await userEvent.click(index.getByText(title, { exact: true }));
       await expect(window.location.hash).toBe(`#financial-${id}`);
@@ -50,5 +48,15 @@ export const FinancialShowcases: Story = {
     const combined = within(canvas.getByRole("region", { name: "캔들 · 지표 통합" }));
     await userEvent.click(combined.getByText("OpenUI Lang", { selector: "summary" }));
     await expect(combined.getByText(/FinancialChartPlot\(snapshot\)/)).toBeVisible();
+
+    const groups = within(canvas.getByRole("navigation", { name: "Example groups" }));
+    const research = groups.getByRole("button", { name: "Research Canvas" });
+    await userEvent.click(research);
+    await expect(research).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.queryByRole("navigation", { name: "Financial chart showcases" })).not.toBeInTheDocument();
+    const canvasIndex = within(canvas.getByRole("navigation", { name: "Research Canvas" }));
+    await expect(canvasIndex.queryByText(/SEC 분기 재무|FRED 경제지표/)).not.toBeInTheDocument();
+    await expect(canvasIndex.queryByText("접이식 섹션", { exact: true })).not.toBeInTheDocument();
+    await expect(canvasIndex.getAllByRole("button")[0]).toHaveAttribute("aria-pressed", "true");
   },
 };

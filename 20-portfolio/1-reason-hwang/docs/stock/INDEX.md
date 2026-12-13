@@ -278,7 +278,7 @@ OpenUI Lang은 모델이나 서버가 작성한 선언을 Host의 등록 컴포�
 
 `1-fe-host/src/shared/ui/intelligent-ui/library.ts`가 생성·표시 카탈로그의 원본입니다. `OutputView.tsx`는 Renderer와 허용되는 Query, `ToAssistant`, `OpenURL` 등 액션을 연결합니다. 단순 UI 조작과 반응형 상태는 Host에서 처리하고, 업무 액션은 서버가 현재 revision과 허용 인자를 검증합니다. `/api/generative-ui/{dynamic|fixed}`는 개발 예제의 세션에서 `RUN_STARTED → ui.output → RUN_FINISHED` 또는 `RUN_ERROR`를 전송합니다. 공통 채팅의 인라인 결과와 캔버스의 저장·발행은 각 화면의 실행 경계를 사용합니다.
 
-- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`의 시각화와 쇼케이스는 예제 데이터를 사용합니다. 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
+- `/open-ui/catalog`의 **Library Explorer**에서 컴포넌트·함수·액션을 검색하고 OpenUI 코드를 수정·실행합니다. Canvas 탭에서 편집 경계와 드롭 대상, 금융 예제 및 예전 저장본 호환 항목을 확인합니다. `/open-ui/gallery`에서는 다섯 그룹 중 하나를 선택한 뒤 해당 그룹의 예제만 탐색합니다. 그룹을 전환하면 첫 예제가 열리고, URL 해시가 있으면 해당 예제와 그룹을 복원합니다. 긴 목록은 내부에서 스크롤합니다. 시각화와 쇼케이스는 예제 데이터를 사용합니다. **OPENUI-GALLERY-001** 새 컴포넌트에는 Library Explorer 예제를 추가하고 Storybook에서 조작·테마·접근성을 확인합니다.
 - Button, Input, Select, ToggleGroup, Table, Popover 등은 Host의 Base UI shadcn 프리미티브에 연결합니다. 공개 DSL의 이름·위치 인자·반응형 바인딩과 Form 계약을 유지합니다. `RichTextEditor($body, "분석 메모")`는 Tiptap JSON을 상태에 저장하고 이전 Markdown 제목·표를 변환합니다. 이전 프로그램의 `CanvasItem`, `FinancialChart`, `FinancialChartSummary`, `DeskData`는 호환 경로로 읽습니다. `CanvasGrid`는 앱 내부에 두며 `Disclosure`·`QueryPanel`은 공개 및 저장 스키마에서 제거했습니다.
 - `pnpm -C 1-fe-host sec-ui:generate`가 FE 프롬프트·명세와 Python `openui_output/generated/system-prompt.txt`를 생성합니다. Python은 생성 호출마다 현재 아티팩트를 읽습니다. `pnpm -C 1-fe-host openui:check`는 소스 파일을 수정하지 않고 임시 생성 결과를 비교하며 Host 빌드에서도 실행됩니다. `pnpm -C 1-fe-host test`, `pnpm -C 1-fe-host exec vitest run --project generative-ui`, `pnpm -C 1-fe-host storybook`으로 생성물과 컴포넌트 동작을 검사합니다. Query의 실행 핸들러는 별도 등록이 필요합니다.
 
@@ -620,6 +620,8 @@ pnpm start --dry=json
 <a id="validation"></a>
 
 ## 10. 검증과 장애 대응
+
+**OPENUI-GALLERY-001 · 2026-12-13**. Storybook에서 금융 예제 8개와 그룹 전환을 확인했습니다. Playwright로 375px·1280px에서 다섯 그룹과 마지막 예제 선택, 모바일 다크 테마에서 선택 항목 복원을 확인했습니다. Host lint 통과. 전체 타입 검사는 기존 llm-e2e/reports 내 테스트의 모듈·타입 오류로 실패했고 해당 폴더만 제외하면 통과합니다.
 
 **RC-SERIES-003 · 2026-12-13 22:13 KST**. #19의 종전 공통 33개월 표시를 수정했다. 격리 그래프 실제 조회와 별도로 받은 FRED CSV 4종으로 2023-12~2026-11 양쪽 36개 월의 변화율 276개와 결측 12개를 대조했다. 단일 페이지 Playwright에서 격리 저장 초안의 표 36행, 전환, 선 분리, 출처, 재접속 복원과 접기를 확인했다. Python 643건, 고정 47문항 527개 검사(기존 512개 포함), 변형 142개 통과. Pyright 기존 645건 유지, 변경 파일 진단과 아키텍처 신규 위반 없음. 종합 점수는 미판정이다. 증거는 로컬 graph-dec13-calendar에 보관하며 QA19에 해당 selected/cases/19/draft.json 절대경로를 설정하여 research-canvas-monthly.spec.ts를 재생한다.
 

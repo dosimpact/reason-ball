@@ -67,6 +67,16 @@ const findProgramById = (id: string) => {
 
 const defaultProgramId = sections[0]?.programs[0]?.id ?? "";
 
+function revealSelectedExample(button: HTMLButtonElement | null) {
+  const list = button?.parentElement;
+  if (!button || !list) return;
+
+  const top = button.offsetTop;
+  const bottom = top + button.offsetHeight;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+}
+
 export function Gallery({ theme }: { theme: "light" | "dark" }) {
   const [selectedId, setSelectedId] = useState(defaultProgramId);
   const [notice, setNotice] = useState("");
@@ -126,26 +136,37 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
         <div className="gallery-intro">
           <h1>Primitives, composed by the model</h1>
           <p>Hand-written OpenUI Lang 1.0 programs rendered by the 1.0 Renderer with this app&apos;s library. {Object.keys(library.components).length} components and {Object.keys(library.functions).length} functions.</p>
-          {sections.map((section) => (
-            <nav key={section.title} className="gallery-index" aria-label={section.title}>
-              {section.programs.map((p) => (
+          <nav className="gallery-groups" aria-label="Example groups">
+            {sections.map((section) => (
+              <button
+                key={section.title}
+                type="button"
+                aria-pressed={selected?.section === section}
+                onClick={() => selectProgram(section.programs[0].id)}
+              >
+                {section.title}
+                <span aria-hidden="true">{section.programs.length}</span>
+              </button>
+            ))}
+          </nav>
+          {selected && (
+            <nav key={selected.section.title} className="gallery-index" aria-label={selected.section.title}>
+              {selected.section.programs.map((p) => (
                 <button
                   key={p.id}
+                  ref={selected.program.id === p.id ? revealSelectedExample : undefined}
                   type="button"
-                  aria-pressed={selected?.program.id === p.id}
+                  aria-pressed={selected.program.id === p.id}
                   onClick={() => selectProgram(p.id)}
                 >
                   {p.title}
                 </button>
               ))}
             </nav>
-          ))}
+          )}
         </div>
         {selected && (
-          <>
-            <h2 className="gallery-section">{selected.section.title}</h2>
-            <Example key={selected.program.id} program={selected.program} onAction={onAction} />
-          </>
+          <Example key={selected.program.id} program={selected.program} onAction={onAction} />
         )}
       </main>
       {notice && (
