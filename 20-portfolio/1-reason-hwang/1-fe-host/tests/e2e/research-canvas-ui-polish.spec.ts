@@ -42,6 +42,28 @@ test("keeps the editor header on one line and groups navigation in the folder me
   await expect(page.getByRole("heading", { name: "분석을 한 캔버스에서." })).toBeVisible();
 });
 
+test("gives the canvas more room while keeping narrow chat usable", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDraft(page);
+  const canvas = page.getByRole("region", { name: "분석 캔버스" });
+  const chat = page.getByRole("complementary", { name: "분석 대화" });
+  const divider = page.getByRole("separator", { name: "캔버스와 분석 대화 너비 조절" });
+  await expect(canvas).toHaveCSS("padding-inline-start", "12px");
+  const width = () => chat.evaluate(node => node.clientWidth);
+  const initial = await width();
+  const handle = (await divider.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(1430, handle.y + handle.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(224);
+  await chat.getByRole("textbox", { name: "새 블록 추가 또는 질문" }).fill("이전 답변을 요약해 주세요.");
+  await expect(chat.getByRole("button", { name: "보내기", exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await chat.evaluate(node => node.scrollWidth)).toBe(224);
+  await divider.dblclick();
+  await expect.poll(width).toBe(initial);
+});
+
 test("moves focus between panes on mobile and follows the latest chat after resizing", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDraft(page);

@@ -39,7 +39,7 @@ export function ResearchCanvasWorkbench({
         className="research-canvas-workbench-divider"
         withHandle
       />
-      <ResizablePanel id={chatPanel} className="research-canvas-workbench-panel" defaultSize="30%" minSize="30%"
+      <ResizablePanel id={chatPanel} className="research-canvas-workbench-panel" defaultSize="30%" minSize="224px"
         inert={!canResize && activePane !== "chat"}>
         {chat}
       </ResizablePanel>

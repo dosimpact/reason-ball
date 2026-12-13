@@ -70,3 +70,13 @@ export const MobileDark: Story = {
     await expect(within(fallback).getByRole("button")).toBeDisabled();
   },
 };
+
+export const NarrowChat: Story = {
+  decorators: [Story => <div className="research-canvas-chat-pane" style={{ width: 224 }}><Story /></div>],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pane = canvasElement.querySelector(".research-canvas-chat-pane")!;
+    await expect(pane.scrollWidth).toBe(pane.clientWidth);
+    await expect(canvas.getByRole("button", { name: "보내기" })).toBeEnabled();
+  },
+};

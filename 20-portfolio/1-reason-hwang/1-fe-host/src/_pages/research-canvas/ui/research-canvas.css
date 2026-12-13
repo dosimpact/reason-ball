@@ -39,6 +39,7 @@
 .research-canvas-document-controls .research-canvas-document-button { min-width: 36px; min-height: 36px; }
 @media screen {
   .research-canvas-pane { container: canvas-pane / inline-size; }
+  .research-canvas-pane .research-canvas-grid { margin-top: 12px; }
   .research-canvas-pane .research-canvas-document-header {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -251,7 +252,7 @@ p.research-canvas-source { justify-content: flex-start; }
 .research-canvas-workbench-divider:focus-visible,
 .research-canvas-workbench-divider[data-separator=active] { background: var(--accent); }
 .research-canvas-workbench-divider > div { background: var(--muted-foreground); }
-.research-canvas-pane { --document-gutter: clamp(14px, 2vw, 32px); min-width: 0; padding: 0 var(--document-gutter) 32px; background: color-mix(in srgb, var(--muted) 42%, var(--background)); }
+.research-canvas-pane { --document-gutter: clamp(8px, 1vw, 12px); min-width: 0; padding: 0 var(--document-gutter) 16px; background: color-mix(in srgb, var(--muted) 42%, var(--background)); }
 .research-canvas-running-notice {
   position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 8px;
   width: fit-content; max-width: 100%; margin: 0 auto 12px; padding: 8px 12px;
