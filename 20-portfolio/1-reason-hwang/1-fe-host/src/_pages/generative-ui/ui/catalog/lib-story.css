@@ -249,26 +249,16 @@
   padding-inline: 1rem;
 }
 
-.story-code summary,
-.story-reference summary {
+.story-code summary {
   cursor: pointer;
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   font-weight: 500;
-}
-
-.story-code summary {
   padding-block: 0.625rem;
 }
 
-.story-code summary:hover,
-.story-reference summary:hover {
+.story-code summary:hover {
   color: var(--foreground);
-}
-
-.story-reference p,
-.story-reference code {
-  margin-top: 0.5rem;
 }
 
 .story-code-actions,

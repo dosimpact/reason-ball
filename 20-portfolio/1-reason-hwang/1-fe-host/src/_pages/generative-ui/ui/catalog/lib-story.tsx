@@ -216,12 +216,9 @@ export function LibStory({ theme }: { theme?: "light" | "dark" }) {
     </aside><main className="story-main" id={selected.id}>
       <div className="story-heading">
         <div className="story-heading-title"><h2>{selected.name}</h2><CanvasCapabilityBadges name={selected.name} /></div>
-        <details key={selected.id} className="story-reference">
-          <summary>사용법</summary>
-          {selected.description && <p>{selected.description}</p>}
-          <code>{selected.signature}</code>
-          {selected.note && <p className="story-note">{selected.note}</p>}
-        </details>
+        {selected.description && <p>{selected.description}</p>}
+        <code>{selected.signature}</code>
+        {selected.note && <p className="story-note">{selected.note}</p>}
       </div>
       {(selected.category === "functions" || selected.category === "builtins") && <nav className="story-related" aria-label="관련 내장 기능">내장 기능 바로가기: <a href="#builtins-set">Set · 상태 변경</a> · <a href="#builtins-reset">Reset · 초기화</a> · <a href="#builtins-action">Action · 순서 실행</a> · <a href="#builtins-each">Each · 반복</a></nav>}
       {"expected" in selected && typeof selected.expected === "string" && <p className="story-note">기대 결과: {selected.expected}</p>}

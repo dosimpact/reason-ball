@@ -17,6 +17,10 @@ export const TradingViewChart: Story = {
     await userEvent.type(canvas.getByRole("searchbox", { name: "항목 검색" }), "TradingView");
     await expect(canvas.getByRole("link", { name: /^FinancialChartPlot 독립 드래그 / })).toHaveAttribute("href", "#components-financialchartplot");
     await expect(canvas.getByRole("heading", { name: "FinancialChartPlot" })).toBeVisible();
+    await expect(canvas.queryByText("사용법")).not.toBeInTheDocument();
+    await expect(canvas.getByText(/^TradingView Lightweight Charts 기반/)).toBeVisible();
+    await expect(canvas.getByText(/^FinancialChartPlot\(snapshot:/)).toBeVisible();
+    await expect(canvas.getByText(/^서버·모델 호출 없이 가상 스냅샷/)).toBeVisible();
     await waitFor(() => expect(canvas.getAllByTestId("financial-chart-canvas")).toHaveLength(2));
     for (const chart of canvas.getAllByTestId("financial-chart-canvas")) {
       await waitFor(() => expect(chart.querySelectorAll("canvas").length).toBeGreaterThan(1));
