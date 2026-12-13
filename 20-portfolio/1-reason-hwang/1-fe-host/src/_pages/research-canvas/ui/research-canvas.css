@@ -88,7 +88,6 @@
 .research-canvas-runtime > div > [aria-busy][hidden] { display: block; }
 .research-canvas-runtime[data-frozen="true"] [data-slot="slider"] { pointer-events: none; }
 .research-canvas-block { background: var(--card); color: var(--card-foreground); border-radius: 12px; min-width: 0; display: flex; flex-direction: column; position: relative; }
-.research-canvas-block:not([data-frozen="true"]) { padding-top: 28px; }
 .research-canvas-block[data-card="true"] { border: 1px solid var(--border); }
 .research-canvas-block:not([data-frozen="true"]) { border: 1px solid var(--border); }
 .research-canvas-block[data-parent-id]:not([data-frozen="true"]) { border-color: transparent; }
@@ -105,10 +104,8 @@
 .research-canvas-block[data-selected=true] { outline: 2px solid var(--ring); outline-offset: 1px; }
 .research-canvas-block-header { display: flex; align-items: center; min-height: 32px; padding: 4px 10px; }
 .research-canvas-block-toolbar {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  z-index: 2;
+  align-self: flex-end;
+  margin: 2px 4px;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -116,18 +113,29 @@
   background: var(--card);
   color: var(--muted-foreground);
 }
-/* A compact group has no header. Give its toolbar space above a leading control. */
-.research-canvas-block[data-compact="true"]:has(> .research-canvas-block-content > .iui-col > :is(button, [data-slot="toggle-group"]):first-child) > .research-canvas-block-toolbar {
-  top: 4px;
-}
-.research-canvas-block-toolbar + .research-canvas-block-header { padding-left: 70px; }
 .research-canvas-block-toolbar .research-canvas-drag { cursor: grab; touch-action: none; }
 .research-canvas-block-toolbar button[aria-pressed="true"] { color: var(--primary); }
 @media (hover: hover) {
-  .research-canvas-block > .research-canvas-block-toolbar { opacity: 0; }
-  .research-canvas-block[data-selected="true"] > .research-canvas-block-toolbar,
+  .research-canvas-block-toolbar {
+    position: absolute;
+    top: -10px;
+    right: 4px;
+    z-index: 2;
+    margin: 0;
+    box-shadow: 0 0 0 1px var(--border), 0 2px 6px rgb(0 0 0 / 10%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Keep the first action in a headerless group clickable. */
+  .research-canvas-block[data-compact="true"]:has(> .research-canvas-block-content > .iui-col > :is(button, [data-slot="toggle-group"]):first-child) > .research-canvas-block-toolbar {
+    top: auto;
+    bottom: 100%;
+  }
   .research-canvas-block:hover:not(:has(.research-canvas-block:hover)) > .research-canvas-block-toolbar,
-  .research-canvas-block:focus-within:not(:has(.research-canvas-block:focus-within)) > .research-canvas-block-toolbar { opacity: 1; }
+  .research-canvas-block-toolbar:has(:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .research-canvas-block-header h3, .research-canvas-select { flex: 1; text-align: left; min-width: 0; overflow-wrap: anywhere; font-weight: 650; font-size: .88rem; }
 .research-canvas-select { display: flex; align-items: center; gap: 6px; }
@@ -229,7 +237,6 @@ p.research-canvas-source { justify-content: flex-start; }
   .research-canvas-workspace { padding: 0; }
   .research-canvas-grid .research-canvas-runtime [aria-busy] > .iui-col:has(> .research-canvas-block) { display: block; }
   .research-canvas-grid .research-canvas-block { break-inside: avoid; display: block; margin-bottom: 12px; }
-  .research-canvas-block-toolbar + .research-canvas-block-header { padding-left: 10px; }
   .research-canvas-block-content { overflow: visible; }
 }
 

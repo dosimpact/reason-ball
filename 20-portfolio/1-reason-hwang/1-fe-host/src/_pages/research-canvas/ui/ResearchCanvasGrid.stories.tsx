@@ -46,11 +46,15 @@ export const Editable: Story = {
     await expect(move.getBoundingClientRect().right).toBeLessThan(article.getBoundingClientRect().right);
     await expect(title).toHaveAttribute("aria-pressed", "true");
     await expect(pin).toHaveAttribute("aria-pressed", "false");
+    if (matchMedia("(hover: hover)").matches && !article.matches(":hover")) {
+      await expect(toolbar).toHaveStyle({ opacity: "0", pointerEvents: "none" });
+    }
+    await userEvent.tab();
+    await expect(move).toHaveFocus();
     for (const button of [move, pin, remove]) {
       await expect(button).toBeVisible();
     }
 
-    move.focus();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     await expect(args.onMove).toHaveBeenCalledWith(first.id, second.id, "after");
     await userEvent.click(pin);
@@ -239,8 +243,12 @@ export const NaturalHeight: Story = {
       await expect(article).toHaveStyle({ borderTopWidth: "1px", borderBottomWidth: "1px", borderTopStyle: "solid" });
       await expect(framedCard).toHaveStyle({ borderTopWidth: "0px", borderRadius: "0px", boxShadow: "none" });
       const toolbar = within(article).getByRole("group", { name: /블록 도구/ });
-      await expect(toolbar.getBoundingClientRect().top).toBeGreaterThan(article.getBoundingClientRect().top);
-      await expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(framedCard!.getBoundingClientRect().top);
+      if (matchMedia("(hover: hover)").matches) {
+        await expect(toolbar).toHaveStyle({ position: "absolute" });
+        await expect(article).toHaveStyle({ paddingTop: "0px" });
+        await expect(framedCard!.getBoundingClientRect().top).toBe(article.getBoundingClientRect().top + 1);
+        await expect(framedCard!.getBoundingClientRect().width).toBe(article.clientWidth);
+      }
     }
 
     await waitFor(async () => {

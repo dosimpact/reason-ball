@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "./fixtures/canvas-session";
-import { reloadAndOpenSavedCanvas, mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
+import { mockCanvasDrafts } from "./fixtures/research-canvas-drafts";
 import { indexCanvasProgram } from "../../src/_pages/research-canvas/model/canvas-program";
 
 const gridProgram = [
@@ -84,6 +84,21 @@ test("uses one column and natural heights for every group in an older two-column
   }
 
   await expectSingleColumn();
+  const toolbar = second.getByRole("group", { name: "둘째 근거 블록 도구" });
+  const parentToolbar = analysis.getByRole("group", { name: "분석 블록 도구", exact: true });
+  const card = second.locator(":scope > .research-canvas-block-content > [data-slot=card]");
+  const resting = await bounds(card);
+  await expect(toolbar).toHaveCSS("pointer-events", "none");
+  await second.hover();
+  await expect(toolbar).toHaveCSS("opacity", "1");
+  await expect(parentToolbar).toHaveCSS("opacity", "0");
+  await toolbar.hover();
+  expect(await bounds(card)).toEqual(resting);
+  await second.getByText("거래량 추이").click();
+  await expect(second).toHaveAttribute("data-selected", "true");
+  await notes.hover();
+  await expect(toolbar).toHaveCSS("opacity", "0");
+  expect(await bounds(card)).toEqual(resting);
   expect((await bounds(second)).height).toBeGreaterThan((await bounds(first)).height);
   await expect(region.getByRole("button", { name: /크기 조절/ })).toHaveCount(0);
   await expect(region.locator(".react-resizable-handle")).toHaveCount(0);
@@ -98,7 +113,7 @@ test("uses one column and natural heights for every group in an older two-column
   expect(endGap).toBeGreaterThanOrEqual(-1);
   expect(endGap).toBeLessThan(32);
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(actions).toBeEnabled();
   await expectSingleColumn();
 });
@@ -168,7 +183,7 @@ test("reorders and compacts nested panels, persists order, and keeps the pinned 
   await expect(actions).toBeEnabled();
   expect(fixture.writes).toHaveLength(beforePinDrag + 1);
 
-  await reloadAndOpenSavedCanvas(page);
+  await page.reload();
   await expect(actions).toBeEnabled();
   await expectOrder(third, first, second);
   await expect(firstHandle).toBeDisabled();
@@ -222,13 +237,16 @@ test("keeps authored OpenUI Grid boundary groups in the same full-width column",
 test("selects sibling references, displays the source link, and freezes controls during a draft save", async ({ page }) => {
   const { region, actions } = await openGrid(page);
   const article = (title: string) => region.getByRole("article", { name: title, exact: true });
-  const select = (title: string) => article(title).getByRole("button", { name: title, exact: true });
-  await select("첫 근거").click();
-  await select("둘째 근거").click({ modifiers: ["Control"] });
+  async function select(title: string, modifiers: ("Control" | "Shift")[] = []) {
+    await article(title).hover();
+    await article(title).getByRole("button", { name: title, exact: true }).click({ modifiers });
+  }
+  await select("첫 근거");
+  await select("둘째 근거", ["Control"]);
   await expect(article("첫 근거")).toHaveAttribute("data-selected", "true");
   await expect(article("둘째 근거")).toHaveAttribute("data-selected", "true");
-  await select("첫 근거").click();
-  await select("셋째 근거").click({ modifiers: ["Shift"] });
+  await select("첫 근거");
+  await select("셋째 근거", ["Shift"]);
   for (const title of ["첫 근거", "둘째 근거", "셋째 근거"]) {
     await expect(article(title)).toHaveAttribute("data-selected", "true");
   }
