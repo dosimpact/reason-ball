@@ -265,3 +265,56 @@ test("cancels Escape, outside and descendant drops without changing the draft", 
   }
   expect(fixture.writes).toHaveLength(before + 1);
 });
+
+test("directional drops persist a row, stack a column and collapse both on removal", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  const initial = { ...draft, ...indexCanvasProgram({ ticker: "", blocks: [] }, [
+    "root = Col([first, second, third])",
+    'first = Card([Title("첫 번째 메모"), Text("첫 번째 분석 메모")])',
+    'second = Card([Title("두 번째 메모"), Text("두 번째 분석 메모")])',
+    'third = Card([Title("세 번째 메모"), Text("세 번째 분석 메모")])',
+  ].join("\n")) };
+  const fixture = await mockCanvasDrafts(page, { initial });
+  await page.goto(`/research-canvas?thread=${initial.threadId}`);
+  const notes = initial.blocks.map(({ id }) => page.locator(`article[data-canvas-block="${id}"]`));
+  const [first, second, third] = notes;
+  const saved = () => fixture.drafts.get(initial.threadId)!.document;
+  const actions = page.getByRole("button", { name: "캔버스 작업", exact: true });
+  async function drop(index: number, side: "right" | "above") {
+    const before = fixture.writes.length;
+    await notes[index].hover();
+    await pickUp(page, notes[index].getByRole("button", { name: / 이동$/ }));
+    try {
+      const target = await box(first);
+      const right = side === "right";
+      await page.mouse.move(target.x + (right ? target.width - 9 : target.width / 2),
+        target.y + (right ? target.height / 2 : 5), { steps: 12 });
+      await expect(page.locator(".research-canvas-drop-preview")).toHaveText(
+        right ? "첫 번째 메모 오른쪽으로 이동" : "첫 번째 메모 위로 이동");
+      expect(fixture.writes).toHaveLength(before);
+    } finally {
+      await page.mouse.up();
+    }
+    await expect.poll(() => fixture.writes.length).toBe(before + 1);
+    await expect(actions).toBeEnabled();
+  }
+
+  await drop(1, "right");
+  await expect.poll(async () => (await box(second)).x - (await box(first)).x).toBeGreaterThan(200);
+  await drop(2, "above");
+  await page.reload();
+  await expect.poll(async () => (await box(first)).y - (await box(third)).y).toBeGreaterThan(30);
+  expect((await box(second)).x).toBeGreaterThan((await box(first)).x);
+  expect(saved().blocks).toHaveLength(5);
+  for (const [note, count] of [[third, 3], [second, 1]] as const) {
+    await note.hover();
+    await note.getByRole("button", { name: / 삭제$/ }).click();
+    await expect.poll(() => saved().blocks.length).toBe(count);
+    await expect(actions).toBeEnabled();
+  }
+  expect(saved().blocks[0].id).toBe(initial.blocks[0].id);
+  expect(saved().program).not.toContain("_canvas_auto_");
+  await page.reload();
+  await expect(first).toBeVisible();
+  await expect(first).not.toHaveAttribute("data-parent-id");
+});

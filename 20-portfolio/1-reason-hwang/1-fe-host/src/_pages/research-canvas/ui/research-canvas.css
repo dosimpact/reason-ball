@@ -213,7 +213,7 @@
 .research-canvas-layout .react-grid-layout,
 .research-canvas-layout .react-grid-item.cssTransforms { transition: none; }
 .iui-grid > .research-canvas-layout { grid-column: 1 / -1; }
-.iui-row > .research-canvas-layout { flex: 1 1 100%; }
+.iui-row > .research-canvas-layout { flex: 1 1 220px; }
 .research-canvas-natural-panel { min-width: 0; display: flow-root; }
 .research-canvas-layout .research-canvas-block-content { overflow: visible; flex: none; }
 .research-canvas-layout .research-canvas-block-content [role="region"][class*="max-h-"] { max-height: none; overflow-y: visible; }

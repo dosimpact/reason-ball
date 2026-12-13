@@ -1,6 +1,7 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
-import { indexCanvasProgram } from "../model/canvas-program";
+import { indexCanvasProgram, moveCanvasBlock, removeCanvasBlock } from "../model/canvas-program";
 import { canvasQueryKey, type Block } from "../model/research-canvas";
 import { ResearchCanvasGrid } from "./ResearchCanvasGrid";
 import "./research-canvas.css";
@@ -361,5 +362,35 @@ export const InlineTableAndChart: Story = {
       const gap = chart.getBoundingClientRect().top - table.getBoundingClientRect().bottom;
       return expect(Math.abs(gap - 12)).toBeLessThanOrEqual(1);
     });
+  },
+};
+
+function DirectionalEditor() {
+  const [current, setCurrent] = useState(snapshot);
+  return <ResearchCanvasGrid snapshot={current}
+    onMove={(id, target, position) => setCurrent(previous => moveCanvasBlock(previous, id, target, position))}
+    onRemove={id => setCurrent(previous => removeCanvasBlock(previous, id))}
+    onLayouts={layouts => setCurrent(previous => ({
+      ...previous, blocks: previous.blocks.map(block => ({ ...block, layout: layouts.get(block.id) ?? block.layout })),
+    }))} />;
+}
+
+export const DirectionalDrop: Story = {
+  render: () => <DirectionalEditor />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const note = (name: string) => canvas.getByRole("article", { name });
+    const target = await canvas.findByRole("article", { name: first.title });
+    const handle = within(note(second.title)).getByRole("button", { name: `${second.title} 이동` });
+    const from = handle.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const pointer = { pointerId: 1, isPrimary: true, button: 0 };
+    const end = { ...pointer, clientX: to.right - 8, clientY: to.top + to.height / 2 };
+    await fireEvent.pointerDown(handle, { ...pointer, clientX: from.left, clientY: from.top });
+    await fireEvent.pointerMove(target, end);
+    await expect(canvas.getByRole("status", { name: "드롭 위치" })).toHaveTextContent("오른쪽으로 이동");
+    await fireEvent.pointerUp(target, end);
+    await waitFor(() => expect(canvas.getAllByRole("article")).toHaveLength(3));
+    await expect(note(first.title).closest(".iui-row")).toContainElement(note(second.title));
   },
 };

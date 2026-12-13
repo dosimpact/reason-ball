@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { canNestCanvasBlock, type CanvasDropPosition } from "../model/canvas-program";
 import { canvasDropPosition, planCanvasDrop, type CanvasDrop, type CanvasDropPlan, type CanvasPoint } from "../model/canvas-drop";
 import type { Block, Snapshot } from "../model/research-canvas";
+import "./canvas-side-drop.css";
 
 type DropPreview = { plan: CanvasDropPlan; element: HTMLElement; rect: DOMRect };
 
@@ -98,7 +99,7 @@ export function useCanvasDrag({ root, snapshot, gridBlocks, disabled, onLayouts,
           if (parent === id) return;
         }
       }
-      const position = canvasDropPosition(boundary.getBoundingClientRect(), point.y, current.nestable.has(id));
+      const position = canvasDropPosition(boundary.getBoundingClientRect(), point, current.nestable.has(id));
       const next = planForDrag(state, current.snapshot, current.gridBlocks, current.nestable, { id, position });
       return next && (next.layouts || current.onMove) ? next : undefined;
     }

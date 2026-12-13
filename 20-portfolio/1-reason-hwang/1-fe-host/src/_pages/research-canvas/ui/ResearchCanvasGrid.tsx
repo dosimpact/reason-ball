@@ -48,6 +48,10 @@ type Props = {
 };
 
 type Drop = { id?: string; position: CanvasDropPosition };
+const dropLabel: Record<CanvasDropPosition, string> = {
+  before: "앞으로", after: "뒤로", inside: "안으로",
+  left: "왼쪽으로", right: "오른쪽으로", above: "위로", below: "아래로",
+};
 const noResults: Record<string, unknown> = {};
 const noFailures: ReadonlySet<string> = new Set();
 
@@ -202,8 +206,9 @@ export function ResearchCanvasGrid({
   const drag = useCanvasDrag({ root, snapshot: current, gridBlocks, disabled, onLayouts: saveLayouts, onMove });
   const landing = drag.plan?.marker;
   const landingTitle = current.blocks.find(block => block.id === landing?.id)?.title;
+  const direction = drag.plan?.drop.position;
   const landingText = landing ? landing.id
-    ? `${landingTitle} ${landing.position === "inside" ? "안으로" : landing.position === "before" ? "앞으로" : "뒤로"} 이동`
+    ? `${landingTitle} ${dropLabel[direction === "above" || direction === "below" ? direction : landing.position]} 이동`
     : "캔버스 맨 아래로 이동" : "놓을 위치를 선택하세요. Escape로 취소합니다.";
 
   const report = useRef(onQueryReady);
@@ -300,7 +305,7 @@ export function ResearchCanvasGrid({
       {current.blocks[0]?.id === id && !shared && onQueryReady && <CanvasQueryStatus report={publishReadiness} />}
       {!readOnly && <div className="research-canvas-block-toolbar" role="group" aria-label={`${label} 블록 도구`}>
         <Button type="button" variant="ghost" size="icon-sm" className="research-canvas-drag"
-          aria-label={`${label} 이동`} title="드래그·방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" draggable={false} disabled={disabled || block.pinned}
+          aria-label={`${label} 이동`} title="가장자리에 놓아 상하좌우 배치 · 방향키로 순서 이동 · Alt+방향키로 순서·그룹 변경" draggable={false} disabled={disabled || block.pinned}
           onPointerDown={event => drag.start(block.id, event)} onKeyDown={event => keyboardMove(event, block)}>
           <GripVertical aria-hidden="true" />
         </Button>

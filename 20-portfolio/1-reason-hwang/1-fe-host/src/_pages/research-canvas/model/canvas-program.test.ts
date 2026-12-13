@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { OpenuiSystemPromptSpec, runtimeOpenuiSchema, savedOpenuiSchema } from "@/shared/config";
 import { MAX_RESEARCH_CANVAS_PROGRAM_LENGTH } from "@/shared/lib/research-canvas-snapshot";
 import {
-  canNestCanvasBlock, canonicalCanvasSnapshot, canvasInitialState, canvasGridBlocks, canvasStateForSave, canvasStatements, extractBlockProgram, indexCanvasProgram, materializeCanvas,
+  canNestCanvasBlock, canonicalCanvasSnapshot, canvasInitialState, canvasGridBlocks, canvasStateForSave, canvasStatements, childSlots, extractBlockProgram, indexCanvasProgram, materializeCanvas,
   moveCanvasBlock, normalizeCanvasProgram, removeCanvasBlock, renderCanvasProgram, rewriteCanvasReferences,
 } from "./canvas-program";
+import { processResearchCanvasDraft } from "./draft-validation";
 import type { Snapshot } from "./research-canvas";
 
 const parser = createParser(runtimeOpenuiSchema, OpenuiSystemPromptSpec.root);
@@ -308,5 +309,120 @@ describe("Research Canvas program and layout", () => {
   it("renames references without changing object keys, member names or string literals", () => {
     const renamed = rewriteCanvasReferences('{data: value ? data : other, label: "data", member: value.data}', new Map([["data", "data_2"]]));
     expect(renamed).toBe('{data: value ? data_2 : other, label: "data", member: value.data}');
+  });
+});
+
+describe("directional canvas layout", () => {
+  function draft(root = "Col([a, b, c])") {
+    return indexCanvasProgram({ blocks: [], state: { $value: "A" } }, [
+      `root = ${root}`,
+      'a = Card([Text($value)])',
+      'b = Card([Text("B")])',
+      'c = Card([Text("C")])',
+      '$value = "A"',
+    ].join("\n"));
+  }
+
+  it.each(["left", "right"] as const)("creates a responsive Row to the %s and preserves the saved draft", position => {
+    const current = draft();
+    const [a, b, c] = current.blocks;
+    const next = moveCanvasBlock(current, c.id, a.id, position);
+    const [row, first, second, last] = next.blocks;
+    const expected = position === "left" ? [c, a] : [a, c];
+    expect([first.id, second.id, last.id]).toEqual([...expected.map(block => block.id), b.id]);
+    expect([first.parentId, second.parentId]).toEqual([row.id, row.id]);
+    expect(canvasStatements(next.program!).get(row.declaration!))
+      .toBe(`Row([${expected.map(block => block.declaration).join(", ")}], 4, "start", "start", true)`);
+    expect(parser.parse(renderCanvasProgram(next)).meta).toMatchObject({ errors: [], unresolved: [] });
+    const document = { ...next, id: "draft", title: "분석", conversation: [] };
+    const saved = processResearchCanvasDraft({ mode: "validate", document });
+    expect(saved.blocks).toEqual(next.blocks);
+    expect(saved.state).toEqual(current.state);
+    expect(moveCanvasBlock(next, row.id, first.id, "right")).toBe(next);
+    expect(moveCanvasBlock(next, b.id, second.id, "left").blocks.map(block => block.id))
+      .toEqual([row.id, first.id, b.id, second.id]);
+  });
+
+  it("projects independent horizontal children respecting layout-only moves and fixed content", () => {
+    const current = draft('Row([a, b, Text("separator"), c])');
+    current.blocks[0].layout.y = 12;
+    const projected = canvasStatements(renderCanvasProgram(current));
+    const children = childSlots(projected.get("root")!)[0].items;
+    expect(children.map(item => projected.get(item) ?? item)).toEqual([
+      expect.stringContaining("[b])"), expect.stringContaining("[a])"), 'Text("separator")', expect.stringContaining("[c])"),
+    ]);
+  });
+
+  it.each(["above", "below"] as const)("stacks %s in a Row and collapses auto groups after moving and deleting", position => {
+    const current = draft();
+    const [a, b, c] = current.blocks;
+    const horizontal = moveCanvasBlock(current, b.id, a.id, "right");
+    const row = horizontal.blocks[0];
+    const stacked = moveCanvasBlock(horizontal, c.id, b.id, position);
+    const col = stacked.blocks[2];
+    expect(col.parentId).toBe(row.id);
+    expect(canvasStatements(stacked.program!).get(col.declaration!))
+      .toBe(position === "above" ? "Col([c, b])" : "Col([b, c])");
+    const moved = moveCanvasBlock(stacked, c.id, row.id, "after");
+    expect(moved.blocks.map(block => block.id)).toEqual([row.id, a.id, b.id, c.id]);
+    expect(moved.blocks[2].parentId).toBe(row.id);
+    expect(moved.program).not.toContain(col.declaration);
+    const deleted = removeCanvasBlock(moved, a.id);
+    expect(deleted.blocks.map(block => block.id)).toEqual([b.id, c.id]);
+    expect(deleted.blocks[0].parentId).toBeUndefined();
+    expect(deleted.program).not.toContain(row.declaration);
+  });
+
+  it("changes the axis of a pair without leaving either kind of redundant wrapper", () => {
+    const current = draft();
+    const [a, b, c] = current.blocks;
+    const row = moveCanvasBlock(current, b.id, a.id, "right");
+    row.blocks[0].layout.y = 24;
+    const col = moveCanvasBlock(row, b.id, a.id, "above");
+    expect(col.blocks[0].layout.y).toBe(24);
+    expect(col.program).not.toContain("_canvas_auto_row_");
+    expect(col.blocks.map(block => block.id)).toEqual([col.blocks[0].id, b.id, a.id, c.id]);
+    expect(col.blocks[0].declaration).toMatch(/^_canvas_auto_col_/);
+    const restored = moveCanvasBlock(col, b.id, a.id, "right");
+    expect(restored.program).toEqual(row.program);
+    expect(restored.blocks[0].layout.y).toBe(24);
+    expect(restored.blocks.slice(1).map(block => block.id)).toEqual([a.id, b.id, c.id]);
+  });
+
+  it("retains authored, pinned and customized containers and rejects wrapping a pin", () => {
+    const current = draft();
+    const [a, b] = current.blocks;
+    a.pinned = true;
+    expect(moveCanvasBlock(current, b.id, a.id, "right")).toBe(current);
+    a.pinned = false;
+    const grouped = moveCanvasBlock(current, b.id, a.id, "right");
+    const row = grouped.blocks[0];
+    const customized = { ...grouped, program: grouped.program!.replace(", 4,", ", 6,") };
+    expect(removeCanvasBlock(customized, b.id).blocks[0].id).toBe(row.id);
+    row.pinned = true;
+    expect(removeCanvasBlock(grouped, b.id).blocks[0].id).toBe(row.id);
+    const explicit = draft("Col([Row([a, b]), c])");
+    expect(removeCanvasBlock(explicit, explicit.blocks[1].id).blocks[0].id).toBe(explicit.blocks[0].id);
+  });
+
+  it("keeps a pinned survivor in place and cleans up the empty group after its last child moves", () => {
+    const current = draft();
+    const [a, b, c] = current.blocks;
+    const grouped = moveCanvasBlock(current, b.id, a.id, "right");
+    grouped.blocks[1].pinned = true;
+    const single = removeCanvasBlock(grouped, b.id);
+    expect(single.blocks[1].parentId).toBe(grouped.blocks[0].id);
+    single.blocks[1].pinned = false;
+    const moved = moveCanvasBlock(single, a.id, c.id, "after");
+    expect(moved.program).not.toContain("_canvas_auto_");
+    expect(moved.blocks.map(block => block.id)).toEqual([c.id, a.id]);
+  });
+
+  it("does not exceed the block limit by wrapping siblings", () => {
+    const names = Array.from({ length: 100 }, (_, index) => `panel_${index}`);
+    const current = indexCanvasProgram({ blocks: [] }, [
+      `root = Col([${names.join(", ")}])`, ...names.map(name => `${name} = Card([])`),
+    ].join("\n"));
+    expect(moveCanvasBlock(current, current.blocks[0].id, current.blocks[1].id, "left")).toBe(current);
   });
 });
