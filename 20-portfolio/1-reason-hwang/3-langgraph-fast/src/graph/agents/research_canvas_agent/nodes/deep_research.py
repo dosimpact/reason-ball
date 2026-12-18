@@ -10,7 +10,7 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from langchain.agents.middleware import TodoListMiddleware
@@ -48,7 +48,12 @@ from ..prompts.turn import SEC_PILOT_PROMPT
 from ..tools.editing.canvas_edit_input import CanvasEdits
 from ..tools.prompt_catalog import MAX_CATALOG_CALLS, canvas_prompt_catalog
 from ..tools.research.market_rsi import rsi_evidence
-from .canvas_templates import CanvasTemplateId
+from .canvas_templates import CANVAS_TEMPLATE_QUESTIONS, CanvasTemplateId
+
+_TEMPLATE_CATALOG = "; ".join(
+    f"{template_id}={question}"
+    for question, template_id in CANVAS_TEMPLATE_QUESTIONS.items()
+)
 from .diagnostics import log_failure, tool_call_id
 from .openui.edit_validation import edit_deadline
 from .openui.panels.sec_fiscal_views import _quarter_slots
@@ -69,6 +74,7 @@ _MAX_MODEL_TURNS = 12
 _RESEARCH_TIMEOUT_SECONDS = 90
 _POST_EDIT_SUMMARY_SECONDS = 8
 _BROAD_FILING_CANVAS_TIMEOUT_SECONDS = 150
+_BROAD_DASHBOARD_TIMEOUT_SECONDS = 210
 _MAX_TOOL_RESULT = 24_000
 _SPECIALIST_ACTIVITY = {
     "read_macro_measure": "금융 여건·금리 비교 자료",
@@ -96,6 +102,7 @@ _TOOL_ACTIVITY = {
     "canvas_prompt_catalog": "분석 규칙 카탈로그",
     "list_fred_series": "FRED 시계열 목록",
     "read_fred_series": "FRED 시계열 조회",
+    "read_fred_series_batch": "FRED 다중 시계열 일괄 조회",
     "read_company_filings": "기업 공시 조회",
     "read_sec_quarters": "SEC 분기 실적 조회",
     "collect_missing_sec_filings": "누락된 SEC 공시 수집",
@@ -494,8 +501,61 @@ class _ResearchTools:
                 if observation_id not in stale
             }
 
+    def _register_observation(self, tool_name: str, args: dict, evidence: dict) -> str:
+        identity = json.dumps([tool_name, args], sort_keys=True, ensure_ascii=False)
+        if identity not in self._observation_ids:
+            observation_id = f"observation_{self._next_observation_id}"
+            self._next_observation_id += 1
+            self._observation_ids[identity] = observation_id
+            self.observations[observation_id] = {
+                "tool": tool_name,
+                "args": args.copy(),
+                "source": evidence.get("source") or evidence.get("sources"),
+                "payload": evidence,
+            }
+        return self._observation_ids[identity]
+
+    def _record_batch_fred(self, result: ToolMessage, evidence: dict) -> ToolMessage:
+        items = evidence.get("items") or []
+        if result.status != "success" or evidence.get("status") != "ready" or not items:
+            return result
+        self.has_evidence = True
+        summaries = []
+        for item in items:
+            if not isinstance(item, dict) or item.get("status") != "ready" or not item.get("rows"):
+                continue
+            series = item["series"]
+            observation_id = self._register_observation("read_fred_series", {"series": series}, item)
+            rows = item["rows"]
+            latest = rows[-1]
+            previous = rows[-2] if len(rows) >= 2 else None
+            year_cutoff = (date.fromisoformat(latest["date"]) - timedelta(days=360)).isoformat()
+            year_ago = next((row for row in reversed(rows) if row["date"] <= year_cutoff), None)
+            summaries.append({
+                "series": series,
+                "observationId": observation_id,
+                "definition": item.get("definition"),
+                "unit": item.get("unit"),
+                "frequency": item.get("frequency"),
+                "asOf": item.get("asOf"),
+                "sourceUrl": item.get("sourceUrl"),
+                "rowCount": len(rows),
+                "latest": latest,
+                "previous": previous,
+                "first": rows[0],
+                "yearAgo": year_ago,
+            })
+        payload = {
+            "status": "ready" if summaries else "no_data",
+            "series": summaries,
+            "unavailable": evidence.get("unavailable") or {},
+        }
+        return result.model_copy(update={"content": json.dumps(payload, ensure_ascii=False)})
+
     def _record_evidence(self, request, result: ToolMessage, evidence: dict) -> ToolMessage:
         name = request.tool_call["name"]
+        if name == "read_fred_series_batch":
+            return self._record_batch_fred(result, evidence)
         if (
             result.status != "success"
             or evidence.get("status") != "ready"
@@ -514,18 +574,7 @@ class _ResearchTools:
             self.pilot_filing_synthesis = evidence.pop("filingSynthesis", None)
 
         args = request.tool_call["args"]
-        identity = json.dumps([name, args], sort_keys=True, ensure_ascii=False)
-        if identity not in self._observation_ids:
-            observation_id = f"observation_{self._next_observation_id}"
-            self._next_observation_id += 1
-            self._observation_ids[identity] = observation_id
-            self.observations[observation_id] = {
-                "tool": name,
-                "args": args.copy(),
-                "source": evidence.get("source") or evidence.get("sources"),
-                "payload": evidence,
-            }
-        observation_id = self._observation_ids[identity]
+        observation_id = self._register_observation(name, args, evidence)
         content = {**self.observations[observation_id]["payload"], "observationId": observation_id}
         if len(json.dumps(content, ensure_ascii=False)) > _MAX_TOOL_RESULT:
             # The renderer receives all verified rows. Keep the model's evidence within its input budget.
@@ -741,13 +790,7 @@ def prepare_research(
             "sourceUrl": _url(snapshot.get("sourceUrl") or snapshot.get("source_url")),
         }
 
-    @tool
-    async def read_fred_series(series: _Series) -> dict:
-        """Read dated FRED observations for a catalog, user-supplied or verifiable series ID.
-
-        For an ID outside the initial catalog, check the returned official title, unit
-        and frequency against the question before using the observations.
-        """
+    async def _fetch_fred_series(series: str) -> dict:
         series = series.upper()
         definition = FRED_CATALOG.get(series)
         metadata = {}
@@ -758,9 +801,48 @@ def prepare_research(
             if not metadata and not re.search(
                 rf"(?<![\w]){re.escape(series)}(?![\w])", question, re.IGNORECASE
             ):
-                return {"status": "no_data", "reason": "FRED did not verify this series ID."}
+                return {"series": series, "status": "no_data", "reason": "FRED did not verify this series ID."}
         evidence = await observe(FredQuery(series=series), metadata)
         return {"series": series, "definition": definition or metadata.get("title"), **evidence}
+
+    @tool
+    async def read_fred_series(series: _Series) -> dict:
+        """Read dated FRED observations for a catalog, user-supplied or verifiable series ID.
+
+        For an ID outside the initial catalog, check the returned official title, unit
+        and frequency against the question before using the observations.
+        """
+        return await _fetch_fred_series(series)
+
+    @tool
+    async def read_fred_series_batch(
+        series_ids: Annotated[list[_Series], Field(min_length=1, max_length=16)],
+    ) -> dict:
+        """Read multiple FRED series in parallel in one call (up to 16 series IDs).
+
+        Use this whenever 3 or more FRED series are needed; returns an observationId and
+        latest/prior values for each ready series.
+        """
+        unique_ids = list(dict.fromkeys(series.upper() for series in series_ids))
+        semaphore = asyncio.Semaphore(6)
+
+        async def _bounded(series_id: str) -> tuple[str, dict]:
+            async with semaphore:
+                return series_id, await _fetch_fred_series(series_id)
+
+        results = await asyncio.gather(*(_bounded(sid) for sid in unique_ids))
+        ready_items = []
+        unavailable = {}
+        for series_id, item in results:
+            if item.get("status") == "ready" and item.get("rows"):
+                ready_items.append(item)
+            else:
+                unavailable[series_id] = item.get("reason") or item.get("message") or item.get("status") or "no_data"
+        return {
+            "status": "ready" if ready_items else "no_data",
+            "items": ready_items,
+            "unavailable": unavailable,
+        }
 
 
     selection = prompt_selection or select_prompt_profiles(question)
@@ -1020,6 +1102,7 @@ def prepare_research(
     ]
     research_tools = [
         read_fred_series,
+        read_fred_series_batch,
         read_market_closes,
         *specialist_tools,
     ]
@@ -1057,9 +1140,13 @@ def prepare_research(
     if connected and stage_canvas_template is not None:
         stage_template = stage_canvas_template
 
-        @tool
+        @tool(
+            description=(
+                "Stage a fixed Research Canvas starter or workbook template on an empty canvas "
+                f"by exact template_id. Templates: {_TEMPLATE_CATALOG}"
+            )
+        )
         async def add_canvas_template(template_id: CanvasTemplateId) -> dict:
-            """Stage an existing, fixed Research Canvas starter or workbook template by ID."""
             async with edit_lock:
                 if guard.sec_rechecks:
                     return {"status": "rejected", "code": "filing_reread_required", "retryable": True}
@@ -1091,13 +1178,17 @@ def prepare_research(
     context = {"question": question, "ticker": ticker, "today": date.today().isoformat()}
     if connected:
         context["canvas"] = canvas
-    # Multi-filing canvas turns can require two originals, an annual series, and
+    # Multi-filing or multi-series dashboard turns can require many fetches and
     # validated rendering under the same deadline in both local and CLI runtimes.
-    timeout_seconds = (
-        _BROAD_FILING_CANVAS_TIMEOUT_SECONDS
-        if connected and not pilot and selection.primary == "filings" and selection.scope == "broad"
-        else _RESEARCH_TIMEOUT_SECONDS
-    )
+    if connected and not pilot:
+        if len(set(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", question))) >= 4 or len(question) >= 800:
+            timeout_seconds = _BROAD_DASHBOARD_TIMEOUT_SECONDS
+        elif selection.primary == "filings" and selection.scope == "broad":
+            timeout_seconds = _BROAD_FILING_CANVAS_TIMEOUT_SECONDS
+        else:
+            timeout_seconds = _RESEARCH_TIMEOUT_SECONDS
+    else:
+        timeout_seconds = _RESEARCH_TIMEOUT_SECONDS
     deadline = time.monotonic() + timeout_seconds
     guard.synthesis_at = deadline - min(18, timeout_seconds / 4)
     base = f"{_PROMPT}\n\n{_CANVAS_PROMPT}" if connected else _PROMPT

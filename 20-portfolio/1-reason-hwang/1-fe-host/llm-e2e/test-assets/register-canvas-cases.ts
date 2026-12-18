@@ -1,7 +1,26 @@
-import type { Request } from "@playwright/test";
-import { expect, test, type Page } from "../../tests/e2e/fixtures/canvas-session";
+import { test as base, expect, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { captureCanvas } from "./capture-canvas";
+
+type WorkerFixtures = {
+  workerGuestState: Awaited<ReturnType<BrowserContext["storageState"]>>;
+};
+
+const test = base.extend<{}, WorkerFixtures>({
+  workerGuestState: [async ({ browser }, use, workerInfo) => {
+    const context = await browser.newContext({ baseURL: workerInfo.project.use.baseURL });
+    try {
+      const result = await context.request.post("/api/auth/guest", { maxRedirects: 0 });
+      expect(result.headers().location).toBe("/research-canvas");
+      await use(await context.storageState());
+    } finally {
+      await context.close();
+    }
+  }, { scope: "worker" }],
+  storageState: async ({ workerGuestState }, use) => {
+    await use(workerGuestState);
+  },
+});
 
 
 const runtime = "/api/fastapi-langgraph";

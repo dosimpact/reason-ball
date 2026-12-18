@@ -1953,7 +1953,15 @@ def build_turn_execution(
                                                    normalized_cli=panel.series == "USALOLITOAASTSAM"))
                     content = f"{name}_checklist"
                 elif panel.type == "comparison":
-                    lines.extend(switchable_observation(name, observations, panel))
+                    comparison_lines = switchable_observation(name, observations, panel)
+                    if agent_edit is not None and comparison_lines == [
+                        f'{name}_comparison = Text("함께 비교할 관측값을 확인할 수 없습니다.")'
+                    ]:
+                        raise ValueError(
+                            "comparison 패널은 동일한 표/시계열 구조의 관측값만 지원합니다. "
+                            "SEC 공시·그래프 비교표는 type='visual'에 openui(Table/Link)를 작성하거나 type='prose'로 만들어 주세요."
+                        )
+                    lines.extend(comparison_lines)
                     content = f"{name}_comparison"
                     metadata["analysisAt"] = datetime.now(UTC).isoformat()
                     if plan.synthesize_evidence:
@@ -2016,6 +2024,14 @@ def build_turn_execution(
                     else:
                         content = relationship_panel(payload, panel) if panel.plot == "relationship" else None
                         content = content or observation_panel(observations, panel, extended_charts=bool(request.supportsExtendedCharts))
+                        if agent_edit is not None and content in (
+                            'Text("요청한 조사 자료를 확인할 수 없습니다.")',
+                            'Text("표시할 관측값이 없습니다.")',
+                        ):
+                            raise ValueError(
+                                "observation 패널에 유효한 observation_id와 dataset을 찾을 수 없습니다. "
+                                "현재 턴에서 받은 observationId를 확인하거나, SEC 공시·XBRL·그래프 비교표는 type='visual'에 openui(Table/Link)를 작성해 주세요."
+                            )
                     metadata["analysisAt"] = datetime.now(UTC).isoformat()
                 elif panel.type == "symbol":
                     ticker_ref = _ticker_binding(parts, state, ticker, name, lines)
@@ -2575,7 +2591,7 @@ def build_turn_execution(
                                 "diagnostics": error.model_payload()}
                     return {"status": "rejected", "message": last_rejection,
                             "code": "block_limit" if isinstance(error, CanvasBlockLimitError) else "edit_rejected",
-                            "retryable": False}
+                            "retryable": not isinstance(error, CanvasBlockLimitError)}
 
                 staged_operations = operations
                 staged_prices.update(batch.rendered_prices)
@@ -2680,7 +2696,12 @@ def build_turn_execution(
         async def finish_connected_canvas(result):
             nonlocal staged
             if not result.completed:
-                raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
+                if agent_runtime and (applied or inline_program):
+                    result = deep_research.ResearchResult(
+                        result.brief, result.observations, summary_pending=True,
+                    )
+                elif not (agent_runtime and "cash" in result.observations):
+                    raise ValueError("실행을 완료하지 못해 캔버스 변경을 저장하지 않았습니다.")
             if result.summary_pending:
                 answer = _validated_edit_summary(document, staged, applied, inline_program)
                 if preserved_rejection:

@@ -90,6 +90,17 @@ FRED_CATALOG = {
     "ECBASSETSW": "Eurosystem total assets; weekly; EUR millions",
     "JPNASSETS": "Bank of Japan total assets; monthly, end of period; JPY hundreds of millions",
     "M2SL": "US M2 money supply; monthly; USD billions",
+    "PSAVERT": "US personal saving rate; monthly; percent",
+    "PMSAVE": "US personal saving; monthly; USD billions",
+    "W006RC1Q027SBEA": "US federal government current tax receipts; quarterly; USD billions",
+    "IMPGS": "US imports of goods and services; quarterly; USD billions",
+    "GPDI": "US gross private domestic investment; quarterly; USD billions",
+    "GCE": "US government consumption expenditures and gross investment; quarterly; USD billions",
+    "EXPGS": "US exports of goods and services; quarterly; USD billions",
+    "NETEXP": "US net exports of goods and services; quarterly; USD billions",
+    "BUSLOANS": "US commercial and industrial loans, all commercial banks; monthly; USD billions",
+    "TOTRESNS": "US reserves of depository institutions, total; monthly; USD billions",
+    "BAMLH0A0HYM2": "ICE BofA US High Yield Index Option-Adjusted Spread; daily; percent",
 }
 FRED_UNITS = {
     "WALCL": "Millions of USD",
@@ -98,6 +109,17 @@ FRED_UNITS = {
     "ECBASSETSW": "Millions of EUR",
     "JPNASSETS": "Hundreds of millions of JPY",
     "M2SL": "Billions of USD",
+    "PSAVERT": "Percent",
+    "PMSAVE": "Billions of Dollars",
+    "W006RC1Q027SBEA": "Billions of Dollars",
+    "IMPGS": "Billions of Dollars",
+    "GPDI": "Billions of Dollars",
+    "GCE": "Billions of Dollars",
+    "EXPGS": "Billions of Dollars",
+    "NETEXP": "Billions of Dollars",
+    "BUSLOANS": "Billions of U.S. Dollars",
+    "TOTRESNS": "Billions of Dollars",
+    "BAMLH0A0HYM2": "Percent",
     "NFCI": "Index",
     "SOFR": "Percent",
     "IORB": "Percent",
@@ -176,6 +198,13 @@ def read_source(
         raise ResearchCanvasDataError(
             "데이터 제공처에 연결할 수 없거나 응답을 읽을 수 없습니다."
         ) from error
+
+
+_ORIGINAL_READ_SOURCE = read_source
+_fred_obs_lock = Lock()
+_fred_obs_cache: dict[tuple[str, date, date], tuple[float, list[dict]]] = {}
+_FRED_OBS_TTL_SECONDS = 900
+_FRED_OBS_MAX_ENTRIES = 256
 
 
 def read_sec_json(url: str) -> dict:
@@ -961,6 +990,14 @@ def read_fred(series: str) -> dict:
 
 
 def read_fred_observations(series: str, start: date) -> list[dict]:
+    use_cache = read_source is _ORIGINAL_READ_SOURCE
+    cache_key = (series, start, date.today())
+    if use_cache:
+        with _fred_obs_lock:
+            cached = _fred_obs_cache.get(cache_key)
+            if cached and time.monotonic() < cached[0]:
+                return [row.copy() for row in cached[1]]
+
     raw = read_source(
         f"{FRED_HOST}/graph/fredgraph.csv",
         params={
@@ -995,7 +1032,17 @@ def read_fred_observations(series: str, start: date) -> list[dict]:
         raise ResearchCanvasDataError(
             "선택한 FRED 시계열에 유효한 관측값이 없습니다.", 404
         )
-    return sorted(rows, key=lambda row: row["date"])
+    sorted_rows = sorted(rows, key=lambda row: row["date"])
+    if use_cache:
+        with _fred_obs_lock:
+            if len(_fred_obs_cache) >= _FRED_OBS_MAX_ENTRIES:
+                oldest = next(iter(_fred_obs_cache))
+                del _fred_obs_cache[oldest]
+            _fred_obs_cache[cache_key] = (
+                time.monotonic() + _FRED_OBS_TTL_SECONDS,
+                [row.copy() for row in sorted_rows],
+            )
+    return sorted_rows
 
 
 def trailing_eps(price: dict, sec: dict) -> dict | None:

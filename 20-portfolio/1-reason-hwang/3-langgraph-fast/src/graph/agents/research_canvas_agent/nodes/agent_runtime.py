@@ -60,7 +60,7 @@ async def run_agent_research(runtime: CanvasAgentRuntime, prepared):
             raise ValueError("공시 수집 후 필수 재조회를 마치지 못했습니다.")
         return prepared.finish(AIMessage(content=answer))
     except TimeoutError as error:
-        if guard.followup_edit and guard.validated_edit and not guard.sec_rechecks:
+        if (guard.validated_edit or guard.observations) and not guard.sec_rechecks:
             return prepared.fail(error)
         raise
     finally:
