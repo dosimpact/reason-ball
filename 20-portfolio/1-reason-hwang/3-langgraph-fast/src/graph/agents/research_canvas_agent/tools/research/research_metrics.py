@@ -494,7 +494,7 @@ async def analyze_derived_series(**arguments) -> dict:
     """Align one or two FRED/Yahoo time series, normalize units, and compute ratios, spreads, or Z-scores.
 
     Use this whenever the question asks for a cross-series ratio/percentage (e.g., Buffett Indicator:
-    Fed Z.1 US corporate equities BOGZ1LM883164105Q or NCBEILQ027S divided by nominal GDP with
+    Fed Z.1 public corporate equities BOGZ1LM883164115Q divided by nominal GDP with
     operation="percent_ratio", frequency="quarterly"), a spread, or any Z-score / rolling Z-score /
     linearly detrended Z-score chart. Returns aligned ISO dates, unit-normalized values, zScore (σ),
     reference lines (0, ±1σ, ±2σ), sample mean/stdev, and full provenance. For Yahoo index symbols

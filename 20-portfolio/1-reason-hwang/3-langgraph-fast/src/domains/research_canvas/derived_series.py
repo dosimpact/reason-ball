@@ -198,10 +198,13 @@ def _standardize_rows(
                 continue
             mu, sigma = _pop_mean_stdev(values[idx + 1 - window : idx + 1])
             row["rollingMean"] = round(mu, 4)
+            row["rollingStdev"] = round(sigma, 4)
             row["zScore"] = round((row["value"] - mu) / sigma, 4) if sigma > 0 else None
         trimmed = rows[-lookback_periods:]
         vals = [row["value"] for row in trimmed]
         stats = {
+            "latestWindowMean": trimmed[-1].get("rollingMean") if trimmed else None,
+            "latestWindowStdev": trimmed[-1].get("rollingStdev") if trimmed else None,
             "count": len(vals),
             "standardization": standardization,
             "rollingPeriods": window,
@@ -370,7 +373,9 @@ def _combine_unit_and_fn(
                 ),
             )
         factor = 100.0 if request.operation == "percent_ratio" else 1.0
-        proxy_unit = "% (지수 포인트/십억 USD 프록시)" if factor == 100.0 else "지수 포인트/십억 USD 프록시"
+        proxy_unit = "지수 포인트/십억 USD 프록시"
+        if factor == 100.0:
+            proxy_unit += " × 100"
         return proxy_unit, (lambda n, d: factor * (n / d) if d > 0 else None), True, None
 
     return (
@@ -471,6 +476,8 @@ async def read_derived_series(request: DerivedSeriesRequest) -> dict:
         "percent_ratio": f"{request.numerator_id} / {request.denominator_id} (%)",
         "spread": f"{request.numerator_id} − {request.denominator_id}",
     }[request.operation]
+    if is_proxy:
+        op_label = f"{request.numerator_id} / {request.denominator_id} ({output_unit})"
     std_labels = {
         "full_sample_zscore": "전체 표본 평균·모집단 표준편차(ddof=0) 기준 Z-score",
         "rolling_zscore": f"이동 {stats.get('rollingPeriods', '')}기간 평균·표준편차(ddof=0) 기준 Z-score",
@@ -490,6 +497,7 @@ async def read_derived_series(request: DerivedSeriesRequest) -> dict:
         field_units["mean"] = output_unit
     elif request.standardization == "rolling_zscore":
         field_units["rollingMean"] = output_unit
+        field_units["rollingStdev"] = output_unit
     elif request.standardization == "detrended_zscore":
         field_units["trend"] = output_unit
 
@@ -505,11 +513,16 @@ async def read_derived_series(request: DerivedSeriesRequest) -> dict:
         if is_proxy
         else ""
     )
+    method_note = f"표본 평균 {stats['mean']:,.2f}, 표준편차 {stats['stdev']:,.2f}"
+    if request.standardization == "detrended_zscore" and stats.get("residualStdev") is not None:
+        method_note = f"잔차 표준편차 {stats['residualStdev']:,.2f}"
+    elif request.standardization == "rolling_zscore" and stats.get("latestWindowStdev") is not None:
+        method_note = f"최신 창 평균 {stats['latestWindowMean']:,.2f}, 표준편차 {stats['latestWindowStdev']:,.2f}"
     scope_note = (
         f"{rows[0]['period']}~{latest['period']} 완료 {len(rows)}개 {request.frequency} 관측 · "
         f"{std_labels[request.standardization]}. "
         f"최신값 {latest['value']:,.2f} {output_unit}{z_summary} "
-        f"(표본 평균 {stats.get('mean', 0):,.2f}, 표준편차 {stats.get('stdev', 0):,.2f})."
+        f"({method_note})."
         f"{proxy_note}"
     )
 

@@ -258,6 +258,7 @@ async def test_derived_series_blocks_index_proxy_without_explicit_flag(monkeypat
     )
     assert accepted["status"] == "ready"
     assert accepted["isProxy"] is True
+    assert "%" not in accepted["unit"] and "%" not in accepted["title"]
     assert "프록시" in accepted["unit"]
     assert "프록시" in accepted["scopeNote"]
 
@@ -297,7 +298,7 @@ async def test_derived_panel_and_observation_panel_render_reference_lines(monkey
     joined = "\n".join(lines)
     assert 'Query("research_canvas_derived_series"' in joined
     assert "FinancialSeriesChart(" in joined
-    assert '"priceLines":' in joined
+    assert 'priceLines:' in joined
     assert '"chart-down"' in joined and '"chart-up"' in joined and '"chart-neutral"' in joined
     assert "0σ" in joined and "+2σ" in joined and "-2σ" in joined
 
@@ -341,3 +342,26 @@ def test_prompt_routing_selects_macro_for_buffett_and_zscore():
         "미국 시가총액 대비 GDP 비율 표준화 점수 추이",
     ):
         assert select_prompt_profiles(prompt).primary == "macro"
+
+def test_zscore_request_rejects_raw_chart_even_with_generic_title():
+    panel = PanelPlan(
+        title="미국 기업 가치", type="observation", plot="line",
+        observation_id="raw", category="date", value_fields=["value"],
+    )
+    raw = {"raw": {"tool": "read_fred_series", "payload": {
+        "rows": [{"date": "2025-10-01", "value": 67000000}],
+        "fieldUnits": {"value": "Millions of U.S. Dollars"},
+    }}}
+    assert any("zScore" in issue for issue in _view_errors(
+        Plan(panels=[panel]), raw, "버핏지수를 z score 차트로 표현해줘"
+    ))
+
+
+def test_wilshire_definition_is_retained_on_chart_followup():
+    from graph.agents.research_canvas_agent.nodes.turn_execution import _requires_unavailable_wilshire
+
+    exact = "Valley AI의 버핏지수는 Wilshire 5000 구성종목 시가총액 합 / GDP야"
+    assert _requires_unavailable_wilshire(exact, [])
+    assert _requires_unavailable_wilshire("그걸 Z-score 차트로 표현해줘", [exact])
+    assert not _requires_unavailable_wilshire("Fed Z.1 기준으로 Z-score 차트를 만들어줘", [exact])
+    assert not _requires_unavailable_wilshire("버핏지수 Z-score 차트로 표현해줘", [])

@@ -199,6 +199,23 @@ logger = logging.getLogger(__name__)
 
 
 
+def _requires_unavailable_wilshire(question: str, prior_questions: list[str]) -> bool:
+    exact_source = r"valley\s*ai|wilshire\s*5000"
+    metric = r"버핏|buffett|gdp|시가총액|market\s*cap"
+    alternative = r"\bBOGZ1LM8831641[01]5Q\b|\bNCBEILQ027S\b|(?:Fed\s*Z\.1|프록시|대체\s*지표)\s*(?:기준|로|으로|를 사용)|(?:use|with)\s+(?:the\s+)?(?:proxy|Fed\s*Z\.1)"
+    if re.search(alternative, question, re.I):
+        return False
+    if re.search(exact_source, question, re.I) and re.search(metric, question, re.I):
+        return True
+    follow_up = r"^\s*(?:(?:그걸(?:로)?|이걸|위 지표를|그 지표를|버핏\s*지수를?)\s+)?(?:z[-_ ]?score\b|표준화)"
+    return bool(
+        prior_questions and re.search(follow_up, question, re.I)
+        and re.search(exact_source, prior_questions[-1], re.I)
+        and re.search(metric, prior_questions[-1], re.I)
+        and not re.search(alternative, prior_questions[-1], re.I)
+    )
+
+
 def _read_price(query: PriceQuery) -> dict:
     settings = [
         AgentIndicator.model_validate(item) for item in json.loads(query.instances)
@@ -1373,6 +1390,26 @@ def build_turn_execution(
                 event["program"] = inline_program
             writer(event)
             return _turn_result(preview, answer, inline_program), staged
+
+        prior_questions = [
+            turn["question"] for turn in project_conversation({**state, "canvasDocument": document})
+            if turn.get("question") and turn["question"] != request.question
+        ]
+        if _requires_unavailable_wilshire(request.question, prior_questions):
+            answer = (
+                "Valley AI 정의에 필요한 Wilshire 5000 구성종목 시가총액 합계(USD)가 "
+                "현재 데이터 연결에 없어 값이나 Z-score를 산출할 수 없습니다. "
+                "원하시면 Fed Z.1 공개 거래 기업 주식가치/GDP 또는 Yahoo 가격지수 포인트 "
+                "프록시를 별도 지표로 표시할 수 있습니다."
+            )
+
+            async def finish_unavailable(_result):
+                writer({"type": "answer", "message": answer})
+                return _turn_result([], answer), document
+
+            if defer:
+                return deep_research.ResearchResult(answer, {}), finish_unavailable
+            return await finish_unavailable(None)
 
         args = (
             active_model, request.question, request.ticker, lookup,

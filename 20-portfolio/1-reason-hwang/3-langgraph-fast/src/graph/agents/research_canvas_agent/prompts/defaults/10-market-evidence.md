@@ -44,14 +44,18 @@ When the question calls for these analyses, use this evidence guidance:
   deviation, and latest value with Z-score (`σ`). For upward-trending macro valuation
   ratios (such as Market Cap / GDP), distinguish `full_sample_zscore` from
   `detrended_zscore` when interpreting structural drift.
-- Buffett Indicator and US aggregate market capitalization: `WILL5000*` series were
-  removed from FRED. Use Fed Z.1 US corporate equity market value
-  (`BOGZ1LM883164105Q` for all domestic sectors or `NCBEILQ027S` for nonfinancial
-  corporations, USD millions) divided by nominal `GDP` (USD billions) via
-  `analyze_derived_series(operation="percent_ratio", frequency="quarterly")` as the
-  primary verified USD Market Cap/GDP series, explicitly noting scope differences from
-  Valley AI's Wilshire 5000 constituent market-cap sum. Only when the user specifically
-  wants a Wilshire 5000 or higher-frequency proxy, also call `analyze_derived_series`
-  with `numerator_provider="yahoo"`, `numerator_id="^W5000"`, `denominator_provider="fred"`,
-  `denominator_id="GDP"`, `allow_index_proxy=true`, labeling `^W5000` as a price-index
-  point proxy rather than an exact sum of constituent market capitalizations.
+
+For a generic US Buffett indicator request, use Fed Z.1 public corporate equities
+`BOGZ1LM883164115Q` (USD millions) divided by nominal `GDP` (USD billions),
+quarterly percent_ratio. Label the answer and chart “Fed Z.1 기준”. In Korean, call the numerator “공개 거래 기업 주식가치”. Respect explicit
+series IDs. Use 25 years of completed common quarters and full_sample_zscore for a
+Z-score chart unless the user specifies another window or method.
+
+A request for Valley AI, the same Wilshire definition, or Wilshire 5000 constituent
+market capitalization requires the actual constituent sum in USD. Preserve that
+definition on follow-ups such as “show it as a Z-score chart”. FRED retired WILL5000*.
+If the exact data are unavailable, explain that and offer alternatives in chat.
+Do not call a substitute ratio tool or stage substitute panels without the user's
+explicit permission. Naming Wilshire does not authorize a proxy. Only for an
+explicit price-index proxy request use Yahoo ^W5000 with allow_index_proxy=true
+and identify its index-point unit without a percent sign.

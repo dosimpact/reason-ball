@@ -88,6 +88,7 @@ FRED_CATALOG = {
     "GDP": "US nominal GDP; quarterly; USD billions",
     "GDPC1": "US real GDP; quarterly; chained 2017 USD billions",
     "BOGZ1LM883164105Q": "US all domestic sectors corporate equities market value (Fed Z.1, nonfinancial + financial); quarterly, end of period; USD millions; not seasonally adjusted",
+    "BOGZ1LM883164115Q": "US all domestic sectors public corporate equities market value (Fed Z.1); quarterly, end of period; USD millions; not seasonally adjusted",
     "NCBEILQ027S": "US nonfinancial corporate business corporate equities market value (Fed Z.1); quarterly, end of period; USD millions; not seasonally adjusted",
     "FBCELLQ027S": "US domestic financial sectors corporate equities market value (Fed Z.1); quarterly, end of period; USD millions; not seasonally adjusted",
     "DDDM01USA156NWDB": "World Bank US stock market capitalization to GDP; annual; percent; not seasonally adjusted",
@@ -144,6 +145,7 @@ FRED_UNITS = {
     "GDP": "Billions of Dollars",
     "GDPC1": "Billions of Chained 2017 Dollars",
     "BOGZ1LM883164105Q": "Millions of U.S. Dollars",
+    "BOGZ1LM883164115Q": "Millions of U.S. Dollars",
     "NCBEILQ027S": "Millions of U.S. Dollars",
     "FBCELLQ027S": "Millions of U.S. Dollars",
     "DDDM01USA156NWDB": "Percent",
@@ -202,6 +204,11 @@ def read_source(
                     )
                 data.extend(chunk)
         return data.decode("utf-8")
+    except httpx.TimeoutException as error:
+        raise ResearchCanvasDataError("데이터 제공처의 응답 시간이 초과되었습니다.", 504) from error
+    except httpx.HTTPStatusError as error:
+        status = error.response.status_code
+        raise ResearchCanvasDataError(f"데이터 제공처가 HTTP {status}을 반환했습니다.", 502) from error
     except (httpx.HTTPError, UnicodeDecodeError) as error:
         raise ResearchCanvasDataError(
             "데이터 제공처에 연결할 수 없거나 응답을 읽을 수 없습니다."

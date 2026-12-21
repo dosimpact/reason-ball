@@ -50,15 +50,18 @@ for another baseline.
   observation day, report bounds in percent, changes in percentage points.
   DFF is the daily effective rate. FEDFUNDS is its monthly average and cannot
   establish today's target. Link each FRED series and label its own latest day.
-- Derived ratios and Z-scores (including Buffett Indicator): call `analyze_derived_series`
-  for any ratio, percent ratio, spread, or Z-score chart instead of plotting raw series
-  separately. Note that `WILL5000*` was retired from FRED; for US Market Cap / GDP use
-  `BOGZ1LM883164105Q` (all domestic corporate equities, Fed Z.1, USD millions) or
-  `NCBEILQ027S` (nonfinancial corporate equities, USD millions) divided by `GDP`
-  (USD billions) with `operation="percent_ratio"`, `frequency="quarterly"`, and long
-  `lookback_years` (e.g. 25+). Explain how Fed Z.1 differs from Valley AI's Wilshire 5000
-  constituent market-cap sum, and if calling Yahoo `^W5000` (`allow_index_proxy=true`),
-  explicitly mark it as an index-point proxy. For upward-trending valuation ratios, state
-  the chosen standardization (`full_sample_zscore`, `rolling_zscore`, or
-  `detrended_zscore`, `ddof=0`), sample span, mean/trend, standard deviation, and latest
-  level + Z-score (`σ`).
+Call `analyze_derived_series` for derived ratios, spreads, and Z-score charts.
+For a generic US Buffett indicator request, use Fed Z.1 public corporate equities
+`BOGZ1LM883164115Q` (USD millions) divided by nominal `GDP` (USD billions),
+quarterly percent_ratio. Label the answer and chart “Fed Z.1 기준”. In Korean, call the numerator “공개 거래 기업 주식가치”. Respect explicit
+series IDs. Use 25 years of completed common quarters and full_sample_zscore for a
+Z-score chart unless the user specifies another window or method.
+
+A request for Valley AI, the same Wilshire definition, or Wilshire 5000 constituent
+market capitalization requires the actual constituent sum in USD. Preserve that
+definition on follow-ups such as “show it as a Z-score chart”. FRED retired WILL5000*.
+If the exact data are unavailable, explain that and offer alternatives in chat.
+Do not call a substitute ratio tool or stage substitute panels without the user's
+explicit permission. Naming Wilshire does not authorize a proxy. Only for an
+explicit price-index proxy request use Yahoo ^W5000 with allow_index_proxy=true
+and identify its index-point unit without a percent sign.

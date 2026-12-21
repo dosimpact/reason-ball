@@ -18,10 +18,14 @@ _SEGMENT_LABELS = {
 }
 
 
+def zscore_requested(text: str) -> bool:
+    return bool(_ZSCORE_TITLE.search(text))
+
+
 def zscore_panel_error(panel, payload: dict) -> str | None:
     if panel.type != "observation" or panel.plot not in ("line", "bar"):
         return None
-    if not _ZSCORE_TITLE.search(panel.title or ""):
+    if not zscore_requested(panel.title or ""):
         return None
     units = payload.get("fieldUnits") or {}
     if "σ" not in units.values():
@@ -30,9 +34,7 @@ def zscore_panel_error(panel, payload: dict) -> str | None:
             "(observation_id, value_fields=['zScore'])을 사용해야 합니다. "
             "원시 단일 시계열을 Z-score 차트에 바인딩할 수 없습니다."
         )
-    if panel.value_fields and not any(
-        field == "zScore" or units.get(field) == "σ" for field in panel.value_fields
-    ):
+    if not panel.value_fields or any(units.get(field) != "σ" for field in panel.value_fields):
         return (
             "Z-score 차트 패널의 value_fields에 'zScore'(단위 σ) 필드를 포함해야 합니다."
         )
