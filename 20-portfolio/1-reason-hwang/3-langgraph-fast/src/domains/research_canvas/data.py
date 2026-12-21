@@ -87,6 +87,10 @@ FRED_CATALOG = {
     ),
     "GDP": "US nominal GDP; quarterly; USD billions",
     "GDPC1": "US real GDP; quarterly; chained 2017 USD billions",
+    "BOGZ1LM883164105Q": "US all domestic sectors corporate equities market value (Fed Z.1, nonfinancial + financial); quarterly, end of period; USD millions; not seasonally adjusted",
+    "NCBEILQ027S": "US nonfinancial corporate business corporate equities market value (Fed Z.1); quarterly, end of period; USD millions; not seasonally adjusted",
+    "FBCELLQ027S": "US domestic financial sectors corporate equities market value (Fed Z.1); quarterly, end of period; USD millions; not seasonally adjusted",
+    "DDDM01USA156NWDB": "World Bank US stock market capitalization to GDP; annual; percent; not seasonally adjusted",
     "ECBASSETSW": "Eurosystem total assets; weekly; EUR millions",
     "JPNASSETS": "Bank of Japan total assets; monthly, end of period; JPY hundreds of millions",
     "M2SL": "US M2 money supply; monthly; USD billions",
@@ -139,6 +143,10 @@ FRED_UNITS = {
     "PCETRIM12M159SFRBDAL": "Percent change from year ago",
     "GDP": "Billions of Dollars",
     "GDPC1": "Billions of Chained 2017 Dollars",
+    "BOGZ1LM883164105Q": "Millions of U.S. Dollars",
+    "NCBEILQ027S": "Millions of U.S. Dollars",
+    "FBCELLQ027S": "Millions of U.S. Dollars",
+    "DDDM01USA156NWDB": "Percent",
 }
 SEC_METRICS = {
     "revenue": (
@@ -989,23 +997,14 @@ def read_fred(series: str) -> dict:
     }
 
 
-def read_fred_observations(series: str, start: date) -> list[dict]:
-    use_cache = read_source is _ORIGINAL_READ_SOURCE
-    cache_key = (series, start, date.today())
-    if use_cache:
-        with _fred_obs_lock:
-            cached = _fred_obs_cache.get(cache_key)
-            if cached and time.monotonic() < cached[0]:
-                return [row.copy() for row in cached[1]]
+_FRED_HTML_ROW = re.compile(
+    r"<th[^>]*>\s*(\d{4}-\d{2}-\d{2})\s*</th>\s*<td[^>]*>\s*([-+]?\d+(?:\.\d+)?)\s*</td>"
+)
+_FRED_EXTRA_ROW = re.compile(r"#(\d{4}-\d{2}-\d{2})\|\s*([-+]?\d+(?:\.\d+)?)")
+_FRED_API_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
 
-    raw = read_source(
-        f"{FRED_HOST}/graph/fredgraph.csv",
-        params={
-            "id": series,
-            "cosd": start.isoformat(),
-        },
-        max_bytes=512 * 1024,
-    )
+
+def _parse_fred_csv(raw: str, series: str) -> list[dict]:
     records = csv.DictReader(io.StringIO(raw.lstrip("\ufeff")))
     date_key = next(
         (
@@ -1028,9 +1027,86 @@ def read_fred_observations(series: str, start: date) -> list[dict]:
             continue
         if math.isfinite(value):
             rows.append({"date": observed, "value": value})
+    return rows
+
+
+def _parse_fred_data_html(raw: str, start: date) -> list[dict]:
+    cutoff = start.isoformat()
+    by_date: dict[str, float] = {}
+    for pattern in (_FRED_HTML_ROW, _FRED_EXTRA_ROW):
+        for match in pattern.finditer(raw):
+            raw_date, raw_value = match.group(1), match.group(2)
+            try:
+                observed = date.fromisoformat(raw_date).isoformat()
+                value = float(raw_value)
+            except (TypeError, ValueError):
+                continue
+            if observed >= cutoff and math.isfinite(value):
+                by_date[observed] = value
+    return [{"date": observed, "value": value} for observed, value in by_date.items()]
+
+
+def _parse_fred_api_json(raw: str, start: date) -> list[dict]:
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ResearchCanvasDataError(
+            "FRED API 응답 형식이 올바르지 않습니다."
+        ) from error
+    observations = payload.get("observations") if isinstance(payload, dict) else None
+    if not isinstance(observations, list):
+        raise ResearchCanvasDataError(
+            "FRED 시계열을 찾을 수 없거나 응답 형식이 달라졌습니다.", 404
+        )
+    cutoff = start.isoformat()
+    by_date: dict[str, float] = {}
+    for item in observations:
+        if not isinstance(item, dict):
+            continue
+        try:
+            observed = date.fromisoformat(str(item.get("date"))).isoformat()
+            value = float(str(item.get("value")))
+        except (TypeError, ValueError):
+            continue
+        if observed >= cutoff and math.isfinite(value):
+            by_date[observed] = value
+    return [{"date": observed, "value": value} for observed, value in by_date.items()]
+
+
+def read_fred_observations(series: str, start: date) -> list[dict]:
+    series = series.upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{1,80}", series):
+        raise ResearchCanvasDataError("유효하지 않은 FRED 시계열 ID입니다.", 400)
+    api_key = os.getenv("FRED_API_KEY", "").strip()
+    use_cache = read_source is _ORIGINAL_READ_SOURCE and not api_key
+    cache_key = (series, start, date.today())
+    if use_cache:
+        with _fred_obs_lock:
+            cached = _fred_obs_cache.get(cache_key)
+            if cached and time.monotonic() < cached[0]:
+                return [row.copy() for row in cached[1]]
+
+    if api_key:
+        raw = read_source(
+            _FRED_API_OBSERVATIONS_URL,
+            params={
+                "series_id": series,
+                "api_key": api_key,
+                "file_type": "json",
+                "observation_start": start.isoformat(),
+            },
+            max_bytes=8 * 1024 * 1024,
+        )
+        rows = _parse_fred_api_json(raw, start)
+    else:
+        raw = read_source(f"{FRED_HOST}/data/{series}", max_bytes=8 * 1024 * 1024)
+        if raw.lstrip("\ufeff").startswith(("observation_date,", "DATE,")):
+            rows = _parse_fred_csv(raw, series)
+        else:
+            rows = _parse_fred_data_html(raw, start)
     if not rows:
         raise ResearchCanvasDataError(
-            "선택한 FRED 시계열에 유효한 관측값이 없습니다.", 404
+            "FRED 시계열을 찾을 수 없거나 유효한 관측값이 없습니다.", 404
         )
     sorted_rows = sorted(rows, key=lambda row: row["date"])
     if use_cache:

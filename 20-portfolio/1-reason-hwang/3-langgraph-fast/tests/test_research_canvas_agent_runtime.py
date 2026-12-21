@@ -469,3 +469,111 @@ async def test_agy_acp_stages_flow_graph_visual_panel_and_catalog_includes_flow_
     output = await graph.ainvoke({"question": "5섹터 순환 모형을 FlowGraph로 그려줘"})
     assert output["result"]["answer"] == "FlowGraph 패널 반영 완료"
     assert "FlowGraph(" in output["result"]["patches"][0]["program"]
+
+
+@pytest.mark.asyncio
+async def test_agy_acp_stages_derived_series_zscore_and_rejects_raw_zscore_misbinding(monkeypatch):
+    from domains.research_canvas import data as canvas_data
+    from domains.research_canvas import derived_series
+
+    monkeypatch.setenv("RESEARCH_CANVAS_AGENT_RUNTIME", "agy-acp")
+    eq_rows = [
+        {"date": f"{y}-{m:02d}-01", "value": 40_000_000.0 + i * 2_000_000.0}
+        for i, (y, m) in enumerate([(yr, mo) for yr in (2023, 2024, 2025) for mo in (1, 4, 7, 10)])
+    ]
+    gdp_rows = [
+        {"date": f"{y}-{m:02d}-01", "value": 25_000.0 + i * 350.0}
+        for i, (y, m) in enumerate([(yr, mo) for yr in (2023, 2024, 2025) for mo in (1, 4, 7, 10)])
+    ]
+    data_map = {"BOGZ1LM883164105Q": eq_rows, "GDP": gdp_rows}
+    monkeypatch.setattr(canvas_data, "read_fred_observations", lambda code, _start: data_map[code])
+    monkeypatch.setattr(derived_series, "read_fred_observations", lambda code, _start: data_map[code])
+
+    async def run(request):
+        async with (
+            streamable_http_client(request.endpoint.url) as (read, write, _),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            raw_res = await session.call_tool("read_fred_series", {"series": "BOGZ1LM883164105Q"})
+            raw_id = json.loads(raw_res.content[0].text)["observationId"]
+
+            rejected = await session.call_tool("edit_canvas", {
+                "operations": [{
+                    "kind": "create",
+                    "instruction": "잘못된 Z-score 차트",
+                    "observationIds": [raw_id],
+                    "panels": [{
+                        "type": "observation",
+                        "title": "버핏지수 z-score 차트",
+                        "observation_id": raw_id,
+                        "dataset": "rows",
+                        "category": "date",
+                        "value_fields": ["value"],
+                        "plot": "line",
+                    }],
+                }],
+            })
+            rej_payload = json.loads(rejected.content[0].text)
+            assert rej_payload["status"] == "rejected"
+            assert rej_payload["retryable"] is True
+            assert "analyze_derived_series" in rej_payload["message"]
+
+            derived_res = await session.call_tool("analyze_derived_series", {
+                "numerator_provider": "fred",
+                "numerator_id": "BOGZ1LM883164105Q",
+                "denominator_provider": "fred",
+                "denominator_id": "GDP",
+                "operation": "percent_ratio",
+                "frequency": "quarterly",
+                "lookback_years": 5,
+                "standardization": "full_sample_zscore",
+            })
+            derived_payload = json.loads(derived_res.content[0].text)
+            assert derived_payload["status"] == "ready"
+            derived_id = derived_payload["observationId"]
+
+            staged = await session.call_tool("edit_canvas", {
+                "operations": [{
+                    "kind": "create",
+                    "instruction": "버핏지수 비율 및 Z-score 차트",
+                    "observationIds": [derived_id],
+                    "panels": [
+                        {
+                            "type": "observation",
+                            "title": "버핏지수 (%)",
+                            "observation_id": derived_id,
+                            "dataset": "rows",
+                            "category": "date",
+                            "value_fields": ["value"],
+                            "plot": "line",
+                        },
+                        {
+                            "type": "observation",
+                            "title": "버핏지수 Z-score (σ)",
+                            "observation_id": derived_id,
+                            "dataset": "rows",
+                            "category": "date",
+                            "value_fields": ["zScore"],
+                            "plot": "line",
+                        },
+                    ],
+                }],
+            })
+            assert json.loads(staged.content[0].text)["status"] == "staged"
+        return "버핏지수 Z-score 차트 반영 완료"
+
+    async def validate(program):
+        return []
+
+    async def stage(document, edits, ids):
+        return {**document, "program": "\n".join(p["program"] for p in edits[0]["patches"]), "blocks": [{"id": "new"}]}
+
+    monkeypatch.setattr(agy_acp, "run_agy_acp", run)
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    graph = build_research_canvas_agent(canvas_agent=research_brief, validator=validate)
+    output = await graph.ainvoke({"question": "버핏지수를 z score 기반의 차트로 표현해줘"})
+    assert output["result"]["answer"] == "버핏지수 Z-score 차트 반영 완료"
+    combined = "\n".join(p["program"] for p in output["result"]["patches"])
+    assert 'Query("research_canvas_derived_series"' in combined
+    assert "FinancialSeriesChart(" in combined

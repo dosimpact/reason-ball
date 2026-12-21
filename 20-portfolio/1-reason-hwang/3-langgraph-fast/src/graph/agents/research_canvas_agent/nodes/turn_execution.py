@@ -971,7 +971,7 @@ def build_turn_execution(
                 }],
             )
 
-        if plan.panels and all(p.type == "observation" and (p.plot == "contribution" or observations.get(p.observation_id or "", {}).get("tool") in ("read_offshore_usd_credit", "compare_monthly_series")) for p in plan.panels):
+        if plan.panels and all(p.type == "observation" and (p.plot == "contribution" or observations.get(p.observation_id or "", {}).get("tool") in ("read_offshore_usd_credit", "compare_monthly_series", "analyze_derived_series")) for p in plan.panels):
             notes = [observations.get(p.observation_id or "", {}).get("payload", {}).get("scopeNote") for p in plan.panels]
             if all(notes):
                 brief = "\n\n".join(dict.fromkeys(notes))

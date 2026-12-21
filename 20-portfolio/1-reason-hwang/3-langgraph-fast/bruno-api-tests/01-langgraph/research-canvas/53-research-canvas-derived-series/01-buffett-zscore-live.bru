@@ -1,0 +1,28 @@
+meta {
+  name: Buffett Indicator Z-score derived series returns aligned quarterly observations
+  type: http
+  seq: 1
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/derived-series?numerator_provider=fred&numerator_id=BOGZ1LM883164105Q&denominator_provider=fred&denominator_id=GDP&operation=percent_ratio&frequency=quarterly&lookback_years=25&standardization=full_sample_zscore
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+  res.body.status: eq ready
+}
+tests {
+  test("returns normalized Buffett Indicator percent and zScore values with FRED sources", function() {
+    const result = res.getBody();
+    expect(result.unit).to.equal("%");
+    expect(result.fieldUnits.zScore).to.equal("σ");
+    expect(result.rows.length).to.be.at.least(80);
+    const latest = result.rows.at(-1);
+    expect(latest.value).to.be.within(50, 500);
+    expect(latest.zScore).to.be.within(-4, 4);
+    expect(result.sources.map(s => s.id)).to.deep.equal(["BOGZ1LM883164105Q", "GDP"]);
+    expect(result.referenceLines.zScore).to.have.length(5);
+    expect(res.getHeader("cache-control")).to.equal("no-store");
+  });
+}

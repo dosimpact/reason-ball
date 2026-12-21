@@ -22,3 +22,9 @@ requires evidence unavailable to the research agent. When interpreting Federal R
 the 2 percent longer-run target refers to PCE inflation; a line on CPI is only a reference.
 Prefer an existing aligned monthly observation for a multi-series comparison on a common period. Preserve its supplied transformation, dates and units. Use a typed fred panel per distinct series for independent raw values. Use fred_display chart for a requested trend chart,
 table for exact observations, or chart_and_table for a dashboard trend with source detail.
+For `analyze_derived_series` observations (ratios, spreads or Z-scores), use
+`type="observation"`, `dataset="rows"`, `category="date"`, `plot="line"`, and explicit
+`value_fields`: use `["zScore"]` for a Z-score chart panel (automatically rendered with
+`0, ±1σ, ±2σ` reference lines) and `["value"]` for a derived ratio/level panel. Use two
+separate panels when showing both the derived level and its Z-score. Never bind a
+Z-score-titled panel to raw single-series levels.

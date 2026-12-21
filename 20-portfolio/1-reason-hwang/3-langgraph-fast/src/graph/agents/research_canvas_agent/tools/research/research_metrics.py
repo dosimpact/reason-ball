@@ -17,6 +17,10 @@ from domains.research_canvas.data import (
     ResearchCanvasDataError,
     read_fred_observations,
 )
+from domains.research_canvas.derived_series import (
+    DerivedSeriesRequest,
+    read_derived_series,
+)
 from domains.research_canvas.fred_series import resolve_series
 
 from .macro_evidence import compare_market_strength, read_macro_measure
@@ -485,6 +489,21 @@ def volume_profile_tool(read: Callable[["ResearchCanvasQuery"], Awaitable[dict]]
     return calculate_volume_profile
 
 
+@tool(args_schema=DerivedSeriesRequest)
+async def analyze_derived_series(**arguments) -> dict:
+    """Align one or two FRED/Yahoo time series, normalize units, and compute ratios, spreads, or Z-scores.
+
+    Use this whenever the question asks for a cross-series ratio/percentage (e.g., Buffett Indicator:
+    Fed Z.1 US corporate equities BOGZ1LM883164105Q or NCBEILQ027S divided by nominal GDP with
+    operation="percent_ratio", frequency="quarterly"), a spread, or any Z-score / rolling Z-score /
+    linearly detrended Z-score chart. Returns aligned ISO dates, unit-normalized values, zScore (σ),
+    reference lines (0, ±1σ, ±2σ), sample mean/stdev, and full provenance. For Yahoo index symbols
+    such as ^W5000 divided by GDP, set allow_index_proxy=true and explicitly describe the result as
+    an index-point proxy rather than exact aggregate USD market cap.
+    """
+    return await read_derived_series(DerivedSeriesRequest.model_validate(arguments))
+
+
 RESEARCH_METRIC_TOOLS = (
     compare_market_strength,
     read_series_window,
@@ -492,4 +511,5 @@ RESEARCH_METRIC_TOOLS = (
     calculate_series_changes,
     calculate_usd_net_liquidity,
     read_offshore_usd_credit,
+    analyze_derived_series,
 )

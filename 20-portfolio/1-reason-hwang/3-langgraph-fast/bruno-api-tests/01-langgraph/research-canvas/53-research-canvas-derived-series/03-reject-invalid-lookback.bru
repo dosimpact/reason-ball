@@ -1,0 +1,18 @@
+meta {
+  name: Reject derived series request exceeding maximum lookback years
+  type: http
+  seq: 3
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/derived-series?numerator_id=GDP&operation=level&lookback_years=61
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 422
+}
+tests {
+  test("rejects lookback_years above 60 at the API boundary", function() {
+    expect(res.getBody().detail[0].loc).to.deep.equal(["query", "lookback_years"]);
+  });
+}

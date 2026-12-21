@@ -35,3 +35,23 @@ When the question calls for these analyses, use this evidence guidance:
 - Oil-industry learning maps: identify distinct physical routes, facilities and tanker
   roles as requested. A qualitative transport or refining question needs no market-price
   lookup. Obtain observations only for any separately asked quantitative claim.
+- Derived ratios, spreads and Z-scores: when a question asks for a ratio or percentage
+  between two series (FRED/FRED, Yahoo/FRED or Yahoo/Yahoo), a cross-series spread, or
+  a Z-score / rolling Z-score / detrended Z-score chart, call `analyze_derived_series`
+  instead of plotting separate raw `read_fred_series` panels. Report the exact sample
+  start/end dates, observation count, standardization method (`full_sample_zscore`,
+  `rolling_zscore`, or `detrended_zscore`, population `ddof=0`), mean/trend and standard
+  deviation, and latest value with Z-score (`σ`). For upward-trending macro valuation
+  ratios (such as Market Cap / GDP), distinguish `full_sample_zscore` from
+  `detrended_zscore` when interpreting structural drift.
+- Buffett Indicator and US aggregate market capitalization: `WILL5000*` series were
+  removed from FRED. Use Fed Z.1 US corporate equity market value
+  (`BOGZ1LM883164105Q` for all domestic sectors or `NCBEILQ027S` for nonfinancial
+  corporations, USD millions) divided by nominal `GDP` (USD billions) via
+  `analyze_derived_series(operation="percent_ratio", frequency="quarterly")` as the
+  primary verified USD Market Cap/GDP series, explicitly noting scope differences from
+  Valley AI's Wilshire 5000 constituent market-cap sum. Only when the user specifically
+  wants a Wilshire 5000 or higher-frequency proxy, also call `analyze_derived_series`
+  with `numerator_provider="yahoo"`, `numerator_id="^W5000"`, `denominator_provider="fred"`,
+  `denominator_id="GDP"`, `allow_index_proxy=true`, labeling `^W5000` as a price-index
+  point proxy rather than an exact sum of constituent market capitalizations.

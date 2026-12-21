@@ -44,6 +44,7 @@ _SPECIALIST_ACTIVITY = {
     "compare_market_strength": "종목 간 상대강도",
     "read_series_window": "시계열 관측 기간과 기준선 교차",
     "calculate_series_changes": "FRED 시계열 변화",
+    "analyze_derived_series": "파생 비율·Z-score 시계열 분석",
     "calculate_usd_net_liquidity": "연준 순유동성",
     "read_offshore_usd_credit": "BIS 역외 달러 신용",
     "futures_positioning": "CFTC 선물 포지션",

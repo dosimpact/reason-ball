@@ -35,9 +35,11 @@ _FILING_TERMS = re.compile(
 _MACRO_TERMS = re.compile(
     r"\b(?:fred|cpi\w*|pce\w*|ppi\w*|oecd|inflation|macroeconomic|"
     r"fed(?:eral reserve)?|monetary policy|(?:net|global|offshore) liquidity|"
-    r"gdp|unemployment|business cycle|yield curve|treasury yields?|offshore (?:usd|dollar) credit)\b|"
+    r"gdp|unemployment|business cycle|yield curve|treasury yields?|offshore (?:usd|dollar) credit|"
+    r"buffett\s*indicator|market\s*cap(?:italization)?\s*(?:to|/)\s*gdp)\b|"
     r"인플레이션|물가|거시\s*경제|유동성|경기\s*선행|연준|통화\s*정책|"
-    r"금리|국채\s*수익률|실업률|해외\s*달러\s*신용",
+    r"금리|국채\s*수익률|실업률|해외\s*달러\s*신용|"
+    r"버핏\s*지수|시가총액.{0,16}(?:gdp|국내총생산)|z[-_ ]?score|표준화\s*점수",
     re.IGNORECASE,
 )
 _VALUATION_TERMS = re.compile(

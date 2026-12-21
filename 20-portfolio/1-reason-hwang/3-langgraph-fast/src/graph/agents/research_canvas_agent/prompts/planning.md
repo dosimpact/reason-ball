@@ -33,6 +33,12 @@ For a verified additive change decomposition use plot contribution with dataset 
 the source declares component fields and total for the overlay. Set show_item_details when the user wants to click holdings/categories to see value and share. Use rank_by_absolute for largest magnitude changes while preserving their signed values. For multihorizon changes use dataset horizons. Use balanceExtremes for same-week components at historical extremes. Use gross, weeklyChanges and windowChanges when participants’ long and short contracts, successive weekly changes or full-window movements are requested. A simultaneous time comparison uses multiple fields sharing a date axis, reserving switching controls for explicit switching requests.
 Choose views after research; honor a narrow requested scope. Avoid duplicate panels that show the same fact.
 The server binds verified rows. Prefer these calculated results over arrays of their raw inputs. Never substitute an unrelated proxy.
+For `analyze_derived_series` observations (cross-series ratios, spreads, or Z-scores), use
+`type="observation"`, `dataset="rows"`, `category="date"`, `plot="line"`, and explicit
+`value_fields`: `["zScore"]` for a Z-score chart (`σ` with `0, ±1σ, ±2σ` reference lines)
+and `["value"]` for the underlying ratio/percentage or spread. When both level and
+Z-score are requested, plan two separate `observation` panels using the same
+`observation_id`. Never bind a Z-score-titled panel to raw single-series levels.
 A supplied program is the one current Canvas. The listed blocks describe stable app-owned targets.
 Selected blocks and a quotation are conversation references. A quotation identifies its containing
 block and the phrase the user refers to. Set edit_selected only if the user's latest request

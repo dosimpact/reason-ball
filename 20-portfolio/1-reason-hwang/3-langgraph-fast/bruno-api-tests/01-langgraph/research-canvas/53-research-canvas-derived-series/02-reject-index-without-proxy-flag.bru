@@ -1,0 +1,20 @@
+meta {
+  name: Reject Yahoo index numerator without explicit allow_index_proxy flag
+  type: http
+  seq: 2
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/derived-series?numerator_provider=yahoo&numerator_id=%5EW5000&denominator_provider=fred&denominator_id=GDP&operation=percent_ratio&frequency=quarterly&allow_index_proxy=false
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+  res.body.status: eq incompatible_series
+}
+tests {
+  test("explains that index points require allow_index_proxy=true", function() {
+    expect(res.getBody().reason).to.include("allow_index_proxy");
+    expect(res.getBody().rows).to.deep.equal([]);
+  });
+}

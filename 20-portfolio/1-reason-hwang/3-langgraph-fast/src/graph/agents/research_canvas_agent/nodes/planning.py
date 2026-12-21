@@ -16,6 +16,7 @@ from ..prompts.compose import PromptSelection, compose_prompt, select_prompt_pro
 from ..prompts.planning import PLAN_PROMPT
 from ..schemas import PanelPlan, Plan
 from .openui.panels.commodity_programs import commodity_request
+from .openui.panels.observation_panel import zscore_panel_error
 from .openui.panels.switchable_observation import comparison_available
 from .openui.program import literal as _literal
 from .plan_views import monthly_index_views, reconcile_views
@@ -190,6 +191,8 @@ def _view_errors(plan, observations):
                 issues.append(f"{panel.title}: use a declared decomposition or choose line/bar/table.")
             if not rows or any(k not in fields for k in [panel.category, *panel.value_fields] if k):
                 issues.append(f"{panel.title}: choose fields from the specified evidence dataset.")
+            elif zscore_error := zscore_panel_error(panel, item["payload"]):
+                issues.append(f"{panel.title}: {zscore_error}")
     return issues
 
 

@@ -9,6 +9,7 @@ const fieldsByTool = {
   research_canvas_valuation: ["status", "summary", "unit", "methodology", "rows", "sensitivity", "error"],
   research_canvas_fred: ["source", "sourceUrl", "asOf", "series", "unit", "frequency", "rows"],
   research_canvas_fred_monthly_comparison: ["status", "asOf", "unit", "fieldUnits", "scopeNote", "sources", "rows", "changes"],
+  research_canvas_derived_series: ["status", "asOf", "firstDate", "unit", "fieldUnits", "scopeNote", "methodology", "sources", "rows"],
   technical_analysis_chart: ["source", "source_url", "as_of", "currency", "symbol", "interval", "bars"],
 } as const;
 
@@ -58,6 +59,9 @@ export function queryEvidence(tool: string, result: unknown): CanvasQueryEvidenc
         data.rowCount = value.length;
         data.rows = value.slice(-40);
       } else if (provider === "research_canvas_fred_monthly_comparison" && field === "rows") {
+        data.rowCount = value.length;
+        data.rows = value.slice(-24);
+      } else if (provider === "research_canvas_derived_series" && field === "rows") {
         data.rowCount = value.length;
         data.rows = value.slice(-24);
       } else if (provider === "research_canvas_fred_monthly_comparison" && field === "changes") {

@@ -24,10 +24,11 @@ from ..tools.research.verified_observations import (
 )
 from .openui.edit_validation import CanvasProgramValidationError, validation_failure
 from .openui.panels.checklist_panel import monthly_checklist
+from .openui.panels.derived_series_panel import derived_series_panel
 from .openui.panels.index_change_panel import index_change_panel
 from .openui.panels.kospi_mdd import kospi_ranking_panel
 from .openui.panels.monthly_comparison_panel import monthly_comparison_panel
-from .openui.panels.observation_panel import observation_panel
+from .openui.panels.observation_panel import observation_panel, zscore_panel_error
 from .openui.panels.price_evidence import price_evidence_view, price_provenance
 from .openui.panels.relationship_panel import relationship_panel
 from .openui.panels.sec_fiscal_views import fiscal_view, requested_fiscal_view
@@ -315,6 +316,9 @@ async def generate_panels(
                 if key in observations
             }) if panel.plot == "table" and graph_context else {}
             ranking = kospi_ranking_panel(name, observed, panel) if observed else None
+            if observed and (zscore_error := zscore_panel_error(panel, payload)):
+                if agent_edit is not None:
+                    raise RetryableAgentEditError(zscore_error)
             if verified_request == "drawdowns":
                 from .openui.panels.kospi_mdd import drawdown_snapshot
                 lines.extend(drawdown_snapshot(name, payload, panel))
@@ -334,6 +338,9 @@ async def generate_panels(
             elif observed.get("tool") == "compare_monthly_series" and payload.get(panel.dataset):
                 lines.extend(monthly_comparison_panel(name, observed, panel))
                 content = f"{name}_monthly"
+            elif observed.get("tool") == "analyze_derived_series" and payload.get(panel.dataset):
+                lines.extend(derived_series_panel(name, observed, panel))
+                content = f"{name}_derived"
             elif ranking:
                 lines.extend(ranking)
                 content = f"{name}_kospi_ranking"

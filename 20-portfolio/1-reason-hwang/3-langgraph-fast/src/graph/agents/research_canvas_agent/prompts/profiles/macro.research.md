@@ -50,3 +50,15 @@ for another baseline.
   observation day, report bounds in percent, changes in percentage points.
   DFF is the daily effective rate. FEDFUNDS is its monthly average and cannot
   establish today's target. Link each FRED series and label its own latest day.
+- Derived ratios and Z-scores (including Buffett Indicator): call `analyze_derived_series`
+  for any ratio, percent ratio, spread, or Z-score chart instead of plotting raw series
+  separately. Note that `WILL5000*` was retired from FRED; for US Market Cap / GDP use
+  `BOGZ1LM883164105Q` (all domestic corporate equities, Fed Z.1, USD millions) or
+  `NCBEILQ027S` (nonfinancial corporate equities, USD millions) divided by `GDP`
+  (USD billions) with `operation="percent_ratio"`, `frequency="quarterly"`, and long
+  `lookback_years` (e.g. 25+). Explain how Fed Z.1 differs from Valley AI's Wilshire 5000
+  constituent market-cap sum, and if calling Yahoo `^W5000` (`allow_index_proxy=true`),
+  explicitly mark it as an index-point proxy. For upward-trending valuation ratios, state
+  the chosen standardization (`full_sample_zscore`, `rolling_zscore`, or
+  `detrended_zscore`, `ddof=0`), sample span, mean/trend, standard deviation, and latest
+  level + Z-score (`σ`).

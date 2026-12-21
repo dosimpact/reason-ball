@@ -1,4 +1,5 @@
 ARCH-001 domains/research_canvas/commodity_prices.py -> graph.subgraphs.price_agent
+ARCH-001 domains/research_canvas/derived_series.py -> graph.shared.tools.yahoo_finance
 ARCH-001 domains/research_canvas/liquidity.py -> graph.subgraphs.price_agent
 ARCH-001 domains/sec_chat/failure_reply.py -> graph.agents.sec_intelligent_ui
 ARCH-001 domains/sec_chat/presentation.py -> graph.subgraphs.openui_output
@@ -48,6 +49,7 @@ ARCH-006 server/graph_registry.py -> infrastructure.llm.agy_task
 ARCH-006 server/postgres_run_manager.py -> infrastructure.postgres.fenced_saver
 ARCH-006 server/research_canvas/router.py -> domains.research_canvas.commodity_prices
 ARCH-006 server/research_canvas/router.py -> domains.research_canvas.data
+ARCH-006 server/research_canvas/router.py -> domains.research_canvas.derived_series
 ARCH-006 server/research_canvas/router.py -> domains.research_canvas.kospi
 ARCH-006 server/research_canvas/router.py -> domains.research_canvas.monthly_comparison
 ARCH-006 server/research_canvas/router.py -> domains.research_canvas.positioning
