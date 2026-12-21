@@ -7,6 +7,7 @@ import math
 from datetime import date
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from domains.research_canvas import data as canvas_data
@@ -365,3 +366,42 @@ def test_wilshire_definition_is_retained_on_chart_followup():
     assert _requires_unavailable_wilshire("그걸 Z-score 차트로 표현해줘", [exact])
     assert not _requires_unavailable_wilshire("Fed Z.1 기준으로 Z-score 차트를 만들어줘", [exact])
     assert not _requires_unavailable_wilshire("버핏지수 Z-score 차트로 표현해줘", [])
+    assert _requires_unavailable_wilshire(
+        "그걸 Z-score 차트로 표현해줘", [exact, "그걸 Z-score 차트로 표현해줘"]
+    )
+    assert not _requires_unavailable_wilshire(
+        "그걸 Z-score 차트로 표현해줘", [exact, "미국 실업률을 알려줘"]
+    )
+    assert not _requires_unavailable_wilshire(
+        "그걸 Z-score 차트로 표현해줘", [exact, "Fed Z.1 기준으로 계산해줘"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("failure", "status", "message"),
+    [
+        ("forbidden", 502, "HTTP 403"),
+        ("timeout", 504, "시간이 초과"),
+        ("empty", 404, "유효한 관측값이 없습니다"),
+    ],
+)
+def test_fred_api_failures_distinguish_cause_without_exposing_key(
+    monkeypatch, failure, status, message,
+):
+    monkeypatch.setenv("FRED_API_KEY", "fixture-secret")
+
+    def handler(request):
+        assert request.url.params["api_key"] == "fixture-secret"
+        if failure == "timeout":
+            raise httpx.ReadTimeout("upstream timed out", request=request)
+        if failure == "forbidden":
+            return httpx.Response(403, json={"error_message": "fixture-secret"})
+        return httpx.Response(200, json={"observations": []})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        monkeypatch.setattr(canvas_data.httpx, "stream", client.stream)
+        with pytest.raises(canvas_data.ResearchCanvasDataError) as exc:
+            canvas_data.read_fred_observations("GDP", date(2025, 1, 1))
+    assert exc.value.status == status
+    assert message in str(exc.value)
+    assert "fixture-secret" not in str(exc.value)

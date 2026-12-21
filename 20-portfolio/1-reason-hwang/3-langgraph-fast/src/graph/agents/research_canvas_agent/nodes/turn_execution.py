@@ -208,12 +208,16 @@ def _requires_unavailable_wilshire(question: str, prior_questions: list[str]) ->
     if re.search(exact_source, question, re.I) and re.search(metric, question, re.I):
         return True
     follow_up = r"^\s*(?:(?:그걸(?:로)?|이걸|위 지표를|그 지표를|버핏\s*지수를?)\s+)?(?:z[-_ ]?score\b|표준화)"
-    return bool(
-        prior_questions and re.search(follow_up, question, re.I)
-        and re.search(exact_source, prior_questions[-1], re.I)
-        and re.search(metric, prior_questions[-1], re.I)
-        and not re.search(alternative, prior_questions[-1], re.I)
-    )
+    if not re.search(follow_up, question, re.I):
+        return False
+    for prior in reversed(prior_questions):
+        if re.search(alternative, prior, re.I):
+            return False
+        if re.search(exact_source, prior, re.I) and re.search(metric, prior, re.I):
+            return True
+        if not re.search(follow_up, prior, re.I):
+            break
+    return False
 
 
 def _read_price(query: PriceQuery) -> dict:
@@ -1393,7 +1397,7 @@ def build_turn_execution(
 
         prior_questions = [
             turn["question"] for turn in project_conversation({**state, "canvasDocument": document})
-            if turn.get("question") and turn["question"] != request.question
+            if turn.get("question") and turn.get("id") != state.get("turnId")
         ]
         if _requires_unavailable_wilshire(request.question, prior_questions):
             answer = (
