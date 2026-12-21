@@ -205,6 +205,10 @@
       "signature": "Treemap(title: string, items: {label: string, value: number}[], unit?: string)",
       "description": "Compare composition using the area of rectangles; areas are proportional to positive values."
     },
+    "FlowGraph": {
+      "signature": "FlowGraph(title: string, nodes: {id: string, label: string, group?: string, value?: string, subtitle?: string, detail?: string, tone?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\", tier?: number}[], edges: {source: string, target: string, label?: string, value?: string, tone?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\", dashed?: boolean, bidirectional?: boolean}[], layout?: \"layered\" | \"circular\")",
+      "description": "Directed node-and-edge graph diagram for cyclic or multi-sector flows, transmission mechanisms, and system relationships with mixed units. Supports groups/tiers, metric values, status tones, and interactive node inspection. Use FlowGraph (not SankeyDiagram) for circular models like the 5-sector macroeconomic flow or mixed-unit graphs."
+    },
     "SymbolSearch": {
       "signature": "SymbolSearch(value: $binding<string>, symbols: {ticker: string, name: string}[], label?: string)",
       "description": "Search a supplied list of company/ticker pairs and commit a selection. Research Canvas can supply live search and synchronize the selected ticker across panels. Bind its value and use that same reactive variable in nearby data queries."
@@ -360,6 +364,7 @@
         "RadarChart",
         "WaterfallChart",
         "SankeyDiagram",
+        "FlowGraph",
         "Heatmap",
         "Treemap",
         "SymbolSearch",
@@ -374,6 +379,7 @@
         "- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.",
         "- Use ResearchCanvasData(\"sec\", result) or ResearchCanvasData(\"fred\", result) with verified connector observations from Query(\"research_canvas_sec\", ...) or Query(\"research_canvas_fred\", ...). Preserve source, as-of date and units.",
         "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
+        "- Use FlowGraph(title, nodes, edges, layout) for cyclic or multi-sector node-and-edge flow diagrams, transmission mechanisms, and mixed-unit indicator relationships (such as a 5-sector macroeconomic circular flow). Use layout \"layered\" for grouped pipelines with feedback arcs or \"circular\" for ring/hub-and-spoke loops.",
         "- Keep a scenario Slider and the reactive WaterfallChart together in one Card. Mark scenario calculations as assumptions and distinguish them from observed values.",
         "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available."
       ]
@@ -810,6 +816,9 @@
       "Treemap": {
         "$ref": "#/$defs/Treemap"
       },
+      "FlowGraph": {
+        "$ref": "#/$defs/FlowGraph"
+      },
       "SymbolSearch": {
         "$ref": "#/$defs/SymbolSearch"
       },
@@ -914,6 +923,7 @@
       "SankeyDiagram",
       "Heatmap",
       "Treemap",
+      "FlowGraph",
       "SymbolSearch",
       "ResearchCanvasData",
       "ResearchCanvasRsi",
@@ -3994,6 +4004,123 @@
         ],
         "additionalProperties": false,
         "description": "Compare composition using the area of rectangles; areas are proportional to positive values."
+      },
+      "FlowGraph": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "nodes": {
+            "minItems": 2,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "group": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "subtitle": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "neutral",
+                    "info",
+                    "success",
+                    "warning",
+                    "danger"
+                  ]
+                },
+                "tier": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "edges": {
+            "minItems": 1,
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "neutral",
+                    "info",
+                    "success",
+                    "warning",
+                    "danger"
+                  ]
+                },
+                "dashed": {
+                  "type": "boolean"
+                },
+                "bidirectional": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "source",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "layered",
+              "circular"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "nodes",
+          "edges"
+        ],
+        "additionalProperties": false,
+        "description": "Directed node-and-edge graph diagram for cyclic or multi-sector flows, transmission mechanisms, and system relationships with mixed units. Supports groups/tiers, metric values, status tones, and interactive node inspection. Use FlowGraph (not SankeyDiagram) for circular models like the 5-sector macroeconomic flow or mixed-unit graphs."
       },
       "SymbolSearch": {
         "type": "object",

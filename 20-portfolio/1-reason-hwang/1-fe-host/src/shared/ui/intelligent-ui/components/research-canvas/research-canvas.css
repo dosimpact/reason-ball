@@ -24,3 +24,25 @@
 .iui-research-canvas-symbol { display: grid; gap: .35rem; }
 .iui-research-canvas-symbol ul { list-style: none; display: grid; gap: .25rem; padding: 0; margin: 0; }
 .iui-research-canvas-symbol li > button { width: 100%; justify-content: flex-start; white-space: normal; }
+.iui-flow-graph svg { max-height: 32rem; }
+.iui-flow-graph-lane rect { fill: var(--iui-surface); stroke: var(--iui-border); stroke-dasharray: 4 3; }
+.iui-flow-graph-lane text { fill: var(--iui-muted); font-size: 11px; font-weight: 650; }
+.iui-flow-graph-node { cursor: pointer; transition: opacity .15s ease; }
+.iui-flow-graph-node:focus-visible { outline: 2px solid var(--iui-focus); outline-offset: 2px; }
+.iui-flow-graph-node[data-dimmed], .iui-flow-graph-edge[data-dimmed] { opacity: .28; }
+.iui-flow-graph-node-group { fill: var(--iui-muted); font-size: 10px; font-weight: 600; }
+.iui-flow-graph-node-label { fill: var(--chart-text); font-size: 12.5px; font-weight: 700; }
+.iui-flow-graph-node-meta { fill: var(--chart-text); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.iui-flow-graph-edge { transition: opacity .15s ease; }
+.iui-flow-graph-edge-label rect { fill: var(--chart-surface); stroke: var(--iui-border-strong); stroke-width: 1; }
+.iui-flow-graph-edge-label text { fill: var(--chart-text); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.iui-flow-graph-hint { margin: 0; font-size: 12px; color: var(--iui-muted); }
+.iui-flow-graph-detail { display: grid; gap: .4rem; padding: .7rem .85rem; border: 1px solid var(--iui-border-strong); border-radius: .6rem; background: var(--iui-surface); font-size: 13px; }
+.iui-flow-graph-detail p { margin: 0; }
+.iui-flow-graph-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.iui-flow-graph-pill { padding: .1rem .45rem; border-radius: 999px; background: var(--iui-badge-neutral-soft); font-size: 11.5px; color: var(--iui-muted); }
+.iui-flow-graph-value { font-weight: 650; font-variant-numeric: tabular-nums; }
+.iui-flow-graph-clear { margin-left: auto; border: 1px solid var(--iui-border-strong); border-radius: .4rem; background: var(--chart-surface); padding: .15rem .5rem; font-size: 12px; cursor: pointer; color: var(--chart-text); }
+.iui-flow-graph-subtitle { color: var(--iui-muted); font-size: 12px; }
+.iui-flow-graph-connections { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem .75rem; font-size: 12px; }
+.iui-flow-graph-connections li { padding: .15rem .45rem; border-radius: .35rem; background: var(--chart-surface); border: 1px solid var(--iui-border); }

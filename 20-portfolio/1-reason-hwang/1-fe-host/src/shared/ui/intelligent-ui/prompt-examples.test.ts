@@ -3,6 +3,7 @@ import { createParser } from "@openuidev/lang-core";
 import { OpenuiSystemPromptSpec as spec, savedOpenuiSchema } from "@/shared/config";
 import { svgPaletteExamples } from "./svg-examples";
 import { financialPromptExamples } from "./components/financial/prompt-examples";
+import { researchCanvasPromptExamples } from "./research-canvas-examples";
 
 describe("shared catalog composition examples", () => {
   it("accepts retired finance constructors only when reading a saved program", () => {
@@ -32,7 +33,7 @@ describe("shared catalog composition examples", () => {
     }
   });
 
-  it.each([...financialPromptExamples, ...svgPaletteExamples.map(example => example.code)])("parses a complete example %#", program => {
+  it.each([...financialPromptExamples, ...researchCanvasPromptExamples, ...svgPaletteExamples.map(example => example.code)])("parses a complete example %#", program => {
     const parsed = createParser(spec.schema, spec.root).parse(program);
     expect(parsed.meta.errors).toEqual([]);
     expect(parsed.meta.unresolved).toEqual([]);

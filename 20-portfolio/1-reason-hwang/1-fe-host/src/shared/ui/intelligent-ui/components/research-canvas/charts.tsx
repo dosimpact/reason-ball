@@ -252,3 +252,5 @@ export const SankeyDiagram = defineComponent({
     </Figure>;
   },
 });
+
+export { FlowGraph } from "./flow-graph";

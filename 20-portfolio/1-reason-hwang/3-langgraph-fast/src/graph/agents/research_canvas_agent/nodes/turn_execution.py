@@ -22,12 +22,10 @@ from domains.research_canvas.data import (
     SecLocalDataMissing,
     read_fred,
     read_sec,
-    trailing_eps,
 )
 from domains.research_canvas.oecd_cli import cli_comparison
-from domains.research_canvas.sec_alternative import ai_evidence_label, indexed_filings as filing_alternative
+from domains.research_canvas.sec_alternative import indexed_filings as filing_alternative
 from domains.research_canvas.sec_quarters import read_sec_quarters
-from domains.research_canvas.valuation import LABELS, ValuationRequest, value_scenario
 from domains.technical_analysis.chart_v2 import build_v2
 from domains.technical_analysis.report import AgentIndicator, warmup_count
 from graph.shared.tools.yahoo_finance import (
@@ -47,13 +45,11 @@ from ..prompts.compose import select_prompt_profiles
 from ..prompts.turn import (
     ANSWER_PROMPT,
     EDIT_PROMPT,
-    NARRATIVE_PROMPT,
     SYNTHESIS_PROMPT,
 )
 from ..schemas import (
     BLOCK_LIMIT_MESSAGE,
     MAX_CANVAS_PROGRAM_LENGTH,
-    Block,
     CanvasBlock,
     CanvasBlockLimitError,
     ClosingPriceQuery,
@@ -69,16 +65,12 @@ from ..schemas import (
 from ..state import ResearchCanvasState
 from ..tools.editing.agent_edit_input import AgentPanel
 from ..tools.research.filing_collection import sec_collection_ticker
-from ..tools.research.market_indicators import indicator_notes, latest_indicators
+from ..tools.research.market_indicators import indicator_notes
 from ..tools.research.market_rsi import describe_rsi, rsi_evidence, rsi_observations
-from ..tools.research.research_metrics import volume_profile_tool
 from ..tools.research.verified_observations import (
     FRED_CHART_SERIES,
-    fred_note,
-    fred_points,
-    fred_unit,
-    single_fred_series,
     read_verified_observations,
+    single_fred_series,
     verified_fred_summary,
     verified_observation_request,
     verified_observation_summary,
@@ -90,13 +82,12 @@ from .basic_overview import basic_issuer
 from .canvas_templates import (
     CANVAS_TEMPLATE_QUESTIONS,
     STARTER_TEMPLATES,
-    WORKBOOK_TEMPLATES,
     CanvasTemplateId,
 )
 from .conversation import project_conversation
 from .deep_research import research_brief
 from .diagnostics import log_failure
-from .draft_document import draft_symbol, normalize_draft_ticker, stage_draft_edits
+from .draft_document import stage_draft_edits
 from .edit_batch import stage_edit_batch
 from .openui.answer_evidence import (
     bounded_program,
@@ -111,22 +102,14 @@ from .openui.edit_validation import (
     validation_failure,
 )
 from .openui.panels.basic_overview import introduction_patch
-from .openui.panels.checklist_panel import monthly_checklist
 from .openui.panels.commodity_programs import commodity_completion, commodity_prices
 from .openui.panels.filing_report import (
     filing_report_blocks,
     select_filing_evidence,
     write_filing_brief,
 )
-from .openui.panels.index_change_panel import index_change_panel
-from .openui.panels.kospi_mdd import kospi_ranking_panel
-from .openui.panels.market_programs import business_cycle, cycle_coverage
-from .openui.panels.monthly_comparison_panel import monthly_comparison_panel
-from .openui.panels.observation_panel import observation_catalog, observation_panel
-from .openui.panels.price_evidence import price_evidence_view, price_provenance
-from .openui.panels.relationship_panel import relationship_panel
+from .openui.panels.observation_panel import observation_catalog
 from .openui.panels.sec_fiscal_views import (
-    fiscal_view,
     observed_ttm_inputs,
     overview_quarter,
     quarterly_net_income_panel,
@@ -137,45 +120,27 @@ from .openui.panels.sec_fiscal_views import (
     requested_ttm_per,
     ttm_per_panel,
 )
-from .openui.panels.switchable_observation import switchable_observation
-from .openui.panels.valuation_model import valuation_panel
-from .openui.panels.valuation_scenario import (
-    combine_scenarios,
-    eps_coverage,
-    implied_eps_view,
-    scenario_title,
-    scenario_view,
-)
-from .openui.panels.volume_panel import volume_panel
+from .openui.panels.valuation_scenario import combine_scenarios
 from .openui.program import (
     NAME,
     append_children,
-    argument_ranges,
     company_overview,
     new_canvas_item_errors,
     reachable_statements,
     render,
     scoped_patch,
     statements,
-    tokens,
 )
 from .openui.program import literal as _literal
-from .openui.rendering import (
-    _explicit_rsi,
-    _fred_plot,
-    _indicator_plot,
-    _visual_program,
-    quarterly_segment_request,
-)
+from .openui.rendering import _explicit_rsi, _visual_program
 from .openui.rich_text import (
-    RichTextDocument,
     RichTextEdit,
     editable_bindings,
     editor_bindings,
     rich_text_block,
     rich_text_excerpt,
 )
-from .plan_views import reconcile_views, sec_metric_view
+from .plan_views import reconcile_views
 from .planning import (
     _company_introduction_ticker,
     _market_chart_plan,
@@ -183,11 +148,47 @@ from .planning import (
     _simple_commodity_request,
 )
 from .research_response import (
-    Record,
-    StateValue,
     fresh_observations_requested,
     research_lead,
     source_refresh_summary,
+)
+from .turn_draft_helpers import (
+    _append_sec_pilot_evidence_links,
+    _cash_patch,
+    _context_summary,
+    _draft_bindings,
+    _draft_request,
+    _existing_queries,
+    _existing_valuations,
+    _price_bindings,
+    _query_fields,
+    _query_line,
+    _query_value,
+    _resolved_query,
+    _sec_pilot_table_patch,
+    _state_binding,
+    _template_panels,
+    _ticker_binding,
+    _turn_result,
+    _validated_edit_summary,
+    _valuation_patch,
+    _valuation_summary,
+    _visible_query,
+)
+from .turn_evidence import (
+    _bounded_evidence,
+    _indicator_evidence,
+    _panel_completion,
+    _read_verified_fred,
+    _sec_graph_render_context,
+    _source_metadata,
+    _synthesis_evidence,
+    _synthesis_observation,
+    _verified_ttm_symbols,
+)
+from .turn_panel_renderer import (
+    RetryableAgentEditError,
+    generate_panels as _render_panels,
 )
 
 logger = logging.getLogger(__name__)
@@ -196,567 +197,6 @@ logger = logging.getLogger(__name__)
 
 
 
-
-
-def _template_panels(template_id: CanvasTemplateId, snapshot: dict | None = None):
-    starter = STARTER_TEMPLATES.get(template_id)
-    if starter:
-        panels = [
-            ([panel.name], [panel.declarations], [{"statement": panel.name, "title": panel.title}])
-            for panel in starter.panels
-        ]
-        return panels, starter.answer, starter.inline_program
-    build_workbook, answer = WORKBOOK_TEMPLATES[template_id]
-    if template_id == "business-cycle" and snapshot is not None:
-        return [(children, lines, []) for children, lines in business_cycle(snapshot)], (
-            cycle_coverage(snapshot) + " " + answer
-        ), None
-    return [(children, lines, []) for children, lines in build_workbook()], answer, None
-
-
-def _context_summary(block: Block | CanvasBlock) -> dict:
-    value = block.model_dump(exclude={"program", "evidence"}, exclude_none=True)
-    if isinstance(block.query, PriceQuery):
-        # Include the request conditions without duplicating large raw indicator payloads.
-        query = value["query"]
-        try:
-            instances = json.loads(query.pop("instances"))
-            query["indicatorNames"] = (
-                [
-                    item["name"][:32]
-                    for item in instances[:40]
-                    if isinstance(item, dict) and isinstance(item.get("name"), str)
-                ]
-                if isinstance(instances, list)
-                else []
-            )
-        except json.JSONDecodeError:
-            query["indicatorNames"] = []
-    return value
-
-
-def _turn_result(
-    patches: list[dict], answer: str, inline_chat_program: str | None = None
-) -> dict:
-    return {
-        "result": {
-            "patches": patches,
-            "answer": answer,
-            "inlineChatProgram": inline_chat_program,
-        },
-        "supportsExtendedCharts": None,
-        "blocks": None,
-        "program": None,
-        "state": None,
-        "quote": None,
-        "ticker": None,
-        "canvas": None,
-        "selectedIds": None,
-        "contextMode": None,
-        "history": None,
-        "expectedRevision": None,
-        "turnId": None,
-    }
-
-
-def _query_line(
-    name: str, query: ResearchCanvasQuery, *, ticker_ref: str, count_ref: str
-) -> str:
-    if isinstance(query, PriceQuery):
-        arguments = (
-            f"{{ticker:{ticker_ref},count:{count_ref},interval:{_literal(query.interval)},"
-            f"schema_version:2,instances:{_literal(query.instances)}}}"
-        )
-        return f'{name} = Query("technical_analysis_chart",{arguments},{{bars:[],status:"loading"}})'
-    if isinstance(query, SecQuery):
-        overview = ",overview:true" if query.overview else ""
-        return f'{name} = Query("research_canvas_sec",{{ticker:{ticker_ref}{overview}}},{{rows:[],annualFinancials:[],annualSegments:[],status:"loading"}})'
-    return f'{name} = Query("research_canvas_fred",{{series:{_literal(query.series)}}},{{rows:[],status:"loading"}})'
-
-
-def _state_binding(parts: dict[str, str], state: dict, ref: str):
-    if ref in state or ref[1:] in state:
-        return state.get(ref, state.get(ref[1:]))
-    value = parts.get(ref, "").partition("=")[2].strip()
-    if value.startswith("'") and value.endswith("'") and "\\" not in value:
-        return value[1:-1]
-    try:
-        return json.loads(value)
-    except ValueError:
-        return None
-
-
-_VISIBLE_QUERY = re.compile(r"""^Query\s*\(\s*(["'])([a-z_]+)\1\s*,\s*\{""")
-_CONNECTOR_TYPES = {
-    "research_canvas_fred": FredQuery,
-    "research_canvas_sec": SecQuery,
-    "technical_analysis_chart": PriceQuery,
-}
-
-
-def _query_fields(line: str) -> tuple[str, dict[str, str]] | None:
-    source = line.partition("=")[2].strip()
-    header = _VISIBLE_QUERY.match(source)
-    if not header:
-        return None
-    fields = {}
-    for start, end in argument_ranges(source, header.end()):
-        key, colon, value = source[start:end].partition(":")
-        key = key.strip().strip("\"'")
-        if not colon or not key or not value.strip():
-            return None
-        fields[key] = value.strip()
-    return header[2], fields
-
-
-def _query_value(value: str, parts: dict[str, str], state: dict):
-    if re.fullmatch(rf"\${NAME}", value):
-        return _state_binding(parts, state, value)
-    if value.startswith("'") and value.endswith("'") and "\\" not in value:
-        return value[1:-1]
-    return json.loads(value)
-
-
-def _resolved_query(
-    tool: str, fields: dict[str, str], parts: dict[str, str], state: dict,
-) -> ResearchCanvasQuery | None:
-    model = _CONNECTOR_TYPES.get(tool)
-    if model is None:
-        return None
-    fields = {key: value for key, value in fields.items() if key in model.model_fields and key != "type"}
-    scope = state.get("$researchCanvasPeriod")
-    if (
-        model is PriceQuery and scope in ("3m", "1y")
-        and fields.get("ticker") == "$ticker" and fields.get("count") == "$period"
-        and fields.get("interval") in ('"1d"', '"1wk"', "'1d'", "'1wk'")
-    ):
-        count, interval = (63, "1d") if scope == "3m" else (52, "1wk")
-        fields.update(count=str(count), interval=json.dumps(interval))
-    try:
-        args = {key: _query_value(value, parts, state) for key, value in fields.items()}
-        if isinstance(args.get("ticker"), str):
-            args["ticker"] = args["ticker"].upper()
-        return model.model_validate(args)
-    except ValueError:
-        return None
-
-
-def _existing_valuations(parts: dict[str, str], state: dict, *, named=False) -> list[dict]:
-    """Compare effective assumptions, including edited string values and defaults."""
-    existing = []
-    for identifier, line in reachable_statements(parts, "root").items():
-        parsed = _query_fields(line)
-        if not parsed or parsed[0] != "research_canvas_valuation":
-            continue
-        try:
-            args = {}
-            for key, value in parsed[1].items():
-                current = _query_value(value, parts, state)
-                args[key] = current.get("value") if isinstance(current, dict) else current
-            model = ValuationRequest.model_validate(args).model_dump(exclude_none=True)
-            if named:
-                parent = identifier.removesuffix("_valuationData")
-                title = re.search(r'Title\(("[^"]+")', parts.get(parent, ""))
-                if title:
-                    model["title"] = json.loads(title[1])
-            existing.append(model)
-        except ValueError:
-            continue
-    return existing
-
-
-def _validated_edit_summary(before, after, operations, inline):
-    if inline:
-        return "검증한 인라인 결과를 표시했습니다. 최종 해석은 완료하지 못했습니다."
-    operations_by_kind = {
-        "create": "추가",
-        "update": "수정",
-        "move": "이동",
-        "delete": "삭제",
-    }
-    changes = [
-        f"{operations_by_kind[kind]} {sum(op['kind'] == kind for op in operations)}건"
-        for kind in operations_by_kind
-        if any(op["kind"] == kind for op in operations)
-    ]
-    if not changes:
-        raise ValueError("검증된 캔버스 편집을 확인할 수 없습니다.")
-    if all(before.get(key) == after.get(key) for key in ("program", "state", "blocks")):
-        return "검증한 배치에서 실제 캔버스 변경은 없었습니다. 최종 해석은 완료하지 못했습니다."
-    lines = ["검증한 캔버스 변경을 반영했습니다. " + ", ".join(changes) + "."]
-    old = (
-        _existing_valuations(
-            statements(before["program"]), before.get("state") or {}, named=True
-        )
-        if before.get("program")
-        else []
-    )
-    new = (
-        _existing_valuations(
-            statements(after["program"]), after.get("state") or {}, named=True
-        )
-        if after.get("program")
-        else []
-    )
-    affected = [model for model in new if model not in old]
-    comparisons, required_values = False, False
-    for model in affected[:3]:
-        payload = {key: value for key, value in model.items() if key != "title"}
-        prior = [
-            candidate
-            for candidate in old
-            if candidate.get("title") == model.get("title")
-            and candidate.get("method") == model.get("method")
-            and candidate.get("currency") == model.get("currency")
-        ]
-        if len(prior) == 1:
-            fields = []
-            for key, value in payload.items():
-                if key in LABELS and key in prior[0] and prior[0][key] != value:
-                    label = LABELS[key].removesuffix(" (%)").removesuffix(" (년)")
-                    unit = (
-                        "%"
-                        if key.endswith("_pct")
-                        else (
-                            model["currency"]
-                            if key in ("net_debt", "fcff", "revenue")
-                            else (
-                                f"{model['currency']}/주"
-                                if key == "price"
-                                else "년"
-                                if key == "years"
-                                else "주"
-                                if key == "shares"
-                                else ""
-                            )
-                        )
-                    )
-                    suffix = ("" if unit == "%" else " ") + unit if unit else ""
-                    fields.append(
-                        f"{label} {prior[0][key]:,.6g} → {value:,.6g}{suffix}"
-                    )
-            if fields:
-                lines.append("변경한 계산 입력 · " + " / ".join(fields) + ".")
-        outcome = value_scenario(ValuationRequest.model_validate(payload))
-        label = model.get("title") or outcome.get("methodology", "").split(".")[0]
-        lines.append(f"{label} · {outcome['summary']}")
-        if outcome["status"] != "ready":
-            continue
-        if comparison := outcome.get("comparison"):
-            lines.append(comparison)
-            comparisons = True
-        for name, value, unit in outcome["table"]:
-            if name.startswith("입력 비교 가격을 설명할"):
-                numerical = re.fullmatch(r"-?[\d,.]+", value)
-                suffix = ("" if unit == "%" else " ") + unit if numerical else ""
-                lines.append(f"{name} · {value}{suffix}.")
-                required_values = True
-                break
-    if not affected:
-        lines.append(
-            "검증된 계산 입력 변경을 확인할 수 없어 새 적정가나 비교 판단은 제시하지 않습니다."
-        )
-    elif not comparisons or not required_values:
-        missing = []
-        if not comparisons:
-            missing.append("기준가 대비 판단")
-        if not required_values:
-            missing.append("필요 현금흐름 또는 목표 마진 역산")
-        lines.append(
-            "저장한 계산 입력에서 " + "·".join(missing) + "을 확인하지 못했습니다."
-        )
-    if len(affected) > 3:
-        lines.append(
-            f"그 밖의 변경 모형 {len(affected) - 3}건은 저장된 계산기에서 확인할 수 있습니다."
-        )
-    lines.append("최종 해석은 완료하지 못했습니다.")
-    return "\n\n".join(lines)
-
-
-def _cash_patch(document, report, selected=()):
-    from .openui.owner_revision import owner_revision
-
-    parts = statements(document["program"]) if document.get("program") else {}
-    name = "cash" + uuid4().hex[:10]
-    title = report.get("title", "현금흐름 검증 · 초기 가정과 비교")
-    rows = []
-    for row in report["rows"]:
-        links = [
-            f'Link("공시 {i + 1}",{_literal(url)})' for i, url in enumerate(row[-1])
-        ]
-        cell = (
-            "Col([" + ",".join(links) + "])"
-            if links
-            else _literal("출처 미확인" if report.get("title") and not report.get("local") else "사용자 입력·계산")
-        )
-        rows.append("[" + ",".join([*map(_literal, row[:-1]), cell]) + "]")
-    items = [
-        f"Title({_literal(title)})",
-        f"Text({_literal(report['notes'][0])})",
-        f"Table({_literal(report['headers'])},[{','.join(rows)}])",
-    ]
-    for note in report["notes"][1:]:
-        links = re.findall(r"\[([^\]]+)\]\((https://(?:www|data)\.sec\.gov/[^)]+)\)", note)
-        for label, url in links:
-            note = note.replace(f"[{label}]({url})", label)
-        items.append(f"Text({_literal(note)})")
-        items.extend(f"Link({_literal(label)},{_literal(url)})" for label, url in links)
-    items.extend(
-        f"Link({_literal(label)},{_literal(url)})" for label, url in report["sources"]
-    )
-    card = f"Card([{','.join(items)}])"
-    if patch := owner_revision(document, parts, report, card, items[2], selected):
-        return patch
-    program = append_children(parts, [name]) + f"\n{name} = {card}"
-    return {
-        "type": "patch",
-        "program": program,
-        "blocks": [{"statement": name, "title": title}],
-    }
-
-
-def _valuation_patch(document: dict, observations: dict) -> dict | None:
-    """Supply missing interactive models even when the agent only returned prose."""
-    models = [
-        item["payload"] for item in observations.values()
-        if item.get("tool") == "calculate_valuation" and item["payload"].get("status") == "ready"
-    ]
-    rejected = observations.get("rejected_ddm", {}).get("payload")
-    if rejected and not any(m["inputs"]["method"] == "ddm" for m in models):
-        models.append(rejected)
-    if not models:
-        return None
-    parts = statements(document["program"]) if document.get("program") else {}
-    existing = _existing_valuations(parts, document.get("state") or {})
-    names, lines, blocks = [], [], []
-    for payload in models:
-        if payload["inputs"] in existing:
-            continue
-        existing.append(payload["inputs"])
-        name = f"valuation_{uuid4().hex[:10]}"
-        names.append(name)
-        lines.extend(valuation_panel(name, payload))
-        title = payload["title"]
-        lines.append(f"{name} = Card([Title({_literal(title)}),{name}_model])")
-        blocks.append({"statement": name, "title": title})
-    if not names:
-        return None
-    return {"type": "patch", "program": "\n".join([append_children(parts, names), *lines]), "blocks": blocks}
-
-
-def _existing_queries(parts: dict[str, str], state: dict) -> dict[str, ResearchCanvasQuery]:
-    """Resolve reusable connector calls with literal arguments or current state bindings."""
-    collected = {}
-    for name, line in reachable_statements(parts, "root").items():
-        parsed = _query_fields(line)
-        if parsed and (query := _resolved_query(*parsed, parts, state)) is not None:
-            collected[name] = query
-    return collected
-
-
-def _price_bindings(
-    parts: dict[str, str], state: dict
-) -> dict[tuple, tuple[str, str, str]]:
-    bindings = {}
-    for name, line in parts.items():
-        parsed = _query_fields(line)
-        if not parsed or parsed[0] != "technical_analysis_chart":
-            continue
-        tool, fields = parsed
-        ticker_ref, count_ref = fields.get("ticker", ""), fields.get("count", "")
-        if (
-            not re.fullmatch(rf"\${NAME}", ticker_ref)
-            or not re.fullmatch(rf"\${NAME}", count_ref)
-            or fields.get("schema_version") != "2"
-        ):
-            continue
-        query = _resolved_query(tool, fields, parts, state)
-        if isinstance(query, PriceQuery) and query.instances == "[]":
-            bindings.setdefault((query.ticker, query.interval, query.count), (name, ticker_ref, count_ref))
-
-    return bindings
-
-
-def _visible_query(
-    query: ResearchCanvasQuery, parts: dict[str, str], state: dict,
-    evaluated: ResearchCanvasQuery | None = None,
-) -> ResearchCanvasQuery | None:
-    matching = []
-    for line in parts.values():
-        parsed = _query_fields(line)
-        if parsed and _CONNECTOR_TYPES.get(parsed[0]) is type(query):
-            matching.append(_resolved_query(*parsed, parts, state))
-    if not matching:
-        return query
-    for candidate in (evaluated, query):
-        if candidate is not None and candidate in matching:
-            return candidate
-    # The renderer evaluates expressions outside the server's scalar resolver.
-    # A current evaluated query is scoped to the same saved declaration by the caller.
-    if evaluated is not None and type(evaluated) is type(query) and None in matching:
-        return evaluated
-    return matching[0] if len(matching) == 1 else None
-
-
-def _draft_bindings(document: dict, ticker: str | None) -> dict:
-    """Project saved renderer bindings onto the bounded planner state."""
-    bindings = {"$ticker": ticker} if ticker else {}
-    record_bytes = 0
-    adapter = TypeAdapter(StateValue)
-    row_adapter = TypeAdapter(Record)
-    for key, value in (document.get("state") or {}).items():
-        if not key.startswith("$") or key in bindings:
-            continue
-        if isinstance(value, dict) and "value" in value:
-            value = value["value"]
-        if isinstance(value, list):
-            if not re.search(r"(^\$|_)(history|assumptions)$", key):
-                continue
-            recent = []
-            for row in reversed(value[-100:]):
-                try:
-                    valid_row = row_adapter.validate_python(row, strict=True)
-                except ValidationError:
-                    continue
-                size = len(json.dumps(valid_row, ensure_ascii=False, separators=(",", ":")).encode())
-                if record_bytes + size > 12000:
-                    break
-                record_bytes += size
-                recent.append(valid_row)
-            value = list(reversed(recent))
-        try:
-            bindings[key] = adapter.validate_python(value, strict=True)
-        except ValidationError:
-            continue
-        if len(bindings) == 100:
-            break
-    return bindings
-
-
-def _draft_request(state: ResearchCanvasState, document: dict) -> Request:
-    document = normalize_draft_ticker(document)
-    blocks = document["blocks"]
-    saved_program = document.get("program")
-    program = saved_program if blocks else None
-    parts = statements(saved_program) if saved_program else {}
-    saved_state = document.get("state") or {}
-    ticker = saved_state.get("$ticker") or draft_symbol(_state_binding(parts, {}, "$ticker"))
-    bindings = _draft_bindings(document, ticker)
-    rendered = {
-        block["id"]: block
-        for block in state.get("canvas") or []
-        if isinstance(block, dict) and isinstance(block.get("id"), str)
-    }
-    rich_text_state = {}
-    for binding in {binding for line in parts.values() for binding in editor_bindings(line)}:
-        saved_value = saved_state.get(binding)
-        if isinstance(saved_value, dict) and "value" in saved_value:
-            saved_value = saved_value["value"]
-        try:
-            rich_text_state[binding] = RichTextDocument.model_validate(saved_value)
-        except ValidationError:
-            continue
-        if len(rich_text_state) == 100:
-            break
-    canvas = []
-    for block in blocks:
-        block_id, declaration = block["id"], block.get("declaration")
-        legacy_prefix = "saved_" + "_".join(f"{ord(char):x}" for char in block_id) + "_"
-        legacy = not program or bool(declaration and declaration.startswith(legacy_prefix))
-        rendered_declaration = declaration or (f"{legacy_prefix}root" if not program else None)
-        saved = CanvasBlock.model_validate({
-            "id": block_id,
-            "title": block["title"][:160],
-            "statement": declaration,
-            "parentId": block.get("parentId"),
-            "program": block.get("program"),
-            "query": block.get("query"),
-            **{key: block[key][:limit] for key, limit in (
-                ("source", 160), ("sourceUrl", 500), ("asOf", 40), ("analysisAt", 40),
-            ) if key in block},
-            **block["layout"],
-        })
-        try:
-            context = CanvasBlock.model_validate(rendered[block_id])
-        except (KeyError, ValidationError):
-            context = None
-        if context and (context.statement not in (saved.statement, rendered_declaration) or context.parentId != saved.parentId):
-            context = None
-        original_query = saved.query
-        evaluated = context.query if context and context.queryIsCurrent else None
-        candidate = original_query or evaluated
-        if candidate:
-            if legacy and evaluated is not None and type(evaluated) is type(candidate):
-                # Legacy connectors merge evaluated DSL arguments over saved metadata.
-                candidate = evaluated
-            elif legacy and ticker and block.get("linked") is not False and isinstance(candidate, (PriceQuery, SecQuery)):
-                candidate = candidate.model_copy(update={"ticker": ticker})
-            saved.query = _visible_query(
-                candidate, reachable_statements(parts, declaration), bindings, evaluated,
-            )
-            saved.queryIsCurrent = saved.query is not None
-        if context and (original_query is None or context.query == saved.query):
-            saved.evidence = [
-                item for item in context.evidence
-                if item.tool != "technical_analysis_chart" or (
-                    isinstance(saved.query, PriceQuery)
-                    and saved.query == context.query
-                    and isinstance(item.data.get("symbol"), str)
-                    and item.data["symbol"].upper() == saved.query.ticker.upper()
-                    and item.data.get("interval") == saved.query.interval
-                    and type(item.data.get("barCount")) is int
-                    and 0 < item.data["barCount"] <= saved.query.count
-                )
-            ]
-        canvas.append(saved)
-    completed = [
-        turn for turn in project_conversation({**state, "canvasDocument": document})
-        if turn.get("status") in (None, "complete")
-    ]
-    history = [
-        {"role": role, "text": message[:4000]}
-        for turn in completed[-4:]
-        for role, message in (("user", turn["question"]), ("assistant", turn.get("answer")))
-        if message
-    ]
-    return Request.model_validate({
-        **state,
-        "workbook": None,
-        "ticker": ticker,
-        "program": program,
-        "state": bindings,
-        "richTextState": rich_text_state,
-        "blocks": None,
-        "canvas": canvas,
-        "history": history,
-    })
-
-
-def _ticker_binding(
-    parts: dict[str, str], state: dict, ticker: str, namespace: str, lines: list[str]
-) -> str:
-    for ref in parts:
-        if ref == "$ticker" or (ref.startswith("$") and ref.endswith("_ticker")):
-            value = _state_binding(parts, state, ref)
-            if isinstance(value, str) and value.upper() == ticker.upper():
-                return ref
-    saved_ticker = draft_symbol(state.get("$ticker"))
-    common_reserved = "$ticker" in parts or (saved_ticker and saved_ticker.upper() != ticker.upper())
-    ref = f"${namespace}_ticker" if common_reserved else "$ticker"
-    lines.append(f"{ref} = {_literal(ticker)}")
-    return ref
-
-
-def _valuation_summary(matched: dict | None, *, stamp: str) -> str:
-    if matched is None:
-        return "같은 종목의 USD 종가와 해당 시점까지 공시된 연속 4개 분기의 희석 EPS를 확인할 수 없습니다."
-    return (
-        f"### {matched['ticker']} 추정 PER: {matched['ratio']:.2f}×\n"
-        f"- 종가: {matched['price']:.2f} USD (Yahoo Finance, {matched['priceDate']})\n"
-        f"- 최근 4개 분기 희석 EPS의 합계: {matched['eps']:.2f} USD/주 "
-        f"(SEC EDGAR, {matched['fromDate']} ~ {matched['toDate']})\n"
-        f"- 계산 시점: {stamp}. 연결된 조회 패널의 새 결과와 별도로 보존됩니다."
-    )
 
 
 def _read_price(query: PriceQuery) -> dict:
@@ -779,48 +219,6 @@ def _read_price(query: PriceQuery) -> dict:
     return build_v2(prices, metadata, settings, query.count, result)
 
 
-def _indicator_evidence(snapshot: dict) -> list[dict]:
-    return [
-        {
-            "name": item["name"],
-            "signal": item["signal"],
-            "status": item["status"],
-            "series": [
-                {
-                    "unit": item_series["unit"],
-                    "label": item_series["label"],
-                    "values": item_series["values"][-12:],
-                }
-                for item_series in item["series"]
-            ],
-        }
-        for item in snapshot.get("indicators", [])
-    ]
-
-
-def _bounded_evidence(snapshot: dict) -> dict:
-    if "bars" not in snapshot:
-        return {
-            **snapshot,
-            "rows": snapshot.get("rows", [])[-40:],
-            "annualFinancials": snapshot.get("annualFinancials", [])[-3:],
-            "annualSegments": snapshot.get("annualSegments", [])[-24:],
-            "quarterlySegments": snapshot.get("quarterlySegments", [])[-32:],
-        }
-    bars = snapshot["bars"]
-    return {
-        "source": snapshot["source"],
-        "asOf": snapshot["as_of"],
-        "autoAdjust": snapshot.get("auto_adjust"),
-        "currency": snapshot["currency"],
-        "symbol": snapshot["symbol"],
-        "firstBar": bars[0] if bars else None,
-        "recentBars": bars[-12:],
-        "indicators": _indicator_evidence(snapshot),
-        "warnings": snapshot["warnings"],
-    }
-
-
 async def _data_reader(query: ResearchCanvasQuery) -> dict:
     if isinstance(query, PriceQuery):
         return await asyncio.to_thread(_read_price, query)
@@ -831,301 +229,6 @@ async def _data_reader(query: ResearchCanvasQuery) -> dict:
             return await read_sec(query.ticker, overview=True)
         return await read_sec(query.ticker)
     return await asyncio.to_thread(read_fred, query.series)
-
-
-async def _read_verified_fred(
-    reader: Callable[[ResearchCanvasQuery], Awaitable[dict]], query: FredQuery,
-) -> dict:
-    try:
-        return await reader(query)
-    except ResearchCanvasDataError as error:
-        if error.status not in {429, 502, 503, 504}:
-            raise
-    return await reader(query)
-
-
-def _source_metadata(snapshot: dict) -> dict:
-    return {
-        key: value
-        for key, value in {
-            "source": snapshot.get("source"),
-            "sourceUrl": snapshot.get("sourceUrl") or snapshot.get("source_url"),
-            "asOf": snapshot.get("asOf") or snapshot.get("as_of"),
-        }.items()
-        if value is not None
-    }
-
-
-def _panel_completion(
-    title: str,
-    panel: PanelPlan,
-    program: str,
-    query: ResearchCanvasQuery | None,
-    snapshot: dict,
-    *,
-    verified_fred: bool = False,
-) -> str:
-    display = tokens(program)
-    has_table = bool(re.search(r"\b(?:Table|ResearchCanvasData)\s*\(", display))
-    has_chart = bool(
-        re.search(r"\b(?:Chart|FinancialChart(?:Plot)?|FinancialSeriesChart|ResearchCanvasRsi)\s*\(", display)
-    )
-    if panel.type == "fred":
-        has_table = panel.fred_display != "chart"
-    if has_table and has_chart:
-        layout = "차트와 표를"
-    elif has_table:
-        layout = "표를"
-    elif has_chart:
-        layout = "차트를"
-    else:
-        layout = "패널을"
-    message = f"‘{title}’ {layout} 추가했어요."
-    if query is None:
-        return message
-    if snapshot.get("error") or snapshot.get("status") == "unavailable":
-        if verified_fred and isinstance(query, FredQuery):
-            return message + " 답변 생성 시점에는 자료를 불러오지 못했어요. 해당 패널에서 다시 조회할 수 있어요."
-        return message + " 현재 자료를 불러오지 못했어요. 해당 패널에서 다시 조회할 수 있어요."
-    if isinstance(query, PriceQuery) and snapshot.get("bars"):
-        unit = "주봉" if query.interval == "1wk" else "일봉"
-        if period := _explicit_rsi(query):
-            return message + " " + describe_rsi(rsi_evidence(snapshot, period))
-        notes = indicator_notes({
-            "ticker": query.ticker, "currency": snapshot.get("currency"), "indicators": latest_indicators(snapshot),
-        })
-        return " ".join([message, f"{query.ticker}의 {unit} {len(snapshot['bars'])}개를 기준으로 구성했어요.", *notes])
-    if isinstance(query, SecQuery) and (
-        snapshot.get("rows") or snapshot.get("annualFinancials")
-    ):
-        return message + f" {query.ticker}의 SEC 공시에서 회계 기간별 수치를 확인할 수 있어요."
-    if isinstance(query, FredQuery) and snapshot.get("rows"):
-        return message + f" FRED에서 조회한 {query.series} 관측값을 확인할 수 있어요."
-    return message + " 표시할 자료가 아직 없어요."
-
-
-def _synthesis_evidence(snapshot: dict) -> dict:
-    if "error" in snapshot:
-        return {"error": snapshot["error"]}
-    metadata = _source_metadata(snapshot)
-    if "bars" in snapshot:
-        bars = snapshot["bars"]
-        return {
-            **metadata,
-            "autoAdjust": snapshot.get("auto_adjust"),
-            "currency": snapshot.get("currency"),
-            "observationCount": len(bars),
-            "firstBar": bars[0] if bars else None,
-            "recentBars": bars[-12:],
-            "indicators": _indicator_evidence(snapshot),
-            "warnings": snapshot.get("warnings", []),
-        }
-    rows = snapshot.get("rows", [])
-    return {
-        **metadata,
-        "unit": snapshot.get("unit"),
-        "frequency": snapshot.get("frequency"),
-        "status": snapshot.get("status"),
-        "observationCount": len(rows),
-        "firstObservation": rows[0] if snapshot.get("series") and rows else None,
-        "recentRows": rows[-8:] if snapshot.get("series") else rows[:12],
-        "annualFinancials": snapshot.get("annualFinancials", [])[-3:],
-    }
-
-
-def _synthesis_observation(observation: dict, dataset: str) -> dict:
-    payload = observation.get("payload", {})
-    rows = payload.get(dataset) or []
-
-    def sample(row: dict) -> dict:
-        return {
-            key: value[:240] if isinstance(value, str) else value
-            for key, value in list(row.items())[:16]
-            if value is None or isinstance(value, (str, int, float, bool))
-        }
-
-    sources = [
-        {key: item[key][:360] for key in ("id", "url") if isinstance(item.get(key), str)}
-        for item in (payload.get("sources") or [])[:16] if isinstance(item, dict)
-    ]
-    report_context = {}
-    if observation.get("tool") == "read_market_closes":
-        report_context = {
-            key: payload[key] for key in ("ticker", "interval", "autoAdjust", "rsi") if key in payload
-        }
-    if observation.get("tool") == "kospi_drawdowns" and dataset == "rows":
-        top_fields = ("period", "peakDate", "peakHigh", "troughDate", "troughLow", "drawdownPct")
-        missing_dates = payload.get("missingDates", [])
-        report_context = {
-            "top": [{key: row[key] for key in top_fields if key in row} for row in payload.get("top", [])[:10]],
-            "rankingBasis": payload.get("rankingBasis"),
-            "firstDate": payload.get("firstDate"),
-            "dailyObservationCount": payload.get("observations"),
-            "missingDateCount": len(missing_dates),
-            "missingDates": missing_dates[:10],
-            "unavailableYears": payload.get("unavailableYears", []),
-            "insufficientYears": payload.get("insufficientYears", []),
-        }
-    if observation.get("tool") == "read_filing_report":
-        filing = payload.get("filing") or {}
-        excerpts = [entry for entry in (payload.get("excerpts") or []) if isinstance(entry.get("text"), str)]
-        # Give each verified Item or topic one slot before taking more from the same section.
-        representatives = {}
-        for entry in excerpts:
-            representatives.setdefault(entry.get("itemCode") or entry.get("topic"), entry)
-        sample_excerpts = list(representatives.values())
-        sample_excerpts.extend(entry for entry in excerpts if entry not in sample_excerpts)
-        report_context = {
-            "filing": {
-                key: filing.get(key)
-                for key in ("issuer", "form", "reportDate", "filingDate", "sourceUrl")
-            },
-            "excerpts": [
-                {**excerpt, "text": excerpt["text"][:660]}
-                for excerpt in sample_excerpts[:8]
-            ],
-            "limitations": payload.get("limitations", []),
-        }
-    return {
-        **_source_metadata(payload),
-        **report_context,
-        "asOf": payload.get("asOf") or payload.get("periodEnd"),
-        "tool": observation.get("tool"),
-        "dataset": dataset,
-        "status": payload.get("status"),
-        "unit": payload.get("unit"),
-        "frequency": payload.get("frequency"),
-        "fieldUnits": dict(list((payload.get("fieldUnits") or {}).items())[:16]),
-        "sources": sources,
-        "scopeNote": (payload.get("scopeNote") or "")[:800],
-        "observationCount": len(rows),
-        **{key: payload[key] for key in ("requestedCount", "missingCount") if key in payload},
-        "firstRow": sample(rows[0]) if rows else None,
-        "lastRows": [sample(row) for row in rows[-8:]],
-    }
-
-
-def _verified_ttm_symbols(observations: dict) -> set[str]:
-    close_dates = {
-        (item["payload"]["ticker"], item["payload"]["asOf"])
-        for item in observations.values()
-        if item["tool"] == "read_market_closes"
-        and item["payload"].get("ticker") and item["payload"].get("asOf")
-        and item["payload"].get("autoAdjust") is False
-    }
-    return {
-        item["payload"]["ticker"]
-        for item in observations.values()
-        if item["tool"] == "read_sec_quarters"
-        and item["payload"].get("metric") == "dilutedEps"
-        and (item["payload"].get("ticker"), item["payload"].get("through")) in close_dates
-    }
-
-
-def _sec_graph_render_context(observations: dict) -> dict:
-    """Carry the selected filing evidence into the separate model call that writes the panel."""
-    by_observation = {}
-    keys = ("filingId", "ticker", "reportDate", "formType", "sourceUrl", "itemCode", "type", "citationStatus",
-            "conceptQName", "normalizedValue", "unit", "instantDate", "startDate", "endDate",
-            "dimensions", "isNil", "conflict", "selectionReason", "evidenceUrl", "filingDate", "form")
-    for key, observation in observations.items():
-        payload = observation["payload"]
-        if payload.get("evidenceKind") != "sec_filing_graph":
-            continue
-        text_limit = 4500 if observation["tool"] == "get_sec_filing_content" else 2100
-        rows = []
-        for row in payload.get("rows", []):
-            sample = {field: row[field] for field in keys if row.get(field) is not None}
-            for field in ("text", "excerpt", "quote"):
-                if isinstance(row.get(field), str):
-                    sample[field] = row[field][:text_limit]
-            if observation["tool"] == "search_sec_lexical_pilot":
-                sample["paths"] = row.get("paths", [])
-            if chunks := row.get("supportingChunks"):
-                sample["supportingExcerpts"] = [chunk["text"][:2500] for chunk in chunks if chunk.get("text")]
-            rows.append(sample)
-        by_observation[key] = {"tool": observation["tool"], "rows": rows, "sources": payload.get("sources", [])}
-    return {"secFilingEvidence": by_observation} if by_observation else {}
-
-
-
-def _append_sec_pilot_evidence_links(answer: str, observations: dict) -> str:
-    links = {}
-    for observation in observations.values():
-        if observation["tool"] not in {"search_sec_lexical_pilot", "sec_originals"}:
-            continue
-        for row in observation["payload"]["rows"]:
-            evidence_url = row["evidenceUrl"]
-            section = row.get("topic") or f"Item {row['itemCode']}"
-            source_form = f"{row['form']} / {row['exhibit']}" if row.get("exhibit") else row["form"]
-            label = f"{row['ticker']} · {source_form} · {row['filingDate']} · {section}"
-            key = evidence_url if observation["tool"] == "sec_originals" else row["filingId"]
-            links.setdefault(key, (evidence_url, label))
-    missing = [f"- [{label}]({url})" for url, label in links.values() if f"]({url})" not in answer]
-    if not missing:
-        return answer
-    return answer + "\n\n**공시 조회 근거**\n" + "\n".join(missing[:8])
-
-
-
-def _sec_pilot_table_patch(document: dict, observations: dict) -> dict | None:
-    rows = {}
-    scope_note = ""
-    local_index = False
-    for observation in observations.values():
-        if observation["tool"] in {"search_sec_lexical_pilot", "sec_originals"}:
-            if observation["payload"].get("mode") in ("edgar_request_graph","edgar_local_graph"):
-                local_index = observation["payload"]["mode"]=="edgar_local_graph"
-                scope_note = observation["payload"].get("scopeNote", "")
-            for row in observation["payload"]["rows"]:
-                rows.setdefault((row["evidenceUrl"], row.get("topic")), row)
-    if not rows:
-        return None
-    current = document.get("program")
-    parts = statements(current) if current else {}
-    stem = "secPilotEvidence"
-    name = next(f"{stem}{ordinal}" for ordinal in range(1, len(parts) + 2) if f"{stem}{ordinal}" not in parts)
-    table = []
-    alternative = all("topic" in row for row in rows.values())
-    for row in list(rows.values())[:10]:
-        if alternative:
-            relation = row.get("evidenceClass") or "언급 · 거래 미확인"
-            if row.get("party"):
-                relation += f" · {row['party']}"
-            if row.get("sharedMention"):
-                relation += " · 여러 발행사에서 같은 제품·기술 언급"
-            if ai_scope := ai_evidence_label(row):
-                relation += f" · {ai_scope}"
-            source_form = f"{row['form']} / {row['exhibit']}" if row.get("exhibit") else row["form"]
-            cells = [
-                row["ticker"], row["topic"], f"{source_form} · {row['filingDate']} 제출",
-                row.get("reportDate") or "미확인", relation, row["excerpt"],
-            ]
-            link = f'Link("SEC 원문",{_literal(row["sourceUrl"])})'
-            table.append("[" + ",".join([*map(_literal, cells), link]) + "]")
-            continue
-        directions = "; ".join(
-            f"{path['source']} → {path['target']} ({path['relation']}): {path['quote']}"
-            if path["direction"] == "directed" else f"공통 개체 언급: {path['entity']}"
-            for path in row.get("paths", [])
-        )
-        cells = [row["ticker"], f"{row['form']} · {row['filingDate']} · Item {row['itemCode']}",
-                 row["excerpt"], directions or "—"]
-        links = (("공시 발췌문", row["evidenceUrl"]), ("SEC 원문", row["sourceUrl"]))
-        table.append("[" + ",".join([
-            *map(_literal, cells),
-            *(f"Link({_literal(label)},{_literal(url)})" for label, url in links),
-        ]) + "]")
-    headers = _literal(["기업", "공시", "공시 발췌", "관계 근거", "발췌문", "SEC 원문"])
-    title = "SEC 공시 조회 근거"
-    if alternative:
-        headers = _literal(["기업", "언급 주제", "공시", "보고기간 말·사건일", "근거 범위", "원문 발췌", "출처"])
-        title = ("로컬 저장형" if local_index else "요청별") + " EDGAR 어휘 그래프 · 원문 근거"
-    caption = f"Caption({_literal(scope_note)})," if scope_note else ""
-    program = append_children(parts, [name]) + (
-        f"\n{name} = Card([Title({_literal(title)},{_literal('md')}),{caption}Table({headers},[{','.join(table)}])])"
-    )
-    return {"type": "patch", "program": program, "blocks": [{"statement": name, "title": title}]}
 
 
 def build_turn_execution(
@@ -1788,550 +891,33 @@ def build_turn_execution(
         overview_ticker = _company_introduction_ticker(original_question or "") if prepared_edit == "create" else None
         verified_ttm_symbols = _verified_ttm_symbols(observations)
 
-        async def prepare_views():
-            # Independent editorial panels can be composed concurrently. Apply their
-            # validated patches in plan order, with reactive queries handled serially.
-            start = 0
-            while start < len(plan.panels):
-                panel = plan.panels[start]
-                if panel.type != "visual" or panel.data_source or panel.query_ref:
-                    yield f"panel_{uuid4().hex[:10]}", panel, None
-                    start += 1
-                    continue
-                pending = []
-                async with asyncio.TaskGroup() as group:
-                    for panel in plan.panels[start:start + 3]:
-                        if panel.type != "visual" or panel.data_source or panel.query_ref:
-                            break
-                        name = f"panel_{uuid4().hex[:10]}"
-                        status(f"{panel.title} 구성 중")
-                        task = group.create_task(_visual_program(
-                            name, panel, request.question, None, "", [],
-                            {"researchBrief": brief, **graph_context,
-                             **({"references": reference_context} if reference_context else {})},
-                            model=active_model, check=check,
-                        ))
-                        pending.append((name, panel, task))
-                for name, panel, task in pending:
-                    yield name, panel, task.result()
-                start += len(pending)
-
         async def generate_panels(parts: dict[str, str], *, emit: bool) -> list[dict]:
-            evidence = []
-            state = (request.state or {}) if emit else {}
-            bindings = _price_bindings(parts, state)
-            live_ticker = _state_binding(parts, state, "$ticker")
-            default_ticker = request.ticker or (
-                live_ticker if isinstance(live_ticker, str) else None
+            return await _render_panels(
+                parts,
+                emit=emit,
+                plan=plan,
+                observations=observations,
+                request=request,
+                read=read,
+                status=status,
+                stage=stage,
+                emit_patch=emit_patch,
+                check=check,
+                active_model=active_model,
+                visual_program=_visual_program,
+                existing_queries=existing_queries,
+                verified_ttm_symbols=verified_ttm_symbols,
+                panel_notes=panel_notes,
+                brief=brief,
+                original_question=original_question,
+                reference_context=reference_context,
+                graph_context=graph_context,
+                verified_request=verified_request,
+                rendered_prices=rendered_prices,
+                scenario_bindings=scenario_bindings,
+                overview_ticker=overview_ticker,
+                agent_edit=agent_edit,
             )
-            async for name, panel, visual_lines in prepare_views():
-                if agent_edit is None and panel.type == "valuation" and panel.valuation_basis == "trailing":
-                    symbol = panel.ticker or default_ticker
-                    if (symbol and symbol.upper() in verified_ttm_symbols) or (
-                        not symbol and len(verified_ttm_symbols) == 1
-                    ):
-                        # Use the point-in-time observations already selected for this edit.
-                        panel = panel.model_copy(update={"type": "prose"})
-                panel_title = scenario_title(panel) if panel.type == "earnings_scenario" else panel.title
-                status(f"{panel_title} 준비 중")
-                reused = panel.query_ref
-                if reused and (reused not in existing_queries or not emit or panel.type != "visual"):
-                    raise CanvasProgramValidationError("invalid_query_reference")
-                query = existing_queries[reused] if reused else panel.query(default_ticker)
-                sec_fiscal = requested_fiscal_view(request.question, panel.fiscal_view) if isinstance(query, SecQuery) and not reused else None
-                price_detail = panel.price_detail if isinstance(query, PriceQuery) and not reused else None
-                if price_detail and panel.price_months is not None and query.interval == "1d":
-                    query = query.model_copy(update={"count": max(query.count, panel.price_months * 23 + 1)})
-                rsi_period = _explicit_rsi(query) if panel.type == "price" and not price_detail else None
-                observed_query = (
-                    query.model_copy(update={"instances": "[]"})
-                    if rsi_period is not None and isinstance(query, PriceQuery)
-                    else query
-                )
-                snapshot = await read(observed_query) if observed_query else {}
-                displayed_rsi = rsi_evidence(snapshot, rsi_period) if rsi_period and snapshot.get("bars") else None
-                if observed_query and plan.synthesize_evidence:
-                    evidence.append(
-                        {
-                            "title": panel.title,
-                            "query": observed_query.model_dump(
-                                exclude={"instances"}, exclude_none=True
-                            ),
-                            "observationSample": {
-                                **_synthesis_evidence(snapshot),
-                                **({"rsi": displayed_rsi} if displayed_rsi else {}),
-                            },
-                        }
-                    )
-                points = None
-                if panel.type == "fred" and isinstance(query, FredQuery):
-                    if verified_request in {"inflation_expectations", "wti", "vix", "fred_single"}:
-                        points = fred_points(query.series, snapshot)
-                    catalog_entry = FRED_CATALOG.get(query.series)
-                    if verified_request in {"policy_rate", "global_liquidity", "inflation_expectations"}:
-                        panel_title = f"{panel.title} ({query.series})"
-                    elif query.series == "PCOPPUSDM":
-                        panel_title = "월별 구리 가격 · USD/톤 (PCOPPUSDM)"
-                    elif catalog_entry:
-                        subject = catalog_entry.split("; ", 1)[0]
-                        panel_title = f"{subject} ({query.series})"
-                metadata = {
-                    "statement": name,
-                    "title": panel_title,
-                    **_source_metadata(snapshot),
-                }
-                if "error" in snapshot and not (sec_fiscal or price_detail):
-                    status(
-                        f"{panel.title}의 데이터는 조회 패널에서 다시 시도할 수 있습니다."
-                    )
-                lines = []
-                display = f"{name}_display"
-                settings = f"{name}_settings"
-                query_panel = f"{name}_query"
-                ticker = (
-                    getattr(query, "ticker", None)
-                    or panel.ticker
-                    or default_ticker
-                    or ""
-                )
-                ticker_ref = _literal(ticker)
-                count_ref = (
-                    _literal(str(query.count)) if isinstance(query, PriceQuery) else ""
-                )
-                data_name = reused or f"{name}_data"
-                if not reused and isinstance(query, PriceQuery) and not price_detail and (
-                    query.instances == "[]" or rsi_period is not None
-                ):
-                    key = (query.ticker, query.interval, query.count)
-                    if key in bindings:
-                        data_name, ticker_ref, count_ref = bindings[key]
-                    else:
-                        ticker_ref = _ticker_binding(
-                            parts, state, query.ticker, name, lines
-                        )
-                        count_ref = (
-                            f"${name}_period" if "$period" in parts else "$period"
-                        )
-                        data_name = f"{name}_price" if "price" in parts else "price"
-                        bindings[key] = data_name, ticker_ref, count_ref
-                        base_query = query.model_copy(update={"instances": "[]"})
-                        lines.extend(
-                            [
-                                f"{count_ref} = {_literal(str(query.count))}",
-                                _query_line(
-                                    data_name,
-                                    base_query,
-                                    ticker_ref=ticker_ref,
-                                    count_ref=count_ref,
-                                ),
-                            ]
-                        )
-                elif not reused and query and not (sec_fiscal or price_detail or points):
-                    if isinstance(query, PriceQuery):
-                        binding = bindings.get(
-                            (query.ticker, query.interval, query.count)
-                        )
-                        if binding:
-                            _, ticker_ref, count_ref = binding
-                    if isinstance(query, PriceQuery):
-                        ticker_ref = _ticker_binding(
-                            parts, state, query.ticker, name, lines
-                        )
-                    elif isinstance(query, SecQuery):
-                        # An issuer-bound filing must not follow the price panel's $ticker control.
-                        ticker_ref = "$issuer" if _state_binding(parts, state, "$issuer") == query.ticker else _literal(query.ticker)
-                    lines.append(
-                        _query_line(
-                            data_name, query, ticker_ref=ticker_ref, count_ref=count_ref
-                        )
-                    )
-
-                title = f"Title({_literal(panel_title)})"
-                if panel.type == "checklist":
-                    criteria = list(dict.fromkeys(panel.criteria)) or ["종합 판단"]
-                    lines.extend(monthly_checklist(name, criteria, data_name if query else None,
-                                                   normalized_cli=panel.series == "USALOLITOAASTSAM"))
-                    content = f"{name}_checklist"
-                elif panel.type == "comparison":
-                    comparison_lines = switchable_observation(name, observations, panel)
-                    if agent_edit is not None and comparison_lines == [
-                        f'{name}_comparison = Text("함께 비교할 관측값을 확인할 수 없습니다.")'
-                    ]:
-                        raise ValueError(
-                            "comparison 패널은 동일한 표/시계열 구조의 관측값만 지원합니다. "
-                            "SEC 공시·그래프 비교표는 type='visual'에 openui(Table/Link)를 작성하거나 type='prose'로 만들어 주세요."
-                        )
-                    lines.extend(comparison_lines)
-                    content = f"{name}_comparison"
-                    metadata["analysisAt"] = datetime.now(UTC).isoformat()
-                    if plan.synthesize_evidence:
-                        evidence.append({
-                            "title": panel.title,
-                            "observationVariants": [
-                                _synthesis_observation(observations[observation_id], panel.dataset)
-                                for observation_id in dict.fromkeys(panel.observation_ids)
-                                if observation_id in observations
-                            ],
-                        })
-                elif panel.type == "volume_profile":
-                    observed = observations.get(panel.observation_id, {})
-                    if observed.get("tool") != "calculate_volume_profile" and ticker:
-                        result = await volume_profile_tool(read).ainvoke({"ticker": ticker, "interval": panel.interval, "count": panel.count})
-                        if result.get("status") == "ready":
-                            observed = {"tool": "calculate_volume_profile", "payload": result}
-                    if observed.get("tool") == "calculate_volume_profile":
-                        symbol = observed["payload"]["ticker"]
-                        binding = _ticker_binding(parts, state, symbol, name, lines)
-                        lines.extend(volume_panel(name, observed, binding, panel.include_eps))
-                        content = f"{name}_content"
-                    else:
-                        content = 'Text("가격대별 거래량 산출 근거를 확보하지 못했습니다.")'
-                elif panel.type == "observation":
-                    observed = observations.get(panel.observation_id, {})
-                    payload = observed.get("payload", {})
-                    if plan.synthesize_evidence and observed:
-                        evidence.append({
-                            "title": panel.title,
-                            "observationSample": _synthesis_observation(observed, panel.dataset),
-                        })
-                    selected_graph_rows = _sec_graph_render_context({
-                        key: observations[key] for key in (panel.observation_ids or [panel.observation_id])
-                        if key in observations
-                    }) if panel.plot == "table" and graph_context else {}
-                    ranking = kospi_ranking_panel(name, observed, panel) if observed else None
-                    if verified_request == "drawdowns":
-                        from .openui.panels.kospi_mdd import drawdown_snapshot
-                        lines.extend(drawdown_snapshot(name, payload, panel))
-                        content = f"{name}_drawdown"
-                    elif observed.get("tool") == "calculate_valuation":
-                        lines.extend(valuation_panel(name, payload))
-                        content = f"{name}_model"
-                    elif selected_graph_rows and agent_edit is None:
-                        lines.extend(await _visual_program(
-                            name, panel, request.question, None, "", [], selected_graph_rows,
-                            model=active_model, check=check,
-                        ))
-                        content = f"{name}_content"
-                    elif observed.get("tool") == "calculate_monthly_index_changes" and payload.get("latest"):
-                        lines.extend(index_change_panel(name, payload, panel.dataset))
-                        content = f"{name}_index_changes"
-                    elif observed.get("tool") == "compare_monthly_series" and payload.get(panel.dataset):
-                        lines.extend(monthly_comparison_panel(name, observed, panel))
-                        content = f"{name}_monthly"
-                    elif ranking:
-                        lines.extend(ranking)
-                        content = f"{name}_kospi_ranking"
-                    else:
-                        content = relationship_panel(payload, panel) if panel.plot == "relationship" else None
-                        content = content or observation_panel(observations, panel, extended_charts=bool(request.supportsExtendedCharts))
-                        if agent_edit is not None and content in (
-                            'Text("요청한 조사 자료를 확인할 수 없습니다.")',
-                            'Text("표시할 관측값이 없습니다.")',
-                        ):
-                            raise ValueError(
-                                "observation 패널에 유효한 observation_id와 dataset을 찾을 수 없습니다. "
-                                "현재 턴에서 받은 observationId를 확인하거나, SEC 공시·XBRL·그래프 비교표는 type='visual'에 openui(Table/Link)를 작성해 주세요."
-                            )
-                    metadata["analysisAt"] = datetime.now(UTC).isoformat()
-                elif panel.type == "symbol":
-                    ticker_ref = _ticker_binding(parts, state, ticker, name, lines)
-                    content = f'SymbolSearch({ticker_ref},[],"종목 검색")'
-                elif panel.type == "earnings_scenario":
-                    lines.extend(scenario_view(name, panel, scenario_bindings, parts))
-                    content = f"{name}_scenario"
-                elif panel.type == "valuation":
-                    ticker = (panel.ticker or default_ticker or "").upper()
-                    price, sec = await asyncio.gather(
-                        read(PriceQuery(ticker=ticker, count=2)),
-                        read(SecQuery(ticker=ticker)),
-                    )
-                    matched = trailing_eps(price, sec)
-                    stamp = datetime.now(UTC).isoformat()
-                    if panel.valuation_basis == "implied_eps":
-                        lines.extend(implied_eps_view(name, price, sec, panel.baseline_multiple))
-                        content = f"{name}_implied"
-                    else:
-                        coverage = eps_coverage(price, sec)
-                        summary = _valuation_summary(matched, stamp=stamp) + coverage
-                        content = f"Markdown({_literal(summary)})"
-                    metadata.update(
-                        {"source": "Yahoo Finance · SEC EDGAR", "analysisAt": stamp}
-                    )
-                    if plan.synthesize_evidence:
-                        evidence.append(
-                            {
-                                "title": panel.title,
-                                "source": "Yahoo Finance · SEC EDGAR",
-                                "valuation": matched,
-                            }
-                        )
-                elif price_detail:
-                    items = price_evidence_view(
-                        snapshot, price_detail,
-                        indicator=panel.indicators[0].name if len(panel.indicators) == 1 else None,
-                        threshold=panel.indicator_threshold, relation=panel.threshold_relation,
-                        limit=panel.limit or 5,
-                        months=panel.price_months,
-                    )
-                    metadata["analysisAt"] = datetime.now(UTC).isoformat()
-                    content = f"Col([{','.join(items)}])"
-                elif sec_fiscal:
-                    fiscal_title, items = fiscal_view(
-                        sec_fiscal, ticker, snapshot, count=panel.fiscal_years,
-                        through=panel.fiscal_through.isoformat() if panel.fiscal_through else None,
-                    )
-                    panel_title = fiscal_title
-                    title = f"Title({_literal(fiscal_title)})"
-                    metadata.pop("asOf", None)
-                    metadata["title"] = fiscal_title
-                    content = f"Col([{','.join(items)}])"
-                elif panel.type == "prose" and agent_edit is not None:
-                    if not panel.visualization.strip():
-                        raise ValueError("본문 패널에 표시할 텍스트를 입력해 주세요.")
-                    binding, content = rich_text_block(name, panel_title, panel.visualization)
-                    lines.append(binding)
-                elif panel.type == "prose":
-                    instruction, section_brief = request.question, panel.visualization
-                    if overview_ticker and not re.search(r"분기|위험|quarter|risk", panel.title, re.I):
-                        instruction = (
-                            f"Introduce {overview_ticker}'s main businesses, products and relevant changes in prose. "
-                            "Use the supplied SEC filing excerpts and cite their original links. "
-                            "This block is the business introduction; its companion financial table and chart are rendered separately."
-                        )
-                        section_brief = ""
-                    response = await active_model.ainvoke([
-                        SystemMessage(content=NARRATIVE_PROMPT),
-                        HumanMessage(content=_literal({
-                            "question": original_question or request.question,
-                            "instruction": instruction,
-                            "section": panel.title,
-                            "brief": section_brief,
-                            "research": brief,
-                            "references": reference_context,
-                            "observations": {
-                                key: {
-                                    **_synthesis_observation(observation, "rows"),
-                                    "arguments": observation["args"],
-                                }
-                                for key, observation in list(observations.items())[:6]
-                            },
-                            **graph_context,
-                        })),
-                    ])
-                    prose = response.text.strip()[:2400]
-                    if not prose:
-                        raise ValueError("캔버스에 표시할 본문을 작성하지 못했습니다.")
-                    binding, content = rich_text_block(name, panel_title, prose)
-                    lines.append(binding)
-                elif panel.type == "visual":
-                    if isinstance(query, SecQuery) and quarterly_segment_request(" ".join((request.question, panel.title, panel.visualization or ""))) and not snapshot.get("quarterlySegments"):
-                        raise validation_failure(render(parts) if parts else "root = Col([])",
-                                                 ["요청한 단일 분기 사업부 관측값을 확보하지 못했습니다. 공시 기간과 자료 범위를 확인해 주세요."],
-                                                 code="data_unavailable")
-                    if reused and isinstance(query, FredQuery) and panel.plot == "table":
-                        limit = panel.limit or 12
-                        rows = f'@Each(@Take(@Sort({data_name}.rows,"date"),-{limit}),"row",[row.date,row.value])'
-                        lines.append(
-                            f'{name}_content = {data_name}.status == "loading" ? Text("지표를 조회 중입니다.") : '
-                            f'{data_name}.error ? Text({data_name}.error) : @Count({data_name}.rows) > 0 ? '
-                            f'Col([Caption({data_name}.unit),Table(["관측일","값"],{rows})]) : Text("표시할 관측값이 없습니다.")'
-                        )
-                    else:
-                        lines.extend(
-                            visual_lines or await _visual_program(
-                                name,
-                                panel,
-                                request.question,
-                                query,
-                                data_name,
-                                list(reachable_statements(parts, reused).values()) if reused
-                                else lines or ([parts[data_name]] if data_name in parts else []),
-                                (_bounded_evidence(snapshot) if "error" not in snapshot else snapshot)
-                                if query else {"researchBrief": brief, **graph_context},
-                                model=active_model,
-                                check=check,
-                            )
-                        )
-                    content = f"{name}_content"
-                    metadata["analysisAt"] = datetime.now(UTC).isoformat()
-                elif rsi_period is not None:
-                    period_ref = (
-                        f"${name}_rsiPeriod" if "$rsiPeriod" in parts else "$rsiPeriod"
-                    )
-                    lines.extend(
-                        [
-                            f"{period_ref} = {rsi_period}",
-                            f"{display} = ResearchCanvasRsi({data_name},{period_ref})",
-                        ]
-                    )
-                    lines.append(
-                        f'{settings} = Col([Slider({period_ref},2,50,1,"RSI 계산 기간","봉"),{display}])'
-                    )
-                    content = settings
-                    # The planner can put both price and RSI in one panel. Preserve
-                    # both views without duplicating a separate price chart.
-                    if not panel.indicator_only and not any(
-                        sibling is not panel and sibling.type == "price" and not sibling.indicator_only
-                        and (sibling.ticker or default_ticker) == (panel.ticker or default_ticker)
-                        and sibling.interval == panel.interval and sibling.count == panel.count
-                        for sibling in plan.panels
-                    ) and not any(f"FinancialChartPlot({data_name})" in line for line in parts.values()):
-                        content = f"Col([FinancialChartPlot({data_name}),{settings},{price_provenance(data_name)}])"
-                elif isinstance(query, PriceQuery):
-                    if (
-                        panel.indicator_only
-                        and len(panel.indicators) == 1
-                        and panel.indicators[0].name in {"MACD", "ATR"}
-                    ):
-                        indicator = panel.indicators[0]
-                        lines.append(f"{display} = {_indicator_plot(data_name, indicator)}")
-                        notes = [
-                            f'{data_name}.error ? Text({data_name}.error) : {display}',
-                            price_provenance(data_name),
-                        ]
-                        if indicator.name == "ATR":
-                            n = int(indicator.request().parameters["timeperiod"])
-                            bars = f"{data_name}.bars"
-                            origin = f"{data_name}.origin"
-                            notes.extend([
-                                f'@Count({bars}) > 0 && {origin}.availableHistory ? '
-                                f'Caption("산출용 선행 기간 " + {origin}.date + " ~ " + @First({bars}).time + '
-                                f'" 직전까지 · " + ({origin}.availableHistory - @Count({bars})) + "봉 · 완료봉 기준") : Caption("")',
-                                f'Text("ATR({n})은 가격 변동폭입니다. 첫 봉은 이전 종가가 없어 제외합니다. '
-                                f'둘째 봉부터 고가−저가, 고가와 직전 봉 종가의 차이, 저가와 직전 봉 종가의 차이 중 '
-                                f'절댓값이 가장 큰 값이 TR입니다. 첫 {n}개 TR의 평균으로 시작해 '
-                                f'이후 직전 ATR에 (TR−직전 ATR)÷{n}을 더합니다(Wilder). '
-                                f'시세 제공처·수정 방식·선행 기간에 따라 값이 달라집니다.")',
-                            ])
-                        notes.insert(
-                            0,
-                            f'Caption({data_name}.currency ? "단위 " + {data_name}.currency : "")',
-                        )
-                        lines.append(f"{settings} = Col([{','.join(notes)}])")
-                        content = settings
-                    else:
-                        lines.append(
-                            f"{display} = FinancialChartPlot({data_name})"
-                        )
-                        content = f"Col([{display},{price_provenance(data_name)}])"
-                elif isinstance(query, SecQuery) and (metric_view := sec_metric_view(request.question, data_name)):
-                    if panel.fiscal_view and not sec_fiscal:
-                        fiscal_title = f"{ticker} 분기 공시 실적"
-                        panel_title = fiscal_title
-                        title = f"Title({_literal(fiscal_title)})"
-                        metadata["title"] = fiscal_title
-                    content = metric_view
-                elif isinstance(query, FredQuery) and points:
-                    # Freeze the observations used by the answer, including on reopen.
-                    note = fred_note(query.series, snapshot)
-                    unit = fred_unit(query.series, snapshot)
-                    fmt = "percent" if unit in {"%", "Percent"} else "number"
-                    items = [f"Caption({_literal(note)})"]
-                    if len(points) > 1:
-                        lines.append(f'{display} = Chart("line",{_literal(points)},"date",["value"],"{fmt}")')
-                        items.append(display)
-                    table_rows = [[r["date"], r["value"]] for r in points]
-                    headers = ["관측일", f"{query.series} ({unit})"]
-                    lines.append(f"{settings} = Table({_literal(headers)},{_literal(table_rows)})")
-                    items.append(settings)
-                    items.append(f'Link("FRED {query.series}","https://fred.stlouisfed.org/series/{query.series}")')
-                    content = f"Col([{','.join(items)}])"
-                    metadata["analysisAt"] = datetime.now(UTC).isoformat()
-                elif isinstance(query, FredQuery) and points == []:
-                    content = f'ResearchCanvasData("fred",{data_name})'
-                elif isinstance(query, FredQuery) and panel.fred_display != "table":
-                    lines.append(f"{display} = {_fred_plot(data_name)}")
-                    table = f'ResearchCanvasData("fred",{data_name})'
-                    details = [
-                        f'{data_name}.unit ? Caption("단위 " + {data_name}.unit) : Caption("")',
-                        f'{data_name}.frequency ? Caption("관측 빈도 " + {data_name}.frequency) : Caption("")',
-                        display,
-                    ]
-                    if panel.fred_display == "chart_and_table":
-                        details.append(f'Col([Title("관측값 표"),{table}])')
-                    lines.append(f"{settings} = Col([{','.join(details)}])")
-                    content = f'{data_name}.error ? {table} : {settings}'
-                elif query:
-                    lines.append(
-                        f'{display} = ResearchCanvasData("{query.type}",{data_name})'
-                    )
-                    content = display
-                else:
-                    raise ValueError("패널에 조회 조건이 필요합니다.")
-
-                if query and not (sec_fiscal or price_detail or points):
-                    metadata["query"] = query.model_dump(exclude_none=True)
-                    controls = []
-                    if isinstance(query, PriceQuery) and rsi_period is None and not reused:
-                        controls.append(f'SymbolSearch({ticker_ref},[],"종목")')
-                        if count_ref.startswith("$"):
-                            counts = sorted({60, 120, 200, query.count})
-                            choices = _literal([str(count) for count in counts])
-                            controls.append(
-                                f'Select({count_ref},{choices},"조회 기간 (봉)")'
-                            )
-                    controls.append(f'Button("데이터 새로고침",Action([@Run({data_name})]))')
-                    lines.append(f"{query_panel} = Col([{','.join([*controls, content])}])")
-                    content = query_panel
-                body = content if panel.type == "prose" else f"Card([{title},{content}])"
-                lines.append(f"{name} = {body}")
-                try:
-                    delta = await stage(parts, [name], lines, allow_repair=panel.type == "visual")
-                except CanvasBlockLimitError:
-                    raise
-                except CanvasProgramValidationError:
-                    raise
-                except ValueError:
-                    if not brief or panel.type != "visual":
-                        raise
-                    # A malformed generated view must not discard the verified research.
-                    lead = research_lead(brief) or brief[:900]
-                    limitation = "요청한 시각화의 형식 검증에 실패해 조사 결과를 본문으로 표시합니다."
-                    binding, content = rich_text_block(name, panel_title, f"{limitation}\n\n{lead}")
-                    lines = [binding, f"{name} = {content}"]
-                    query = None
-                    metadata.pop("query", None)
-                    delta = await stage(parts, [name], lines)
-                if (
-                    rendered_prices is not None and panel.type == "price" and not price_detail
-                    and isinstance(observed_query, PriceQuery) and snapshot.get("bars")
-                ):
-                    # Return exactly the displayed bar window to the agent that writes the answer.
-                    bars = snapshot["bars"]
-                    price_evidence = {
-                        "ticker": observed_query.ticker, "interval": observed_query.interval,
-                        "count": len(bars), "currency": snapshot.get("currency"),
-                        "autoAdjust": snapshot.get("auto_adjust"),
-                        "firstBar": bars[0], "lastBar": bars[-1],
-                    }
-                    if displayed_rsi:
-                        price_evidence["rsi"] = displayed_rsi
-                    if readings := latest_indicators(snapshot):
-                        price_evidence["indicators"] = readings
-                    rendered_prices[query.model_dump_json()] = price_evidence
-                if emit:
-                    names = [name]
-                    declarations = statements(delta)
-                    if query:
-                        names.append(query_panel)
-                    if display in declarations:
-                        names.append(display)
-                    if rsi_period is not None:
-                        names.append(settings)
-                    emit_patch(
-                        delta,
-                        blocks=[{**metadata, "statement": item} for item in names],
-                    )
-                    panel_program = "\n".join(
-                        reachable_statements(parts, name).values()
-                    )
-                    panel_notes.append(
-                        _panel_completion(
-                            panel_title, panel, panel_program, None if sec_fiscal or price_detail else query,
-                            snapshot, verified_fred=verified_request in FRED_CHART_SERIES,
-                        )
-                    )
-            return evidence
 
         async def synthesize(evidence: list[dict]) -> bool:
             if not evidence:
@@ -2591,7 +1177,7 @@ def build_turn_execution(
                                 "diagnostics": error.model_payload()}
                     return {"status": "rejected", "message": last_rejection,
                             "code": "block_limit" if isinstance(error, CanvasBlockLimitError) else "edit_rejected",
-                            "retryable": not isinstance(error, CanvasBlockLimitError)}
+                            "retryable": isinstance(error, RetryableAgentEditError)}
 
                 staged_operations = operations
                 staged_prices.update(batch.rendered_prices)

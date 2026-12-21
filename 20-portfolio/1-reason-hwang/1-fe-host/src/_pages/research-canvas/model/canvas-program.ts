@@ -11,7 +11,7 @@ const componentTitles: Record<string, string> = {
   FinancialChart: "가격 차트", FinancialChartPlot: "가격 차트", ResearchCanvasRsi: "RSI",
   FinancialSeriesChart: "시계열 차트", Table: "표", ResearchCanvasData: "데이터",
   Chart: "차트", RadarChart: "레이더 차트", WaterfallChart: "워터폴 차트",
-  SankeyDiagram: "흐름도", Heatmap: "히트맵", Treemap: "트리맵", RichTextEditor: "문서 편집",
+  SankeyDiagram: "흐름도", FlowGraph: "관계 흐름도", Heatmap: "히트맵", Treemap: "트리맵", RichTextEditor: "문서 편집",
 };
 export function splitSource(source: string, separators: string): string[] {
   const pieces: string[] = [];

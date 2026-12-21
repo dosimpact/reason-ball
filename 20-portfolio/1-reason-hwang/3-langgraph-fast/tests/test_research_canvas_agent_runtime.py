@@ -226,7 +226,11 @@ async def test_agent_edit_rejects_missing_observation_and_empty_comparison(monke
     async def validate(program):
         return []
 
+    async def stage(document, edits, ids):
+        return {**document, "program": edits[0]["patches"][0]["program"], "blocks": [{"id": "new"}]}
+
     monkeypatch.setattr(agy_acp, "run_agy_acp", run)
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
     graph = build_research_canvas_agent(canvas_agent=research_brief, validator=validate)
     output = await graph.ainvoke({"question": "AAPL과 NVDA 10-K 비교표를 캔버스에 만들어줘"})
     assert output["result"]["answer"] == "재시도 후 캔버스에 반영했습니다."
@@ -341,7 +345,11 @@ async def test_agy_acp_read_fred_series_batch_registers_observations_and_edits(m
     async def validate(program):
         return []
 
+    async def stage(document, edits, ids):
+        return {**document, "program": edits[0]["patches"][0]["program"], "blocks": [{"id": "new"}]}
+
     monkeypatch.setattr(agy_acp, "run_agy_acp", run)
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
     graph = build_research_canvas_agent(canvas_agent=research_brief, validator=validate)
     output = await graph.ainvoke({"question": "PSAVERT와 BAMLH0A0HYM2를 보여줘"})
     assert output["result"]["answer"] == "배치 조회 및 캔버스 반영 완료"
@@ -392,7 +400,11 @@ async def test_agy_acp_recovers_observations_and_validated_edit_on_timeout(monke
     async def validate(program):
         return []
 
+    async def stage(document, edits, ids):
+        return {**document, "program": edits[0]["patches"][0]["program"], "blocks": [{"id": "new"}]}
+
     monkeypatch.setattr(agy_acp, "run_agy_acp", run)
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
     graph = build_research_canvas_agent(canvas_agent=research_brief, validator=validate)
     output = await graph.ainvoke({"question": "PSAVERT 대시보드 만들어줘"})
     if stage_edit_first:
@@ -402,3 +414,58 @@ async def test_agy_acp_recovers_observations_and_validated_edit_on_timeout(monke
         assert "조사 실행 한도에 도달해" in output["result"]["answer"]
         assert "PSAVERT" in output["result"]["answer"]
         assert len(output["result"]["patches"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_agy_acp_stages_flow_graph_visual_panel_and_catalog_includes_flow_graph(monkeypatch):
+    from graph.subgraphs.openui_output import load_openui_catalog
+
+    assert "FlowGraph(" in load_openui_catalog()
+    monkeypatch.setenv("RESEARCH_CANVAS_AGENT_RUNTIME", "agy-acp")
+    flow_program = (
+        "root = Col([flow])\n"
+        'flow = FlowGraph("5섹터 순환 모형", ['
+        '{id:"s",label:"가계 저축 (S)",group:"누출",value:"PSAVERT 4.6%",tone:"warning"},'
+        '{id:"banks",label:"시중은행",group:"금융",value:"BAMLH0A0HYM2 3.2%",tone:"success"},'
+        '{id:"i",label:"기업 투자 (I)",group:"주입",value:"GPDI",tone:"info"}'
+        '], ['
+        '{source:"s",target:"banks",label:"예치"},'
+        '{source:"banks",target:"i",label:"대출"},'
+        '{source:"i",target:"s",label:"소득 순환",dashed:true}'
+        '], "layered")'
+    )
+
+    async def run(request):
+        async with (
+            streamable_http_client(request.endpoint.url) as (read, write, _),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            edit_result = await session.call_tool("edit_canvas", {
+                "operations": [{
+                    "kind": "create",
+                    "instruction": "5섹터 순환 FlowGraph 패널 생성",
+                    "panels": [{
+                        "type": "visual",
+                        "title": "5섹터 거시경제 순환 모형",
+                        "visualization": "노드-엣지 순환 흐름도",
+                        "openui": flow_program,
+                    }],
+                }],
+            })
+            assert json.loads(edit_result.content[0].text)["status"] == "staged"
+        return "FlowGraph 패널 반영 완료"
+
+    async def validate(program):
+        assert "FlowGraph(" in program
+        return []
+
+    async def stage(document, edits, ids):
+        return {**document, "program": edits[0]["patches"][0]["program"], "blocks": [{"id": "new"}]}
+
+    monkeypatch.setattr(agy_acp, "run_agy_acp", run)
+    monkeypatch.setattr(turn_execution, "stage_draft_edits", stage)
+    graph = build_research_canvas_agent(canvas_agent=research_brief, validator=validate)
+    output = await graph.ainvoke({"question": "5섹터 순환 모형을 FlowGraph로 그려줘"})
+    assert output["result"]["answer"] == "FlowGraph 패널 반영 완료"
+    assert "FlowGraph(" in output["result"]["patches"][0]["program"]
