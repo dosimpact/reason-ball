@@ -1,7 +1,7 @@
 "use client";
 
 import { canvasHomeRequest } from "@/shared/lib/research-canvas-navigation";
-import { Boxes, CheckSquare, ChevronDown, Images, LayoutTemplate, MessagesSquare, PanelsTopLeft, Wrench } from "lucide-react";
+import { Boxes, CheckSquare, ChevronDown, Images, LayoutTemplate, LineChart, MessagesSquare, PanelsTopLeft, Wrench } from "lucide-react";
 import Link from "next/link";
 import { SidebarOutlet } from "./sidebar-slot";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
@@ -56,7 +56,11 @@ const developmentGroups = [
   },
 ];
 
-export function AppSidebar({ showDevelopmentTools = false, ...props }: React.ComponentProps<typeof Sidebar> & { showDevelopmentTools?: boolean }) {
+export function AppSidebar({
+  showDevelopmentTools = false,
+  showTrackers = false,
+  ...props
+}: React.ComponentProps<typeof Sidebar> & { showDevelopmentTools?: boolean; showTrackers?: boolean }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const activeHref = developmentGroups.flatMap(group => group.items)
@@ -94,6 +98,28 @@ export function AppSidebar({ showDevelopmentTools = false, ...props }: React.Com
       </SidebarHeader>
 
       <SidebarContent>
+        {showTrackers && (
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Macro Trackers"
+                  isActive={pathname === "/trackers" || pathname.startsWith("/trackers/")}
+                  render={
+                    <Link
+                      href="/trackers/gold"
+                      aria-current={pathname === "/trackers" || pathname.startsWith("/trackers/") ? "page" : undefined}
+                      onClick={closeMobileMenu}
+                    />
+                  }
+                >
+                  <LineChart aria-hidden="true" />
+                  <span>Macro Trackers</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        )}
         {showDevelopmentTools && <>
           <SidebarGroup>
             <SidebarMenuButton tooltip="개발 도구" aria-expanded={toolsExpanded} aria-controls={toolsId} onClick={() => setToolsExpanded(!toolsExpanded)}>

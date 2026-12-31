@@ -1,0 +1,13 @@
+{
+  "defaultProject": "example",
+  "projects": [
+    {
+      "id": "example",
+      "label": "Example Asset (예시)",
+      "ticker": "EXM",
+      "underlying": "Example Spot",
+      "mode": "generic",
+      "description": "LLM 리서치 초안 작성을 위한 빈 템플릿 프로젝트"
+    }
+  ]
+}

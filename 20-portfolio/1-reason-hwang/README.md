@@ -20,6 +20,19 @@
 
 [설치·개별 기동과 정상 응답](docs/stock/INDEX.md#setup)에서 먼저 실행 중인 서비스를 확인합니다. 인프라는 [실제 포트와 Compose 설정](docs/stock/INDEX.md#operations), 선택 모델은 [프록시 기동](docs/stock/INDEX.md#model-proxy)을 참고하세요.
 
+### Macro Trackers (금·구리·BTC)
+
+`TRACKERS_ENABLED=true`(Host)와 `TRACKERS_DATA_DIR`(FastAPI)를 설정하면 `/trackers`(`/trackers/gold`, `/trackers/copper`, `/trackers/btc`)와 `/api/trackers/v1/*`가 활성화됩니다. 미설정 시 기존 서비스는 정상 기동하며 메뉴·경로는 비활성화(`404`)되고 FastAPI `/trackers/v1/*`는 `503`을 반환합니다.
+
+```bash
+# 로컬 CLI (uv trackers extra 필요, 외부 데이터 디렉터리 사용)
+(cd 3-langgraph-fast && uv sync --extra trackers)
+(cd 3-langgraph-fast && uv run --extra trackers python scripts/trackers.py import-legacy --source <legacy-root> --work-dir <work-dir>)
+(cd 3-langgraph-fast && uv run --extra trackers python scripts/trackers.py collect --work-dir <work-dir> --project all)
+(cd 3-langgraph-fast && uv run --extra trackers python scripts/trackers.py publish --work-dir <work-dir> --data-dir <TRACKERS_DATA_DIR>)
+(cd 3-langgraph-fast && uv run --extra trackers python scripts/trackers.py rollback --data-dir <TRACKERS_DATA_DIR> --snapshot-id <id>)
+```
+
 ## 검증
 
 [워크스페이스 명령과 테스트 범위](docs/stock/INDEX.md#setup)

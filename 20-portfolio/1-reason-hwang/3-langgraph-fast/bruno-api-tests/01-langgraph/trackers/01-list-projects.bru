@@ -1,0 +1,22 @@
+meta {
+  name: List Tracker Projects
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/trackers/v1/projects
+  body: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.snapshotId: isString
+  res.body.projects: isArray
+}
+
+script:post-response {
+  if (res.status === 200 && res.body && res.body.snapshotId) {
+    bru.setEnvVar("trackerSnapshotId", res.body.snapshotId);
+  }
+}

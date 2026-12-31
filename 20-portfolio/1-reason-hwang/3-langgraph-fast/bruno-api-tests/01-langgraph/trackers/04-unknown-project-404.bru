@@ -1,0 +1,14 @@
+meta {
+  name: Unknown Project Returns 404
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/trackers/v1/projects/unknown?snapshotId={{trackerSnapshotId}}
+  body: none
+}
+
+assert {
+  res.status: eq 404
+}

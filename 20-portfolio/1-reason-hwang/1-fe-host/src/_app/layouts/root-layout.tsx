@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { localDevToolsEnabled } from "@/shared/config";
+import { trackersEnabled } from "../api/trackers-access";
 import { AppSidebar, MobileSidebarTrigger } from "@/widgets/host-navigation";
 import { HostThemeProvider } from "@/shared/lib/theme";
 import { themeInitScript } from "../config/theme-init";
@@ -21,7 +22,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body suppressHydrationWarning>
         <HostThemeProvider>
           <HostShell navigation={<>
-            <AppSidebar showDevelopmentTools={localDevToolsEnabled()} />
+            <AppSidebar
+              showDevelopmentTools={localDevToolsEnabled()}
+              showTrackers={trackersEnabled()}
+            />
             <MobileSidebarTrigger />
           </>}>
             {children}

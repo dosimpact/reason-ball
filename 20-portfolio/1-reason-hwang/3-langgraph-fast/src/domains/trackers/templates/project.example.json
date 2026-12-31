@@ -1,0 +1,28 @@
+{
+  "id": "example",
+  "name": "Example Asset (예시)",
+  "ticker": "EXM",
+  "tickerName": "Example ETF",
+  "underlyingAsset": "Example Spot",
+  "assetClass": "commodity",
+  "benchmark": "SPY",
+  "horizon": "1Y",
+  "asOfDate": null,
+  "priceAsOf": null,
+  "summary": "작성 전 초안입니다. 확인된 출처와 관측일만 입력하세요.",
+  "axes": [],
+  "scoring": {
+    "proxy": null,
+    "composite": null,
+    "regression": {
+      "targetKey": null,
+      "driverKeys": []
+    }
+  },
+  "runbook": {
+    "collectCommand": "uv run --extra trackers python scripts/trackers.py collect --project example",
+    "manualGuide": [],
+    "limits": []
+  },
+  "references": []
+}

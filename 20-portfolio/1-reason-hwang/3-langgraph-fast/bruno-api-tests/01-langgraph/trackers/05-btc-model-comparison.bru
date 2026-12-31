@@ -1,0 +1,15 @@
+meta {
+  name: BTC Model Comparison
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/trackers/v1/projects/btc/model-comparison?snapshotId={{trackerSnapshotId}}
+  body: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.project: eq btc
+}

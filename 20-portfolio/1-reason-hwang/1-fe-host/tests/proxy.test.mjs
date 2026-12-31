@@ -75,9 +75,11 @@ test("private canvas paths require both session and ownership, including runs", 
     assert.equal((await check(path, method, "B")).status, 404);
     assert.equal((await check(path, method, "A", undefined, {}, false)).status, 404);
   }
-  for (const path of ["threads/search", "threads/prune", "runs/cancel", "threads/" + id + "/copy"]) {
+  for (const path of ["threads/search", "threads/prune", "runs/cancel", "threads/" + id + "/copy", "trackers/v1/projects"]) {
     assert.equal((await check(path, "POST", "A")).status, 404);
   }
+  assert.equal((await check("trackers/v1/projects", "GET", "A")).status, 404);
+  assert.equal((await check("trackers/v1/projects", "GET", null, undefined, {}, false)).status, 404);
   for (const suffix of ["runs", "runs/run/stream"]) {
     assert.deepEqual(await check("threads/" + id + "/" + suffix, "GET", "A"), {});
   }

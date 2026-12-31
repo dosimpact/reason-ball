@@ -811,3 +811,14 @@ Host 브라우저 검사는 변경 파일을 분리한 검증본에서 `CANVAS_D
 ### VAL-CLEANUP-001 · 검증 자원 정리
 
 성공·실패·중단 모두 정리합니다. 시작 전에 작업이 만든 서버·Chrome·MCP/CDP 연결·컨테이너·프로필과 데이터의 소유권을 기록합니다. 증거를 저장한 뒤 만든 탭·컨텍스트를 닫고 연결을 해제합니다. 전용 Chrome과 서버는 정상 종료를 우선하며, 남은 프로세스는 PID·부모·실행 명령을 대조한 다음 소유한 것만 처리합니다. 공유 MCP와 사용자 브라우저·DB·볼륨은 보존합니다. 작업이 생성한 임시 컨테이너·프로필·데이터는 증거를 보존한 뒤 정리합니다. `ps -p <PID> -o pid,ppid,command`와 `lsof -nP -iTCP:<PORT> -sTCP:LISTEN` 등으로 자식 프로세스와 포트의 잔존을 확인하고, 정리가 확인되지 않으면 항목과 사유를 함께 보고합니다.
+
+<a id="trackers"></a>
+
+## 10. Macro Trackers (금·구리·BTC)
+
+- **진입점**: Host `/trackers` → `/trackers/gold`, `/trackers/copper`, `/trackers/btc`, 브라우저 API `/api/trackers/v1/*`, FastAPI `/trackers/v1/*`(기존 포트 `2981`, `FASTAPI_RUNTIME_API_URL` 재사용).
+- **접근 정책**: Host 서버 설정 `TRACKERS_ENABLED=true`일 때만 노출·활성화되며 미설정 시 `404`입니다. `requireTrackerUser()`는 기존 `canvasUser()`(`claims.role === "authenticated"`, 게스트 세션 포함)로 세션을 검증하고 비인증 API 요청은 `401`을 반환합니다. 범용 그래프 프록시(`langgraph`, `fastapi-langgraph`, `langgraph-runtime`)는 `graph-access.ts`에서 `trackers` 경로를 일괄 차단합니다.
+- **계층 경계(`ARCH-006`)**: `server/trackers/router.py` → `application/trackers/queries.py` → `domains/trackers/snapshot.py` 순으로만 참조하며 HTTP 요청은 외부 공급자 호출·계산·파일 쓰기를 수행하지 않습니다. `src/application`은 `3-langgraph-fast/pyproject.toml` wheel `only-include`에 포함됩니다.
+- **스냅샷 계약·복구**: `TRACKERS_DATA_DIR` 아래에 `current.json`과 불변 `snapshots/{snapshotId}/`(`manifest.json` + SHA-256 해시)를 둡니다. 후속 조회는 `?snapshotId=...` 필수이며 버전 혼합을 허용하지 않습니다. 회귀 API는 `gold`+`four-axis`에서 `lag=0`만 허용(`lag=1`은 `422`), `gold`+`legacy`에서 `years`/`lag` 전달 시 `422`, `copper`/`btc`는 `model=project`·`years=1|3|5|10`·`lag=0|1`을 지원합니다. 표본 부족은 `200`과 `status: "unavailable"`로 반환합니다. `scripts/trackers.py rollback --snapshot-id <id>`로 `current.json`을 원자적으로 되돌립니다.
+- **공개 저장소 경계**: 실제 리서치 시나리오·출처·관측값·원본 엑셀·키는 Git 밖 관리 경로(`TRACKERS_DATA_DIR`)에만 보관하고, 저장소에는 코드·템플릿·합성 테스트 fixture만 둡니다.
+- **검증 현황**: `lint:architecture` 신규 위반 0건, `ruff`·`pyright`(`server/trackers`, `application/trackers`) 0건, `pytest` 5/5, `test:wheel` 통과, Bruno(`01-langgraph/trackers`) 5/5(10/10 assertion), Host `steiger`·범위 ESLint·`node --test` 22/22(원본 5종 + 프록시 차단), Storybook 빌드 및 헤드리스 Chromium 5개 스토리 무오류 확인, 격리 Next.js 프로덕션 빌드(`NEXT_DIST_DIR=.next-trackers-check`, 타입 체크·라우트·정리) 통과, 원본 데이터 `import-legacy → publish v1 → validate(3 projects, 35 files) → publish v2 → rollback v1` 리허설 통과, **실구동 풀스택(`canvas-auth` 33987 → Host 33983 → FastAPI 33981 → `snap-legacy-v1`) Playwright 회귀 `T01–T22` 22/22 통과**(기준선 `reports.zip` `20/22`의 `T19`·`T20` 실패 포함 해결, [verification-report.html](../../tasks/3.tracker-migration/verification-report.html)). Host 전체 `eslint .`·`tsc --noEmit`에는 기존/무관 파일(`llm-e2e/test-assets/register-canvas-cases.ts`, `llm-e2e/reports/runs/graph-dec13-followup/*.spec.ts`) 오류가 남아 있습니다. 실제 Supabase 로그인 세션 기반 브라우저 E2E 및 운영 네트워크 차단 검증은 운영 활성화 전 별도 확인 범위입니다.

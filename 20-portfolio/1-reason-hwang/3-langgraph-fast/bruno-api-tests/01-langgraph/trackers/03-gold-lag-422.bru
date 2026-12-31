@@ -1,0 +1,14 @@
+meta {
+  name: Gold Four-Axis Rejects Lag 1
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/trackers/v1/projects/gold/regression?snapshotId={{trackerSnapshotId}}&model=four-axis&years=1&lag=1
+  body: none
+}
+
+assert {
+  res.status: eq 422
+}

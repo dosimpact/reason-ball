@@ -69,8 +69,8 @@ export async function graphAccess(
 ): Promise<Forward | Response> {
   const [resource, key, operation] = path;
   const method = request.method;
-  // No global run/search/prune APIs or alternate invocation channels.
-  if (["runs", "crons", "mcp", "a2a"].includes(resource)) return deny();
+  // No global run/search/prune APIs or alternate invocation channels (including trackers).
+  if (["runs", "crons", "mcp", "a2a", "trackers"].includes(resource)) return deny();
   if (resource === "assistants" && method !== "GET" &&
       !(method === "POST" && path.length === 2 && ["search", "count"].includes(key))) return deny();
   if (["research-canvas", "desk"].includes(resource) && key === "data") {

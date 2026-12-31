@@ -1,0 +1,90 @@
+.scope {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 1rem 1rem 3rem;
+  color: var(--foreground);
+  overflow-x: clip;
+}
+
+.flowCanvas {
+  width: 100%;
+  height: 760px;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.formulaCanvas {
+  width: 100%;
+  height: 440px;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.flowNode {
+  min-width: 172px;
+  max-width: 215px;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
+  font-size: 0.75rem;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.flowNodeActive {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.flowNodeDimmed {
+  opacity: 0.22;
+}
+
+.chartBox {
+  width: 100%;
+  height: 300px;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.scatterSvg {
+  width: 100%;
+  height: 260px;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--foreground) 42%, transparent);
+}
+
+.modalDialog {
+  width: min(860px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--foreground) 20%, transparent);
+  padding: 1.25rem;
+}

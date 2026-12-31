@@ -4,7 +4,12 @@ import { localDevToolsEnabled } from "./src/shared/config/local-dev-tools";
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (path.startsWith("/api/") || path === "/research-canvas") {
+  if (
+    path.startsWith("/api/") ||
+    path === "/research-canvas" ||
+    path === "/trackers" ||
+    path.startsWith("/trackers/")
+  ) {
     const origin = request.headers.get("origin");
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin &&
         new URL(request.url).protocol + "//" + request.headers.get("host") !== origin) {
@@ -33,7 +38,8 @@ export async function middleware(request: NextRequest) {
 // Next statically extracts these route patterns during the build.
 export const config = {
   matcher: [
-    "/research-canvas", "/api/auth/:path*", "/api/research-canvas/:path*", "/api/desk/:path*",
+    "/research-canvas", "/trackers", "/trackers/:path*",
+    "/api/auth/:path*", "/api/trackers/:path*", "/api/research-canvas/:path*", "/api/desk/:path*",
     "/api/fastapi-langgraph/:path*",
     "/sec-collector", "/sec-modeling", "/sec-viewer", "/dart-collector",
     "/chat", "/deep-agent-chat", "/langgraph-dev-chat", "/fastapi-chat",

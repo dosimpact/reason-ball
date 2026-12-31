@@ -45,6 +45,7 @@ from server.streaming import router as streaming_router
 from server.system import router as system_router
 from server.technical_analysis.router import router as technical_analysis_router
 from server.threads import router as threads_router
+from server.trackers import router as trackers_router
 from settings import get_settings
 
 
@@ -195,6 +196,7 @@ app.include_router(research_canvas_drafts_router)
 app.include_router(research_canvas_router, prefix="/research-canvas/data")
 # Already-persisted clients may still request the old connector URLs.
 app.include_router(research_canvas_router, prefix="/desk/data", include_in_schema=False)
+app.include_router(trackers_router)
 
 
 def standard_openapi() -> dict:
