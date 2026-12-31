@@ -1,0 +1,27 @@
+meta {
+  name: Explicit Wilshire index proxy preserves its point unit
+  type: http
+  seq: 4
+}
+get {
+  url: {{baseUrl}}/research-canvas/data/derived-series?numerator_provider=yahoo&numerator_id=%5EW5000&denominator_id=GDP&operation=percent_ratio&frequency=quarterly&standardization=full_sample_zscore&allow_index_proxy=true
+  body: none
+  auth: none
+}
+assert {
+  res.status: eq 200
+  res.body.status: eq ready
+  res.body.isProxy: eq true
+}
+tests {
+  test("keeps index points out of the USD market-cap percentage contract", function() {
+    const body = res.getBody();
+    expect(body.unit).to.include("지수 포인트");
+    expect(body.unit).not.to.include("%");
+    expect(body.title).not.to.include("%");
+    expect(body.fieldUnits.zScore).to.equal("σ");
+    const row = body.rows.at(-1);
+    expect(row.value).to.be.closeTo(100 * row.numeratorValue / row.denominatorValue, 0.0001);
+    expect(body.referenceLines.zScore.map(line => line.price)).to.deep.equal([2, 1, 0, -1, -2]);
+  });
+}

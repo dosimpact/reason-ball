@@ -39,6 +39,8 @@ annual = book * ($roe - cost) / 100
 changes = @Each(@Range(1, $years + 1), "year", {label: year + "년 차", value: annual / @Pow(1 + cost / 100, year)})`),
   example("sankey", "샌키 다이어그램", "SankeyDiagram(title, links, unit)", "매출에서 비용과 이익으로 이어지는 흐름을 보여 줍니다.",
     'SankeyDiagram("매출에서 순이익까지", [{source:"매출",target:"매출원가",value:48},{source:"매출",target:"매출총이익",value:52},{source:"매출총이익",target:"영업비용",value:24},{source:"매출총이익",target:"순이익",value:28}], "백만 USD")'),
+  example("flow-graph", "관계 흐름도", "FlowGraph(title, nodes, edges, layout?)", "순환 구조와 혼합 단위 지표를 노드·엣지 관계 흐름도로 표시합니다.",
+    'FlowGraph("5섹터 거시경제 순환 모형", [{id:"s",label:"가계 저축 (S)",group:"누출 (S·T·M)",value:"PSAVERT 4.5%",subtitle:"월간 개인저축률",tone:"warning"},{id:"t",label:"정부 조세 (T)",group:"누출 (S·T·M)",value:"W006RC1Q027SBEA",subtitle:"연방정부 조세 수입",tone:"neutral"},{id:"m",label:"해외 수입 (M)",group:"누출 (S·T·M)",value:"IMPGS",subtitle:"재화·서비스 수입",tone:"info"},{id:"fed",label:"연준 (2층 컨트롤)",group:"금융 부문",value:"FEDFUNDS · WALCL",subtitle:"정책금리·자산",tone:"info"},{id:"banks",label:"시중은행 (1층 파이프)",group:"금융 부문",value:"BUSLOANS · BAMLH0A0HYM2",subtitle:"기업대출·HY OAS",tone:"success"},{id:"i",label:"기업 투자 (I)",group:"주입 (I·G·X)",value:"GPDI",subtitle:"민간 국내 총투자",tone:"success"},{id:"g",label:"정부 지출 (G)",group:"주입 (I·G·X)",value:"GCE",subtitle:"정부 소비·투자",tone:"info"},{id:"x",label:"해외 수출 (X)",group:"주입 (I·G·X)",value:"EXPGS · NETEXP",subtitle:"수출 및 순수출",tone:"success"}], [{source:"s",target:"banks",label:"저축 예치"},{source:"t",target:"g",label:"조세·재정 환류",dashed:true},{source:"m",target:"x",label:"무역 수지",bidirectional:true},{source:"fed",target:"banks",label:"유동성·금리 조절",tone:"info"},{source:"banks",target:"i",label:"기업 신용 공급",tone:"success"},{source:"i",target:"s",label:"실물 소득 순환",tone:"info",dashed:true}], "layered")'),
   example("heatmap", "히트맵", "Heatmap(title, columns, rows, unit)", "종목별 수익률의 방향과 강도, 결측을 표시합니다.",
     'Heatmap("월간 수익률", ["1월","2월","3월"], [{label:"기업 A",values:[2.4,-1.1,3.8]},{label:"기업 B",values:[-3.2,null,0.2]}], "%")'),
   example("treemap", "트리맵", "Treemap(title, items, unit)", "가상 매출 값에 비례하는 면적으로 구성 비중을 표시합니다.",
@@ -55,5 +57,5 @@ changes = @Each(@Range(1, $years + 1), "year", {label: year + "년 차", value: 
 ];
 
 export const researchCanvasPromptExamples = researchCanvasExamples
-  .filter(({ id }) => ["research-canvas-waterfall", "research-canvas-radar", "research-canvas-sankey", "research-canvas-heatmap", "research-canvas-treemap", "research-canvas-symbol"].includes(id))
+  .filter(({ id }) => ["research-canvas-waterfall", "research-canvas-radar", "research-canvas-sankey", "research-canvas-flow-graph", "research-canvas-heatmap", "research-canvas-treemap", "research-canvas-symbol"].includes(id))
   .map(({ code }) => code);

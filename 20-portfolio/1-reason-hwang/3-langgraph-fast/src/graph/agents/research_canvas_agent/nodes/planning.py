@@ -16,6 +16,7 @@ from ..prompts.compose import PromptSelection, compose_prompt, select_prompt_pro
 from ..prompts.planning import PLAN_PROMPT
 from ..schemas import PanelPlan, Plan
 from .openui.panels.commodity_programs import commodity_request
+from .openui.panels.observation_panel import zscore_panel_error, zscore_requested
 from .openui.panels.switchable_observation import comparison_available
 from .openui.program import literal as _literal
 from .plan_views import monthly_index_views, reconcile_views
@@ -151,7 +152,7 @@ def _simple_commodity_request(question: str) -> tuple[list[str], int, bool] | No
     return commodity_request(question)
 
 
-def _view_errors(plan, observations):
+def _view_errors(plan, observations, question=""):
     issues = []
     for panel in plan.panels:
         if panel.type == "comparison":
@@ -190,6 +191,17 @@ def _view_errors(plan, observations):
                 issues.append(f"{panel.title}: use a declared decomposition or choose line/bar/table.")
             if not rows or any(k not in fields for k in [panel.category, *panel.value_fields] if k):
                 issues.append(f"{panel.title}: choose fields from the specified evidence dataset.")
+            elif zscore_error := zscore_panel_error(panel, item["payload"]):
+                issues.append(f"{panel.title}: {zscore_error}")
+    if zscore_requested(question) and plan.panels and not any(
+        panel.type == "observation" and panel.plot == "line"
+        and panel.value_fields == ["zScore"]
+        and (item := observations.get(panel.observation_id, {})).get("tool") == "analyze_derived_series"
+        and item["payload"].get("fieldUnits", {}).get("zScore") == "σ"
+        and sum(row.get("zScore") is not None for row in item["payload"].get(panel.dataset, [])) >= 2
+        for panel in plan.panels
+    ):
+        issues.append("Add a line chart of verified zScore values from analyze_derived_series.")
     return issues
 
 
@@ -217,7 +229,7 @@ async def _plan_turn(
     } if panel_destination == "canvas" and overview_ticker else {}
 
     def issues_for(plan: Plan) -> list[str]:
-        issues = _view_errors(plan, observations or {})
+        issues = _view_errors(plan, observations or {}, normalized["question"])
         if annual_evidence:
             if not any(panel.type == "prose" for panel in plan.panels):
                 issues.append("Add an editable business introduction with its SEC source.")

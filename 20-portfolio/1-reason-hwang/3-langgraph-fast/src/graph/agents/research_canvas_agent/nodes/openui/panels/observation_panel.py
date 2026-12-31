@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from datetime import date
 from math import isfinite
+import re
 from urllib.parse import urlparse
 
 from ..program import literal
@@ -10,10 +11,66 @@ from .sec_fiscal_views import revenue_observation
 
 _TREEMAP_MAX_ITEMS = 80
 _BUSINESS_SEGMENT_AXIS = "StatementBusinessSegmentsAxis"
+_ZSCORE_TITLE = re.compile(r"\bz[-_ ]?score\b|표준화\s*점수", re.IGNORECASE)
 _SEGMENT_LABELS = {
     "ComputeAndNetworkingSegmentMember": "Compute & Networking",
     "GraphicsSegmentMember": "Graphics",
 }
+
+
+def zscore_requested(text: str) -> bool:
+    return bool(_ZSCORE_TITLE.search(text))
+
+
+def zscore_panel_error(panel, payload: dict) -> str | None:
+    if panel.type != "observation" or panel.plot not in ("line", "bar"):
+        return None
+    if not zscore_requested(panel.title or ""):
+        return None
+    units = payload.get("fieldUnits") or {}
+    if "σ" not in units.values():
+        return (
+            "Z-score 차트 패널에는 analyze_derived_series 도구로 산출한 관측값"
+            "(observation_id, value_fields=['zScore'])을 사용해야 합니다. "
+            "원시 단일 시계열을 Z-score 차트에 바인딩할 수 없습니다."
+        )
+    if not panel.value_fields or any(units.get(field) != "σ" for field in panel.value_fields):
+        return (
+            "Z-score 차트 패널의 value_fields에 'zScore'(단위 σ) 필드를 포함해야 합니다."
+        )
+    return None
+
+
+def _iso_date(value):
+    if not isinstance(value, str) or len(value) != 10:
+        return False
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
+def _reference_series_chart(rows, category, field, ref_lines):
+    points = [
+        {"time": row[category], "value": row[field]}
+        if _number(row.get(field))
+        else {"time": row[category]}
+        for row in rows
+    ]
+    label = "Z-score (σ)" if field == "zScore" else field
+    config = {
+        "height": 280,
+        "series": [{
+            "id": field,
+            "title": label,
+            "type": "line",
+            "color": "chart1",
+            "priceScaleId": "right",
+            "data": points,
+            "priceLines": ref_lines,
+        }],
+    }
+    return f"FinancialSeriesChart({literal(config)})"
 
 
 def observation_catalog(observations: dict) -> dict:
@@ -32,6 +89,8 @@ def observation_catalog(observations: dict) -> dict:
             "rankingBasis": payload.get("rankingBasis"),
             "contributionFields": payload.get("contributionFields", {}),
             "fieldUnits": payload.get("fieldUnits", {}),
+            **({"defaultPlotFields": payload["defaultPlotFields"]} if payload.get("defaultPlotFields") else {}),
+            **({"referenceLines": payload["referenceLines"]} if payload.get("referenceLines") else {}),
             "fields": {
                 name: list(dict.fromkeys(key for row in records for key in row if isinstance(row, dict)))
                 for name in ("rows", "changes", "horizons", "gross", "weeklyChanges", "windowChanges", "balanceExtremes", "quarterlySegments")
@@ -248,6 +307,8 @@ def observation_panel(observations, panel, *, extended_charts=False):
         return 'Text("표시할 관측값이 없습니다.")'
     x = panel.category if panel.category in fields else fields[0]
     values = list(dict.fromkeys(key for key in panel.value_fields if key in fields and key != x))
+    if not values and panel.plot in ("line", "bar") and payload.get("defaultPlotFields"):
+        values = [key for key in payload["defaultPlotFields"] if key in fields and key != x]
     columns = [x, *values] if values else fields[:8]
     sources = payload.get("sources", [])
     source = ", ".join(item["id"] for item in sources if item.get("id")) or payload.get("source")
@@ -301,7 +362,15 @@ def observation_panel(observations, panel, *, extended_charts=False):
                 children.append(_chart(panel.plot, rows, x, [field], field_unit))
             children.append(f'Col([Title("관측값 표"),{table}])')
         elif numeric and panel.plot in ("line", "bar") and all(_category(row.get(x)) for row in rows):
-            children.append(_chart(panel.plot, rows, x, numeric))
+            ref_lines = (payload.get("referenceLines") or {}).get(numeric[0]) if len(numeric) == 1 else None
+            if (
+                panel.plot == "line"
+                and ref_lines
+                and all(_iso_date(row.get(x)) for row in rows)
+            ):
+                children.append(_reference_series_chart(rows, x, numeric[0], ref_lines))
+            else:
+                children.append(_chart(panel.plot, rows, x, numeric))
             children.append(f'Col([Title("관측값 표"),{table}])')
         else:
             children.append(table)

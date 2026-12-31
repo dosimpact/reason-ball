@@ -8,7 +8,7 @@ import "./components/theme.css";
 import "./components/components.css";
 import "./components/map/map.css";
 import "./components/research-canvas/research-canvas.css";
-import { RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap } from "./components/research-canvas/charts";
+import { RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, FlowGraph } from "./components/research-canvas/charts";
 import { LegacyDeskData, ResearchCanvasData } from "./components/research-canvas/data";
 import { ResearchCanvasRsi } from "./components/research-canvas/rsi";
 import { SymbolSearch } from "./components/research-canvas/symbol-search";
@@ -56,7 +56,7 @@ export const library = createLibrary({
     Title, Text, Caption, Label, Badge, Link, List, ListItem, Markdown, Quote, Code, MathBlock,
     Button, IconButton, Pressable, Input, TextArea, RichTextEditor, Select, SegmentedControl, Slider, Checkbox, RadioGroup, DatePicker, Timer, Form,
     SearchImage, Image, Icon, Table, Chart, FinancialSeriesChart, FinancialChartPlot, IndicatorControls, MapView, MapMarker, YouTube,
-    RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, SymbolSearch, ResearchCanvasData, ResearchCanvasRsi, LegacyDeskData,
+    RadarChart, WaterfallChart, SankeyDiagram, Heatmap, Treemap, FlowGraph, SymbolSearch, ResearchCanvasData, ResearchCanvasRsi, LegacyDeskData,
     Flashcard, Celebration,
     ...svgComponents, HtmlView,
   ],
@@ -85,7 +85,7 @@ export const library = createLibrary({
     { name: "Media and data", components: ["SearchImage", "Image", "Icon", "Table", "Chart", "Map", "MapMarker", "YouTube"], notes: [
       '- Use Chart for ordinary comparisons and trends, including single-metric bars and short mixed charts. On a bar chart, configure lineSeries for overlays and secondaryAxis if the series use different units. Null marks a missing value.',
     ] },
-    { name: "Canvas", components: ["FinancialSeriesChart", "FinancialChartPlot", "IndicatorControls", "RadarChart", "WaterfallChart", "SankeyDiagram", "Heatmap", "Treemap", "SymbolSearch", "ResearchCanvasData", "ResearchCanvasRsi"], notes: [
+    { name: "Canvas", components: ["FinancialSeriesChart", "FinancialChartPlot", "IndicatorControls", "RadarChart", "WaterfallChart", "SankeyDiagram", "FlowGraph", "Heatmap", "Treemap", "SymbolSearch", "ResearchCanvasData", "ResearchCanvasRsi"], notes: [
       '- Use FinancialSeriesChart only for complex series with at least 10 distinct dates with verified values. OHLC, mixed chart types, different axes, baselines, markers or reference lines qualify as complex. Use Chart for simple trends or fewer than 10 observed dates. Whitespace, duplicated dates across series and invented values do not increase the count.',
       '- FinancialChartPlot draws a verified technical analysis snapshot with price, volume and indicator panes. Fetch it with data = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, indicators: "SMA,RSI,MACD"}, {bars: [], status: "loading"}). The Host uses ordinary charts if fewer than 10 completed bars are available.',
       '- For v2 multi-instance indicators use catalog = Query("technical_analysis_catalog", {}, null) and chart = Query("technical_analysis_chart", {ticker: $ticker, interval: $interval, count: $count, schema_version: 2, instances: $chart_instances}, {bars: [], status: "loading"}). Use IndicatorControls($chart_instances, catalog) with that same binding. Use independent chart instance bindings for each pinnable panel.',
@@ -93,6 +93,7 @@ export const library = createLibrary({
       '- Query(tool, args, default, seconds) re-runs when reactive args change. Omit seconds or use 0 for historical answers. Explicit live mode may use 30 seconds only for the active latest answer. Price and all indicators must come from the same returned snapshot.',
       '- Use ResearchCanvasData("sec", result) or ResearchCanvasData("fred", result) with verified connector observations from Query("research_canvas_sec", ...) or Query("research_canvas_fred", ...). Preserve source, as-of date and units.',
       "- Use a common normalized scale on RadarChart, actual values and units in WaterfallChart, SankeyDiagram and Treemap, and null for missing Heatmap values. SankeyDiagram links must be acyclic.",
+      "- Use FlowGraph(title, nodes, edges, layout) for cyclic or multi-sector node-and-edge flow diagrams, transmission mechanisms, and mixed-unit indicator relationships (such as a 5-sector macroeconomic circular flow). Use layout \"layered\" for grouped pipelines with feedback arcs or \"circular\" for ring/hub-and-spoke loops.",
       "- Keep a scenario Slider and the reactive WaterfallChart together in one Card. Mark scenario calculations as assumptions and distinguish them from observed values.",
       "- For SymbolSearch bind the selected ticker to a reactive string and use it as the ticker for connected queries. Provide only known ticker/company pairs; an empty list uses the Research Canvas host's live company search when available.",
     ] },

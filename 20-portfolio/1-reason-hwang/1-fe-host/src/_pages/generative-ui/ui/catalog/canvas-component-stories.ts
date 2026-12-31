@@ -7,6 +7,7 @@ const demoComponents = [
   { name: "RadarChart", demos: ["radar"] },
   { name: "WaterfallChart", demos: ["waterfall"] },
   { name: "SankeyDiagram", demos: ["sankey"] },
+  { name: "FlowGraph", demos: ["flow-graph"] },
   { name: "Heatmap", demos: ["heatmap"] },
   { name: "Treemap", demos: ["treemap"] },
 ];

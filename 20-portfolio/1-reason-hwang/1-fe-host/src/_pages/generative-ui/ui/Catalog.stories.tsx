@@ -174,7 +174,7 @@ export const DraggableBlocks: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /^Canvas \d+$/ }));
     await checkDraggableLinks([
       "DeskData", "FinancialChart", "FinancialChartPlot", "FinancialChartSummary", "FinancialSeriesChart",
-      "Heatmap", "RadarChart", "ResearchCanvasData", "ResearchCanvasRsi", "SankeyDiagram", "Treemap", "WaterfallChart",
+      "FlowGraph", "Heatmap", "RadarChart", "ResearchCanvasData", "ResearchCanvasRsi", "SankeyDiagram", "Treemap", "WaterfallChart",
     ]);
 
     const legacy = within(canvas.getByRole("region", { name: "기존 저장본 호환" }));

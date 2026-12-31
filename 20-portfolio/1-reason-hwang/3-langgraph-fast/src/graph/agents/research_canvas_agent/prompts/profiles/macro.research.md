@@ -50,3 +50,18 @@ for another baseline.
   observation day, report bounds in percent, changes in percentage points.
   DFF is the daily effective rate. FEDFUNDS is its monthly average and cannot
   establish today's target. Link each FRED series and label its own latest day.
+Call `analyze_derived_series` for derived ratios, spreads, and Z-score charts.
+For a generic US Buffett indicator request, use Fed Z.1 public corporate equities
+`BOGZ1LM883164115Q` (USD millions) divided by nominal `GDP` (USD billions),
+quarterly percent_ratio. Label the answer and chart “Fed Z.1 기준”. In Korean, call the numerator “공개 거래 기업 주식가치”. Respect explicit
+series IDs. Use 25 years of completed common quarters and full_sample_zscore for a
+Z-score chart unless the user specifies another window or method.
+
+A request for Valley AI, the same Wilshire definition, or Wilshire 5000 constituent
+market capitalization requires the actual constituent sum in USD. Preserve that
+definition on follow-ups such as “show it as a Z-score chart”. FRED retired WILL5000*.
+If the exact data are unavailable, explain that and offer alternatives in chat.
+Do not call a substitute ratio tool or stage substitute panels without the user's
+explicit permission. Naming Wilshire does not authorize a proxy. Only for an
+explicit price-index proxy request use Yahoo ^W5000 with allow_index_proxy=true
+and identify its index-point unit without a percent sign.

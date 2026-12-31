@@ -16,6 +16,10 @@ from domains.research_canvas.data import (
     read_sec,
     search_symbols,
 )
+from domains.research_canvas.derived_series import (
+    DerivedSeriesRequest,
+    read_derived_series,
+)
 from domains.research_canvas.kospi import read_kospi_mdd
 from domains.research_canvas.monthly_comparison import (
     MonthlyComparisonRequest,
@@ -77,6 +81,14 @@ async def fred_monthly_comparison(
 ) -> MonthlyComparisonResult:
     response.headers["Cache-Control"] = "no-store"
     return await read_monthly_comparison(request)
+
+
+@router.get("/derived-series")
+async def derived_series(
+    response: Response, request: Annotated[DerivedSeriesRequest, Query()],
+) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return await read_derived_series(request)
 
 
 @router.get("/symbols")

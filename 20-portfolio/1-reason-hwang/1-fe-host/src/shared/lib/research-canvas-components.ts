@@ -15,6 +15,6 @@ export const researchCanvasBlockComponents: ReadonlySet<string> = new Set([
   ...Object.keys(researchCanvasChildSlots),
   "Table", "ResearchCanvasData", "RichTextEditor",
   "Chart", "FinancialChartPlot", "FinancialSeriesChart", "ResearchCanvasRsi", "RadarChart", "WaterfallChart",
-  "SankeyDiagram", "Heatmap", "Treemap", "Map", "Carousel", "HtmlView",
+  "SankeyDiagram", "FlowGraph", "Heatmap", "Treemap", "Map", "Carousel", "HtmlView",
   "FinancialChart", "FinancialChartSummary", "DeskData",
 ]);

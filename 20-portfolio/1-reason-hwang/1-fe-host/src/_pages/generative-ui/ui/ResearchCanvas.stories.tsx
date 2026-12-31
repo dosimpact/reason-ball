@@ -62,6 +62,54 @@ export const Waterfall: Story = {
   },
 };
 export const Sankey: Story = { args: { id: "research-canvas-sankey" } };
+export const FlowGraph: Story = {
+  args: { id: "research-canvas-flow-graph" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const figure = canvas.getByRole("region", { name: "관계 흐름도" }).querySelector('[data-openui-component="FlowGraph"]');
+    await expect(figure).toBeTruthy();
+    const chart = await canvas.findByRole("img", { name: "5섹터 거시경제 순환 모형" });
+    await expect(chart.querySelectorAll("g.iui-flow-graph-node")).toHaveLength(8);
+    await expect(chart.querySelectorAll("g.iui-flow-graph-edge")).toHaveLength(6);
+    await userEvent.click(canvas.getByRole("button", { name: /연준 \(2층 컨트롤\)/ }));
+    const detail = await canvas.findByRole("region", { name: "연준 (2층 컨트롤) 상세" });
+    await expect(detail).toBeVisible();
+    await expect(within(detail).getByText("FEDFUNDS · WALCL")).toBeVisible();
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+  },
+};
+export const FlowGraphCircular: Story = {
+  args: { id: "research-canvas-flow-graph" },
+  render: () => {
+    const code = `root = Col([flow], 3)
+flow = FlowGraph("5섹터 순환 고리", [
+  {id:"real",label:"실물경제 GDP",tier:0,value:"I+G+X vs S+T+M",tone:"info"},
+  {id:"hh",label:"가계 저축 (S)",tier:1,value:"PSAVERT",tone:"warning"},
+  {id:"fin",label:"금융 (연준·은행)",tier:1,value:"FEDFUNDS · BAMLH0A0HYM2",tone:"success"},
+  {id:"biz",label:"기업 투자 (I)",tier:1,value:"GPDI",tone:"success"},
+  {id:"gov",label:"정부 (T/G)",tier:1,value:"W006RC1Q027SBEA · GCE",tone:"neutral"},
+  {id:"ext",label:"해외 (X/M)",tier:1,value:"EXPGS · IMPGS",tone:"info"}
+], [
+  {source:"hh",target:"fin",label:"저축 S"},
+  {source:"fin",target:"biz",label:"신용 공급"},
+  {source:"biz",target:"real",label:"투자 I"},
+  {source:"real",target:"gov",label:"조세 T",dashed:true},
+  {source:"gov",target:"real",label:"지출 G"},
+  {source:"ext",target:"real",label:"순수출 X-M",bidirectional:true}
+], "circular")`;
+    return <section className="lib-story" aria-label="원형 5섹터 순환" data-theme="light" data-openui-theme="light">
+      <Renderer response={code} library={library} isStreaming={false} />
+    </section>;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chart = await canvas.findByRole("img", { name: "5섹터 순환 고리" });
+    await expect(chart.querySelectorAll("g.iui-flow-graph-node")).toHaveLength(6);
+    await expect(chart.querySelectorAll("g.iui-flow-graph-edge")).toHaveLength(6);
+    await userEvent.click(canvas.getByRole("button", { name: /실물경제 GDP/ }));
+    await expect(await canvas.findByRole("region", { name: "실물경제 GDP 상세" })).toBeVisible();
+  },
+};
 export const Heatmap: Story = { args: { id: "research-canvas-heatmap" } };
 export const Treemap: Story = { args: { id: "research-canvas-treemap" } };
 export const Scatter: Story = { args: { id: "research-canvas-scatter" } };

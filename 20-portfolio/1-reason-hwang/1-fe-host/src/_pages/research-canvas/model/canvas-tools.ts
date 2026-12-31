@@ -1,6 +1,6 @@
 import { fetchIndicatorCatalog, fetchTechnicalAnalysisChart } from "@/shared/ui/intelligent-ui";
 import {
-  fetchCanvasValuation, fetchCommodityPrices, fetchFredMonthlyComparison, fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
+  fetchCanvasValuation, fetchCommodityPrices, fetchDerivedSeries, fetchFredMonthlyComparison, fetchKospiMdd, fetchMetalPositions, fetchResearchCanvasData, researchCanvasCatalogEndpoint, researchCanvasChartEndpoint,
 } from "../api/research-canvas";
 import { volumeProfile } from "./volume-profile";
 import { isLegacyCanvasBlock, legacyToolPrefix } from "./canvas-program";
@@ -74,6 +74,7 @@ export function createCanvasTools(readSnapshot: () => Snapshot, report?: Report,
       undefined, error => ({ status: "error", error, rows: [], table: [], sensitivity: [] })),
     research_canvas_fred: args => connector("research_canvas_fred", "fred", args),
     research_canvas_fred_monthly_comparison: args => run("research_canvas_fred_monthly_comparison", args, () => fetchFredMonthlyComparison(args)).catch(comparisonError),
+    research_canvas_derived_series: args => run("research_canvas_derived_series", args, () => fetchDerivedSeries(args)).catch(comparisonError),
     desk_sec: args => connector("desk_sec", "sec", args),
     desk_fred: args => connector("desk_fred", "fred", args),
   };

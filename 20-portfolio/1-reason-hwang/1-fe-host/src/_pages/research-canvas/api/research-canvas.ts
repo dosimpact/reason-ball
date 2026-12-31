@@ -250,6 +250,38 @@ export function fetchFredMonthlyComparison(args: Record<string, unknown>) {
   return request(`${runtime}/research-canvas/data/fred-monthly-comparison?${params}`);
 }
 
+const derivedSeriesRequest = z.strictObject({
+  numerator_provider: z.enum(["fred", "yahoo"]).default("fred"),
+  numerator_id: z.string().regex(/^[A-Za-z0-9.^=_-]{1,50}$/),
+  denominator_provider: z.enum(["fred", "yahoo"]).nullable().optional(),
+  denominator_id: z.string().regex(/^[A-Za-z0-9.^=_-]{1,50}$/).nullable().optional(),
+  operation: z.enum(["level", "ratio", "percent_ratio", "spread"]).default("percent_ratio"),
+  frequency: z.enum(["quarterly", "monthly", "weekly"]).default("quarterly"),
+  aggregation: z.enum(["last", "mean"]).default("last"),
+  lookback_years: z.number().int().min(3).max(60).default(25),
+  standardization: z.enum(["full_sample_zscore", "rolling_zscore", "detrended_zscore", "none"]).default("full_sample_zscore"),
+  rolling_periods: z.number().int().min(4).max(120).nullable().optional(),
+  allow_index_proxy: z.boolean().default(false),
+});
+
+export function fetchDerivedSeries(args: Record<string, unknown>) {
+  const parsed = derivedSeriesRequest.parse(args);
+  const params = new URLSearchParams({
+    numerator_provider: parsed.numerator_provider,
+    numerator_id: parsed.numerator_id,
+    operation: parsed.operation,
+    frequency: parsed.frequency,
+    aggregation: parsed.aggregation,
+    lookback_years: String(parsed.lookback_years),
+    standardization: parsed.standardization,
+    allow_index_proxy: String(parsed.allow_index_proxy),
+  });
+  if (parsed.denominator_provider) params.set("denominator_provider", parsed.denominator_provider);
+  if (parsed.denominator_id) params.set("denominator_id", parsed.denominator_id);
+  if (parsed.rolling_periods != null) params.set("rolling_periods", String(parsed.rolling_periods));
+  return request(`${runtime}/research-canvas/data/derived-series?${params}`);
+}
+
 export async function fetchResearchCanvasData(query: Query, signal?: AbortSignal) {
   if (query.type === "price") {
     const { type: _type, ...args } = query;
